@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE_NAME, isAuthDisabled, verifySessionToken } from "@/lib/server/auth";
 import { isDesktopMode } from "@/lib/server/trust-boundary";
+import { resolveBearerCwd } from "@/lib/server/open-api/credentials";
+
+const OPEN_API_PREFIX = "/api/open/";
 
 const LOGIN_PATH = "/login";
 
@@ -25,6 +28,12 @@ function clearSessionCookie(res: NextResponse): NextResponse {
 
 export default function authProxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (pathname.startsWith(OPEN_API_PREFIX)) {
+    if (resolveBearerCwd(req)) return NextResponse.next();
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   const desktop = isDesktopMode();
 
   if (isAuthDisabled()) {
