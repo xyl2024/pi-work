@@ -1,10 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { resolveBearerCwd } from "@/lib/server/open-api/credentials";
+import { handleOpenApiStatus } from "@/lib/server/open-api/open-api-service";
 
-export async function GET(req: NextRequest) {
-  const cwd = resolveBearerCwd(req);
-  if (!cwd) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-  return NextResponse.json({ cwd });
+export async function GET(req: Request) {
+  return await handleOpenApiStatus(req);
 }
