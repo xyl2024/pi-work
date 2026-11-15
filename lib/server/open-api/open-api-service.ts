@@ -213,6 +213,21 @@ function writeSessionMapping(cwd: string, mapping: OpenApiSessionMapping): void 
   writeFileSync(file, JSON.stringify(store, null, 2) + "\n", "utf8");
 }
 
+type AssistantStateMessage = {
+  stopReason?: unknown;
+  errorMessage?: unknown;
+};
+
+function stopReasonOf(message: unknown): string | null {
+  const value = (message as AssistantStateMessage).stopReason;
+  return typeof value === "string" ? value : null;
+}
+
+function errorMessageOf(message: unknown): string | null {
+  const value = (message as AssistantStateMessage).errorMessage;
+  return typeof value === "string" ? value : null;
+}
+
 class RpcOpenApiSession implements OpenApiSession {
   constructor(private readonly wrapper: AgentSessionWrapper) {}
 
@@ -240,8 +255,8 @@ class RpcOpenApiSession implements OpenApiSession {
       lastAssistantMessage: lastAssistant
         ? {
             text: extractMessageText(lastAssistant as Parameters<typeof extractMessageText>[0]),
-            stopReason: typeof lastAssistant.stopReason === "string" ? lastAssistant.stopReason : null,
-            error: typeof lastAssistant.errorMessage === "string" ? lastAssistant.errorMessage : null,
+            stopReason: stopReasonOf(lastAssistant),
+            error: errorMessageOf(lastAssistant),
           }
         : null,
       contextUsage: usage
