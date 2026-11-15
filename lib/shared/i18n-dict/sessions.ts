@@ -37,4 +37,12 @@ export const sessions = {
   "Set project alias": "设置项目别名",
   "Leave empty to clear the alias": "留空则清除别名",
   "Clear alias": "清除别名",
+
+  "Open API...": "开放接口…",
+  "Open API": "开放接口",
+  "Enable and generate token": "开启并生成 token",
+  "Reset token": "重置 token",
+  "Copy example": "复制示例",
+  "Sessions run unattended with every permission granted; a leaked token lets the agent act freely on this machine.": "无人值守会话以最高放行权限运行，token 泄露等于允许 agent 在这台机器上自由执行。",
+  "Something went wrong. Try again.": "出错了，请重试。",
 } as const;

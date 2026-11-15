@@ -55,6 +55,15 @@ export function generateOpenApiToken(cwd: string): string {
   return token;
 }
 
+export function enableOpenApiEntry(cwd: string): OpenApiEntry {
+  const store = readStore();
+  const entry = store[cwd] ?? { token: createToken(), enabled: false };
+  const next = { ...entry, enabled: true };
+  store[cwd] = next;
+  writeStore(store);
+  return next;
+}
+
 export function resetOpenApiToken(cwd: string): string {
   const token = createToken();
   mutateEntry(cwd, (entry) => ({ token, enabled: entry.enabled }));
