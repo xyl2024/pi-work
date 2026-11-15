@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync } from "node:fs";
 import { dataPath } from "../data-dir";
 import { resolveBearerCwd } from "./credentials";
+import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import { getRpcSession, startRpcSession, type AgentSessionWrapper } from "../rpc-manager";
 import { extractMessageText } from "../../shared/message-content";
 import type { ContextUsage } from "../pi-types";
@@ -30,24 +30,27 @@ export interface OpenApiSession {
   steer(text: string): Promise<void>;
   followUp(text: string): Promise<void>;
   abort(): Promise<void>;
-  state(): { isRunning: boolean; phase: OpenApiPhase };
   status(): OpenApiStatusSnapshot;
   waitTurnEnd(timeoutMs: number): Promise<boolean>;
 }
 
 export interface OpenApiSessionPort {
   ensureSession(cwd: string): Promise<OpenApiSession>;
+  findSession(cwd: string): Promise<OpenApiSession | null>;
 }
 
-const QUEUE_TIMEOUT_MS_ENV = "PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS";
-const DEFAULT_QUEUE_TIMEOUT_MS = 10 * 60 * 1000;
+export const QUEUE_TIMEOUT_MS = 10 * 60 * 1000;
 
-function queueTimeoutMs(): number {
-  const raw = process.env[QUEUE_TIMEOUT_MS_ENV];
-  if (!raw) return DEFAULT_QUEUE_TIMEOUT_MS;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_QUEUE_TIMEOUT_MS;
+export interface OpenApiPromptOptions {
+  queueTimeoutMs?: number;
 }
+
+const IDLE_STATUS: OpenApiStatusSnapshot = {
+  isRunning: false,
+  phase: null,
+  lastAssistantMessage: null,
+  contextUsage: null,
+};
 
 function json(body: unknown, status: number): Response {
   return Response.json(body, { status });
@@ -103,9 +106,14 @@ async function pump(session: OpenApiSession): Promise<void> {
   }
 }
 
-function enqueueFollowUp(session: OpenApiSession, prompt: string, settle: (res: Response) => void): void {
+function enqueueFollowUp(
+  session: OpenApiSession,
+  prompt: string,
+  settle: (res: Response) => void,
+  timeoutMs: number,
+): void {
   const queue = queueOf(session);
-  queue.entries.push({ prompt, deadline: Date.now() + queueTimeoutMs(), settle });
+  queue.entries.push({ prompt, deadline: Date.now() + timeoutMs, settle });
   void pump(session);
 }
 
@@ -126,6 +134,7 @@ async function parsePromptBody(req: Request): Promise<{ prompt: string; mode: "s
 export async function handleOpenApiPrompt(
   req: Request,
   port: OpenApiSessionPort = rpcOpenApiPort,
+  options: OpenApiPromptOptions = {},
 ): Promise<Response> {
   const cwd = resolveBearerCwd(req);
   if (!cwd) return json({ error: "unauthorized" }, 401);
@@ -139,17 +148,21 @@ export async function handleOpenApiPrompt(
     return json({ error: "session_start_failed" }, 500);
   }
 
-  const { isRunning, phase } = session.state();
-  if (!isRunning) {
-    void session.dispatchPrompt(parsed.prompt);
+  const snapshot = session.status();
+  if (!snapshot.isRunning) {
+    try {
+      await session.dispatchPrompt(parsed.prompt);
+    } catch {
+      return json({ error: "dispatch_failed" }, 500);
+    }
     return json({ dispatched: "prompt" }, 202);
   }
-  if (phase === "streaming" && parsed.mode === "steer") {
+  if (snapshot.phase === "streaming" && parsed.mode === "steer") {
     await session.steer(parsed.prompt);
     return json({ dispatched: "steer" }, 202);
   }
   return new Promise<Response>((resolve) => {
-    enqueueFollowUp(session, parsed.prompt, resolve);
+    enqueueFollowUp(session, parsed.prompt, resolve, options.queueTimeoutMs ?? QUEUE_TIMEOUT_MS);
   });
 }
 
@@ -159,12 +172,8 @@ export async function handleOpenApiStatus(
 ): Promise<Response> {
   const cwd = resolveBearerCwd(req);
   if (!cwd) return json({ error: "unauthorized" }, 401);
-  let session: OpenApiSession;
-  try {
-    session = await port.ensureSession(cwd);
-  } catch {
-    return json({ error: "session_start_failed" }, 500);
-  }
+  const session = await port.findSession(cwd);
+  if (!session) return json(IDLE_STATUS, 200);
   return json(session.status(), 200);
 }
 
@@ -174,12 +183,8 @@ export async function handleOpenApiAbort(
 ): Promise<Response> {
   const cwd = resolveBearerCwd(req);
   if (!cwd) return json({ error: "unauthorized" }, 401);
-  let session: OpenApiSession;
-  try {
-    session = await port.ensureSession(cwd);
-  } catch {
-    return json({ error: "session_start_failed" }, 500);
-  }
+  const session = await port.findSession(cwd);
+  if (!session) return json({ aborted: false }, 200);
   await session.abort();
   return json({ aborted: true }, 200);
 }
@@ -193,24 +198,24 @@ type OpenApiSessionMapping = {
 
 type OpenApiSessionStore = Record<string, OpenApiSessionMapping>;
 
+function sessionStorePath(): string {
+  return dataPath(SESSION_STORE_FILE);
+}
+
 function readSessionStore(): OpenApiSessionStore {
-  const file = dataPath(SESSION_STORE_FILE);
-  if (!existsSync(file)) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as OpenApiSessionStore;
-  } catch {
-    return {};
-  }
+  return readJsonSidecar<OpenApiSessionStore>(sessionStorePath(), {});
 }
 
 function writeSessionMapping(cwd: string, mapping: OpenApiSessionMapping): void {
-  const file = dataPath(SESSION_STORE_FILE);
   const store = readSessionStore();
   store[cwd] = mapping;
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(store, null, 2) + "\n", "utf8");
+  writeJsonSidecar(sessionStorePath(), store);
+}
+
+const SESSION_START_OPTIONS = { permissionMode: "full_access" } as const;
+
+function startOpenApiSession(sessionId: string, sessionFile: string, cwd: string) {
+  return startRpcSession(sessionId, sessionFile, cwd, undefined, "scheduled", SESSION_START_OPTIONS);
 }
 
 type AssistantStateMessage = {
@@ -235,15 +240,15 @@ class RpcOpenApiSession implements OpenApiSession {
     return this.wrapper.snapshotPendingGates().length > 0;
   }
 
-  state(): { isRunning: boolean; phase: OpenApiPhase } {
-    if (!this.wrapper.isRunning()) return { isRunning: false, phase: null };
-    if (this.gatesPending()) return { isRunning: true, phase: "permission_gate" };
-    if (this.wrapper.inner.isCompacting) return { isRunning: true, phase: "compacting" };
-    return { isRunning: true, phase: "streaming" };
-  }
-
   status(): OpenApiStatusSnapshot {
-    const { isRunning, phase } = this.state();
+    const isRunning = this.wrapper.isRunning();
+    const phase: OpenApiPhase = !isRunning
+      ? null
+      : this.gatesPending()
+        ? "permission_gate"
+        : this.wrapper.inner.isCompacting
+          ? "compacting"
+          : "streaming";
     const messages = this.wrapper.inner.agent?.state?.messages ?? [];
     const lastAssistant = [...messages].reverse().find(
       (message) => !!message && typeof message === "object" && message.role === "assistant",
@@ -266,11 +271,7 @@ class RpcOpenApiSession implements OpenApiSession {
   }
 
   async dispatchPrompt(text: string): Promise<void> {
-    try {
-      await this.wrapper.send({ type: "prompt", message: text });
-    } catch {
-      return;
-    }
+    await this.wrapper.send({ type: "prompt", message: text });
   }
 
   async steer(text: string): Promise<void> {
@@ -296,33 +297,29 @@ class RpcOpenApiSession implements OpenApiSession {
   }
 }
 
+function liveSessionOf(cwd: string): RpcOpenApiSession | null {
+  const mapping = readSessionStore()[cwd];
+  if (!mapping) return null;
+  const live = getRpcSession(mapping.sessionId);
+  if (live?.isAlive()) return new RpcOpenApiSession(live);
+  return null;
+}
+
 export const rpcOpenApiPort: OpenApiSessionPort = {
+  async findSession(cwd: string): Promise<OpenApiSession | null> {
+    return liveSessionOf(cwd);
+  },
+
   async ensureSession(cwd: string): Promise<OpenApiSession> {
+    const live = liveSessionOf(cwd);
+    if (live) return live;
     const mapping = readSessionStore()[cwd];
-    if (mapping) {
-      const live = getRpcSession(mapping.sessionId);
-      if (live?.isAlive()) return new RpcOpenApiSession(live);
-      if (mapping.sessionFile && existsSync(mapping.sessionFile)) {
-        const { session } = await startRpcSession(
-          mapping.sessionId,
-          mapping.sessionFile,
-          cwd,
-          undefined,
-          "scheduled",
-          { permissionMode: "full_access" },
-        );
-        return new RpcOpenApiSession(session);
-      }
+    if (mapping?.sessionFile && existsSync(mapping.sessionFile)) {
+      const { session } = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd);
+      return new RpcOpenApiSession(session);
     }
     const tempKey = `__open_api__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const { session, realSessionId } = await startRpcSession(
-      tempKey,
-      "",
-      cwd,
-      undefined,
-      "scheduled",
-      { permissionMode: "full_access" },
-    );
+    const { session, realSessionId } = await startOpenApiSession(tempKey, "", cwd);
     writeSessionMapping(cwd, {
       sessionId: realSessionId,
       sessionFile: session.sessionFile ?? "",

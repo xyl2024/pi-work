@@ -6,52 +6,56 @@ import {
   handleOpenApiAbort,
   handleOpenApiPrompt,
   handleOpenApiStatus,
+  type OpenApiLastAssistantMessage,
   type OpenApiSession,
   type OpenApiSessionPort,
   type OpenApiStatusSnapshot,
 } from "@/lib/server/open-api/open-api-service";
-import { generateOpenApiToken } from "@/lib/server/open-api/credentials";
+import { enableOpenApiEntry } from "@/lib/server/open-api/credentials";
 
 let dataDir: string;
 let savedDataDir: string | undefined;
-let savedQueueTimeout: string | undefined;
 
 beforeEach(() => {
   savedDataDir = process.env.PI_WORK_DATA_DIR;
-  savedQueueTimeout = process.env.PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS;
   dataDir = mkdtempSync(join(tmpdir(), "open-api-service-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
-  process.env.PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS = "100";
 });
 
 afterEach(() => {
   if (savedDataDir === undefined) delete process.env.PI_WORK_DATA_DIR;
   else process.env.PI_WORK_DATA_DIR = savedDataDir;
-  if (savedQueueTimeout === undefined) delete process.env.PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS;
-  else process.env.PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS = savedQueueTimeout;
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+function tokenFor(cwd: string): string {
+  return enableOpenApiEntry(cwd).token;
+}
 
 class FakeSession implements OpenApiSession {
   actions: string[] = [];
   prompts: string[] = [];
-  snapshot: OpenApiStatusSnapshot = {
-    isRunning: false,
-    phase: null,
-    lastAssistantMessage: null,
-    contextUsage: null,
-  };
+  lastAssistantMessage: OpenApiLastAssistantMessage | null = null;
+  contextUsage: OpenApiStatusSnapshot["contextUsage"] = null;
   private running = false;
-  private streaming = false;
   private compacting = false;
   private permissionGate = false;
   private turnEndWaiters: (() => void)[] = [];
 
-  state(): { isRunning: boolean; phase: "streaming" | "compacting" | "permission_gate" | null } {
-    if (!this.running) return { isRunning: false, phase: null };
-    if (this.permissionGate) return { isRunning: true, phase: "permission_gate" };
-    if (this.compacting) return { isRunning: true, phase: "compacting" };
-    return { isRunning: true, phase: "streaming" };
+  status(): OpenApiStatusSnapshot {
+    const phase = !this.running
+      ? null
+      : this.permissionGate
+        ? "permission_gate"
+        : this.compacting
+          ? "compacting"
+          : "streaming";
+    return {
+      isRunning: this.running,
+      phase,
+      lastAssistantMessage: this.lastAssistantMessage,
+      contextUsage: this.contextUsage,
+    };
   }
 
   async dispatchPrompt(text: string): Promise<void> {
@@ -74,10 +78,6 @@ class FakeSession implements OpenApiSession {
     this.endTurn();
   }
 
-  status(): OpenApiStatusSnapshot {
-    return this.snapshot;
-  }
-
   waitTurnEnd(timeoutMs: number): Promise<boolean> {
     if (!this.running) return Promise.resolve(true);
     return new Promise((resolve) => {
@@ -95,19 +95,23 @@ class FakeSession implements OpenApiSession {
 
   startTurn(kind: "streaming" | "compacting" | "permission_gate" = "streaming"): void {
     this.running = true;
-    this.streaming = kind === "streaming";
     this.compacting = kind === "compacting";
     this.permissionGate = kind === "permission_gate";
   }
 
   endTurn(): void {
     this.running = false;
-    this.streaming = false;
     this.compacting = false;
     this.permissionGate = false;
     const waiters = this.turnEndWaiters;
     this.turnEndWaiters = [];
     for (const waiter of waiters) waiter();
+  }
+}
+
+class FailingDispatchSession extends FakeSession {
+  async dispatchPrompt(): Promise<void> {
+    throw new Error("send failed");
   }
 }
 
@@ -125,10 +129,18 @@ class FakePort implements OpenApiSessionPort {
     return Promise.resolve(session);
   }
 
+  findSession(cwd: string): Promise<OpenApiSession | null> {
+    return Promise.resolve(this.byCwd.get(cwd) ?? null);
+  }
+
   sessionOf(cwd: string): FakeSession {
     const session = this.byCwd.get(cwd);
     if (!session) throw new Error(`no fake session for ${cwd}`);
     return session;
+  }
+
+  putSession(cwd: string, session: FakeSession): void {
+    this.byCwd.set(cwd, session);
   }
 }
 
@@ -151,8 +163,9 @@ async function prompt(
   port: OpenApiSessionPort,
   body: unknown,
   token: string | null,
+  options?: { queueTimeoutMs: number },
 ): Promise<Response> {
-  return await handleOpenApiPrompt(bearerRequest("POST", "/api/open/prompt", token, body), port);
+  return await handleOpenApiPrompt(bearerRequest("POST", "/api/open/prompt", token, body), port, options);
 }
 
 describe("open api authentication", () => {
@@ -183,20 +196,20 @@ describe("open api authentication", () => {
 
 describe("open api prompt validation", () => {
   it("rejects a body without a prompt", async () => {
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     const res = await prompt(new FakePort(), {}, token);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid_request" });
   });
 
   it("rejects a non-string prompt", async () => {
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     const res = await prompt(new FakePort(), { prompt: 42 }, token);
     expect(res.status).toBe(400);
   });
 
   it("rejects an unknown mode", async () => {
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     const res = await prompt(new FakePort(), { prompt: "hi", mode: "yolo" }, token);
     expect(res.status).toBe(400);
   });
@@ -205,17 +218,26 @@ describe("open api prompt validation", () => {
 describe("open api prompt on an idle session", () => {
   it("dispatches the prompt and returns 202 immediately", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     const res = await prompt(port, { prompt: "hello" }, token);
     expect(res.status).toBe(202);
     expect(await res.json()).toEqual({ dispatched: "prompt" });
     expect(port.sessionOf("/work").prompts).toEqual(["hello"]);
   });
 
+  it("answers a failed dispatch with an explicit error instead of a fake 202", async () => {
+    const port = new FakePort();
+    port.putSession("/work", new FailingDispatchSession());
+    const token = tokenFor("/work");
+    const res = await prompt(port, { prompt: "hello" }, token);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "dispatch_failed" });
+  });
+
   it("resolves the cwd from the token and reuses one session per cwd", async () => {
     const port = new FakePort();
-    const workToken = generateOpenApiToken("/work");
-    const otherToken = generateOpenApiToken("/other");
+    const workToken = tokenFor("/work");
+    const otherToken = tokenFor("/other");
 
     await prompt(port, { prompt: "one" }, workToken);
     await prompt(port, { prompt: "two" }, workToken);
@@ -230,7 +252,7 @@ describe("open api prompt on an idle session", () => {
 describe("open api prompt while streaming", () => {
   it("injects a steer by default", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "first" }, token);
     const session = port.sessionOf("/work");
     session.startTurn("streaming");
@@ -245,7 +267,7 @@ describe("open api prompt while streaming", () => {
 
   it("queues as follow_up when mode is follow_up, answering 202 once dispatched", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "first" }, token);
     const session = port.sessionOf("/work");
     session.startTurn("streaming");
@@ -264,7 +286,7 @@ describe("open api prompt while streaming", () => {
 
   it("keeps later requests queued instead of merging them", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "first" }, token);
     const session = port.sessionOf("/work");
     session.startTurn("streaming");
@@ -291,7 +313,7 @@ describe("open api prompt during compaction or permission gate", () => {
     "queues the prompt as follow_up regardless of mode while %s",
     async (kind) => {
       const port = new FakePort();
-      const token = generateOpenApiToken("/work");
+      const token = tokenFor("/work");
       await prompt(port, { prompt: "first" }, token);
       const session = port.sessionOf("/work");
       session.startTurn(kind);
@@ -313,12 +335,12 @@ describe("open api prompt during compaction or permission gate", () => {
 describe("open api queue timeout", () => {
   it("answers a queued request with an explicit error after the deadline", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "first" }, token);
     const session = port.sessionOf("/work");
     session.startTurn("streaming");
 
-    const pending = prompt(port, { prompt: "late", mode: "follow_up" }, token);
+    const pending = prompt(port, { prompt: "late", mode: "follow_up" }, token, { queueTimeoutMs: 100 });
     const res = await pending;
 
     expect(res.status).toBe(504);
@@ -328,17 +350,15 @@ describe("open api queue timeout", () => {
 
   it("leaves the session and already queued tasks unaffected by a timeout", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "first" }, token);
     const session = port.sessionOf("/work");
     session.startTurn("streaming");
 
-    process.env.PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS = "30";
-    const doomed = prompt(port, { prompt: "doomed", mode: "follow_up" }, token);
+    const doomed = prompt(port, { prompt: "doomed", mode: "follow_up" }, token, { queueTimeoutMs: 30 });
     await doomed;
 
-    process.env.PI_WORK_OPEN_API_QUEUE_TIMEOUT_MS = "5000";
-    const survivor = prompt(port, { prompt: "survivor", mode: "follow_up" }, token);
+    const survivor = prompt(port, { prompt: "survivor", mode: "follow_up" }, token, { queueTimeoutMs: 5000 });
     await new Promise((resolve) => setTimeout(resolve, 0));
     session.endTurn();
 
@@ -351,27 +371,44 @@ describe("open api queue timeout", () => {
 });
 
 describe("open api status", () => {
-  it("returns the session status snapshot", async () => {
+  it("does not start a session for a cwd that never had one", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
-    const snapshot: OpenApiStatusSnapshot = {
-      isRunning: true,
-      phase: "streaming",
-      lastAssistantMessage: { text: "done", stopReason: "turn_end", error: null },
-      contextUsage: { percent: 12.5, contextWindow: 200000, tokens: 25000 },
-    };
-    await prompt(port, { prompt: "hi" }, token);
-    port.sessionOf("/work").snapshot = snapshot;
+    const token = tokenFor("/work");
 
     const res = await handleOpenApiStatus(bearerRequest("GET", "/api/open/status", token), port);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(snapshot);
+    expect(await res.json()).toEqual({
+      isRunning: false,
+      phase: null,
+      lastAssistantMessage: null,
+      contextUsage: null,
+    });
+    expect(port.ensuredCwds).toEqual([]);
+  });
+
+  it("returns the session status snapshot", async () => {
+    const port = new FakePort();
+    const token = tokenFor("/work");
+    await prompt(port, { prompt: "hi" }, token);
+    port.sessionOf("/work").startTurn("streaming");
+    port.sessionOf("/work").lastAssistantMessage = { text: "done", stopReason: "turn_end", error: null };
+    port.sessionOf("/work").contextUsage = { percent: 12.5, contextWindow: 200000, tokens: 25000 };
+
+    const res = await handleOpenApiStatus(bearerRequest("GET", "/api/open/status", token), port);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      isRunning: true,
+      phase: "streaming",
+      lastAssistantMessage: { text: "done", stopReason: "turn_end", error: null },
+      contextUsage: { percent: 12.5, contextWindow: 200000, tokens: 25000 },
+    });
   });
 
   it("reports an idle session with a null phase", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "hi" }, token);
 
     const res = await handleOpenApiStatus(bearerRequest("GET", "/api/open/status", token), port);
@@ -383,7 +420,7 @@ describe("open api status", () => {
 describe("open api abort", () => {
   it("aborts the running turn", async () => {
     const port = new FakePort();
-    const token = generateOpenApiToken("/work");
+    const token = tokenFor("/work");
     await prompt(port, { prompt: "hi" }, token);
     const session = port.sessionOf("/work");
     session.startTurn("streaming");
@@ -393,5 +430,16 @@ describe("open api abort", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ aborted: true });
     expect(session.actions).toContain("abort");
+  });
+
+  it("does not start a session just to answer an abort for a cwd without one", async () => {
+    const port = new FakePort();
+    const token = tokenFor("/work");
+
+    const res = await handleOpenApiAbort(bearerRequest("POST", "/api/open/abort", token), port);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ aborted: false });
+    expect(port.ensuredCwds).toEqual([]);
   });
 });

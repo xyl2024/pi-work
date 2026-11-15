@@ -122,6 +122,34 @@ describe("rpc open api port session creation", () => {
   });
 });
 
+describe("rpc open api port session lookup", () => {
+  it("finds a live session without starting a new one", async () => {
+    const live = fakeWrapper({ isAlive: true, sessionFile: "/sessions/live.jsonl" });
+    mocks.getRpcSession.mockReturnValue(live);
+    writeMapping("/work", { sessionId: "live-1", sessionFile: "/sessions/live.jsonl" });
+
+    const session = await rpcOpenApiPort.findSession("/work");
+
+    expect(session).toBeDefined();
+    expect(mocks.startRpcSession).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the mapped session is not live, without starting anything", async () => {
+    const keptFile = join(dataDir, "kept.jsonl");
+    writeFileSync(keptFile, "{}");
+    writeMapping("/work", { sessionId: "dead-1", sessionFile: keptFile });
+
+    const session = await rpcOpenApiPort.findSession("/work");
+
+    expect(session).toBeNull();
+    expect(mocks.startRpcSession).not.toHaveBeenCalled();
+  });
+
+  it("returns null for a cwd without a mapping", async () => {
+    expect(await rpcOpenApiPort.findSession("/never-opened")).toBeNull();
+  });
+});
+
 describe("rpc open api port session state", () => {
   function portFor(wrapper: ReturnType<typeof fakeWrapper>) {
     mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
@@ -131,19 +159,25 @@ describe("rpc open api port session state", () => {
   it("reports the permission gate phase when gates are pending", async () => {
     const wrapper = fakeWrapper({ isRunning: true, pendingGates: [{ type: "permission_request" }] });
     const session = await portFor(wrapper).ensureSession("/work");
-    expect(session.state()).toEqual({ isRunning: true, phase: "permission_gate" });
+    expect(session.status()).toMatchObject({ isRunning: true, phase: "permission_gate" });
   });
 
   it("reports the compacting phase while the inner session compacts", async () => {
     const wrapper = fakeWrapper({ isRunning: true, isCompacting: true });
     const session = await portFor(wrapper).ensureSession("/work");
-    expect(session.state()).toEqual({ isRunning: true, phase: "compacting" });
+    expect(session.status()).toMatchObject({ isRunning: true, phase: "compacting" });
   });
 
   it("reports the streaming phase for a plain running turn", async () => {
     const wrapper = fakeWrapper({ isRunning: true });
     const session = await portFor(wrapper).ensureSession("/work");
-    expect(session.state()).toEqual({ isRunning: true, phase: "streaming" });
+    expect(session.status()).toMatchObject({ isRunning: true, phase: "streaming" });
+  });
+
+  it("reports an idle snapshot with a null phase when not running", async () => {
+    const wrapper = fakeWrapper({ isRunning: false });
+    const session = await portFor(wrapper).ensureSession("/work");
+    expect(session.status()).toMatchObject({ isRunning: false, phase: null });
   });
 
   it("maps the wrapper onto the status snapshot, taking the last assistant message", async () => {
