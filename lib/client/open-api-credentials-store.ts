@@ -2,21 +2,21 @@
 
 import { useSyncExternalStore } from "react";
 
-export type OpenApiEntry = { enabled: boolean; token: string | null };
+export type OpenApiCredentialEntry = { enabled: boolean; token: string | null };
 
 export type OpenApiCredentialAction = "enable" | "reset" | "disable";
 
 export interface OpenApiCredentialsAdapter {
-  load(cwd: string): Promise<OpenApiEntry>;
-  enable(cwd: string): Promise<OpenApiEntry>;
-  reset(cwd: string): Promise<OpenApiEntry>;
-  disable(cwd: string): Promise<OpenApiEntry>;
+  load(cwd: string): Promise<OpenApiCredentialEntry>;
+  enable(cwd: string): Promise<OpenApiCredentialEntry>;
+  reset(cwd: string): Promise<OpenApiCredentialEntry>;
+  disable(cwd: string): Promise<OpenApiCredentialEntry>;
 }
 
 export interface OpenApiCredentialsState {
   cwd: string | null;
   phase: "idle" | "loading" | "ready" | "error";
-  entry: OpenApiEntry | null;
+  entry: OpenApiCredentialEntry | null;
   busy: boolean;
   copied: null | "token" | "example";
 }
@@ -99,14 +99,14 @@ export function useOpenApiCredentialsState(
   return useSyncExternalStore(store.subscribe, store.get, () => INITIAL);
 }
 
-function requestEntry(cwd: string, action: OpenApiCredentialAction): Promise<OpenApiEntry> {
+function requestEntry(cwd: string, action: OpenApiCredentialAction): Promise<OpenApiCredentialEntry> {
   return fetch("/api/open-api-credential", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ cwd, action }),
   }).then((res) => {
     if (!res.ok) throw new Error(`credential ${action} failed`);
-    return res.json() as Promise<OpenApiEntry>;
+    return res.json() as Promise<OpenApiCredentialEntry>;
   });
 }
 
@@ -114,7 +114,7 @@ export const openApiHttpAdapter: OpenApiCredentialsAdapter = {
   load: async (cwd) => {
     const res = await fetch(`/api/open-api-credential?cwd=${encodeURIComponent(cwd)}`);
     if (!res.ok) throw new Error("credential load failed");
-    return res.json() as Promise<OpenApiEntry>;
+    return res.json() as Promise<OpenApiCredentialEntry>;
   },
   enable: (cwd) => requestEntry(cwd, "enable"),
   reset: (cwd) => requestEntry(cwd, "reset"),

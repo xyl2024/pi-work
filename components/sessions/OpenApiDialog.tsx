@@ -90,6 +90,7 @@ export function OpenApiDialog({
           </span>
           <button
             aria-label={t("Close")}
+            className="open-api-dialog__close"
             onClick={onClose}
             disabled={state.busy}
             style={{
@@ -98,8 +99,6 @@ export function OpenApiDialog({
               background: "transparent", border: "none",
               color: "var(--text-muted)", cursor: "pointer", borderRadius: "var(--radius-sm)",
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--text-muted)"; }}
           >
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
               <line x1="3" y1="3" x2="9" y2="9" />
@@ -126,6 +125,7 @@ export function OpenApiDialog({
                 type="button"
                 disabled={state.busy}
                 onClick={() => { void store.enable(); }}
+                className="open-api-dialog__ghost"
                 style={{
                   alignSelf: "flex-start",
                   padding: "7px 12px",
@@ -136,8 +136,6 @@ export function OpenApiDialog({
                   cursor: state.busy ? "default" : "pointer",
                   fontSize: 12,
                 }}
-                onMouseEnter={(e) => { if (!state.busy) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
               >
                 {state.busy ? t("Loading...") : t("Enable and generate token")}
               </button>
@@ -160,10 +158,10 @@ export function OpenApiDialog({
                 >
                   {state.entry?.token}
                 </code>
-                <SmallButton onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
+                <SmallButton className="open-api-dialog__ghost" onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
                   {state.copied === "token" ? t("Copied") : t("Copy")}
                 </SmallButton>
-                <SmallButton disabled={state.busy} onClick={() => { void store.reset(); }}>
+                <SmallButton className="open-api-dialog__ghost" disabled={state.busy} onClick={() => { void store.reset(); }}>
                   {t("Reset token")}
                 </SmallButton>
               </div>
@@ -181,7 +179,7 @@ export function OpenApiDialog({
                     whiteSpace: "pre",
                   }}
                 >{example}</pre>
-                <SmallButton onClick={() => { void copy("example", example); }}>
+                <SmallButton className="open-api-dialog__ghost" onClick={() => { void copy("example", example); }}>
                   {state.copied === "example" ? t("Copied") : t("Copy example")}
                 </SmallButton>
               </div>
@@ -189,6 +187,7 @@ export function OpenApiDialog({
                 type="button"
                 disabled={state.busy}
                 onClick={() => { void store.disable(); }}
+                className="open-api-dialog__ghost"
                 style={{
                   alignSelf: "flex-start",
                   padding: "5px 10px",
@@ -199,8 +198,6 @@ export function OpenApiDialog({
                   cursor: state.busy ? "default" : "pointer",
                   fontSize: 12,
                 }}
-                onMouseEnter={(e) => { if (!state.busy) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
               >
                 {t("Disable")}
               </button>
@@ -215,25 +212,25 @@ export function OpenApiDialog({
 
 function SmallButton({
   children,
+  className,
   onClick,
   disabled = false,
 }: {
   children: React.ReactNode;
+  className?: string;
   onClick: () => void;
   disabled?: boolean;
 }) {
-  const [hover, setHover] = useState(false);
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className={className}
       style={{
         flexShrink: 0,
         padding: "6px 10px",
-        background: hover && !disabled ? "var(--bg-hover)" : "transparent",
+        background: "transparent",
         border: "1px solid var(--border)",
         borderRadius: "var(--radius-sm)",
         color: disabled ? "var(--text-dim)" : "var(--text)",

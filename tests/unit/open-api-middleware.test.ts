@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import authProxy from "@/proxy";
 import { AUTH_COOKIE_NAME, createSessionToken } from "@/lib/server/auth";
-import { generateOpenApiToken } from "@/lib/server/open-api/credentials";
+import { enableOpenApiEntry } from "@/lib/server/open-api/credentials";
+
+function tokenFor(cwd: string): string {
+  return enableOpenApiEntry(cwd).token;
+}
 
 const TRACKED_ENV = [
   "PI_WORK_DATA_DIR",
@@ -42,7 +46,7 @@ function request(path: string, headers?: Record<string, string>): NextRequest {
 
 describe("open api branch", () => {
   it("lets a valid bearer token through to /api/open/*", () => {
-    const token = generateOpenApiToken("/home/me/project");
+    const token = tokenFor("/home/me/project");
 
     const res = authProxy(request("/api/open/status", { authorization: `Bearer ${token}` }));
 
@@ -54,7 +58,7 @@ describe("open api branch", () => {
   });
 
   it("401s /api/open/* with an invalid token", () => {
-    generateOpenApiToken("/home/me/project");
+    tokenFor("/home/me/project");
 
     expect(
       authProxy(request("/api/open/status", { authorization: "Bearer nope" })).status,
@@ -62,7 +66,7 @@ describe("open api branch", () => {
   });
 
   it("does not let a session cookie through to /api/open/*", () => {
-    generateOpenApiToken("/home/me/project");
+    tokenFor("/home/me/project");
 
     const res = authProxy(request("/api/open/status", { cookie: `${AUTH_COOKIE_NAME}=${createSessionToken()}` }));
 
@@ -70,7 +74,7 @@ describe("open api branch", () => {
   });
 
   it("does not let an open token through to other /api/* paths", () => {
-    const token = generateOpenApiToken("/home/me/project");
+    const token = tokenFor("/home/me/project");
 
     expect(authProxy(request("/api/sessions", { authorization: `Bearer ${token}` })).status).toBe(401);
   });

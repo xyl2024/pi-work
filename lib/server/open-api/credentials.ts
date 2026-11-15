@@ -1,46 +1,33 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { dirname } from "node:path";
 import { dataPath } from "../data-dir";
+import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 
 const FILE_NAME = "open-api-tokens.json";
 
-export type OpenApiEntry = {
+export type OpenApiCredentialsEntry = {
   token: string;
   enabled: boolean;
 };
 
-type OpenApiTokenStore = Record<string, OpenApiEntry>;
+type OpenApiTokenStore = Record<string, OpenApiCredentialsEntry>;
 
 function storePath(): string {
   return dataPath(FILE_NAME);
 }
 
 function readStore(): OpenApiTokenStore {
-  if (!existsSync(storePath())) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(storePath(), "utf8")) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed as OpenApiTokenStore;
-  } catch {
-    return {};
-  }
+  return readJsonSidecar<OpenApiTokenStore>(storePath(), {});
 }
 
 function writeStore(store: OpenApiTokenStore): void {
-  const file = storePath();
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(store, null, 2) + "\n", "utf8");
-  try {
-    chmodSync(file, 0o600);
-  } catch {}
+  writeJsonSidecar(storePath(), store);
 }
 
 function createToken(): string {
   return `owk_${randomBytes(24).toString("hex")}`;
 }
 
-function mutateEntry(cwd: string, mutate: (entry: OpenApiEntry) => OpenApiEntry | null): void {
+function mutateEntry(cwd: string, mutate: (entry: OpenApiCredentialsEntry) => OpenApiCredentialsEntry | null): void {
   const store = readStore();
   const entry = store[cwd] ?? { token: createToken(), enabled: false };
   const next = mutate(entry);
@@ -49,13 +36,7 @@ function mutateEntry(cwd: string, mutate: (entry: OpenApiEntry) => OpenApiEntry 
   writeStore(store);
 }
 
-export function generateOpenApiToken(cwd: string): string {
-  const token = createToken();
-  mutateEntry(cwd, () => ({ token, enabled: true }));
-  return token;
-}
-
-export function enableOpenApiEntry(cwd: string): OpenApiEntry {
+export function enableOpenApiEntry(cwd: string): OpenApiCredentialsEntry {
   const store = readStore();
   const entry = store[cwd] ?? { token: createToken(), enabled: false };
   const next = { ...entry, enabled: true };
@@ -70,15 +51,11 @@ export function resetOpenApiToken(cwd: string): string {
   return token;
 }
 
-export function enableOpenApiToken(cwd: string): void {
-  mutateEntry(cwd, (entry) => ({ ...entry, enabled: true }));
-}
-
 export function disableOpenApiToken(cwd: string): void {
   mutateEntry(cwd, (entry) => ({ ...entry, enabled: false }));
 }
 
-export function readOpenApiEntry(cwd: string): OpenApiEntry | null {
+export function readOpenApiEntry(cwd: string): OpenApiCredentialsEntry | null {
   return readStore()[cwd] ?? null;
 }
 
