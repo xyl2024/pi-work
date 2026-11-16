@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
+import { registerMainViewLeaveGuard } from "./main-view-leave";
 
 export interface OpenApiWorkspaceInput {
   cwd: string;
@@ -81,8 +82,9 @@ type OpenApiPanelStore = {
   init(rows: readonly OpenApiProjectRow[], currentCwd: string | null): void;
   select(cwd: string): void;
   setEnabled(cwd: string, enabled: boolean): void;
-  setDraft(cwd: string, config: OpenApiExecutionConfig): void;
+  setDraft(cwd: string, config: OpenApiExecutionConfig, saved?: OpenApiExecutionConfig): void;
   markSaved(cwd: string, config: OpenApiExecutionConfig): void;
+  discardDrafts(): void;
   reset(): void;
 };
 
@@ -127,12 +129,12 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
         rows: state.rows.map((row) => (row.cwd === cwd ? { ...row, enabled } : row)),
       });
     },
-    setDraft(cwd, config) {
+    setDraft(cwd, config, saved) {
       const existing = state.drafts[cwd];
       patch({
         drafts: {
           ...state.drafts,
-          [cwd]: { draft: config, saved: existing?.saved },
+          [cwd]: { draft: config, saved: existing?.saved ?? saved },
         },
       });
     },
@@ -146,6 +148,10 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
         },
       });
     },
+    discardDrafts() {
+      if (Object.keys(state.drafts).length === 0) return;
+      patch({ drafts: {} });
+    },
     reset() {
       state = INITIAL;
       emit();
@@ -154,6 +160,11 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
 }
 
 export const openApiPanel = createOpenApiPanelStore();
+
+registerMainViewLeaveGuard("openApi", {
+  dirty: () => selectOpenApiPanelDirty(openApiPanel.get()),
+  discard: () => openApiPanel.discardDrafts(),
+});
 
 export function useOpenApiPanel(): OpenApiPanelState {
   return openApiPanel.useSnapshot();

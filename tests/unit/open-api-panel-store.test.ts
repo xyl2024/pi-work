@@ -1,10 +1,14 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 import {
   openApiPanel,
   selectOpenApiProjects,
   selectOpenApiPanelDirty,
 } from "@/lib/client/open-api-panel-store";
+import {
+  setMainViewLeaveConfirm,
+  requestMainViewLeave,
+} from "@/lib/client/main-view-leave";
 
 const WS_A = { cwd: "/ws/a", lastUsed: "2026-07-01T10:00:00Z" };
 const WS_B = { cwd: "/ws/b", lastUsed: "2026-07-03T10:00:00Z" };
@@ -104,6 +108,13 @@ describe("openApiPanel selection", () => {
   });
 });
 
+const CONFIG_SAVED: OpenApiExecutionConfig = {
+  model: null,
+  toolNames: null,
+  permissionMode: "full_access",
+  thinkingLevel: null,
+};
+
 describe("openApiPanel dirty drafts", () => {
   const CONFIG: OpenApiExecutionConfig = {
     model: null,
@@ -132,6 +143,15 @@ describe("openApiPanel dirty drafts", () => {
     expect(selectOpenApiPanelDirty(state)).toBe(true);
   });
 
+  it("a freshly seeded draft matching the saved config is not dirty", () => {
+    openApiPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null }, { ...CONFIG_SAVED, toolNames: null });
+
+    expect(selectOpenApiPanelDirty(openApiPanel.get())).toBe(false);
+
+    openApiPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    expect(selectOpenApiPanelDirty(openApiPanel.get())).toBe(true);
+  });
+
   it("is clean again after saving every touched project", () => {
     openApiPanel.setDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
     openApiPanel.setDraft("/ws/b", { ...CONFIG, toolNames: ["edit"] });
@@ -140,6 +160,53 @@ describe("openApiPanel dirty drafts", () => {
     expect(selectOpenApiPanelDirty(openApiPanel.get())).toBe(true);
 
     openApiPanel.markSaved("/ws/a", { ...CONFIG, toolNames: ["read"] });
+    expect(selectOpenApiPanelDirty(openApiPanel.get())).toBe(false);
+  });
+});
+
+describe("openApiPanel main-view leave guard", () => {
+  const setConfirm = (result: boolean) => {
+    let asked = false;
+    setMainViewLeaveConfirm(() => {
+      asked = true;
+      return result;
+    });
+    return () => asked;
+  };
+
+  afterEach(() => {
+    setMainViewLeaveConfirm(null);
+  });
+
+  it("leaves without asking when no draft is dirty", async () => {
+    openApiPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null });
+    openApiPanel.markSaved("/ws/a", { ...CONFIG_SAVED, toolNames: null });
+    const confirmAsked = setConfirm(true);
+
+    const allowed = await requestMainViewLeave({ view: "openApi", intent: "switch_main_view" });
+
+    expect(allowed).toBe(true);
+    expect(confirmAsked()).toBe(false);
+  });
+
+  it("blocks leaving while a draft is dirty and confirm is cancelled, keeping the draft", async () => {
+    openApiPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    setConfirm(false);
+
+    const allowed = await requestMainViewLeave({ view: "openApi", intent: "switch_main_view" });
+
+    expect(allowed).toBe(false);
+    expect(openApiPanel.get().drafts["/ws/a"].draft.toolNames).toEqual(["read"]);
+  });
+
+  it("discards drafts once the leave is confirmed", async () => {
+    openApiPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    setConfirm(true);
+
+    const allowed = await requestMainViewLeave({ view: "openApi", intent: "switch_main_view" });
+
+    expect(allowed).toBe(true);
+    expect(openApiPanel.get().drafts).toEqual({});
     expect(selectOpenApiPanelDirty(openApiPanel.get())).toBe(false);
   });
 });

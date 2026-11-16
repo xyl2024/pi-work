@@ -119,6 +119,20 @@ describe("open api credentials store", () => {
     expect(store.get().copied).toBeNull();
   });
 
+  it("saveConfig resolves true on success and false on failure", async () => {
+    const adapter = fakeAdapter();
+    const store = createOpenApiCredentialsStore(adapter);
+    store.load("/home/me/project");
+    await vi.waitFor(() => expect(store.get().phase).toBe("ready"));
+
+    await expect(store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG)).resolves.toBe(true);
+
+    adapter.saveConfig = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    await expect(store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG)).resolves.toBe(false);
+  });
+
   it("a failed saveConfig keeps phase ready and clears busy", async () => {
     const adapter = fakeAdapter({
       saveConfig: vi.fn(async () => {
