@@ -1,8 +1,14 @@
 import { existsSync } from "node:fs";
 import { dataPath } from "../data-dir";
+import { readOpenApiExecutionConfig, type OpenApiExecutionConfig } from "./credentials";
 import { resolveBearerCwd } from "./credentials";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
-import { getRpcSession, startRpcSession, type AgentSessionWrapper } from "../rpc-manager";
+import {
+  getRpcSession,
+  startRpcSession,
+  type AgentSessionWrapper,
+  type StartRpcSessionOptions,
+} from "../rpc-manager";
 import { extractMessageText } from "../../shared/message-content";
 import type { ContextUsage } from "../pi-types";
 
@@ -212,10 +218,37 @@ function writeSessionMapping(cwd: string, mapping: OpenApiSessionMapping): void 
   writeJsonSidecar(sessionStorePath(), store);
 }
 
-const SESSION_START_OPTIONS = { permissionMode: "full_access" } as const;
+const SESSION_SOURCE = "scheduled" as const;
 
-function startOpenApiSession(sessionId: string, sessionFile: string, cwd: string) {
-  return startRpcSession(sessionId, sessionFile, cwd, undefined, "scheduled", SESSION_START_OPTIONS);
+type RpcThinkingLevel = NonNullable<StartRpcSessionOptions["thinkingLevel"]>;
+
+function startOpenApiSession(
+  sessionId: string,
+  sessionFile: string,
+  cwd: string,
+  config: OpenApiExecutionConfig,
+) {
+  return startRpcSession(
+    sessionId,
+    sessionFile,
+    cwd,
+    config.toolNames ?? undefined,
+    SESSION_SOURCE,
+    {
+      permissionMode: config.permissionMode,
+      ...(config.model ? { model: config.model } : {}),
+      ...(config.thinkingLevel
+        ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel }
+        : {}),
+    },
+  );
+}
+
+export function terminateOpenApiSession(cwd: string): void {
+  const mapping = readSessionStore()[cwd];
+  if (!mapping) return;
+  const live = getRpcSession(mapping.sessionId);
+  if (live?.isAlive()) live.destroy();
 }
 
 type AssistantStateMessage = {
@@ -313,13 +346,14 @@ export const rpcOpenApiPort: OpenApiSessionPort = {
   async ensureSession(cwd: string): Promise<OpenApiSession> {
     const live = liveSessionOf(cwd);
     if (live) return live;
+    const config = readOpenApiExecutionConfig(cwd);
     const mapping = readSessionStore()[cwd];
     if (mapping?.sessionFile && existsSync(mapping.sessionFile)) {
-      const { session } = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd);
+      const { session } = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd, config);
       return new RpcOpenApiSession(session);
     }
     const tempKey = `__open_api__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const { session, realSessionId } = await startOpenApiSession(tempKey, "", cwd);
+    const { session, realSessionId } = await startOpenApiSession(tempKey, "", cwd, config);
     writeSessionMapping(cwd, {
       sessionId: realSessionId,
       sessionFile: session.sessionFile ?? "",

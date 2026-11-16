@@ -230,6 +230,52 @@ function validateMaxLifetimeMs(raw: unknown): number | null {
   return raw;
 }
 
+export interface ExecutionConfigValues {
+  provider: string | null;
+  modelId: string | null;
+  thinkingLevel: string | null;
+  toolNames: string[] | null;
+  permissionMode: BackgroundPermissionMode | null;
+}
+
+export function validateExecutionConfig(raw: unknown): ExecutionConfigValues {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new SchedulerValidationError("executionConfig", "executionConfig must be an object");
+  }
+  const { model, toolNames, permissionMode, thinkingLevel } = raw as {
+    model?: unknown;
+    toolNames?: unknown;
+    permissionMode?: unknown;
+    thinkingLevel?: unknown;
+  };
+  let provider: string | null = null;
+  let modelId: string | null = null;
+  if (model !== undefined && model !== null) {
+    if (typeof model !== "object" || Array.isArray(model)) {
+      throw new SchedulerValidationError("model", "model must be an object");
+    }
+    const { provider: rawProvider, modelId: rawModelId } = model as {
+      provider?: unknown;
+      modelId?: unknown;
+    };
+    provider = validateOptionalString("model.provider", rawProvider);
+    modelId = validateOptionalString("model.modelId", rawModelId);
+    if ((provider === null) !== (modelId === null)) {
+      throw new SchedulerValidationError("model", "model requires both provider and modelId");
+    }
+  }
+  return {
+    provider,
+    modelId,
+    thinkingLevel: validateOptionalString("thinkingLevel", thinkingLevel),
+    toolNames: validateToolNames(toolNames),
+    permissionMode:
+      permissionMode === undefined || permissionMode === null
+        ? null
+        : validatePermissionMode(permissionMode),
+  };
+}
+
 function computeNextRun(cron: string, enabled: boolean, timezone: string): number | null {
   if (!enabled) return null;
   try {

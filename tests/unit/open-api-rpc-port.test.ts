@@ -14,6 +14,7 @@ vi.mock("@/lib/server/rpc-manager", () => ({
 }));
 
 import { rpcOpenApiPort } from "@/lib/server/open-api/open-api-service";
+import { saveOpenApiExecutionConfig } from "@/lib/server/open-api/credentials";
 import { dataPath } from "@/lib/server/data-dir";
 
 let dataDir: string;
@@ -108,6 +109,49 @@ describe("rpc open api port session creation", () => {
       undefined,
       "scheduled",
       { permissionMode: "full_access" },
+    );
+  });
+
+  it("applies the saved execution config when starting a session", async () => {
+    saveOpenApiExecutionConfig("/work", {
+      model: { provider: "openai", modelId: "gpt-5" },
+      toolNames: ["read", "edit"],
+      permissionMode: "auto_deny",
+      thinkingLevel: "high",
+    });
+    const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
+    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+
+    await rpcOpenApiPort.ensureSession("/work");
+
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      expect.stringMatching(/^__open_api__/),
+      "",
+      "/work",
+      ["read", "edit"],
+      "scheduled",
+      {
+        permissionMode: "auto_deny",
+        model: { provider: "openai", modelId: "gpt-5" },
+        thinkingLevel: "high",
+      },
+    );
+  });
+
+  it("inherits the session default for unspecified model, tools, and thinking level", async () => {
+    saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
+    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+
+    await rpcOpenApiPort.ensureSession("/work");
+
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      expect.anything(),
+      "",
+      "/work",
+      undefined,
+      "scheduled",
+      { permissionMode: "auto_deny" },
     );
   });
 

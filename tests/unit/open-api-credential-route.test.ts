@@ -1,8 +1,19 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+
+const mocks = vi.hoisted(() => ({
+  getRpcSession: vi.fn(),
+  startRpcSession: vi.fn(),
+}));
+
+vi.mock("@/lib/server/rpc-manager", () => ({
+  getRpcSession: mocks.getRpcSession,
+  startRpcSession: mocks.startRpcSession,
+}));
+
 import { GET, POST } from "@/app/api/open-api-credential/route";
 import {
   readOpenApiEntry,
@@ -49,7 +60,7 @@ describe("GET /api/open-api-credential", () => {
   it("reports disabled with no token for an unknown cwd", async () => {
     const res = await GET(getReq(CWD));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ enabled: false, token: null });
+    expect(await res.json()).toEqual({ enabled: false, token: null, executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null } });
   });
 
   it("reports the enabled entry with its token", async () => {
@@ -58,7 +69,7 @@ describe("GET /api/open-api-credential", () => {
     expect(entry?.enabled).toBe(true);
 
     const res = await GET(getReq(CWD));
-    expect(await res.json()).toEqual({
+    expect(await res.json()).toMatchObject({
       enabled: true,
       token: entry?.token,
     });
@@ -117,6 +128,82 @@ describe("POST /api/open-api-credential", () => {
       }),
     )).toBeNull();
     expect(readOpenApiEntry(CWD)?.token).toBe(first.token);
+  });
+
+  function configReq(cwd: string, config: unknown): NextRequest {
+    return new NextRequest("http://localhost:30143/api/open-api-credential", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ cwd, action: "saveConfig", config }),
+    });
+  }
+
+  function writeMapping(cwd: string, sessionId: string): void {
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(
+      join(dataDir, "open-api-sessions.json"),
+      JSON.stringify({ [cwd]: { sessionId, sessionFile: "" } }),
+      "utf8",
+    );
+  }
+
+  describe("saveConfig", () => {
+    it("GET reports the default execution config for a cwd without one", async () => {
+      const res = await GET(getReq(CWD));
+      expect(await res.json()).toMatchObject({
+        executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null },
+      });
+    });
+
+    it("saves a valid config and echoes it back", async () => {
+      const res = await POST(configReq(CWD, {
+        model: { provider: "openai", modelId: "gpt-5" },
+        toolNames: ["read", "edit"],
+        permissionMode: "auto_deny",
+        thinkingLevel: "high",
+      }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        executionConfig: {
+          model: { provider: "openai", modelId: "gpt-5" },
+          toolNames: ["read", "edit"],
+          permissionMode: "auto_deny",
+          thinkingLevel: "high",
+        },
+      });
+      expect((await GET(getReq(CWD))).status).toBe(200);
+      expect(await (await GET(getReq(CWD))).json()).toMatchObject({
+        executionConfig: { permissionMode: "auto_deny", thinkingLevel: "high" },
+      });
+    });
+
+    it("400s on an illegal value without saving", async () => {
+      const res = await POST(configReq(CWD, { permissionMode: "confirm" }));
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { error?: string };
+      expect(body.error).toContain("permissionMode");
+    });
+
+    it("terminates the open api session when the config changes", async () => {
+      const destroy = vi.fn();
+      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy });
+      writeMapping(CWD, "session-1");
+
+      await POST(configReq(CWD, { permissionMode: "auto_deny" }));
+
+      expect(destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not terminate the session when the saved config is unchanged", async () => {
+      await POST(configReq(CWD, { permissionMode: "auto_deny" }));
+      const destroy = vi.fn();
+      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy });
+      writeMapping(CWD, "session-1");
+
+      await POST(configReq(CWD, { permissionMode: "auto_deny" }));
+
+      expect(destroy).not.toHaveBeenCalled();
+    });
   });
 
   it("400s on an unknown action", async () => {
