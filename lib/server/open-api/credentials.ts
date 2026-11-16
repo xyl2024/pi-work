@@ -1,12 +1,56 @@
 import { randomBytes } from "node:crypto";
 import { dataPath } from "../data-dir";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
+import {
+  SchedulerValidationError,
+  validateExecutionConfig,
+  type ExecutionConfigValues,
+} from "../scheduler/store";
+import type { BackgroundPermissionMode } from "../../shared/permission-mode";
 
 const FILE_NAME = "open-api-tokens.json";
+
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+export type OpenApiExecutionConfig = {
+  model: { provider: string; modelId: string } | null;
+  toolNames: string[] | null;
+  permissionMode: BackgroundPermissionMode;
+  thinkingLevel: string | null;
+};
+
+export const DEFAULT_OPEN_API_EXECUTION_CONFIG: OpenApiExecutionConfig = {
+  model: null,
+  toolNames: null,
+  permissionMode: "full_access",
+  thinkingLevel: null,
+};
+
+function normalizeExecutionConfig(values: ExecutionConfigValues): OpenApiExecutionConfig {
+  if (values.thinkingLevel !== null && !(THINKING_LEVELS as readonly string[]).includes(values.thinkingLevel)) {
+    throw new SchedulerValidationError(
+      "thinkingLevel",
+      `thinkingLevel must be one of: ${THINKING_LEVELS.join(", ")}`,
+    );
+  }
+  return {
+    model: values.provider && values.modelId ? { provider: values.provider, modelId: values.modelId } : null,
+    toolNames: values.toolNames,
+    permissionMode: values.permissionMode ?? DEFAULT_OPEN_API_EXECUTION_CONFIG.permissionMode,
+    thinkingLevel: values.thinkingLevel,
+  };
+}
+
+function executionConfigEquals(a: OpenApiExecutionConfig, b: OpenApiExecutionConfig): boolean {
+  return (
+    JSON.stringify(a) === JSON.stringify(b)
+  );
+}
 
 export type OpenApiCredentialsEntry = {
   token: string;
   enabled: boolean;
+  executionConfig?: OpenApiExecutionConfig;
 };
 
 type OpenApiTokenStore = Record<string, OpenApiCredentialsEntry>;
@@ -57,6 +101,23 @@ export function disableOpenApiToken(cwd: string): void {
 
 export function readOpenApiEntry(cwd: string): OpenApiCredentialsEntry | null {
   return readStore()[cwd] ?? null;
+}
+
+export function readOpenApiExecutionConfig(cwd: string): OpenApiExecutionConfig {
+  return readStore()[cwd]?.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
+}
+
+export function saveOpenApiExecutionConfig(
+  cwd: string,
+  raw: unknown,
+): { config: OpenApiExecutionConfig; changed: boolean } {
+  const config = normalizeExecutionConfig(validateExecutionConfig(raw));
+  const store = readStore();
+  const entry = store[cwd] ?? { token: createToken(), enabled: false };
+  const changed = !executionConfigEquals(entry.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG, config);
+  store[cwd] = { ...entry, executionConfig: config };
+  writeStore(store);
+  return { config, changed };
 }
 
 function bearerTokenFrom(req: { headers: { get(name: string): string | null } }): string | null {
