@@ -7,17 +7,11 @@ import {
   ExecutionPermissionModeSelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
-  dropdownOptionStyle,
-  dropdownPanelStyle,
-  pillTriggerStyle,
-  useDropdown,
 } from "@/components/execution-config/ExecutionConfigControls";
 import { inputStyle } from "@/components/scheduler/styles";
 import type { SchedulerModelMeta, SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
 import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
-
-export { dropdownOptionStyle, dropdownPanelStyle, pillTriggerStyle, useDropdown };
 
 export function Field({
   label,

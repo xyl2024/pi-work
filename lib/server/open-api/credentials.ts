@@ -14,8 +14,6 @@ import {
 
 const FILE_NAME = "open-api-tokens.json";
 
-export { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig };
-
 function normalizeExecutionConfig(values: ExecutionConfigValues): OpenApiExecutionConfig {
   if (
     values.thinkingLevel !== null &&

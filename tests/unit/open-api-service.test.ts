@@ -1,7 +1,18 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const rpcMocks = vi.hoisted(() => ({
+  getRpcSession: vi.fn(),
+  startRpcSession: vi.fn(),
+}));
+
+vi.mock("@/lib/server/rpc-manager", () => ({
+  getRpcSession: rpcMocks.getRpcSession,
+  startRpcSession: rpcMocks.startRpcSession,
+}));
+
 import {
   handleOpenApiAbort,
   handleOpenApiPrompt,
@@ -11,7 +22,12 @@ import {
   type OpenApiSessionPort,
   type OpenApiStatusSnapshot,
 } from "@/lib/server/open-api/open-api-service";
-import { enableOpenApiEntry } from "@/lib/server/open-api/credentials";
+import { enableOpenApiEntry, saveOpenApiExecutionConfig } from "@/lib/server/open-api/credentials";
+import {
+  rpcOpenApiPort,
+  terminateOpenApiSession,
+} from "@/lib/server/open-api/open-api-service";
+import { dataPath } from "@/lib/server/data-dir";
 
 let dataDir: string;
 let savedDataDir: string | undefined;
@@ -367,6 +383,112 @@ describe("open api queue timeout", () => {
     expect(await res.json()).toEqual({ dispatched: "follow_up" });
     expect(session.prompts).toContain("survivor");
     expect(session.prompts).not.toContain("doomed");
+  });
+});
+
+describe("open api session lifecycle", () => {
+  function fakeWrapper(overrides: { isAlive?: boolean } = {}) {
+    return {
+      isAlive: () => overrides.isAlive ?? false,
+      isRunning: () => false,
+      inner: { isCompacting: false, agent: { state: { messages: [] } } },
+      snapshotPendingGates: () => [],
+      getContextUsage: () => undefined,
+      sessionFile: "",
+      send: vi.fn().mockResolvedValue(null),
+      destroy: vi.fn(),
+    };
+  }
+
+  function sessionMapping(): Record<string, { sessionId: string; sessionFile: string }> {
+    const file = dataPath("open-api-sessions.json");
+    if (!existsSync(file)) return {};
+    return JSON.parse(readFileSync(file, "utf8"));
+  }
+
+  it("passes the saved four-field config to startRpcSession options", async () => {
+    saveOpenApiExecutionConfig("/work", {
+      model: { provider: "openai", modelId: "gpt-5" },
+      toolNames: ["read", "edit"],
+      permissionMode: "auto_deny",
+      thinkingLevel: "high",
+    });
+    const wrapper = fakeWrapper();
+    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+
+    const res = await prompt(rpcOpenApiPort, { prompt: "hi" }, tokenFor("/work"));
+
+    expect(res.status).toBe(202);
+    expect(rpcMocks.startRpcSession).toHaveBeenCalledWith(
+      expect.anything(),
+      "",
+      "/work",
+      ["read", "edit"],
+      "scheduled",
+      {
+        permissionMode: "auto_deny",
+        model: { provider: "openai", modelId: "gpt-5" },
+        thinkingLevel: "high",
+      },
+    );
+  });
+
+  it("terminating after a config change clears the mapping so the next prompt rebuilds", async () => {
+    saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    const wrapper = fakeWrapper({ isAlive: true });
+    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    await prompt(rpcOpenApiPort, { prompt: "first" }, tokenFor("/work"));
+    expect(sessionMapping()["/work"]?.sessionId).toBe("real-1");
+
+    rpcMocks.getRpcSession.mockReturnValue(wrapper);
+    const { changed } = saveOpenApiExecutionConfig("/work", { permissionMode: "full_access" });
+    expect(changed).toBe(true);
+    terminateOpenApiSession("/work");
+
+    expect(wrapper.destroy).toHaveBeenCalledTimes(1);
+    expect(sessionMapping()["/work"]).toBeUndefined();
+
+    rpcMocks.startRpcSession.mockResolvedValue({ session: fakeWrapper(), realSessionId: "real-2" });
+    await prompt(rpcOpenApiPort, { prompt: "second" }, tokenFor("/work"));
+
+    expect(rpcMocks.startRpcSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("terminating also clears a stale mapping whose session is no longer alive", () => {
+    rpcMocks.getRpcSession.mockReturnValue(undefined);
+    const file = dataPath("open-api-sessions.json");
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({ "/work": { sessionId: "dead-1", sessionFile: "" } }),
+      "utf8",
+    );
+
+    terminateOpenApiSession("/work");
+
+    expect(sessionMapping()["/work"]).toBeUndefined();
+  });
+
+  it("keeps the live session across an unchanged config save", async () => {
+    saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    const { changed } = saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    expect(changed).toBe(false);
+
+    const wrapper = fakeWrapper({ isAlive: true });
+    rpcMocks.getRpcSession.mockReturnValue(wrapper);
+    const file = dataPath("open-api-sessions.json");
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({ "/work": { sessionId: "live-1", sessionFile: "" } }),
+      "utf8",
+    );
+
+    const res = await prompt(rpcOpenApiPort, { prompt: "hi" }, tokenFor("/work"));
+
+    expect(res.status).toBe(202);
+    expect(rpcMocks.startRpcSession).not.toHaveBeenCalled();
+    expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 });
 

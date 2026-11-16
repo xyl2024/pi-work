@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { dataPath } from "../data-dir";
-import { readOpenApiExecutionConfig, type OpenApiExecutionConfig } from "./credentials";
+import { readOpenApiExecutionConfig } from "./credentials";
 import { resolveBearerCwd } from "./credentials";
+import type { OpenApiExecutionConfig } from "../../shared/open-api-execution-config";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import {
   getRpcSession,
@@ -245,10 +246,13 @@ function startOpenApiSession(
 }
 
 export function terminateOpenApiSession(cwd: string): void {
-  const mapping = readSessionStore()[cwd];
+  const store = readSessionStore();
+  const mapping = store[cwd];
   if (!mapping) return;
   const live = getRpcSession(mapping.sessionId);
   if (live?.isAlive()) live.destroy();
+  delete store[cwd];
+  writeJsonSidecar(sessionStorePath(), store);
 }
 
 type AssistantStateMessage = {

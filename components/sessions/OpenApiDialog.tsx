@@ -21,37 +21,40 @@ import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import {
   ExecutionModelSelect,
+  ExecutionModelValue,
   ExecutionPermissionModeSelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
+import { accentButtonStyle } from "@/components/scheduler/styles";
 
 const example = curlExample();
 
 interface ConfigDraft {
-  provider: string | null;
-  modelId: string | null;
-  thinkingLevel: string | null;
+  execution: ExecutionModelValue;
   toolSelection: ToolSelection;
   permissionMode: BackgroundPermissionMode;
 }
 
 function draftFromConfig(config: OpenApiExecutionConfig): ConfigDraft {
   return {
-    provider: config.model?.provider ?? null,
-    modelId: config.model?.modelId ?? null,
-    thinkingLevel: config.thinkingLevel,
+    execution: {
+      provider: config.model?.provider ?? null,
+      modelId: config.model?.modelId ?? null,
+      thinkingLevel: config.thinkingLevel,
+    },
     toolSelection: config.toolNames ?? "all",
     permissionMode: config.permissionMode,
   };
 }
 
 function configFromDraft(draft: ConfigDraft): OpenApiExecutionConfig {
+  const { provider, modelId, thinkingLevel } = draft.execution;
   return {
-    model: draft.provider && draft.modelId ? { provider: draft.provider, modelId: draft.modelId } : null,
+    model: provider && modelId ? { provider, modelId } : null,
     toolNames: draft.toolSelection === "all" ? null : draft.toolSelection,
     permissionMode: draft.permissionMode,
-    thinkingLevel: draft.thinkingLevel,
+    thinkingLevel,
   };
 }
 
@@ -74,6 +77,11 @@ export function OpenApiDialog({
   const [toolsLoading, setToolsLoading] = useState(false);
   const [toolsError, setToolsError] = useState<string | null>(null);
   const [customExpanded, setCustomExpanded] = useState(false);
+  const [reloadId, setReloadId] = useState(0);
+
+  const reloadTools = async () => {
+    setReloadId((id) => id + 1);
+  };
 
   useEffect(() => {
     setPortalEl(document.body);
@@ -119,7 +127,7 @@ export function OpenApiDialog({
     return () => {
       cancelled = true;
     };
-  }, [cwd, t]);
+  }, [cwd, reloadId, t]);
 
   const updateDraft = (partial: Partial<ConfigDraft>) => {
     setDraft((prev) => ({ ...prev, ...partial }));
@@ -142,20 +150,23 @@ export function OpenApiDialog({
       <div style={{ borderTop: "1px solid var(--border)", margin: "2px 0" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <ExecutionModelSelect
-          value={{ provider: draft.provider, modelId: draft.modelId, thinkingLevel: draft.thinkingLevel }}
+          value={draft.execution}
           meta={meta}
           onChange={(change) =>
             updateDraft({
-              provider: change.provider,
-              modelId: change.modelId,
-              ...(change.thinkingLevel !== undefined ? { thinkingLevel: change.thinkingLevel } : {}),
+              execution: {
+                ...draft.execution,
+                provider: change.provider,
+                modelId: change.modelId,
+                ...(change.thinkingLevel !== undefined ? { thinkingLevel: change.thinkingLevel } : {}),
+              },
             })
           }
         />
         <ExecutionThinkingSelect
-          value={{ provider: draft.provider, modelId: draft.modelId, thinkingLevel: draft.thinkingLevel }}
+          value={draft.execution}
           meta={meta}
-          onChange={(level) => updateDraft({ thinkingLevel: level })}
+          onChange={(level) => updateDraft({ execution: { ...draft.execution, thinkingLevel: level } })}
         />
         <ExecutionToolsSelect
           toolSelection={draft.toolSelection}
@@ -164,17 +175,7 @@ export function OpenApiDialog({
           toolsError={toolsError}
           customExpanded={customExpanded}
           onToggleCustomExpanded={() => setCustomExpanded((value) => !value)}
-          onRetry={async () => {
-            setToolsLoading(true);
-            setToolsError(null);
-            try {
-              setAvailableTools(await listToolsForCwd(cwd));
-            } catch (error) {
-              setToolsError(error instanceof Error ? error.message : t("Failed to load tools"));
-            } finally {
-              setToolsLoading(false);
-            }
-          }}
+          onRetry={reloadTools}
           onChange={(selection) => updateDraft({ toolSelection: selection })}
         />
         <ExecutionPermissionModeSelect
@@ -187,17 +188,7 @@ export function OpenApiDialog({
               type="button"
               disabled={state.busy}
               onClick={() => { void store.saveConfig(configFromDraft(draft)); }}
-              style={{
-                padding: "6px 14px",
-                background: "var(--accent)",
-                border: "none",
-                borderRadius: "var(--radius-sm)",
-                color: "white",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: state.busy ? "default" : "pointer",
-                opacity: state.busy ? 0.6 : 1,
-              }}
+              style={accentButtonStyle(state.busy)}
             >
               {state.busy ? t("Saving...") : t("Save config")}
             </button>
