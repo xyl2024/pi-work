@@ -86,11 +86,21 @@ describe("openApiPanel default selection", () => {
     expect(openApiPanel.get().selectedCwd).toBe("/cfg/x");
   });
 
-  it("reselects the current project when init runs again", () => {
+  it("keeps the user's selection when init runs again for a cwd change", () => {
     const rows = selectOpenApiProjects([WS_A, WS_B], []);
 
     openApiPanel.init(rows, null);
     openApiPanel.select("/ws/a");
+    openApiPanel.init(rows, "/ws/b");
+
+    expect(openApiPanel.get().selectedCwd).toBe("/ws/a");
+  });
+
+  it("falls back to the current cwd when the selection is no longer in the list", () => {
+    const rows = selectOpenApiProjects([WS_A, WS_B], []);
+
+    openApiPanel.init(rows, null);
+    openApiPanel.select("/ws/gone");
     openApiPanel.init(rows, "/ws/b");
 
     expect(openApiPanel.get().selectedCwd).toBe("/ws/b");

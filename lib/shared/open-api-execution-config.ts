@@ -16,3 +16,8 @@ export const DEFAULT_OPEN_API_EXECUTION_CONFIG: OpenApiExecutionConfig = {
 };
 
 export const OPEN_API_THINKING_LEVELS = THINKING_LEVEL_ORDER;
+
+export type OpenApiConfiguredProject = {
+  cwd: string;
+  enabled: boolean;
+};

@@ -1,17 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
+import type {
+  OpenApiConfiguredProject,
+  OpenApiExecutionConfig,
+} from "@/lib/shared/open-api-execution-config";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 
 export interface OpenApiWorkspaceInput {
   cwd: string;
   lastUsed: string;
-}
-
-export interface OpenApiConfiguredInput {
-  cwd: string;
-  enabled: boolean;
 }
 
 export interface OpenApiProjectRow {
@@ -22,7 +20,7 @@ export interface OpenApiProjectRow {
 
 export interface OpenApiDraft {
   draft: OpenApiExecutionConfig;
-  saved: OpenApiExecutionConfig;
+  saved?: OpenApiExecutionConfig;
 }
 
 export interface OpenApiPanelState {
@@ -35,7 +33,7 @@ const INITIAL: OpenApiPanelState = { rows: [], selectedCwd: null, drafts: {} };
 
 export function selectOpenApiProjects(
   workspaces: readonly OpenApiWorkspaceInput[],
-  configured: readonly OpenApiConfiguredInput[],
+  configured: readonly OpenApiConfiguredProject[],
 ): OpenApiProjectRow[] {
   const enabledByCwd = new Map(configured.map((entry) => [entry.cwd, entry.enabled]));
   const sortedWorkspaces = [...workspaces].sort((a, b) =>
@@ -58,7 +56,19 @@ function executionConfigEquals(
   a: OpenApiExecutionConfig,
   b: OpenApiExecutionConfig,
 ): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  const modelEquals =
+    (a.model === null && b.model === null) ||
+    (a.model !== null &&
+      b.model !== null &&
+      a.model.provider === b.model.provider &&
+      a.model.modelId === b.model.modelId);
+  const toolNamesEquals =
+    (a.toolNames === null && b.toolNames === null) ||
+    (a.toolNames !== null &&
+      b.toolNames !== null &&
+      a.toolNames.length === b.toolNames.length &&
+      a.toolNames.every((name, i) => name === b.toolNames?.[i]));
+  return modelEquals && toolNamesEquals && a.permissionMode === b.permissionMode && a.thinkingLevel === b.thinkingLevel;
 }
 
 export function selectOpenApiPanelDirty(state: OpenApiPanelState): boolean {
@@ -117,7 +127,15 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
       );
     },
     init(rows, currentCwd) {
-      patch({ rows: [...rows], selectedCwd: selectDefaultSelection(rows, currentCwd) });
+      const current = state.selectedCwd;
+      const keepSelection =
+        current !== null && rows.some((row) => row.cwd === current);
+      patch({
+        rows: [...rows],
+        selectedCwd: keepSelection
+          ? current
+          : selectDefaultSelection(rows, currentCwd),
+      });
     },
     select(cwd) {
       if (state.selectedCwd === cwd) return;

@@ -9,6 +9,7 @@ import {
 import {
   DEFAULT_OPEN_API_EXECUTION_CONFIG,
   OPEN_API_THINKING_LEVELS,
+  type OpenApiConfiguredProject,
   type OpenApiExecutionConfig,
 } from "../../shared/open-api-execution-config";
 
@@ -90,9 +91,7 @@ export function disableOpenApiToken(cwd: string): void {
   mutateEntry(cwd, (entry) => ({ ...entry, enabled: false }));
 }
 
-export type OpenApiConfiguredEntry = {
-  cwd: string;
-  enabled: boolean;
+export type OpenApiConfiguredEntry = OpenApiConfiguredProject & {
   executionConfig: OpenApiExecutionConfig;
 };
 
