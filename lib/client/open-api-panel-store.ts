@@ -80,6 +80,7 @@ type OpenApiPanelStore = {
   useSnapshot(): OpenApiPanelState;
   init(rows: readonly OpenApiProjectRow[], currentCwd: string | null): void;
   select(cwd: string): void;
+  setEnabled(cwd: string, enabled: boolean): void;
   setDraft(cwd: string, config: OpenApiExecutionConfig): void;
   markSaved(cwd: string, config: OpenApiExecutionConfig): void;
   reset(): void;
@@ -119,6 +120,12 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
     select(cwd) {
       if (state.selectedCwd === cwd) return;
       patch({ selectedCwd: cwd });
+    },
+    setEnabled(cwd, enabled) {
+      if (!state.rows.some((row) => row.cwd === cwd)) return;
+      patch({
+        rows: state.rows.map((row) => (row.cwd === cwd ? { ...row, enabled } : row)),
+      });
     },
     setDraft(cwd, config) {
       const existing = state.drafts[cwd];

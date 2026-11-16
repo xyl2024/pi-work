@@ -286,7 +286,7 @@ export function OpenApiDialog({
                 type="button"
                 disabled={state.busy}
                 onClick={() => { void store.enable(); }}
-                className="open-api-dialog__ghost"
+                className="open-api-credential__ghost"
                 style={{
                   alignSelf: "flex-start",
                   padding: "7px 12px",
@@ -320,10 +320,10 @@ export function OpenApiDialog({
                 >
                   {state.entry?.token}
                 </code>
-                <SmallButton className="open-api-dialog__ghost" onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
+                <SmallButton className="open-api-credential__ghost" onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
                   {state.copied === "token" ? t("Copied") : t("Copy")}
                 </SmallButton>
-                <SmallButton className="open-api-dialog__ghost" disabled={state.busy} onClick={() => { void store.reset(); }}>
+                <SmallButton className="open-api-credential__ghost" disabled={state.busy} onClick={() => { void store.reset(); }}>
                   {t("Reset token")}
                 </SmallButton>
               </div>
@@ -341,7 +341,7 @@ export function OpenApiDialog({
                     whiteSpace: "pre",
                   }}
                 >{example}</pre>
-                <SmallButton className="open-api-dialog__ghost" onClick={() => { void copy("example", example); }}>
+                <SmallButton className="open-api-credential__ghost" onClick={() => { void copy("example", example); }}>
                   {state.copied === "example" ? t("Copied") : t("Copy example")}
                 </SmallButton>
               </div>
@@ -349,7 +349,7 @@ export function OpenApiDialog({
                 type="button"
                 disabled={state.busy}
                 onClick={() => { void store.disable(); }}
-                className="open-api-dialog__ghost"
+                className="open-api-credential__ghost"
                 style={{
                   alignSelf: "flex-start",
                   padding: "5px 10px",

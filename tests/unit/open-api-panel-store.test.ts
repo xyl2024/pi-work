@@ -143,3 +143,24 @@ describe("openApiPanel dirty drafts", () => {
     expect(selectOpenApiPanelDirty(openApiPanel.get())).toBe(false);
   });
 });
+
+describe("openApiPanel credential sync", () => {
+  it("marks a project enabled in the left column right after enabling", () => {
+    openApiPanel.init(selectOpenApiProjects([WS_A, WS_B], []), null);
+
+    openApiPanel.setEnabled("/ws/a", true);
+
+    const row = openApiPanel.get().rows.find((r) => r.cwd === "/ws/a");
+    expect(row?.enabled).toBe(true);
+  });
+
+  it("keeps a disabled project in the list with the indicator off", () => {
+    openApiPanel.init(selectOpenApiProjects([], [{ cwd: "/ws/a", enabled: true }]), null);
+
+    openApiPanel.setEnabled("/ws/a", false);
+
+    const row = openApiPanel.get().rows.find((r) => r.cwd === "/ws/a");
+    expect(row?.enabled).toBe(false);
+    expect(openApiPanel.get().rows.map((r) => r.cwd)).toContain("/ws/a");
+  });
+});
