@@ -4,6 +4,7 @@ import {
   curlExample,
   type OpenApiCredentialsAdapter,
 } from "@/lib/client/open-api-credentials-store";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 
 function fakeAdapter(overrides: Partial<OpenApiCredentialsAdapter> = {}): OpenApiCredentialsAdapter {
   return {
@@ -11,6 +12,7 @@ function fakeAdapter(overrides: Partial<OpenApiCredentialsAdapter> = {}): OpenAp
     enable: vi.fn(async () => ({ enabled: true, token: "owk_new" })),
     reset: vi.fn(async () => ({ enabled: true, token: "owk_reset" })),
     disable: vi.fn(async () => ({ enabled: false, token: null })),
+    saveConfig: vi.fn(async (_cwd: string, config: OpenApiExecutionConfig) => ({ enabled: false, token: null, executionConfig: config })),
     ...overrides,
   };
 }
@@ -76,6 +78,68 @@ describe("open api credentials store", () => {
 
     await store.enable();
     expect(store.get().phase).toBe("error");
+    expect(store.get().busy).toBe(false);
+  });
+
+  it("saveConfig sends the config and lands the returned entry", async () => {
+    const adapter = fakeAdapter();
+    const store = createOpenApiCredentialsStore(adapter);
+    store.load("/home/me/project");
+    await vi.waitFor(() => expect(store.get().phase).toBe("ready"));
+
+    const config: OpenApiExecutionConfig = {
+      model: { provider: "anthropic", modelId: "claude-x" },
+      toolNames: ["read", "bash"],
+      permissionMode: "auto_deny",
+      thinkingLevel: "low",
+    };
+    const save = store.saveConfig(config);
+    expect(store.get().busy).toBe(true);
+    await save;
+    expect(adapter.saveConfig).toHaveBeenCalledWith("/home/me/project", config);
+    expect(store.get().busy).toBe(false);
+    expect(store.get().entry?.executionConfig).toEqual(config);
+  });
+
+  it("saveConfig clears the copied flag and a prior config error", async () => {
+    const adapter = fakeAdapter();
+    const store = createOpenApiCredentialsStore(adapter);
+    store.load("/home/me/project");
+    await vi.waitFor(() => expect(store.get().phase).toBe("ready"));
+    adapter.saveConfig = vi.fn(async () => {
+      throw new Error("thinkingLevel must be one of: off, minimal, low, medium, high, xhigh, max");
+    });
+    await store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG);
+    expect(store.get().configError).toContain("thinkingLevel");
+
+    adapter.saveConfig = vi.fn(async (_cwd, config) => ({ enabled: false, token: null, executionConfig: config }));
+    store.markCopied("token");
+    await store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG);
+    expect(store.get().configError).toBeNull();
+    expect(store.get().copied).toBeNull();
+  });
+
+  it("a failed saveConfig keeps phase ready and clears busy", async () => {
+    const adapter = fakeAdapter({
+      saveConfig: vi.fn(async () => {
+        throw new Error("model requires both provider and modelId");
+      }),
+    });
+    const store = createOpenApiCredentialsStore(adapter);
+    store.load("/home/me/project");
+    await vi.waitFor(() => expect(store.get().phase).toBe("ready"));
+
+    await store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG);
+    expect(store.get().phase).toBe("ready");
+    expect(store.get().busy).toBe(false);
+    expect(store.get().configError).toBe("model requires both provider and modelId");
+  });
+
+  it("saveConfig without a cwd is a no-op", async () => {
+    const adapter = fakeAdapter();
+    const store = createOpenApiCredentialsStore(adapter);
+    await store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG);
+    expect(adapter.saveConfig).not.toHaveBeenCalled();
     expect(store.get().busy).toBe(false);
   });
 

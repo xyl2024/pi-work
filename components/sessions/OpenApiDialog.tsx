@@ -4,14 +4,56 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/client/clipboard";
+import { listToolsForCwd } from "@/lib/client/agent-client";
+import { fetchSchedulerModelMeta } from "@/lib/client/scheduler-io";
 import {
   createOpenApiCredentialsStore,
   curlExample,
   openApiHttpAdapter,
   useOpenApiCredentialsState,
 } from "@/lib/client/open-api-credentials-store";
+import {
+  DEFAULT_OPEN_API_EXECUTION_CONFIG,
+  type OpenApiExecutionConfig,
+} from "@/lib/shared/open-api-execution-config";
+import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
+import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
+import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
+import {
+  ExecutionModelSelect,
+  ExecutionPermissionModeSelect,
+  ExecutionThinkingSelect,
+  ExecutionToolsSelect,
+} from "@/components/execution-config/ExecutionConfigControls";
 
 const example = curlExample();
+
+interface ConfigDraft {
+  provider: string | null;
+  modelId: string | null;
+  thinkingLevel: string | null;
+  toolSelection: ToolSelection;
+  permissionMode: BackgroundPermissionMode;
+}
+
+function draftFromConfig(config: OpenApiExecutionConfig): ConfigDraft {
+  return {
+    provider: config.model?.provider ?? null,
+    modelId: config.model?.modelId ?? null,
+    thinkingLevel: config.thinkingLevel,
+    toolSelection: config.toolNames ?? "all",
+    permissionMode: config.permissionMode,
+  };
+}
+
+function configFromDraft(draft: ConfigDraft): OpenApiExecutionConfig {
+  return {
+    model: draft.provider && draft.modelId ? { provider: draft.provider, modelId: draft.modelId } : null,
+    toolNames: draft.toolSelection === "all" ? null : draft.toolSelection,
+    permissionMode: draft.permissionMode,
+    thinkingLevel: draft.thinkingLevel,
+  };
+}
 
 export function OpenApiDialog({
   cwd,
@@ -25,6 +67,14 @@ export function OpenApiDialog({
   const state = useOpenApiCredentialsState(store);
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
+  const savedConfig = state.entry?.executionConfig ?? null;
+  const [draft, setDraft] = useState<ConfigDraft>(() => draftFromConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG));
+  const [meta, setMeta] = useState<SchedulerModelMeta | null>(null);
+  const [availableTools, setAvailableTools] = useState<ToolInfo[]>([]);
+  const [toolsLoading, setToolsLoading] = useState(false);
+  const [toolsError, setToolsError] = useState<string | null>(null);
+  const [customExpanded, setCustomExpanded] = useState(false);
+
   useEffect(() => {
     setPortalEl(document.body);
   }, []);
@@ -32,6 +82,48 @@ export function OpenApiDialog({
   useEffect(() => {
     store.load(cwd);
   }, [store, cwd]);
+
+  useEffect(() => {
+    if (state.phase !== "ready") return;
+    setDraft(draftFromConfig(savedConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG));
+  }, [state.phase, savedConfig]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchSchedulerModelMeta()
+      .then((data) => {
+        if (!cancelled) setMeta(data);
+      })
+      .catch(() => {
+        if (!cancelled) setMeta(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setToolsLoading(true);
+    setToolsError(null);
+    listToolsForCwd(cwd)
+      .then((tools) => {
+        if (!cancelled) setAvailableTools(tools);
+      })
+      .catch((error) => {
+        if (!cancelled) setToolsError(error instanceof Error ? error.message : t("Failed to load tools"));
+      })
+      .finally(() => {
+        if (!cancelled) setToolsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cwd, t]);
+
+  const updateDraft = (partial: Partial<ConfigDraft>) => {
+    setDraft((prev) => ({ ...prev, ...partial }));
+  };
 
   if (!portalEl) return null;
 
@@ -44,6 +136,82 @@ export function OpenApiDialog({
     } catch {
     }
   };
+
+  const configSection = (
+    <>
+      <div style={{ borderTop: "1px solid var(--border)", margin: "2px 0" }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <ExecutionModelSelect
+          value={{ provider: draft.provider, modelId: draft.modelId, thinkingLevel: draft.thinkingLevel }}
+          meta={meta}
+          onChange={(change) =>
+            updateDraft({
+              provider: change.provider,
+              modelId: change.modelId,
+              ...(change.thinkingLevel !== undefined ? { thinkingLevel: change.thinkingLevel } : {}),
+            })
+          }
+        />
+        <ExecutionThinkingSelect
+          value={{ provider: draft.provider, modelId: draft.modelId, thinkingLevel: draft.thinkingLevel }}
+          meta={meta}
+          onChange={(level) => updateDraft({ thinkingLevel: level })}
+        />
+        <ExecutionToolsSelect
+          toolSelection={draft.toolSelection}
+          availableTools={availableTools}
+          toolsLoading={toolsLoading}
+          toolsError={toolsError}
+          customExpanded={customExpanded}
+          onToggleCustomExpanded={() => setCustomExpanded((value) => !value)}
+          onRetry={async () => {
+            setToolsLoading(true);
+            setToolsError(null);
+            try {
+              setAvailableTools(await listToolsForCwd(cwd));
+            } catch (error) {
+              setToolsError(error instanceof Error ? error.message : t("Failed to load tools"));
+            } finally {
+              setToolsLoading(false);
+            }
+          }}
+          onChange={(selection) => updateDraft({ toolSelection: selection })}
+        />
+        <ExecutionPermissionModeSelect
+          value={draft.permissionMode}
+          onChange={(mode) => updateDraft({ permissionMode: mode })}
+        />
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              disabled={state.busy}
+              onClick={() => { void store.saveConfig(configFromDraft(draft)); }}
+              style={{
+                padding: "6px 14px",
+                background: "var(--accent)",
+                border: "none",
+                borderRadius: "var(--radius-sm)",
+                color: "white",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: state.busy ? "default" : "pointer",
+                opacity: state.busy ? 0.6 : 1,
+              }}
+            >
+              {state.busy ? t("Saving...") : t("Save config")}
+            </button>
+            <span style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.45 }}>
+              {t("Modifying the config ends the current Open API session; the next task starts fresh with the new config.")}
+            </span>
+          </div>
+          {state.configError && (
+            <span style={{ color: "var(--error)", fontSize: 12 }}>{state.configError}</span>
+          )}
+        </div>
+      </div>
+    </>
+  );
 
   return createPortal(
     <div
@@ -82,6 +250,8 @@ export function OpenApiDialog({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
+          maxHeight: "calc(100vh - 32px)",
+          overflowY: "auto",
         }}
       >
         <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", gap: 8 }}>
@@ -139,6 +309,7 @@ export function OpenApiDialog({
               >
                 {state.busy ? t("Loading...") : t("Enable and generate token")}
               </button>
+              {configSection}
             </>
           ) : (
             <>
@@ -201,6 +372,7 @@ export function OpenApiDialog({
               >
                 {t("Disable")}
               </button>
+              {configSection}
             </>
           )}
         </div>

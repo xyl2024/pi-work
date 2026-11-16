@@ -1,8 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 
-export type OpenApiCredentialEntry = { enabled: boolean; token: string | null };
+export type { OpenApiExecutionConfig };
+
+export { DEFAULT_OPEN_API_EXECUTION_CONFIG };
+
+export type OpenApiCredentialEntry = { enabled: boolean; token: string | null; executionConfig?: OpenApiExecutionConfig };
 
 export type OpenApiCredentialAction = "enable" | "reset" | "disable";
 
@@ -11,6 +16,7 @@ export interface OpenApiCredentialsAdapter {
   enable(cwd: string): Promise<OpenApiCredentialEntry>;
   reset(cwd: string): Promise<OpenApiCredentialEntry>;
   disable(cwd: string): Promise<OpenApiCredentialEntry>;
+  saveConfig(cwd: string, config: OpenApiExecutionConfig): Promise<OpenApiCredentialEntry>;
 }
 
 export interface OpenApiCredentialsState {
@@ -19,6 +25,7 @@ export interface OpenApiCredentialsState {
   entry: OpenApiCredentialEntry | null;
   busy: boolean;
   copied: null | "token" | "example";
+  configError: string | null;
 }
 
 export interface OpenApiCredentialsStore {
@@ -28,6 +35,7 @@ export interface OpenApiCredentialsStore {
   enable(): Promise<void>;
   reset(): Promise<void>;
   disable(): Promise<void>;
+  saveConfig(config: OpenApiExecutionConfig): Promise<void>;
   markCopied(kind: "token" | "example"): void;
 }
 
@@ -37,6 +45,7 @@ const INITIAL: OpenApiCredentialsState = {
   entry: null,
   busy: false,
   copied: null,
+  configError: null,
 };
 
 export function createOpenApiCredentialsStore(
@@ -56,7 +65,7 @@ export function createOpenApiCredentialsStore(
     action: OpenApiCredentialAction,
     cwd: string,
   ): Promise<void> => {
-    patch({ busy: true });
+    patch({ busy: true, configError: null });
     try {
       const entry = await adapter[action](cwd);
       patch({ entry, busy: false, copied: null });
@@ -72,7 +81,7 @@ export function createOpenApiCredentialsStore(
       return () => listeners.delete(listener);
     },
     load(cwd) {
-      patch({ cwd, phase: "loading", entry: null, copied: null });
+      patch({ cwd, phase: "loading", entry: null, copied: null, configError: null });
       adapter
         .load(cwd)
         .then((entry) => {
@@ -87,6 +96,20 @@ export function createOpenApiCredentialsStore(
     enable: () => (state.cwd ? run("enable", state.cwd) : Promise.resolve()),
     reset: () => (state.cwd ? run("reset", state.cwd) : Promise.resolve()),
     disable: () => (state.cwd ? run("disable", state.cwd) : Promise.resolve()),
+    async saveConfig(config) {
+      const cwd = state.cwd;
+      if (!cwd) return;
+      patch({ busy: true, configError: null });
+      try {
+        const entry = await adapter.saveConfig(cwd, config);
+        patch({ entry, busy: false, copied: null });
+      } catch (err) {
+        patch({
+          busy: false,
+          configError: err instanceof Error && err.message ? err.message : "Failed to save config",
+        });
+      }
+    },
     markCopied(kind) {
       patch({ copied: kind });
     },
@@ -99,13 +122,25 @@ export function useOpenApiCredentialsState(
   return useSyncExternalStore(store.subscribe, store.get, () => INITIAL);
 }
 
-function requestEntry(cwd: string, action: OpenApiCredentialAction): Promise<OpenApiCredentialEntry> {
+function requestEntry(
+  cwd: string,
+  action: OpenApiCredentialAction | "saveConfig",
+  config?: unknown,
+): Promise<OpenApiCredentialEntry> {
   return fetch("/api/open-api-credential", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ cwd, action }),
-  }).then((res) => {
-    if (!res.ok) throw new Error(`credential ${action} failed`);
+    body: JSON.stringify({ cwd, action, config }),
+  }).then(async (res) => {
+    if (!res.ok) {
+      let message = "";
+      try {
+        const body = (await res.json()) as { error?: unknown };
+        if (typeof body.error === "string") message = body.error;
+      } catch {
+      }
+      throw new Error(message);
+    }
     return res.json() as Promise<OpenApiCredentialEntry>;
   });
 }
@@ -119,6 +154,7 @@ export const openApiHttpAdapter: OpenApiCredentialsAdapter = {
   enable: (cwd) => requestEntry(cwd, "enable"),
   reset: (cwd) => requestEntry(cwd, "reset"),
   disable: (cwd) => requestEntry(cwd, "disable"),
+  saveConfig: (cwd, config) => requestEntry(cwd, "saveConfig", config),
 };
 
 export function curlExample(): string {

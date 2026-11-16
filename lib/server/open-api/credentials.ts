@@ -6,31 +6,24 @@ import {
   validateExecutionConfig,
   type ExecutionConfigValues,
 } from "../scheduler/store";
-import type { BackgroundPermissionMode } from "../../shared/permission-mode";
+import {
+  DEFAULT_OPEN_API_EXECUTION_CONFIG,
+  OPEN_API_THINKING_LEVELS,
+  type OpenApiExecutionConfig,
+} from "../../shared/open-api-execution-config";
 
 const FILE_NAME = "open-api-tokens.json";
 
-const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-
-export type OpenApiExecutionConfig = {
-  model: { provider: string; modelId: string } | null;
-  toolNames: string[] | null;
-  permissionMode: BackgroundPermissionMode;
-  thinkingLevel: string | null;
-};
-
-export const DEFAULT_OPEN_API_EXECUTION_CONFIG: OpenApiExecutionConfig = {
-  model: null,
-  toolNames: null,
-  permissionMode: "full_access",
-  thinkingLevel: null,
-};
+export { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig };
 
 function normalizeExecutionConfig(values: ExecutionConfigValues): OpenApiExecutionConfig {
-  if (values.thinkingLevel !== null && !(THINKING_LEVELS as readonly string[]).includes(values.thinkingLevel)) {
+  if (
+    values.thinkingLevel !== null &&
+    !(OPEN_API_THINKING_LEVELS as readonly string[]).includes(values.thinkingLevel)
+  ) {
     throw new SchedulerValidationError(
       "thinkingLevel",
-      `thinkingLevel must be one of: ${THINKING_LEVELS.join(", ")}`,
+      `thinkingLevel must be one of: ${OPEN_API_THINKING_LEVELS.join(", ")}`,
     );
   }
   return {
