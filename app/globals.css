@@ -1313,3 +1313,11 @@ span.linenumber {
     backdrop-filter: none;
   }
 }
+
+.open-api-credential__ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.open-api-credential__danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}

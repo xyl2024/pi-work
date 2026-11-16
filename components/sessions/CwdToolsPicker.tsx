@@ -12,6 +12,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ToolCheckRow } from "@/components/ui/ToolPicker";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { accentButtonStyle } from "@/components/scheduler/styles";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import type { ToolSelection } from "@/lib/shared/types";
 import {
@@ -200,7 +201,7 @@ export function CwdToolsPicker({ cwd, open, onClose }: { cwd: string; open: bool
           <span style={{ color: "var(--text-dim)", fontSize: 11 }}>{t("Arrow keys select · Enter confirm · Esc close")}</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <button type="button" onClick={requestClose} disabled={loading || saving} style={{ padding: "5px 12px", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", color: "var(--text)", fontSize: 12, cursor: "pointer" }}>{t("Cancel")}</button>
-            <button type="button" onClick={() => void save()} disabled={loading || saving} style={{ padding: "5px 14px", background: "var(--accent)", border: "none", borderRadius: "var(--radius-sm)", color: "white", fontSize: 12, fontWeight: 600, cursor: saving ? "default" : "pointer", opacity: loading || saving ? 0.6 : 1 }}>{saving ? t("Saving...") : t("Save")}</button>
+            <button type="button" onClick={() => void save()} disabled={loading || saving} style={accentButtonStyle(loading || saving)}>{saving ? t("Saving...") : t("Save")}</button>
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ export interface MainViewParams {
   channels: undefined;
   tokens: undefined;
   memory: undefined;
+  openApi: undefined;
 }
 
 export type MainViewKind = keyof MainViewParams;
@@ -95,6 +96,18 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
       {
         labelKey: "Open memory management",
         keywords: ["memory", "memories", "index", "记忆", "记忆管理"],
+      },
+    ],
+  },
+  openApi: {
+    kind: "openApi",
+    navPriority: 7,
+    labelKey: "Open API management",
+    backLabelKey: "Back to chat",
+    commands: [
+      {
+        labelKey: "Open API settings",
+        keywords: ["open api", "api", "token", "curl", "接口", "开放接口"],
       },
     ],
   },

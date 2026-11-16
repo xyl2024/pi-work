@@ -12,6 +12,7 @@ import { CwdProjectIcon } from "../files/CwdProjectIcon";
 import { CwdFolderDialog } from "./CwdFolderDialog";
 import { useCwdAlias, useCwdAliases, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { chatInputMetrics } from "../chat/chat-input/metrics";
+import { basenameOf } from "@/lib/shared/cwd-basename";
 
 interface CwdPickerProps {
   cwd: string | null;
@@ -24,12 +25,6 @@ interface CwdPickerProps {
   hideTrigger?: boolean;
   iconOnly?: boolean;
   dropdownDirection?: "up" | "down";
-}
-
-function basenameOf(cwd: string): string {
-  const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
-  const parts = cwd.split(sep).filter(Boolean);
-  return parts[parts.length - 1] ?? cwd;
 }
 
 export function CwdPicker({ cwd, onCwdChange, disabled = false, maxWidth = 160, fill = false, openSignal, onOpenSignalHandled, hideTrigger = false, iconOnly = false }: CwdPickerProps) {

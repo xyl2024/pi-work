@@ -8,6 +8,7 @@ import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { decideLoadMoreOnScroll } from "@/lib/shared/sidebar-paging";
 import { sessionDisplayTitle } from "@/lib/shared/session-title";
 import type { SessionInfo, SessionSearchPagedResult } from "@/lib/shared/types";
+import { basenameOf } from "@/lib/shared/cwd-basename";
 
 const PAGE_SIZE = 20;
 const DEBOUNCE_MS = 220;
@@ -70,12 +71,6 @@ function relativeTime(iso: string): string {
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
   return `${Math.floor(diff / 86_400_000)}d ago`;
-}
-
-function basenameOf(cwd: string): string {
-  const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
-  const parts = cwd.split(sep).filter(Boolean);
-  return parts[parts.length - 1] ?? cwd;
 }
 
 export function CwdSessionsModal({ cwd, onClose, onSelectSession }: Props) {

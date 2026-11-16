@@ -1,94 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useI18n } from "@/hooks/useI18n";
-import { AnimatedPopover } from "@/components/ui/AnimatedPopover";
-import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "@/components/ui/icons";
-import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
-import { ToolsPickerModal } from "@/components/chat/ToolsPickerModal";
-import { pickClosestAvailableThinkingLevel, THINKING_LEVEL_ORDER } from "@/lib/shared/thinking-level-utils";
-import { expandToolPatterns } from "@/lib/shared/tool-selection";
+import type { ReactNode } from "react";
+import {
+  ExecutionFieldShell,
+  ExecutionModelSelect,
+  ExecutionPermissionModeSelect,
+  ExecutionThinkingSelect,
+  ExecutionToolsSelect,
+} from "@/components/execution-config/ExecutionConfigControls";
+import { inputStyle } from "@/components/scheduler/styles";
 import type { SchedulerModelMeta, SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
-import { CheckIcon, LightbulbIcon, ToolIcon } from "@/components/ui/icons";
-import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
-
-export function pillTriggerStyle(open: boolean): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    width: "100%",
-    height: 32,
-    padding: "0 10px",
-    boxSizing: "border-box",
-    background: open ? "var(--bg-hover)" : "none",
-    border: "1px solid var(--border)",
-    borderRadius: "var(--radius-md)",
-    color: "var(--text-muted)",
-    cursor: "pointer",
-    fontSize: 13,
-    fontFamily: "inherit",
-    transition: "background var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard)",
-    overflow: "hidden",
-  };
-}
-
-export const dropdownPanelStyle: CSSProperties = {
-  position: "absolute",
-  top: "calc(100% + 6px)",
-  left: 0,
-  right: 0,
-  zIndex: 1100,
-  background: "var(--bg)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius-md)",
-  boxShadow: "var(--elevation-prominent)",
-};
-
-export function dropdownOptionStyle(active: boolean): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    width: "100%",
-    padding: "7px 12px",
-    background: active ? "var(--bg-selected)" : "none",
-    border: "none",
-    color: active ? "var(--text)" : "var(--text-muted)",
-    cursor: "pointer",
-    fontSize: 13,
-    textAlign: "left",
-    fontWeight: active ? 600 : 400,
-    whiteSpace: "nowrap",
-    fontFamily: "inherit",
-  };
-}
-
-export function useDropdown() {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  return { open, setOpen, rootRef };
-}
-
-function CheckOrGap({ active }: { active: boolean }) {
-  return active ? (
-    <CheckIcon size={10} stroke="var(--accent)" style={{ flexShrink: 0 }} />
-  ) : (
-    <span style={{ width: 10, flexShrink: 0 }} />
-  );
-}
-
-const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-const THINKING_COLOR: Record<(typeof THINKING_LEVELS)[number], string> = {
-  off: "#94a3b8",
-  minimal: "#38bdf8",
-  low: "#3b82f6",
-  medium: "#8b5cf6",
-  high: "#f97316",
-  xhigh: "#ef4444",
-  max: "#b91c1c",
-};
+import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
 
 export function Field({
   label,
@@ -105,14 +28,9 @@ export function Field({
 }) {
   return (
     <div style={grow ? { flex: "1 0 auto", minHeight: 0, display: "flex", flexDirection: "column" } : undefined}>
-      <div style={fieldLabelStyle}>{label}</div>
-      {children}
-      {error && (
-        <div data-field-error="true" style={fieldErrorStyle}>
-          {error}
-        </div>
-      )}
-      {!error && hint && <div style={fieldHintStyle}>{hint}</div>}
+      <ExecutionFieldShell label={label} hint={hint} error={error}>
+        {children}
+      </ExecutionFieldShell>
     </div>
   );
 }
@@ -128,53 +46,17 @@ export function SchedulerModelSelect({
   meta: SchedulerModelMeta | null;
   error?: string | null;
 }) {
-  const { t } = useI18n();
-  const options = meta?.modelList ?? [];
-  const modelIcons = meta?.modelIcons;
-  const isUnselected = !form.provider || !form.modelId;
-  const current = options.find((o) => o.provider === form.provider && o.id === form.modelId);
-  const pickerModel = useMemo(
-    () => (isUnselected ? null : { provider: form.provider, modelId: form.modelId }),
-    [isUnselected, form.provider, form.modelId],
-  );
-  const [open, setOpen] = useState(false);
-  const triggerIconId = resolveProviderIcon(current?.provider, current?.id, modelIcons);
-
   return (
-    <Field label={t("Model")} error={error}>
-      <div style={{ position: "relative" }}>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          style={pillTriggerStyle(open)}
-        >
-          <ProviderIcon id={triggerIconId ?? ""} size={12} fallback={<ProviderGearIcon size={11} />} />
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
-            {isUnselected ? t("Select a model") : current?.name ?? `${form.provider}/${form.modelId}`}
-          </span>
-        </button>
-        <ModelPickerModal
-          open={open}
-          model={pickerModel}
-          modelIcons={modelIcons}
-          modelList={options}
-          onModelChange={(provider, modelId) => {
-            const partial: Partial<SchedulerTaskForm> = { provider, modelId };
-            const nextAvailable = meta?.thinkingLevels[`${provider}:${modelId}`] ?? null;
-            const currentLevel = form.thinkingLevel;
-            if (currentLevel && (THINKING_LEVEL_ORDER as readonly string[]).includes(currentLevel)) {
-              const nextLevel = pickClosestAvailableThinkingLevel(
-                currentLevel as (typeof THINKING_LEVEL_ORDER)[number],
-                nextAvailable,
-              );
-              if (nextLevel !== currentLevel) partial.thinkingLevel = nextLevel;
-            }
-            update(partial);
-          }}
-          onClose={() => setOpen(false)}
-        />
-      </div>
-    </Field>
+    <ExecutionModelSelect
+      value={{ provider: form.provider || null, modelId: form.modelId || null, thinkingLevel: form.thinkingLevel || null }}
+      meta={meta}
+      error={error}
+      onChange={(change) => {
+        const partial: Partial<SchedulerTaskForm> = { provider: change.provider, modelId: change.modelId };
+        if (change.thinkingLevel !== undefined) partial.thinkingLevel = change.thinkingLevel;
+        update(partial);
+      }}
+    />
   );
 }
 
@@ -189,64 +71,17 @@ export function SchedulerThinkingSelect({
   meta: SchedulerModelMeta | null;
   error?: string | null;
 }) {
-  const { t } = useI18n();
-  const key = form.provider && form.modelId ? `${form.provider}:${form.modelId}` : null;
-  const available = key ? meta?.thinkingLevels[key] : undefined;
-  const levelMap = key ? meta?.thinkingLevelMaps[key] : undefined;
-  const current = form.thinkingLevel ? (form.thinkingLevel as (typeof THINKING_LEVELS)[number]) : null;
-  const { open, setOpen, rootRef } = useDropdown();
-  const currentMapped = current && levelMap ? levelMap[current] : undefined;
-  const displayLabel = current
-    ? currentMapped != null && currentMapped !== current
-      ? currentMapped
-      : current
-    : t("Select a thinking level");
-
   return (
-    <Field label={t("Thinking level")} error={error}>
-      <div ref={rootRef} style={{ position: "relative" }}>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          style={{
-            ...pillTriggerStyle(open),
-            color: current ? THINKING_COLOR[current] : "var(--text-muted)",
-            fontFamily: "var(--font-mono)",
-            fontWeight: 500,
-          }}
-        >
-          <LightbulbIcon size={11} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
-            {displayLabel}
-          </span>
-        </button>
-        <AnimatedPopover open={open} style={dropdownPanelStyle} maxHeight={320}>
-          {THINKING_LEVELS.filter((lvl) => (available ? available.includes(lvl) : true)).map((lvl) => {
-            const active = current === lvl;
-            const mappedVal = levelMap ? levelMap[lvl] : undefined;
-            const label = mappedVal != null && mappedVal !== lvl ? mappedVal : lvl;
-            return (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => {
-                  update({ thinkingLevel: lvl });
-                  setOpen(false);
-                }}
-                style={dropdownOptionStyle(active)}
-              >
-                <CheckOrGap active={active} />
-                <span style={{ width: 8, height: 8, borderRadius: "50%", background: THINKING_COLOR[lvl], flexShrink: 0 }} />
-                <span style={{ flex: 1 }}>{label}</span>
-                {mappedVal != null && mappedVal !== lvl && (
-                  <span style={{ fontSize: 12, color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>({lvl})</span>
-                )}
-              </button>
-            );
-          })}
-        </AnimatedPopover>
-      </div>
-    </Field>
+    <ExecutionThinkingSelect
+      value={{
+        provider: form.provider || null,
+        modelId: form.modelId || null,
+        thinkingLevel: form.thinkingLevel || null,
+      }}
+      meta={meta}
+      error={error}
+      onChange={(level) => update({ thinkingLevel: level })}
+    />
   );
 }
 
@@ -269,41 +104,26 @@ export function SchedulerToolsSelect({
   onToggleCustomExpanded: () => void;
   onRetry: () => Promise<void>;
 }) {
-  const { t } = useI18n();
-  const { open, setOpen, rootRef } = useDropdown();
-  const selection = form.toolSelection;
-  const toolNames = availableTools.map((tool) => tool.name);
-  const selectedCount =
-    selection === "all" ? availableTools.length : expandToolPatterns(Array.isArray(selection) ? selection : [], toolNames).length;
-  const triggerLabel =
-    selection === "all"
-      ? t("All tools")
-      : selection.length === 0
-        ? t("No tools")
-        : t("Custom selection ({count}/{total})", { count: selectedCount, total: availableTools.length });
-
   return (
-    <Field label={t("Tool set")}>
-      <div ref={rootRef} style={{ position: "relative" }}>
-        <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
-          <ToolIcon size={11} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
-            {triggerLabel}
-          </span>
-        </button>
-        <ToolsPickerModal
-          open={open}
-          toolSelection={selection}
-          availableTools={availableTools}
-          toolsLoading={toolsLoading}
-          toolsError={toolsError}
-          customExpanded={customExpanded}
-          onToggleTool={(next) => update({ toolSelection: next })}
-          onToggleCustomExpanded={onToggleCustomExpanded}
-          onRetryEnsureTools={onRetry}
-          onClose={() => setOpen(false)}
-        />
-      </div>
-    </Field>
+    <ExecutionToolsSelect
+      toolSelection={form.toolSelection}
+      availableTools={availableTools}
+      toolsLoading={toolsLoading}
+      toolsError={toolsError}
+      customExpanded={customExpanded}
+      onToggleCustomExpanded={onToggleCustomExpanded}
+      onRetry={onRetry}
+      onChange={(selection) => update({ toolSelection: selection })}
+    />
   );
+}
+
+export function SchedulerPermissionModeSelect({
+  value,
+  update,
+}: {
+  value: BackgroundPermissionMode;
+  update: (partial: Partial<SchedulerTaskForm>) => void;
+}) {
+  return <ExecutionPermissionModeSelect value={value} onChange={(mode) => update({ permissionMode: mode })} style={inputStyle} />;
 }
