@@ -52,9 +52,38 @@ function postReq(cwd: string, action: string): NextRequest {
   });
 }
 
+const OTHER_CWD = "/home/me/other";
+
 describe("GET /api/open-api-credential", () => {
-  it("400s without a cwd", async () => {
-    expect((await GET(getReq(null))).status).toBe(400);
+  it("lists every configured entry when no cwd is given", async () => {
+    await POST(postReq(CWD, "enable"));
+    await POST(postReq(OTHER_CWD, "disable"));
+
+    const res = await GET(getReq(null));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { entries: { cwd: string; enabled: boolean }[] };
+    expect(body.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ cwd: CWD, enabled: true }),
+        expect.objectContaining({ cwd: OTHER_CWD, enabled: false }),
+      ]),
+    );
+    expect(body.entries).toHaveLength(2);
+  });
+
+  it("keeps disabled entries in the listing with their execution config", async () => {
+    await POST(postReq(CWD, "enable"));
+    await POST(postReq(CWD, "disable"));
+
+    const res = await GET(getReq(null));
+    const body = (await res.json()) as { entries: { cwd: string; enabled: boolean; executionConfig: unknown }[] };
+    expect(body.entries).toEqual([
+      {
+        cwd: CWD,
+        enabled: false,
+        executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null },
+      },
+    ]);
   });
 
   it("reports disabled with no token for an unknown cwd", async () => {

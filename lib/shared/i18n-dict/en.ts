@@ -13,6 +13,8 @@ export const EN_TRANSLATIONS = {
   "Default tools for this project": "Default tools for this project",
   "Open API...": "Open API...",
   "Open API": "Open API",
+  "Open API management": "Open API management",
+  "Open API settings": "Open API settings",
   "Enable and generate token": "Enable and generate token",
   "Reset token": "Reset token",
   "Copy example": "Copy example",

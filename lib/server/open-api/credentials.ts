@@ -90,6 +90,20 @@ export function disableOpenApiToken(cwd: string): void {
   mutateEntry(cwd, (entry) => ({ ...entry, enabled: false }));
 }
 
+export type OpenApiConfiguredEntry = {
+  cwd: string;
+  enabled: boolean;
+  executionConfig: OpenApiExecutionConfig;
+};
+
+export function listOpenApiEntries(): OpenApiConfiguredEntry[] {
+  return Object.entries(readStore()).map(([cwd, entry]) => ({
+    cwd,
+    enabled: entry.enabled,
+    executionConfig: entry.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG,
+  }));
+}
+
 export function readOpenApiEntry(cwd: string): OpenApiCredentialsEntry | null {
   return readStore()[cwd] ?? null;
 }
