@@ -1314,11 +1314,6 @@ span.linenumber {
   }
 }
 
-.open-api-dialog__close:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
 .open-api-credential__ghost:hover:not(:disabled) {
   background: var(--bg-hover);
 }
