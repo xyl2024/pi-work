@@ -1,11 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
-
-export type { OpenApiExecutionConfig };
-
-export { DEFAULT_OPEN_API_EXECUTION_CONFIG };
+import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 
 export type OpenApiCredentialEntry = { enabled: boolean; token: string | null; executionConfig?: OpenApiExecutionConfig };
 

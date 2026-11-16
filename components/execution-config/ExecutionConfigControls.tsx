@@ -79,7 +79,7 @@ export function useDropdown() {
 export interface ExecutionModelValue {
   provider: string | null;
   modelId: string | null;
-  thinkingLevel?: string | null;
+  thinkingLevel: string | null;
 }
 
 export interface ExecutionModelChange {
@@ -189,17 +189,13 @@ export function ExecutionModelSelect({
   );
 }
 
-export interface ExecutionThinkingValue extends ExecutionModelValue {
-  thinkingLevel: string | null;
-}
-
 export function ExecutionThinkingSelect({
   value,
   meta,
   error,
   onChange,
 }: {
-  value: ExecutionThinkingValue;
+  value: ExecutionModelValue;
   meta: SchedulerModelMeta | null;
   error?: string | null;
   onChange: (level: string) => void;

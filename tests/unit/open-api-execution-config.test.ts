@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SchedulerValidationError, validateExecutionConfig } from "@/lib/server/scheduler/store";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG } from "@/lib/shared/open-api-execution-config";
 import {
-  DEFAULT_OPEN_API_EXECUTION_CONFIG,
   readOpenApiExecutionConfig,
   saveOpenApiExecutionConfig,
 } from "@/lib/server/open-api/credentials";

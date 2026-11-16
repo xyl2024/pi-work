@@ -39,6 +39,20 @@ export const fieldHintStyle: CSSProperties = {
   lineHeight: 1.45,
 };
 
+export function accentButtonStyle(busy: boolean): CSSProperties {
+  return {
+    padding: "6px 14px",
+    background: "var(--accent)",
+    border: "none",
+    borderRadius: "var(--radius-sm)",
+    color: "white",
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: busy ? "default" : "pointer",
+    opacity: busy ? 0.6 : 1,
+  };
+}
+
 export const fieldErrorStyle: CSSProperties = {
   fontSize: 12,
   color: "var(--error)",

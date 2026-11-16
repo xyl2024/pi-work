@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { dataPath } from "../data-dir";
-import { readOpenApiExecutionConfig, type OpenApiExecutionConfig } from "./credentials";
+import { readOpenApiExecutionConfig } from "./credentials";
 import { resolveBearerCwd } from "./credentials";
+import type { OpenApiExecutionConfig } from "../../shared/open-api-execution-config";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import {
   getRpcSession,
