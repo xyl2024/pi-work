@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WorkspacesResponse } from "@/lib/shared/types";
 import {
   openApiPanel,
@@ -11,6 +11,13 @@ import { MainViewMasterDetail } from "./MainViewMasterDetail";
 import { CwdProjectIcon } from "../files/CwdProjectIcon";
 import { useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { useI18n } from "@/hooks/useI18n";
+import {
+  createOpenApiCredentialsStore,
+  curlExample,
+  openApiHttpAdapter,
+  useOpenApiCredentialsState,
+} from "@/lib/client/open-api-credentials-store";
+import { copyText } from "@/lib/client/clipboard";
 
 interface ConfiguredEntry {
   cwd: string;
@@ -99,12 +106,172 @@ function ProjectList() {
   );
 }
 
+function SmallButton({
+  children,
+  className,
+  onClick,
+  disabled = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={className}
+      style={{
+        flexShrink: 0,
+        padding: "6px 10px",
+        background: "transparent",
+        border: "1px solid var(--border)",
+        borderRadius: "var(--radius-sm)",
+        color: disabled ? "var(--text-dim)" : "var(--text)",
+        cursor: disabled ? "default" : "pointer",
+        fontSize: 12,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+const example = curlExample();
+
+function CredentialSection({ cwd }: { cwd: string }) {
+  const { t } = useI18n();
+  const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
+  const state = useOpenApiCredentialsState(store);
+
+  useEffect(() => {
+    store.load(cwd);
+  }, [store, cwd]);
+
+  useEffect(() => {
+    if (state.entry === null) return;
+    openApiPanel.setEnabled(cwd, state.entry.enabled);
+  }, [cwd, state.entry]);
+
+  const enabled = state.entry?.enabled === true;
+
+  const copy = async (kind: "token" | "example", text: string) => {
+    try {
+      await copyText(text);
+      store.markCopied(kind);
+    } catch {
+    }
+  };
+
+  if (state.phase === "loading") {
+    return <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("Loading...")}</span>;
+  }
+
+  if (state.phase === "error") {
+    return <span style={{ color: "var(--error)", fontSize: 12 }}>{t("Something went wrong. Try again.")}</span>;
+  }
+
+  if (!enabled) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
+        <span style={{ color: "var(--error)", fontSize: 12 }}>
+          {t("Sessions run unattended with every permission granted; a leaked token lets the agent act freely on this machine.")}
+        </span>
+        <button
+          type="button"
+          disabled={state.busy}
+          className="open-api-credential__ghost"
+          onClick={() => { void store.enable(); }}
+          style={{
+            padding: "7px 12px",
+            background: "transparent",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            color: "var(--text)",
+            cursor: state.busy ? "default" : "pointer",
+            fontSize: 12,
+          }}
+        >
+          {state.busy ? t("Loading...") : t("Enable and generate token")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <code
+          style={{
+            flex: 1, minWidth: 0,
+            fontFamily: "var(--font-mono)", fontSize: 11,
+            color: "var(--text)",
+            background: "var(--bg)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            padding: "6px 8px",
+            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+            userSelect: "all",
+          }}
+        >
+          {state.entry?.token}
+        </code>
+        <SmallButton className="open-api-credential__ghost" onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
+          {state.copied === "token" ? t("Copied") : t("Copy")}
+        </SmallButton>
+        <SmallButton className="open-api-credential__ghost" disabled={state.busy} onClick={() => { void store.reset(); }}>
+          {t("Reset token")}
+        </SmallButton>
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+        <pre
+          style={{
+            flex: 1, minWidth: 0, margin: 0,
+            fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.6,
+            color: "var(--text-muted)",
+            background: "var(--bg)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            padding: "8px 10px",
+            overflowX: "auto",
+            whiteSpace: "pre",
+          }}
+        >{example}</pre>
+        <SmallButton className="open-api-credential__ghost" onClick={() => { void copy("example", example); }}>
+          {state.copied === "example" ? t("Copied") : t("Copy example")}
+        </SmallButton>
+      </div>
+      <button
+        type="button"
+        disabled={state.busy}
+        className="open-api-credential__danger"
+        onClick={() => { void store.disable(); }}
+        style={{
+          alignSelf: "flex-start",
+          padding: "5px 10px",
+          background: "transparent",
+          border: "none",
+          borderRadius: "var(--radius-sm)",
+          color: "var(--error)",
+          cursor: state.busy ? "default" : "pointer",
+          fontSize: 12,
+        }}
+      >
+        {t("Disable")}
+      </button>
+    </div>
+  );
+}
+
 function ProjectDetail() {
   const { selectedCwd } = useOpenApiPanel();
   const alias = useCwdAlias(selectedCwd);
   if (selectedCwd === null) return null;
   return (
-    <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
+    <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
       <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
         {alias ?? basenameOf(selectedCwd)}
       </div>
@@ -120,6 +287,9 @@ function ProjectDetail() {
         }}
       >
         {selectedCwd}
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <CredentialSection cwd={selectedCwd} />
       </div>
     </div>
   );
