@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { WorkspacesResponse } from "@/lib/shared/types";
-import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
+import {
+  DEFAULT_OPEN_API_EXECUTION_CONFIG,
+  type OpenApiConfiguredProject,
+  type OpenApiExecutionConfig,
+} from "@/lib/shared/open-api-execution-config";
+import { basenameOf } from "@/lib/shared/cwd-basename";
 import type {
   OpenApiCredentialsState,
   OpenApiCredentialsStore,
@@ -24,16 +29,6 @@ import {
   useOpenApiCredentialsState,
 } from "@/lib/client/open-api-credentials-store";
 import { copyText } from "@/lib/client/clipboard";
-
-interface ConfiguredEntry {
-  cwd: string;
-  enabled: boolean;
-}
-
-function basenameOf(cwd: string): string {
-  const parts = cwd.split("/").filter(Boolean);
-  return parts[parts.length - 1] ?? cwd;
-}
 
 function ProjectRow({ cwd, enabled }: { cwd: string; enabled: boolean }) {
   const { t } = useI18n();
@@ -245,29 +240,12 @@ function CredentialSection({
           {state.copied === "example" ? t("Copied") : t("Copy example")}
         </SmallButton>
       </div>
-      <button
-        type="button"
-        disabled={state.busy}
-        className="open-api-credential__danger"
-        onClick={() => { void store.disable(); }}
-        style={{
-          alignSelf: "flex-start",
-          padding: "5px 10px",
-          background: "transparent",
-          border: "none",
-          borderRadius: "var(--radius-sm)",
-          color: "var(--error)",
-          cursor: state.busy ? "default" : "pointer",
-          fontSize: 12,
-        }}
-      >
-        {t("Disable")}
-      </button>
     </div>
   );
 }
 
 function ProjectDetail() {
+  const { t } = useI18n();
   const { selectedCwd, drafts } = useOpenApiPanel();
   const alias = useCwdAlias(selectedCwd);
   const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
@@ -322,7 +300,7 @@ function ProjectDetail() {
       <div style={{ marginTop: 14 }}>
         <CredentialSection store={store} state={state} />
       </div>
-      {state.phase !== "loading" && (
+      {state.phase === "ready" && (
         <>
           <div style={{ borderTop: "1px solid var(--border)", margin: "14px 0" }} />
           <ExecutionConfigSection
@@ -335,6 +313,26 @@ function ProjectDetail() {
               void handleSave(config);
             }}
           />
+          <div style={{ marginTop: 14 }}>
+            <button
+              type="button"
+              disabled={state.busy}
+              className="open-api-credential__danger"
+              onClick={() => { void store.disable(); }}
+              style={{
+                alignSelf: "flex-start",
+                padding: "5px 10px",
+                background: "transparent",
+                border: "none",
+                borderRadius: "var(--radius-sm)",
+                color: "var(--error)",
+                cursor: state.busy ? "default" : "pointer",
+                fontSize: 12,
+              }}
+            >
+              {t("Disable")}
+            </button>
+          </div>
         </>
       )}
     </div>
@@ -366,8 +364,8 @@ export function OpenApiPanel({
       ]);
       if (cancelled) return;
       const credential = credentialRes.ok
-        ? ((await credentialRes.json()) as { entries: ConfiguredEntry[] })
-        : { entries: [] as ConfiguredEntry[] };
+        ? ((await credentialRes.json()) as { entries: OpenApiConfiguredProject[] })
+        : { entries: [] as OpenApiConfiguredProject[] };
       const workspaces = workspacesRes.ok
         ? ((await workspacesRes.json()) as WorkspacesResponse)
         : { workspaces: [] };

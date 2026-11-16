@@ -17,6 +17,7 @@ import { useAllPendingAskUserQuestions } from "@/hooks/askUserQuestionsStore";
 import { usePendingPermissionSessionIds } from "@/hooks/usePendingPermissions";
 import { sessionAttentionById, type SessionAttention } from "@/lib/shared/session-attention";
 import { SESSION_PAGE_SIZE_GROUPED, insertActiveSession } from "@/lib/shared/sidebar-paging";
+import { basenameOf } from "@/lib/shared/cwd-basename";
 
 export interface CwdSessionsState {
   sessions: SessionInfo[];
@@ -702,12 +703,6 @@ function CwdGroup({
       )}
     </div>
   );
-}
-
-function basenameOf(cwd: string): string {
-  const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
-  const parts = cwd.split(sep).filter(Boolean);
-  return parts[parts.length - 1] ?? cwd;
 }
 
 function CwdMenuRow({
