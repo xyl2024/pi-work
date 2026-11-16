@@ -31,7 +31,7 @@ export interface OpenApiCredentialsStore {
   enable(): Promise<void>;
   reset(): Promise<void>;
   disable(): Promise<void>;
-  saveConfig(config: OpenApiExecutionConfig): Promise<void>;
+  saveConfig(config: OpenApiExecutionConfig): Promise<boolean>;
   markCopied(kind: "token" | "example"): void;
 }
 
@@ -94,16 +94,18 @@ export function createOpenApiCredentialsStore(
     disable: () => (state.cwd ? run("disable", state.cwd) : Promise.resolve()),
     async saveConfig(config) {
       const cwd = state.cwd;
-      if (!cwd) return;
+      if (!cwd) return false;
       patch({ busy: true, configError: null });
       try {
         const entry = await adapter.saveConfig(cwd, config);
         patch({ entry, busy: false, copied: null });
+        return true;
       } catch (err) {
         patch({
           busy: false,
           configError: err instanceof Error && err.message ? err.message : "Failed to save config",
         });
+        return false;
       }
     },
     markCopied(kind) {

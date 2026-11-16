@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { WorkspacesResponse } from "@/lib/shared/types";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
+import type {
+  OpenApiCredentialsState,
+  OpenApiCredentialsStore,
+} from "@/lib/client/open-api-credentials-store";
+import { ExecutionConfigSection } from "./open-api/ExecutionConfigSection";
 import {
   openApiPanel,
   selectOpenApiProjects,
@@ -142,19 +148,14 @@ function SmallButton({
 
 const example = curlExample();
 
-function CredentialSection({ cwd }: { cwd: string }) {
+function CredentialSection({
+  store,
+  state,
+}: {
+  store: OpenApiCredentialsStore;
+  state: OpenApiCredentialsState;
+}) {
   const { t } = useI18n();
-  const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
-  const state = useOpenApiCredentialsState(store);
-
-  useEffect(() => {
-    store.load(cwd);
-  }, [store, cwd]);
-
-  useEffect(() => {
-    if (state.entry === null) return;
-    openApiPanel.setEnabled(cwd, state.entry.enabled);
-  }, [cwd, state.entry]);
 
   const enabled = state.entry?.enabled === true;
 
@@ -267,9 +268,39 @@ function CredentialSection({ cwd }: { cwd: string }) {
 }
 
 function ProjectDetail() {
-  const { selectedCwd } = useOpenApiPanel();
+  const { selectedCwd, drafts } = useOpenApiPanel();
   const alias = useCwdAlias(selectedCwd);
+  const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
+  const state = useOpenApiCredentialsState(store);
+
+  useEffect(() => {
+    if (selectedCwd === null) return;
+    store.load(selectedCwd);
+  }, [store, selectedCwd]);
+
+  useEffect(() => {
+    if (selectedCwd === null || state.entry === null) return;
+    openApiPanel.setEnabled(selectedCwd, state.entry.enabled);
+  }, [selectedCwd, state.entry]);
+
+  useEffect(() => {
+    if (selectedCwd === null || state.phase !== "ready") return;
+    if (openApiPanel.get().drafts[selectedCwd]) return;
+    const saved = state.entry?.executionConfig ?? null;
+    const config = saved ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
+    openApiPanel.setDraft(selectedCwd, config, saved ?? config);
+  }, [selectedCwd, state.phase, state.entry]);
+
   if (selectedCwd === null) return null;
+
+  const savedConfig = state.entry?.executionConfig ?? null;
+  const draft = drafts[selectedCwd]?.draft ?? savedConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
+
+  const handleSave = async (config: OpenApiExecutionConfig) => {
+    const ok = await store.saveConfig(config);
+    if (ok) openApiPanel.markSaved(selectedCwd, config);
+  };
+
   return (
     <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
       <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
@@ -289,8 +320,23 @@ function ProjectDetail() {
         {selectedCwd}
       </div>
       <div style={{ marginTop: 14 }}>
-        <CredentialSection cwd={selectedCwd} />
+        <CredentialSection store={store} state={state} />
       </div>
+      {state.phase !== "loading" && (
+        <>
+          <div style={{ borderTop: "1px solid var(--border)", margin: "14px 0" }} />
+          <ExecutionConfigSection
+            cwd={selectedCwd}
+            config={draft}
+            busy={state.busy}
+            configError={state.configError}
+            onChange={(config) => openApiPanel.setDraft(selectedCwd, config)}
+            onSave={(config) => {
+              void handleSave(config);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

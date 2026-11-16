@@ -12,16 +12,16 @@ import {
   openApiHttpAdapter,
   useOpenApiCredentialsState,
 } from "@/lib/client/open-api-credentials-store";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG } from "@/lib/shared/open-api-execution-config";
+import type { ToolInfo } from "@/lib/shared/types";
 import {
-  DEFAULT_OPEN_API_EXECUTION_CONFIG,
-  type OpenApiExecutionConfig,
-} from "@/lib/shared/open-api-execution-config";
-import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
-import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
+  configFromDraft,
+  draftFromConfig,
+  type OpenApiExecutionDraft,
+} from "@/lib/client/open-api-execution-draft";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import {
   ExecutionModelSelect,
-  ExecutionModelValue,
   ExecutionPermissionModeSelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
@@ -30,33 +30,7 @@ import { accentButtonStyle } from "@/components/scheduler/styles";
 
 const example = curlExample();
 
-interface ConfigDraft {
-  execution: ExecutionModelValue;
-  toolSelection: ToolSelection;
-  permissionMode: BackgroundPermissionMode;
-}
-
-function draftFromConfig(config: OpenApiExecutionConfig): ConfigDraft {
-  return {
-    execution: {
-      provider: config.model?.provider ?? null,
-      modelId: config.model?.modelId ?? null,
-      thinkingLevel: config.thinkingLevel,
-    },
-    toolSelection: config.toolNames ?? "all",
-    permissionMode: config.permissionMode,
-  };
-}
-
-function configFromDraft(draft: ConfigDraft): OpenApiExecutionConfig {
-  const { provider, modelId, thinkingLevel } = draft.execution;
-  return {
-    model: provider && modelId ? { provider, modelId } : null,
-    toolNames: draft.toolSelection === "all" ? null : draft.toolSelection,
-    permissionMode: draft.permissionMode,
-    thinkingLevel,
-  };
-}
+type ConfigDraft = OpenApiExecutionDraft;
 
 export function OpenApiDialog({
   cwd,
@@ -71,7 +45,9 @@ export function OpenApiDialog({
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
   const savedConfig = state.entry?.executionConfig ?? null;
-  const [draft, setDraft] = useState<ConfigDraft>(() => draftFromConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG));
+  const [draft, setDraft] = useState<ConfigDraft>(
+    () => draftFromConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG),
+  );
   const [meta, setMeta] = useState<SchedulerModelMeta | null>(null);
   const [availableTools, setAvailableTools] = useState<ToolInfo[]>([]);
   const [toolsLoading, setToolsLoading] = useState(false);
