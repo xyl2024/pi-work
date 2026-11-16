@@ -155,10 +155,10 @@ export const openApiHttpAdapter: OpenApiCredentialsAdapter = {
   saveConfig: (cwd, config) => requestEntry(cwd, "saveConfig", config),
 };
 
-export function curlExample(): string {
+export function curlExample(host: string, token: string): string {
   return [
-    `curl -sS -X POST "$PI_WORK_URL/api/open/prompt" \\`,
-    `  -H "Authorization: Bearer <token>" \\`,
+    `curl -sS -X POST "${host || "$PI_WORK_URL"}/api/open/prompt" \\`,
+    `  -H "Authorization: Bearer ${token}" \\`,
     `  -H "content-type: application/json" \\`,
     `  -d '{"prompt":"..."}'`,
   ].join("\n");

@@ -97,7 +97,7 @@ function ProjectRow({ cwd, enabled }: { cwd: string; enabled: boolean }) {
 function ProjectList() {
   const { rows } = useOpenApiPanel();
   return (
-    <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "8px 8px 18px" }}>
+    <div data-scroll-side style={{ height: "100%", minHeight: 0, overflowY: "auto", padding: "8px 8px 18px" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
         {rows.map((row) => (
           <ProjectRow key={row.cwd} cwd={row.cwd} enabled={row.enabled} />
@@ -141,7 +141,6 @@ function SmallButton({
   );
 }
 
-const example = curlExample();
 
 function CredentialSection({
   store,
@@ -153,6 +152,8 @@ function CredentialSection({
   const { t } = useI18n();
 
   const enabled = state.entry?.enabled === true;
+  const host = typeof window !== "undefined" ? window.location.origin : "";
+  const example = curlExample(host, state.entry?.token ?? "<token>");
 
   const copy = async (kind: "token" | "example", text: string) => {
     try {
@@ -173,9 +174,6 @@ function CredentialSection({
   if (!enabled) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
-        <span style={{ color: "var(--error)", fontSize: 12 }}>
-          {t("Sessions run unattended with every permission granted; a leaked token lets the agent act freely on this machine.")}
-        </span>
         <button
           type="button"
           disabled={state.busy}
@@ -244,8 +242,68 @@ function CredentialSection({
   );
 }
 
-function ProjectDetail() {
+function ApiReference() {
   const { t } = useI18n();
+  const rows: Array<{ method: string; path: string; desc: string }> = [
+    { method: "POST", path: "/api/open/prompt", desc: t("Send a task to the agent") },
+    { method: "GET", path: "/api/open/status", desc: t("Check the current task status") },
+    { method: "POST", path: "/api/open/abort", desc: t("Abort the current task") },
+  ];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+        <a
+          href="/api/open/openapi.json"
+          target="_blank"
+          rel="noreferrer"
+          style={{
+            padding: "4px 10px",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            color: "var(--text)",
+            fontSize: 12,
+            textDecoration: "none",
+          }}
+        >
+          {t("OpenAPI doc")}
+        </a>
+      </div>
+      {rows.map((row) => (
+        <div key={row.path} style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <span
+            style={{
+              flexShrink: 0,
+              fontFamily: "var(--font-mono)",
+              fontSize: 11,
+              color: "var(--accent)",
+              width: 34,
+            }}
+          >
+            {row.method}
+          </span>
+          <code
+            style={{
+              flexShrink: 0,
+              fontFamily: "var(--font-mono)",
+              fontSize: 11,
+              color: "var(--text)",
+            }}
+          >
+            {row.path}
+          </code>
+          <span style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {row.desc}
+          </span>
+        </div>
+      ))}
+      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+        {t("All requests require the token above as a Bearer token.")}
+      </span>
+    </div>
+  );
+}
+
+function ProjectDetail() {
   const { selectedCwd, drafts } = useOpenApiPanel();
   const alias = useCwdAlias(selectedCwd);
   const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
@@ -280,7 +338,7 @@ function ProjectDetail() {
   };
 
   return (
-    <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
+    <div data-scroll-side style={{ height: "100%", minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
       <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
         {alias ?? basenameOf(selectedCwd)}
       </div>
@@ -303,6 +361,7 @@ function ProjectDetail() {
       {state.phase === "ready" && (
         <>
           <div style={{ borderTop: "1px solid var(--border)", margin: "14px 0" }} />
+          <ApiReference />
           <ExecutionConfigSection
             cwd={selectedCwd}
             config={draft}
@@ -312,27 +371,10 @@ function ProjectDetail() {
             onSave={(config) => {
               void handleSave(config);
             }}
+            onDisable={() => {
+              void store.disable();
+            }}
           />
-          <div style={{ marginTop: 14 }}>
-            <button
-              type="button"
-              disabled={state.busy}
-              className="open-api-credential__danger"
-              onClick={() => { void store.disable(); }}
-              style={{
-                alignSelf: "flex-start",
-                padding: "5px 10px",
-                background: "transparent",
-                border: "none",
-                borderRadius: "var(--radius-sm)",
-                color: "var(--error)",
-                cursor: state.busy ? "default" : "pointer",
-                fontSize: 12,
-              }}
-            >
-              {t("Disable")}
-            </button>
-          </div>
         </>
       )}
     </div>

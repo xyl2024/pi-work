@@ -172,10 +172,11 @@ describe("open api credentials store", () => {
 });
 
 describe("curlExample", () => {
-  it("points at the open prompt endpoint with a token placeholder", () => {
-    const example = curlExample();
+  it("points at the open prompt endpoint with the given host and token", () => {
+    const example = curlExample("http://192.168.1.5:3000", "owk_abc");
     expect(example).toContain("/api/open/prompt");
-    expect(example).toContain("Bearer <token>");
-    expect(example).not.toMatch(/owk_/);
+    expect(example).toContain("http://192.168.1.5:3000/api/open/prompt");
+    expect(example).toContain("Bearer owk_abc");
+    expect(curlExample("", "owk_abc")).toContain("$PI_WORK_URL/api/open/prompt");
   });
 });

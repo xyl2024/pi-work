@@ -40,8 +40,11 @@ export const sessions = {
   "Enable and generate token": "开启并生成 token",
   "Reset token": "重置 token",
   "Copy example": "复制示例",
-  "Sessions run unattended with every permission granted; a leaked token lets the agent act freely on this machine.": "无人值守会话以最高放行权限运行，token 泄露等于允许 agent 在这台机器上自由执行。",
   "Something went wrong. Try again.": "出错了，请重试。",
   "Save config": "保存配置",
-  "Modifying the config ends the current Open API session; the next task starts fresh with the new config.": "修改配置将结束当前开放接口会话，下次任务用新配置重新开始。",
+  "Send a task to the agent": "下发一个任务给 agent",
+  "Check the current task status": "查询当前任务状态",
+  "Abort the current task": "中断当前任务",
+  "OpenAPI doc": "OpenAPI 文档",
+  "All requests require the token above as a Bearer token.": "所有请求都需在 Authorization 头带上上方 token。"
 } as const;

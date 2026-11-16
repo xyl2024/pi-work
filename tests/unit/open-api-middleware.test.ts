@@ -57,6 +57,10 @@ describe("open api branch", () => {
     expect(authProxy(request("/api/open/status")).status).toBe(401);
   });
 
+  it("lets the OpenAPI doc through without a token", () => {
+    expect(authProxy(request("/api/open/openapi.json")).status).toBe(200);
+  });
+
   it("401s /api/open/* with an invalid token", () => {
     tokenFor("/home/me/project");
 

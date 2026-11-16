@@ -4,6 +4,7 @@ import { isDesktopMode } from "@/lib/server/trust-boundary";
 import { resolveBearerCwd } from "@/lib/server/open-api/credentials";
 
 const OPEN_API_PREFIX = "/api/open/";
+const OPEN_API_DOC_PATH = "/api/open/openapi.json";
 
 const LOGIN_PATH = "/login";
 
@@ -30,6 +31,7 @@ export default function authProxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (pathname.startsWith(OPEN_API_PREFIX)) {
+    if (pathname === OPEN_API_DOC_PATH) return NextResponse.next();
     if (resolveBearerCwd(req)) return NextResponse.next();
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
