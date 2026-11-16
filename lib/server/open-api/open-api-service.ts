@@ -245,10 +245,13 @@ function startOpenApiSession(
 }
 
 export function terminateOpenApiSession(cwd: string): void {
-  const mapping = readSessionStore()[cwd];
+  const store = readSessionStore();
+  const mapping = store[cwd];
   if (!mapping) return;
   const live = getRpcSession(mapping.sessionId);
   if (live?.isAlive()) live.destroy();
+  delete store[cwd];
+  writeJsonSidecar(sessionStorePath(), store);
 }
 
 type AssistantStateMessage = {
