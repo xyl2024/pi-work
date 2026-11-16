@@ -18,6 +18,8 @@ export const EN_TRANSLATIONS = {
   "Copy example": "Copy example",
   "Sessions run unattended with every permission granted; a leaked token lets the agent act freely on this machine.": "Sessions run unattended with every permission granted; a leaked token lets the agent act freely on this machine.",
   "Something went wrong. Try again.": "Something went wrong. Try again.",
+  "Save config": "Save config",
+  "Modifying the config ends the current Open API session; the next task starts fresh with the new config.": "Modifying the config ends the current Open API session; the next task starts fresh with the new config.",
   "SubAgent": "SubAgent",
   "Subagent sessions": "Subagent sessions",
   "No subagent sessions": "No subagent sessions",
