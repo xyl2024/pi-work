@@ -11,8 +11,6 @@ export const EN_TRANSLATIONS = {
   "Turn memory on in Settings first": "Turn memory on in Settings first",
   "Set default tools": "Set default tools",
   "Default tools for this project": "Default tools for this project",
-  "Open API...": "Open API...",
-  "Open API": "Open API",
   "Open API management": "Open API management",
   "Open API settings": "Open API settings",
   "Enable and generate token": "Enable and generate token",

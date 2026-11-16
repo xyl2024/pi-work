@@ -11,7 +11,6 @@ import { CwdProjectIcon } from "../files/CwdProjectIcon";
 import { CwdIconPicker } from "../files/CwdIconPicker";
 import { CwdToolsPicker } from "./CwdToolsPicker";
 import { CwdAliasDialog } from "./CwdAliasDialog";
-import { OpenApiDialog } from "./OpenApiDialog";
 import { useCwdIcon, setCwdIcon, initCwdIcons } from "@/hooks/cwdIconStore";
 import { useCwdAlias, setCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { useAllPendingAskUserQuestions } from "@/hooks/askUserQuestionsStore";
@@ -223,7 +222,6 @@ function CwdGroup({
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [aliasDialogOpen, setAliasDialogOpen] = useState(false);
   const [toolsPickerOpen, setToolsPickerOpen] = useState(false);
-  const [openApiOpen, setOpenApiOpen] = useState(false);
   const [memorySwitch, setMemorySwitch] = useState<{ enabled: boolean; globalEnabled: boolean } | null>(null);
 
   useEffect(() => {
@@ -599,21 +597,6 @@ function CwdGroup({
             />
             <CwdMenuRow
               index={2}
-              icon={
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M3 12h18" />
-                  <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18" />
-                </svg>
-              }
-              label={t("Open API...")}
-              onClick={() => {
-                setLoadMenuOpen(false);
-                setOpenApiOpen(true);
-              }}
-            />
-            <CwdMenuRow
-              index={3}
               icon={<span aria-hidden>✎</span>}
               label={t("Set project alias")}
               onClick={() => {
@@ -623,7 +606,7 @@ function CwdGroup({
               }}
             />
             <CwdMenuRow
-              index={4}
+              index={3}
               icon={
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3v12" />
@@ -639,7 +622,7 @@ function CwdGroup({
               }}
             />
             <CwdMenuRow
-              index={5}
+              index={4}
               icon={
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="4" />
@@ -716,9 +699,6 @@ function CwdGroup({
           onSave={(alias) => setCwdAlias(workspace.cwd, alias)}
           onClose={() => setAliasDialogOpen(false)}
         />
-      )}
-      {openApiOpen && (
-        <OpenApiDialog cwd={workspace.cwd} onClose={() => setOpenApiOpen(false)} />
       )}
     </div>
   );
