@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   disableOpenApiToken,
   enableOpenApiEntry,
+  listOpenApiEntries,
   readOpenApiEntry,
   readOpenApiExecutionConfig,
   resetOpenApiToken,
@@ -25,7 +26,7 @@ function entryBody(cwd: string): {
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const cwd = req.nextUrl.searchParams.get("cwd");
-  if (!cwd) return NextResponse.json({}, { status: 400 });
+  if (!cwd) return NextResponse.json({ entries: listOpenApiEntries() });
   return NextResponse.json(entryBody(cwd));
 }
 

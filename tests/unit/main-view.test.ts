@@ -145,8 +145,9 @@ describe("mainView registry", () => {
       "channels",
       "tokens",
       "memory",
+      "openApi",
     ]);
-    expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("registers memory right after token audit in the navigation", () => {
@@ -229,6 +230,21 @@ describe("mainView registry", () => {
     expect(MAIN_VIEW_SPEC_BY_KIND.skills.commands?.[0]?.keywords).toEqual(
       expect.arrayContaining(["skills", "技能"]),
     );
+  });
+
+  it("registers open API management as the last main view", () => {
+    expect(MAIN_VIEW_KINDS.indexOf("openApi")).toBe(MAIN_VIEW_KINDS.length - 1);
+    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.navPriority).toBe(7);
+    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.labelKey).toBe("Open API management");
+    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.backLabelKey).toBe("Back to chat");
+    expect(ZH_TRANSLATIONS["Open API management"]).toBe("开放接口管理");
+    expect(ZH_TRANSLATIONS["Back to chat"]).toBe("会话");
+    expect(EN_TRANSLATIONS["Open API management"]).toBe("Open API management");
+    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.commands?.[0]?.labelKey).toBe("Open API settings");
+    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.commands?.[0]?.keywords).toEqual(
+      expect.arrayContaining(["open api", "api", "token", "curl", "接口", "开放接口"]),
+    );
+    expect(ZH_TRANSLATIONS["Open API settings"]).toBe("开放接口设置");
   });
 
   it("reaches scheduled tasks through english and chinese keywords", () => {
