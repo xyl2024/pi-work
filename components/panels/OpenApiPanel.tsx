@@ -12,6 +12,7 @@ import type {
   OpenApiCredentialsState,
   OpenApiCredentialsStore,
 } from "@/lib/client/open-api-credentials-store";
+import type { OpenApiSessionSnapshot } from "@/lib/client/open-api-credentials-store";
 import { ExecutionConfigSection } from "./open-api/ExecutionConfigSection";
 import {
   openApiPanel,
@@ -142,6 +143,13 @@ function SmallButton({
 }
 
 
+function sessionLabel(session: OpenApiSessionSnapshot | null): string {
+  if (!session) return "No active session";
+  if (session.phase === "permission_gate") return "Waiting for permission";
+  if (session.phase === "compacting") return "Compacting";
+  return session.running ? "Running" : "Idle";
+}
+
 function CredentialSection({
   store,
   state,
@@ -218,6 +226,14 @@ function CredentialSection({
         </SmallButton>
         <SmallButton className="open-api-credential__ghost" disabled={state.busy} onClick={() => { void store.reset(); }}>
           {t("Reset token")}
+        </SmallButton>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted)", flex: 1, minWidth: 0 }}>
+          {t("Session")}: {t(sessionLabel(state.entry?.session ?? null))}
+        </span>
+        <SmallButton className="open-api-credential__ghost" disabled={state.busy} onClick={() => { void store.resetSession(); }}>
+          {t("Reset session")}
         </SmallButton>
       </div>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>

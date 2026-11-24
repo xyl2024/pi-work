@@ -245,6 +245,18 @@ function startOpenApiSession(
   );
 }
 
+export interface OpenApiActiveSessionSnapshot {
+  running: boolean;
+  phase: OpenApiPhase;
+}
+
+export function activeOpenApiSession(cwd: string): OpenApiActiveSessionSnapshot | null {
+  const session = liveSessionOf(cwd);
+  if (!session) return null;
+  const snapshot = session.status();
+  return { running: snapshot.isRunning, phase: snapshot.phase };
+}
+
 export function terminateOpenApiSession(cwd: string): void {
   const store = readSessionStore();
   const mapping = store[cwd];

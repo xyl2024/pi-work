@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,18 +78,18 @@ describe("GET /api/open-api-credential", () => {
     const res = await GET(getReq(null));
     const body = (await res.json()) as { entries: { cwd: string; enabled: boolean; executionConfig: unknown }[] };
     expect(body.entries).toEqual([
-      {
+      expect.objectContaining({
         cwd: CWD,
         enabled: false,
         executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null },
-      },
+      }),
     ]);
   });
 
   it("reports disabled with no token for an unknown cwd", async () => {
     const res = await GET(getReq(CWD));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ enabled: false, token: null, executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null } });
+    expect(await res.json()).toEqual({ enabled: false, token: null, session: null, executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null } });
   });
 
   it("reports the enabled entry with its token", async () => {
@@ -215,7 +215,7 @@ describe("POST /api/open-api-credential", () => {
 
     it("terminates the open api session when the config changes", async () => {
       const destroy = vi.fn();
-      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy });
+      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy, isRunning: () => false });
       writeMapping(CWD, "session-1");
 
       await POST(configReq(CWD, { permissionMode: "auto_deny" }));
@@ -226,12 +226,70 @@ describe("POST /api/open-api-credential", () => {
     it("does not terminate the session when the saved config is unchanged", async () => {
       await POST(configReq(CWD, { permissionMode: "auto_deny" }));
       const destroy = vi.fn();
-      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy });
+      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy, isRunning: () => false, inner: {}, snapshotPendingGates: () => [], getContextUsage: () => undefined });
       writeMapping(CWD, "session-1");
 
       await POST(configReq(CWD, { permissionMode: "auto_deny" }));
 
       expect(destroy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("session", () => {
+    function writeMapping(cwd: string, sessionId: string): void {
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(
+        join(dataDir, "open-api-sessions.json"),
+        JSON.stringify({ [cwd]: { sessionId, sessionFile: "" } }),
+        "utf8",
+      );
+    }
+
+    function liveWrapper(overrides: Partial<{ isRunning: boolean; phase: string }> = {}) {
+      const { isRunning = true, phase = "streaming" } = overrides;
+      return {
+        isAlive: () => true,
+        destroy: vi.fn(),
+        isRunning: () => isRunning,
+        snapshotPendingGates: () => (phase === "permission_gate" ? [{}] : []),
+        inner: { isCompacting: phase === "compacting", agent: { state: { messages: [] } } },
+        getContextUsage: () => undefined,
+        send: vi.fn(),
+      };
+    }
+
+    it("reports the live session with its phase", async () => {
+      writeMapping(CWD, "session-1");
+      mocks.getRpcSession.mockReturnValue(liveWrapper());
+
+      const res = await GET(getReq(CWD));
+      expect(await res.json()).toMatchObject({ session: { running: true, phase: "streaming" } });
+    });
+
+    it("reports no session when the rpc session is gone", async () => {
+      writeMapping(CWD, "session-1");
+      mocks.getRpcSession.mockReturnValue({ isAlive: () => false, destroy: vi.fn() });
+
+      const res = await GET(getReq(CWD));
+      expect(await res.json()).toMatchObject({ session: null });
+    });
+
+    it("resetSession destroys the live session and clears the mapping", async () => {
+      const destroy = vi.fn();
+      writeMapping(CWD, "session-1");
+      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy });
+
+      const res = await POST(postReq(CWD, "resetSession"));
+      expect(res.status).toBe(200);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(await res.json()).toMatchObject({ session: null });
+      expect(JSON.parse(readFileSync(join(dataDir, "open-api-sessions.json"), "utf8"))).toEqual({});
+    });
+
+    it("resetSession on a project without a session still succeeds", async () => {
+      const res = await POST(postReq(CWD, "resetSession"));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ session: null });
     });
   });
 

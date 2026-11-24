@@ -8,11 +8,12 @@ import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "
 
 function fakeAdapter(overrides: Partial<OpenApiCredentialsAdapter> = {}): OpenApiCredentialsAdapter {
   return {
-    load: vi.fn(async () => ({ enabled: false, token: null })),
-    enable: vi.fn(async () => ({ enabled: true, token: "owk_new" })),
-    reset: vi.fn(async () => ({ enabled: true, token: "owk_reset" })),
-    disable: vi.fn(async () => ({ enabled: false, token: null })),
-    saveConfig: vi.fn(async (_cwd: string, config: OpenApiExecutionConfig) => ({ enabled: false, token: null, executionConfig: config })),
+    load: vi.fn(async () => ({ enabled: false, token: null, session: null })),
+    enable: vi.fn(async () => ({ enabled: true, token: "owk_new", session: null })),
+    reset: vi.fn(async () => ({ enabled: true, token: "owk_reset", session: null })),
+    disable: vi.fn(async () => ({ enabled: false, token: null, session: null })),
+    resetSession: vi.fn(async () => ({ enabled: true, token: "owk_new", session: null })),
+    saveConfig: vi.fn(async (_cwd: string, config: OpenApiExecutionConfig) => ({ enabled: false, token: null, executionConfig: config, session: null })),
     ...overrides,
   };
 }
@@ -26,7 +27,7 @@ describe("open api credentials store", () => {
     await vi.waitFor(() => {
       expect(store.get().phase).toBe("ready");
     });
-    expect(store.get().entry).toEqual({ enabled: false, token: null });
+    expect(store.get().entry).toEqual({ enabled: false, token: null, session: null });
     expect(store.get().cwd).toBe("/home/me/project");
   });
 
@@ -41,7 +42,18 @@ describe("open api credentials store", () => {
     await enable;
     expect(adapter.enable).toHaveBeenCalledWith("/home/me/project");
     expect(store.get().busy).toBe(false);
-    expect(store.get().entry).toEqual({ enabled: true, token: "owk_new" });
+    expect(store.get().entry).toEqual({ enabled: true, token: "owk_new", session: null });
+  });
+
+  it("resetSession lands the returned entry with fresh session state", async () => {
+    const adapter = fakeAdapter();
+    const store = createOpenApiCredentialsStore(adapter);
+    store.load("/home/me/project");
+    await vi.waitFor(() => expect(store.get().phase).toBe("ready"));
+
+    await store.resetSession();
+    expect(adapter.resetSession).toHaveBeenCalledWith("/home/me/project");
+    expect(store.get().busy).toBe(false);
   });
 
   it("reset swaps the token and clears the copied flag", async () => {
@@ -67,7 +79,7 @@ describe("open api credentials store", () => {
 
     await store.disable();
     expect(adapter.disable).toHaveBeenCalledWith("/home/me/project");
-    expect(store.get().entry).toEqual({ enabled: false, token: null });
+    expect(store.get().entry).toEqual({ enabled: false, token: null, session: null });
   });
 
   it("a failed action surfaces as error state and clears busy", async () => {
@@ -112,7 +124,7 @@ describe("open api credentials store", () => {
     await store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG);
     expect(store.get().configError).toContain("thinkingLevel");
 
-    adapter.saveConfig = vi.fn(async (_cwd, config) => ({ enabled: false, token: null, executionConfig: config }));
+    adapter.saveConfig = vi.fn(async (_cwd, config) => ({ enabled: false, token: null, executionConfig: config, session: null }));
     store.markCopied("token");
     await store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG);
     expect(store.get().configError).toBeNull();

@@ -3,15 +3,23 @@
 import { useSyncExternalStore } from "react";
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 
-export type OpenApiCredentialEntry = { enabled: boolean; token: string | null; executionConfig?: OpenApiExecutionConfig };
+export type OpenApiSessionSnapshot = { running: boolean; phase: string | null };
 
-export type OpenApiCredentialAction = "enable" | "reset" | "disable";
+export type OpenApiCredentialEntry = {
+  enabled: boolean;
+  token: string | null;
+  executionConfig?: OpenApiExecutionConfig;
+  session: OpenApiSessionSnapshot | null;
+};
+
+export type OpenApiCredentialAction = "enable" | "reset" | "disable" | "resetSession";
 
 export interface OpenApiCredentialsAdapter {
   load(cwd: string): Promise<OpenApiCredentialEntry>;
   enable(cwd: string): Promise<OpenApiCredentialEntry>;
   reset(cwd: string): Promise<OpenApiCredentialEntry>;
   disable(cwd: string): Promise<OpenApiCredentialEntry>;
+  resetSession(cwd: string): Promise<OpenApiCredentialEntry>;
   saveConfig(cwd: string, config: OpenApiExecutionConfig): Promise<OpenApiCredentialEntry>;
 }
 
@@ -31,6 +39,7 @@ export interface OpenApiCredentialsStore {
   enable(): Promise<void>;
   reset(): Promise<void>;
   disable(): Promise<void>;
+  resetSession(): Promise<void>;
   saveConfig(config: OpenApiExecutionConfig): Promise<boolean>;
   markCopied(kind: "token" | "example"): void;
 }
@@ -92,6 +101,7 @@ export function createOpenApiCredentialsStore(
     enable: () => (state.cwd ? run("enable", state.cwd) : Promise.resolve()),
     reset: () => (state.cwd ? run("reset", state.cwd) : Promise.resolve()),
     disable: () => (state.cwd ? run("disable", state.cwd) : Promise.resolve()),
+    resetSession: () => (state.cwd ? run("resetSession", state.cwd) : Promise.resolve()),
     async saveConfig(config) {
       const cwd = state.cwd;
       if (!cwd) return false;
@@ -152,6 +162,7 @@ export const openApiHttpAdapter: OpenApiCredentialsAdapter = {
   enable: (cwd) => requestEntry(cwd, "enable"),
   reset: (cwd) => requestEntry(cwd, "reset"),
   disable: (cwd) => requestEntry(cwd, "disable"),
+  resetSession: (cwd) => requestEntry(cwd, "resetSession"),
   saveConfig: (cwd, config) => requestEntry(cwd, "saveConfig", config),
 };
 
