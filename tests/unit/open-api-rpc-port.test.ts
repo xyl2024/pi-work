@@ -16,6 +16,7 @@ vi.mock("@/lib/server/rpc-manager", () => ({
 import { rpcOpenApiPort } from "@/lib/server/open-api/open-api-service";
 import { saveOpenApiExecutionConfig } from "@/lib/server/open-api/credentials";
 import { dataPath } from "@/lib/server/data-dir";
+import { readConfig, writeConfig } from "@/lib/server/config";
 
 let dataDir: string;
 let savedDataDir: string | undefined;
@@ -270,10 +271,37 @@ describe("rpc open api port commands", () => {
     await session.followUp("next");
     await session.abort();
 
-    expect(wrapper.send).toHaveBeenNthCalledWith(1, { type: "prompt", message: "go" });
-    expect(wrapper.send).toHaveBeenNthCalledWith(2, { type: "steer", message: "nudge" });
-    expect(wrapper.send).toHaveBeenNthCalledWith(3, { type: "follow_up", message: "next" });
+    expect(wrapper.send).toHaveBeenNthCalledWith(1, {
+      type: "prompt",
+      message: "go",
+      origin: { kind: "open-api", cwd: "/work", name: "work" },
+    });
+    expect(wrapper.send).toHaveBeenNthCalledWith(2, {
+      type: "steer",
+      message: "nudge",
+      origin: { kind: "open-api", cwd: "/work", name: "work" },
+    });
+    expect(wrapper.send).toHaveBeenNthCalledWith(3, {
+      type: "follow_up",
+      message: "next",
+      origin: { kind: "open-api", cwd: "/work", name: "work" },
+    });
     expect(wrapper.send).toHaveBeenNthCalledWith(4, { type: "abort" });
+  });
+
+  it("snapshots the cwd alias as the open api origin name", async () => {
+    writeConfig({ ...readConfig(), cwd_aliases: { "/work": "我的项目" } });
+    const wrapper = fakeWrapper();
+    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    const session = await rpcOpenApiPort.ensureSession("/work");
+
+    await session.dispatchPrompt("go");
+
+    expect(wrapper.send).toHaveBeenCalledWith({
+      type: "prompt",
+      message: "go",
+      origin: { kind: "open-api", cwd: "/work", name: "我的项目" },
+    });
   });
 
   it("resolves waitTurnEnd immediately when the session is idle", async () => {

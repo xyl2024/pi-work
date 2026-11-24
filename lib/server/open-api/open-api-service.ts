@@ -11,6 +11,9 @@ import {
   type StartRpcSessionOptions,
 } from "../rpc-manager";
 import { extractMessageText } from "../../shared/message-content";
+import type { MessageOrigin } from "../../shared/message-origin";
+import { basenameOf } from "../../shared/cwd-basename";
+import { readConfig } from "../config";
 import type { ContextUsage } from "../pi-types";
 
 export type OpenApiPhase = "streaming" | "compacting" | "permission_gate" | null;
@@ -282,8 +285,20 @@ function errorMessageOf(message: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function openApiOrigin(cwd: string): MessageOrigin {
+  const alias = readConfig().cwd_aliases[cwd];
+  return { kind: "open-api", cwd, name: alias ?? basenameOf(cwd) };
+}
+
 class RpcOpenApiSession implements OpenApiSession {
-  constructor(private readonly wrapper: AgentSessionWrapper) {}
+  constructor(
+    private readonly wrapper: AgentSessionWrapper,
+    private readonly cwd: string,
+  ) {}
+
+  private origin(): MessageOrigin {
+    return openApiOrigin(this.cwd);
+  }
 
   private gatesPending(): boolean {
     return this.wrapper.snapshotPendingGates().length > 0;
@@ -320,15 +335,15 @@ class RpcOpenApiSession implements OpenApiSession {
   }
 
   async dispatchPrompt(text: string): Promise<void> {
-    await this.wrapper.send({ type: "prompt", message: text });
+    await this.wrapper.send({ type: "prompt", message: text, origin: this.origin() });
   }
 
   async steer(text: string): Promise<void> {
-    await this.wrapper.send({ type: "steer", message: text });
+    await this.wrapper.send({ type: "steer", message: text, origin: this.origin() });
   }
 
   async followUp(text: string): Promise<void> {
-    await this.wrapper.send({ type: "follow_up", message: text });
+    await this.wrapper.send({ type: "follow_up", message: text, origin: this.origin() });
   }
 
   async abort(): Promise<void> {
@@ -350,7 +365,7 @@ function liveSessionOf(cwd: string): RpcOpenApiSession | null {
   const mapping = readSessionStore()[cwd];
   if (!mapping) return null;
   const live = getRpcSession(mapping.sessionId);
-  if (live?.isAlive()) return new RpcOpenApiSession(live);
+  if (live?.isAlive()) return new RpcOpenApiSession(live, cwd);
   return null;
 }
 
@@ -366,7 +381,7 @@ export const rpcOpenApiPort: OpenApiSessionPort = {
     const mapping = readSessionStore()[cwd];
     if (mapping?.sessionFile && existsSync(mapping.sessionFile)) {
       const { session } = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd, config);
-      return new RpcOpenApiSession(session);
+      return new RpcOpenApiSession(session, cwd);
     }
     const tempKey = `__open_api__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const { session, realSessionId } = await startOpenApiSession(tempKey, "", cwd, config);
@@ -374,6 +389,6 @@ export const rpcOpenApiPort: OpenApiSessionPort = {
       sessionId: realSessionId,
       sessionFile: session.sessionFile ?? "",
     });
-    return new RpcOpenApiSession(session);
+    return new RpcOpenApiSession(session, cwd);
   },
 };

@@ -181,6 +181,7 @@ export const EN_TRANSLATIONS = {
   "Message from channel {channel}": "From channel {channel}",
   "Message from scheduled task {task}": "From scheduled task {task}",
   "Message from session {session}": "From session {session}",
+  "Message from open API {project}": "From open API in {project}",
 
   "Suggested prompt": "Suggested prompt",
   "Enable suggested prompts": "Enable suggested prompts",

@@ -458,6 +458,14 @@ export class AgentSessionWrapper {
     );
   }
 
+  private recordPromptOrigin(command: Record<string, unknown>): void {
+    const rawOrigin = (command as { origin?: unknown }).origin;
+    if (rawOrigin === undefined) return;
+    const origin = isMessageOrigin(rawOrigin) ? rawOrigin : normalizeMessageOrigin(rawOrigin);
+    if (origin.kind === "web") return;
+    this.pendingPromptOrigins.push(buildMessageOriginEntryData(command.message as string, origin));
+  }
+
   private async dispatch(command: Record<string, unknown>): Promise<unknown> {
     this.resetIdleTimer();
     const type = command.type as string;
@@ -466,13 +474,7 @@ export class AgentSessionWrapper {
     switch (type) {
       case "prompt": {
         const promptImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
-        const rawOrigin = (command as { origin?: unknown }).origin;
-        if (rawOrigin !== undefined) {
-          const origin = isMessageOrigin(rawOrigin) ? rawOrigin : normalizeMessageOrigin(rawOrigin);
-          if (origin.kind !== "web") {
-            this.pendingPromptOrigins.push(buildMessageOriginEntryData(command.message as string, origin));
-          }
-        }
+        this.recordPromptOrigin(command);
         this.inner
           .prompt(command.message as string, promptImages?.length ? { images: promptImages } : undefined)
           .catch((error: unknown) => {
@@ -602,12 +604,14 @@ export class AgentSessionWrapper {
 
       case "steer": {
         const steerImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
+        this.recordPromptOrigin(command);
         await this.inner.steer(command.message as string, steerImages?.length ? steerImages : undefined);
         return null;
       }
 
       case "follow_up": {
         const followImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
+        this.recordPromptOrigin(command);
         await this.inner.followUp(command.message as string, followImages?.length ? followImages : undefined);
         return null;
       }

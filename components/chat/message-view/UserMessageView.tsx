@@ -6,7 +6,7 @@ import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { Tooltip } from "../../ui/Tooltip";
-import { MessageCircle, CalendarClock, Bot } from "lucide-react";
+import { MessageCircle, CalendarClock, Bot, Webhook } from "lucide-react";
 import { messageOriginDisplay } from "@/lib/shared/message-origin";
 import { copyText } from "@/lib/client/clipboard";
 import { SmartImage } from "../../ui/SmartImage";
@@ -31,6 +31,7 @@ const ORIGIN_ICON_COMPONENTS = {
   MessageCircle,
   CalendarClock,
   Bot,
+  Webhook,
 } as const;
 const BUBBLE_VERTICAL_EXTRA = 20;
 

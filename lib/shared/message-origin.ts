@@ -10,6 +10,7 @@ export const MESSAGE_ORIGIN_ICONS = {
   channel: "MessageCircle",
   "scheduled-task": "CalendarClock",
   "subagent-session": "Bot",
+  "open-api": "Webhook",
 } as const;
 
 export interface MessageOriginDisplay {
@@ -45,6 +46,11 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
         typeof o.parentSessionId === "string" && o.parentSessionId !== "" &&
         typeof o.parentSessionTitle === "string" && o.parentSessionTitle !== "" &&
         typeof o.childSessionId === "string" && o.childSessionId !== ""
+      );
+    case "open-api":
+      return (
+        typeof o.cwd === "string" && o.cwd !== "" &&
+        typeof o.name === "string" && o.name !== ""
       );
     default:
       return false;
@@ -88,6 +94,13 @@ export function messageOriginDisplay(origin: MessageOrigin | undefined | unknown
       hover: { key: "Message from scheduled task {task}", params: { task: resolved.name } },
     };
   }
+  if (resolved.kind === "open-api") {
+    return {
+      icon: MESSAGE_ORIGIN_ICONS["open-api"],
+      label: resolved.name,
+      hover: { key: "Message from open API {project}", params: { project: resolved.name } },
+    };
+  }
   return {
     icon: MESSAGE_ORIGIN_ICONS["subagent-session"],
     label: resolved.parentSessionTitle,
@@ -104,4 +117,5 @@ export type MessageOrigin =
       parentSessionId: string;
       parentSessionTitle: string;
       childSessionId: string;
-    };
+    }
+  | { kind: "open-api"; cwd: string; name: string };
