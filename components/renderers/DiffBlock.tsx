@@ -241,63 +241,65 @@ export function DiffBlock({ code, isStreaming }: Props) {
             whiteSpace: "pre",
           }}
         >
-          {result.files.map((file, fi) => (
-            <div key={fi}>
-              {fileLabel(file) && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "5px 12px",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    fontFamily: "var(--font-mono)",
-                    color: "var(--text)",
-                    background: "var(--bg-elevated)",
-                    borderTop: fi > 0 ? "1px solid var(--border-soft)" : undefined,
-                    borderBottom: "1px solid var(--border-soft)",
-                  }}
-                >
-                  {fileLabel(file)}
-                </div>
-              )}
-              {plan[fi].segments.map((segment, si) => {
-                if (segment.kind === "collapsed") {
-                  const key = `${fi}-${segment.start}`;
-                  if (!expanded.has(key)) {
+          <div style={{ display: "inline-block", minWidth: "100%" }}>
+            {result.files.map((file, fi) => (
+              <div key={fi}>
+                {fileLabel(file) && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "5px 12px",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      fontFamily: "var(--font-mono)",
+                      color: "var(--text)",
+                      background: "var(--bg-elevated)",
+                      borderTop: fi > 0 ? "1px solid var(--border-soft)" : undefined,
+                      borderBottom: "1px solid var(--border-soft)",
+                    }}
+                  >
+                    {fileLabel(file)}
+                  </div>
+                )}
+                {plan[fi].segments.map((segment, si) => {
+                  if (segment.kind === "collapsed") {
+                    const key = `${fi}-${segment.start}`;
+                    if (!expanded.has(key)) {
+                      return (
+                        <FoldButton
+                          key={`f-${fi}-${si}`}
+                          count={segment.count}
+                          onClick={() => expand(key)}
+                        />
+                      );
+                    }
                     return (
-                      <FoldButton
-                        key={`f-${fi}-${si}`}
-                        count={segment.count}
-                        onClick={() => expand(key)}
+                      <VisibleRange
+                        key={`r-${fi}-${si}`}
+                        plan={plan[fi]}
+                        start={segment.start}
+                        end={segment.start + segment.count - 1}
+                        hasHunks={result.hasHunks}
                       />
                     );
                   }
+                  if (segment.start > segment.end) return null;
                   return (
                     <VisibleRange
                       key={`r-${fi}-${si}`}
                       plan={plan[fi]}
                       start={segment.start}
-                      end={segment.start + segment.count - 1}
+                      end={segment.end}
                       hasHunks={result.hasHunks}
                     />
                   );
-                }
-                if (segment.start > segment.end) return null;
-                return (
-                  <VisibleRange
-                    key={`r-${fi}-${si}`}
-                    plan={plan[fi]}
-                    start={segment.start}
-                    end={segment.end}
-                    hasHunks={result.hasHunks}
-                  />
-                );
-              })}
-              {plan[fi].truncated && <TruncatedHint total={plan[fi].total} />}
-            </div>
-          ))}
+                })}
+                {plan[fi].truncated && <TruncatedHint total={plan[fi].total} />}
+              </div>
+            ))}
+          </div>
         </div>
         <div
           style={{
