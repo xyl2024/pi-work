@@ -24,15 +24,8 @@ const SHELL_PARAMETERS = Type.Object({
   }),
 });
 
-const DESCRIPTION_GUIDELINE =
-  "Always pass description: a 5-10 word active-voice summary of what the command does, written in the language the user is writing in. The chat timeline shows it instead of the command.";
-
 function withDescription(definition: ShellToolDefinition): ShellToolDefinition {
-  return {
-    ...definition,
-    parameters: SHELL_PARAMETERS,
-    promptGuidelines: [...(definition.promptGuidelines ?? []), DESCRIPTION_GUIDELINE],
-  };
+  return { ...definition, parameters: SHELL_PARAMETERS };
 }
 
 export function createPiWorkBashTool(cwd: string): ShellToolDefinition {
