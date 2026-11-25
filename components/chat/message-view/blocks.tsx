@@ -177,11 +177,9 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
   const { t } = useI18n();
   const { isDark } = useTheme();
   const toolKind = classifyToolCall(block.toolName);
-  const isBash = toolKind === "bash";
+  const isShell = toolKind === "shell";
   const isFileMutation = toolKind === "file-mutation";
-  const isSpecialized = isBash || isFileMutation;
-  const isCollapsedByDefault = !isSpecialized;
-  const [expanded, setExpanded] = useState(!isCollapsedByDefault);
+  const [expanded, setExpanded] = useState(isFileMutation);
   const collapseNonce = useCollapseNonce();
   useEffect(() => {
     if (collapseNonce > 0) setExpanded(false);
@@ -206,6 +204,9 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
 
   const renderHeader = () => {
     const title = getToolTitle(block);
+    const annotation = isShell
+      ? formatToolAnnotation({ timeout: block.input.timeout, durationMs: result?.durationMs }, t)
+      : null;
     return (
       <div
         role="button"
@@ -231,7 +232,13 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
             {diffStats.deletions > 0 && <span style={{ color: "var(--error)", marginLeft: 3 }}>-{diffStats.deletions}</span>}
           </span>
         )}
-        <ToolDuration ms={result?.durationMs} />
+        {annotation !== null ? (
+          <span style={{ flexShrink: 0, color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11 }}>
+            {annotation}
+          </span>
+        ) : (
+          <ToolDuration ms={result?.durationMs} />
+        )}
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--text-dim)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : "none", transition: "transform var(--dur-base)" }}>
           <polyline points="2 3.5 5 6.5 8 3.5" />
         </svg>
@@ -239,7 +246,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
     );
   };
 
-  if (isBash) {
+  if (isShell) {
     return (
       <div
         style={{
@@ -250,7 +257,23 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
           background: isError ? "color-mix(in srgb, var(--error) 5%, transparent)" : "color-mix(in srgb, var(--success) 4%, transparent)",
         }}
       >
-        <BashToolCallContent command={typeof block.input.command === "string" ? block.input.command : ""} annotation={formatToolAnnotation({ timeout: block.input.timeout, durationMs: result?.durationMs }, t)} cwd={cwd} resultText={resultText} resultImages={resultImages} resultIsEmpty={resultIsEmpty} isError={isError} isDark={isDark} />
+        {renderHeader()}
+        <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
+          <div ref={contentRef} style={{ overflow: "hidden" }}>
+            {expanded && (
+              <ShellToolCallContent
+                toolName={block.toolName}
+                command={typeof block.input.command === "string" ? block.input.command : ""}
+                cwd={cwd}
+                resultText={resultText}
+                resultImages={resultImages}
+                resultIsEmpty={resultIsEmpty}
+                isError={isError}
+                isDark={isDark}
+              />
+            )}
+          </div>
+        </div>
       </div>
     );
   }
@@ -401,11 +424,9 @@ function DiffToolCallContent({ toolName, input, resultText, resultImages, result
   );
 }
 
-const BASH_DETAIL_MAX_HEIGHT = 200;
-
-function BashToolCallContent({ command, annotation, cwd, resultText, resultImages, resultIsEmpty, isError, isDark }: {
+function ShellToolCallContent({ toolName, command, cwd, resultText, resultImages, resultIsEmpty, isError, isDark }: {
+  toolName: string;
   command: string;
-  annotation: string | null;
   cwd?: string | null;
   resultText: string | null;
   resultImages: ImageContent[];
@@ -414,28 +435,17 @@ function BashToolCallContent({ command, annotation, cwd, resultText, resultImage
   isDark: boolean;
 }) {
   const { t } = useI18n();
-  const [expandedAll, setExpandedAll] = useState(false);
-  useEffect(() => {
-    if (resultImages.length > 0) setExpandedAll(true);
-  }, [resultImages.length]);
-  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
-  const showMask = contentHeight !== null && contentHeight > BASH_DETAIL_MAX_HEIGHT && !expandedAll;
+  const isPowerShell = toolName === "powershell";
+  const language = isPowerShell ? "powershell" : "bash";
   const cwdBase = cwd?.replace(/\\/g, "/").split("/").pop() || "";
-  const prompt = cwdBase ? `${cwdBase} % ` : "% ";
+  const prompt = isPowerShell
+    ? (cwdBase ? `PS ${cwdBase}> ` : "PS> ")
+    : (cwdBase ? `${cwdBase} % ` : "% ");
   const terminalBg = isDark ? "#1e1e1e" : "#f7f7f7";
   const fg = isDark ? "#d4d4d4" : "#24292e";
   const dimFg = isDark ? "#9ca3af" : "#6b7280";
   return (
     <div
-      style={{
-        position: "relative",
-        height: expandedAll ? (contentHeight === null ? "auto" : contentHeight) : (contentHeight === null ? "auto" : Math.min(contentHeight, BASH_DETAIL_MAX_HEIGHT)),
-        overflow: "hidden",
-        transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
-      }}
-    >
-    <div
-      ref={contentRef}
       data-scroll-inset
       style={{
         padding: "8px 10px",
@@ -448,12 +458,9 @@ function BashToolCallContent({ command, annotation, cwd, resultText, resultImage
         whiteSpace: "pre-wrap",
       }}
     >
-      {annotation !== null && (
-        <div style={{ color: dimFg }}>{annotation}</div>
-      )}
       <span style={{ color: isError ? "var(--error)" : "var(--success)" }}>{prompt}</span>
       <SyntaxHighlighter
-        language="bash"
+        language={language}
         style={isDark ? vscDarkPlus : vs}
         PreTag="span"
         customStyle={{ margin: 0, padding: 0, background: terminalBg, fontSize: "inherit", lineHeight: "inherit", display: "inline", border: "none", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
@@ -494,7 +501,7 @@ function BashToolCallContent({ command, annotation, cwd, resultText, resultImage
           </pre>
         ) : (
           <SyntaxHighlighter
-            language="bash"
+            language={language}
             style={isDark ? vscDarkPlus : vs}
             PreTag="pre"
             customStyle={{ margin: 0, marginTop: "1.5em", padding: 0, background: terminalBg, fontSize: "inherit", lineHeight: "inherit", border: "none", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
@@ -505,42 +512,6 @@ function BashToolCallContent({ command, annotation, cwd, resultText, resultImage
         )
       )}
       <ToolResultImages images={resultImages} />
-    </div>
-
-    {!expandedAll && showMask && (
-      <button
-        onClick={() => setExpandedAll(true)}
-        aria-label={t("Expand")}
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 48,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          border: "none",
-          padding: 0,
-          background: `linear-gradient(to bottom, rgba(0,0,0,0), ${terminalBg})`,
-        }}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{ color: "var(--text-muted)" }}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </button>
-    )}
     </div>
   );
 }

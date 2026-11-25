@@ -17,8 +17,18 @@ function extractFileBasename(args: Record<string, unknown> | undefined): string 
   return null;
 }
 
+function describeShellCall(args: Record<string, unknown> | undefined): string | null {
+  if (!args) return null;
+  const description = typeof args.description === "string" ? args.description.trim() : "";
+  return description ? description.slice(0, 60) : null;
+}
+
 function singleToolLabel(tool: { name: string; args?: Record<string, unknown> }, t: (key: string, params?: Record<string, string | number>) => string): string {
   const name = tool.name;
+  if (name === "bash" || name === "powershell") {
+    const description = describeShellCall(tool.args);
+    if (description) return t("Running {description}", { description });
+  }
   if (name === "bash") return t("Running bash command...");
   const file = extractFileBasename(tool.args);
   if (name === "edit" || name === "write") return file ? t("Editing file {name}", { name: file }) : t("Running tool {name}", { name });

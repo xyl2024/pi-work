@@ -16,7 +16,7 @@ import type {
   ToolResultMessage,
 } from "./types";
 
-export type ToolCallKind = "read" | "file-mutation" | "bash" | "other";
+export type ToolCallKind = "read" | "file-mutation" | "shell" | "other";
 
 export function classifyToolCall(toolName: string): ToolCallKind {
   switch (toolName) {
@@ -26,7 +26,8 @@ export function classifyToolCall(toolName: string): ToolCallKind {
     case "write":
       return "file-mutation";
     case "bash":
-      return "bash";
+    case "powershell":
+      return "shell";
     default:
       return "other";
   }
@@ -117,6 +118,10 @@ function previewPart(value: unknown): string {
   return String(value).slice(0, PREVIEW_PART_LIMIT);
 }
 
+function firstLine(value: string): string {
+  return value.split("\n")[0].trim();
+}
+
 type SubagentAction = "spawn" | "continue" | "wait" | "cancel" | "list" | "get";
 
 function subagentActionOf(input: unknown): SubagentAction | null {
@@ -180,8 +185,9 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = [str(record.path)];
       break;
     }
-    case "bash": {
-      parts = [str(record.command)];
+    case "bash":
+    case "powershell": {
+      parts = [str(record.description) || firstLine(str(record.command))];
       break;
     }
     case SUBAGENT_TOOL_NAME: {

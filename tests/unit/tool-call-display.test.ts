@@ -62,7 +62,8 @@ describe("classifyToolCall", () => {
       read: "read",
       edit: "file-mutation",
       write: "file-mutation",
-      bash: "bash",
+      bash: "shell",
+      powershell: "shell",
       subagent: "other",
       grep: "other",
       find: "other",
@@ -311,8 +312,12 @@ describe("getToolPreview for subagent actions", () => {
     expect(getToolPreview({ toolName: "subagent", input: { action: "get", session_id: "s1" } })).toBe("s1");
   });
 
-  it("keeps the legacy spawn_subagent preview shape", () => {
-    expect(getToolPreview({ toolName: "spawn_subagent", input: { subagentType: "explorer", description: "Explore" } }))
-      .toBe("explorer · Explore");
+  it("previews shell calls from the description and falls back to the command's first line", () => {
+    expect(getToolPreview({ toolName: "bash", input: { command: "pnpm test", description: "Run the test suite" } }))
+      .toBe("Run the test suite");
+    expect(getToolPreview({ toolName: "powershell", input: { command: "Get-ChildItem", description: "List files" } }))
+      .toBe("List files");
+    expect(getToolPreview({ toolName: "bash", input: { command: "git status\n  --short" } }))
+      .toBe("git status");
   });
 });

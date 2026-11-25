@@ -13,6 +13,7 @@ export const chat = {
   "Running tool...": "执行工具中",
   "Running tool {name}": "执行工具 {name}",
   "Running bash command...": "正在执行 bash 命令",
+  "Running {description}": "正在执行 {description}",
   "Editing file {name}": "正在编辑文件 {name}",
   "Reading file {name}": "正在读取文件 {name}",
   "Running": "正在运行",
