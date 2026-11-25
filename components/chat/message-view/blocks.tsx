@@ -248,15 +248,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
 
   if (isShell) {
     return (
-      <div
-        style={{
-          borderRadius: "var(--radius-sm)",
-          overflow: "hidden",
-          fontSize: 12,
-          border: isError ? "1px solid color-mix(in srgb, var(--error) 45%, transparent)" : "1px solid transparent",
-          background: isError ? "color-mix(in srgb, var(--error) 5%, transparent)" : "color-mix(in srgb, var(--success) 4%, transparent)",
-        }}
-      >
+      <div style={toolCardStyle(isError)}>
         {renderHeader()}
         <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
           <div ref={contentRef} style={{ overflow: "hidden" }}>
@@ -279,15 +271,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
   }
 
   return (
-    <div
-      style={{
-        borderRadius: "var(--radius-sm)",
-        overflow: "hidden",
-        fontSize: 12,
-        border: isError ? "1px solid color-mix(in srgb, var(--error) 45%, transparent)" : "1px solid color-mix(in srgb, var(--success) 25%, transparent)",
-        background: isError ? "color-mix(in srgb, var(--error) 5%, transparent)" : "color-mix(in srgb, var(--success) 4%, transparent)",
-      }}
-    >
+    <div style={toolCardStyle(isError)}>
       {renderHeader()}
 
       <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
@@ -307,7 +291,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
                   overflowX: "hidden",
                   overflowY: "auto",
                   background: "var(--bg-subtle)",
-                  borderTop: isError ? "1px solid color-mix(in srgb, var(--error) 25%, transparent)" : "1px solid color-mix(in srgb, var(--success) 20%, transparent)",
+                  borderTop: toolContentBorderTop(isError),
                   whiteSpace: "pre-wrap",
                   wordBreak: "break-all",
                 }}
@@ -331,6 +315,20 @@ function ToolDuration({ ms }: { ms?: number }) {
       {text}
     </span>
   );
+}
+
+function toolCardStyle(isError: boolean): React.CSSProperties {
+  return {
+    borderRadius: "var(--radius-sm)",
+    overflow: "hidden",
+    fontSize: 12,
+    border: `1px solid ${isError ? "color-mix(in srgb, var(--error) 45%, transparent)" : "color-mix(in srgb, var(--success) 25%, transparent)"}`,
+    background: isError ? "color-mix(in srgb, var(--error) 5%, transparent)" : "color-mix(in srgb, var(--success) 4%, transparent)",
+  };
+}
+
+function toolContentBorderTop(isError: boolean): string {
+  return isError ? "1px solid color-mix(in srgb, var(--error) 25%, transparent)" : "1px solid color-mix(in srgb, var(--success) 20%, transparent)";
 }
 
 const TOOL_HEADER_STYLE: React.CSSProperties = {
@@ -450,6 +448,7 @@ function ShellToolCallContent({ toolName, command, cwd, resultText, resultImages
       style={{
         padding: "8px 10px",
         background: terminalBg,
+        borderTop: toolContentBorderTop(isError),
         color: fg,
         fontFamily: "var(--font-mono)",
         fontSize: 12,
