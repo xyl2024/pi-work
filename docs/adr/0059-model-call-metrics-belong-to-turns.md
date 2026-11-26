@@ -14,13 +14,14 @@
 - **TTFT 取算术平均，TPS 取 token 加权**（ΣoutputTokens / ΣgenerationDuration），与状态栏 `summarizeSessions` 同一口径；生成窗口短于 200ms 的调用不参与 TPS，与状态栏一致。
 - **token / 成本 / 时长取本轮合计**，因为可加；`UsageIcons` 的 tooltip 追加「本轮」表明口径。
 - **聚合在客户端做**：接口改为一次返回**每条调用一行**（不再按 messageId 去重），`lib/shared/turn-call-metrics.ts` 的 `summarizeTurnCallMetrics` 从消息列表与指标表中算出每轮汇总，`lib/shared/model-call-metrics.ts` 的 `aggregateCallMetrics` 负责平均与加权。这样 turn 边跑边推进（最后一条 assistant 消息在变）时不需要重新请求，也顺手修掉了同 messageId 调用被覆盖的问题。
-- **流式估算保留**：生成中仍显示前端估算的 token 数与 t/s，落盘后换成后端聚合值。
+- **只在轮结束时出现**：整轮还在跑（含流式输出中）时，最后一条 assistant 消息同样不渲染 header 与动作行；轮结束后一次性出现。流式期间的 token 与 t/s 估算一并删除（曾按字符数 /4 估算，与服务端真实指标本就对不上）。
 
 ## 取舍
 
 - 中间步骤丢掉「这条消息自己的复制 / 朗读」，只保留最终回答的那一份。丢失的是低频诉求，换来的是一屏里只有一处元信息。
 - 一轮没有最终回答（例如只跑工具就结束）时，聚合落在该轮最后一条 assistant 消息上——最后一条 assistant 是一个规则，不再额外区分「有没有答案」。
 - 徽章会随新消息出现往下搬一次，这是消息本身的更新，不是元素跳动。
+- 流式期间没有任何元信息，正在输出时能看的只有正文与流式光标。
 - 分享导出的 PNG 现在印的是本轮合计，而不是单条消息的量；导出的仍是一张语义自洽的卡片。
 
 ## Considered options

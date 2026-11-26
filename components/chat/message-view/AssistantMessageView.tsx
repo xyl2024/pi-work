@@ -19,7 +19,7 @@ import { VolumeIcon } from "../../ui/icons";
 import { BlockView } from "./blocks";
 import { CallMetricsBadges, formatTime, UsageIcons } from "./utils";
 import { useMessageCallMetricsAggregate } from "./context";
-import { countContentChars, extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
+import { extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
 import { readAloudPlayer, useReadAloud } from "@/lib/client/read-aloud-player";
 import {
   hasReadableReadAloudText,
@@ -79,6 +79,7 @@ function AssistantMessageViewInner({
   const usage = turnSummary ? turnSummary.usage : message.usage;
   const durationMs = turnSummary ? turnSummary.durationMs : message.durationMs;
   const isProcess = variant === "process";
+  const hideMeta = isProcess || isStreaming;
   const blocks = useMemo(() => message.content ?? [], [message.content]);
   const gallery = useMemo<ImageItem[]>(() => {
     const out: ImageItem[] = [];
@@ -102,10 +103,6 @@ function AssistantMessageViewInner({
   const [downloading, setDownloading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const messageRef = useRef<HTMLDivElement>(null);
-  const streamStartRef = useRef<number | null>(null);
-  const [tps, setTps] = useState<number | null>(null);
-  const blocksRef = useRef(blocks);
-  blocksRef.current = blocks;
 
   const readAloudState = useReadAloud();
   const readAloudKey = entryId ?? String(message.timestamp);
@@ -147,11 +144,6 @@ function AssistantMessageViewInner({
       .join("\n"),
     [blocks, textContent],
   );
-  const streamChars = useMemo(() => {
-    if (!isStreaming) return 0;
-    return countContentChars(blocks);
-  }, [isStreaming, blocks]);
-
   const copyContent = () => {
     copyText(copyableContent)
       .then(() => {
@@ -195,29 +187,6 @@ function AssistantMessageViewInner({
     }
   };
 
-  useEffect(() => {
-    if (!isStreaming) {
-      streamStartRef.current = null;
-      setTps(null);
-      return;
-    }
-    const tick = () => {
-      const currentBlocks = blocksRef.current;
-      const now = Date.now();
-
-      const chars = countContentChars(currentBlocks);
-      if (chars === 0) return;
-      if (streamStartRef.current === null) streamStartRef.current = now;
-      const elapsed = (now - streamStartRef.current) / 1000;
-      if (elapsed > 0.5) {
-        const next = chars / 4 / elapsed;
-        setTps((prev) => (prev !== null && Math.abs(prev - next) < 0.05 ? prev : next));
-      }
-    };
-    const id = setInterval(tick, 300);
-    return () => clearInterval(id);
-  }, [isStreaming]);
-
   return (
     <div
       ref={messageRef}
@@ -228,7 +197,7 @@ function AssistantMessageViewInner({
           fontSize: 13,
           color: "var(--text-dim)",
           marginBottom: 8,
-          display: isProcess ? "none" : "flex",
+          display: hideMeta ? "none" : "flex",
           alignItems: "center",
           gap: 10,
         }}
@@ -240,33 +209,6 @@ function AssistantMessageViewInner({
           </>
         )}
         {!isStreaming && <CallMetricsBadges metrics={callMetrics} />}
-        {isStreaming && (() => {
-          const est = Math.round(streamChars / 4);
-          return (
-            <>
-              {est > 0 && (
-                <Tooltip content={t("Estimated tokens while streaming")}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--text)" }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 11, fontWeight: 400 }}>
-                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="5" y1="1.5" x2="5" y2="8.5" /><polyline points="2 6 5 8.5 8 6" />
-                      </svg>
-                      {est}
-                    </span>
-                    {tps !== null && (() => {
-                      const bg = tps >= 50 ? "#53b3cb" : tps >= 30 ? "#9bc53d" : tps >= 15 ? "#f9c22e" : "#e01a4f";
-                      return (
-                        <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: "var(--radius-xs)", background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
-                          {tps.toFixed(1)} t/s
-                        </span>
-                      );
-                    })()}
-                  </span>
-                </Tooltip>
-              )}
-            </>
-          );
-        })()}
       </div>
 
       {!isStreaming && message.stopReason === "error" && (
@@ -298,7 +240,7 @@ function AssistantMessageViewInner({
 
       <div
         className={MESSAGE_ACTION_ROW_CLASS}
-        style={{ display: isProcess ? "none" : "flex", alignItems: "center", gap: 8, marginTop: 8 }}
+        style={{ display: hideMeta ? "none" : "flex", alignItems: "center", gap: 8, marginTop: 8 }}
       >
         {!isStreaming && (
           <Tooltip content={t("Copy message")}>

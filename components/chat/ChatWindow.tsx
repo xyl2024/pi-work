@@ -1011,7 +1011,8 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                 (isCurrentTurnInProgress ? streamingRendered : rendered).push(
                   renderOne(finalAssistantIdx, {
                     keySuffix: "answer",
-                    turnSummary: turnCallSummaries.get(userIdx) ?? null,
+                    variant: isCurrentTurnInProgress ? "process" : "answer",
+                    turnSummary: isCurrentTurnInProgress ? null : turnCallSummaries.get(userIdx) ?? null,
                     readFiles: isCurrentTurnInProgress ? undefined : readFiles,
                     turnDiffStats: isCurrentTurnInProgress ? undefined : turnDiffStats,
                     onOpenFile: handleOpenFile,
