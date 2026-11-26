@@ -57,7 +57,7 @@ export const chat = {
   "Read aloud failed, try again": "朗读失败，请再试一次",
   "Nothing to read aloud": "没有可朗读的内容",
   "Remove": "移除",
-  "Type / to select a skill, @ to select a file": "输入 / 选择技能，输入 @ 选择文件",
+  "Type / to select a skill, @ to select a file · Tab to switch thinking level": "输入 / 选择技能，输入 @ 选择文件，按 Tab 切换思考强度",
   "Upload image": "上传图片",
   "Add context": "添加内容",
   "Choose skill": "选择技能",

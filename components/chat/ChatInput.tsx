@@ -22,7 +22,8 @@ import { BUILTIN_SLASH_ACTIONS } from "./chat-input/constants";
 import { chatInputMetrics, VOICE_INPUT_ACCENT_COLOR, voiceInputMetrics } from "./chat-input/metrics";
 import { canToggleVoiceInput } from "@/lib/shared/chat-shortcuts";
 import { canCancelVoiceInput, decideVoiceInputEscape, voiceInputErrorMessageKey } from "@/lib/shared/voice-input";
-import { decideSuggestedPromptTab } from "@/lib/shared/suggested-prompt";
+import { decideSuggestedPromptAdopt } from "@/lib/shared/suggested-prompt";
+import { availableThinkingLevelsOf, nextThinkingLevel, type ThinkingLevel } from "./ThinkingPicker";
 import { selectSuggestedPromptPlaceholder } from "@/lib/client/suggested-prompt-state";
 import { createComposerPicker } from "@/lib/client/composer-picker";
 import { createFileMentionAdapter } from "@/lib/client/file-mentions-io";
@@ -397,10 +398,26 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     [selectedSlashResource, setSelectedSlashResource],
   );
 
-  const handleSuggestedPromptTab = useCallback(
+  const handleThinkingTab = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
       if (e.key !== "Tab" || e.nativeEvent.isComposing) return false;
-      const decision = decideSuggestedPromptTab({ inputText: value, suggestion: suggestedPrompt });
+      if (!onThinkingLevelChange) return false;
+      const available = availableThinkingLevelsOf(availableThinkingLevels);
+      if (available.length === 0) return false;
+      const direction: 1 | -1 = e.shiftKey ? -1 : 1;
+      const next = nextThinkingLevel((thinkingLevel ?? "off") as ThinkingLevel, available, direction);
+      e.preventDefault();
+      if (next) onThinkingLevelChange(next);
+      return true;
+    },
+    [thinkingLevel, onThinkingLevelChange, availableThinkingLevels],
+  );
+
+  const handleSuggestedPromptArrow = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+      if (e.key !== "ArrowRight" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (e.nativeEvent.isComposing) return false;
+      const decision = decideSuggestedPromptAdopt({ inputText: value, suggestion: suggestedPrompt });
       if (decision.kind !== "adopt") return false;
       e.preventDefault();
       fillDraft(decision.text);
@@ -437,7 +454,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (handleShiftBackspaceClear(e)) return;
-      if (handleSuggestedPromptTab(e)) return;
+      if (handleThinkingTab(e)) return;
+      if (handleSuggestedPromptArrow(e)) return;
       if (handleFileMentionKeyDown(e)) return;
       if (handleSlashKeyDown(e)) return;
       if (handleSlashEscape(e)) return;
@@ -445,7 +463,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       if (handleHistoryKeyDown(e)) return;
       handleEnterAndBuiltin(e);
     },
-    [handleShiftBackspaceClear, handleSuggestedPromptTab, handleFileMentionKeyDown, handleSlashKeyDown, handleSlashEscape, handleVoiceEscape, handleHistoryKeyDown, handleEnterAndBuiltin],
+    [handleShiftBackspaceClear, handleThinkingTab, handleSuggestedPromptArrow, handleFileMentionKeyDown, handleSlashKeyDown, handleSlashEscape, handleVoiceEscape, handleHistoryKeyDown, handleEnterAndBuiltin],
   );
 
   useImperativeHandle(ref, () => ({
@@ -589,7 +607,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               inputText: value,
               fallback: isStreaming
                 ? t("Steer immediately / queue follow-up...")
-                : t("Type / to select a skill, @ to select a file"),
+                : t("Type / to select a skill, @ to select a file · Tab to switch thinking level"),
             })}
             disabled={disabled}
             style={{

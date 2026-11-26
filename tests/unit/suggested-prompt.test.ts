@@ -9,7 +9,7 @@ import {
   cleanSuggestion,
   decideNormalEnd,
   decideSuggestedPromptEligibility,
-  decideSuggestedPromptTab,
+  decideSuggestedPromptAdopt,
   extractSuggestedPromptContext,
   resolveActivePath,
   type SuggestedPromptEligibilityInput,
@@ -49,31 +49,31 @@ describe("decideSuggestedPromptEligibility", () => {
   });
 });
 
-describe("decideSuggestedPromptTab", () => {
+describe("decideSuggestedPromptAdopt", () => {
   it("adopts the suggestion into an empty input", () => {
-    expect(decideSuggestedPromptTab({ inputText: "", suggestion: "那错误处理呢？" })).toEqual({
+    expect(decideSuggestedPromptAdopt({ inputText: "", suggestion: "那错误处理呢？" })).toEqual({
       kind: "adopt",
       text: "那错误处理呢？",
     });
   });
 
   it("treats a whitespace-only input as empty", () => {
-    expect(decideSuggestedPromptTab({ inputText: " \n\t ", suggestion: "那错误处理呢？" })).toEqual({
+    expect(decideSuggestedPromptAdopt({ inputText: " \n\t ", suggestion: "那错误处理呢？" })).toEqual({
       kind: "adopt",
       text: "那错误处理呢？",
     });
   });
 
   it("does nothing once the user has typed", () => {
-    expect(decideSuggestedPromptTab({ inputText: "那错误", suggestion: "那错误处理呢？" })).toEqual({
+    expect(decideSuggestedPromptAdopt({ inputText: "那错误", suggestion: "那错误处理呢？" })).toEqual({
       kind: "none",
     });
   });
 
   it("does nothing without a suggestion", () => {
-    expect(decideSuggestedPromptTab({ inputText: "", suggestion: null })).toEqual({ kind: "none" });
-    expect(decideSuggestedPromptTab({ inputText: "", suggestion: undefined })).toEqual({ kind: "none" });
-    expect(decideSuggestedPromptTab({ inputText: "", suggestion: "   " })).toEqual({ kind: "none" });
+    expect(decideSuggestedPromptAdopt({ inputText: "", suggestion: null })).toEqual({ kind: "none" });
+    expect(decideSuggestedPromptAdopt({ inputText: "", suggestion: undefined })).toEqual({ kind: "none" });
+    expect(decideSuggestedPromptAdopt({ inputText: "", suggestion: "   " })).toEqual({ kind: "none" });
   });
 });
 

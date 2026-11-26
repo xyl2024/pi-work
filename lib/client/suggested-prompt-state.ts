@@ -1,4 +1,4 @@
-import { decideSuggestedPromptTab } from "@/lib/shared/suggested-prompt";
+import { decideSuggestedPromptAdopt } from "@/lib/shared/suggested-prompt";
 
 export interface SuggestedPromptLeafText {
   leafId: string;
@@ -43,7 +43,7 @@ export interface SuggestedPromptPlaceholderInput {
 }
 
 export function selectSuggestedPromptPlaceholder(input: SuggestedPromptPlaceholderInput): string {
-  const decision = decideSuggestedPromptTab({
+  const decision = decideSuggestedPromptAdopt({
     inputText: input.inputText,
     suggestion: input.suggestion,
   });

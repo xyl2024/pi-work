@@ -110,7 +110,9 @@ describe("ChatInputAttachments", () => {
   });
 
   it("translates the composer placeholder", () => {
-    expect(ZH_TRANSLATIONS["Type / to select a skill, @ to select a file"]).toBe("输入 / 选择技能，输入 @ 选择文件");
+    expect(ZH_TRANSLATIONS["Type / to select a skill, @ to select a file · Tab to switch thinking level"]).toBe(
+      "输入 / 选择技能，输入 @ 选择文件，按 Tab 切换思考强度",
+    );
   });
 });
 
@@ -952,12 +954,12 @@ describe("ChatInput voice input", () => {
     expect(findButton("Start voice input")).not.toBeNull();
   });
 
-  it("adopts the suggested prompt with tab while recording", async () => {
+  it("adopts the suggested prompt with the right arrow while recording", async () => {
     const fake = createFakeRecorder();
     const { textarea } = renderInput(fake.recorder, undefined, { suggestedPrompt: "Explain this repo" });
 
     await startRecording();
-    pressKey(textarea, "Tab");
+    pressKey(textarea, "ArrowRight");
 
     expect(textarea.value).toBe("Explain this repo");
     expect(findButton("Finish voice input")).not.toBeNull();
@@ -1088,5 +1090,94 @@ describe("ChatInput voice input", () => {
     });
 
     expect(container.querySelector("[data-error]")).toBeNull();
+  });
+});
+
+describe("ChatInput composer shortcuts", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    container?.remove();
+  });
+
+  function render(options: {
+    suggestedPrompt?: string | null;
+    thinkingLevel?: "off" | "low" | "high";
+    availableThinkingLevels?: string[];
+  } = {}) {
+    const onThinkingLevelChange = vi.fn();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(ChatInput, {
+            onSend: vi.fn(),
+            onAbort: () => undefined,
+            isStreaming: false,
+            thinkingLevel: options.thinkingLevel ?? "off",
+            availableThinkingLevels: options.availableThinkingLevels ?? ["off", "low", "high"],
+            onThinkingLevelChange,
+            suggestedPrompt: options.suggestedPrompt ?? null,
+          }),
+        ),
+      );
+    });
+    const textarea = container.querySelector("textarea");
+    if (!textarea) throw new Error("textarea not rendered");
+    return { textarea, onThinkingLevelChange };
+  }
+
+  function press(target: EventTarget, key: string, init: KeyboardEventInit = {}) {
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+    });
+  }
+
+  it("cycles the thinking level on tab and shift+tab", () => {
+    const { textarea, onThinkingLevelChange } = render();
+
+    press(textarea, "Tab");
+    expect(onThinkingLevelChange).toHaveBeenLastCalledWith("low");
+
+    press(textarea, "Tab", { shiftKey: true });
+    expect(onThinkingLevelChange).toHaveBeenLastCalledWith("high");
+  });
+
+  it("leaves tab to the browser when the model has no thinking levels", () => {
+    const { textarea, onThinkingLevelChange } = render({ availableThinkingLevels: [] });
+
+    press(textarea, "Tab");
+
+    expect(onThinkingLevelChange).not.toHaveBeenCalled();
+  });
+
+  it("adopts the suggested prompt on the right arrow instead of tab", () => {
+    const { textarea, onThinkingLevelChange } = render({ suggestedPrompt: "Explain this repo" });
+
+    press(textarea, "Tab");
+    expect(textarea.value).toBe("");
+    expect(onThinkingLevelChange).toHaveBeenCalled();
+
+    press(textarea, "ArrowRight");
+    expect(textarea.value).toBe("Explain this repo");
+  });
+
+  it("keeps the right arrow as cursor movement once the user has typed", () => {
+    const { textarea } = render({ suggestedPrompt: "Explain this repo" });
+
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      setter?.call(textarea, "Exp");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    press(textarea, "ArrowRight");
+
+    expect(textarea.value).toBe("Exp");
   });
 });

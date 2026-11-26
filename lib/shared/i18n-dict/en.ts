@@ -138,7 +138,7 @@ export const EN_TRANSLATIONS = {
   "channels.healthLastPoll": "Last poll",
   "channels.healthAgo": "{s} ago",
   "Remove": "Remove",
-  "Type / to select a skill, @ to select a file": "Type / to select a skill, @ to select a file",
+  "Type / to select a skill, @ to select a file · Tab to switch thinking level": "Type / to select a skill, @ to select a file · Tab to switch thinking level",
   "Start voice input": "Start voice input",
   "Finish voice input": "Finish voice input",
   "Start voice input (⌘⇧M / Ctrl+Shift+M)": "Start voice input (⌘⇧M / Ctrl+Shift+M)",

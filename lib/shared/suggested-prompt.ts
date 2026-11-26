@@ -20,16 +20,16 @@ export function decideSuggestedPromptEligibility(
   return { kind: "proceed" };
 }
 
-export interface SuggestedPromptTabInput {
+export interface SuggestedPromptAdoptInput {
   inputText: string;
   suggestion: string | null | undefined;
 }
 
-export type SuggestedPromptTabDecision =
+export type SuggestedPromptAdoptDecision =
   | { kind: "adopt"; text: string }
   | { kind: "none" };
 
-export function decideSuggestedPromptTab(input: SuggestedPromptTabInput): SuggestedPromptTabDecision {
+export function decideSuggestedPromptAdopt(input: SuggestedPromptAdoptInput): SuggestedPromptAdoptDecision {
   if (input.inputText.trim()) return { kind: "none" };
   const suggestion = input.suggestion?.trim();
   if (!suggestion) return { kind: "none" };
