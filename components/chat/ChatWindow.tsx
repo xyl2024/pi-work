@@ -1081,7 +1081,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                               variant="rotor"
                               elapsedSince={turnElapsedSince}
                             />
-                          ) : agentRunning && !streamingStoreHasContent ? (
+                          ) : agentRunning ? (
                             <LoadingState
                               label={phaseLabel(agentPhase, t)}
                               variant={phaseLoaderVariant(agentPhase)}

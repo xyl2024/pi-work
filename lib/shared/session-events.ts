@@ -641,7 +641,15 @@ function reduceReducedSessionEvent(
         ],
       };
     }
-    case "message_start":
+    case "message_start": {
+      const message = event.message as AgentMessage | undefined;
+      const effects: SessionEventEffect[] = [];
+      pushSubagentRefreshes(state, message, effects);
+      if (message && message.role !== "user") {
+        effects.push({ kind: "stream_message", message: normalizeToolCalls(message) });
+      }
+      return { state, effects };
+    }
     case "message_update": {
       const message = event.message as AgentMessage | undefined;
       const effects: SessionEventEffect[] = [];

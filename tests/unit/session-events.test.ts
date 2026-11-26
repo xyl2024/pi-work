@@ -520,6 +520,19 @@ describe("session event reducer: messages and the conversation tree", () => {
     }]);
   });
 
+  it("keeps the waiting phase alive until the first delta arrives", () => {
+    const started = reduceSessionEvent(
+      midTurn(),
+      messageStart(assistantMessage({ content: [] })),
+    );
+
+    expect(started.state.agentPhase).toEqual({ kind: "waiting_model" });
+
+    const updated = reduceSessionEvent(started.state, messageUpdate(assistantMessage()));
+
+    expect(updated.state.agentPhase).toBeNull();
+  });
+
   it("does not stream a user message", () => {
     const reduction = reduceSessionEvent(
       createSessionRuntimeState(),
@@ -1171,7 +1184,7 @@ describe("session event reducer: a turn from start to close", () => {
     expect(state.agentPhase).toEqual({ kind: "waiting_model" });
 
     state = reduceSessionEvent(state, messageStart(assistantMessage())).state;
-    expect(state.agentPhase).toBeNull();
+    expect(state.agentPhase).toEqual({ kind: "waiting_model" });
 
     state = reduceSessionEvent(state, toolStart("call-1", "bash", { command: "ls" })).state;
     expect(state.inFlightTools.size).toBe(1);
