@@ -10,7 +10,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
-import type { DiffLine, ToolCallStatus, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
+import type { DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
 import { LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
@@ -186,20 +186,19 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
   const resultImages = extractToolResultContent(result).images;
   const imageCount = resultImages.length;
 
-  const collapseLandedRef = useRef(collapseNonce > 0);
-  const previousImageCountRef = useRef(imageCount);
+  const previousCollapseNonceRef = useRef(collapseNonce);
+  const previousImageCountRef = useRef(0);
 
   useEffect(() => {
-    if (collapseNonce === 0) return;
-    collapseLandedRef.current = true;
+    if (collapseNonce === previousCollapseNonceRef.current) return;
+    previousCollapseNonceRef.current = collapseNonce;
     setExpanded(false);
   }, [collapseNonce]);
 
   useEffect(() => {
     const imagesAppeared = imageCount > previousImageCountRef.current;
     previousImageCountRef.current = imageCount;
-    if (imageCount === 0) return;
-    if (!imagesAppeared && collapseLandedRef.current) return;
+    if (!imagesAppeared) return;
     setExpanded(true);
   }, [imageCount]);
 
@@ -252,19 +251,29 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
       </div>
       <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
         <div ref={contentRef} style={{ overflow: "hidden" }}>
-          {expanded && (view.panel.kind === "shell" ? (
-            <ShellToolCallContent panel={view.panel} status={view.status} images={resultImages} isDark={isDark} />
-          ) : view.panel.kind === "diff" ? (
-            <DiffToolCallContent panel={view.panel} copyText={view.copyText} images={resultImages} />
-          ) : view.panel.kind === "text" ? (
-            <TextToolCallContent panel={view.panel} copyText={view.copyText} images={resultImages} />
-          ) : (
-            <JsonToolCallContent label={view.label} status={view.status} panel={view.panel} copyText={view.copyText} images={resultImages} />
-          ))}
+          {expanded && <ToolCallPanelContent view={view} images={resultImages} isDark={isDark} />}
         </div>
       </div>
     </div>
   );
+}
+
+function ToolCallPanelContent({ view, images, isDark }: { view: ToolCallView; images: ImageContent[]; isDark: boolean }) {
+  const { panel } = view;
+  switch (panel.kind) {
+    case "shell":
+      return <ShellToolCallContent panel={panel} copyText={view.copyText} status={view.status} images={images} isDark={isDark} />;
+    case "diff":
+      return <DiffToolCallContent panel={panel} copyText={view.copyText} images={images} />;
+    case "text":
+      return <TextToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "json":
+      return <JsonToolCallContent label={view.label} status={view.status} panel={panel} copyText={view.copyText} images={images} />;
+    default: {
+      const exhaustive: never = panel;
+      return exhaustive;
+    }
+  }
 }
 
 function ToolRowIcon({ icon, status }: { icon: ToolIconName | null; status: ToolCallStatus }) {
@@ -312,7 +321,7 @@ function DiffToolCallContent({ panel, copyText, images }: {
       header={
         <span
           title={panel.path || undefined}
-          style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+          style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}
         >
           {panel.path}
         </span>
@@ -333,7 +342,7 @@ function DiffToolCallContent({ panel, copyText, images }: {
           </div>
         </div>
       ) : (
-        <div style={{ padding: "6px 10px", color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6, fontSize: 12 }}>
+        <div style={PANEL_EMPTY_STYLE}>
           {t("Empty")}
         </div>
       )}
@@ -350,8 +359,9 @@ const SHELL_STATUS_COLOR: Record<ToolCallStatus, string> = {
   success: "var(--success)",
 };
 
-function ShellToolCallContent({ panel, status, images, isDark }: {
+function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
   panel: ShellPanel;
+  copyText: string;
   status: ToolCallStatus;
   images: ImageContent[];
   isDark: boolean;
@@ -377,7 +387,7 @@ function ShellToolCallContent({ panel, status, images, isDark }: {
   };
   return (
     <ToolCodePanel
-      copyText={panel.command}
+      copyText={copyText}
       header={
         <>
           <span
@@ -385,7 +395,7 @@ function ShellToolCallContent({ panel, status, images, isDark }: {
             style={{ width: 6, height: 6, marginTop: 6, borderRadius: "var(--radius-pill)", background: SHELL_STATUS_COLOR[status], flexShrink: 0 }}
           />
           {panel.cwdName && (
-            <span style={{ flexShrink: 0, color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5 }}>
+            <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0, color: "var(--text-dim)" }}>
               {panel.cwdName}
             </span>
           )}
@@ -454,13 +464,13 @@ const PANEL_EMPTY_STYLE: React.CSSProperties = {
 
 type TextPanel = Extract<ToolPanel, { kind: "text" }>;
 
-function TextToolCallContent({ panel, copyText, images }: {
+function TextToolCallContent({ panel, status, copyText, images }: {
   panel: TextPanel;
+  status: ToolCallStatus;
   copyText: string;
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const hasBody = panel.body !== null && !panel.bodyEmpty && panel.body.trim() !== "";
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -482,8 +492,8 @@ function TextToolCallContent({ panel, copyText, images }: {
     >
       {panel.bodyEmpty ? (
         <div style={PANEL_EMPTY_STYLE}>{t("No output")}</div>
-      ) : hasBody ? (
-        <div data-scroll-inset style={PANEL_BODY_STYLE}>
+      ) : panel.body ? (
+        <div data-scroll-inset style={{ ...PANEL_BODY_STYLE, ...(status === "error" ? { color: "var(--error)" } : null) }}>
           {panel.body}
         </div>
       ) : null}
@@ -502,7 +512,6 @@ function JsonToolCallContent({ label, status, panel, copyText, images }: {
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const resultText = panel.result !== null && !panel.resultEmpty && panel.result.trim() !== "" ? panel.result : null;
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -511,7 +520,7 @@ function JsonToolCallContent({ label, status, panel, copyText, images }: {
       <div data-scroll-inset style={PANEL_BODY_STYLE}>
         {panel.body}
       </div>
-      {panel.result !== null && (panel.resultEmpty || resultText !== null) && (
+      {(panel.resultEmpty || panel.result) && (
         <div
           data-scroll-inset
           style={{
@@ -520,7 +529,7 @@ function JsonToolCallContent({ label, status, panel, copyText, images }: {
             borderTop: "1px solid var(--border-soft)",
           }}
         >
-          {panel.resultEmpty ? t("No output") : resultText}
+          {panel.resultEmpty ? t("No output") : panel.result}
         </div>
       )}
       <ToolResultImages images={images} />

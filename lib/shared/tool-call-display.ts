@@ -155,14 +155,6 @@ function subagentPreviewParts(
   }
 }
 
-export function getToolTitle(block: { input?: unknown; toolName?: string }): { name: string; preview: string } {
-  const name = block.toolName ?? "";
-  const preview = getToolPreview(block);
-  if (name !== SUBAGENT_TOOL_NAME) return { name, preview };
-  const action = subagentActionOf(block.input);
-  return { name: action ? `${name} ${action}` : name, preview };
-}
-
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
   const input = block.input;
   if (!input || typeof input !== "object") return "";
