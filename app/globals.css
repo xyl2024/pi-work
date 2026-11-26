@@ -455,6 +455,52 @@ pre, code {
 .tool-row {
   border-radius: var(--radius-sm);
 }
+.tool-code-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow: hidden;
+}
+.tool-code-panel__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.tool-code-panel__header-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.tool-code-panel__body {
+  min-width: 0;
+}
+.tool-code-panel__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--dur-base) var(--ease-standard), background-color var(--dur-base) var(--ease-standard);
+}
+.tool-code-panel__copy:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.tool-code-panel__copy[data-copied="true"] {
+  color: var(--success);
+}
 .tool-row:hover {
   background: var(--bg-hover);
 }
