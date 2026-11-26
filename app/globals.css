@@ -452,6 +452,19 @@ pre, code {
   white-space: nowrap;
   font-family: inherit;
 }
+.tool-row {
+  border-radius: var(--radius-sm);
+}
+.tool-row:hover {
+  background: var(--bg-hover);
+}
+.tool-row-icon-spin {
+  animation: pi-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-row-icon-spin { animation: none; }
+}
+
 .thinking-header {
   font-family: inherit;
   color: var(--text-muted);

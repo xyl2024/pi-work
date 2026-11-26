@@ -175,8 +175,11 @@ export const EN_TRANSLATIONS = {
   "channels.healthFailures": "{n} consecutive failures",
   "channels.healthNextRetry": "Next retry {s}",
 
-  "timeout={timeout}s": "timeout={timeout}s",
-  "duration={duration}": "duration={duration}",
+  "Read file": "Read file",
+  "Write file": "Write file",
+  "Edit file": "Edit file",
+  "Run command": "Run command",
+  "Subagent": "Subagent",
 
   "Message from channel {channel}": "From channel {channel}",
   "Message from scheduled task {task}": "From scheduled task {task}",

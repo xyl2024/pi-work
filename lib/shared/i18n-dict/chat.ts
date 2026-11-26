@@ -307,8 +307,11 @@ export const chat = {
   "Expand next {n}": "再展开 {n} 条",
   "Expand remaining {n}": "展开剩余 {n} 条",
 
-  "timeout={timeout}s": "timeout={timeout}s",
-  "duration={duration}": "duration={duration}",
+  "Read file": "读取文件",
+  "Write file": "写入文件",
+  "Edit file": "编辑文件",
+  "Run command": "运行命令",
+  "Subagent": "子代理",
 
   "Message from channel {channel}": "来自频道 {channel}",
   "Message from scheduled task {task}": "来自定时任务 {task}",
