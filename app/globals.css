@@ -509,23 +509,14 @@ pre, code {
   font-family: inherit;
   color: var(--text-muted);
 }
-.thinking-chevron svg {
-  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.thinking-chevron[data-expanded="true"] svg {
-  transform: rotate(90deg);
-}
 .thinking-expanded {
   font-size: 12px;
   line-height: 1.55;
   color: var(--text-muted);
-  padding: 2px 4px 4px 20px;
+  padding: 2px 8px 6px 28px;
 }
 .thinking-expanded > *:first-child { margin-top: 0 !important; }
 .thinking-expanded > *:last-child  { margin-bottom: 0 !important; }
-@media (prefers-reduced-motion: reduce) {
-  .thinking-chevron svg { transition: none; }
-}
 
 .thinking-collapsed[data-follow-end] {
   display: flex;

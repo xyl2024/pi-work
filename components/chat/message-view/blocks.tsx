@@ -12,7 +12,7 @@ import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
 import type { DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
-import { LoaderCircle } from "lucide-react";
+import { Brain, LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -117,51 +117,41 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 
   return (
     <div
-      onClick={handleClick}
-      aria-expanded={expanded}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggle();
-        }
-      }}
       style={{
         height: contentHeight ?? "auto",
         overflow: "hidden",
-        cursor: "pointer",
         transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
       }}
     >
       <div ref={contentRef} style={{ overflow: "hidden" }}>
         <div
-          className="thinking-header"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "2px 4px",
-            fontSize: 12,
-            textAlign: "left",
+          role="button"
+          tabIndex={0}
+          aria-expanded={expanded}
+          className="tool-row thinking-header"
+          onClick={handleClick}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggle();
+            }
           }}
+          style={TOOL_ROW_STYLE}
         >
-          <span aria-hidden className="thinking-chevron" data-expanded={expanded ? "true" : "false"} style={{ display: "inline-flex", width: 10, color: "var(--text-dim)", flexShrink: 0 }}>
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polyline points="9 6 15 12 9 18" />
-            </svg>
+          <Brain size={13} aria-hidden style={{ flexShrink: 0, color: "var(--text-dim)" }} />
+          <span style={{ flexShrink: 0, fontWeight: 500 }}>
+            {t("Thinking")}
           </span>
-          {expanded ? (
-            <span className="thinking-header-label" style={{ flexShrink: 0, color: "var(--text-dim)" }}>
-              {t("Thinking")}
-            </span>
-          ) : (
+          {!expanded && (
             <span className="thinking-collapsed" data-follow-end={flowing || undefined}>
               <span className="thinking-collapsed-inner">
                 {flowing ? streamingLine : thinkingPreview}
               </span>
             </span>
           )}
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--text-dim)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : "none", transition: "transform var(--dur-base)" }}>
+            <polyline points="2 3.5 5 6.5 8 3.5" />
+          </svg>
         </div>
         {expanded && (
           <div className="thinking-expanded markdown-body">
