@@ -4,7 +4,7 @@ Date: 2026-09
 
 ## 状态
 
-Accepted
+Superseded by ADR-0058（「标题行左侧是工具名」与「耗时以括号注解显示」两条被取代；命令摘要与 `description` 入参约定继续有效）
 
 ## 背景
 
