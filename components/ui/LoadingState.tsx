@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { InlineLoader, type InlineLoaderVariant } from "generative-loaders";
 import { useI18n } from "@/hooks/useI18n";
+import { formatTurnElapsed } from "@/lib/shared/turn-elapsed";
 
 type LoadingVariant = InlineLoaderVariant | "dot-pulse";
 
@@ -30,15 +31,6 @@ function DotPulseLoader() {
   );
 }
 
-function formatElapsed(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
-}
-
 function ElapsedClock({ since }: { since: number }) {
   const { t } = useI18n();
   const [elapsedMs, setElapsedMs] = useState(() => Math.max(0, Date.now() - since));
@@ -61,7 +53,7 @@ function ElapsedClock({ since }: { since: number }) {
         whiteSpace: "nowrap",
       }}
     >
-      {t("Elapsed: {time}", { time: formatElapsed(elapsedMs) })}
+      {t("Elapsed: {time}", { time: formatTurnElapsed(elapsedMs) })}
     </span>
   );
 }
@@ -86,10 +78,10 @@ export default function LoadingState({
       ) : (
         <InlineLoader variant={variant} size={18} color="var(--accent)" />
       )}
+      {typeof elapsedSince === "number" && <ElapsedClock since={elapsedSince} />}
       <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-muted)" }}>
         {label}
       </span>
-      {typeof elapsedSince === "number" && <ElapsedClock since={elapsedSince} />}
     </div>
   );
 }

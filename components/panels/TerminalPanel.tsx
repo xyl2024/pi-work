@@ -445,6 +445,16 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
     });
   }, []);
 
+  const closeTabsExcept = useCallback((keepIds: Set<number>) => {
+    setTabs((prev) => {
+      for (const tab of prev) {
+        if (keepIds.has(tab.id)) continue;
+        for (const pane of tab.panes) killRegistryRef.current.get(pane)?.();
+      }
+      return prev.filter((tab) => keepIds.has(tab.id));
+    });
+  }, []);
+
   const splitTerminal = useCallback((tabId: number) => {
     setTabs((prev) =>
       prev.map((tab) => {
@@ -596,7 +606,8 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
               onClick={() => setActiveId(tab.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
-                const items: ContextMenuItem[] =
+                const index = tabs.findIndex((item) => item.id === tab.id);
+                const splitItems: ContextMenuItem[] =
                   tab.panes.length === 1
                     ? [
                         {
@@ -612,6 +623,33 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
                           onSelect: () => closePane(tab.id, tab.panes[1]),
                         },
                       ];
+                const closeItems: ContextMenuItem[] = [
+                  { key: "close", label: t("Close tab"), onSelect: () => closeTerminal(tab.id) },
+                  {
+                    key: "close-left",
+                    label: t("Close tabs to the left"),
+                    disabled: index <= 0,
+                    onSelect: () => closeTabsExcept(new Set(tabs.slice(index).map((item) => item.id))),
+                  },
+                  {
+                    key: "close-right",
+                    label: t("Close tabs to the right"),
+                    disabled: index >= tabs.length - 1,
+                    onSelect: () => closeTabsExcept(new Set(tabs.slice(0, index + 1).map((item) => item.id))),
+                  },
+                  {
+                    key: "close-others",
+                    label: t("Close other tabs"),
+                    disabled: tabs.length <= 1,
+                    onSelect: () => closeTabsExcept(new Set([tab.id])),
+                  },
+                ];
+                const items: ContextMenuItem[] = [
+                  ...splitItems,
+                  ...closeItems.map((item, itemIndex) =>
+                    itemIndex === 0 ? { ...item, separatorBefore: true } : item,
+                  ),
+                ];
                 cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
               }}
               onDoubleClick={(e) => {
