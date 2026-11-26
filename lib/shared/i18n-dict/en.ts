@@ -180,6 +180,9 @@ export const EN_TRANSLATIONS = {
   "Edit file": "Edit file",
   "Run command": "Run command",
   "Subagent": "Subagent",
+  "Celebrate": "Celebrate",
+  "Ask user questions": "Ask user questions",
+  "Call platform capability": "Call platform capability",
 
   "Message from channel {channel}": "From channel {channel}",
   "Message from scheduled task {task}": "From scheduled task {task}",

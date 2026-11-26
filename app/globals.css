@@ -452,9 +452,6 @@ pre, code {
   white-space: nowrap;
   font-family: inherit;
 }
-.tool-row {
-  border-radius: var(--radius-sm);
-}
 .tool-code-panel {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -500,9 +497,6 @@ pre, code {
 }
 .tool-code-panel__copy[data-copied="true"] {
   color: var(--success);
-}
-.tool-row:hover {
-  background: var(--bg-hover);
 }
 .tool-row-icon-spin {
   animation: pi-spin 0.8s linear infinite;

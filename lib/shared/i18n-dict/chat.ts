@@ -313,6 +313,9 @@ export const chat = {
   "Edit file": "编辑文件",
   "Run command": "运行命令",
   "Subagent": "子代理",
+  "Celebrate": "庆祝",
+  "Ask user questions": "询问用户问题",
+  "Call platform capability": "调用平台能力",
 
   "Message from channel {channel}": "来自频道 {channel}",
   "Message from scheduled task {task}": "来自定时任务 {task}",

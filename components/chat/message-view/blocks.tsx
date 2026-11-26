@@ -231,7 +231,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
         <span style={{ flexShrink: 0, fontWeight: 500, color: view.status === "error" ? "var(--error)" : "inherit" }}>
           {view.label}
         </span>
-        <span title={view.summaryTitle ?? undefined} style={{ flex: 1, minWidth: 0, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span title={view.summaryTitle ?? undefined} style={{ flex: "0 1 auto", minWidth: 0, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {view.summary}
         </span>
         {view.diffStats && (

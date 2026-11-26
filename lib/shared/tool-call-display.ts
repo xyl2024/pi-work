@@ -1,5 +1,7 @@
 import { getFileName, joinFilePath, normalizeFilePathSlashes } from "./file-paths";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
+import { ASK_USER_QUESTIONS_TOOL_NAME } from "./ask-user-questions-tool-types";
+import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
 import { formatToolDuration } from "./tool-duration";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
@@ -215,7 +217,10 @@ export type ToolIconName =
   | "search"
   | "globe"
   | "bot"
-  | "wrench";
+  | "wrench"
+  | "party-popper"
+  | "message-circle-question"
+  | "blocks";
 
 export interface DiffLine {
   kind: "added" | "removed";
@@ -250,6 +255,9 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   powershell: { icon: "terminal", label: "Run command" },
   [SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [LEGACY_SPAWN_SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
+  [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },
+  [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
+  pi_work_call: { icon: "blocks", label: "Call platform capability" },
 };
 
 function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {

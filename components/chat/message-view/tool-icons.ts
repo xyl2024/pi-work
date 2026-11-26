@@ -1,4 +1,4 @@
-import { Globe, Search, Wrench, Bot, FilePen, FilePlus, FileText, Terminal } from "lucide-react";
+import { Blocks, Globe, MessageCircleQuestion, PartyPopper, Search, Wrench, Bot, FilePen, FilePlus, FileText, Terminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ToolIconName } from "@/lib/shared/tool-call-display";
 
@@ -11,4 +11,7 @@ export const TOOL_ICON_MAP: Record<ToolIconName, LucideIcon> = {
   globe: Globe,
   bot: Bot,
   wrench: Wrench,
+  "party-popper": PartyPopper,
+  "message-circle-question": MessageCircleQuestion,
+  blocks: Blocks,
 };

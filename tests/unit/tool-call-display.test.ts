@@ -692,6 +692,24 @@ describe("describeToolCall text panels", () => {
   });
 });
 
+describe("describeToolCall platform tools", () => {
+  it("gives celebrate, ask_user_questions and pi_work_call their own icon and label", () => {
+    const cases = [
+      { toolName: "celebrate", input: { style: "confetti" }, icon: "party-popper", label: "Celebrate" },
+      { toolName: "ask_user_questions", input: { questions: [] }, icon: "message-circle-question", label: "Ask user questions" },
+      { toolName: "pi_work_call", input: { action: "list_recent_sessions" }, icon: "blocks", label: "Call platform capability" },
+    ];
+    for (const { toolName, input, icon, label } of cases) {
+      const view = describeToolCall(
+        { toolName, input },
+        textResult("p1", "ok", { durationMs: 100 }),
+        { t: translate },
+      );
+      expect(view).toMatchObject({ icon, label, status: "success", panel: { kind: "json" } });
+    }
+  });
+});
+
 describe("describeToolCall json panels", () => {
   it("carries the params and the result of an unknown tool", () => {
     const view = describeToolCall(
