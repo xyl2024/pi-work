@@ -4,7 +4,6 @@ import {
   classifyToolCall,
   describeToolCall,
   getToolPreview,
-  getToolTitle,
   isToolResultEmpty,
   summarizeTurn,
   toolCallDiffStats,
@@ -281,28 +280,6 @@ describe("summarizeTurn", () => {
 
     expect(summary.readFiles).toEqual([]);
     expect(summary.diffStats).toEqual({ additions: 1, deletions: 0 });
-  });
-});
-
-
-describe("getToolTitle", () => {
-  it("appends the action to the subagent tool name", () => {
-    expect(getToolTitle({ toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } }))
-      .toEqual({ name: "subagent spawn", preview: "explorer · Explore" });
-    expect(getToolTitle({ toolName: "subagent", input: { action: "wait", task_id: "t1" } }))
-      .toEqual({ name: "subagent wait", preview: "t1" });
-  });
-
-  it("falls back to the bare tool name when the action is missing or unknown", () => {
-    expect(getToolTitle({ toolName: "subagent", input: { description: "Explore" } }))
-      .toEqual({ name: "subagent", preview: "Explore" });
-    expect(getToolTitle({ toolName: "subagent", input: { action: "bogus", description: "Explore" } }))
-      .toEqual({ name: "subagent", preview: "Explore" });
-  });
-
-  it("leaves other tools untouched", () => {
-    expect(getToolTitle({ toolName: "bash", input: { command: "ls" } }))
-      .toEqual({ name: "bash", preview: "ls" });
   });
 });
 
