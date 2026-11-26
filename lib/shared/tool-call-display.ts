@@ -233,8 +233,8 @@ export interface DiffLine {
 export type ToolPanel =
   | { kind: "shell"; cwdName: string; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
-  | { kind: "text"; headerLabel: string; headerTitle: string | null; body: string | null; bodyEmpty: boolean }
-  | { kind: "json"; body: string };
+  | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
+  | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
 
 export interface ToolCallView {
   icon: ToolIconName | null;
@@ -307,6 +307,28 @@ export function buildDiffLines(toolName: string, input: Record<string, unknown>)
   return lines;
 }
 
+function subagentPanelHeader(input: Record<string, unknown>): { headerLabel: string; headerSub: string | null } {
+  const text = (value: unknown): string => (typeof value === "string" ? value : "");
+  const action = subagentActionOf(input);
+  const name = subagentNameOf(input);
+  const description = text(input.description);
+
+  switch (action) {
+    case "continue":
+      return { headerLabel: description || text(input.session_id), headerSub: null };
+    case "get":
+      return { headerLabel: text(input.task_id) || text(input.session_id), headerSub: null };
+    case "list":
+      return { headerLabel: text(input.status), headerSub: null };
+    case "wait":
+    case "cancel":
+      return { headerLabel: text(input.task_id), headerSub: null };
+    case "spawn":
+    default:
+      return { headerLabel: name || description, headerSub: name ? description || null : null };
+  }
+}
+
 function copyTextOfPanel(panel: ToolPanel): string {
   switch (panel.kind) {
     case "shell":
@@ -345,19 +367,25 @@ function panelOf(
     const record = (block.input ?? {}) as Record<string, unknown>;
     return {
       kind: "text",
-      headerLabel: subagentNameOf(record) || "",
+      ...subagentPanelHeader(record),
       headerTitle: null,
       body,
       bodyEmpty: isToolResultEmpty(result),
     };
   }
   if (kind === "other") {
-    return { kind: "json", body: JSON.stringify(block.input ?? {}, null, 2) };
+    return {
+      kind: "json",
+      body: JSON.stringify(block.input ?? {}, null, 2),
+      result: body,
+      resultEmpty: isToolResultEmpty(result),
+    };
   }
   return {
     kind: "text",
     headerLabel: path ? getFileName(path) : "",
     headerTitle: path,
+    headerSub: null,
     body,
     bodyEmpty: isToolResultEmpty(result),
   };
