@@ -179,21 +179,32 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
   const { isDark } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const collapseNonce = useCollapseNonce();
-  useEffect(() => {
-    if (collapseNonce > 0) setExpanded(false);
-  }, [collapseNonce]);
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
 
   const resultContent = extractToolResultContent(result);
   const resultText = result ? resultContent.text : null;
   const resultImages = resultContent.images;
+  const imageCount = resultImages.length;
   const resultIsEmpty = isToolResultEmpty(result);
   const isError = result?.isError ?? false;
 
+  const collapseLandedRef = useRef(collapseNonce > 0);
+  const previousImageCountRef = useRef(imageCount);
+
   useEffect(() => {
-    if (resultImages.length > 0) setExpanded(true);
-  }, [resultImages.length]);
+    if (collapseNonce === 0) return;
+    collapseLandedRef.current = true;
+    setExpanded(false);
+  }, [collapseNonce]);
+
+  useEffect(() => {
+    const imagesAppeared = imageCount > previousImageCountRef.current;
+    previousImageCountRef.current = imageCount;
+    if (imageCount === 0) return;
+    if (!imagesAppeared && collapseLandedRef.current) return;
+    setExpanded(true);
+  }, [imageCount]);
 
   const toggle = () => setExpanded((value) => !value);
   const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
