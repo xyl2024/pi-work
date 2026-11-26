@@ -10,7 +10,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall, isToolResultEmpty } from "@/lib/shared/tool-call-display";
-import type { DiffLine, ToolCallStatus, ToolIconName } from "@/lib/shared/tool-call-display";
+import type { DiffLine, ToolCallStatus, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
 import { LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
@@ -18,6 +18,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
+import { ToolCodePanel } from "./ToolCodePanel";
 import { useCollapseNonce } from "./context";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
@@ -247,16 +248,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
       <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
         <div ref={contentRef} style={{ overflow: "hidden" }}>
           {expanded && (view.panel.kind === "shell" ? (
-            <ShellToolCallContent
-              toolName={block.toolName}
-              command={view.panel.command}
-              cwd={cwd}
-              resultText={resultText}
-              resultImages={resultImages}
-              resultIsEmpty={resultIsEmpty}
-              isError={isError}
-              isDark={isDark}
-            />
+            <ShellToolCallContent panel={view.panel} status={view.status} images={resultImages} isDark={isDark} />
           ) : view.panel.kind === "diff" ? (
             <DiffToolCallContent lines={view.panel.lines} resultText={resultText} resultImages={resultImages} resultIsEmpty={resultIsEmpty} isError={isError} isDark={isDark} />
           ) : (
@@ -363,96 +355,82 @@ function DiffToolCallContent({ lines, resultText, resultImages, resultIsEmpty, i
   );
 }
 
-function ShellToolCallContent({ toolName, command, cwd, resultText, resultImages, resultIsEmpty, isError, isDark }: {
-  toolName: string;
-  command: string;
-  cwd?: string | null;
-  resultText: string | null;
-  resultImages: ImageContent[];
-  resultIsEmpty: boolean;
-  isError: boolean;
+type ShellPanel = Extract<ToolPanel, { kind: "shell" }>;
+
+const SHELL_STATUS_COLOR: Record<ToolCallStatus, string> = {
+  running: "var(--warning)",
+  error: "var(--error)",
+  success: "var(--success)",
+};
+
+function ShellToolCallContent({ panel, status, images, isDark }: {
+  panel: ShellPanel;
+  status: ToolCallStatus;
+  images: ImageContent[];
   isDark: boolean;
 }) {
   const { t } = useI18n();
-  const isPowerShell = toolName === "powershell";
-  const language = isPowerShell ? "powershell" : "bash";
-  const cwdBase = cwd?.replace(/\\/g, "/").split("/").pop() || "";
-  const prompt = isPowerShell
-    ? (cwdBase ? `PS ${cwdBase}> ` : "PS> ")
-    : (cwdBase ? `${cwdBase} % ` : "% ");
-  const terminalBg = isDark ? "#1e1e1e" : "#f7f7f7";
-  const fg = isDark ? "#d4d4d4" : "#24292e";
-  const dimFg = isDark ? "#9ca3af" : "#6b7280";
+  const bodyStyle: React.CSSProperties = {
+    margin: 0,
+    padding: "8px 10px",
+    background: "var(--bg)",
+    fontSize: 12,
+    lineHeight: 1.5,
+    border: "none",
+    whiteSpace: "pre-wrap",
+    wordBreak: "break-word",
+    overflowX: "hidden",
+  };
+  const codeTagStyle: React.CSSProperties = {
+    background: "var(--bg)",
+    fontFamily: "inherit",
+    whiteSpace: "pre-wrap",
+    wordBreak: "break-word",
+    border: "none",
+  };
   return (
-    <div
-      data-scroll-inset
-      style={{
-        padding: "8px 10px",
-        background: terminalBg,
-        borderTop: toolContentBorderTop(isError),
-        color: fg,
-        fontFamily: "var(--font-mono)",
-        fontSize: 12,
-        lineHeight: 1.5,
-        overflowX: "auto",
-        whiteSpace: "pre-wrap",
-      }}
+    <ToolCodePanel
+      copyText={panel.command}
+      header={
+        <>
+          <span
+            aria-hidden
+            style={{ width: 6, height: 6, marginTop: 6, borderRadius: "var(--radius-pill)", background: SHELL_STATUS_COLOR[status], flexShrink: 0 }}
+          />
+          {panel.cwdName && (
+            <span style={{ flexShrink: 0, color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5 }}>
+              {panel.cwdName}
+            </span>
+          )}
+          <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+            {panel.command}
+          </span>
+        </>
+      }
     >
-      <span style={{ color: isError ? "var(--error)" : "var(--success)" }}>{prompt}</span>
-      <SyntaxHighlighter
-        language={language}
-        style={isDark ? vscDarkPlus : vs}
-        PreTag="span"
-        customStyle={{ margin: 0, padding: 0, background: terminalBg, fontSize: "inherit", lineHeight: "inherit", display: "inline", border: "none", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
-        codeTagProps={{ style: { background: terminalBg, fontFamily: "inherit", whiteSpace: "pre-wrap", wordBreak: "break-word", border: "none" } }}
-      >
-        {command}
-      </SyntaxHighlighter>
-      {resultText !== null && (resultText.trim() !== "" || resultImages.length === 0) && (
-        resultIsEmpty ? (
-          <pre
-            style={{
-              margin: 0,
-              marginTop: "1.5em",
-              padding: 0,
-              color: isError ? "var(--error)" : dimFg,
-              font: "inherit",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-word",
-              fontStyle: "italic",
-              opacity: 0.6,
-            }}
-          >
-            {`(${t("No output")})`}
-          </pre>
-        ) : isError ? (
-          <pre
-            style={{
-              margin: 0,
-              marginTop: "1.5em",
-              padding: 0,
-              color: "var(--error)",
-              font: "inherit",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-word",
-            }}
-          >
-            {resultText}
-          </pre>
-        ) : (
+      {panel.output !== null && (panel.outputEmpty ? (
+        <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
+          {t("No output")}
+        </div>
+      ) : status === "error" ? (
+        <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
+          {panel.output}
+        </div>
+      ) : (
+        <div data-scroll-inset style={{ overflowX: "auto" }}>
           <SyntaxHighlighter
-            language={language}
+            language={panel.language}
             style={isDark ? vscDarkPlus : vs}
             PreTag="pre"
-            customStyle={{ margin: 0, marginTop: "1.5em", padding: 0, background: terminalBg, fontSize: "inherit", lineHeight: "inherit", border: "none", whiteSpace: "pre-wrap", wordBreak: "break-word" }}
-            codeTagProps={{ style: { background: terminalBg, fontFamily: "inherit", whiteSpace: "pre-wrap", wordBreak: "break-word", border: "none" } }}
+            customStyle={bodyStyle}
+            codeTagProps={{ style: codeTagStyle }}
           >
-            {resultText}
+            {panel.output}
           </SyntaxHighlighter>
-        )
-      )}
-      <ToolResultImages images={resultImages} />
-    </div>
+        </div>
+      ))}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
   );
 }
 
