@@ -1,7 +1,7 @@
 import { getTokenAuditDb } from "./token-audit-db";
 import { createLogger } from "./logger";
 import { parseLocalHourKey } from "./hour-series";
-import { deriveCallThroughput, isCallSource } from "../shared/model-call-metrics";
+import { deriveCallThroughput, isCallSource, MIN_GENERATION_WINDOW_MS } from "../shared/model-call-metrics";
 import type {
   CallPurpose,
   CallSource,
@@ -296,9 +296,8 @@ export function listMessageCallMetrics(sessionId: string): MessageCallMetrics[] 
     )
     .all(sessionId) as MessageMetricRow[];
 
-  const byMessage = new Map<string, MessageCallMetrics>();
-  for (const r of rows) {
-    if (!r.message_id) continue;
+  return rows.flatMap((r) => {
+    if (!r.message_id) return [];
     const status = mapStatus(r.status);
     const { generationTps } = deriveCallThroughput({
       status,
@@ -306,16 +305,15 @@ export function listMessageCallMetrics(sessionId: string): MessageCallMetrics[] 
       generationDurationMs: r.generation_duration_ms,
       durationMs: r.duration_ms,
     });
-    byMessage.set(r.message_id, {
+    return [{
       messageId: r.message_id,
       status,
       ttftMs: r.ttft_ms,
       generationDurationMs: r.generation_duration_ms,
       generationTps,
       outputTokens: r.output_tokens,
-    });
-  }
-  return [...byMessage.values()];
+    }];
+  });
 }
 
 export function listMessageCallIds(sessionId: string, messageId: string): string[] {
@@ -507,8 +505,6 @@ interface SessionCallMetricRow {
   ttft_ms: number | null;
   generation_duration_ms: number | null;
 }
-
-const MIN_GENERATION_WINDOW_MS = 200;
 
 function emptySessionUsage(): SessionUsageSummary {
   return {

@@ -13,8 +13,7 @@ import { ExternalLinkIcon } from "@/components/ui/icons";
 import { resolveFileLink } from "@/lib/shared/file-link";
 import { resolveNewTabUrl } from "@/lib/shared/external-link";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
-import { formatTtft, formatTps } from "@/lib/shared/model-call-metrics";
-import type { MessageCallMetrics } from "@/lib/shared/token-audit-types";
+import { formatTtft, formatTps, type CallMetricsAggregate } from "@/lib/shared/model-call-metrics";
 import { useFileLinkHandler } from "./context";
 
 export function formatTime(ts?: number): string | null {
@@ -182,9 +181,10 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
 export interface UsageIconsProps {
   usage?: { input: number; output: number; cacheRead: number; cacheWrite: number; cost: { total: number } } | null;
   durationMs?: number;
+  scopeLabel?: string;
 }
 
-export function UsageIcons({ usage, durationMs }: UsageIconsProps) {
+export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
   const { formatCost, currency } = useFormatCurrency();
   const inputDenom = usage ? usage.input + usage.cacheRead : 0;
   const cacheHitRate = inputDenom > 0 ? ((usage?.cacheRead ?? 0) / inputDenom) * 100 : 0;
@@ -248,6 +248,9 @@ export function UsageIcons({ usage, durationMs }: UsageIconsProps) {
     const target = items.find((item) => item.key === "out") ?? items[items.length - 1];
     target.label = `${target.label} · ${duration}`;
   }
+  if (scopeLabel) {
+    for (const item of items) item.label = `${item.label} · ${scopeLabel}`;
+  }
   return (
     <>
       {items.map((item) => (
@@ -263,10 +266,10 @@ export function UsageIcons({ usage, durationMs }: UsageIconsProps) {
 }
 
 export function CallMetricsBadges({ metrics }: {
-  metrics?: MessageCallMetrics | null;
+  metrics?: CallMetricsAggregate | null;
 }) {
   const parts: string[] = [];
-  const ttft = metrics?.ttftMs;
+  const ttft = metrics?.avgTtftMs;
   if (typeof ttft === "number" && Number.isFinite(ttft) && ttft >= 0) {
     parts.push(`TTFT: ${formatTtft(ttft)}`);
   }

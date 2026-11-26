@@ -18,7 +18,7 @@ import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "../../ui/Pr
 import { VolumeIcon } from "../../ui/icons";
 import { BlockView } from "./blocks";
 import { CallMetricsBadges, formatTime, UsageIcons } from "./utils";
-import { useMessageCallMetrics } from "./context";
+import { useMessageCallMetricsAggregate } from "./context";
 import { countContentChars, extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
 import { readAloudPlayer, useReadAloud } from "@/lib/client/read-aloud-player";
 import {
@@ -28,6 +28,7 @@ import {
 } from "@/lib/shared/read-aloud";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import type { AssistantMessage, ToolResultMessage, ReadFileInfo } from "@/lib/shared/types";
+import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface AssistantMessageViewProps {
   message: AssistantMessage;
@@ -46,6 +47,8 @@ interface AssistantMessageViewProps {
   sessionId?: string | null;
   entryId?: string;
   readAloud?: boolean;
+  variant?: "answer" | "process";
+  turnSummary?: TurnCallSummary | null;
 }
 
 function AssistantMessageViewInner({
@@ -65,11 +68,17 @@ function AssistantMessageViewInner({
   sessionId,
   entryId,
   readAloud,
+  variant = "answer",
+  turnSummary,
 }: AssistantMessageViewProps) {
   const { t } = useI18n();
   const toast = useToast();
   const time = showTimestamp ? formatTime(message.timestamp) : null;
-  const callMetrics = useMessageCallMetrics(message.timestamp);
+  const ownCallMetrics = useMessageCallMetricsAggregate(message.timestamp);
+  const callMetrics = turnSummary ? turnSummary.metrics : ownCallMetrics;
+  const usage = turnSummary ? turnSummary.usage : message.usage;
+  const durationMs = turnSummary ? turnSummary.durationMs : message.durationMs;
+  const isProcess = variant === "process";
   const blocks = useMemo(() => message.content ?? [], [message.content]);
   const gallery = useMemo<ImageItem[]>(() => {
     const out: ImageItem[] = [];
@@ -219,7 +228,7 @@ function AssistantMessageViewInner({
           fontSize: 13,
           color: "var(--text-dim)",
           marginBottom: 8,
-          display: "flex",
+          display: isProcess ? "none" : "flex",
           alignItems: "center",
           gap: 10,
         }}
@@ -287,7 +296,10 @@ function AssistantMessageViewInner({
 
       {afterContent}
 
-      <div className={MESSAGE_ACTION_ROW_CLASS} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+      <div
+        className={MESSAGE_ACTION_ROW_CLASS}
+        style={{ display: isProcess ? "none" : "flex", alignItems: "center", gap: 8, marginTop: 8 }}
+      >
         {!isStreaming && (
           <Tooltip content={t("Copy message")}>
             <button
@@ -429,14 +441,14 @@ function AssistantMessageViewInner({
         {((readFiles && readFiles.length > 0) || turnDiffStats) && onOpenFile && (
           <ReadFileChips files={readFiles ?? []} diffStats={turnDiffStats} onOpenFile={onOpenFile} />
         )}
-        {!isStreaming && (message.usage || time) && (
+        {!isStreaming && (usage || time) && (
           <span style={{
             marginLeft: "auto",
             display: "flex",
             alignItems: "center",
             gap: 6,
           }}>
-            <UsageIcons usage={message.usage} durationMs={message.durationMs} />
+            <UsageIcons usage={usage} durationMs={durationMs ?? undefined} scopeLabel={turnSummary ? t("this turn") : undefined} />
             {time && <span style={{ fontSize: 10, color: "var(--text-dim)" }}>{time}</span>}
           </span>
         )}

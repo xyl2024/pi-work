@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MessageCallMetrics } from "@/lib/shared/token-audit-types";
 
-export type MessageCallMetricsMap = ReadonlyMap<string, MessageCallMetrics>;
+export type MessageCallMetricsMap = ReadonlyMap<string, readonly MessageCallMetrics[]>;
 
 const EMPTY: MessageCallMetricsMap = new Map();
 
@@ -17,9 +17,12 @@ interface Snapshot {
 }
 
 function toMap(rows: MessageCallMetrics[]): MessageCallMetricsMap {
-  const map = new Map<string, MessageCallMetrics>();
+  const map = new Map<string, MessageCallMetrics[]>();
   for (const row of rows) {
-    if (row && typeof row.messageId === "string") map.set(row.messageId, row);
+    if (!row || typeof row.messageId !== "string") continue;
+    const list = map.get(row.messageId);
+    if (list) list.push(row);
+    else map.set(row.messageId, [row]);
   }
   return map;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { aggregateCallMetrics } from "@/lib/shared/model-call-metrics";
 import type { MessageCallMetrics } from "@/lib/shared/token-audit-types";
 
 const CollapseNonceContext = createContext(0);
@@ -24,12 +25,18 @@ export function useFileLinkHandler(): FileLinkHandler | null {
   return useContext(FileLinkContext);
 }
 
-const MessageCallMetricsContext = createContext<ReadonlyMap<string, MessageCallMetrics> | null>(null);
+const MessageCallMetricsContext = createContext<ReadonlyMap<string, readonly MessageCallMetrics[]> | null>(null);
 
 export const MessageCallMetricsProvider = MessageCallMetricsContext.Provider;
 
-export function useMessageCallMetrics(messageId?: string | number | null): MessageCallMetrics | null {
+const NO_CALLS: readonly MessageCallMetrics[] = [];
+
+export function useMessageCallMetrics(messageId?: string | number | null): readonly MessageCallMetrics[] {
   const metrics = useContext(MessageCallMetricsContext);
-  if (!metrics || messageId === undefined || messageId === null) return null;
-  return metrics.get(String(messageId)) ?? null;
+  if (!metrics || messageId === undefined || messageId === null) return NO_CALLS;
+  return metrics.get(String(messageId)) ?? NO_CALLS;
+}
+
+export function useMessageCallMetricsAggregate(messageId?: string | number | null) {
+  return aggregateCallMetrics(useMessageCallMetrics(messageId));
 }

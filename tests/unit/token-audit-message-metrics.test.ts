@@ -91,6 +91,16 @@ describe("listMessageCallMetrics", () => {
     expect(row.generationTps).toBeNull();
   });
 
+  it("returns one row per recorded call, even when they share a message id", () => {
+    insert(call({ messageId: "m1", ttftMs: 300, generationDurationMs: 1_000, outputTokens: 50 }));
+    insert(call({ messageId: "m1", ttftMs: 700, generationDurationMs: 2_000, outputTokens: 200 }));
+
+    const rows = listMessageCallMetrics("session-a");
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.ttftMs)).toEqual([300, 700]);
+    expect(rows.map((r) => r.generationTps)).toEqual([50, 100]);
+  });
+
   it("reports null TPS when no generation window was observed", () => {
     insert(call({ messageId: "m-single-chunk", generationDurationMs: 0, outputTokens: 4 }));
 

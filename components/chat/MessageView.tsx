@@ -6,6 +6,7 @@ import type { ToolDiffStats } from "@/lib/shared/tool-diff-stats";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
 import { CollapseNonceProvider, FileLinkProvider } from "./message-view/context";
+import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface Props {
   message: AgentMessage;
@@ -28,9 +29,11 @@ interface Props {
   cwd?: string | null;
   sessionId?: string | null;
   readAloud?: boolean;
+  variant?: "answer" | "process";
+  turnSummary?: TurnCallSummary | null;
 }
 
-function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, readFiles, turnDiffStats, onOpenFile, cwd, sessionId, readAloud }: Props) {
+function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, readFiles, turnDiffStats, onOpenFile, cwd, sessionId, readAloud, variant, turnSummary }: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
   const fileLinkHandler = useMemo(
     () => (onOpenFile ? { openFile: onOpenFile, cwd } : null),
@@ -48,7 +51,7 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
     return (
       <div className={isFocused ? "search-flash" : undefined}>
         <FileLinkProvider value={fileLinkHandler}>
-          <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} readFiles={readFiles} turnDiffStats={turnDiffStats} onOpenFile={onOpenFile} cwd={cwd} sessionId={sessionId} readAloud={readAloud} />
+          <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} readFiles={readFiles} turnDiffStats={turnDiffStats} onOpenFile={onOpenFile} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} turnSummary={turnSummary} />
         </FileLinkProvider>
       </div>
     );

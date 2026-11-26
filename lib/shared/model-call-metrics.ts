@@ -1,4 +1,6 @@
-import type { CallSource, CallStatus } from "./token-audit-types";
+import type { CallSource, CallStatus, MessageCallMetrics } from "./token-audit-types";
+
+export const MIN_GENERATION_WINDOW_MS = 200;
 
 const CALL_SOURCES = new Set<CallSource>([
   "user",
@@ -56,4 +58,39 @@ export function deriveCallThroughput(facts: CallMetricFacts): CallThroughput {
       ? (tokens * 1000) / facts.durationMs
       : null;
   return { generationTps, endToEndTps };
+}
+
+export interface CallMetricsAggregate {
+  avgTtftMs: number | null;
+  generationTps: number | null;
+}
+
+export function aggregateCallMetrics(
+  calls: readonly MessageCallMetrics[],
+): CallMetricsAggregate | null {
+  if (calls.length === 0) return null;
+  let ttftSum = 0;
+  let ttftCount = 0;
+  let tokens = 0;
+  let durationMs = 0;
+  for (const call of calls) {
+    if (typeof call.ttftMs === "number" && Number.isFinite(call.ttftMs) && call.ttftMs >= 0) {
+      ttftSum += call.ttftMs;
+      ttftCount += 1;
+    }
+    if (call.status !== "completed") continue;
+    if (!isValidTokenCount(call.outputTokens)) continue;
+    if (
+      typeof call.generationDurationMs !== "number" ||
+      call.generationDurationMs < MIN_GENERATION_WINDOW_MS
+    ) {
+      continue;
+    }
+    tokens += call.outputTokens;
+    durationMs += call.generationDurationMs;
+  }
+  return {
+    avgTtftMs: ttftCount > 0 ? ttftSum / ttftCount : null,
+    generationTps: durationMs > 0 ? (tokens * 1000) / durationMs : null,
+  };
 }

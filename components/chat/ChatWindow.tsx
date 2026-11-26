@@ -14,6 +14,8 @@ import { branchAnchorEntryId, buildChatTimeline, buildTimelineDividers, indexToo
 import { modelDisplayName } from "@/lib/shared/model-display";
 import { STREAMING_STATUS_ROW_HEIGHT_PX } from "@/lib/shared/streamingViewportHeight";
 import { summarizeTurn } from "@/lib/shared/tool-call-display";
+import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
+import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 import { sessionExportExtension, type SessionExportFormat } from "@/lib/shared/session-export";
 import type { ToolDiffStats } from "@/lib/shared/tool-diff-stats";
 import {
@@ -594,6 +596,11 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     `${agentRunning ? "run" : "idle"}:${messages.length}`,
   );
 
+  const turnCallSummaries = useMemo(
+    () => summarizeTurnCallMetrics(messages, messageCallMetrics),
+    [messages, messageCallMetrics],
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     const params = sessionId
@@ -803,6 +810,8 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                   turnDiffStats?: ToolDiffStats | null;
                   onOpenFile?: (filePath: string, fileName: string) => void;
                   readAloud?: boolean;
+                  variant?: "answer" | "process";
+                  turnSummary?: TurnCallSummary | null;
                 } = {},
               ): React.ReactNode => {
                 const msg = opts.messageOverride ?? messages[idx];
@@ -848,6 +857,8 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     cwd={session?.cwd ?? cwd}
                     sessionId={session?.id ?? null}
                     readAloud={opts.readAloud}
+                    variant={opts.variant}
+                    turnSummary={opts.turnSummary}
                   />
                 );
                 if (currentRefIdx === -1) return view;
@@ -963,6 +974,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     {maybeDivider(i)}
                     {renderOne(i, {
                       keySuffix: "process",
+                      variant: "process",
                       inStreamingViewport: isCurrentTurnInProgress,
                     })}
                   </Fragment>
@@ -999,6 +1011,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                 (isCurrentTurnInProgress ? streamingRendered : rendered).push(
                   renderOne(finalAssistantIdx, {
                     keySuffix: "answer",
+                    turnSummary: turnCallSummaries.get(userIdx) ?? null,
                     readFiles: isCurrentTurnInProgress ? undefined : readFiles,
                     turnDiffStats: isCurrentTurnInProgress ? undefined : turnDiffStats,
                     onOpenFile: handleOpenFile,
