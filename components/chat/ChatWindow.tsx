@@ -518,6 +518,29 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     message.role === "assistant" && message.stopReason === "error",
   );
   const isStreamingThinking = streamState.isStreaming && streamingStoreIsThinking;
+  const turnActivity = isStreamingThinking ? (
+    <LoadingState label={t("Thinking...")} variant="dot-pulse" elapsedSince={turnElapsedSince} />
+  ) : streamingStoreIsBody ? (
+    <LoadingState label={t("Outputting...")} variant="spark" elapsedSince={turnElapsedSince} />
+  ) : streamingStoreIsToolCall ? (
+    <LoadingState
+      label={phaseLabel(
+        agentPhase?.kind === "running_tools" && agentPhase.tools.length > 0
+          ? agentPhase
+          : {
+              kind: "running_tools",
+              tools: streamingToolCall
+                ? [{ id: streamingToolCall.toolCallId, name: streamingToolCall.toolName, args: streamingToolCall.input }]
+                : [],
+            },
+        t,
+      )}
+      variant="rotor"
+      elapsedSince={turnElapsedSince}
+    />
+  ) : agentRunning ? (
+    <LoadingState label={phaseLabel(agentPhase, t)} variant={phaseLoaderVariant(agentPhase)} elapsedSince={turnElapsedSince} />
+  ) : null;
 
   const availableThinkingLevels = displayModelValue
     ? (modelThinkingLevels[`${displayModelValue.provider}:${displayModelValue.modelId}`] ?? null)
@@ -1050,56 +1073,25 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                           )}
                         </StreamingMessageViewport>
                       )}
-                      <div
-                        className="py-2"
-                        style={{
-                          height: STREAMING_STATUS_ROW_HEIGHT_PX,
-                          boxSizing: "border-box",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        <div style={{ minWidth: 0, flexShrink: 1 }}>
-                          {isStreamingThinking ? (
-                            <LoadingState label={t("Thinking...")} variant="dot-pulse" elapsedSince={turnElapsedSince} />
-                          ) : streamingStoreIsBody ? (
-                            <LoadingState label={t("Outputting...")} variant="spark" elapsedSince={turnElapsedSince} />
-                          ) : streamingStoreIsToolCall ? (
-                            <LoadingState
-                              label={phaseLabel(
-                                agentPhase?.kind === "running_tools" && agentPhase.tools.length > 0
-                                  ? agentPhase
-                                  : {
-                                      kind: "running_tools",
-                                      tools: streamingToolCall
-                                        ? [{ id: streamingToolCall.toolCallId, name: streamingToolCall.toolName, args: streamingToolCall.input }]
-                                        : [],
-                                    },
-                                t,
-                              )}
-                              variant="rotor"
-                              elapsedSince={turnElapsedSince}
-                            />
-                          ) : agentRunning ? (
-                            <LoadingState
-                              label={phaseLabel(agentPhase, t)}
-                              variant={phaseLoaderVariant(agentPhase)}
-                              elapsedSince={turnElapsedSince}
-                            />
-                          ) : null}
+                      {streamingStartedThisTurn && (streamingTurnReadFiles.length > 0 || streamingTurnDiffStats) && (
+                        <div
+                          className="py-2"
+                          style={{
+                            height: STREAMING_STATUS_ROW_HEIGHT_PX,
+                            boxSizing: "border-box",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "flex-end",
+                          }}
+                        >
+                          <ReadFileChips
+                            files={streamingTurnReadFiles}
+                            align="end"
+                            diffStats={streamingTurnDiffStats}
+                            onOpenFile={handleOpenFile}
+                          />
                         </div>
-                        {streamingStartedThisTurn && (streamingTurnReadFiles.length > 0 || streamingTurnDiffStats) && (
-                          <div style={{ marginLeft: "auto", minWidth: 0 }}>
-                            <ReadFileChips
-                              files={streamingTurnReadFiles}
-                              align="end"
-                              diffStats={streamingTurnDiffStats}
-                              onOpenFile={handleOpenFile}
-                            />
-                          </div>
-                        )}
-                      </div>
+                      )}
                     </>
                   )}
                 </>
@@ -1127,106 +1119,92 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
 
             {!liveTurnActive && trailingNodes}
 
-            {!liveTurnActive && isStreamingThinking && (
-              <div className="py-2">
-                <LoadingState label={t("Thinking...")} variant="dot-pulse" elapsedSince={turnElapsedSince} />
-              </div>
-            )}
-
-            {!liveTurnActive && agentRunning && !streamingStoreHasContent && (
-              <div className="py-2">
-                <LoadingState
-                  label={phaseLabel(agentPhase, t)}
-                  variant={phaseLoaderVariant(agentPhase)}
-                  elapsedSince={turnElapsedSince}
-                />
-              </div>
-            )}
-
-            {!liveTurnActive && agentRunning && !streamingStoreHasContent && (
-              <div style={{ height: 120 }} />
-            )}
-
             <div ref={messagesEndRef} />
           </div>
         </div>
 
         {frostMaskVisible && <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />}
 
-        {pendingAskUserQuestions ? null : (
         <div
-          className="pointer-events-none absolute bottom-4 z-10 flex items-end gap-2"
-          style={{ right: "max(16px, calc((100% - 820px) / 2))" }}
+          className="pointer-events-none absolute bottom-4 z-10 flex items-center justify-between gap-2"
+          style={{
+            left: "max(16px, calc((100% - 820px) / 2))",
+            right: "max(16px, calc((100% - 820px) / 2))",
+          }}
         >
-          <MoreActionsRow />
-          <SubagentSessionsButton
-            parentSessionId={session?.id ?? currentSessionId}
-            refreshKey={subagentRefreshKey}
-            onOpenSession={onOpenSession}
-            modelNames={modelNames}
-            modelIcons={modelIcons}
-          />
-          <Tooltip content={t("Collapse all")}>
-            <button
-              type="button"
-              onClick={handleCollapseAll}
-              disabled={!collapseAllEnabled}
-              aria-label={t("Collapse all")}
-              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-              style={{
-                background: "var(--bg-panel)",
-                borderColor: "var(--border)",
-                color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
-                opacity: collapseAllEnabled ? 1 : 0.45,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="4 6 12 12 20 6" />
-                <polyline points="4 12 12 18 20 12" />
-                <polyline points="4 18 12 24 20 18" />
-              </svg>
-            </button>
-          </Tooltip>
-          <Tooltip content={t("Scroll to bottom")}>
-            <button
-              type="button"
-              onClick={handleToBottom}
-              disabled={!scrollFollow.showToBottom}
-              aria-label={t("Scroll to bottom")}
-              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-              style={{
-                background: "var(--bg-panel)",
-                borderColor: "var(--border)",
-                color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
-                opacity: scrollFollow.showToBottom ? 1 : 0.45,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M4 6L8 10L12 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </button>
-          </Tooltip>
-          <Tooltip content={t("Scroll to top")}>
-            <button
-              type="button"
-              onClick={scrollFollow.handleToTop}
-              disabled={scrollFollow.atTop}
-              aria-label={t("Scroll to top")}
-              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-              style={{
-                background: "var(--bg-panel)",
-                borderColor: "var(--border)",
-                color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
-                opacity: scrollFollow.atTop ? 0.45 : 1,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M4 10L8 6L12 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </button>
-          </Tooltip>
+          <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
+          {pendingAskUserQuestions ? null : (
+            <div className="flex items-center gap-2">
+              <MoreActionsRow />
+              <SubagentSessionsButton
+                parentSessionId={session?.id ?? currentSessionId}
+                refreshKey={subagentRefreshKey}
+                onOpenSession={onOpenSession}
+                modelNames={modelNames}
+                modelIcons={modelIcons}
+              />
+              <Tooltip content={t("Collapse all")}>
+                <button
+                  type="button"
+                  onClick={handleCollapseAll}
+                  disabled={!collapseAllEnabled}
+                  aria-label={t("Collapse all")}
+                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  style={{
+                    background: "var(--bg-panel)",
+                    borderColor: "var(--border)",
+                    color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
+                    opacity: collapseAllEnabled ? 1 : 0.45,
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="4 6 12 12 20 6" />
+                    <polyline points="4 12 12 18 20 12" />
+                    <polyline points="4 18 12 24 20 18" />
+                  </svg>
+                </button>
+              </Tooltip>
+              <Tooltip content={t("Scroll to bottom")}>
+                <button
+                  type="button"
+                  onClick={handleToBottom}
+                  disabled={!scrollFollow.showToBottom}
+                  aria-label={t("Scroll to bottom")}
+                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  style={{
+                    background: "var(--bg-panel)",
+                    borderColor: "var(--border)",
+                    color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
+                    opacity: scrollFollow.showToBottom ? 1 : 0.45,
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 6L8 10L12 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+              </Tooltip>
+              <Tooltip content={t("Scroll to top")}>
+                <button
+                  type="button"
+                  onClick={scrollFollow.handleToTop}
+                  disabled={scrollFollow.atTop}
+                  aria-label={t("Scroll to top")}
+                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  style={{
+                    background: "var(--bg-panel)",
+                    borderColor: "var(--border)",
+                    color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
+                    opacity: scrollFollow.atTop ? 0.45 : 1,
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 10L8 6L12 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+              </Tooltip>
+            </div>
+          )}
         </div>
-        )}
 
       </div>
       </MessageCallMetricsProvider>
