@@ -288,6 +288,7 @@ function resolveToolPath(raw: unknown, cwd?: string | null): string | null {
 export function buildDiffLines(toolName: string, input: Record<string, unknown>): DiffLine[] {
   if (toolName === "write") {
     const content = typeof input.content === "string" ? input.content : "";
+    if (content === "") return [];
     return content.split("\n").map((text) => ({ kind: "added", text: text.replace(/\r$/, "") }));
   }
 
@@ -300,8 +301,8 @@ export function buildDiffLines(toolName: string, input: Record<string, unknown>)
     const item = edit as Record<string, unknown>;
     const oldText = typeof item.oldText === "string" ? item.oldText : "";
     const newText = typeof item.newText === "string" ? item.newText : "";
-    for (const text of oldText.split("\n")) lines.push({ kind: "removed", text: text.replace(/\r$/, "") });
-    for (const text of newText.split("\n")) lines.push({ kind: "added", text: text.replace(/\r$/, "") });
+    if (oldText !== "") for (const text of oldText.split("\n")) lines.push({ kind: "removed", text: text.replace(/\r$/, "") });
+    if (newText !== "") for (const text of newText.split("\n")) lines.push({ kind: "added", text: text.replace(/\r$/, "") });
   }
   return lines;
 }
