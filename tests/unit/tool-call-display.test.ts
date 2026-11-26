@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildDiffLines,
   classifyToolCall,
+  describeToolCall,
   getToolPreview,
-  getToolTitle,
   isToolResultEmpty,
   summarizeTurn,
   toolCallDiffStats,
@@ -282,28 +283,6 @@ describe("summarizeTurn", () => {
   });
 });
 
-
-describe("getToolTitle", () => {
-  it("appends the action to the subagent tool name", () => {
-    expect(getToolTitle({ toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } }))
-      .toEqual({ name: "subagent spawn", preview: "explorer · Explore" });
-    expect(getToolTitle({ toolName: "subagent", input: { action: "wait", task_id: "t1" } }))
-      .toEqual({ name: "subagent wait", preview: "t1" });
-  });
-
-  it("falls back to the bare tool name when the action is missing or unknown", () => {
-    expect(getToolTitle({ toolName: "subagent", input: { description: "Explore" } }))
-      .toEqual({ name: "subagent", preview: "Explore" });
-    expect(getToolTitle({ toolName: "subagent", input: { action: "bogus", description: "Explore" } }))
-      .toEqual({ name: "subagent", preview: "Explore" });
-  });
-
-  it("leaves other tools untouched", () => {
-    expect(getToolTitle({ toolName: "bash", input: { command: "ls" } }))
-      .toEqual({ name: "bash", preview: "ls" });
-  });
-});
-
 describe("getToolPreview for subagent actions", () => {
   it("previews each action from the input it actually reads", () => {
     expect(getToolPreview({ toolName: "subagent", input: { action: "continue", description: "Next turn" } })).toBe("Next turn");
@@ -319,5 +298,464 @@ describe("getToolPreview for subagent actions", () => {
       .toBe("List files");
     expect(getToolPreview({ toolName: "bash", input: { command: "git status\n  --short" } }))
       .toBe("git status");
+  });
+});
+
+const translate = (key: string) => key;
+
+describe("describeToolCall", () => {
+  it("describes a read as a file row with a text panel", () => {
+    const view = describeToolCall(
+      { toolName: "read", input: { path: "src/a.ts" } },
+      textResult("r1", "file body", { durationMs: 320 }),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "file-text",
+      label: "Read file",
+      summary: "a.ts",
+      summaryTitle: "/repo/src/a.ts",
+      status: "success",
+      diffStats: null,
+      duration: "320ms",
+      copyText: "file body",
+    });
+    expect(view.panel).toEqual({
+      kind: "text",
+      headerLabel: "a.ts",
+      headerTitle: "/repo/src/a.ts",
+      headerSub: null,
+      body: "file body",
+      bodyEmpty: false,
+    });
+  });
+
+  it("keeps an absolute path untouched and leaves the summary empty without one", () => {
+    const absolute = describeToolCall(
+      { toolName: "read", input: { path: "/home/me/a.ts" } },
+      textResult("r1", "body"),
+      { cwd: "/repo", t: translate },
+    );
+    expect(absolute.summaryTitle).toBe("/home/me/a.ts");
+
+    const bare = describeToolCall({ toolName: "read", input: {} }, undefined, { t: translate });
+    expect(bare.summary).toBe("");
+    expect(bare.summaryTitle).toBeNull();
+    expect(bare.label).toBe("Read file");
+    expect(bare.status).toBe("running");
+    expect(bare.duration).toBeNull();
+    expect(bare.copyText).toBe("");
+    expect(bare.panel).toEqual({
+      kind: "text",
+      headerLabel: "",
+      headerTitle: null,
+      headerSub: null,
+      body: null,
+      bodyEmpty: false,
+    });
+  });
+});
+
+describe("describeToolCall diff panels", () => {
+  it("describes a write as added lines with counts from its input", () => {
+    const view = describeToolCall(
+      { toolName: "write", input: { path: "src/b.ts", content: "one\ntwo" } },
+      textResult("w1", "written", { durationMs: 1000 }),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "file-plus",
+      label: "Write file",
+      summary: "b.ts",
+      summaryTitle: "/repo/src/b.ts",
+      status: "success",
+      diffStats: { additions: 2, deletions: 0 },
+      duration: "1.0s",
+      copyText: "+one\n+two",
+    });
+    expect(view.panel).toEqual({
+      kind: "diff",
+      path: "/repo/src/b.ts",
+      lines: [
+        { kind: "added", text: "one" },
+        { kind: "added", text: "two" },
+      ],
+    });
+  });
+
+  it("describes an edit as removed then added lines with counts from the result", () => {
+    const view = describeToolCall(
+      { toolName: "edit", input: { path: "/repo/a.ts", oldText: "old", newText: "new" } },
+      textResult("e1", "edited", { durationMs: 1200, details: { patch: PATCH_ONE_ONE } }),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "file-pen",
+      label: "Edit file",
+      summary: "a.ts",
+      summaryTitle: "/repo/a.ts",
+      status: "success",
+      diffStats: { additions: 1, deletions: 1 },
+      duration: "1.2s",
+      copyText: "-old\n+new",
+    });
+    expect(view.panel).toEqual({
+      kind: "diff",
+      path: "/repo/a.ts",
+      lines: [
+        { kind: "removed", text: "old" },
+        { kind: "added", text: "new" },
+      ],
+    });
+  });
+
+  it("walks every edit of an edits array in order", () => {
+    expect(
+      buildDiffLines("edit", {
+        edits: [
+          { oldText: "a1", newText: "b1" },
+          { oldText: "a2", newText: "b2" },
+        ],
+      }),
+    ).toEqual([
+      { kind: "removed", text: "a1" },
+      { kind: "added", text: "b1" },
+      { kind: "removed", text: "a2" },
+      { kind: "added", text: "b2" },
+    ]);
+  });
+
+  it("normalizes CRLF endings and keeps blank lines as a single empty line", () => {
+    expect(buildDiffLines("write", { content: "a\r\nb\r\n" })).toEqual([
+      { kind: "added", text: "a" },
+      { kind: "added", text: "b" },
+      { kind: "added", text: "" },
+    ]);
+    expect(buildDiffLines("edit", { oldText: "a\r\nb", newText: "c\r\nd" })).toEqual([
+      { kind: "removed", text: "a" },
+      { kind: "removed", text: "b" },
+      { kind: "added", text: "c" },
+      { kind: "added", text: "d" },
+    ]);
+  });
+
+  it("yields no lines for empty write content", () => {
+    expect(buildDiffLines("write", { content: "" })).toEqual([]);
+    expect(buildDiffLines("write", {})).toEqual([]);
+  });
+
+  it("yields no lines when an edit carries no text at all", () => {
+    expect(buildDiffLines("edit", {})).toEqual([]);
+    expect(buildDiffLines("edit", { edits: [] })).toEqual([]);
+    expect(buildDiffLines("edit", { edits: [null, 3, { oldText: "x" }] })).toEqual([
+      { kind: "removed", text: "x" },
+    ]);
+  });
+});
+
+describe("describeToolCall shell panels", () => {
+  it("describes bash from its command summary and copies the command", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm test\n  --watch", description: "Run tests" } },
+      textResult("b1", "ok\n", { durationMs: 7340 }),
+      { cwd: "/work/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "terminal",
+      label: "Run command",
+      summary: "Run tests",
+      summaryTitle: null,
+      status: "success",
+      diffStats: null,
+      duration: "7.3s",
+      copyText: "pnpm test\n  --watch",
+    });
+    expect(view.panel).toEqual({
+      kind: "shell",
+      cwdName: "repo",
+      command: "pnpm test\n  --watch",
+      language: "bash",
+      output: "ok\n",
+      outputEmpty: false,
+    });
+  });
+
+  it("falls back to the command's first line and marks powershell language", () => {
+    const view = describeToolCall(
+      { toolName: "powershell", input: { command: "Get-ChildItem\n  -Recurse" } },
+      undefined,
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "terminal",
+      label: "Run command",
+      summary: "Get-ChildItem",
+      status: "running",
+      duration: null,
+    });
+    expect(view.panel).toEqual({
+      kind: "shell",
+      cwdName: "",
+      command: "Get-ChildItem\n  -Recurse",
+      language: "powershell",
+      output: null,
+      outputEmpty: false,
+    });
+  });
+
+  it("normalizes empty and '(no output)' results", () => {
+    const shell = describeToolCall(
+      { toolName: "bash", input: { command: "true" } },
+      textResult("b1", "(no output)"),
+      { t: translate },
+    );
+    expect(shell.panel).toMatchObject({ kind: "shell", outputEmpty: true, output: "(no output)" });
+
+    const read = describeToolCall(
+      { toolName: "read", input: { path: "/repo/a.ts" } },
+      textResult("r1", "   \n"),
+      { t: translate },
+    );
+    expect(read.panel).toMatchObject({ kind: "text", bodyEmpty: true });
+    expect(read.copyText).toBe("   \n");
+  });
+});
+
+describe("describeToolCall subagent and unknown tools", () => {
+  it("labels a subagent call and shows its task in a text panel", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      textResult("s1", "report"),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "bot",
+      label: "Subagent",
+      summary: "explorer · Explore",
+      summaryTitle: null,
+      status: "success",
+      copyText: "report",
+    });
+    expect(view.panel).toEqual({
+      kind: "text",
+      headerLabel: "explorer",
+      headerTitle: null,
+      headerSub: "Explore",
+      body: "report",
+      bodyEmpty: false,
+    });
+  });
+
+  it("labels the legacy spawn tool like the subagent tool", () => {
+    const view = describeToolCall(
+      { toolName: "spawn_subagent", input: { subagent_type: "explorer", description: "Explore" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({ icon: "bot", label: "Subagent", summary: "explorer · Explore" });
+    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "explorer" });
+  });
+
+  it("falls back to the raw tool name, no icon and a json panel for unknown tools", () => {
+    const view = describeToolCall(
+      { toolName: "web_search", input: { query: "pi work" } },
+      textResult("u1", "results"),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: null,
+      label: "web_search",
+      summary: "pi work",
+      summaryTitle: null,
+      status: "success",
+      diffStats: null,
+      duration: null,
+    });
+    expect(view.panel).toEqual({
+      kind: "json",
+      body: JSON.stringify({ query: "pi work" }, null, 2),
+      result: "results",
+      resultEmpty: false,
+    });
+    expect(view.copyText).toBe(JSON.stringify({ query: "pi work" }, null, 2));
+  });
+
+  it("leaves the summary empty for an unknown tool without input", () => {
+    const view = describeToolCall({ toolName: "mystery", input: {} }, undefined, { t: translate });
+
+    expect(view.summary).toBe("");
+    expect(view.label).toBe("mystery");
+    expect(view.status).toBe("running");
+    expect(view.panel).toEqual({ kind: "json", body: "{}", result: null, resultEmpty: false });
+  });
+});
+
+describe("describeToolCall status", () => {
+  it("is running when no result arrived yet", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "ls" } },
+      undefined,
+      { t: translate },
+    );
+
+    expect(view.status).toBe("running");
+    expect(view.panel).toMatchObject({ kind: "shell", output: null, outputEmpty: false });
+  });
+
+  it("drops the diff stats of a failed edit but keeps its duration", () => {
+    const view = describeToolCall(
+      { toolName: "edit", input: { path: "src/a.ts", oldText: "old", newText: "new" } },
+      textResult("e1", "boom", { isError: true, durationMs: 1200, details: { patch: PATCH_ONE_ONE } }),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view.status).toBe("error");
+    expect(view.diffStats).toBeNull();
+    expect(view.duration).toBe("1.2s");
+    expect(view.panel).toEqual({
+      kind: "diff",
+      path: "/repo/src/a.ts",
+      lines: [
+        { kind: "removed", text: "old" },
+        { kind: "added", text: "new" },
+      ],
+    });
+  });
+});
+
+describe("describeToolCall text panels", () => {
+  it("keeps a read's arguments out of the panel body and the copied text", () => {
+    const view = describeToolCall(
+      { toolName: "read", input: { path: "src/a.ts", offset: 40, limit: 20 } },
+      textResult("r1", "line 40\nline 41\n"),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view.panel).toEqual({
+      kind: "text",
+      headerLabel: "a.ts",
+      headerTitle: "/repo/src/a.ts",
+      headerSub: null,
+      body: "line 40\nline 41\n",
+      bodyEmpty: false,
+    });
+    expect(view.copyText).toBe("line 40\nline 41\n");
+    expect(view.copyText).not.toContain("offset");
+  });
+
+  it("puts the subagent's name and task in the header and its report in the body", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Map the panel code" } },
+      textResult("s1", "# Findings\n- panels live here"),
+      { t: translate },
+    );
+
+    expect(view.panel).toEqual({
+      kind: "text",
+      headerLabel: "explorer",
+      headerTitle: null,
+      headerSub: "Map the panel code",
+      body: "# Findings\n- panels live here",
+      bodyEmpty: false,
+    });
+    expect(view.copyText).toBe("# Findings\n- panels live here");
+    expect(view.copyText).not.toContain("Map the panel code");
+  });
+
+  it("leaves the subagent header without a task description when there is none", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "wait", task_id: "t1" } },
+      textResult("s1", "done"),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "t1", headerSub: null, body: "done" });
+  });
+
+  it("marks an empty text body without dropping the copied text", () => {
+    const view = describeToolCall(
+      { toolName: "read", input: { path: "src/empty.ts" } },
+      textResult("r1", "(no output)"),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "empty.ts", body: "(no output)", bodyEmpty: true });
+    expect(view.copyText).toBe("(no output)");
+  });
+});
+
+describe("describeToolCall platform tools", () => {
+  it("gives celebrate, ask_user_questions and pi_work_call their own icon and label", () => {
+    const cases = [
+      { toolName: "celebrate", input: { style: "confetti" }, icon: "party-popper", label: "Celebrate" },
+      { toolName: "ask_user_questions", input: { questions: [] }, icon: "message-circle-question", label: "Ask user questions" },
+      { toolName: "pi_work_call", input: { action: "list_recent_sessions" }, icon: "blocks", label: "Call platform capability" },
+    ];
+    for (const { toolName, input, icon, label } of cases) {
+      const view = describeToolCall(
+        { toolName, input },
+        textResult("p1", "ok", { durationMs: 100 }),
+        { t: translate },
+      );
+      expect(view).toMatchObject({ icon, label, status: "success", panel: { kind: "json" } });
+    }
+  });
+});
+
+describe("describeToolCall json panels", () => {
+  it("carries the params and the result of an unknown tool", () => {
+    const view = describeToolCall(
+      { toolName: "web_fetch", input: { url: "https://example.com" } },
+      textResult("u1", "<html>ok</html>"),
+      { t: translate },
+    );
+
+    expect(view.panel).toEqual({
+      kind: "json",
+      body: JSON.stringify({ url: "https://example.com" }, null, 2),
+      result: "<html>ok</html>",
+      resultEmpty: false,
+    });
+    expect(view.copyText).toBe(JSON.stringify({ url: "https://example.com" }, null, 2));
+  });
+
+  it("normalizes an empty and a '(no output)' result", () => {
+    const blank = describeToolCall(
+      { toolName: "web_fetch", input: { url: "https://example.com" } },
+      textResult("u1", "   "),
+      { t: translate },
+    );
+    expect(blank.panel).toMatchObject({ kind: "json", result: "   ", resultEmpty: true });
+
+    const marker = describeToolCall(
+      { toolName: "web_fetch", input: { url: "https://example.com" } },
+      textResult("u1", "(no output)"),
+      { t: translate },
+    );
+    expect(marker.panel).toMatchObject({ kind: "json", resultEmpty: true });
+  });
+
+  it("has no result while the tool is still running", () => {
+    const view = describeToolCall(
+      { toolName: "web_fetch", input: { url: "https://example.com" } },
+      undefined,
+      { t: translate },
+    );
+
+    expect(view.status).toBe("running");
+    expect(view.panel).toEqual({
+      kind: "json",
+      body: JSON.stringify({ url: "https://example.com" }, null, 2),
+      result: null,
+      resultEmpty: false,
+    });
   });
 });

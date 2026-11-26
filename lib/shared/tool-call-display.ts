@@ -1,6 +1,9 @@
-import { getFileName } from "./file-paths";
+import { getFileName, joinFilePath, normalizeFilePathSlashes } from "./file-paths";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
-import { extractMessageImages } from "./message-content";
+import { ASK_USER_QUESTIONS_TOOL_NAME } from "./ask-user-questions-tool-types";
+import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
+import { formatToolDuration } from "./tool-duration";
+import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
   extractEditDiffStats,
   extractWriteDiffStats,
@@ -154,14 +157,6 @@ function subagentPreviewParts(
   }
 }
 
-export function getToolTitle(block: { input?: unknown; toolName?: string }): { name: string; preview: string } {
-  const name = block.toolName ?? "";
-  const preview = getToolPreview(block);
-  if (name !== SUBAGENT_TOOL_NAME) return { name, preview };
-  const action = subagentActionOf(block.input);
-  return { name: action ? `${name} ${action}` : name, preview };
-}
-
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
   const input = block.input;
   if (!input || typeof input !== "object") return "";
@@ -195,7 +190,7 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       break;
     }
     case LEGACY_SPAWN_SUBAGENT_TOOL_NAME: {
-      parts = [str(record.subagent_name) || str(record.subagentType), str(record.description)];
+      parts = [subagentNameOf(record), str(record.description)];
       break;
     }
     default: {
@@ -210,4 +205,212 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
     .map(previewPart)
     .join(" · ")
     .slice(0, PREVIEW_TOTAL_LIMIT);
+}
+
+export type ToolCallStatus = "running" | "success" | "error";
+
+export type ToolIconName =
+  | "terminal"
+  | "file-text"
+  | "file-pen"
+  | "file-plus"
+  | "search"
+  | "globe"
+  | "bot"
+  | "wrench"
+  | "party-popper"
+  | "message-circle-question"
+  | "blocks";
+
+export interface DiffLine {
+  kind: "added" | "removed";
+  text: string;
+}
+
+export type ToolPanel =
+  | { kind: "shell"; cwdName: string; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
+  | { kind: "diff"; path: string; lines: DiffLine[] }
+  | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
+  | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
+
+export interface ToolCallView {
+  icon: ToolIconName | null;
+  label: string;
+  summary: string;
+  summaryTitle: string | null;
+  status: ToolCallStatus;
+  diffStats: ToolDiffStats | null;
+  duration: string | null;
+  copyText: string;
+  panel: ToolPanel;
+}
+
+export type ToolTranslator = (key: string) => string;
+
+const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
+  read: { icon: "file-text", label: "Read file" },
+  write: { icon: "file-plus", label: "Write file" },
+  edit: { icon: "file-pen", label: "Edit file" },
+  bash: { icon: "terminal", label: "Run command" },
+  powershell: { icon: "terminal", label: "Run command" },
+  [SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
+  [LEGACY_SPAWN_SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
+  [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },
+  [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
+  pi_work_call: { icon: "blocks", label: "Call platform capability" },
+};
+
+function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
+  if (!result) return "running";
+  return result.isError ? "error" : "success";
+}
+
+function subagentNameOf(record: Record<string, unknown>): string {
+  for (const key of ["subagent_name", "subagentType", "subagent_type"]) {
+    const value = record[key];
+    if (typeof value === "string" && value !== "") return value;
+  }
+  return "";
+}
+
+function cwdNameOf(cwd?: string | null): string {
+  const normalized = normalizeFilePathSlashes(cwd ?? "").replace(/\/+$/, "");
+  return normalized.split("/").pop() ?? "";
+}
+
+function resolveToolPath(raw: unknown, cwd?: string | null): string | null {
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  const value = normalizeFilePathSlashes(raw.trim());
+  if (value.startsWith("/") || /^[a-zA-Z]:\//.test(value)) return value;
+  return cwd ? joinFilePath(cwd, value) : value;
+}
+
+export function buildDiffLines(toolName: string, input: Record<string, unknown>): DiffLine[] {
+  if (toolName === "write") {
+    const content = typeof input.content === "string" ? input.content : "";
+    if (content === "") return [];
+    return content.split("\n").map((text) => ({ kind: "added", text: text.replace(/\r$/, "") }));
+  }
+
+  const edits = Array.isArray(input.edits)
+    ? input.edits
+    : [{ oldText: input.oldText, newText: input.newText }];
+  const lines: DiffLine[] = [];
+  for (const edit of edits) {
+    if (!edit || typeof edit !== "object") continue;
+    const item = edit as Record<string, unknown>;
+    const oldText = typeof item.oldText === "string" ? item.oldText : "";
+    const newText = typeof item.newText === "string" ? item.newText : "";
+    if (oldText !== "") for (const text of oldText.split("\n")) lines.push({ kind: "removed", text: text.replace(/\r$/, "") });
+    if (newText !== "") for (const text of newText.split("\n")) lines.push({ kind: "added", text: text.replace(/\r$/, "") });
+  }
+  return lines;
+}
+
+function subagentPanelHeader(input: Record<string, unknown>): { headerLabel: string; headerSub: string | null } {
+  const text = (value: unknown): string => (typeof value === "string" ? value : "");
+  const action = subagentActionOf(input);
+  const name = subagentNameOf(input);
+  const description = text(input.description);
+
+  switch (action) {
+    case "continue":
+      return { headerLabel: description || text(input.session_id), headerSub: null };
+    case "get":
+      return { headerLabel: text(input.task_id) || text(input.session_id), headerSub: null };
+    case "list":
+      return { headerLabel: text(input.status), headerSub: null };
+    case "wait":
+    case "cancel":
+      return { headerLabel: text(input.task_id), headerSub: null };
+    case "spawn":
+    default:
+      return { headerLabel: name || description, headerSub: name ? description || null : null };
+  }
+}
+
+function copyTextOfPanel(panel: ToolPanel): string {
+  switch (panel.kind) {
+    case "shell":
+      return panel.command;
+    case "diff":
+      return panel.lines.map((line) => `${line.kind === "added" ? "+" : "-"}${line.text}`).join("\n");
+    case "text":
+      return panel.body ?? "";
+    case "json":
+      return panel.body;
+  }
+}
+
+function panelOf(
+  block: Pick<ToolCallContent, "toolName" | "input">,
+  result: ToolResultMessage | undefined,
+  path: string | null,
+  body: string | null,
+  cwd?: string | null,
+): ToolPanel {
+  const kind = classifyToolCall(block.toolName);
+  if (kind === "shell") {
+    return {
+      kind: "shell",
+      cwdName: cwdNameOf(cwd),
+      command: typeof block.input?.command === "string" ? block.input.command : "",
+      language: block.toolName === "powershell" ? "powershell" : "bash",
+      output: body,
+      outputEmpty: isToolResultEmpty(result),
+    };
+  }
+  if (kind === "file-mutation") {
+    return { kind: "diff", path: path ?? "", lines: buildDiffLines(block.toolName, block.input) };
+  }
+  if (block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME) {
+    const record = (block.input ?? {}) as Record<string, unknown>;
+    return {
+      kind: "text",
+      ...subagentPanelHeader(record),
+      headerTitle: null,
+      body,
+      bodyEmpty: isToolResultEmpty(result),
+    };
+  }
+  if (kind === "other") {
+    return {
+      kind: "json",
+      body: JSON.stringify(block.input ?? {}, null, 2),
+      result: body,
+      resultEmpty: isToolResultEmpty(result),
+    };
+  }
+  return {
+    kind: "text",
+    headerLabel: path ? getFileName(path) : "",
+    headerTitle: path,
+    headerSub: null,
+    body,
+    bodyEmpty: isToolResultEmpty(result),
+  };
+}
+
+export function describeToolCall(
+  block: Pick<ToolCallContent, "toolName" | "input">,
+  result: ToolResultMessage | undefined,
+  { cwd, t }: { cwd?: string | null; t: ToolTranslator },
+): ToolCallView {
+  const entry = TOOL_REGISTRY[block.toolName] ?? null;
+  const path = resolveToolPath(block.input?.path, cwd);
+  const status = toolCallStatus(result);
+  const body = result ? extractToolResultContent(result).text : null;
+  const panel = panelOf(block, result, path, body, cwd);
+
+  return {
+    icon: entry?.icon ?? null,
+    label: entry ? t(entry.label) : block.toolName,
+    summary: path ? getFileName(path) : getToolPreview(block),
+    summaryTitle: path,
+    status,
+    diffStats: toolCallDiffStats(block, result),
+    duration: formatToolDuration(result?.durationMs),
+    copyText: copyTextOfPanel(panel),
+    panel,
+  };
 }

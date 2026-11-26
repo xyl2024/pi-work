@@ -4,7 +4,7 @@ Date: 2026-09
 
 ## 状态
 
-Accepted
+Superseded by ADR-0058（「标题行左侧是工具名」与「耗时以括号注解显示」两条被取代；命令摘要与 `description` 入参约定继续有效）
 
 ## 背景
 
@@ -22,5 +22,5 @@ bash 卡片的标题行被删过两次：`b98ac14c`（bash 块去掉 header、ti
 ## 后果
 
 - pi 的 `bash` / `powershell` 定义由 `lib/server/pi-shell-tools.ts` 同名覆盖（SDK `customTools` 覆盖内置定义），`pi` CLI 自身不受影响；上游若改 schema，这里要跟着同步。
-- 耗时展示回到标题行，`formatToolAnnotation` 仍是唯一的格式化入口。
+- 耗时展示回到标题行，该格式化入口已随 ADR-0058 移除，耗时改由 `formatToolDuration` 直接提供。
 - 旧会话里 shell 卡片的标题行是命令首行；新会话是命令摘要，同一列表里两种文本形态会并存一段时间。
