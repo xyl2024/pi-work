@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useReducer, memo, type RefObject, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSessionUiState, useSessionLeafChange } from "@/hooks/sessionUiStore";
-import { initCwdList, useCwdList } from "@/hooks/cwdListStore";
+import { initCwdList } from "@/hooks/cwdListStore";
 import { SessionSidebar } from "../sessions/SessionSidebar";
 import { createUsageCommandController, type UsageCommandController } from "@/lib/client/usage-command";
 import type { SlashResource } from "@/lib/shared/slash-commands";
@@ -337,7 +337,6 @@ export function AppShell() {
   const textSelectionEnabled = settings?.text_selection_toolbar.enabled !== false;
   const rightSideBarConfig = settings?.right_side_bar ?? null;
   const assistantSidebarEntryEnabled = settings?.assistant.sidebar_entry === true;
-  const { cwds: recentCwds } = useCwdList();
   const [panelTabsState, dispatchPanelTabs] = useReducer(
     panelTabsReducer,
     undefined,
@@ -430,18 +429,22 @@ export function AppShell() {
   const newSessionCwd = activeTab?.kind === "draft" ? activeTab.cwd : null;
   const assistantActive = activeTab?.kind === "assistant";
   const activeTabId = workspace.activeTabId;
-  const [assistantCwd, setAssistantCwd] = useState<string | null>(null);
+  const [defaultCwd, setDefaultCwd] = useState<string | null>(null);
   useEffect(() => {
-    if (!assistantActive || assistantCwd) return;
     let cancelled = false;
     void fetch("/api/default-cwd", { method: "POST" })
       .then((response) => response.json())
       .then((data: { cwd?: string }) => {
-        if (!cancelled && data.cwd) setAssistantCwd(data.cwd);
+        if (!cancelled && data.cwd) setDefaultCwd(data.cwd);
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [assistantActive, assistantCwd]);
+  }, []);
+  const [assistantCwd, setAssistantCwd] = useState<string | null>(null);
+  useEffect(() => {
+    if (!assistantActive || assistantCwd || !defaultCwd) return;
+    setAssistantCwd(defaultCwd);
+  }, [assistantActive, assistantCwd, defaultCwd]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [pendingScrollEntryIds, setPendingScrollEntryIds] = useState<Record<string, string | null>>({});
   const [explorerRefreshKey, setExplorerRefreshKey] = useState(0);
@@ -523,9 +526,9 @@ export function AppShell() {
     const draft = workspace.tabOrder
       .map((id) => workspace.tabs[id])
       .find((tab) => tab.kind === "draft");
-    if (!draft || draft.cwd || !recentCwds?.[0]) return;
-    dispatchWorkspace({ type: "set_draft_cwd", tabId: draft.tabId, cwd: recentCwds[0] });
-  }, [initialSessionRestored, recentCwds, workspace.tabOrder, workspace.tabs]);
+    if (!draft || draft.cwd || !defaultCwd) return;
+    dispatchWorkspace({ type: "set_draft_cwd", tabId: draft.tabId, cwd: defaultCwd });
+  }, [initialSessionRestored, defaultCwd, workspace.tabOrder, workspace.tabs]);
 
   const handleSelectSession = useCallback(async (
     session: SessionInfo,
@@ -704,9 +707,9 @@ export function AppShell() {
   const handleInitialRestoreDone = useCallback(() => {
     setInitialSessionRestored(true);
     if (workspaceRef.current.tabOrder.length === 0) {
-      dispatchWorkspace({ type: "ensure_draft", cwd: recentCwds?.[0] ?? null });
+      dispatchWorkspace({ type: "ensure_draft", cwd: defaultCwd });
     }
-  }, [recentCwds]);
+  }, [defaultCwd]);
 
   const handleSessionDeleted = useCallback(async (sessionId: string) => {
     setRefreshKey((k) => k + 1);
