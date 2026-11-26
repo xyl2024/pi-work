@@ -455,6 +455,25 @@ describe("describeToolCall diff panels", () => {
       { kind: "added", text: "b" },
       { kind: "added", text: "" },
     ]);
+    expect(buildDiffLines("edit", { oldText: "a\r\nb", newText: "c\r\nd" })).toEqual([
+      { kind: "removed", text: "a" },
+      { kind: "removed", text: "b" },
+      { kind: "added", text: "c" },
+      { kind: "added", text: "d" },
+    ]);
+  });
+
+  it("yields no lines for empty write content", () => {
+    expect(buildDiffLines("write", { content: "" })).toEqual([]);
+    expect(buildDiffLines("write", {})).toEqual([]);
+  });
+
+  it("yields no lines when an edit carries no text at all", () => {
+    expect(buildDiffLines("edit", {})).toEqual([]);
+    expect(buildDiffLines("edit", { edits: [] })).toEqual([]);
+    expect(buildDiffLines("edit", { edits: [null, 3, { oldText: "x" }] })).toEqual([
+      { kind: "removed", text: "x" },
+    ]);
   });
 });
 

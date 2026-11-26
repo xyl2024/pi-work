@@ -261,7 +261,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
           {expanded && (view.panel.kind === "shell" ? (
             <ShellToolCallContent panel={view.panel} status={view.status} images={resultImages} isDark={isDark} />
           ) : view.panel.kind === "diff" ? (
-            <DiffToolCallContent lines={view.panel.lines} resultText={resultText} resultImages={resultImages} resultIsEmpty={resultIsEmpty} isError={isError} isDark={isDark} />
+            <DiffToolCallContent panel={view.panel} copyText={view.copyText} images={resultImages} />
           ) : (
             <>
               <pre
@@ -316,53 +316,57 @@ function toolContentBorderTop(isError: boolean): string {
   return isError ? "1px solid color-mix(in srgb, var(--error) 25%, transparent)" : "1px solid color-mix(in srgb, var(--success) 20%, transparent)";
 }
 
-function DiffToolCallContent({ lines, resultText, resultImages, resultIsEmpty, isError, isDark }: {
-  lines: DiffLine[];
-  resultText: string | null;
-  resultImages: ImageContent[];
-  resultIsEmpty: boolean;
-  isError: boolean;
-  isDark: boolean;
+type DiffPanel = Extract<ToolPanel, { kind: "diff" }>;
+
+const DIFF_LINE_SIGN: Record<DiffLine["kind"], string> = {
+  added: "+",
+  removed: "-",
+};
+
+const DIFF_LINE_STYLE: Record<DiffLine["kind"], React.CSSProperties> = {
+  added: { background: "var(--diff-add-bg)", color: "var(--diff-add-text)" },
+  removed: { background: "var(--diff-del-bg)", color: "var(--diff-del-text)" },
+};
+
+function DiffToolCallContent({ panel, copyText, images }: {
+  panel: DiffPanel;
+  copyText: string;
+  images: ImageContent[];
 }) {
   const { t } = useI18n();
   return (
-    <div
-      data-scroll-inset
-      style={{
-        overflow: "hidden",
-        background: isDark ? "#1e1e1e" : "#fafafa",
-        borderTop: toolContentBorderTop(isError),
-        fontFamily: "var(--font-mono)",
-        fontSize: 12,
-        lineHeight: 1.5,
-      }}
+    <ToolCodePanel
+      copyText={copyText}
+      header={
+        <span
+          title={panel.path || undefined}
+          style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+        >
+          {panel.path}
+        </span>
+      }
     >
-      <div className="no-scrollbar" style={{ overflowX: "auto", padding: 0, scrollbarWidth: "none" }}>
-        <div style={{ display: "inline-block", minWidth: "100%" }}>
-          {lines.length > 0 ? lines.map((line, index) => (
-            <div
-              key={`${line.kind}-${index}`}
-              style={{
-                display: "flex",
-                width: "100%",
-                padding: "1px 10px",
-                color: line.kind === "added" ? (isDark ? "#b7f7c0" : "#166534") : (isDark ? "#ffc1c1" : "#991b1b"),
-                background: line.kind === "added"
-                  ? (isDark ? "color-mix(in srgb, var(--success) 22%, transparent)" : "color-mix(in srgb, var(--success) 13%, transparent)")
-                  : (isDark ? "color-mix(in srgb, var(--error) 22%, transparent)" : "color-mix(in srgb, var(--error) 14%, transparent)"),
-                whiteSpace: "pre",
-              }}
-            >
-              <span style={{ width: 16, flexShrink: 0, userSelect: "none" }}>{line.kind === "added" ? "+" : "-"}</span>
-              <span>{line.text || " "}</span>
-            </div>
-          )) : (
-            <div style={{ padding: "4px 10px", color: "var(--text-dim)" }}>{t("Empty")}</div>
-          )}
+      {panel.lines.length > 0 ? (
+        <div data-scroll-inset className="no-scrollbar" style={{ overflowX: "auto", fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5 }}>
+          <div style={{ display: "inline-block", minWidth: "100%" }}>
+            {panel.lines.map((line, index) => (
+              <div
+                key={`${line.kind}-${index}`}
+                style={{ display: "flex", width: "100%", padding: "1px 10px", whiteSpace: "pre", ...DIFF_LINE_STYLE[line.kind] }}
+              >
+                <span style={{ width: 16, flexShrink: 0, userSelect: "none" }}>{DIFF_LINE_SIGN[line.kind]}</span>
+                <span>{line.text || " "}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-      {resultText !== null && <PairedResult text={resultText} images={resultImages} isEmpty={resultIsEmpty} isError={isError} />}
-    </div>
+      ) : (
+        <div style={{ padding: "6px 10px", color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6, fontSize: 12 }}>
+          {t("Empty")}
+        </div>
+      )}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
   );
 }
 
