@@ -330,6 +330,9 @@ export async function PUT(req: Request) {
         ? { suggested_prompt: body.suggested_prompt as unknown as PiWorkConfig["suggested_prompt"] }
         : {}),
       ...(isObject(body.memory) ? { memory: body.memory as unknown as PiWorkConfig["memory"] } : {}),
+      ...(isObject(body.visual_replies)
+        ? { visual_replies: body.visual_replies as unknown as PiWorkConfig["visual_replies"] }
+        : {}),
       ...(isObject(body.assistant)
         ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] }
         : {}),

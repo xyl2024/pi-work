@@ -97,6 +97,22 @@ export const settings = {
   "Failed to save append system prompt": "保存追加系统提示词失败",
 
   "Memory": "记忆",
+  "Visual replies": "可视化回复",
+  "Charts, compare cards and tappable options in answers; applies to new sessions.":
+    "回答里可以用图表、对比卡和可点的选项；对新会话生效。",
+  "This view did not finish generating": "视图没有生成完",
+  "This view is malformed": "这个视图格式有误",
+  "This view is empty": "视图是空的",
+  "This block is too large to display": "这块内容过大，无法显示",
+  "Unknown view type {type}": "未知的视图类型 {type}",
+  "Invalid value at {path}": "{path} 的值无效",
+  "Ask it to resend": "让它重发",
+  "Truncated: showing the first {n}": "已截断：只显示前 {n} 个",
+  "This part cannot be displayed": "这部分无法显示",
+  "Other": "其他",
+  "Choice: {value}": "选择：{value}",
+  "The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.":
+    "上一个 pi-work-ui 视图无法显示：{error}。请修正后重发。",
   "Memory on": "已启用记忆",
   "Memory off": "已停用记忆",
 

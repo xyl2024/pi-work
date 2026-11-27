@@ -8,13 +8,14 @@ import { EchartsBlock } from "@/components/renderers/EchartsBlock";
 import { SvgBlock } from "@/components/renderers/SvgBlock";
 import { CodeBlock } from "@/components/renderers/CodeBlock";
 import { DiffBlock } from "@/components/renderers/DiffBlock";
+import { PiWorkUiBlock } from "@/components/renderers/PiWorkUiBlock";
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { resolveFileLink } from "@/lib/shared/file-link";
 import { resolveNewTabUrl } from "@/lib/shared/external-link";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
 import { formatTtft, formatTps, type CallMetricsAggregate } from "@/lib/shared/model-call-metrics";
-import { useFileLinkHandler } from "./context";
+import { useFileLinkHandler, usePiWorkUiReply } from "./context";
 
 export function formatTime(ts?: number): string | null {
   if (!ts) return null;
@@ -78,6 +79,7 @@ export function useMarkdownComponents(
   isStreaming?: boolean,
   onImageClick?: (src: string) => void,
 ) {
+  const piWorkUiReply = usePiWorkUiReply();
   return useMemo(
     () => ({
       code({ className, children, ...props }: { className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
@@ -96,6 +98,9 @@ export function useMarkdownComponents(
           }
           if (lang === "diff") {
             return <DiffBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
+          }
+          if (lang === "pi-work-ui") {
+            return <PiWorkUiBlock key={raw} source={raw.replace(/\n$/, "")} isStreaming={isStreaming} onReply={piWorkUiReply ?? undefined} />;
           }
           return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} isStreaming={isStreaming} />;
         }
@@ -129,7 +134,7 @@ export function useMarkdownComponents(
         : undefined,
       a: MarkdownLink,
     }),
-    [isStreaming, onImageClick],
+    [isStreaming, onImageClick, piWorkUiReply],
   );
 }
 

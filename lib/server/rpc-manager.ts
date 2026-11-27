@@ -35,6 +35,7 @@ import { celebrateTool } from "./celebrate-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
 import { subagentWebTools } from "./web-tools";
+import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "../shared/pi-work-ui";
 import {
   composeAppendSystemPrompt,
   composeOverrideSystemPrompt,
@@ -839,12 +840,14 @@ export async function startRpcSession(
     const requestUserInputRef: { current: AgentSessionWrapper | null } = { current: null };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
+    let visualRepliesPromptBlock: string | null = null;
     let disabledSkillPaths = new Set<string>();
     try {
       const cfg = readConfig();
       disabledSkillPaths = new Set(cfg.disabled_skills[cwd] ?? []);
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
+      visualRepliesPromptBlock = cfg.visual_replies.enabled === true ? PI_WORK_UI_SYSTEM_PROMPT_BLOCK : null;
       if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
         appendSystemPromptLoaderOption = [];
       }
@@ -882,6 +885,7 @@ export async function startRpcSession(
           sessionBlocks,
           webBlocks: webPromptBlocks,
           memoryBlock: memoryPromptBlock,
+          uiBlock: visualRepliesPromptBlock,
         });
       },
       noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
@@ -910,7 +914,12 @@ export async function startRpcSession(
         ...(systemPromptOverride
           ? [(pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
               pi.on("before_agent_start", () => ({
-                systemPrompt: composeOverrideSystemPrompt(systemPromptOverride!, webPromptBlocks, memoryPromptBlock),
+                systemPrompt: composeOverrideSystemPrompt(
+                  systemPromptOverride!,
+                  webPromptBlocks,
+                  memoryPromptBlock,
+                  visualRepliesPromptBlock,
+                ),
               }));
             }]
           : []),

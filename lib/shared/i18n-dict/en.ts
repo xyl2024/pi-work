@@ -1,6 +1,22 @@
 export const EN_TRANSLATIONS = {
   "Context insight": "Context",
   "Memory": "Memory",
+  "Visual replies": "Visual replies",
+  "Charts, compare cards and tappable options in answers; applies to new sessions.":
+    "Charts, compare cards and tappable options in answers; applies to new sessions.",
+  "This view did not finish generating": "This view did not finish generating",
+  "This view is malformed": "This view is malformed",
+  "This view is empty": "This view is empty",
+  "This block is too large to display": "This block is too large to display",
+  "Unknown view type {type}": "Unknown view type {type}",
+  "Invalid value at {path}": "Invalid value at {path}",
+  "Ask it to resend": "Ask it to resend",
+  "Truncated: showing the first {n}": "Truncated: showing the first {n}",
+  "This part cannot be displayed": "This part cannot be displayed",
+  "Other": "Other",
+  "Choice: {value}": "Choice: {value}",
+  "The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.":
+    "The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.",
   "Cancel editing": "Cancel editing",
   "Save failed": "Save failed",
   "{action}: {error}": "{action}: {error}",

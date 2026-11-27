@@ -12,6 +12,7 @@ import {
   type TextSelectionToolbarConfig,
   type AssistantConfig,
   type MemoryConfig,
+  type VisualRepliesConfig,
   type SuggestedPromptConfig,
   type UiSoundEventId,
   type UiSoundsConfig,
@@ -110,6 +111,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   network_proxy: { enabled: false, url: "", no_proxy: "" },
   suggested_prompt: { ...DEFAULT_SUGGESTED_PROMPT },
   memory: { enabled: false },
+  visual_replies: { enabled: true },
   assistant: { ...DEFAULT_ASSISTANT },
   tips: null,
 };
@@ -197,6 +199,13 @@ function parseAppendSystem(raw: unknown): AppendSystemConfig {
 function parseMemory(raw: unknown): MemoryConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { enabled: false };
   return { enabled: (raw as Record<string, unknown>).enabled === true };
+}
+
+function parseVisualReplies(raw: unknown): VisualRepliesConfig {
+  const fallback = { ...DEFAULT_CONFIG.visual_replies };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
+  const enabled = (raw as Record<string, unknown>).enabled;
+  return { enabled: typeof enabled === "boolean" ? enabled : fallback.enabled };
 }
 
 function parseFileViewerMaxSizeMb(raw: unknown): FileViewerMaxSizeMb {
@@ -369,6 +378,7 @@ export function readConfig(): PiWorkConfig {
         network_proxy: parseNetworkProxy(cfg.network_proxy),
         suggested_prompt: parseSuggestedPrompt(cfg.suggested_prompt),
         memory: parseMemory(cfg.memory),
+        visual_replies: parseVisualReplies(cfg.visual_replies),
         assistant: parseAssistant(cfg.assistant),
         tips: parseTips(cfg.tips),
       },

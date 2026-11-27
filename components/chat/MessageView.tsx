@@ -4,7 +4,7 @@ import { memo, useMemo } from "react";
 import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
-import { CollapseNonceProvider, FileLinkProvider } from "./message-view/context";
+import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider } from "./message-view/context";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface Props {
@@ -28,9 +28,10 @@ interface Props {
   readAloud?: boolean;
   variant?: "answer" | "process";
   turnSummary?: TurnCallSummary | null;
+  onSendPrompt?: (text: string) => void;
 }
 
-function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, turnSummary }: Props) {
+function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, turnSummary, onSendPrompt }: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
   const fileLinkHandler = useMemo(
     () => (onOpenFile ? { openFile: onOpenFile, cwd } : null),
@@ -48,7 +49,9 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
     return (
       <div className={isFocused ? "search-flash" : undefined}>
         <FileLinkProvider value={fileLinkHandler}>
-          <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} turnSummary={turnSummary} />
+          <PiWorkUiReplyProvider value={onSendPrompt ?? null}>
+            <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} turnSummary={turnSummary} />
+          </PiWorkUiReplyProvider>
         </FileLinkProvider>
       </div>
     );

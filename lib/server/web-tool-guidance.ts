@@ -20,19 +20,22 @@ export function composeAppendSystemPrompt(input: {
   sessionBlocks: string[];
   webBlocks: string[];
   memoryBlock?: string | null;
+  uiBlock?: string | null;
 }): string[] {
-  if (input.mode === "override") return input.baseAppend;
+  const uiBlocks = input.uiBlock ? [input.uiBlock] : [];
+  if (input.mode === "override") return [...input.baseAppend, ...uiBlocks];
   const memoryBlocks = input.memoryBlock ? [input.memoryBlock] : [];
-  if (input.mode === "prefix") return [...input.baseAppend, ...input.webBlocks, ...memoryBlocks];
-  return [...input.baseAppend, ...input.sessionBlocks, ...input.webBlocks, ...memoryBlocks];
+  if (input.mode === "prefix") return [...input.baseAppend, ...input.webBlocks, ...memoryBlocks, ...uiBlocks];
+  return [...input.baseAppend, ...input.sessionBlocks, ...input.webBlocks, ...memoryBlocks, ...uiBlocks];
 }
 
 export function composeOverrideSystemPrompt(
   overrideText: string,
   webBlocks: string[],
   memoryBlock?: string | null,
+  uiBlock?: string | null,
 ): string {
-  const blocks = memoryBlock ? [...webBlocks, memoryBlock] : webBlocks;
+  const blocks = [...webBlocks, ...(memoryBlock ? [memoryBlock] : []), ...(uiBlock ? [uiBlock] : [])];
   if (blocks.length === 0) return overrideText;
   return `${overrideText}\n\n${blocks.join("\n\n")}`;
 }

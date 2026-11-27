@@ -9,6 +9,7 @@ import type { DirtyReporter } from "./use-unsaved-changes";
 import { ProfileSection } from "./sections/ProfileSection";
 import { AppendSystemSection } from "./sections/AppendSystemSection";
 import { MemorySection } from "./sections/MemorySection";
+import { VisualRepliesSection } from "./sections/VisualRepliesSection";
 import { TipsSection } from "./sections/TipsSection";
 import { CompactionSection } from "./sections/CompactionSection";
 import { DangerousCommandsSection } from "./sections/DangerousCommandsSection";
@@ -57,6 +58,7 @@ export const SETTINGS_PAGES = {
     />
   ),
   memory: ({ config, apply }) => <MemorySection config={config} apply={apply} />,
+  "visual-replies": ({ config, apply }) => <VisualRepliesSection config={config} apply={apply} />,
   "useful-tips": ({ config, apply }) => <TipsSection config={config} apply={apply} />,
   "dangerous-commands": ({ config, pageCache, reportDirty }) => (
     <DangerousCommandsSection

@@ -2,6 +2,7 @@ import type {
   AppendSystemConfig,
   AssistantConfig,
   MemoryConfig,
+  VisualRepliesConfig,
   NetworkProxyConfig,
   PiWorkConfig,
   SuggestedPromptConfig,
@@ -21,6 +22,7 @@ export const SETTINGS_OWNED_KEYS = [
   "network_proxy",
   "suggested_prompt",
   "memory",
+  "visual_replies",
   "assistant",
   "tips",
 ] as const satisfies readonly (keyof PiWorkConfig)[];
@@ -37,6 +39,7 @@ export type SettingsPatch = Partial<{
   network_proxy: NetworkProxyConfig;
   suggested_prompt: SuggestedPromptConfig;
   memory: MemoryConfig;
+  visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
   tips: string[] | null;
 }>;

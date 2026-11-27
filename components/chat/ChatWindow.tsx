@@ -875,6 +875,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     readAloud={opts.readAloud}
                     variant={opts.variant}
                     turnSummary={opts.turnSummary}
+                    onSendPrompt={agentRunning ? undefined : (text) => void handleSend(text)}
                   />
                 );
                 if (currentRefIdx === -1) return view;

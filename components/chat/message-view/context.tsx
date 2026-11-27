@@ -25,6 +25,14 @@ export function useFileLinkHandler(): FileLinkHandler | null {
   return useContext(FileLinkContext);
 }
 
+const PiWorkUiReplyContext = createContext<((text: string) => void) | null>(null);
+
+export const PiWorkUiReplyProvider = PiWorkUiReplyContext.Provider;
+
+export function usePiWorkUiReply(): ((text: string) => void) | null {
+  return useContext(PiWorkUiReplyContext);
+}
+
 const MessageCallMetricsContext = createContext<ReadonlyMap<string, readonly MessageCallMetrics[]> | null>(null);
 
 export const MessageCallMetricsProvider = MessageCallMetricsContext.Provider;

@@ -21,6 +21,10 @@ export interface MemoryConfig {
   enabled: boolean;
 }
 
+export interface VisualRepliesConfig {
+  enabled: boolean;
+}
+
 export interface AssistantConfig {
   sidebar_entry: boolean;
 }
@@ -61,6 +65,7 @@ export interface PiWorkConfig {
   network_proxy: NetworkProxyConfig;
   suggested_prompt: SuggestedPromptConfig;
   memory: MemoryConfig;
+  visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
   tips: string[] | null;
 }
