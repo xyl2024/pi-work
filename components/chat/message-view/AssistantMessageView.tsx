@@ -43,6 +43,7 @@ interface AssistantMessageViewProps {
   entryId?: string;
   readAloud?: boolean;
   variant?: "answer" | "process";
+  spacing?: number;
   turnSummary?: TurnCallSummary | null;
 }
 
@@ -61,6 +62,7 @@ function AssistantMessageViewInner({
   entryId,
   readAloud,
   variant = "answer",
+  spacing,
   turnSummary,
 }: AssistantMessageViewProps) {
   const { t } = useI18n();
@@ -182,7 +184,7 @@ function AssistantMessageViewInner({
   return (
     <div
       ref={messageRef}
-      style={{ marginBottom: 16 }}
+      style={{ marginBottom: spacing ?? 16 }}
     >
       <div
         style={{

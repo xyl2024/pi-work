@@ -27,11 +27,12 @@ interface Props {
   sessionId?: string | null;
   readAloud?: boolean;
   variant?: "answer" | "process";
+  spacing?: number;
   turnSummary?: TurnCallSummary | null;
   onSendPrompt?: (text: string) => void;
 }
 
-function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, turnSummary, onSendPrompt }: Props) {
+function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, onSendPrompt }: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
   const fileLinkHandler = useMemo(
     () => (onOpenFile ? { openFile: onOpenFile, cwd } : null),
@@ -50,7 +51,7 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
       <div className={isFocused ? "search-flash" : undefined}>
         <FileLinkProvider value={fileLinkHandler}>
           <PiWorkUiReplyProvider value={onSendPrompt ?? null}>
-            <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} turnSummary={turnSummary} />
+            <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} spacing={spacing} turnSummary={turnSummary} />
           </PiWorkUiReplyProvider>
         </FileLinkProvider>
       </div>

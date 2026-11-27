@@ -829,6 +829,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                   onOpenFile?: (filePath: string, fileName: string) => void;
                   readAloud?: boolean;
                   variant?: "answer" | "process";
+                  spacing?: number;
                   turnSummary?: TurnCallSummary | null;
                 } = {},
               ): React.ReactNode => {
@@ -874,6 +875,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     sessionId={session?.id ?? null}
                     readAloud={opts.readAloud}
                     variant={opts.variant}
+                    spacing={opts.spacing}
                     turnSummary={opts.turnSummary}
                     onSendPrompt={agentRunning ? undefined : (text) => void handleSend(text)}
                   />
@@ -949,7 +951,10 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     const d = i === userIdx ? null : maybeDivider(i);
                     if (d) rendered.push(d);
                     (liveTurnActive && i > lastUserIdx ? streamingRendered : rendered).push(
-                      renderOne(i, { inStreamingViewport: liveTurnActive && i > lastUserIdx }),
+                      renderOne(i, {
+                        inStreamingViewport: liveTurnActive && i > lastUserIdx,
+                        spacing: liveTurnActive && i > lastUserIdx ? 8 : i === endIdx - 1 ? 16 : 8,
+                      }),
                     );
                   }
                   idx = endIdx;
@@ -979,6 +984,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                       keySuffix: "process",
                       variant: "process",
                       inStreamingViewport: isCurrentTurnInProgress,
+                      spacing: isCurrentTurnInProgress || i < finalAssistantIdx - 1 ? 8 : 16,
                     })}
                   </Fragment>
                 );
@@ -1015,6 +1021,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                   renderOne(finalAssistantIdx, {
                     keySuffix: "answer",
                     variant: isCurrentTurnInProgress ? "process" : "answer",
+                    spacing: isCurrentTurnInProgress ? 8 : 16,
                     turnSummary: isCurrentTurnInProgress ? null : turnCallSummaries.get(userIdx) ?? null,
                     onOpenFile: handleOpenFile,
                     inStreamingViewport: isCurrentTurnInProgress,
