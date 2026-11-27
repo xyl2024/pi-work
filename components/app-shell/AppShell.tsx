@@ -28,7 +28,7 @@ import { ConversationTreePanel } from "../sessions/ConversationTreePanel";
 import { ModelsConfigPanel } from "../panels/ModelsConfigPanel";
 import { ContextInsightPanel } from "../panels/ContextInsightPanel";
 import { SkillsPanel } from "../panels/SkillsPanel";
-import { OpenApiPanel } from "../panels/OpenApiPanel";
+import { OpenManagementPanel } from "../panels/OpenManagementPanel";
 import { MemoryPanel } from "../panels/memory/MemoryPanel";
 import type { SessionTreeNode } from "@/lib/shared/types";
 import { CommandPalette } from "./CommandPalette";
@@ -168,7 +168,7 @@ const MAIN_VIEW_BODY_BY_KIND: Record<MainViewKind, (ctx: MainViewBodyCtx) => Rea
   channels: (ctx) => <ChannelsMainView onExit={ctx.onExit} visible={ctx.visible} />,
   tokens: () => <TokensPanel />,
   memory: (ctx) => <MemoryPanel onExit={ctx.onExit} onOpenSettings={ctx.openSettings} visible={ctx.visible} />,
-  openApi: (ctx) => <OpenApiPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
+  openManagement: (ctx) => <OpenManagementPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
 };
 
 function formatTokenCount(tokens: number): string {

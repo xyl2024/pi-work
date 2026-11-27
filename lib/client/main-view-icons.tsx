@@ -12,7 +12,7 @@ const MAIN_VIEW_ICON_BY_KIND: { [K in MainViewKind]: (props: { size: number }) =
   channels: ({ size }) => <GlobeIcon width={size} height={size} />,
   tokens: ({ size }) => <ChartSpline size={size} />,
   memory: ({ size }) => <Brain size={size} />,
-  openApi: ({ size }) => <GlobeIcon width={size} height={size} />,
+  openManagement: ({ size }) => <GlobeIcon width={size} height={size} />,
 };
 
 function iconsOfSize(size: number): Partial<Record<MainViewKind, ReactNode>> {

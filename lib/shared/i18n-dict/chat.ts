@@ -111,7 +111,9 @@ export const chat = {
   "More actions": "更多操作",
   "Skills": "技能",
   "Skills management": "技能管理",
-  "Open API management": "开放接口管理",
+  "Open management": "开放管理",
+  "API channel": "接口",
+  "H5 channel": "H5",
 
   "Close": "关闭",
   "Open": "打开",

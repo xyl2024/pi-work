@@ -5,41 +5,51 @@ import type {
   OpenApiConfiguredProject,
   OpenApiExecutionConfig,
 } from "@/lib/shared/open-api-execution-config";
+import {
+  DEFAULT_OPEN_CHANNEL,
+  type OpenChannel,
+} from "@/lib/shared/open-management";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 
-export interface OpenApiWorkspaceInput {
+export interface OpenManagementWorkspaceInput {
   cwd: string;
   lastUsed: string;
 }
 
-export interface OpenApiProjectRow {
+export interface OpenManagementProjectRow {
   cwd: string;
   lastUsed: string | null;
   enabled: boolean;
 }
 
-export interface OpenApiDraft {
+export interface OpenManagementDraft {
   draft: OpenApiExecutionConfig;
   saved?: OpenApiExecutionConfig;
 }
 
-export interface OpenApiPanelState {
-  rows: OpenApiProjectRow[];
+export interface OpenManagementPanelState {
+  rows: OpenManagementProjectRow[];
   selectedCwd: string | null;
-  drafts: Record<string, OpenApiDraft>;
+  drafts: Record<string, OpenManagementDraft>;
+  activeChannel: OpenChannel;
 }
 
-const INITIAL: OpenApiPanelState = { rows: [], selectedCwd: null, drafts: {} };
+const INITIAL: OpenManagementPanelState = {
+  rows: [],
+  selectedCwd: null,
+  drafts: {},
+  activeChannel: DEFAULT_OPEN_CHANNEL,
+};
 
-export function selectOpenApiProjects(
-  workspaces: readonly OpenApiWorkspaceInput[],
+export function selectOpenManagementProjects(
+  workspaces: readonly OpenManagementWorkspaceInput[],
   configured: readonly OpenApiConfiguredProject[],
-): OpenApiProjectRow[] {
+): OpenManagementProjectRow[] {
   const enabledByCwd = new Map(configured.map((entry) => [entry.cwd, entry.enabled]));
   const sortedWorkspaces = [...workspaces].sort((a, b) =>
     a.lastUsed < b.lastUsed ? 1 : a.lastUsed > b.lastUsed ? -1 : 0,
   );
-  const rows: OpenApiProjectRow[] = sortedWorkspaces.map((workspace) => ({
+  const rows: OpenManagementProjectRow[] = sortedWorkspaces.map((workspace) => ({
     cwd: workspace.cwd,
     lastUsed: workspace.lastUsed,
     enabled: enabledByCwd.get(workspace.cwd) ?? false,
@@ -71,26 +81,29 @@ function executionConfigEquals(
   return modelEquals && toolNamesEquals && a.permissionMode === b.permissionMode && a.thinkingLevel === b.thinkingLevel;
 }
 
-export function selectOpenApiPanelDirty(state: OpenApiPanelState): boolean {
+export function selectOpenManagementPanelDirty(
+  state: OpenManagementPanelState,
+): boolean {
   return Object.values(state.drafts).some(
     (entry) => entry.saved === undefined || !executionConfigEquals(entry.draft, entry.saved),
   );
 }
 
 export function selectDefaultSelection(
-  rows: readonly OpenApiProjectRow[],
+  rows: readonly OpenManagementProjectRow[],
   currentCwd: string | null,
 ): string | null {
   if (currentCwd !== null && rows.some((row) => row.cwd === currentCwd)) return currentCwd;
   return rows[0]?.cwd ?? null;
 }
 
-type OpenApiPanelStore = {
-  get(): OpenApiPanelState;
+type OpenManagementPanelStore = {
+  get(): OpenManagementPanelState;
   subscribe(listener: () => void): () => void;
-  useSnapshot(): OpenApiPanelState;
-  init(rows: readonly OpenApiProjectRow[], currentCwd: string | null): void;
+  useSnapshot(): OpenManagementPanelState;
+  init(rows: readonly OpenManagementProjectRow[], currentCwd: string | null): void;
   select(cwd: string): void;
+  selectChannel(channel: OpenChannel): void;
   setEnabled(cwd: string, enabled: boolean): void;
   setDraft(cwd: string, config: OpenApiExecutionConfig, saved?: OpenApiExecutionConfig): void;
   markSaved(cwd: string, config: OpenApiExecutionConfig): void;
@@ -98,14 +111,14 @@ type OpenApiPanelStore = {
   reset(): void;
 };
 
-function createOpenApiPanelStore(): OpenApiPanelStore {
-  let state: OpenApiPanelState = INITIAL;
+function createOpenManagementPanelStore(): OpenManagementPanelStore {
+  let state: OpenManagementPanelState = INITIAL;
   const listeners = new Set<() => void>();
 
   const emit = () => {
     for (const listener of listeners) listener();
   };
-  const patch = (partial: Partial<OpenApiPanelState>) => {
+  const patch = (partial: Partial<OpenManagementPanelState>) => {
     state = { ...state, ...partial };
     emit();
   };
@@ -140,6 +153,10 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
     select(cwd) {
       if (state.selectedCwd === cwd) return;
       patch({ selectedCwd: cwd });
+    },
+    selectChannel(channel) {
+      if (state.activeChannel === channel) return;
+      patch({ activeChannel: channel });
     },
     setEnabled(cwd, enabled) {
       if (!state.rows.some((row) => row.cwd === cwd)) return;
@@ -177,13 +194,13 @@ function createOpenApiPanelStore(): OpenApiPanelStore {
   };
 }
 
-export const openApiPanel = createOpenApiPanelStore();
+export const openManagementPanel = createOpenManagementPanelStore();
 
-registerMainViewLeaveGuard("openApi", {
-  dirty: () => selectOpenApiPanelDirty(openApiPanel.get()),
-  discard: () => openApiPanel.discardDrafts(),
+registerMainViewLeaveGuard("openManagement", {
+  dirty: () => selectOpenManagementPanelDirty(openManagementPanel.get()),
+  discard: () => openManagementPanel.discardDrafts(),
 });
 
-export function useOpenApiPanel(): OpenApiPanelState {
-  return openApiPanel.useSnapshot();
+export function useOpenManagementPanel(): OpenManagementPanelState {
+  return openManagementPanel.useSnapshot();
 }

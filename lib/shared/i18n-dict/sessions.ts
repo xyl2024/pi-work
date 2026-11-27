@@ -37,7 +37,6 @@ export const sessions = {
   "Set project alias": "设置项目别名",
   "Leave empty to clear the alias": "留空则清除别名",
   "Clear alias": "清除别名",
-  "Enable and generate token": "开启并生成 token",
   "Reset token": "重置 token",
   "Session": "会话",
   "Reset session": "重置会话",
