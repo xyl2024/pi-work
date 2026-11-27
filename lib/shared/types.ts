@@ -1,4 +1,3 @@
-import type { ToolDiffStats } from "./tool-diff-stats";
 import type { SessionPermissionMode } from "./permission-mode";
 import type { MessageOrigin } from "./message-origin";
 
@@ -34,12 +33,6 @@ export interface ToolCallContent {
   toolCallId: string;
   toolName: string;
   input: Record<string, unknown>;
-}
-
-export interface ReadFileInfo {
-  path: string;
-  name: string;
-  diffStats?: ToolDiffStats | null;
 }
 
 export type AssistantContentBlock = TextContent | ImageContent | ThinkingContent | ToolCallContent;

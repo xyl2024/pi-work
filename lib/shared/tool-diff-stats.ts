@@ -54,15 +54,3 @@ export function extractWriteDiffStats(input: Record<string, unknown> | undefined
   if (typeof content !== "string") return null;
   return { additions: countContentLines(content), deletions: 0 };
 }
-
-export function sumDiffStats(list: Array<ToolDiffStats | null | undefined>): ToolDiffStats | null {
-  let additions: number | null = null;
-  let deletions: number | null = null;
-  for (const item of list) {
-    if (!item) continue;
-    additions = (additions ?? 0) + item.additions;
-    deletions = (deletions ?? 0) + item.deletions;
-  }
-  if (additions === null || deletions === null) return null;
-  return { additions, deletions };
-}

@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import type {
   AgentMessage,
   SessionInfo,
-  ReadFileInfo,
 } from "@/lib/shared/types";
 import {
   getChatBottomFrostMaskStyle,
@@ -12,12 +11,9 @@ import {
 } from "@/lib/shared/chatBottomFrostMask";
 import { branchAnchorEntryId, buildChatTimeline, buildTimelineDividers, indexToolResults, isVisibleChatMessage } from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
-import { STREAMING_STATUS_ROW_HEIGHT_PX } from "@/lib/shared/streamingViewportHeight";
-import { summarizeTurn } from "@/lib/shared/tool-call-display";
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 import { sessionExportExtension, type SessionExportFormat } from "@/lib/shared/session-export";
-import type { ToolDiffStats } from "@/lib/shared/tool-diff-stats";
 import {
   canSwitchSessionPermissionMode,
   flippedPermissionMode,
@@ -27,7 +23,6 @@ import {
 import { MessageView, CollapseNonceProvider } from "./MessageView";
 import { MessageCallMetricsProvider } from "./message-view/context";
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
-import { ReadFileChips } from "./ReadFileChips";
 import { StreamingBubble } from "./StreamingBubble";
 import { StreamingMessageViewport } from "./StreamingMessageViewport";
 import { useIsStreamingBody, useIsStreamingError, useIsStreamingThinking, useIsStreamingToolCall, useStreamingHasContent, useStreamingToolCall } from "@/hooks/useStreamingMessage";
@@ -53,7 +48,7 @@ import { deliverPendingUsageSend } from "@/lib/client/usage-command";
 import { setToolCallScrollCallback } from "@/hooks/toolCallScrollStore";
 import { setAgentControls } from "@/hooks/sessionUiStore";
 import { SessionSearch } from "../sessions/SessionSearch";
-import { phaseLabel, phaseLoaderVariant, resolveReadPath, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage } from "./chat-window/utils";
+import { phaseLabel, phaseLoaderVariant, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
 import { useSuggestedPrompt } from "./chat-window/hooks/useSuggestedPrompt";
@@ -829,8 +824,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                   keySuffix?: string;
                   inStreamingViewport?: boolean;
                   afterContent?: React.ReactNode;
-                  readFiles?: ReadFileInfo[];
-                  turnDiffStats?: ToolDiffStats | null;
                   onOpenFile?: (filePath: string, fileName: string) => void;
                   readAloud?: boolean;
                   variant?: "answer" | "process";
@@ -874,8 +867,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     highlightEntryId={jumpHighlightEntryId ?? search.highlightEntryId}
                     isSearchMatch={search.matchedEntryIds.has(entryIds[idx])}
                     afterContent={opts.afterContent}
-                    readFiles={opts.readFiles}
-                    turnDiffStats={opts.turnDiffStats}
                     onOpenFile={opts.onOpenFile}
                     cwd={session?.cwd ?? cwd}
                     sessionId={session?.id ?? null}
@@ -901,8 +892,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
 
               const rendered: React.ReactNode[] = [];
               const streamingRendered: React.ReactNode[] = [];
-              let streamingTurnReadFiles: ReadFileInfo[] = [];
-              let streamingTurnDiffStats: ToolDiffStats | null = null;
               const maybeDivider = (idx: number): React.ReactNode => {
                 const nodes: React.ReactNode[] = [];
                 const visibleIndex = timeline.visibleIndexOfSession(idx);
@@ -964,14 +953,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                   continue;
                 }
 
-                const turnCwd = session?.cwd ?? cwd ?? null;
-                const { readFiles, diffStats: turnDiffStats } = summarizeTurn(
-                  messages.slice(userIdx + 1, endIdx),
-                  toolResultsMap,
-                  turnCwd,
-                  resolveReadPath,
-                );
-
                 rendered.push(renderOne(userIdx));
 
                 const processIndices: number[] = [];
@@ -987,10 +968,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                   agentPhase?.kind !== "compacting" &&
                   userIdx === lastUserIdx &&
                   lastUserIdx !== -1;
-                if (isCurrentTurnInProgress) {
-                  streamingTurnReadFiles = readFiles;
-                  streamingTurnDiffStats = turnDiffStats;
-                }
 
                 const renderProcessNode = (i: number) => (
                   <Fragment>
@@ -1036,8 +1013,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     keySuffix: "answer",
                     variant: isCurrentTurnInProgress ? "process" : "answer",
                     turnSummary: isCurrentTurnInProgress ? null : turnCallSummaries.get(userIdx) ?? null,
-                    readFiles: isCurrentTurnInProgress ? undefined : readFiles,
-                    turnDiffStats: isCurrentTurnInProgress ? undefined : turnDiffStats,
                     onOpenFile: handleOpenFile,
                     inStreamingViewport: isCurrentTurnInProgress,
                     readAloud: !isCurrentTurnInProgress,
@@ -1072,25 +1047,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                             />
                           )}
                         </StreamingMessageViewport>
-                      )}
-                      {streamingStartedThisTurn && (streamingTurnReadFiles.length > 0 || streamingTurnDiffStats) && (
-                        <div
-                          className="py-2"
-                          style={{
-                            height: STREAMING_STATUS_ROW_HEIGHT_PX,
-                            boxSizing: "border-box",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "flex-end",
-                          }}
-                        >
-                          <ReadFileChips
-                            files={streamingTurnReadFiles}
-                            align="end"
-                            diffStats={streamingTurnDiffStats}
-                            onOpenFile={handleOpenFile}
-                          />
-                        </div>
                       )}
                     </>
                   )}

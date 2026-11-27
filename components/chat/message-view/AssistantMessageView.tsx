@@ -11,8 +11,6 @@ import { downloadMessageRequestBody } from "@/lib/client/request-body-download";
 import { Tooltip } from "../../ui/Tooltip";
 import { MorphToggleIcon } from "../../ui/MorphToggleIcon";
 import { extractImageGallery, type ImageItem } from "@/components/renderers/ImageLightbox";
-import type { ToolDiffStats } from "@/lib/shared/tool-diff-stats";
-import { ReadFileChips } from "../ReadFileChips";
 import { COPY, CHECK } from "@/lib/client/icon-paths";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "../../ui/ProviderIcon";
 import { VolumeIcon } from "../../ui/icons";
@@ -27,7 +25,7 @@ import {
   readAloudTextFromMessage,
 } from "@/lib/shared/read-aloud";
 import { modelDisplayName } from "@/lib/shared/model-display";
-import type { AssistantMessage, ToolResultMessage, ReadFileInfo } from "@/lib/shared/types";
+import type { AssistantMessage, ToolResultMessage } from "@/lib/shared/types";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface AssistantMessageViewProps {
@@ -40,9 +38,6 @@ interface AssistantMessageViewProps {
   keywords?: string[];
   isSearchMatch?: boolean;
   afterContent?: React.ReactNode;
-  readFiles?: ReadFileInfo[];
-  turnDiffStats?: ToolDiffStats | null;
-  onOpenFile?: (filePath: string, fileName: string) => void;
   cwd?: string | null;
   sessionId?: string | null;
   entryId?: string;
@@ -61,9 +56,6 @@ function AssistantMessageViewInner({
   keywords,
   isSearchMatch,
   afterContent,
-  readFiles,
-  turnDiffStats,
-  onOpenFile,
   cwd,
   sessionId,
   entryId,
@@ -379,9 +371,6 @@ function AssistantMessageViewInner({
               )}
             </button>
           </Tooltip>
-        )}
-        {((readFiles && readFiles.length > 0) || turnDiffStats) && onOpenFile && (
-          <ReadFileChips files={readFiles ?? []} diffStats={turnDiffStats} onOpenFile={onOpenFile} />
         )}
         {!isStreaming && (usage || time) && (
           <span style={{

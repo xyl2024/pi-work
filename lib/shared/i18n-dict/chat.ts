@@ -232,9 +232,6 @@ export const chat = {
 
   "Tool": "工具",
   "Overview": "概览",
-  "Show all files": "显示全部文件",
-  "Files read or changed this turn:": "本轮已读/已处理文件：",
-  "Lines changed this turn": "本轮文件变更行数",
 
   "Context": "上下文",
   "You are leaving the model's Smart Zone — hallucinations become possible.":
