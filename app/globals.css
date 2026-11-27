@@ -336,7 +336,7 @@ body {
 :root {
   --font-ui-stack: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono-stack: var(--font-noto-mono), "JetBrains Mono", "Cascadia Code", Consolas,
+  --font-mono-stack: Consolas, var(--font-noto-mono), "Cascadia Code", "JetBrains Mono",
     ui-monospace, "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei", monospace;
   --font-display-stack: var(--font-ui-stack);
   --font-sans: var(--font-ui-stack);
