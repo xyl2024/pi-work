@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   disableH5Entry,
   disableOpenApiToken,
+  disableOpenManagementGate,
   enableH5Entry,
   enableOpenApiEntry,
+  enableOpenManagementGate,
   listOpenApiEntries,
   readH5Config,
   readOpenApiEntry,
@@ -95,6 +97,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   else if (action === "enableH5") enableH5Entry(cwd);
   else if (action === "resetH5Slug") resetH5Slug(cwd);
   else if (action === "disableH5") disableH5Entry(cwd);
+  else if (action === "enableAll") enableOpenManagementGate(cwd);
+  else if (action === "disableAll") disableOpenManagementGate(cwd);
   else return NextResponse.json({}, { status: 400 });
   return NextResponse.json(entryBody(cwd));
 }

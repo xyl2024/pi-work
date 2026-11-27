@@ -123,7 +123,7 @@ export function ExecutionConfigSection({
         >
           {busy ? t("Saving...") : t("Save config")}
         </button>
-        {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{configError}</span>}
+        {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{t(configError)}</span>}
       </div>
     </div>
   );

@@ -46,6 +46,8 @@ function fakeAdapter(
     disableH5: vi.fn(async () => entry({ enabled: true, h5: { ...H5_CONFIG, enabled: false } })),
     disconnectH5Sessions: vi.fn(async () => entry({ enabled: true, h5: H5_CONFIG })),
     saveH5Config: vi.fn(async (_cwd: string, config: H5Config) => entry({ h5: config })),
+    enableAll: vi.fn(async () => entry({ enabled: true })),
+    disableAll: vi.fn(async () => entry({ enabled: false })),
     ...overrides,
   };
 }
@@ -193,6 +195,16 @@ describe("open management credentials store", () => {
     expect(store.get().phase).toBe("ready");
     expect(store.get().busy).toBe(false);
     expect(store.get().configError).toBe("toolNames must not be empty");
+  });
+
+  it("enableAll and disableAll move the total gate", async () => {
+    const store = await ready(fakeAdapter());
+
+    await store.enableAll();
+    expect(store.get().entry?.enabled).toBe(true);
+
+    await store.disableAll();
+    expect(store.get().entry?.enabled).toBe(false);
   });
 
   it("H5 actions without a cwd are no-ops", async () => {

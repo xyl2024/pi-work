@@ -9,14 +9,15 @@ import {
 import {
   DEFAULT_OPEN_API_EXECUTION_CONFIG,
   OPEN_API_THINKING_LEVELS,
+  openApiExecutionConfigEquals,
   type OpenApiConfiguredProject,
   type OpenApiExecutionConfig,
 } from "../../shared/open-api-execution-config";
 import {
-  DEFAULT_H5_CONFIG,
   H5ConfigValidationError,
+  defaultH5Config,
   h5ConfigEquals,
-  normalizeH5Config,
+  validateH5ConfigInput,
   type H5Config,
 } from "../../shared/h5-config";
 import {
@@ -43,10 +44,6 @@ function normalizeExecutionConfig(values: ExecutionConfigValues): OpenApiExecuti
     permissionMode: values.permissionMode ?? DEFAULT_OPEN_API_EXECUTION_CONFIG.permissionMode,
     thinkingLevel: values.thinkingLevel,
   };
-}
-
-function executionConfigEquals(a: OpenApiExecutionConfig, b: OpenApiExecutionConfig): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 export type OpenApiCredentialsEntry = OpenManagementEntry;
@@ -78,7 +75,7 @@ function freshEntry(): OpenManagementEntry {
     enabled: false,
     token: createToken(),
     api: { enabled: false, executionConfig: { ...DEFAULT_OPEN_API_EXECUTION_CONFIG } },
-    h5: { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] },
+    h5: defaultH5Config(),
   };
 }
 
@@ -124,6 +121,14 @@ export function disableOpenApiToken(cwd: string): void {
   mutateEntry(cwd, (entry) => ({ ...entry, api: { ...entry.api, enabled: false } }));
 }
 
+export function enableOpenManagementGate(cwd: string): OpenManagementEntry {
+  return mutateEntry(cwd, (entry) => ({ ...entry, enabled: true }));
+}
+
+export function disableOpenManagementGate(cwd: string): OpenManagementEntry {
+  return mutateEntry(cwd, (entry) => ({ ...entry, enabled: false }));
+}
+
 export function enableH5Entry(cwd: string): OpenManagementEntry {
   return mutateEntry(cwd, (entry) => ({
     ...entry,
@@ -144,7 +149,7 @@ export function disableH5Entry(cwd: string): void {
 
 export function readH5Config(cwd: string): H5Config {
   const h5 = readEntry(cwd)?.h5;
-  if (!h5) return { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] };
+  if (!h5) return defaultH5Config();
   return { ...h5, toolNames: [...h5.toolNames], allowedModels: h5.allowedModels?.map((model) => ({ ...model })) ?? null };
 }
 
@@ -157,7 +162,7 @@ export function saveH5Config(
   const current = entry.h5;
   let normalized: H5Config;
   try {
-    normalized = normalizeH5Config(raw);
+    normalized = validateH5ConfigInput(raw);
   } catch (err) {
     if (err instanceof H5ConfigValidationError) {
       throw new SchedulerValidationError(err.field, err.message);
@@ -205,7 +210,7 @@ export function saveOpenApiExecutionConfig(
   const config = normalizeExecutionConfig(validateExecutionConfig(raw));
   const store = readRawStore();
   const entry = ensureEntry(store, cwd);
-  const changed = !executionConfigEquals(entry.api.executionConfig, config);
+  const changed = !openApiExecutionConfigEquals(entry.api.executionConfig, config);
   writeEntry(store, cwd, { ...entry, api: { ...entry.api, executionConfig: config } });
   writeRawStore(store);
   return { config, changed };

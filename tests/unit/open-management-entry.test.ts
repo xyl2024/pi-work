@@ -37,7 +37,7 @@ describe("normalizeOpenManagementEntry", () => {
     expect(entry.api.executionConfig).toEqual(DEFAULT_OPEN_API_EXECUTION_CONFIG);
   });
 
-  it("keeps the legacy API channel on even when the legacy gate is closed", () => {
+  it("reads a legacy closed gate as a closed API channel", () => {
     const entry = normalizeOpenManagementEntry(CWD, {
       token: "owk_legacy",
       enabled: false,
@@ -45,6 +45,17 @@ describe("normalizeOpenManagementEntry", () => {
     });
 
     expect(entry.enabled).toBe(false);
+    expect(entry.api.enabled).toBe(false);
+  });
+
+  it("reads a legacy open gate as an open API channel", () => {
+    const entry = normalizeOpenManagementEntry(CWD, {
+      token: "owk_legacy",
+      enabled: true,
+      executionConfig: EXECUTION,
+    });
+
+    expect(entry.enabled).toBe(true);
     expect(entry.api.enabled).toBe(true);
   });
 

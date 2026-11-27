@@ -174,15 +174,15 @@ function ProjectGate({
 
   if (state.phase !== "ready") return null;
 
-  const enabled = state.api?.enabled === true;
+  const enabled = state.entry?.enabled === true;
 
   return (
     <ToggleSwitch
       on={enabled}
       disabled={state.busy}
-      label={t("API channel")}
+      label={t("Open management")}
       onChange={(next) => {
-        void (next ? store.enable() : store.disable());
+        void (next ? store.enableAll() : store.disableAll());
       }}
     />
   );
@@ -390,7 +390,7 @@ function H5Channel({
   }
   if (state.phase !== "ready") return null;
 
-  const enabled = state.h5?.enabled === true;
+  const enabled = state.entry?.enabled === true && state.h5?.enabled === true;
   const slug = state.h5?.slug ?? null;
   const link = origin && slug ? `${origin}${h5Path(slug)}` : "";
   const snippet = origin && slug ? h5IframeSnippet(origin, slug) : "";
