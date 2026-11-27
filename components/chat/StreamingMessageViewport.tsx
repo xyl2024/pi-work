@@ -151,10 +151,6 @@ export function StreamingMessageViewport({ tabId, maxHeight, children, userScrol
         overflowX: "hidden",
         overflowY: "auto",
         marginBottom: STREAMING_VIEWPORT_MARGIN_BOTTOM_PX,
-        padding: 12,
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius-sm)",
-        background: "transparent",
       }}
     >
       <div ref={contentRef} className="streaming-message-viewport-content">{children}</div>
