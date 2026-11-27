@@ -1,7 +1,7 @@
 import type { SkillDetailFile } from "./skills";
 
 const EXT_TO_LANGUAGE: Record<string, string> = {
-  ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript",
+  ts: "typescript", tsx: "tsx", js: "javascript", jsx: "jsx",
   mjs: "javascript", cjs: "javascript", py: "python", rb: "ruby",
   go: "go", rs: "rust", java: "java", kt: "kotlin", swift: "swift",
   c: "c", cpp: "cpp", h: "c", hpp: "cpp", cs: "csharp",
@@ -11,7 +11,7 @@ const EXT_TO_LANGUAGE: Record<string, string> = {
   sh: "bash", bash: "bash", zsh: "bash", fish: "bash",
   sql: "sql", graphql: "graphql", gql: "graphql",
   dockerfile: "dockerfile", tf: "hcl", hcl: "hcl",
-  env: "bash", gitignore: "bash",
+  env: "bash", gitignore: "bash", ps1: "powershell", proto: "protobuf",
 };
 
 export function fileLanguage(fileName: string): string {

@@ -4,9 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
@@ -14,6 +11,9 @@ import type { DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } 
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
 import { Brain, LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
+import { codeTheme } from "@/lib/client/code-theme";
+import { highlightDiffLines, highlightLines } from "@/components/renderers/CodeTokens";
+import { fileLanguage } from "@/lib/shared/skill-files";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
@@ -167,7 +167,6 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { t } = useI18n();
-  const { isDark } = useTheme();
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
   const [expanded, setExpanded] = useState(() => view.expandedByDefault);
   const collapseNonce = useCollapseNonce();
@@ -241,18 +240,18 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
       </div>
       <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
         <div ref={contentRef} style={{ overflow: "hidden" }}>
-          {expanded && <ToolCallPanelContent view={view} images={resultImages} isDark={isDark} />}
+          {expanded && <ToolCallPanelContent view={view} images={resultImages} />}
         </div>
       </div>
     </div>
   );
 }
 
-function ToolCallPanelContent({ view, images, isDark }: { view: ToolCallView; images: ImageContent[]; isDark: boolean }) {
+function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: ImageContent[] }) {
   const { panel } = view;
   switch (panel.kind) {
     case "shell":
-      return <ShellToolCallContent panel={panel} copyText={view.copyText} status={view.status} images={images} isDark={isDark} />;
+      return <ShellToolCallContent panel={panel} copyText={view.copyText} status={view.status} images={images} />;
     case "diff":
       return <DiffToolCallContent panel={panel} copyText={view.copyText} images={images} />;
     case "text":
@@ -295,8 +294,13 @@ const DIFF_LINE_SIGN: Record<DiffLine["kind"], string> = {
 };
 
 const DIFF_LINE_STYLE: Record<DiffLine["kind"], React.CSSProperties> = {
-  added: { background: "var(--diff-add-bg)", color: "var(--diff-add-text)" },
-  removed: { background: "var(--diff-del-bg)", color: "var(--diff-del-text)" },
+  added: { background: "var(--diff-add-bg)" },
+  removed: { background: "var(--diff-del-bg)" },
+};
+
+const DIFF_SIGN_STYLE: Record<DiffLine["kind"], React.CSSProperties> = {
+  added: { color: "var(--diff-add-text)" },
+  removed: { color: "var(--diff-del-text)" },
 };
 
 function DiffToolCallContent({ panel, copyText, images }: {
@@ -305,6 +309,14 @@ function DiffToolCallContent({ panel, copyText, images }: {
   images: ImageContent[];
 }) {
   const { t } = useI18n();
+  const highlighted = useMemo(
+    () => highlightDiffLines(
+      panel.lines.map((line) => line.text),
+      panel.lines.map((line) => (line.kind === "added" ? "add" : "del")),
+      fileLanguage(panel.path),
+    ),
+    [panel.lines, panel.path],
+  );
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -325,8 +337,8 @@ function DiffToolCallContent({ panel, copyText, images }: {
                 key={`${line.kind}-${index}`}
                 style={{ display: "flex", width: "100%", padding: "1px 10px", whiteSpace: "pre", ...DIFF_LINE_STYLE[line.kind] }}
               >
-                <span style={{ width: 16, flexShrink: 0, userSelect: "none" }}>{DIFF_LINE_SIGN[line.kind]}</span>
-                <span>{line.text || " "}</span>
+                <span style={{ width: 16, flexShrink: 0, userSelect: "none", ...DIFF_SIGN_STYLE[line.kind] }}>{DIFF_LINE_SIGN[line.kind]}</span>
+                <span>{highlighted[index]?.length ? highlighted[index] : line.text || " "}</span>
               </div>
             ))}
           </div>
@@ -349,14 +361,17 @@ const SHELL_STATUS_COLOR: Record<ToolCallStatus, string> = {
   success: "var(--success)",
 };
 
-function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
+function ShellToolCallContent({ panel, copyText, status, images }: {
   panel: ShellPanel;
   copyText: string;
   status: ToolCallStatus;
   images: ImageContent[];
-  isDark: boolean;
 }) {
   const { t } = useI18n();
+  const commandNodes = useMemo(
+    () => highlightLines([panel.command], panel.language)[0],
+    [panel.command, panel.language],
+  );
   const bodyStyle: React.CSSProperties = {
     margin: 0,
     padding: "8px 10px",
@@ -390,7 +405,7 @@ function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
             </span>
           )}
           <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-            {panel.command}
+            {commandNodes?.length ? commandNodes : panel.command}
           </span>
         </>
       }
@@ -407,7 +422,7 @@ function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
         <div data-scroll-inset style={{ overflowX: "auto" }}>
           <SyntaxHighlighter
             language={panel.language}
-            style={isDark ? vscDarkPlus : vs}
+            style={codeTheme}
             PreTag="pre"
             customStyle={bodyStyle}
             codeTagProps={{ style: codeTagStyle }}

@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
+import { codeTheme } from "@/lib/client/code-theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
@@ -72,7 +71,7 @@ export function CodeBlock({ code, lang }: Props) {
       <SyntaxHighlighter
         language={lang || "text"}
         className="syntax-highlighted-code"
-        style={isDark ? vscDarkPlus : vs}
+        style={codeTheme}
         customStyle={{
           margin: 0,
           padding: "10px 12px",

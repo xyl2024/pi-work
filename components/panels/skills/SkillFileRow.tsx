@@ -2,10 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { useTheme } from "@/hooks/useTheme";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
+import { codeTheme } from "@/lib/client/code-theme";
 import { fileLanguage } from "@/lib/shared/skill-files";
 import { fetchSkillSubFile } from "@/lib/client/skills-io";
 import type { SkillDetailFile } from "@/lib/shared/skills";
@@ -22,7 +20,6 @@ export function SkillFileRow({
   onToggle: () => void;
 }) {
   const { t } = useI18n();
-  const { isDark } = useTheme();
   const [content, setContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -132,7 +129,7 @@ export function SkillFileRow({
             <SyntaxHighlighter
               language={fileLanguage(file.name)}
               className="syntax-highlighted-code"
-              style={isDark ? vscDarkPlus : vs}
+              style={codeTheme}
               customStyle={{
                 margin: 0,
                 padding: 10,
