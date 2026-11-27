@@ -144,6 +144,14 @@ function H5Conversation({
         setStreaming(null);
         return;
       }
+      if (effect.kind === "enqueue_permission_request") {
+        store.requestPermission({
+          toolCallId: effect.toolCallId,
+          ruleName: effect.ruleName,
+          command: effect.command,
+        });
+        return;
+      }
       if (
         effect.kind === "reload_session_after_turn" ||
         effect.kind === "reload_session_after_compaction"
@@ -152,7 +160,7 @@ function H5Conversation({
         void loadStatus().catch(() => {});
       }
     },
-    [loadHistory, loadStatus],
+    [loadHistory, loadStatus, store],
   );
 
   const handleEvent = useCallback(
@@ -260,6 +268,33 @@ function H5Conversation({
           {chat.error && <div className={styles.error}>{t("Send failed")}</div>}
         </div>
       </div>
+      {chat.pendingPermission && (
+        <div className={styles.permission} role="dialog" aria-modal="false">
+          <div className={styles.permissionTitle}>{t("Permission required")}</div>
+          <code className={styles.permissionCommand}>{chat.pendingPermission.command}</code>
+          <div className={styles.permissionActions}>
+            <button
+              type="button"
+              className={styles.permissionAllow}
+              onClick={() => void store.resolvePermission("allow_once")}
+            >
+              {t("Allow once")}
+            </button>
+            <button
+              type="button"
+              className={styles.permissionDeny}
+              onClick={() => void store.resolvePermission("deny")}
+            >
+              {t("Deny")}
+            </button>
+          </div>
+        </div>
+      )}
+      {chat.permissionTimedOut && !chat.pendingPermission && (
+        <div className={styles.permissionNotice}>
+          {t("Confirmation timed out. The command was not run. Try again.")}
+        </div>
+      )}
       <div className={styles.composer}>
         <div className={styles.composerInner}>
           <textarea

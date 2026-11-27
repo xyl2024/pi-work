@@ -755,6 +755,7 @@ export interface StartRpcSessionOptions {
   persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: SessionPermissionMode;
+  permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
 
@@ -948,7 +949,7 @@ export async function startRpcSession(
               rule: verdict.ruleName,
               command,
               what: `the dangerous-command rule "${verdict.ruleName}"`,
-              timeoutMs: getDangerousPatternTimeoutMs(),
+              timeoutMs: options.permissionGateTimeoutMs ?? getDangerousPatternTimeoutMs(),
             });
             if (outcome.decision === "deny") {
               return { block: true, reason: outcome.reason };
@@ -1087,7 +1088,9 @@ export async function startRpcSession(
       cwd,
       background
         ? resolveBackgroundPermissionMode(options.permissionMode)
-        : readSessionPermissionMode(inner.sessionId),
+        : isPermissionMode(options.permissionMode)
+          ? options.permissionMode
+          : readSessionPermissionMode(inner.sessionId),
       { piDocsManaged, background },
     );
     wrapper.setToolSelection(effectiveToolNames);
