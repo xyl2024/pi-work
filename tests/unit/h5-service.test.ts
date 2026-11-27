@@ -17,6 +17,7 @@ import {
   activeH5SessionKeys,
   handleH5Abort,
   handleH5Prompt,
+  handleH5SetModel,
   handleH5Status,
   rpcH5SessionPort,
   terminateH5Sessions,
@@ -63,6 +64,7 @@ class FakeSession implements H5Session {
   sessionId = "session-1";
   actions: string[] = [];
   prompts: string[] = [];
+  models: { provider: string; modelId: string }[] = [];
   private running = false;
 
   status(): H5StatusSnapshot {
@@ -87,6 +89,11 @@ class FakeSession implements H5Session {
   async abort(): Promise<void> {
     this.actions.push("abort");
     this.running = false;
+  }
+
+  async setModel(model: { provider: string; modelId: string }): Promise<void> {
+    this.actions.push("set_model");
+    this.models.push(model);
   }
 
   waitTurnEnd(): Promise<boolean> {
@@ -292,6 +299,117 @@ describe("h5 prompt validation", () => {
   });
 });
 
+describe("h5 model switching", () => {
+  it("switches the model of the running session inside the whitelist", async () => {
+    const cwd = "/work/demo";
+    const slug = channelFor(cwd);
+    saveH5Config(cwd, {
+      allowedModels: [
+        { provider: "anthropic", modelId: "claude" },
+        { provider: "openai", modelId: "gpt-5" },
+      ],
+    });
+    const port = new FakePort();
+    await prompt(port, slug, { prompt: "hello", instance: "i1" });
+
+    const res = await handleH5SetModel(
+      request("POST", `/api/h5/${slug}/model`, {
+        instance: "i1",
+        provider: "openai",
+        modelId: "gpt-5",
+      }),
+      slug,
+      port,
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ model: { provider: "openai", modelId: "gpt-5" } });
+    expect(port.sessionOf({ slug, instanceId: "i1" }).models).toEqual([
+      { provider: "openai", modelId: "gpt-5" },
+    ]);
+  });
+
+  it("rejects a model outside the whitelist without touching the session", async () => {
+    const cwd = "/work/demo";
+    const slug = channelFor(cwd);
+    saveH5Config(cwd, { allowedModels: [{ provider: "anthropic", modelId: "claude" }] });
+    const port = new FakePort();
+    await prompt(port, slug, { prompt: "hello", instance: "i1" });
+
+    const res = await handleH5SetModel(
+      request("POST", `/api/h5/${slug}/model`, {
+        instance: "i1",
+        provider: "openai",
+        modelId: "gpt-5",
+      }),
+      slug,
+      port,
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ invalid_request: "model" });
+    expect(port.sessionOf({ slug, instanceId: "i1" }).models).toEqual([]);
+  });
+
+  it("accepts any model when no whitelist is configured", async () => {
+    const cwd = "/work/demo";
+    const slug = channelFor(cwd);
+    const port = new FakePort();
+    await prompt(port, slug, { prompt: "hello", instance: "i1" });
+
+    const res = await handleH5SetModel(
+      request("POST", `/api/h5/${slug}/model`, {
+        instance: "i1",
+        provider: "openai",
+        modelId: "gpt-5",
+      }),
+      slug,
+      port,
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it("404s when the instance has no session yet", async () => {
+    const slug = channelFor("/work/demo");
+
+    const res = await handleH5SetModel(
+      request("POST", `/api/h5/${slug}/model`, {
+        instance: "i9",
+        provider: "openai",
+        modelId: "gpt-5",
+      }),
+      slug,
+      new FakePort(),
+    );
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "no_session" });
+  });
+
+  it("rejects an unknown slug and a missing model", async () => {
+    const slug = channelFor("/work/demo");
+    const unknown = await handleH5SetModel(
+      request("POST", "/api/h5/nope/model", {
+        instance: "i1",
+        provider: "openai",
+        modelId: "gpt-5",
+      }),
+      "nope",
+      new FakePort(),
+    );
+    const missing = await handleH5SetModel(
+      request("POST", `/api/h5/${slug}/model`, { instance: "i1" }),
+      slug,
+      new FakePort(),
+    );
+
+    expect(unknown.status).toBe(404);
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ invalid_request: "model" });
+  });
+});
+
 describe("h5 session termination", () => {
   it("kills every rpc session of the cwd and clears the mapping", () => {
     const cwd = "/work/demo";
@@ -362,5 +480,51 @@ describe("rpc h5 port", () => {
       sessionId: "s9",
       sessionFile: "/tmp/h5.jsonl",
     });
+  });
+
+  it("leaves the model to the default when the whitelist is open", async () => {
+    const cwd = "/work/demo";
+    const slug = channelFor(cwd);
+    saveH5Config(cwd, { allowedModels: null, toolNames: ["read", "bash"], thinkingLevel: null });
+    const wrapper = {
+      sessionFile: "/tmp/h5.jsonl",
+      permissionMode: "full_access",
+      isAlive: () => true,
+      isRunning: () => false,
+      snapshotPendingGates: () => [],
+      send: vi.fn(async () => ({})),
+    };
+    rpcMocks.getRpcSession.mockReturnValue(undefined);
+    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s9" });
+
+    await rpcH5SessionPort.ensureSession({
+      key: { slug, instanceId: "i1" },
+      cwd,
+      config: readH5Config(cwd),
+    });
+
+    const options = rpcMocks.startRpcSession.mock.calls[0][5];
+    expect(options).not.toHaveProperty("model");
+    expect(options).not.toHaveProperty("thinkingLevel");
+    expect(rpcMocks.startRpcSession.mock.calls[0][3]).toEqual(["read", "bash"]);
+  });
+
+  it("sends the model switch to the live rpc session", async () => {
+    const cwd = "/work/demo";
+    const slug = channelFor(cwd);
+    writeH5SessionMapping(slug, "i1", { sessionId: "s9", sessionFile: "/tmp/h5.jsonl" });
+    const send = vi.fn(async () => ({}));
+    rpcMocks.getRpcSession.mockReturnValue({
+      sessionFile: "/tmp/h5.jsonl",
+      isAlive: () => true,
+      isRunning: () => false,
+      snapshotPendingGates: () => [],
+      send,
+    });
+
+    const session = await rpcH5SessionPort.findSession({ slug, instanceId: "i1" });
+    await session?.setModel({ provider: "openai", modelId: "gpt-5" });
+
+    expect(send).toHaveBeenCalledWith({ type: "set_model", provider: "openai", modelId: "gpt-5" });
   });
 });

@@ -8,7 +8,7 @@ import {
 import { readConfig } from "../config";
 import { basenameOf } from "../../shared/cwd-basename";
 import { resolveH5ChannelBySlug } from "../open-api/credentials";
-import type { H5Config } from "../../shared/h5-config";
+import { isModelAllowed, type H5Config, type ModelRef } from "../../shared/h5-config";
 import type { MessageOrigin } from "../../shared/message-origin";
 import {
   clearH5SessionInstances,
@@ -42,6 +42,7 @@ export interface H5Session {
   dispatchPrompt(text: string): Promise<void>;
   followUp(text: string): Promise<void>;
   abort(): Promise<void>;
+  setModel(model: ModelRef): Promise<void>;
   status(): H5StatusSnapshot;
   waitTurnEnd(timeoutMs: number): Promise<boolean>;
 }
@@ -113,6 +114,10 @@ class RpcH5Session implements H5Session {
     await this.wrapper.send({ type: "abort" });
   }
 
+  async setModel(model: ModelRef): Promise<void> {
+    await this.wrapper.send({ type: "set_model", provider: model.provider, modelId: model.modelId });
+  }
+
   async waitTurnEnd(timeoutMs: number): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -148,6 +153,10 @@ class DormantH5Session implements H5Session {
 
   async abort(): Promise<void> {
     await (await this.wake()).abort();
+  }
+
+  async setModel(model: ModelRef): Promise<void> {
+    await (await this.wake()).setModel(model);
   }
 
   async waitTurnEnd(): Promise<boolean> {
@@ -316,6 +325,31 @@ export async function handleH5Abort(
   if (!session) return json({ aborted: false }, 200);
   await session.abort();
   return json({ aborted: true }, 200);
+}
+
+export async function handleH5SetModel(
+  req: Request,
+  slug: string,
+  port: H5SessionPort = rpcH5SessionPort,
+): Promise<Response> {
+  const resolved = resolveSlug(slug);
+  if (!resolved) return json({ error: "not_found" }, 404);
+  const body = await readJsonBody(req);
+  const payload = typeof body === "object" && body !== null && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : {};
+  const instanceId = instanceFromRequest(req, payload);
+  if (!instanceId) return json({ invalid_request: "instance" }, 400);
+  const provider = typeof payload.provider === "string" ? payload.provider.trim() : "";
+  const modelId = typeof payload.modelId === "string" ? payload.modelId.trim() : "";
+  const model = { provider, modelId };
+  if (!provider || !modelId || !isModelAllowed(resolved.config.allowedModels, model)) {
+    return json({ invalid_request: "model" }, 400);
+  }
+  const session = await port.findSession({ slug, instanceId });
+  if (!session) return json({ error: "no_session" }, 404);
+  await session.setModel(model);
+  return json({ model }, 200);
 }
 
 export function activeH5SessionKeys(cwd: string): H5SessionKey[] {

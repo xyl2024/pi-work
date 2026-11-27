@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_H5_CONFIG,
   h5ConfigEquals,
+  h5ConfigProblem,
+  isModelAllowed,
   normalizeAllowedModels,
   normalizeH5Config,
+  selectAllowedModels,
 } from "@/lib/shared/h5-config";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
@@ -96,6 +99,65 @@ describe("normalizeH5Config", () => {
 
   it("reads a non-object as the defaults", () => {
     expect(normalizeH5Config("nope")).toEqual(DEFAULT_H5_CONFIG);
+  });
+});
+
+const AVAILABLE_MODELS = [
+  { provider: "anthropic", modelId: "claude", name: "Claude" },
+  { provider: "openai", modelId: "gpt-5", name: "GPT-5" },
+  { provider: "openai", modelId: "o4", name: "o4" },
+];
+
+describe("selectAllowedModels", () => {
+  it("keeps every model when no whitelist is configured", () => {
+    expect(selectAllowedModels(AVAILABLE_MODELS, null)).toEqual(AVAILABLE_MODELS);
+  });
+
+  it("keeps only the whitelisted models and their order", () => {
+    expect(
+      selectAllowedModels(AVAILABLE_MODELS, [
+        { provider: "openai", modelId: "o4" },
+        { provider: "anthropic", modelId: "claude" },
+      ]).map((model) => model.name),
+    ).toEqual(["Claude", "o4"]);
+  });
+
+  it("matches a whitelist entry against both provider and model id", () => {
+    expect(
+      selectAllowedModels(AVAILABLE_MODELS, [{ provider: "openai", modelId: "claude" }]),
+    ).toEqual([]);
+  });
+
+  it("returns nothing for a whitelist without a known model", () => {
+    expect(selectAllowedModels(AVAILABLE_MODELS, [{ provider: "x", modelId: "y" }])).toEqual([]);
+  });
+});
+
+describe("isModelAllowed", () => {
+  it("allows any model without a whitelist", () => {
+    expect(isModelAllowed(null, { provider: "x", modelId: "y" })).toBe(true);
+  });
+
+  it("checks the whitelist by provider and model id", () => {
+    const allowed = [{ provider: "openai", modelId: "gpt-5" }];
+
+    expect(isModelAllowed(allowed, { provider: "openai", modelId: "gpt-5" })).toBe(true);
+    expect(isModelAllowed(allowed, { provider: "openai", modelId: "o4" })).toBe(false);
+    expect(isModelAllowed(allowed, { provider: "anthropic", modelId: "gpt-5" })).toBe(false);
+  });
+});
+
+describe("h5ConfigProblem", () => {
+  it("accepts a config with an open whitelist and a tool set", () => {
+    expect(h5ConfigProblem(DEFAULT_H5_CONFIG)).toBeNull();
+  });
+
+  it("flags an explicitly empty whitelist", () => {
+    expect(h5ConfigProblem({ ...DEFAULT_H5_CONFIG, allowedModels: [] })).toBe("allowedModels");
+  });
+
+  it("flags an empty tool set", () => {
+    expect(h5ConfigProblem({ ...DEFAULT_H5_CONFIG, toolNames: [] })).toBe("toolNames");
   });
 });
 

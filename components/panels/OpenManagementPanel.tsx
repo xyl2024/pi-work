@@ -21,6 +21,7 @@ import type {
 import type { H5Config } from "@/lib/shared/h5-config";
 import { h5IframeSnippet, h5Path } from "@/lib/shared/h5-link";
 import { ExecutionConfigSection } from "./open-api/ExecutionConfigSection";
+import { H5ConfigSection } from "./open-management/H5ConfigSection";
 import {
   openManagementPanel,
   selectOpenManagementProjects,
@@ -363,14 +364,18 @@ function ApiChannel({
 }
 
 function H5Channel({
+  cwd,
   store,
   state,
   draft,
+  onDraftChange,
   onSave,
 }: {
+  cwd: string;
   store: OpenManagementCredentialsStore;
   state: OpenManagementCredentialsState;
   draft: H5Config;
+  onDraftChange: (config: H5Config) => void;
   onSave: (config: H5Config) => void;
 }) {
   const { t } = useI18n();
@@ -486,29 +491,14 @@ function H5Channel({
         </>
       )}
       <div style={{ borderTop: "1px solid var(--border)" }} />
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ flex: 1, fontSize: 12, color: "var(--text-muted)" }}>{t("H5 configuration")}</span>
-        <button
-          type="button"
-          disabled={state.busy}
-          onClick={() => onSave(draft)}
-          style={{
-            flexShrink: 0,
-            padding: "6px 10px",
-            background: "transparent",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-sm)",
-            color: "var(--text)",
-            cursor: state.busy ? "default" : "pointer",
-            fontSize: 12,
-          }}
-        >
-          {t("Save H5 config")}
-        </button>
-      </div>
-      {state.configError && (
-        <span style={{ fontSize: 12, color: "var(--error)" }}>{state.configError}</span>
-      )}
+      <H5ConfigSection
+        cwd={cwd}
+        config={draft}
+        busy={state.busy}
+        configError={state.configError}
+        onChange={onDraftChange}
+        onSave={onSave}
+      />
     </div>
   );
 }
@@ -620,9 +610,11 @@ function ProjectDetail() {
           />
         ) : h5Draft ? (
           <H5Channel
+            cwd={selectedCwd}
             store={store}
             state={state}
             draft={h5Draft}
+            onDraftChange={(config) => openManagementPanel.setH5Draft(selectedCwd, config)}
             onSave={(config) => {
               void handleSaveH5(config);
             }}
