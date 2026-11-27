@@ -82,7 +82,12 @@ describe("token store", () => {
     const token = tokenFor("/home/me/project");
     const entry = readOpenApiEntry("/home/me/project");
 
-    expect(entry).toEqual({ token, enabled: true });
+    expect(entry).toMatchObject({
+      token,
+      enabled: true,
+      api: { enabled: true },
+      h5: { enabled: false, slug: null },
+    });
     expect(resolveBearerCwd(bearerRequest(token))).toBe("/home/me/project");
   });
 

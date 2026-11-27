@@ -9,6 +9,7 @@ import {
   DEFAULT_OPEN_CHANNEL,
   type OpenChannel,
 } from "@/lib/shared/open-management";
+import { type H5Config } from "@/lib/shared/h5-config";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 
 export interface OpenManagementWorkspaceInput {
@@ -22,15 +23,25 @@ export interface OpenManagementProjectRow {
   enabled: boolean;
 }
 
-export interface OpenManagementDraft {
+export interface OpenManagementApiDraft {
   draft: OpenApiExecutionConfig;
   saved?: OpenApiExecutionConfig;
+}
+
+export interface OpenManagementH5Draft {
+  draft: H5Config;
+  saved?: H5Config;
+}
+
+export interface OpenManagementProjectDrafts {
+  api?: OpenManagementApiDraft;
+  h5?: OpenManagementH5Draft;
 }
 
 export interface OpenManagementPanelState {
   rows: OpenManagementProjectRow[];
   selectedCwd: string | null;
-  drafts: Record<string, OpenManagementDraft>;
+  drafts: Record<string, OpenManagementProjectDrafts>;
   activeChannel: OpenChannel;
 }
 
@@ -81,11 +92,51 @@ function executionConfigEquals(
   return modelEquals && toolNamesEquals && a.permissionMode === b.permissionMode && a.thinkingLevel === b.thinkingLevel;
 }
 
+export function selectOpenManagementApiDraftDirty(entry?: OpenManagementApiDraft): boolean {
+  return entry !== undefined && (entry.saved === undefined || !executionConfigEquals(entry.draft, entry.saved));
+}
+
+function h5DraftEquals(a: H5Config, b: H5Config): boolean {
+  return (
+    a.permissionMode === b.permissionMode &&
+    a.thinkingLevel === b.thinkingLevel &&
+    a.toolNames.length === b.toolNames.length &&
+    a.toolNames.every((name, i) => name === b.toolNames[i]) &&
+    modelRefsEqual(a, b)
+  );
+}
+
+function modelRefsEqual(a: H5Config, b: H5Config): boolean {
+  if (a.allowedModels === null || b.allowedModels === null) return a.allowedModels === b.allowedModels;
+  if (a.allowedModels.length !== b.allowedModels.length) return false;
+  return a.allowedModels.every(
+    (model, i) =>
+      model.provider === b.allowedModels?.[i].provider &&
+      model.modelId === b.allowedModels?.[i].modelId,
+  );
+}
+
+export function selectOpenManagementH5DraftDirty(entry?: OpenManagementH5Draft): boolean {
+  return entry !== undefined && (entry.saved === undefined || !h5DraftEquals(entry.draft, entry.saved));
+}
+
+export function selectOpenManagementDraftDirty(
+  state: OpenManagementPanelState,
+  cwd: string,
+  channel: OpenChannel,
+): boolean {
+  const entry = state.drafts[cwd];
+  if (!entry) return false;
+  return channel === "api"
+    ? selectOpenManagementApiDraftDirty(entry.api)
+    : selectOpenManagementH5DraftDirty(entry.h5);
+}
+
 export function selectOpenManagementPanelDirty(
   state: OpenManagementPanelState,
 ): boolean {
   return Object.values(state.drafts).some(
-    (entry) => entry.saved === undefined || !executionConfigEquals(entry.draft, entry.saved),
+    (entry) => selectOpenManagementApiDraftDirty(entry.api) || selectOpenManagementH5DraftDirty(entry.h5),
   );
 }
 
@@ -105,8 +156,10 @@ type OpenManagementPanelStore = {
   select(cwd: string): void;
   selectChannel(channel: OpenChannel): void;
   setEnabled(cwd: string, enabled: boolean): void;
-  setDraft(cwd: string, config: OpenApiExecutionConfig, saved?: OpenApiExecutionConfig): void;
-  markSaved(cwd: string, config: OpenApiExecutionConfig): void;
+  setApiDraft(cwd: string, config: OpenApiExecutionConfig, saved?: OpenApiExecutionConfig): void;
+  markApiSaved(cwd: string, config: OpenApiExecutionConfig): void;
+  setH5Draft(cwd: string, config: H5Config, saved?: H5Config): void;
+  markH5Saved(cwd: string, config: H5Config): void;
   discardDrafts(): void;
   reset(): void;
 };
@@ -164,22 +217,47 @@ function createOpenManagementPanelStore(): OpenManagementPanelStore {
         rows: state.rows.map((row) => (row.cwd === cwd ? { ...row, enabled } : row)),
       });
     },
-    setDraft(cwd, config, saved) {
-      const existing = state.drafts[cwd];
+    setApiDraft(cwd, config, saved) {
+      const existing = state.drafts[cwd]?.api;
       patch({
         drafts: {
           ...state.drafts,
-          [cwd]: { draft: config, saved: existing?.saved ?? saved },
+          [cwd]: {
+            ...state.drafts[cwd],
+            api: { draft: config, saved: existing?.saved ?? saved },
+          },
         },
       });
     },
-    markSaved(cwd, config) {
-      const existing = state.drafts[cwd];
+    markApiSaved(cwd, config) {
+      const existing = state.drafts[cwd]?.api;
       if (!existing) return;
       patch({
         drafts: {
           ...state.drafts,
-          [cwd]: { ...existing, saved: config },
+          [cwd]: { ...state.drafts[cwd], api: { ...existing, saved: config } },
+        },
+      });
+    },
+    setH5Draft(cwd, config, saved) {
+      const existing = state.drafts[cwd]?.h5;
+      patch({
+        drafts: {
+          ...state.drafts,
+          [cwd]: {
+            ...state.drafts[cwd],
+            h5: { draft: config, saved: existing?.saved ?? saved },
+          },
+        },
+      });
+    },
+    markH5Saved(cwd, config) {
+      const existing = state.drafts[cwd]?.h5;
+      if (!existing) return;
+      patch({
+        drafts: {
+          ...state.drafts,
+          [cwd]: { ...state.drafts[cwd], h5: { ...existing, saved: config } },
         },
       });
     },

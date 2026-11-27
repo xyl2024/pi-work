@@ -14,10 +14,12 @@ import {
 } from "@/lib/shared/open-management";
 import { basenameOf } from "@/lib/shared/cwd-basename";
 import type {
-  OpenApiCredentialsState,
-  OpenApiCredentialsStore,
-} from "@/lib/client/open-api-credentials-store";
-import type { OpenApiSessionSnapshot } from "@/lib/client/open-api-credentials-store";
+  OpenManagementCredentialsState,
+  OpenManagementCredentialsStore,
+  OpenManagementSessionSnapshot,
+} from "@/lib/client/open-management-credentials-store";
+import type { H5Config } from "@/lib/shared/h5-config";
+import { h5IframeSnippet, h5Path } from "@/lib/shared/h5-link";
 import { ExecutionConfigSection } from "./open-api/ExecutionConfigSection";
 import {
   openManagementPanel,
@@ -31,11 +33,11 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { useI18n } from "@/hooks/useI18n";
 import {
-  createOpenApiCredentialsStore,
+  createOpenManagementCredentialsStore,
   curlExample,
-  openApiHttpAdapter,
-  useOpenApiCredentialsState,
-} from "@/lib/client/open-api-credentials-store";
+  openManagementHttpAdapter,
+  useOpenManagementCredentialsState,
+} from "@/lib/client/open-management-credentials-store";
 import { copyText } from "@/lib/client/clipboard";
 
 function ProjectRow({ cwd, enabled }: { cwd: string; enabled: boolean }) {
@@ -149,7 +151,7 @@ function SmallButton({
   );
 }
 
-function sessionLabel(session: OpenApiSessionSnapshot | null): string {
+function sessionLabel(session: OpenManagementSessionSnapshot | null): string {
   if (!session) return "No active session";
   if (session.phase === "permission_gate") return "Waiting for permission";
   if (session.phase === "compacting") return "Compacting";
@@ -160,8 +162,8 @@ function ProjectGate({
   store,
   state,
 }: {
-  store: OpenApiCredentialsStore;
-  state: OpenApiCredentialsState;
+  store: OpenManagementCredentialsStore;
+  state: OpenManagementCredentialsState;
 }) {
   const { t } = useI18n();
 
@@ -171,13 +173,13 @@ function ProjectGate({
 
   if (state.phase !== "ready") return null;
 
-  const enabled = state.entry?.enabled === true;
+  const enabled = state.api?.enabled === true;
 
   return (
     <ToggleSwitch
       on={enabled}
       disabled={state.busy}
-      label={t("Open management")}
+      label={t("API channel")}
       onChange={(next) => {
         void (next ? store.enable() : store.disable());
       }}
@@ -189,8 +191,8 @@ function CredentialSection({
   store,
   state,
 }: {
-  store: OpenApiCredentialsStore;
-  state: OpenApiCredentialsState;
+  store: OpenManagementCredentialsStore;
+  state: OpenManagementCredentialsState;
 }) {
   const { t } = useI18n();
 
@@ -333,8 +335,8 @@ function ApiChannel({
   onSave,
 }: {
   cwd: string;
-  store: OpenApiCredentialsStore;
-  state: OpenApiCredentialsState;
+  store: OpenManagementCredentialsStore;
+  state: OpenManagementCredentialsState;
   draft: OpenApiExecutionConfig;
   onDraftChange: (config: OpenApiExecutionConfig) => void;
   onSave: (config: OpenApiExecutionConfig) => void;
@@ -360,16 +362,163 @@ function ApiChannel({
   );
 }
 
-function H5Channel() {
-  return null;
+function H5Channel({
+  store,
+  state,
+  draft,
+  onSave,
+}: {
+  store: OpenManagementCredentialsStore;
+  state: OpenManagementCredentialsState;
+  draft: H5Config;
+  onSave: (config: H5Config) => void;
+}) {
+  const { t } = useI18n();
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  if (state.phase === "error") {
+    return <span style={{ color: "var(--error)", fontSize: 12 }}>{t("Something went wrong. Try again.")}</span>;
+  }
+  if (state.phase !== "ready") return null;
+
+  const enabled = state.h5?.enabled === true;
+  const slug = state.h5?.slug ?? null;
+  const link = origin && slug ? `${origin}${h5Path(slug)}` : "";
+  const snippet = origin && slug ? h5IframeSnippet(origin, slug) : "";
+
+  const copy = async (kind: "h5Link" | "h5Iframe", text: string) => {
+    try {
+      await copyText(text);
+      store.markCopied(kind);
+    } catch {
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <span style={{ flex: 1, fontSize: 12, color: "var(--text-muted)" }}>{t("H5 channel")}</span>
+        <ToggleSwitch
+          on={enabled}
+          disabled={state.busy}
+          label={t("H5 channel")}
+          onChange={(next) => {
+            void (next ? store.enableH5() : store.disableH5());
+          }}
+        />
+      </div>
+      {enabled && link && (
+        <>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <code
+              style={{
+                flex: 1, minWidth: 0,
+                fontFamily: "var(--font-mono)", fontSize: 11,
+                color: "var(--text)",
+                background: "var(--bg)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                padding: "6px 8px",
+                overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                userSelect: "all",
+              }}
+            >
+              {link}
+            </code>
+            <SmallButton className="open-api-credential__ghost" onClick={() => { void copy("h5Link", link); }}>
+              {state.copied === "h5Link" ? t("Copied") : t("Copy link")}
+            </SmallButton>
+          </div>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+            <pre
+              style={{
+                flex: 1, minWidth: 0, margin: 0,
+                fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.6,
+                color: "var(--text-muted)",
+                background: "var(--bg)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                padding: "8px 10px",
+                overflowX: "auto",
+                whiteSpace: "pre",
+              }}
+            >{snippet}</pre>
+            <SmallButton className="open-api-credential__ghost" onClick={() => { void copy("h5Iframe", snippet); }}>
+              {state.copied === "h5Iframe" ? t("Copied") : t("Copy snippet")}
+            </SmallButton>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <a
+              href={link}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                padding: "6px 10px",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                color: "var(--text)",
+                fontSize: 12,
+                textDecoration: "none",
+              }}
+            >
+              {t("Preview in new window")}
+            </a>
+            <SmallButton className="open-api-credential__ghost" disabled={state.busy} onClick={() => { void store.resetH5Slug(); }}>
+              {t("Reset link")}
+            </SmallButton>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted)", flex: 1, minWidth: 0 }}>
+              {t("Active sessions")}: {state.activeH5Sessions}
+            </span>
+            <SmallButton
+              className="open-api-credential__ghost"
+              disabled={state.busy || state.activeH5Sessions === 0}
+              onClick={() => { void store.disconnectH5Sessions(); }}
+            >
+              {t("Disconnect sessions")}
+            </SmallButton>
+          </div>
+        </>
+      )}
+      <div style={{ borderTop: "1px solid var(--border)" }} />
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ flex: 1, fontSize: 12, color: "var(--text-muted)" }}>{t("H5 configuration")}</span>
+        <button
+          type="button"
+          disabled={state.busy}
+          onClick={() => onSave(draft)}
+          style={{
+            flexShrink: 0,
+            padding: "6px 10px",
+            background: "transparent",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            color: "var(--text)",
+            cursor: state.busy ? "default" : "pointer",
+            fontSize: 12,
+          }}
+        >
+          {t("Save H5 config")}
+        </button>
+      </div>
+      {state.configError && (
+        <span style={{ fontSize: 12, color: "var(--error)" }}>{state.configError}</span>
+      )}
+    </div>
+  );
 }
 
 function ProjectDetail() {
   const { selectedCwd, drafts, activeChannel } = useOpenManagementPanel();
   const { t } = useI18n();
   const alias = useCwdAlias(selectedCwd);
-  const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
-  const state = useOpenApiCredentialsState(store);
+  const [store] = useState(() => createOpenManagementCredentialsStore(openManagementHttpAdapter));
+  const state = useOpenManagementCredentialsState(store);
 
   useEffect(() => {
     if (selectedCwd === null) return;
@@ -383,20 +532,32 @@ function ProjectDetail() {
 
   useEffect(() => {
     if (selectedCwd === null || state.phase !== "ready") return;
-    if (openManagementPanel.get().drafts[selectedCwd]) return;
-    const saved = state.entry?.executionConfig ?? null;
+    if (openManagementPanel.get().drafts[selectedCwd]?.api) return;
+    const saved = state.entry?.api.executionConfig ?? null;
     const config = saved ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
-    openManagementPanel.setDraft(selectedCwd, config, saved ?? config);
+    openManagementPanel.setApiDraft(selectedCwd, config, saved ?? config);
   }, [selectedCwd, state.phase, state.entry]);
+
+  useEffect(() => {
+    if (selectedCwd === null || state.phase !== "ready" || state.h5 === null) return;
+    if (openManagementPanel.get().drafts[selectedCwd]?.h5) return;
+    openManagementPanel.setH5Draft(selectedCwd, state.h5, state.h5);
+  }, [selectedCwd, state.phase, state.h5]);
 
   if (selectedCwd === null) return null;
 
-  const savedConfig = state.entry?.executionConfig ?? null;
-  const draft = drafts[selectedCwd]?.draft ?? savedConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
+  const savedConfig = state.entry?.api.executionConfig ?? null;
+  const draft = drafts[selectedCwd]?.api?.draft ?? savedConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
+  const h5Draft = drafts[selectedCwd]?.h5?.draft ?? state.h5 ?? null;
 
   const handleSave = async (config: OpenApiExecutionConfig) => {
     const ok = await store.saveConfig(config);
-    if (ok) openManagementPanel.markSaved(selectedCwd, config);
+    if (ok) openManagementPanel.markApiSaved(selectedCwd, config);
+  };
+
+  const handleSaveH5 = async (config: H5Config) => {
+    const ok = await store.saveH5Config(config);
+    if (ok) openManagementPanel.markH5Saved(selectedCwd, config);
   };
 
   return (
@@ -452,14 +613,21 @@ function ProjectDetail() {
             store={store}
             state={state}
             draft={draft}
-            onDraftChange={(config) => openManagementPanel.setDraft(selectedCwd, config)}
+            onDraftChange={(config) => openManagementPanel.setApiDraft(selectedCwd, config)}
             onSave={(config) => {
               void handleSave(config);
             }}
           />
-        ) : (
-          <H5Channel />
-        )}
+        ) : h5Draft ? (
+          <H5Channel
+            store={store}
+            state={state}
+            draft={h5Draft}
+            onSave={(config) => {
+              void handleSaveH5(config);
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

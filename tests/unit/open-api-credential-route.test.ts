@@ -71,16 +71,17 @@ describe("GET /api/open-api-credential", () => {
     expect(body.entries).toHaveLength(2);
   });
 
-  it("keeps disabled entries in the listing with their execution config", async () => {
+  it("keeps an API-disabled entry in the listing with its execution config", async () => {
     await POST(postReq(CWD, "enable"));
     await POST(postReq(CWD, "disable"));
 
     const res = await GET(getReq(null));
-    const body = (await res.json()) as { entries: { cwd: string; enabled: boolean; executionConfig: unknown }[] };
+    const body = (await res.json()) as { entries: { cwd: string; enabled: boolean; api: unknown; executionConfig: unknown }[] };
     expect(body.entries).toEqual([
       expect.objectContaining({
         cwd: CWD,
-        enabled: false,
+        enabled: true,
+        api: expect.objectContaining({ enabled: false }),
         executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null },
       }),
     ]);
@@ -89,7 +90,25 @@ describe("GET /api/open-api-credential", () => {
   it("reports disabled with no token for an unknown cwd", async () => {
     const res = await GET(getReq(CWD));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ enabled: false, token: null, session: null, executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null } });
+    expect(await res.json()).toEqual({
+      enabled: false,
+      token: null,
+      session: null,
+      executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null },
+      api: {
+        enabled: false,
+        executionConfig: { model: null, toolNames: null, permissionMode: "full_access", thinkingLevel: null },
+      },
+      h5: {
+        enabled: false,
+        slug: null,
+        allowedModels: null,
+        toolNames: ["read", "write", "edit", "bash"],
+        permissionMode: "confirm",
+        thinkingLevel: null,
+      },
+      activeH5Sessions: 0,
+    });
   });
 
   it("reports the enabled entry with its token", async () => {
@@ -144,12 +163,13 @@ describe("POST /api/open-api-credential", () => {
     )).toBe(CWD);
   });
 
-  it("disable keeps the entry but stops it resolving", async () => {
+  it("disable closes the API channel but leaves the total gate open", async () => {
     const first = (await (await POST(postReq(CWD, "enable"))).json()) as { enabled: boolean; token: string };
     const res = await POST(postReq(CWD, "disable"));
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { enabled: boolean; token: string | null };
-    expect(body.enabled).toBe(false);
+    const body = (await res.json()) as { enabled: boolean; token: string | null; api: { enabled: boolean } };
+    expect(body.enabled).toBe(true);
+    expect(body.api.enabled).toBe(false);
     expect(body.token).toBeNull();
     expect(resolveBearerCwd(
       new NextRequest("http://localhost:30143/api/open/status", {
@@ -295,6 +315,275 @@ describe("POST /api/open-api-credential", () => {
 
   it("400s on an unknown action", async () => {
     expect((await POST(postReq(CWD, "explode"))).status).toBe(400);
+  });
+
+  describe("H5 channel", () => {
+    function actionReq(cwd: string, action: string, config?: unknown): NextRequest {
+      return new NextRequest("http://localhost:30143/api/open-api-credential", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cwd, action, config }),
+      });
+    }
+
+    function readTokenStore(): Record<string, unknown> {
+      return JSON.parse(readFileSync(join(dataDir, "open-api-tokens.json"), "utf8")) as Record<string, unknown>;
+    }
+
+    function writeLegacyEntry(entry: unknown): void {
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(
+        join(dataDir, "open-api-tokens.json"),
+        JSON.stringify({ [CWD]: entry }),
+        "utf8",
+      );
+    }
+
+    function writeH5Mapping(slug: string): void {
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(
+        join(dataDir, "open-management-h5-sessions.json"),
+        JSON.stringify({
+          [slug]: { instance: { sessionId: "session-1", sessionFile: "", lastActiveAt: 1 } },
+        }),
+        "utf8",
+      );
+    }
+
+    function readH5Mapping(): Record<string, unknown> {
+      return JSON.parse(readFileSync(join(dataDir, "open-management-h5-sessions.json"), "utf8")) as Record<string, unknown>;
+    }
+
+    it("enableH5 opens the gate and mints a slug without opening the API channel", async () => {
+      const res = await POST(postReq(CWD, "enableH5"));
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        enabled: boolean;
+        token: string | null;
+        api: { enabled: boolean };
+        h5: { enabled: boolean; slug: string | null };
+      };
+
+      expect(body.enabled).toBe(true);
+      expect(body.api.enabled).toBe(false);
+      expect(body.token).toBeNull();
+      expect(body.h5.enabled).toBe(true);
+      expect(body.h5.slug).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    });
+
+    it("keeps the slug when H5 is enabled twice", async () => {
+      const first = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+      const again = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+
+      expect(again.h5.slug).toBe(first.h5.slug);
+    });
+
+    it("disableH5 keeps the slug and leaves the gate open", async () => {
+      const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as {
+        enabled: boolean;
+        h5: { enabled: boolean; slug: string };
+      };
+
+      const res = await POST(postReq(CWD, "disableH5"));
+      const body = (await res.json()) as { enabled: boolean; h5: { enabled: boolean; slug: string } };
+
+      expect(body.enabled).toBe(true);
+      expect(body.h5.enabled).toBe(false);
+      expect(body.h5.slug).toBe(enabled.h5.slug);
+    });
+
+    it("resetH5Slug swaps the slug and keeps the API token", async () => {
+      await POST(postReq(CWD, "enable"));
+      const before = (await (await POST(postReq(CWD, "enableH5"))).json()) as {
+        token: string;
+        h5: { slug: string };
+      };
+
+      const after = (await (await POST(postReq(CWD, "resetH5Slug"))).json()) as {
+        token: string;
+        h5: { slug: string; enabled: boolean };
+      };
+
+      expect(after.h5.slug).not.toBe(before.h5.slug);
+      expect(after.h5.enabled).toBe(true);
+      expect(after.token).toBe(before.token);
+    });
+
+    it("resetting the API token keeps the H5 slug", async () => {
+      await POST(postReq(CWD, "enable"));
+      const before = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+
+      const after = (await (await POST(postReq(CWD, "reset"))).json()) as { h5: { slug: string } };
+
+      expect(after.h5.slug).toBe(before.h5.slug);
+    });
+
+    it("disabling the API channel leaves the gate open and the H5 slug intact", async () => {
+      await POST(postReq(CWD, "enable"));
+      const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+
+      const res = await POST(postReq(CWD, "disable"));
+      const body = (await res.json()) as {
+        enabled: boolean;
+        token: string | null;
+        api: { enabled: boolean };
+        h5: { slug: string };
+      };
+
+      expect(body.enabled).toBe(true);
+      expect(body.api.enabled).toBe(false);
+      expect(body.token).toBeNull();
+      expect(body.h5.slug).toBe(enabled.h5.slug);
+    });
+
+    it("saves a valid H5 config and echoes it back", async () => {
+      await POST(postReq(CWD, "enableH5"));
+      const res = await POST(actionReq(CWD, "saveH5Config", {
+        allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
+        toolNames: ["read", "bash"],
+        permissionMode: "full_access",
+        thinkingLevel: "high",
+      }));
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        h5: {
+          enabled: true,
+          allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
+          toolNames: ["read", "bash"],
+          permissionMode: "full_access",
+          thinkingLevel: "high",
+        },
+      });
+    });
+
+    it("400s on an empty model whitelist", async () => {
+      const res = await POST(actionReq(CWD, "saveH5Config", { allowedModels: [] }));
+
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error?: string }).error).toContain("allowedModels");
+    });
+
+    it("400s on an empty tool set", async () => {
+      const res = await POST(actionReq(CWD, "saveH5Config", { toolNames: [] }));
+
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error?: string }).error).toContain("toolNames");
+    });
+
+    it("400s on the background-only permission mode", async () => {
+      const res = await POST(actionReq(CWD, "saveH5Config", { permissionMode: "auto_deny" }));
+
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error?: string }).error).toContain("permissionMode");
+    });
+
+    it("clears the H5 session mapping when the saved config changes", async () => {
+      const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+      writeH5Mapping(enabled.h5.slug);
+
+      await POST(actionReq(CWD, "saveH5Config", { permissionMode: "full_access" }));
+
+      expect(readH5Mapping()).toEqual({});
+    });
+
+    it("keeps the H5 session mapping when the saved config is unchanged", async () => {
+      const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+      writeH5Mapping(enabled.h5.slug);
+
+      await POST(actionReq(CWD, "saveH5Config", {}));
+
+      expect(Object.keys(readH5Mapping())).toEqual([enabled.h5.slug]);
+    });
+
+    it("disconnectH5Sessions clears the mapping", async () => {
+      const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+      writeH5Mapping(enabled.h5.slug);
+
+      const res = await POST(postReq(CWD, "disconnectH5Sessions"));
+
+      expect(res.status).toBe(200);
+      expect(readH5Mapping()).toEqual({});
+    });
+
+    it("counts the active H5 sessions of the entry's slug", async () => {
+      const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
+      writeH5Mapping(enabled.h5.slug);
+
+      const res = await GET(getReq(CWD));
+
+      expect(await res.json()).toMatchObject({ activeH5Sessions: 1 });
+    });
+
+    it("reads a legacy entry as the gate plus an enabled API channel", async () => {
+      writeLegacyEntry({
+        token: "owk_legacy",
+        enabled: true,
+        executionConfig: {
+          model: null,
+          toolNames: null,
+          permissionMode: "full_access",
+          thinkingLevel: null,
+        },
+      });
+
+      const body = (await (await GET(getReq(CWD))).json()) as {
+        enabled: boolean;
+        token: string;
+        executionConfig: unknown;
+        api: { enabled: boolean; executionConfig: unknown };
+        h5: { enabled: boolean; slug: string | null };
+      };
+
+      expect(body.enabled).toBe(true);
+      expect(body.token).toBe("owk_legacy");
+      expect(body.api.enabled).toBe(true);
+      expect(body.api.executionConfig).toEqual({
+        model: null,
+        toolNames: null,
+        permissionMode: "full_access",
+        thinkingLevel: null,
+      });
+      expect(body.executionConfig).toEqual(body.api.executionConfig);
+      expect(body.h5.enabled).toBe(false);
+      expect(body.h5.slug).toBeNull();
+      expect(resolveBearerCwd(
+        new NextRequest("http://localhost:30143/api/open/status", {
+          headers: { authorization: "Bearer owk_legacy" },
+        }),
+      )).toBe(CWD);
+    });
+
+    it("lists a legacy entry with the total gate and both channels", async () => {
+      writeLegacyEntry({ token: "owk_legacy", enabled: true });
+
+      const res = await GET(getReq(null));
+      const body = (await res.json()) as {
+        entries: { cwd: string; enabled: boolean; api: { enabled: boolean }; h5: { enabled: boolean } }[];
+      };
+
+      expect(body.entries).toEqual([
+        expect.objectContaining({
+          cwd: CWD,
+          enabled: true,
+          api: expect.objectContaining({ enabled: true }),
+          h5: expect.objectContaining({ enabled: false }),
+        }),
+      ]);
+    });
+
+    it("writes the normalized shape on the first mutation of a legacy entry", async () => {
+      writeLegacyEntry({ token: "owk_legacy", enabled: true });
+
+      await POST(actionReq(CWD, "saveH5Config", { permissionMode: "full_access" }));
+
+      expect(readTokenStore()[CWD]).toMatchObject({
+        enabled: true,
+        token: "owk_legacy",
+        api: { enabled: true },
+        h5: { enabled: false, permissionMode: "full_access" },
+      });
+    });
   });
 
   it("400s on a malformed body", async () => {
