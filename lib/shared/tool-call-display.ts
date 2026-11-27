@@ -181,6 +181,7 @@ export interface ToolCallView {
   icon: ToolIconName | null;
   label: string;
   summary: string;
+  summaryOverflow: "start" | "end";
   summaryTitle: string | null;
   status: ToolCallStatus;
   expandedByDefault: boolean;
@@ -354,7 +355,8 @@ export function describeToolCall(
   return {
     icon: entry?.icon ?? null,
     label: entry ? t(entry.label) : block.toolName,
-    summary: path ? getFileName(path) : getToolPreview(block),
+    summary: path ?? getToolPreview(block),
+    summaryOverflow: path ? "start" : "end",
     summaryTitle: path,
     status,
     expandedByDefault: expandsByDefault(block.toolName),

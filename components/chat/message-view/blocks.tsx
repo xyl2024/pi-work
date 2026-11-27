@@ -20,6 +20,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
+import { ToolCallSummary } from "./ToolCallSummary";
 import { useCollapseNonce } from "./context";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
@@ -223,9 +224,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
         <span style={{ flexShrink: 0, fontWeight: 500, color: view.status === "error" ? "var(--error)" : "inherit" }}>
           {view.label}
         </span>
-        <span title={view.summaryTitle ?? undefined} style={{ flex: "0 1 auto", minWidth: 0, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {view.summary}
-        </span>
+        <ToolCallSummary text={view.summary} overflow={view.summaryOverflow} title={view.summaryTitle ?? undefined} />
         {view.diffStats && (
           <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
             <span>+{view.diffStats.additions}</span>

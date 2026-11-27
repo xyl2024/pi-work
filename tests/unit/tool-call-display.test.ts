@@ -167,7 +167,8 @@ describe("describeToolCall", () => {
     expect(view).toMatchObject({
       icon: "file-text",
       label: "Read file",
-      summary: "a.ts",
+      summary: "/repo/src/a.ts",
+      summaryOverflow: "start",
       summaryTitle: "/repo/src/a.ts",
       status: "success",
       diffStats: null,
@@ -234,7 +235,8 @@ describe("describeToolCall diff panels", () => {
     expect(view).toMatchObject({
       icon: "file-plus",
       label: "Write file",
-      summary: "b.ts",
+      summary: "/repo/src/b.ts",
+      summaryOverflow: "start",
       summaryTitle: "/repo/src/b.ts",
       status: "success",
       diffStats: { additions: 2, deletions: 0 },
@@ -261,7 +263,8 @@ describe("describeToolCall diff panels", () => {
     expect(view).toMatchObject({
       icon: "file-pen",
       label: "Edit file",
-      summary: "a.ts",
+      summary: "/repo/a.ts",
+      summaryOverflow: "start",
       summaryTitle: "/repo/a.ts",
       status: "success",
       diffStats: { additions: 1, deletions: 1 },
@@ -334,6 +337,7 @@ describe("describeToolCall shell panels", () => {
       icon: "terminal",
       label: "Run command",
       summary: "Run tests",
+      summaryOverflow: "end",
       summaryTitle: null,
       status: "success",
       diffStats: null,
