@@ -75,6 +75,7 @@ import {
 } from "@/lib/shared/mainView";
 import type { ChatInputHandle } from "../chat/ChatInput";
 import { buildCommands, type Command, type CommandContext } from "@/lib/client/commands";
+import { setPanelViewOpener } from "@/lib/client/panel-view-opener";
 import { useAgentControls } from "@/hooks/sessionUiStore";
 import { RightBarColumn } from "../panels/right-bar/RightBarColumn";
 import { PANEL_COMMAND_ICON_BY_KIND, type RightBarCtx } from "../panels/right-bar/desc";
@@ -820,6 +821,11 @@ export function AppShell() {
 
   const handleTogglePanel = useCallback((kind: PanelViewKind) => {
     dispatchPanelTabs({ type: "toggle", kind });
+  }, []);
+
+  useEffect(() => {
+    setPanelViewOpener((kind) => dispatchPanelTabs({ type: "open", kind }));
+    return () => setPanelViewOpener(null);
   }, []);
 
   const handleOpenSkillsPanel = useCallback(() => {

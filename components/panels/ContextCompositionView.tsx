@@ -15,13 +15,12 @@ import {
   CONTEXT_BUCKET_COLORS,
   CONTEXT_BUCKET_LABELS,
   contextRowLabel,
-} from "./context-composition-label";
+} from "../chat/context-composition-label";
 
 interface Props {
   composition: ContextComposition;
   contextWindow: number;
   fallbackTotalTokens: number | null;
-  maxHeight: number | null;
   onJumpToToolCall?: (toolCallId: string) => void;
 }
 
@@ -347,7 +346,7 @@ function TopToolResults({
   );
 }
 
-export function ContextCompositionPopover({ composition, contextWindow, fallbackTotalTokens, maxHeight, onJumpToToolCall }: Props) {
+export function ContextCompositionView({ composition, contextWindow, fallbackTotalTokens, onJumpToToolCall }: Props) {
   const { t } = useI18n();
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
   const toggleKey = (key: string) => setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -362,29 +361,8 @@ export function ContextCompositionPopover({ composition, contextWindow, fallback
   const weight = buckets.reduce((sum, entry) => sum + entry.weight, 0);
 
   return (
-    <div
-      role="dialog"
-      aria-label={t("Context composition")}
-      style={{
-        position: "absolute",
-        bottom: "calc(100% + 8px)",
-        right: 0,
-        zIndex: 300,
-        width: 340,
-        maxWidth: "min(340px, calc(100vw - 24px))",
-        maxHeight: maxHeight ?? "min(60vh, 460px)",
-        overflowY: "auto",
-        background: "var(--bg-panel)",
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius-sm)",
-        padding: "8px 10px 7px",
-        boxShadow: "var(--elevation-prominent)",
-        fontSize: 11,
-        lineHeight: 1.5,
-      }}
-    >
+    <div style={{ fontSize: 11, lineHeight: 1.5 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
-        <span style={{ fontWeight: 600, fontSize: 12 }}>{t("Context composition")}</span>
         <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
           {total !== null && <span style={{ fontWeight: 600 }}>{formatContextTokensK(total)}</span>}
           <span style={{ color: "var(--text-dim)" }}> / {formatContextWindowCompact(contextWindow)}</span>
@@ -429,19 +407,6 @@ export function ContextCompositionPopover({ composition, contextWindow, fallback
             </CompositionRow>
           );
         })}
-      </div>
-
-      <div
-        style={{
-          marginTop: 6,
-          paddingTop: 5,
-          borderTop: "1px solid var(--border)",
-          color: "var(--text-dim)",
-          fontSize: 10,
-          lineHeight: 1.45,
-        }}
-      >
-        {t("The total comes from the model and is exact; the categories are local estimates.")}
       </div>
     </div>
   );

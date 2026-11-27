@@ -261,7 +261,6 @@ export const chat = {
     "你正在脱离大模型的 Smart Zone，模型可能出现幻觉",
   "Context is nearly full — the model will hallucinate badly. Compact the session or start a new one.":
     "上下文太满了，大模型将出现较大的幻觉，建议压缩或开启新的会话",
-  "Context composition": "上下文构成",
   "System prompt": "系统提示",
   "System tool definitions": "系统工具定义",
   "Messages": "消息",
@@ -273,8 +272,6 @@ export const chat = {
   "Tool results": "工具结果",
   "Compaction summary": "压缩摘要",
   "Branch summary": "分支摘要",
-  "The total comes from the model and is exact; the categories are local estimates.":
-    "总量来自模型返回，精确；各分类为本地预估。",
   "Top tool results": "最大的工具结果",
   "Jump to the message that issued this call": "跳转到发起该工具调用的消息",
   "This tool result cannot be located in the conversation": "此工具结果无法定位到对话中的消息",

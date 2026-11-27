@@ -5,7 +5,10 @@ import { sendAgentCommand, type ToolWithActive } from "@/lib/client/agent-client
 import type { SessionEvent } from "@/lib/shared/session-events";
 import { splitBaseBlocks, splitSystemPrompt } from "@/lib/shared/system-prompt-segments";
 import { useI18n } from "@/hooks/useI18n";
+import { useSessionUiState } from "@/hooks/sessionUiStore";
+import { useToolCallScroll } from "@/hooks/toolCallScrollStore";
 import { ChevronDownIcon, ChevronRightIcon } from "../ui/icons/primitives";
+import { ContextCompositionView } from "./ContextCompositionView";
 
 interface ContextInsightData {
   systemPrompt: string | null;
@@ -120,6 +123,8 @@ function CollapsibleRow({
 
 export function ContextInsightPanel({ sessionId, visible }: { sessionId: string | null; visible: boolean }) {
   const { t } = useI18n();
+  const { contextComposition, contextUsage } = useSessionUiState();
+  const jumpToToolCall = useToolCallScroll();
   const cacheRef = useRef<Map<string, ContextInsightData>>(new Map());
   const requestSeqRef = useRef(0);
   const [entry, setEntry] = useState<{ sessionId: string; data: ContextInsightData } | null>(null);
@@ -248,6 +253,20 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
         lineHeight: 1.6,
       }}
     >
+      <section style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}>
+        <div style={SECTION_TITLE_STYLE}>{t("Context composition")}</div>
+        {contextComposition && contextUsage ? (
+          <ContextCompositionView
+            composition={contextComposition}
+            contextWindow={contextUsage.contextWindow}
+            fallbackTotalTokens={contextUsage.tokens}
+            onJumpToToolCall={jumpToToolCall}
+          />
+        ) : (
+          <div style={{ fontStyle: "italic" }}>{t("Loading…")}</div>
+        )}
+      </section>
+
       <section style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}>
         <div style={SECTION_TITLE_STYLE}>{t("System Prompt")}</div>
         {data === null ? (

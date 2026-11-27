@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import type { SessionStats } from "@/hooks/sessionUiStore";
@@ -15,8 +15,7 @@ import {
   type ContextComposition,
 } from "@/lib/shared/context-composition";
 import { Tooltip } from "../ui/Tooltip";
-import { useToolCallScroll } from "@/hooks/toolCallScrollStore";
-import { ContextCompositionPopover } from "./ContextCompositionPopover";
+import { openPanelView } from "@/lib/client/panel-view-opener";
 import { CONTEXT_BUCKET_LABELS } from "./context-composition-label";
 
 export interface ContextUsage {
@@ -55,34 +54,7 @@ export function ContextUsageBar({ contextUsage, sessionStats, contextComposition
     };
   }, [contextUsage]);
 
-  const [compositionOpen, setCompositionOpen] = useState(false);
-  const [popoverMaxHeight, setPopoverMaxHeight] = useState<number | null>(null);
-  const anchorRef = useRef<HTMLDivElement | null>(null);
   const canOpenComposition = !!contextComposition;
-  const jumpToToolCall = useToolCallScroll();
-
-  useEffect(() => {
-    if (!compositionOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (anchorRef.current && !anchorRef.current.contains(event.target as Node)) setCompositionOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setCompositionOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [compositionOpen]);
-
-  useEffect(() => {
-    if (!compositionOpen) return;
-    const top = anchorRef.current?.getBoundingClientRect().top;
-    if (top === undefined) return;
-    setPopoverMaxHeight(Math.max(1, Math.round(top - 12)));
-  }, [compositionOpen]);
 
   if (!ring) return null;
 
@@ -165,34 +137,21 @@ export function ContextUsageBar({ contextUsage, sessionStats, contextComposition
   );
 
   return (
-    <div ref={anchorRef} style={{ position: "relative", flexShrink: 0 }}>
-      <Tooltip content={tooltipText} open={compositionOpen ? false : undefined}>
-        {canOpenComposition ? (
-          <button
-            type="button"
-            onClick={() => setCompositionOpen((open) => !open)}
-            aria-label={tooltipText}
-            aria-haspopup="dialog"
-            aria-expanded={compositionOpen}
-            style={{ ...indicatorStyle, background: "none", border: "none", cursor: "pointer", font: "inherit", fontSize: 12, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
-          >
-            {indicator}
-          </button>
-        ) : (
-          <div aria-label={tooltipText} style={indicatorStyle}>
-            {indicator}
-          </div>
-        )}
-      </Tooltip>
-      {compositionOpen && contextComposition && (
-        <ContextCompositionPopover
-          composition={contextComposition}
-          contextWindow={contextUsage!.contextWindow}
-          fallbackTotalTokens={contextUsage!.tokens}
-          maxHeight={popoverMaxHeight}
-          onJumpToToolCall={jumpToToolCall}
-        />
+    <Tooltip content={tooltipText}>
+      {canOpenComposition ? (
+        <button
+          type="button"
+          onClick={() => openPanelView("context")}
+          aria-label={tooltipText}
+          style={{ ...indicatorStyle, background: "none", border: "none", cursor: "pointer", font: "inherit", fontSize: 12, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
+        >
+          {indicator}
+        </button>
+      ) : (
+        <div aria-label={tooltipText} style={indicatorStyle}>
+          {indicator}
+        </div>
       )}
-    </div>
+    </Tooltip>
   );
 }

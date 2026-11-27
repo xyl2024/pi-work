@@ -18,6 +18,7 @@ export const rightPanels = {
   "Diff truncated": "变更内容过大，已截断",
   "Open a session first": "请先打开一个会话",
   "Context insight": "上下文洞察",
+  "Context composition": "上下文构成",
   "Cancel editing": "取消编辑",
   "Save failed": "保存失败",
   "{action}: {error}": "{action}：{error}",
