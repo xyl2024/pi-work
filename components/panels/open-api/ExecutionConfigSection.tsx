@@ -23,7 +23,6 @@ export function ExecutionConfigSection({
   configError,
   onChange,
   onSave,
-  onDisable,
 }: {
   cwd: string;
   config: OpenApiExecutionConfig;
@@ -31,7 +30,6 @@ export function ExecutionConfigSection({
   configError: string | null;
   onChange: (config: OpenApiExecutionConfig) => void;
   onSave: (config: OpenApiExecutionConfig) => void;
-  onDisable: () => void;
 }) {
   const { t } = useI18n();
   const [meta, setMeta] = useState<SchedulerModelMeta | null>(null);
@@ -124,23 +122,6 @@ export function ExecutionConfigSection({
           style={accentButtonStyle(busy)}
         >
           {busy ? t("Saving...") : t("Save config")}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onDisable}
-          style={{
-            padding: "6px 12px",
-            background: "transparent",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-sm)",
-            color: busy ? "var(--text-dim)" : "var(--error)",
-            cursor: busy ? "default" : "pointer",
-            fontSize: 12,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {t("Disable")}
         </button>
         {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{configError}</span>}
       </div>

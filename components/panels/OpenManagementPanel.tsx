@@ -7,6 +7,11 @@ import {
   type OpenApiConfiguredProject,
   type OpenApiExecutionConfig,
 } from "@/lib/shared/open-api-execution-config";
+import {
+  OPEN_CHANNELS,
+  OPEN_CHANNEL_LABEL_KEYS,
+  isOpenChannel,
+} from "@/lib/shared/open-management";
 import { basenameOf } from "@/lib/shared/cwd-basename";
 import type {
   OpenApiCredentialsState,
@@ -15,12 +20,14 @@ import type {
 import type { OpenApiSessionSnapshot } from "@/lib/client/open-api-credentials-store";
 import { ExecutionConfigSection } from "./open-api/ExecutionConfigSection";
 import {
-  openApiPanel,
-  selectOpenApiProjects,
-  useOpenApiPanel,
-} from "@/lib/client/open-api-panel-store";
+  openManagementPanel,
+  selectOpenManagementProjects,
+  useOpenManagementPanel,
+} from "@/lib/client/open-management-panel-store";
 import { MainViewMasterDetail } from "./MainViewMasterDetail";
 import { CwdProjectIcon } from "../files/CwdProjectIcon";
+import { SegmentedControl } from "@/components/settings/controls";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { useI18n } from "@/hooks/useI18n";
 import {
@@ -34,11 +41,11 @@ import { copyText } from "@/lib/client/clipboard";
 function ProjectRow({ cwd, enabled }: { cwd: string; enabled: boolean }) {
   const { t } = useI18n();
   const alias = useCwdAlias(cwd);
-  const selected = openApiPanel.get().selectedCwd === cwd;
+  const selected = openManagementPanel.get().selectedCwd === cwd;
   return (
     <button
       type="button"
-      onClick={() => openApiPanel.select(cwd)}
+      onClick={() => openManagementPanel.select(cwd)}
       aria-pressed={selected}
       title={cwd}
       style={{
@@ -96,7 +103,7 @@ function ProjectRow({ cwd, enabled }: { cwd: string; enabled: boolean }) {
 }
 
 function ProjectList() {
-  const { rows } = useOpenApiPanel();
+  const { rows } = useOpenManagementPanel();
   return (
     <div data-scroll-side style={{ height: "100%", minHeight: 0, overflowY: "auto", padding: "8px 8px 18px" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -142,12 +149,40 @@ function SmallButton({
   );
 }
 
-
 function sessionLabel(session: OpenApiSessionSnapshot | null): string {
   if (!session) return "No active session";
   if (session.phase === "permission_gate") return "Waiting for permission";
   if (session.phase === "compacting") return "Compacting";
   return session.running ? "Running" : "Idle";
+}
+
+function ProjectGate({
+  store,
+  state,
+}: {
+  store: OpenApiCredentialsStore;
+  state: OpenApiCredentialsState;
+}) {
+  const { t } = useI18n();
+
+  if (state.phase === "error") {
+    return <span style={{ color: "var(--error)", fontSize: 12 }}>{t("Something went wrong. Try again.")}</span>;
+  }
+
+  if (state.phase !== "ready") return null;
+
+  const enabled = state.entry?.enabled === true;
+
+  return (
+    <ToggleSwitch
+      on={enabled}
+      disabled={state.busy}
+      label={t("Open management")}
+      onChange={(next) => {
+        void (next ? store.enable() : store.disable());
+      }}
+    />
+  );
 }
 
 function CredentialSection({
@@ -171,37 +206,7 @@ function CredentialSection({
     }
   };
 
-  if (state.phase === "loading") {
-    return <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("Loading...")}</span>;
-  }
-
-  if (state.phase === "error") {
-    return <span style={{ color: "var(--error)", fontSize: 12 }}>{t("Something went wrong. Try again.")}</span>;
-  }
-
-  if (!enabled) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
-        <button
-          type="button"
-          disabled={state.busy}
-          className="open-api-credential__ghost"
-          onClick={() => { void store.enable(); }}
-          style={{
-            padding: "7px 12px",
-            background: "transparent",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-sm)",
-            color: "var(--text)",
-            cursor: state.busy ? "default" : "pointer",
-            fontSize: 12,
-          }}
-        >
-          {state.busy ? t("Loading...") : t("Enable and generate token")}
-        </button>
-      </div>
-    );
-  }
+  if (state.phase !== "ready" || !enabled) return null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -319,8 +324,49 @@ function ApiReference() {
   );
 }
 
+function ApiChannel({
+  cwd,
+  store,
+  state,
+  draft,
+  onDraftChange,
+  onSave,
+}: {
+  cwd: string;
+  store: OpenApiCredentialsStore;
+  state: OpenApiCredentialsState;
+  draft: OpenApiExecutionConfig;
+  onDraftChange: (config: OpenApiExecutionConfig) => void;
+  onSave: (config: OpenApiExecutionConfig) => void;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <CredentialSection store={store} state={state} />
+      {state.phase === "ready" && (
+        <>
+          <div style={{ borderTop: "1px solid var(--border)" }} />
+          <ApiReference />
+          <ExecutionConfigSection
+            cwd={cwd}
+            config={draft}
+            busy={state.busy}
+            configError={state.configError}
+            onChange={onDraftChange}
+            onSave={onSave}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function H5Channel() {
+  return null;
+}
+
 function ProjectDetail() {
-  const { selectedCwd, drafts } = useOpenApiPanel();
+  const { selectedCwd, drafts, activeChannel } = useOpenManagementPanel();
+  const { t } = useI18n();
   const alias = useCwdAlias(selectedCwd);
   const [store] = useState(() => createOpenApiCredentialsStore(openApiHttpAdapter));
   const state = useOpenApiCredentialsState(store);
@@ -332,15 +378,15 @@ function ProjectDetail() {
 
   useEffect(() => {
     if (selectedCwd === null || state.entry === null) return;
-    openApiPanel.setEnabled(selectedCwd, state.entry.enabled);
+    openManagementPanel.setEnabled(selectedCwd, state.entry.enabled);
   }, [selectedCwd, state.entry]);
 
   useEffect(() => {
     if (selectedCwd === null || state.phase !== "ready") return;
-    if (openApiPanel.get().drafts[selectedCwd]) return;
+    if (openManagementPanel.get().drafts[selectedCwd]) return;
     const saved = state.entry?.executionConfig ?? null;
     const config = saved ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
-    openApiPanel.setDraft(selectedCwd, config, saved ?? config);
+    openManagementPanel.setDraft(selectedCwd, config, saved ?? config);
   }, [selectedCwd, state.phase, state.entry]);
 
   if (selectedCwd === null) return null;
@@ -350,54 +396,76 @@ function ProjectDetail() {
 
   const handleSave = async (config: OpenApiExecutionConfig) => {
     const ok = await store.saveConfig(config);
-    if (ok) openApiPanel.markSaved(selectedCwd, config);
+    if (ok) openManagementPanel.markSaved(selectedCwd, config);
   };
 
   return (
     <div data-scroll-side style={{ height: "100%", minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
-      <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
-        {alias ?? basenameOf(selectedCwd)}
-      </div>
-      <div
-        style={{
-          marginTop: 4,
-          fontSize: 11,
-          color: "var(--text-muted)",
-          fontFamily: "var(--font-mono)",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {selectedCwd}
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 14,
+              fontWeight: 700,
+              color: "var(--text)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {alias ?? basenameOf(selectedCwd)}
+          </div>
+          <div
+            style={{
+              marginTop: 4,
+              fontSize: 11,
+              color: "var(--text-muted)",
+              fontFamily: "var(--font-mono)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {selectedCwd}
+          </div>
+        </div>
+        <ProjectGate store={store} state={state} />
       </div>
       <div style={{ marginTop: 14 }}>
-        <CredentialSection store={store} state={state} />
+        <SegmentedControl
+          value={activeChannel}
+          onChange={(value) => {
+            if (!isOpenChannel(value)) return;
+            openManagementPanel.selectChannel(value);
+          }}
+          ariaLabel={t("Open management")}
+          options={OPEN_CHANNELS.map((channel) => ({
+            value: channel,
+            label: t(OPEN_CHANNEL_LABEL_KEYS[channel]),
+          }))}
+        />
       </div>
-      {state.phase === "ready" && (
-        <>
-          <div style={{ borderTop: "1px solid var(--border)", margin: "14px 0" }} />
-          <ApiReference />
-          <ExecutionConfigSection
+      <div style={{ marginTop: 14 }}>
+        {activeChannel === "api" ? (
+          <ApiChannel
             cwd={selectedCwd}
-            config={draft}
-            busy={state.busy}
-            configError={state.configError}
-            onChange={(config) => openApiPanel.setDraft(selectedCwd, config)}
+            store={store}
+            state={state}
+            draft={draft}
+            onDraftChange={(config) => openManagementPanel.setDraft(selectedCwd, config)}
             onSave={(config) => {
               void handleSave(config);
             }}
-            onDisable={() => {
-              void store.disable();
-            }}
           />
-        </>
-      )}
+        ) : (
+          <H5Channel />
+        )}
+      </div>
     </div>
   );
 }
 
-export function OpenApiPanel({
+export function OpenManagementPanel({
   cwd,
   onExit,
   visible = true,
@@ -407,7 +475,7 @@ export function OpenApiPanel({
   visible?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { selectedCwd } = useOpenApiPanel();
+  const { selectedCwd } = useOpenManagementPanel();
 
   useEffect(() => {
     initCwdAliases();
@@ -427,8 +495,8 @@ export function OpenApiPanel({
       const workspaces = workspacesRes.ok
         ? ((await workspacesRes.json()) as WorkspacesResponse)
         : { workspaces: [] };
-      openApiPanel.init(
-        selectOpenApiProjects(workspaces.workspaces, credential.entries),
+      openManagementPanel.init(
+        selectOpenManagementProjects(workspaces.workspaces, credential.entries),
         cwd,
       );
     })();
@@ -446,8 +514,8 @@ export function OpenApiPanel({
       detail={() => <ProjectDetail />}
       hasDetail={selectedCwd !== null}
       onClearDetail={() => {
-        const first = openApiPanel.get().rows[0];
-        if (first) openApiPanel.select(first.cwd);
+        const first = openManagementPanel.get().rows[0];
+        if (first) openManagementPanel.select(first.cwd);
       }}
       onExit={onExit}
       visible={visible}
