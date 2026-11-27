@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useTheme } from "@/hooks/useTheme";
 import { Tooltip } from "../ui/Tooltip";
 import { SmartImage } from "../ui/SmartImage";
 import { SettingsIcon } from "../ui/animated-icons";
+import { ICONS } from "../ui/icons/registry";
 
 interface Props {
   onOpenSettings?: () => void;
@@ -34,6 +36,7 @@ const itemBaseStyle: React.CSSProperties = {
 
 export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
   const { t } = useI18n();
+  const { preset, setPreset } = useTheme();
   const [username, setUsername] = useState<string | null>(null);
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [avatarAttempted, setAvatarAttempted] = useState(0);
@@ -212,6 +215,26 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
           {loading ? "…" : (username ?? t("Guest"))}
         </span>
       </button>
+
+      <Tooltip content={t("Theme")}>
+        <button
+          type="button"
+          onClick={() => setPreset(preset === "dark" ? "light" : "dark")}
+          aria-label={t("Theme")}
+          style={{
+            display: "flex", alignItems: "center", justifyContent: "center",
+            width: 28, height: 28, padding: 0, flexShrink: 0,
+            background: "none",
+            border: "none", borderRadius: 7,
+            color: "var(--text-muted)", cursor: "pointer",
+            transition: "background 0.12s, color 0.12s",
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--text-muted)"; }}
+        >
+          {preset === "dark" ? <ICONS.moon size={15} /> : <ICONS.sun size={15} />}
+        </button>
+      </Tooltip>
 
       {onOpenSettings && (
         <Tooltip content={t("Settings")}>
