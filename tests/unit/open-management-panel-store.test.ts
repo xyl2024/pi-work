@@ -322,6 +322,32 @@ describe("openManagementPanel H5 drafts", () => {
     expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(true);
   });
 
+  it("reports a changed model whitelist as dirty until it is saved", () => {
+    openManagementPanel.setH5Draft("/ws/a", H5_SAVED, H5_SAVED);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(false);
+
+    const whitelisted = {
+      ...H5_SAVED,
+      allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
+    };
+    openManagementPanel.setH5Draft("/ws/a", whitelisted);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(true);
+
+    openManagementPanel.markH5Saved("/ws/a", whitelisted);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(false);
+  });
+
+  it("reports a changed tool set as dirty until it is saved", () => {
+    openManagementPanel.setH5Draft("/ws/a", H5_SAVED, H5_SAVED);
+
+    const narrowed = { ...H5_SAVED, toolNames: ["read"] };
+    openManagementPanel.setH5Draft("/ws/a", narrowed);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(true);
+
+    openManagementPanel.markH5Saved("/ws/a", narrowed);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(false);
+  });
+
   it("blocks leaving while an H5 draft is dirty", async () => {
     openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
     setMainViewLeaveConfirm(() => false);

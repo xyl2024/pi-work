@@ -14,7 +14,8 @@ import {
 import { expandToolPatterns } from "@/lib/shared/tool-selection";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
+import type { BackgroundPermissionMode, PermissionMode } from "@/lib/shared/permission-mode";
+import type { ModelRef } from "@/lib/shared/h5-config";
 import { CheckIcon, LightbulbIcon, ToolIcon } from "@/components/ui/icons";
 import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
 
@@ -270,6 +271,7 @@ export function ExecutionToolsSelect({
   onToggleCustomExpanded,
   onRetry,
   onChange,
+  error,
 }: {
   toolSelection: ToolSelection;
   availableTools: ToolInfo[];
@@ -279,6 +281,7 @@ export function ExecutionToolsSelect({
   onToggleCustomExpanded: () => void;
   onRetry: () => Promise<void>;
   onChange: (selection: ToolSelection) => void;
+  error?: string | null;
 }) {
   const { t } = useI18n();
   const { open, setOpen, rootRef } = useDropdown();
@@ -293,7 +296,7 @@ export function ExecutionToolsSelect({
         : t("Custom selection ({count}/{total})", { count: selectedCount, total: availableTools.length });
 
   return (
-    <ExecutionFieldShell label={t("Tool set")}>
+    <ExecutionFieldShell label={t("Tool set")} error={error}>
       <div ref={rootRef} style={{ position: "relative" }}>
         <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
           <ToolIcon size={11} style={{ flexShrink: 0 }} />
@@ -334,6 +337,99 @@ export function ExecutionPermissionModeSelect({
         <option value="auto_deny">{t("Auto-deny")}</option>
         <option value="full_access">{t("Full access")}</option>
       </select>
+    </ExecutionFieldShell>
+  );
+}
+
+export function ExecutionForegroundPermissionModeSelect({
+  value,
+  onChange,
+  style,
+}: {
+  value: PermissionMode;
+  onChange: (mode: PermissionMode) => void;
+  style?: CSSProperties;
+}) {
+  const { t } = useI18n();
+  return (
+    <ExecutionFieldShell label={t("Dangerous commands")}>
+      <select value={value} onChange={(e) => onChange(e.target.value === "full_access" ? "full_access" : "confirm")} style={style}>
+        <option value="confirm">{t("Confirm dangerous commands")}</option>
+        <option value="full_access">{t("Full access")}</option>
+      </select>
+    </ExecutionFieldShell>
+  );
+}
+
+export function ExecutionModelWhitelistSelect({
+  allowed,
+  meta,
+  error,
+  onChange,
+}: {
+  allowed: ModelRef[] | null;
+  meta: SchedulerModelMeta | null;
+  error?: string | null;
+  onChange: (allowed: ModelRef[] | null) => void;
+}) {
+  const { t } = useI18n();
+  const { open, setOpen, rootRef } = useDropdown();
+  const options = meta?.modelList ?? [];
+  const selectedKeys = allowed === null
+    ? null
+    : new Set(allowed.map((model) => `${model.provider}:${model.modelId}`));
+  const label = allowed === null
+    ? t("All models")
+    : allowed.length === 0
+      ? t("No models")
+      : t("Custom selection ({count}/{total})", { count: allowed.length, total: options.length });
+
+  const toggleModel = (provider: string, modelId: string) => {
+    const current = allowed ?? options.map((option) => ({ provider: option.provider, modelId: option.id }));
+    const key = `${provider}:${modelId}`;
+    const exists = current.some((model) => `${model.provider}:${model.modelId}` === key);
+    onChange(
+      exists
+        ? current.filter((model) => `${model.provider}:${model.modelId}` !== key)
+        : [...current, { provider, modelId }],
+    );
+  };
+
+  return (
+    <ExecutionFieldShell label={t("Model whitelist")} error={error}>
+      <div ref={rootRef} style={{ position: "relative" }}>
+        <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
+          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
+            {label}
+          </span>
+        </button>
+        <AnimatedPopover open={open} style={dropdownPanelStyle} maxHeight={320}>
+          <button type="button" onClick={() => onChange(null)} style={dropdownOptionStyle(allowed === null)}>
+            <CheckOrGap active={allowed === null} />
+            <span style={{ flex: 1 }}>{t("All models")}</span>
+          </button>
+          {options.map((option) => {
+            const key = `${option.provider}:${option.id}`;
+            const active = selectedKeys === null || selectedKeys.has(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleModel(option.provider, option.id)}
+                style={dropdownOptionStyle(active)}
+              >
+                <CheckOrGap active={active} />
+                <ProviderIcon
+                  id={resolveProviderIcon(option.provider, option.id, meta?.modelIcons) ?? ""}
+                  size={12}
+                  fallback={<ProviderGearIcon size={11} />}
+                />
+                <span style={{ flex: 1 }}>{option.name}</span>
+              </button>
+            );
+          })}
+        </AnimatedPopover>
+      </div>
     </ExecutionFieldShell>
   );
 }

@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Send, Square } from "lucide-react";
 import { MessageView } from "@/components/chat/MessageView";
+import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
 import { CollapseNonceProvider } from "@/components/chat/message-view/context";
 import { IconButton } from "@/components/ui/IconButton";
+import { ProviderGearIcon, ProviderIcon, resolveProviderIcon } from "@/components/ui/ProviderIcon";
 import { useI18n } from "@/hooks/useI18n";
 import { getLocalStorage } from "@/lib/client/local-storage";
+import {
+  readH5ModelPreference,
+  writeH5ModelPreference,
+} from "@/lib/client/h5-model-preference";
+import type { ModelRef } from "@/lib/shared/h5-config";
 import {
   createH5ChatHttpAdapter,
   createH5ChatStore,
@@ -25,6 +32,13 @@ interface Props {
   slug: string;
   projectName: string;
 }
+
+type H5ModelOption = ModelRef & { name: string };
+
+type H5ModelsResponse = {
+  modelList?: H5ModelOption[];
+  current?: ModelRef | null;
+};
 
 const INSTANCE_STORAGE_PREFIX = "pi-work:h5";
 
@@ -60,6 +74,10 @@ function historyPath(slug: string, instanceId: string): string {
 
 function eventsPath(slug: string, instanceId: string): string {
   return `/api/h5/${encodeURIComponent(slug)}/events?instance=${encodeURIComponent(instanceId)}`;
+}
+
+function modelsPath(slug: string): string {
+  return `/api/h5/${encodeURIComponent(slug)}/models`;
 }
 
 function displayMessage(message: AgentMessage): AgentMessage {
@@ -112,8 +130,54 @@ function H5Conversation({
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [collapseNonce, setCollapseNonce] = useState(0);
+  const [models, setModels] = useState<H5ModelOption[]>([]);
+  const [model, setModel] = useState<ModelRef | null>(null);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const appliedModelRef = useRef<string | null>(null);
+  const preferredModelRef = useRef<ModelRef | null>(null);
   const runtimeRef = useRef(createSessionRuntimeState());
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(modelsPath(slug), { cache: "no-store" })
+      .then(async (res) => (res.ok ? ((await res.json()) as H5ModelsResponse) : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const list = Array.isArray(data.modelList) ? data.modelList : [];
+        setModels(list);
+        const preferred = readH5ModelPreference(slug);
+        const allowed =
+          preferred && list.some((entry) => entry.provider === preferred.provider && entry.modelId === preferred.modelId)
+            ? preferred
+            : null;
+        preferredModelRef.current = allowed;
+        setModel(allowed ?? data.current ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const selectModel = useCallback(
+    (provider: string, modelId: string) => {
+      const next = { provider, modelId };
+      preferredModelRef.current = next;
+      setModel(next);
+      writeH5ModelPreference(slug, next);
+    },
+    [slug],
+  );
+
+  useEffect(() => {
+    const preferred = preferredModelRef.current;
+    if (!sessionId || !preferred) return;
+    const applied = `${sessionId}:${preferred.provider}:${preferred.modelId}`;
+    if (appliedModelRef.current === applied) return;
+    appliedModelRef.current = applied;
+    void store.selectModel(preferred);
+  }, [sessionId, model, store]);
 
   const loadHistory = useCallback(async () => {
     const res = await fetch(historyPath(slug, instanceId), { cache: "no-store" });
@@ -222,12 +286,38 @@ function H5Conversation({
     <div className={styles.page}>
       <header className={styles.header}>
         <span className={styles.project}>{projectName}</span>
-        <IconButton
-          label={t("New conversation")}
-          icon={<Plus size={14} />}
-          onClick={onStartNewConversation}
-        />
+        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+          {models.length > 0 && (
+            <IconButton
+              label={t("Switch model")}
+              icon={
+                <ProviderIcon
+                  id={resolveProviderIcon(model?.provider, model?.modelId) ?? ""}
+                  size={14}
+                  fallback={<ProviderGearIcon size={14} />}
+                />
+              }
+              onClick={() => setModelPickerOpen(true)}
+            />
+          )}
+          <IconButton
+            label={t("New conversation")}
+            icon={<Plus size={14} />}
+            onClick={onStartNewConversation}
+          />
+        </div>
       </header>
+      <ModelPickerModal
+        open={modelPickerOpen}
+        model={model}
+        modelList={models.map((entry) => ({
+          id: entry.modelId,
+          name: entry.name,
+          provider: entry.provider,
+        }))}
+        onModelChange={selectModel}
+        onClose={() => setModelPickerOpen(false)}
+      />
       <div ref={scrollRef} className={styles.messages}>
         <div className={styles.inner}>
           <CollapseNonceProvider value={collapseNonce}>

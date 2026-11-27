@@ -9,6 +9,7 @@ import {
 class FakeAdapter implements H5ChatAdapter {
   prompts: { instanceId: string; text: string }[] = [];
   aborts: string[] = [];
+  models: { instanceId: string; provider: string; modelId: string }[] = [];
   statusCalls: string[] = [];
   nextStatus: H5ChatStatus = {
     running: false,
@@ -33,6 +34,11 @@ class FakeAdapter implements H5ChatAdapter {
   abort(instanceId: string): Promise<void> {
     this.aborts.push(instanceId);
     this.nextStatus = { ...this.nextStatus, running: false, phase: null };
+    return Promise.resolve();
+  }
+
+  setModel(instanceId: string, model: { provider: string; modelId: string }): Promise<void> {
+    this.models.push({ instanceId, ...model });
     return Promise.resolve();
   }
 }
@@ -114,5 +120,17 @@ describe("h5 chat store", () => {
     const calls = listener.mock.calls.length;
     store.applyStatus({ running: false, phase: null, queuedFollowUps: 0, sessionId: "s1" });
     expect(listener.mock.calls.length).toBe(calls);
+  });
+
+  it("sends a model switch for the page instance", async () => {
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    await store.selectModel({ provider: "openai", modelId: "gpt-5" });
+
+    expect(adapter.models).toEqual([
+      { instanceId: "inst-1", provider: "openai", modelId: "gpt-5" },
+    ]);
+    expect(store.getState().error).toBeNull();
   });
 });

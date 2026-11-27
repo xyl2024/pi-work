@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { ModelRef } from "@/lib/shared/h5-config";
 
 export type H5ChatPhase = "idle" | "streaming";
 
@@ -13,6 +14,7 @@ export interface H5ChatAdapter {
   status(instanceId: string): Promise<H5ChatStatus>;
   prompt(instanceId: string, text: string): Promise<void>;
   abort(instanceId: string): Promise<void>;
+  setModel(instanceId: string, model: ModelRef): Promise<void>;
 }
 
 export interface H5ChatState {
@@ -28,6 +30,7 @@ export interface H5ChatStore {
   subscribe(listener: () => void): () => void;
   send(text: string): Promise<void>;
   abort(): Promise<void>;
+  selectModel(model: ModelRef): Promise<void>;
   applyStatus(status: H5ChatStatus): void;
 }
 
@@ -85,6 +88,14 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
     }
   };
 
+  const selectModel = async (model: ModelRef): Promise<void> => {
+    try {
+      await adapter.setModel(instanceId, model);
+    } catch (error) {
+      setState({ error: errorMessageOf(error) });
+    }
+  };
+
   return {
     getState: () => state,
     setState,
@@ -96,6 +107,7 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
     },
     send,
     abort,
+    selectModel,
     applyStatus,
   };
 }
@@ -127,6 +139,14 @@ export function createH5ChatHttpAdapter(slug: string): H5ChatAdapter {
         method: "POST",
       });
       if (!res.ok) throw new Error(`abort ${res.status}`);
+    },
+    async setModel(instanceId, model) {
+      const res = await fetch(`${base}/model?instance=${encodeURIComponent(instanceId)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...model, instance: instanceId }),
+      });
+      if (!res.ok) throw new Error(`model ${res.status}`);
     },
   };
 }

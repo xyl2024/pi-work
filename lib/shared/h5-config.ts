@@ -126,6 +126,32 @@ function modelRefsEqual(a: ModelRef[] | null, b: ModelRef[] | null): boolean {
   return a.every((entry, i) => entry.provider === b[i].provider && entry.modelId === b[i].modelId);
 }
 
+function modelKey(model: ModelRef): string {
+  return `${model.provider}:${model.modelId}`;
+}
+
+export function isModelAllowed(allowed: ModelRef[] | null, model: ModelRef): boolean {
+  if (allowed === null) return true;
+  return allowed.some((entry) => modelKey(entry) === modelKey(model));
+}
+
+export type H5ConfigProblem = "allowedModels" | "toolNames";
+
+export function h5ConfigProblem(config: H5Config): H5ConfigProblem | null {
+  if (config.allowedModels !== null && config.allowedModels.length === 0) return "allowedModels";
+  if (config.toolNames.length === 0) return "toolNames";
+  return null;
+}
+
+export function selectAllowedModels<T extends ModelRef>(
+  models: readonly T[],
+  allowed: ModelRef[] | null,
+): T[] {
+  if (allowed === null) return [...models];
+  const keys = new Set(allowed.map(modelKey));
+  return models.filter((model) => keys.has(modelKey(model)));
+}
+
 export function h5ConfigEquals(a: H5Config, b: H5Config): boolean {
   return (
     a.enabled === b.enabled &&
