@@ -10,11 +10,12 @@ import {
   type PiWorkUiChartSeries,
 } from "@/lib/shared/pi-work-ui";
 import { useI18n } from "@/hooks/useI18n";
+import type { PiWorkUiReplyHandler } from "../chat/message-view/context";
 
 interface Props {
   source: string;
   isStreaming?: boolean;
-  onReply?: (text: string) => void;
+  onReply?: PiWorkUiReplyHandler;
 }
 
 const TONE_COLOR: Record<PiWorkUiTone, string> = {
@@ -78,7 +79,8 @@ export function PiWorkUiBlock({ source, isStreaming, onReply }: Props) {
     );
   }
 
-  if (result.ok === false) return <FallbackCard source={source} error={result.error} onReply={onReply} canReply={canReply} onSent={() => setAnswered(true)} />;
+  if (result.ok === false)
+    return <FallbackCard source={source} error={result.error} onReply={onReply?.send} canReply={canReply} onSent={() => setAnswered(true)} />;
 
   const rootTitle = result.root.kind === "stack" || result.root.kind === "row" ? result.root.title : null;
   return (
@@ -97,7 +99,7 @@ export function PiWorkUiBlock({ source, isStreaming, onReply }: Props) {
 type NodeViewProps = {
   node: PiWorkUiNode;
   canReply: boolean;
-  onReply?: (text: string) => void;
+  onReply?: PiWorkUiReplyHandler;
   onSent?: () => void;
 };
 
@@ -136,8 +138,8 @@ function NodeView({ node, canReply, onReply, onSent }: NodeViewProps) {
       </div>
     );
   }
-  if (node.kind === "options") return <OptionsView node={node} canReply={canReply} onReply={onReply} onSent={onSent} />;
-  if (node.kind === "confirm") return <ConfirmView node={node} canReply={canReply} onReply={onReply} onSent={onSent} />;
+  if (node.kind === "options") return <OptionsView node={node} canReply={canReply} onReply={onReply} />;
+  if (node.kind === "confirm") return <ConfirmView node={node} canReply={canReply} onReply={onReply} />;
   return null;
 }
 
@@ -575,32 +577,39 @@ function StepsView({ node }: { node: Extract<PiWorkUiNode, { kind: "steps" }> })
   );
 }
 
-function OptionsView({ node, canReply, onReply, onSent }: NodeViewProps & { node: Extract<PiWorkUiNode, { kind: "options" }> }) {
+function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extract<PiWorkUiNode, { kind: "options" }> }) {
   const { t } = useI18n();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [freetext, setFreetext] = useState("");
   const canTap = canReply && Boolean(onReply);
 
-  const toggle = (i: number) => {
-    setSelected((prev) => {
-      const next = new Set(node.multi ? prev : []);
-      if (prev.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
-  };
-
-  const send = () => {
-    if (!onReply) return;
-    const labels = [...selected].sort((a, b) => a - b).map((i) => node.options[i].label);
-    const text = piWorkUiReplyChoice({
+  const choiceText = (labels: string[]) =>
+    piWorkUiReplyChoice({
       title: null,
       labels,
       freetext: node.freetext ? freetext : null,
     });
+
+  const fill = () => {
+    if (!onReply) return;
+    const labels = [...selected].sort((a, b) => a - b).map((i) => node.options[i].label);
     if (!labels.length && !freetext.trim()) return;
-    onReply(text);
-    onSent?.();
+    onReply.fill(choiceText(labels));
+    setSelected(new Set());
+    setFreetext("");
+  };
+
+  const toggle = (i: number) => {
+    if (!node.multi) {
+      onReply?.fill(choiceText([node.options[i].label]));
+      return;
+    }
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (prev.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
   };
 
   return (
@@ -631,7 +640,7 @@ function OptionsView({ node, canReply, onReply, onSent }: NodeViewProps & { node
           value={freetext}
           onChange={(e) => setFreetext(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") send();
+            if (e.key === "Enter") fill();
           }}
           placeholder={t("Other")}
           style={{
@@ -643,7 +652,7 @@ function OptionsView({ node, canReply, onReply, onSent }: NodeViewProps & { node
         />
       ) : null}
       {node.multi && canTap ? (
-        <button onClick={send} style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", justifySelf: "start" }}>
+        <button onClick={fill} style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", justifySelf: "start" }}>
           {t("Confirm")}
         </button>
       ) : null}
@@ -651,15 +660,15 @@ function OptionsView({ node, canReply, onReply, onSent }: NodeViewProps & { node
   );
 }
 
-function ConfirmView({ node, canReply, onReply, onSent }: NodeViewProps & { node: Extract<PiWorkUiNode, { kind: "confirm" }> }) {
+function ConfirmView({ node, canReply, onReply }: NodeViewProps & { node: Extract<PiWorkUiNode, { kind: "confirm" }> }) {
   const { t } = useI18n();
   const canTap = canReply && Boolean(onReply);
   const confirmLabel = node.confirmLabel ?? t("Confirm");
   const cancelLabel = node.cancelLabel ?? t("Cancel");
 
-  const send = (confirmed: boolean) => {
+  const fill = (confirmed: boolean) => {
     if (!onReply) return;
-    onReply(
+    onReply.fill(
       piWorkUiReplyConfirm({
         title: null,
         confirmed,
@@ -667,21 +676,20 @@ function ConfirmView({ node, canReply, onReply, onSent }: NodeViewProps & { node
         defaultLabel: confirmed ? t("Confirm") : t("Cancel"),
       }),
     );
-    onSent?.();
   };
 
   return (
     <div style={{ display: "flex", gap: 8 }}>
       <button
         disabled={!canTap}
-        onClick={() => send(true)}
+        onClick={() => fill(true)}
         style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", ...(!canTap ? { cursor: "default", opacity: 0.7 } : {}) }}
       >
         {confirmLabel}
       </button>
       <button
         disabled={!canTap}
-        onClick={() => send(false)}
+        onClick={() => fill(false)}
         style={{ ...buttonBase, ...(!canTap ? { cursor: "default", opacity: 0.7 } : {}) }}
       >
         {cancelLabel}

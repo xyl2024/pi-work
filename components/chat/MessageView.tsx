@@ -4,7 +4,7 @@ import { memo, useMemo } from "react";
 import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
-import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider } from "./message-view/context";
+import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface Props {
@@ -29,7 +29,7 @@ interface Props {
   variant?: "answer" | "process";
   spacing?: number;
   turnSummary?: TurnCallSummary | null;
-  onSendPrompt?: (text: string) => void;
+  onSendPrompt?: PiWorkUiReplyHandler;
 }
 
 function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, onSendPrompt }: Props) {

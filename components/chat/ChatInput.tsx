@@ -86,6 +86,7 @@ interface Props {
 export interface ChatInputHandle {
   insertText: (text: string) => void;
   insertIfEmpty: (text: string) => void;
+  replaceAll: (text: string) => void;
   addImages: (files: File[]) => void;
   focus: () => void;
 }
@@ -467,6 +468,16 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   );
 
   useImperativeHandle(ref, () => ({
+    replaceAll(text: string) {
+      const ta = textareaRef.current;
+      setValue(text);
+      requestAnimationFrame(() => {
+        if (!ta) return;
+        ta.focus();
+        ta.style.height = "auto";
+        ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
+      });
+    },
     insertIfEmpty(text: string) {
       const ta = textareaRef.current;
       const current = ta ? ta.value : value;

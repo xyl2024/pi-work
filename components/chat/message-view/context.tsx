@@ -25,11 +25,16 @@ export function useFileLinkHandler(): FileLinkHandler | null {
   return useContext(FileLinkContext);
 }
 
-const PiWorkUiReplyContext = createContext<((text: string) => void) | null>(null);
+export interface PiWorkUiReplyHandler {
+  send: (text: string) => void;
+  fill: (text: string) => void;
+}
+
+const PiWorkUiReplyContext = createContext<PiWorkUiReplyHandler | null>(null);
 
 export const PiWorkUiReplyProvider = PiWorkUiReplyContext.Provider;
 
-export function usePiWorkUiReply(): ((text: string) => void) | null {
+export function usePiWorkUiReply(): PiWorkUiReplyHandler | null {
   return useContext(PiWorkUiReplyContext);
 }
 
