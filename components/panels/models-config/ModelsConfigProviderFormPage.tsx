@@ -3,13 +3,12 @@
 import { useI18n } from "@/hooks/useI18n";
 import { ProviderFields } from "@/components/settings/models-config/ProviderFields";
 import { AdvancedSettings } from "@/components/settings/models-config/AdvancedSettings";
-import { FormDangerZone, FormRawSection } from "@/components/panels/models-config/FormTail";
+import { FormRawSection } from "@/components/panels/models-config/FormTail";
 import {
   applyModelsConfigProviderRawEdit,
   beginModelsConfigProviderRawEdit,
   cancelModelsConfigProviderRawEdit,
   renameModelsConfigProvider,
-  requestModelsConfigProviderDelete,
   selectModelsConfigProblem,
   updateModelsConfigProvider,
   updateModelsConfigProviderRawEdit,
@@ -56,7 +55,7 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
         />
       </section>
 
-      <details className={styles.formSection}>
+      <details className={styles.formSection} open>
         <summary className={styles.formSectionHeader}>{t("Advanced")}</summary>
         <div className={styles.formSectionBody}>
           <AdvancedSettings
@@ -94,11 +93,6 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
         onDraftChange={updateModelsConfigProviderRawEdit}
         onCancel={cancelModelsConfigProviderRawEdit}
         onApply={applyModelsConfigProviderRawEdit}
-      />
-
-      <FormDangerZone
-        labelKey="Delete provider"
-        onDelete={() => requestModelsConfigProviderDelete(name)}
       />
     </div>
   );

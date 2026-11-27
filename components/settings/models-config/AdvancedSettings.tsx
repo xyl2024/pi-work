@@ -100,7 +100,7 @@ export function AdvancedSettings({ title, groups, emptyLabel }: AdvancedSettings
   const total = sections.reduce((count, section) => count + section.rows.length, 0);
 
   return (
-    <details className={styles.panel}>
+    <details className={styles.panel} open>
       <summary className={styles.summary}>
         <span className={styles.title}>{title}</span>
         {total > 0 && <span className={styles.count}>{total}</span>}

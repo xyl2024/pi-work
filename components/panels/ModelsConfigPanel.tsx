@@ -7,7 +7,6 @@ import {
   MODELS_CONFIG_ROOT_PAGE,
   clearModelsConfigProvider,
   modelsConfigPanel,
-  selectModelsConfigDirty,
   useModelsConfigPanel,
 } from "@/lib/client/models-config-panel";
 import {
@@ -28,6 +27,7 @@ import { ModelsConfigAddModelNamePage } from "./models-config/ModelsConfigAddMod
 import { ModelsConfigFillModelPage } from "./models-config/ModelsConfigFillModelPage";
 import { ModelsConfigCatalogPage } from "./models-config/ModelsConfigCatalogPage";
 import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
+import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
 import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
 import styles from "./models-config/models-config.module.css";
 
@@ -40,6 +40,7 @@ export function ModelsConfigPanel({
 }) {
   const { t } = useI18n();
   const { view, pages } = useModelsConfigPanel();
+  useModelsConfigAutosave();
   const { loaded, loadError, selected } = view;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -54,7 +55,6 @@ export function ModelsConfigPanel({
   const backToBrowse = useCallback(() => {
     modelsConfigPanel.back();
   }, []);
-  const dirty = selectModelsConfigDirty(view) || view.oauthInProgress;
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -109,7 +109,7 @@ export function ModelsConfigPanel({
           focusKey={`${page.kind}:${connectionPage?.providerId ?? selected?.name ?? ""}`}
         />
       </div>
-      {(formPage !== null || dirty || view.savedOk || view.saveError) && <ModelsConfigSaveBar />}
+      {(formPage !== null || view.saving || view.saveError || view.oauthInProgress) && <ModelsConfigSaveBar />}
     </div>
   );
 }

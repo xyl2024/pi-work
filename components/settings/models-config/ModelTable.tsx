@@ -13,15 +13,9 @@ export interface ModelTableItem {
   key: string;
   model: ModelTableModel;
   onOpen?: () => void;
+  onTest?: () => void;
+  onRemove?: () => void;
   badge?: string;
-}
-
-export interface ModelTableProps {
-  items: readonly ModelTableItem[];
-  onSelect?: (item: ModelTableItem) => void;
-  label?: string;
-  activeKey?: string | null;
-  onHoverItem?: (item: ModelTableItem) => void;
 }
 
 function unknownClass(value: string): string {
@@ -31,6 +25,8 @@ function unknownClass(value: string): string {
 export function ModelTableRow({
   model,
   onOpen,
+  onTest,
+  onRemove,
   badge,
   active = false,
   onHover,
@@ -38,6 +34,8 @@ export function ModelTableRow({
 }: {
   model: ModelTableModel;
   onOpen?: () => void;
+  onTest?: () => void;
+  onRemove?: () => void;
   badge?: string;
   active?: boolean;
   onHover?: () => void;
@@ -80,11 +78,55 @@ export function ModelTableRow({
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.context)}`}>{row.context}</td>
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.inputPrice)}`}>{row.inputPrice}</td>
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.outputPrice)}`}>{row.outputPrice}</td>
+      <td className={`${styles.cell} ${styles.actionCell}`}>
+        {onTest && (
+          <button
+            type="button"
+            className={styles.testButton}
+            aria-label={t("Test connection")}
+            title={t("Test connection")}
+            onClick={(event) => {
+              event.stopPropagation();
+              onTest();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" />
+            </svg>
+          </button>
+        )}
+        {onRemove && (
+          <button
+            type="button"
+            className={styles.removeButton}
+            aria-label={t("Delete")}
+            title={t("Delete")}
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemove();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+              <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
+            </svg>
+          </button>
+        )}
+      </td>
     </tr>
   );
 }
 
-export function ModelTable({ items, onSelect, label, activeKey = null, onHoverItem }: ModelTableProps) {
+export function ModelTable({ items, onSelect, label, activeKey = null, onHoverItem }: {
+  items: readonly ModelTableItem[];
+  onSelect?: (item: ModelTableItem) => void;
+  label?: string;
+  activeKey?: string | null;
+  onHoverItem?: (item: ModelTableItem) => void;
+}) {
   const { t } = useI18n();
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
 
@@ -97,9 +139,7 @@ export function ModelTable({ items, onSelect, label, activeKey = null, onHoverIt
       <thead>
         <tr>
           <th scope="col" className={styles.headCell}>{t("Model")}</th>
-          <th scope="col" className={styles.headCell}>
-            <span className={styles.srOnly}>{t("Capabilities")}</span>
-          </th>
+          <th scope="col" className={styles.headCell}>{t("Features")}</th>
           <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>{t("Context")}</th>
           <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
             {t("Input")}<span className={styles.unit}>$/M</span>
@@ -107,6 +147,7 @@ export function ModelTable({ items, onSelect, label, activeKey = null, onHoverIt
           <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
             {t("Output")}<span className={styles.unit}>$/M</span>
           </th>
+          <th scope="col" className={`${styles.headCell} ${styles.actionHead}`}>{t("Actions")}</th>
         </tr>
       </thead>
       <tbody>
@@ -121,6 +162,8 @@ export function ModelTable({ items, onSelect, label, activeKey = null, onHoverIt
               else rowRefs.current.delete(item.key);
             }}
             onHover={onHoverItem ? () => onHoverItem(item) : undefined}
+            onTest={item.onTest}
+            onRemove={item.onRemove}
             onOpen={item.onOpen ?? (onSelect ? () => onSelect(item) : undefined)}
           />
         ))}

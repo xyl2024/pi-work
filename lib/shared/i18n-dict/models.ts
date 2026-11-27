@@ -3,6 +3,8 @@ export const models = {
   "Providers": "提供商",
   "Provider settings": "提供商设置",
   "Delete provider": "删除提供商",
+  "Features": "特性",
+  "Actions": "操作",
   "Delete model": "删除模型",
   'Delete "{name}" and its {n} model definitions? This takes effect after saving.': '删除 "{name}" 及其 {n} 个模型定义？此操作在保存后生效。',
   'Delete model "{name}"? This takes effect after saving.': '删除模型 "{name}"？此操作在保存后生效。',
