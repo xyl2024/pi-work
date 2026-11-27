@@ -1,10 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Send, Square } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Plus, Send, Square } from "lucide-react";
 import { MessageView } from "@/components/chat/MessageView";
 import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
+import { PermissionDialog } from "@/components/chat/PermissionDialog";
+import { StreamingBubble } from "@/components/chat/StreamingBubble";
+import { StreamingMessageViewport } from "@/components/chat/StreamingMessageViewport";
+import { useScrollFollow } from "@/components/chat/chat-window/hooks/useScrollFollow";
 import { CollapseNonceProvider } from "@/components/chat/message-view/context";
+import {
+  endStreaming,
+  flushStreamingUpdateSync,
+  getStreamingSnapshot,
+  scheduleStreamingUpdate,
+  startStreaming,
+} from "@/hooks/streamingMessageStore";
+import { useStreamingMessage } from "@/hooks/useStreamingMessage";
 import { H5Unavailable } from "@/components/h5/H5Unavailable";
 import { IconButton } from "@/components/ui/IconButton";
 import { ProviderGearIcon, ProviderIcon, resolveProviderIcon } from "@/components/ui/ProviderIcon";
@@ -26,6 +38,7 @@ import {
   type SessionEvent,
   type SessionEventEffect,
 } from "@/lib/shared/session-events";
+import { STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX, STREAMING_VIEWPORT_MAX_WINDOW_RATIO } from "@/lib/shared/streamingViewportHeight";
 import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import styles from "./H5ChatPage.module.css";
@@ -156,7 +169,6 @@ function H5Conversation({
   const chat = useH5ChatState(store);
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [entryIds, setEntryIds] = useState<string[]>([]);
-  const [streaming, setStreaming] = useState<AgentMessage | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [collapseNonce, setCollapseNonce] = useState(0);
@@ -170,6 +182,46 @@ function H5Conversation({
   const preferredModelRef = useRef<ModelRef | null>(null);
   const runtimeRef = useRef(createSessionRuntimeState());
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const lastUserMsgRef = useRef<HTMLDivElement | null>(null);
+  const userScrolledUpRef = useRef(false);
+  const pendingScrollToUserRef = useRef(false);
+  const initialScrollDoneRef = useRef(false);
+  const [streamingMaxHeight, setStreamingMaxHeight] = useState(STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX);
+  const streamingState = useStreamingMessage(instanceId);
+
+  useEffect(() => {
+    const update = () =>
+      setStreamingMaxHeight(
+        Math.min(
+          window.innerHeight * STREAMING_VIEWPORT_MAX_WINDOW_RATIO,
+          STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX,
+        ),
+      );
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  useEffect(() => () => endStreaming(instanceId), [instanceId]);
+
+  const scrollFollow = useScrollFollow({
+    isActive: true,
+    scrollContainerRef: scrollRef,
+    messagesEndRef,
+    lastUserMsgRef,
+    pausedRef: userScrolledUpRef,
+    messageCount: messages.length,
+    pendingScrollToUserRef,
+    initialScrollDoneRef,
+  });
+
+  const lastUserIndex = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index].role === "user") return index;
+    }
+    return -1;
+  }, [messages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -247,11 +299,22 @@ function H5Conversation({
   const applyEffect = useCallback(
     (effect: SessionEventEffect) => {
       if (effect.kind === "stream_message") {
-        setStreaming(effect.message);
+        startStreaming(instanceId);
+        scheduleStreamingUpdate(instanceId, effect.message);
+        return;
+      }
+      if (effect.kind === "begin_stream") {
+        startStreaming(instanceId);
         return;
       }
       if (effect.kind === "settle_stream") {
-        setStreaming(null);
+        if (effect.message) flushStreamingUpdateSync(instanceId, effect.message);
+        endStreaming(instanceId, effect.keepForError);
+        return;
+      }
+      if (effect.kind === "end_streaming_view") {
+        const snapshot = getStreamingSnapshot(instanceId).streamingMessage;
+        endStreaming(instanceId, snapshot?.role === "assistant" && snapshot.stopReason === "error");
         return;
       }
       if (effect.kind === "enqueue_permission_request") {
@@ -270,7 +333,7 @@ function H5Conversation({
         void loadStatus().catch(() => {});
       }
     },
-    [loadHistory, loadStatus, store],
+    [instanceId, loadHistory, loadStatus, store],
   );
 
   const handleEvent = useCallback(
@@ -315,6 +378,7 @@ function H5Conversation({
         (frame as { type?: unknown }).type === H5_SESSION_ENDED_EVENT
       ) {
         connectedRef.current = false;
+        endStreaming(instanceId);
         store.markEnded();
         source.close();
         return;
@@ -331,10 +395,7 @@ function H5Conversation({
     };
   }, [presence, slug, instanceId, sessionId, streamToken, handleEvent, loadHistory, loadStatus, store]);
 
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [messages, streaming, chat.queuedFollowUps]);
+  const streamingVisible = streamingState.isStreaming && streamingState.hasContent;
 
   const submit = useCallback(() => {
     const text = input.trim();
@@ -403,30 +464,48 @@ function H5Conversation({
         onModelChange={selectModel}
         onClose={() => setModelPickerOpen(false)}
       />
-      <div ref={scrollRef} className={styles.messages}>
+      <div
+        ref={scrollRef}
+        className={styles.messages}
+        onScroll={scrollFollow.handleScroll}
+        onWheel={scrollFollow.handleWheel}
+        onTouchMove={scrollFollow.handleTouchMove}
+      >
         <div className={styles.inner}>
           <CollapseNonceProvider value={collapseNonce}>
-            {messages.map((message, index) => (
-              <MessageView
-                key={entryIds[index] ?? `message-${index}`}
-                message={viewOnlyOrigin(message)}
-                entryId={entryIds[index]}
-                toolResults={toolResults}
-                modelNames={{}}
-                modelIcons={{}}
-                sessionId={sessionId}
-                showTimestamp
-              />
-            ))}
-            {streaming && (
-              <MessageView
-                message={streaming}
-                isStreaming
-                toolResults={toolResults}
-                modelNames={{}}
-                modelIcons={{}}
-                sessionId={sessionId}
-              />
+            {messages.map((message, index) => {
+              const view = (
+                <MessageView
+                  message={viewOnlyOrigin(message)}
+                  entryId={entryIds[index]}
+                  toolResults={toolResults}
+                  modelNames={{}}
+                  modelIcons={{}}
+                  sessionId={sessionId}
+                  showTimestamp
+                />
+              );
+              return index === lastUserIndex ? (
+                <div key={entryIds[index] ?? `message-${index}`} ref={lastUserMsgRef}>
+                  {view}
+                </div>
+              ) : (
+                <Fragment key={entryIds[index] ?? `message-${index}`}>{view}</Fragment>
+              );
+            })}
+            {streamingVisible && (
+              <StreamingMessageViewport
+                tabId={instanceId}
+                maxHeight={streamingMaxHeight}
+                userScrollingUpRef={userScrolledUpRef}
+                onResumeAutoScroll={scrollFollow.handleResume}
+              >
+                <StreamingBubble
+                  tabId={instanceId}
+                  toolResults={toolResults}
+                  sessionId={sessionId}
+                />
+              </StreamingMessageViewport>
             )}
           </CollapseNonceProvider>
           {chat.queuedFollowUps > 0 && (
@@ -439,34 +518,35 @@ function H5Conversation({
                 : t("Send failed")}
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
       </div>
       {chat.pendingPermission && (
-        <div className={styles.permission} role="dialog" aria-modal="false">
-          <div className={styles.permissionTitle}>{t("Permission required")}</div>
-          <code className={styles.permissionCommand}>{chat.pendingPermission.command}</code>
-          <div className={styles.permissionActions}>
-            <button
-              type="button"
-              className={styles.permissionAllow}
-              onClick={() => void store.resolvePermission("allow_once")}
-            >
-              {t("Allow once")}
-            </button>
-            <button
-              type="button"
-              className={styles.permissionDeny}
-              onClick={() => void store.resolvePermission("deny")}
-            >
-              {t("Deny")}
-            </button>
-          </div>
-        </div>
+        <PermissionDialog
+          request={{
+            toolCallId: chat.pendingPermission.toolCallId,
+            ruleName: chat.pendingPermission.ruleName,
+            command: chat.pendingPermission.command,
+            sessionId: instanceId,
+          }}
+          decisions={["allow_once", "deny"]}
+          onDecide={(decision) => {
+            if (decision !== "allow_similar") void store.resolvePermission(decision);
+          }}
+        />
       )}
       {chat.permissionTimedOut && !chat.pendingPermission && (
         <div className={styles.permissionNotice}>
           {t("Confirmation timed out. The command was not run. Try again.")}
         </div>
+      )}
+      {scrollFollow.showToBottom && !chat.ended && (
+        <IconButton
+          className={styles.toBottom}
+          label={t("Scroll to bottom")}
+          icon={<ChevronDown size={16} />}
+          onClick={scrollFollow.handleToBottom}
+        />
       )}
       {chat.ended ? (
         <div className={styles.ended}>
