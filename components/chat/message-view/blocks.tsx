@@ -14,6 +14,7 @@ import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { codeTheme } from "@/lib/client/code-theme";
 import { highlightDiffLines, highlightLines } from "@/components/renderers/CodeTokens";
 import { fileLanguage } from "@/lib/shared/skill-files";
+import { closeOpenFence } from "@/lib/client/streaming-markdown";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
@@ -63,12 +64,13 @@ function ImageBlock({ block, onImageClick }: { block: ImageContent; onImageClick
 
 function TextBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick }: { block: TextContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void }) {
   const text = highlightTextAsHtml(block.text, keywords, isSearchMatch);
+  const source = isStreaming ? closeOpenFence(text) : text;
   const components = useMarkdownComponents(isStreaming, onImageClick);
 
   return (
     <div className="markdown-body">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {text}
+        {source}
       </ReactMarkdown>
     </div>
   );
@@ -107,6 +109,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
   };
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
   const text = highlightTextAsHtml(block.thinking, keywords, isSearchMatch);
+  const source = isStreaming ? closeOpenFence(text) : text;
 
   const flowing = Boolean(isStreaming) && !expanded;
   const streamingLine = useMemo(() => {
@@ -156,7 +159,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
         {expanded && (
           <div className="thinking-expanded markdown-body">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {text}
+              {source}
             </ReactMarkdown>
           </div>
         )}

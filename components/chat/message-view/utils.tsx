@@ -97,7 +97,7 @@ export function useMarkdownComponents(
           if (lang === "diff") {
             return <DiffBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
           }
-          return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} />;
+          return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} isStreaming={isStreaming} />;
         }
         return (
           <code

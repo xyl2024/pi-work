@@ -189,7 +189,7 @@ export function DiffBlock({ code, isStreaming }: Props) {
   };
 
   if (!result.renderable) {
-    return <CodeBlock code={code} lang="diff" />;
+    return <CodeBlock code={code} lang="diff" isStreaming={isStreaming} />;
   }
 
   const copy = () => {

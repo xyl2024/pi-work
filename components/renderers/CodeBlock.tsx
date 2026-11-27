@@ -14,13 +14,39 @@ import { copyText } from "@/lib/client/clipboard";
 interface Props {
   code: string;
   lang: string;
+  isStreaming?: boolean;
 }
 
-export function CodeBlock({ code, lang }: Props) {
+const STREAM_HIGHLIGHT_LINE_LIMIT = 300;
+
+const CODE_BODY_STYLE: React.CSSProperties = {
+  margin: 0,
+  padding: "10px 12px",
+  fontSize: 12,
+  lineHeight: 1.6,
+  borderRadius: 0,
+  border: "none",
+  background: "var(--bg)",
+  overflowX: "auto",
+  whiteSpace: "pre",
+  wordBreak: "normal",
+  overflowWrap: "normal",
+};
+
+const CODE_TEXT_STYLE: React.CSSProperties = {
+  fontFamily: "var(--font-mono)",
+  whiteSpace: "pre",
+  wordBreak: "normal",
+  overflowWrap: "normal",
+};
+
+export function CodeBlock({ code, lang, isStreaming }: Props) {
   const { isDark } = useTheme();
   const { t } = useI18n();
   const [copied, flashCopied] = useTransientFlag();
   const [hovered, setHovered] = useState(false);
+  const plainWhileStreaming =
+    Boolean(isStreaming) && code.split("\n").length > STREAM_HIGHLIGHT_LINE_LIMIT;
 
   const buttonColor = isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.78)";
   const labelColor = isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.45)";
@@ -68,34 +94,19 @@ export function CodeBlock({ code, lang }: Props) {
           background: "var(--bg)",
         }}
         >
-      <SyntaxHighlighter
-        language={lang || "text"}
-        className="syntax-highlighted-code"
-        style={codeTheme}
-        customStyle={{
-          margin: 0,
-          padding: "10px 12px",
-          fontSize: 12,
-          lineHeight: 1.6,
-          borderRadius: 0,
-          border: "none",
-          background: "var(--bg)",
-          overflowX: "auto",
-          whiteSpace: "pre",
-          wordBreak: "normal",
-          overflowWrap: "normal",
-        }}
-        codeTagProps={{
-          style: {
-            fontFamily: "var(--font-mono)",
-            whiteSpace: "pre",
-            wordBreak: "normal",
-            overflowWrap: "normal",
-          },
-        }}
-      >
-        {code}
-      </SyntaxHighlighter>
+      {plainWhileStreaming ? (
+        <pre style={{ ...CODE_BODY_STYLE, ...CODE_TEXT_STYLE }}>{code}</pre>
+      ) : (
+        <SyntaxHighlighter
+          language={lang || "text"}
+          className="syntax-highlighted-code"
+          style={codeTheme}
+          customStyle={CODE_BODY_STYLE}
+          codeTagProps={{ style: CODE_TEXT_STYLE }}
+        >
+          {code}
+        </SyntaxHighlighter>
+      )}
       <div
         style={{
           position: "absolute",
