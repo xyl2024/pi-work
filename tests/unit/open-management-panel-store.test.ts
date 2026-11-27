@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
+import { DEFAULT_H5_CONFIG, type H5Config } from "@/lib/shared/h5-config";
 import {
   openManagementPanel,
   selectOpenManagementProjects,
   selectOpenManagementPanelDirty,
+  selectOpenManagementDraftDirty,
 } from "@/lib/client/open-management-panel-store";
 import {
   setMainViewLeaveConfirm,
@@ -168,40 +170,40 @@ describe("openManagementPanel dirty drafts", () => {
   it("reports dirty only while a draft differs from its saved value", () => {
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
 
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(true);
 
-    openManagementPanel.markSaved("/ws/a", { ...CONFIG, toolNames: ["read"] });
+    openManagementPanel.markApiSaved("/ws/a", { ...CONFIG, toolNames: ["read"] });
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
   });
 
   it("keeps drafts per project when switching selection", () => {
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
-    openManagementPanel.setDraft("/ws/b", { ...CONFIG, toolNames: ["edit"] });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
+    openManagementPanel.setApiDraft("/ws/b", { ...CONFIG, toolNames: ["edit"] });
 
     const state = openManagementPanel.get();
-    expect(state.drafts["/ws/a"].draft.toolNames).toEqual(["read"]);
-    expect(state.drafts["/ws/b"].draft.toolNames).toEqual(["edit"]);
+    expect(state.drafts["/ws/a"].api?.draft.toolNames).toEqual(["read"]);
+    expect(state.drafts["/ws/b"].api?.draft.toolNames).toEqual(["edit"]);
     expect(selectOpenManagementPanelDirty(state)).toBe(true);
   });
 
   it("a freshly seeded draft matching the saved config is not dirty", () => {
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null }, { ...CONFIG_SAVED, toolNames: null });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null }, { ...CONFIG_SAVED, toolNames: null });
 
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
 
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(true);
   });
 
   it("is clean again after saving every touched project", () => {
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
-    openManagementPanel.setDraft("/ws/b", { ...CONFIG, toolNames: ["edit"] });
-    openManagementPanel.markSaved("/ws/b", { ...CONFIG, toolNames: ["edit"] });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG, toolNames: ["read"] });
+    openManagementPanel.setApiDraft("/ws/b", { ...CONFIG, toolNames: ["edit"] });
+    openManagementPanel.markApiSaved("/ws/b", { ...CONFIG, toolNames: ["edit"] });
 
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(true);
 
-    openManagementPanel.markSaved("/ws/a", { ...CONFIG, toolNames: ["read"] });
+    openManagementPanel.markApiSaved("/ws/a", { ...CONFIG, toolNames: ["read"] });
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
   });
 });
@@ -221,8 +223,8 @@ describe("openManagementPanel main-view leave guard", () => {
   });
 
   it("leaves without asking when no draft is dirty", async () => {
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null });
-    openManagementPanel.markSaved("/ws/a", { ...CONFIG_SAVED, toolNames: null });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null });
+    openManagementPanel.markApiSaved("/ws/a", { ...CONFIG_SAVED, toolNames: null });
     const confirmAsked = setConfirm(true);
 
     const allowed = await requestMainViewLeave({ view: "openManagement", intent: "switch_main_view" });
@@ -232,17 +234,17 @@ describe("openManagementPanel main-view leave guard", () => {
   });
 
   it("blocks leaving while a draft is dirty and confirm is cancelled, keeping the draft", async () => {
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
     setConfirm(false);
 
     const allowed = await requestMainViewLeave({ view: "openManagement", intent: "switch_main_view" });
 
     expect(allowed).toBe(false);
-    expect(openManagementPanel.get().drafts["/ws/a"].draft.toolNames).toEqual(["read"]);
+    expect(openManagementPanel.get().drafts["/ws/a"].api?.draft.toolNames).toEqual(["read"]);
   });
 
   it("discards drafts once the leave is confirmed", async () => {
-    openManagementPanel.setDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
     setConfirm(true);
 
     const allowed = await requestMainViewLeave({ view: "openManagement", intent: "switch_main_view" });
@@ -271,5 +273,64 @@ describe("openManagementPanel credential sync", () => {
     const row = openManagementPanel.get().rows.find((r) => r.cwd === "/ws/a");
     expect(row?.enabled).toBe(false);
     expect(openManagementPanel.get().rows.map((r) => r.cwd)).toContain("/ws/a");
+  });
+});
+
+const H5_SAVED: H5Config = { ...DEFAULT_H5_CONFIG };
+
+describe("openManagementPanel H5 drafts", () => {
+  it("keeps the API and H5 drafts of a project apart", () => {
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, toolNames: ["bash"] });
+
+    const drafts = openManagementPanel.get().drafts["/ws/a"];
+    expect(drafts.api?.draft.toolNames).toEqual(["read"]);
+    expect(drafts.h5?.draft.toolNames).toEqual(["bash"]);
+  });
+
+  it("reports dirty per tab", () => {
+    openManagementPanel.setH5Draft("/ws/a", H5_SAVED, H5_SAVED);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(false);
+
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, permissionMode: "full_access" });
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(true);
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "api")).toBe(false);
+  });
+
+  it("does not go dirty when only the H5 gate or slug changes", () => {
+    openManagementPanel.setH5Draft("/ws/a", H5_SAVED, H5_SAVED);
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, enabled: true, slug: "slug-1" });
+
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(false);
+  });
+
+  it("is clean again after saving the H5 draft", () => {
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
+    expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(true);
+
+    openManagementPanel.markH5Saved("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
+    expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
+  });
+
+  it("keeps H5 drafts across a tab switch", () => {
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, thinkingLevel: "low" });
+
+    openManagementPanel.selectChannel("h5");
+    openManagementPanel.selectChannel("api");
+
+    expect(openManagementPanel.get().drafts["/ws/a"].h5?.draft.thinkingLevel).toBe("low");
+    expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(true);
+  });
+
+  it("blocks leaving while an H5 draft is dirty", async () => {
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
+    setMainViewLeaveConfirm(() => false);
+
+    const allowed = await requestMainViewLeave({ view: "openManagement", intent: "switch_main_view" });
+
+    expect(allowed).toBe(false);
+    openManagementPanel.markH5Saved("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
+    setMainViewLeaveConfirm(null);
+    expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
   });
 });
