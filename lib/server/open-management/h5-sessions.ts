@@ -4,13 +4,13 @@ import { readH5Config } from "../open-api/credentials";
 
 const FILE_NAME = "open-management-h5-sessions.json";
 
-type H5SessionInstance = {
+export type H5SessionMapping = {
   sessionId: string;
   sessionFile: string;
   lastActiveAt: number;
 };
 
-type H5SessionStore = Record<string, Record<string, H5SessionInstance>>;
+type H5SessionStore = Record<string, Record<string, H5SessionMapping>>;
 
 function storePath(): string {
   return dataPath(FILE_NAME);
@@ -20,17 +20,52 @@ function readStore(): H5SessionStore {
   return readJsonSidecar<H5SessionStore>(storePath(), {});
 }
 
-export function activeH5SessionCount(cwd: string): number {
-  const slug = readH5Config(cwd).slug;
-  if (!slug) return 0;
-  return Object.keys(readStore()[slug] ?? {}).length;
+function slugOf(cwd: string): string | null {
+  return readH5Config(cwd).slug;
 }
 
-export function terminateH5Sessions(cwd: string): void {
-  const slug = readH5Config(cwd).slug;
-  if (!slug) return;
+export function readH5SessionMapping(
+  slug: string,
+  instanceId: string,
+): H5SessionMapping | null {
+  return readStore()[slug]?.[instanceId] ?? null;
+}
+
+export function writeH5SessionMapping(
+  slug: string,
+  instanceId: string,
+  mapping: Omit<H5SessionMapping, "lastActiveAt"> & { lastActiveAt?: number },
+): H5SessionMapping {
+  const store = readStore();
+  const instances = store[slug] ?? {};
+  const entry: H5SessionMapping = {
+    sessionId: mapping.sessionId,
+    sessionFile: mapping.sessionFile,
+    lastActiveAt: mapping.lastActiveAt ?? Date.now(),
+  };
+  instances[instanceId] = entry;
+  store[slug] = instances;
+  writeJsonSidecar(storePath(), store);
+  return entry;
+}
+
+export function listH5SessionInstances(slug: string): [string, H5SessionMapping][] {
+  return Object.entries(readStore()[slug] ?? {});
+}
+
+export function activeH5SessionCount(cwd: string): number {
+  const slug = slugOf(cwd);
+  if (!slug) return 0;
+  return listH5SessionInstances(slug).length;
+}
+
+export function clearH5SessionInstances(slug: string): void {
   const store = readStore();
   if (!store[slug]) return;
   delete store[slug];
   writeJsonSidecar(storePath(), store);
+}
+
+export function h5SlugOf(cwd: string): string | null {
+  return slugOf(cwd);
 }

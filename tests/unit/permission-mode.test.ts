@@ -8,6 +8,7 @@ import {
   DEFAULT_BACKGROUND_PERMISSION_MODE,
   isBackgroundPermissionMode,
   isPermissionMode,
+  isBackgroundSessionSource,
   isSessionPermissionMode,
   resolveBackgroundPermissionMode,
 } from "@/lib/shared/permission-mode";
@@ -335,5 +336,14 @@ describe("background permission modes", () => {
     for (const value of ["", "yolo", null, 1, {}]) {
       expect(isSessionPermissionMode(value)).toBe(false);
     }
+  });
+});
+
+describe("isBackgroundSessionSource", () => {
+  it("keeps h5 a foreground source", () => {
+    expect(isBackgroundSessionSource("h5")).toBe(false);
+    expect(isBackgroundSessionSource("user")).toBe(false);
+    expect(isBackgroundSessionSource("scheduled")).toBe(true);
+    expect(isBackgroundSessionSource("subagent")).toBe(true);
   });
 });

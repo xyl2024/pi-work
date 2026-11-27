@@ -763,7 +763,7 @@ export async function startRpcSession(
   sessionFile: string,
   cwd: string,
   toolNames?: ToolSelection,
-  source: "user" | "scheduled" | "subagent" = "user",
+  source: "user" | "scheduled" | "subagent" | "h5" = "user",
   options: StartRpcSessionOptions = {},
 ): Promise<{ session: AgentSessionWrapper; realSessionId: string }> {
   const effectiveToolNames: ToolSelection =

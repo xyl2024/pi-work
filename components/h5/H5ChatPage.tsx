@@ -1,0 +1,298 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Send, Square } from "lucide-react";
+import { MessageView } from "@/components/chat/MessageView";
+import { CollapseNonceProvider } from "@/components/chat/message-view/context";
+import { IconButton } from "@/components/ui/IconButton";
+import { useI18n } from "@/hooks/useI18n";
+import { getLocalStorage } from "@/lib/client/local-storage";
+import {
+  createH5ChatHttpAdapter,
+  createH5ChatStore,
+  useH5ChatState,
+} from "@/lib/client/h5-chat-store";
+import { createSessionRuntimeState } from "@/lib/shared/session-runtime-state";
+import {
+  reduceSessionInput,
+  type SessionEvent,
+  type SessionEventEffect,
+} from "@/lib/shared/session-events";
+import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
+import styles from "./H5ChatPage.module.css";
+
+interface Props {
+  slug: string;
+  projectName: string;
+}
+
+const INSTANCE_STORAGE_PREFIX = "pi-work:h5";
+
+function instanceStorageKey(slug: string): string {
+  return `${INSTANCE_STORAGE_PREFIX}:${slug}:instance`;
+}
+
+function createInstanceId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `inst-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function readInstanceId(slug: string): string {
+  const storage = getLocalStorage();
+  const existing = storage?.getItem(instanceStorageKey(slug));
+  if (existing) return existing;
+  const created = createInstanceId();
+  storage?.setItem(instanceStorageKey(slug), created);
+  return created;
+}
+
+function rotateInstanceId(slug: string): string {
+  const created = createInstanceId();
+  getLocalStorage()?.setItem(instanceStorageKey(slug), created);
+  return created;
+}
+
+function historyPath(slug: string, instanceId: string): string {
+  return `/api/h5/${encodeURIComponent(slug)}/session?instance=${encodeURIComponent(instanceId)}`;
+}
+
+function eventsPath(slug: string, instanceId: string): string {
+  return `/api/h5/${encodeURIComponent(slug)}/events?instance=${encodeURIComponent(instanceId)}`;
+}
+
+function displayMessage(message: AgentMessage): AgentMessage {
+  if (message.role === "user" && message.origin?.kind === "h5") {
+    return { ...message, origin: { kind: "web" } };
+  }
+  return message;
+}
+
+export function H5ChatPage({ slug, projectName }: Props) {
+  const [instanceId, setInstanceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInstanceId(readInstanceId(slug));
+  }, [slug]);
+
+  const startNewConversation = useCallback(() => {
+    setInstanceId(rotateInstanceId(slug));
+  }, [slug]);
+
+  if (!instanceId) return <div className={styles.page} />;
+
+  return (
+    <H5Conversation
+      key={instanceId}
+      slug={slug}
+      instanceId={instanceId}
+      projectName={projectName}
+      onStartNewConversation={startNewConversation}
+    />
+  );
+}
+
+function H5Conversation({
+  slug,
+  instanceId,
+  projectName,
+  onStartNewConversation,
+}: Props & {
+  instanceId: string;
+  onStartNewConversation: () => void;
+}) {
+  const { t } = useI18n();
+  const adapter = useMemo(() => createH5ChatHttpAdapter(slug), [slug]);
+  const store = useMemo(() => createH5ChatStore(adapter, instanceId), [adapter, instanceId]);
+  const chat = useH5ChatState(store);
+  const [messages, setMessages] = useState<AgentMessage[]>([]);
+  const [entryIds, setEntryIds] = useState<string[]>([]);
+  const [streaming, setStreaming] = useState<AgentMessage | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [collapseNonce, setCollapseNonce] = useState(0);
+  const runtimeRef = useRef(createSessionRuntimeState());
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    const res = await fetch(historyPath(slug, instanceId), { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      messages?: AgentMessage[];
+      entryIds?: string[];
+      sessionId?: string | null;
+    };
+    setMessages(Array.isArray(data.messages) ? data.messages : []);
+    setEntryIds(Array.isArray(data.entryIds) ? data.entryIds : []);
+    if (data.sessionId) setSessionId(data.sessionId);
+  }, [slug, instanceId]);
+
+  const loadStatus = useCallback(async () => {
+    const status = await adapter.status(instanceId);
+    store.applyStatus(status);
+    if (status.sessionId) setSessionId(status.sessionId);
+  }, [adapter, instanceId, store]);
+
+  const applyEffect = useCallback(
+    (effect: SessionEventEffect) => {
+      if (effect.kind === "stream_message") {
+        setStreaming(effect.message);
+        return;
+      }
+      if (effect.kind === "settle_stream") {
+        setStreaming(null);
+        return;
+      }
+      if (
+        effect.kind === "reload_session_after_turn" ||
+        effect.kind === "reload_session_after_compaction"
+      ) {
+        void loadHistory().catch(() => {});
+        void loadStatus().catch(() => {});
+      }
+    },
+    [loadHistory, loadStatus],
+  );
+
+  const handleEvent = useCallback(
+    (event: SessionEvent) => {
+      if (event.type === "connected") return;
+      if (event.type === "agent_start") setCollapseNonce((value) => value + 1);
+      const { state, effects } = reduceSessionInput(runtimeRef.current, event);
+      runtimeRef.current = state;
+      for (const effect of effects) applyEffect(effect);
+    },
+    [applyEffect],
+  );
+
+  useEffect(() => {
+    void loadHistory().catch(() => {});
+    void loadStatus().catch(() => {});
+  }, [loadHistory, loadStatus]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    const source = new EventSource(eventsPath(slug, instanceId));
+    source.onopen = () => {
+      void loadHistory().catch(() => {});
+      void loadStatus().catch(() => {});
+    };
+    source.onmessage = (message) => {
+      try {
+        handleEvent(JSON.parse(message.data) as SessionEvent);
+      } catch {}
+    };
+    return () => source.close();
+  }, [slug, instanceId, sessionId, handleEvent, loadHistory, loadStatus]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [messages, streaming, chat.queuedFollowUps]);
+
+  const submit = useCallback(() => {
+    const text = input.trim();
+    if (!text || chat.sending) return;
+    setInput("");
+    setMessages((previous) => [
+      ...previous,
+      { role: "user", content: text, timestamp: Date.now(), origin: { kind: "web" } },
+    ]);
+    void store
+      .send(text)
+      .then(() => loadStatus().catch(() => {}));
+  }, [input, chat.sending, store, loadStatus]);
+
+  const abort = useCallback(() => {
+    void store.abort().then(() => loadStatus().catch(() => {}));
+  }, [store, loadStatus]);
+
+  const toolResults = useMemo(() => {
+    const map = new Map<string, ToolResultMessage>();
+    for (const message of messages) {
+      if (message.role === "toolResult") map.set(message.toolCallId, message);
+    }
+    return map;
+  }, [messages]);
+
+  const streaming_ = chat.phase === "streaming";
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <span className={styles.project}>{projectName}</span>
+        <IconButton
+          label={t("New conversation")}
+          icon={<Plus size={14} />}
+          onClick={onStartNewConversation}
+        />
+      </header>
+      <div ref={scrollRef} className={styles.messages}>
+        <div className={styles.inner}>
+          <CollapseNonceProvider value={collapseNonce}>
+            {messages.map((message, index) => (
+              <MessageView
+                key={entryIds[index] ?? `message-${index}`}
+                message={displayMessage(message)}
+                entryId={entryIds[index]}
+                toolResults={toolResults}
+                modelNames={{}}
+                modelIcons={{}}
+                sessionId={sessionId}
+                showTimestamp
+              />
+            ))}
+            {streaming && (
+              <MessageView
+                message={streaming}
+                isStreaming
+                toolResults={toolResults}
+                modelNames={{}}
+                modelIcons={{}}
+                sessionId={sessionId}
+              />
+            )}
+          </CollapseNonceProvider>
+          {chat.queuedFollowUps > 0 && (
+            <div className={styles.queued}>{t("{count} queued", { count: chat.queuedFollowUps })}</div>
+          )}
+          {chat.error && <div className={styles.error}>{t("Send failed")}</div>}
+        </div>
+      </div>
+      <div className={styles.composer}>
+        <div className={styles.composerInner}>
+          <textarea
+            className={styles.input}
+            value={input}
+            placeholder={t("Send a task to the agent")}
+            aria-label={t("Send a task to the agent")}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+          />
+          {streaming_ || chat.sending ? (
+            <IconButton
+              label={t("Stop")}
+              className={styles.stop}
+              icon={<Square size={16} />}
+              onClick={abort}
+            />
+          ) : (
+            <IconButton
+              label={t("Send")}
+              variant="primary"
+              icon={<Send size={16} />}
+              disabled={!input.trim()}
+              onClick={submit}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

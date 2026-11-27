@@ -12,7 +12,7 @@ import type { ProviderCall } from "@/lib/shared/llm-audit-types";
 const PAGE_LIMIT = 10;
 
 type StatusFilter = "" | "ok" | "error";
-type SourceFilter = "" | "user" | "scheduled" | "subagent" | "direct" | "unknown";
+type SourceFilter = "" | "user" | "scheduled" | "subagent" | "h5" | "direct" | "unknown";
 
 function fmtTime(ts: number): string {
   const d = new Date(ts);
@@ -356,6 +356,7 @@ function Toolbar({
           ["user", t("User")],
           ["scheduled", t("Scheduled")],
           ["subagent", t("Subagent")],
+          ["h5", t("H5")],
           ["direct", t("Direct")],
           ["unknown", t("Unknown")],
         ] as Array<[SourceFilter, string]>).map(([value, label]) => (

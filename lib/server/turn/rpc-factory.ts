@@ -7,7 +7,7 @@ import type { ToolSelection } from "../../shared/types";
 import type { MessageOrigin } from "../../shared/message-origin";
 import type { SessionPermissionMode } from "../../shared/permission-mode";
 
-type RpcSessionSource = "scheduled" | "user" | "subagent";
+type RpcSessionSource = "scheduled" | "user" | "subagent" | "h5";
 
 type RpcThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 

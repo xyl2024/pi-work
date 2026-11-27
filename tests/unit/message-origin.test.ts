@@ -37,12 +37,14 @@ describe("normalizeMessageOrigin (缺省回退)", () => {
     expect(normalizeMessageOrigin(sub)).toEqual(sub);
     const openApi = { kind: "open-api", cwd: "/work/demo", name: "demo" };
     expect(normalizeMessageOrigin(openApi)).toEqual(openApi);
+    const h5 = { kind: "h5", cwd: "/work/demo", name: "demo" };
+    expect(normalizeMessageOrigin(h5)).toEqual(h5);
     expect(normalizeMessageOrigin({ kind: "web" })).toEqual({ kind: "web" });
   });
 });
 
 describe("isMessageOrigin (类型守卫)", () => {
-  it("接受五种合法形状", () => {
+  it("接受六种合法形状", () => {
     expect(isMessageOrigin({ kind: "web" })).toBe(true);
     expect(
       isMessageOrigin({ kind: "channel", channelId: "c", provider: "wechat", name: "n" }),
@@ -57,6 +59,7 @@ describe("isMessageOrigin (类型守卫)", () => {
       }),
     ).toBe(true);
     expect(isMessageOrigin({ kind: "open-api", cwd: "/work", name: "work" })).toBe(true);
+    expect(isMessageOrigin({ kind: "h5", cwd: "/work", name: "work" })).toBe(true);
   });
 
   it("拒绝非法形状（含字段缺失、类型不对）", () => {
@@ -66,6 +69,8 @@ describe("isMessageOrigin (类型守卫)", () => {
     expect(isMessageOrigin({ kind: "subagent-session", parentSessionId: "p" })).toBe(false);
     expect(isMessageOrigin({ kind: "open-api", cwd: "/work" })).toBe(false);
     expect(isMessageOrigin({ kind: "open-api", cwd: "", name: "work" })).toBe(false);
+    expect(isMessageOrigin({ kind: "h5", cwd: "/work" })).toBe(false);
+    expect(isMessageOrigin({ kind: "h5", cwd: "/work", name: "" })).toBe(false);
   });
 });
 
@@ -150,6 +155,16 @@ describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
     expect(d.label).toBe("demo");
     expect(d.hover).toEqual({
       key: "Message from open API {project}",
+      params: { project: "demo" },
+    });
+  });
+
+  it("H5：页面图标 + 项目名 + 来自 H5 的悬停键", () => {
+    const d = messageOriginDisplay({ kind: "h5", cwd: "/work/demo", name: "demo" });
+    expect(d.icon).toBe("MonitorSmartphone");
+    expect(d.label).toBe("demo");
+    expect(d.hover).toEqual({
+      key: "Message from H5 {project}",
       params: { project: "demo" },
     });
   });

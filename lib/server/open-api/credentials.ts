@@ -230,3 +230,16 @@ export function resolveBearerCwd(
   }
   return null;
 }
+
+export function resolveH5ChannelBySlug(
+  slug: string,
+): { cwd: string; config: H5Config } | null {
+  if (!slug) return null;
+  for (const [cwd, raw] of Object.entries(readRawStore())) {
+    const entry = normalizeOpenManagementEntry(cwd, raw);
+    if (entry.enabled && entry.h5.enabled && entry.h5.slug === slug) {
+      return { cwd, config: entry.h5 };
+    }
+  }
+  return null;
+}
