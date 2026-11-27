@@ -37,12 +37,15 @@ export interface H5StatusSnapshot {
   queuedFollowUps: number;
 }
 
+export type H5PermissionDecision = "allow_once" | "deny";
+
 export interface H5Session {
   readonly sessionId?: string;
   dispatchPrompt(text: string): Promise<void>;
   followUp(text: string): Promise<void>;
   abort(): Promise<void>;
   setModel(model: ModelRef): Promise<void>;
+  resolvePermission(toolCallId: string, decision: H5PermissionDecision): Promise<boolean>;
   status(): H5StatusSnapshot;
   waitTurnEnd(timeoutMs: number): Promise<boolean>;
 }
@@ -53,6 +56,8 @@ export interface H5SessionPort {
 }
 
 const SESSION_SOURCE = "h5" as const;
+
+export const H5_PERMISSION_GATE_TIMEOUT_MS = 60_000;
 
 const IDLE_SNAPSHOT: H5StatusSnapshot = {
   running: false,
@@ -69,7 +74,8 @@ function json(body: unknown, status: number): Response {
 function h5RuntimeOptions(config: H5Config): StartRpcSessionOptions {
   const model = config.allowedModels?.[0];
   return {
-    permissionMode: "full_access",
+    permissionMode: config.permissionMode,
+    permissionGateTimeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
     persistToolSelection: true,
     ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
     ...(config.thinkingLevel
@@ -118,6 +124,14 @@ class RpcH5Session implements H5Session {
     await this.wrapper.send({ type: "set_model", provider: model.provider, modelId: model.modelId });
   }
 
+  async resolvePermission(
+    toolCallId: string,
+    decision: H5PermissionDecision,
+  ): Promise<boolean> {
+    const result = await this.wrapper.send({ type: "permission_decision", toolCallId, decision });
+    return (result as { resolved?: boolean } | null)?.resolved === true;
+  }
+
   async waitTurnEnd(timeoutMs: number): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -159,6 +173,10 @@ class DormantH5Session implements H5Session {
     await (await this.wake()).setModel(model);
   }
 
+  async resolvePermission(): Promise<boolean> {
+    return false;
+  }
+
   async waitTurnEnd(): Promise<boolean> {
     return true;
   }
@@ -178,9 +196,6 @@ async function startH5RpcSession(
     SESSION_SOURCE,
     h5RuntimeOptions(config),
   );
-  if (started.session.permissionMode !== "full_access") {
-    await started.session.send({ type: "set_permission_mode", mode: "full_access" });
-  }
   return started;
 }
 
@@ -350,6 +365,37 @@ export async function handleH5SetModel(
   if (!session) return json({ error: "no_session" }, 404);
   await session.setModel(model);
   return json({ model }, 200);
+}
+
+export async function handleH5Permission(
+  req: Request,
+  slug: string,
+  port: H5SessionPort = rpcH5SessionPort,
+): Promise<Response> {
+  if (!resolveSlug(slug)) return json({ error: "not_found" }, 404);
+  const body = await readJsonBody(req);
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return json({ invalid_request: "body" }, 400);
+  }
+  const payload = body as Record<string, unknown>;
+  const instanceId = instanceFromRequest(req, payload);
+  if (!instanceId) return json({ invalid_request: "instance" }, 400);
+  const toolCallId = payload.toolCallId;
+  if (typeof toolCallId !== "string" || toolCallId.trim().length === 0) {
+    return json({ invalid_request: "toolCallId" }, 400);
+  }
+  const decision = payload.decision;
+  if (decision !== "allow_once" && decision !== "deny") {
+    return json({ invalid_request: "decision" }, 400);
+  }
+  const session = await port.findSession({ slug, instanceId });
+  if (!session) return json({ error: "not_found" }, 404);
+  const resolved = await session.resolvePermission(toolCallId, decision);
+  return json({ resolved }, 200);
+}
+
+export function rejectPendingH5Permissions(wrapper: AgentSessionWrapper): void {
+  wrapper.gates.invalidatePermissions();
 }
 
 export function activeH5SessionKeys(cwd: string): H5SessionKey[] {

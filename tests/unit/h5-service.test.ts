@@ -16,11 +16,13 @@ vi.mock("@/lib/server/rpc-manager", () => ({
 import {
   activeH5SessionKeys,
   handleH5Abort,
+  handleH5Permission,
   handleH5Prompt,
   handleH5SetModel,
   handleH5Status,
   rpcH5SessionPort,
   terminateH5Sessions,
+  type H5PermissionDecision,
   type H5Session,
   type H5SessionPort,
   type H5StatusSnapshot,
@@ -65,6 +67,8 @@ class FakeSession implements H5Session {
   actions: string[] = [];
   prompts: string[] = [];
   models: { provider: string; modelId: string }[] = [];
+  permissionDecisions: { toolCallId: string; decision: H5PermissionDecision }[] = [];
+  permissionResolved = true;
   private running = false;
 
   status(): H5StatusSnapshot {
@@ -94,6 +98,14 @@ class FakeSession implements H5Session {
   async setModel(model: { provider: string; modelId: string }): Promise<void> {
     this.actions.push("set_model");
     this.models.push(model);
+  }
+
+  async resolvePermission(
+    toolCallId: string,
+    decision: H5PermissionDecision,
+  ): Promise<boolean> {
+    this.permissionDecisions.push({ toolCallId, decision });
+    return this.permissionResolved;
   }
 
   waitTurnEnd(): Promise<boolean> {
@@ -436,19 +448,98 @@ describe("h5 session termination", () => {
   });
 });
 
+describe("h5 permission decisions", () => {
+  it("forwards an allow-once decision to the waiting gate", async () => {
+    const slug = channelFor("/work/demo");
+    const port = new FakePort();
+    await prompt(port, slug, { prompt: "hello", instance: "i1" });
+
+    const res = await handleH5Permission(
+      request("POST", `/api/h5/${slug}/permission`, {
+        instance: "i1",
+        toolCallId: "call-1",
+        decision: "allow_once",
+      }),
+      slug,
+      port,
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ resolved: true });
+    expect(port.sessionOf({ slug, instanceId: "i1" }).permissionDecisions).toEqual([
+      { toolCallId: "call-1", decision: "allow_once" },
+    ]);
+  });
+
+  it("forwards a deny decision", async () => {
+    const slug = channelFor("/work/demo");
+    const port = new FakePort();
+    await prompt(port, slug, { prompt: "hello", instance: "i1" });
+
+    const res = await handleH5Permission(
+      request("POST", `/api/h5/${slug}/permission`, {
+        instance: "i1",
+        toolCallId: "call-2",
+        decision: "deny",
+      }),
+      slug,
+      port,
+    );
+
+    expect(await res.json()).toEqual({ resolved: true });
+    expect(port.sessionOf({ slug, instanceId: "i1" }).permissionDecisions).toEqual([
+      { toolCallId: "call-2", decision: "deny" },
+    ]);
+  });
+
+  it("refuses allow-similar without touching the session", async () => {
+    const slug = channelFor("/work/demo");
+    const port = new FakePort();
+    await prompt(port, slug, { prompt: "hello", instance: "i1" });
+
+    const res = await handleH5Permission(
+      request("POST", `/api/h5/${slug}/permission`, {
+        instance: "i1",
+        toolCallId: "call-1",
+        decision: "allow_similar",
+      }),
+      slug,
+      port,
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ invalid_request: "decision" });
+    expect(port.sessionOf({ slug, instanceId: "i1" }).permissionDecisions).toEqual([]);
+  });
+
+  it("rejects an unknown slug", async () => {
+    const res = await handleH5Permission(
+      request("POST", "/api/h5/nope/permission", {
+        instance: "i1",
+        toolCallId: "call-1",
+        decision: "deny",
+      }),
+      "nope",
+      new FakePort(),
+    );
+
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("rpc h5 port", () => {
-  it("starts a foreground h5 session from the channel config and pins full access", async () => {
+  it("starts a foreground h5 session on the channel permission mode", async () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
     saveH5Config(cwd, {
       allowedModels: [{ provider: "anthropic", modelId: "claude" }],
       toolNames: ["read"],
+      permissionMode: "confirm",
       thinkingLevel: "low",
     });
     const send = vi.fn(async () => ({}));
     const wrapper = {
       sessionFile: "/tmp/h5.jsonl",
-      permissionMode: "confirm",
       isAlive: () => true,
       isRunning: () => false,
       snapshotPendingGates: () => [],
@@ -469,12 +560,13 @@ describe("rpc h5 port", () => {
     expect(args[3]).toEqual(["read"]);
     expect(args[4]).toBe("h5");
     expect(args[5]).toMatchObject({
-      permissionMode: "full_access",
+      permissionMode: "confirm",
+      permissionGateTimeoutMs: 60_000,
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
       persistToolSelection: true,
     });
-    expect(send).toHaveBeenCalledWith({ type: "set_permission_mode", mode: "full_access" });
+    expect(send).not.toHaveBeenCalled();
     expect(session.sessionId).toBe("s9");
     expect(readH5SessionMapping(slug, "i1")).toMatchObject({
       sessionId: "s9",

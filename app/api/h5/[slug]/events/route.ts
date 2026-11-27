@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { readH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
-import { rpcH5SessionPort } from "@/lib/server/open-management/h5-service";
+import { rpcH5SessionPort, rejectPendingH5Permissions } from "@/lib/server/open-management/h5-service";
 import { getRpcSession } from "@/lib/server/rpc-manager";
 
 type RouteContext = { params: Promise<{ slug: string }> };
@@ -64,6 +64,9 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
       const cleanup = () => {
         clearInterval(heartbeat);
         unsubscribe();
+        try {
+          rejectPendingH5Permissions(session);
+        } catch {}
         try { controller.close(); } catch {}
       };
 

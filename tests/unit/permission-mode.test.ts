@@ -6,6 +6,7 @@ import type { AgentSessionLike } from "@/lib/server/pi-types";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import {
   DEFAULT_BACKGROUND_PERMISSION_MODE,
+  canSwitchSessionPermissionMode,
   isBackgroundPermissionMode,
   isPermissionMode,
   isBackgroundSessionSource,
@@ -126,7 +127,7 @@ describe("evaluateDangerousCommand × permission mode", () => {
 
 function fakeWrapper(
   sessionId: string,
-  source: "user" | "scheduled" | "subagent" = "user",
+  source: "user" | "scheduled" | "subagent" | "h5" = "user",
   permissionMode: "confirm" | "full_access" | "auto_deny" = "confirm",
   background = false,
 ) {
@@ -345,5 +346,31 @@ describe("isBackgroundSessionSource", () => {
     expect(isBackgroundSessionSource("user")).toBe(false);
     expect(isBackgroundSessionSource("scheduled")).toBe(true);
     expect(isBackgroundSessionSource("subagent")).toBe(true);
+  });
+});
+
+describe("h5 permission modes", () => {
+  it("accepts confirm and full access and rejects auto-deny", () => {
+    expect(isPermissionMode("confirm")).toBe(true);
+    expect(isPermissionMode("full_access")).toBe(true);
+    expect(isPermissionMode("auto_deny")).toBe(false);
+  });
+
+  it("runs an h5 session as foreground so its mode stays switchable", () => {
+    const { wrapper } = fakeWrapper("h5-mode-session", "h5", "confirm", false);
+
+    expect(wrapper.isBackgroundSession).toBe(false);
+    expect(
+      canSwitchSessionPermissionMode(wrapper.permissionMode, wrapper.isBackgroundSession),
+    ).toBe(true);
+  });
+
+  it("still hard-blocks self-protection in both h5 modes", () => {
+    expect(evaluateDangerousCommand("pkill node", "confirm")).toMatchObject({
+      kind: "self_protected",
+    });
+    expect(evaluateDangerousCommand("shutdown -h now", "full_access")).toMatchObject({
+      kind: "self_protected",
+    });
   });
 });

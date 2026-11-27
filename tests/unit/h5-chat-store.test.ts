@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  H5_PERMISSION_TIMEOUT_MS,
   createH5ChatStore,
   type H5ChatAdapter,
   type H5ChatStatus,
+  type H5PermissionDecision,
 } from "@/lib/client/h5-chat-store";
 
 class FakeAdapter implements H5ChatAdapter {
@@ -11,6 +13,8 @@ class FakeAdapter implements H5ChatAdapter {
   aborts: string[] = [];
   models: { instanceId: string; provider: string; modelId: string }[] = [];
   statusCalls: string[] = [];
+  permissions: { instanceId: string; toolCallId: string; decision: H5PermissionDecision }[] = [];
+  permissionError: Error | null = null;
   nextStatus: H5ChatStatus = {
     running: false,
     phase: null,
@@ -41,6 +45,16 @@ class FakeAdapter implements H5ChatAdapter {
     this.models.push({ instanceId, ...model });
     return Promise.resolve();
   }
+
+  permission(
+    instanceId: string,
+    toolCallId: string,
+    decision: H5PermissionDecision,
+  ): Promise<void> {
+    this.permissions.push({ instanceId, toolCallId, decision });
+    if (this.permissionError) return Promise.reject(this.permissionError);
+    return Promise.resolve();
+  }
 }
 
 describe("h5 chat store", () => {
@@ -53,6 +67,8 @@ describe("h5 chat store", () => {
       queuedFollowUps: 0,
       sending: false,
       error: null,
+      pendingPermission: null,
+      permissionTimedOut: false,
     });
 
     const pending = store.send("hello");
@@ -65,6 +81,8 @@ describe("h5 chat store", () => {
       queuedFollowUps: 0,
       sending: false,
       error: null,
+      pendingPermission: null,
+      permissionTimedOut: false,
     });
   });
 
@@ -104,6 +122,8 @@ describe("h5 chat store", () => {
       queuedFollowUps: 0,
       sending: false,
       error: "network down",
+      pendingPermission: null,
+      permissionTimedOut: false,
     });
   });
 
@@ -132,5 +152,64 @@ describe("h5 chat store", () => {
       { instanceId: "inst-1", provider: "openai", modelId: "gpt-5" },
     ]);
     expect(store.getState().error).toBeNull();
+  });
+
+  it("queues a permission request and sends the chosen decision", async () => {
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+    const request = { toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" };
+
+    store.requestPermission(request);
+    expect(store.getState().pendingPermission).toEqual(request);
+
+    await store.resolvePermission("allow_once");
+
+    expect(adapter.permissions).toEqual([
+      { instanceId: "inst-1", toolCallId: "call-1", decision: "allow_once" },
+    ]);
+    expect(store.getState().pendingPermission).toBeNull();
+    expect(store.getState().permissionTimedOut).toBe(false);
+  });
+
+  it("sends a deny decision for the queued request", async () => {
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    store.requestPermission({ toolCallId: "call-2", ruleName: "rm -rf", command: "rm -rf /" });
+    await store.resolvePermission("deny");
+
+    expect(adapter.permissions).toEqual([
+      { instanceId: "inst-1", toolCallId: "call-2", decision: "deny" },
+    ]);
+    expect(store.getState().pendingPermission).toBeNull();
+  });
+
+  it("drops the card after 60 seconds and flags the timeout", async () => {
+    vi.useFakeTimers();
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    store.requestPermission({ toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" });
+    await vi.advanceTimersByTimeAsync(H5_PERMISSION_TIMEOUT_MS);
+
+    expect(H5_PERMISSION_TIMEOUT_MS).toBe(60_000);
+    expect(store.getState().pendingPermission).toBeNull();
+    expect(store.getState().permissionTimedOut).toBe(true);
+    expect(adapter.permissions).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it("clears the timeout notice when a fresh request arrives", async () => {
+    vi.useFakeTimers();
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    store.requestPermission({ toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" });
+    await vi.advanceTimersByTimeAsync(H5_PERMISSION_TIMEOUT_MS);
+    store.requestPermission({ toolCallId: "call-2", ruleName: "rm -rf", command: "rm -rf dist" });
+
+    expect(store.getState().permissionTimedOut).toBe(false);
+    expect(store.getState().pendingPermission?.toolCallId).toBe("call-2");
+    vi.useRealTimers();
   });
 });
