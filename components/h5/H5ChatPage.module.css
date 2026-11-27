@@ -91,29 +91,20 @@
 .permissionDeny {
   height: 32px;
   padding: 0 12px;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-muted);
   font-family: inherit;
   font-size: 12px;
-  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-base) var(--ease-standard);
 }
 
-.permissionAllow {
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
 .permissionAllow:hover {
-  background: var(--accent-hover);
-}
-
-.permissionDeny {
-  background: transparent;
-  color: var(--text-muted);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .permissionDeny:hover {
