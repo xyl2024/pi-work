@@ -6,7 +6,7 @@ import {
   PI_WORK_UI_REPLY_MARKER,
   PI_WORK_UI_SYSTEM_PROMPT_BLOCK,
 } from "@/lib/shared/pi-work-ui";
-import { composeAppendSystemPrompt } from "@/lib/server/web-tool-guidance";
+import { composeAppendSystemPrompt, PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 
 describe("parsePiWorkUi", () => {
   it("rejects empty and invalid json", () => {
@@ -159,7 +159,7 @@ describe("visual replies prompt injection", () => {
       memoryBlock: null,
       uiBlock: PI_WORK_UI_SYSTEM_PROMPT_BLOCK,
     });
-    expect(out).toEqual(["base", "session", PI_WORK_UI_SYSTEM_PROMPT_BLOCK]);
+    expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "session", PI_WORK_UI_SYSTEM_PROMPT_BLOCK]);
   });
 
   it("omits the ui block when disabled", () => {
@@ -171,6 +171,6 @@ describe("visual replies prompt injection", () => {
       memoryBlock: "memory",
       uiBlock: null,
     });
-    expect(out).toEqual(["base", "memory"]);
+    expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "memory"]);
   });
 });

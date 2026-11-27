@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
-import { composeAppendSystemPrompt, composeOverrideSystemPrompt } from "@/lib/server/web-tool-guidance";
+import {
+  composeAppendSystemPrompt,
+  composeOverrideSystemPrompt,
+  PI_WORK_ROLE_PROMPT_BLOCK,
+} from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
 import { readMemoryCwdOverrides, writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
 import { renderMemoryGuidance, renderMemoryEmptyState, MEMORY_INDEX_FILE, MEMORY_INDEX_HEADING } from "@/lib/shared/memory-two-tier";
@@ -36,7 +40,7 @@ describe("memory injection: prompt placement", () => {
       memoryBlock: "MEMORY block",
     });
 
-    expect(result).toEqual(["APPEND_SYSTEM user content", "SESSION block", "WEB block", "MEMORY block"]);
+    expect(result).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "APPEND_SYSTEM user content", "SESSION block", "WEB block", "MEMORY block"]);
   });
 
   it("appends the memory block in prefix mode even though session blocks are dropped", () => {
@@ -48,15 +52,15 @@ describe("memory injection: prompt placement", () => {
       memoryBlock: "MEMORY block",
     });
 
-    expect(result).toEqual(["WEB block", "MEMORY block"]);
+    expect(result).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "WEB block", "MEMORY block"]);
   });
 
   it("appends the memory block after the user override text in override mode", () => {
     expect(composeOverrideSystemPrompt("USER OVERRIDE", ["WEB block"], "MEMORY block")).toBe(
-      "USER OVERRIDE\n\nWEB block\n\nMEMORY block",
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\nWEB block\n\nMEMORY block`,
     );
     expect(composeOverrideSystemPrompt("USER OVERRIDE", [], "MEMORY block")).toBe(
-      "USER OVERRIDE\n\nMEMORY block",
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\nMEMORY block`,
     );
   });
 
@@ -69,8 +73,8 @@ describe("memory injection: prompt placement", () => {
         webBlocks: ["WEB"],
         memoryBlock: null,
       }),
-    ).toEqual(["APPEND", "WEB"]);
-    expect(composeOverrideSystemPrompt("USER OVERRIDE", [])).toBe("USER OVERRIDE");
+    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "APPEND", "WEB"]);
+    expect(composeOverrideSystemPrompt("USER OVERRIDE", [])).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE`);
   });
 });
 
