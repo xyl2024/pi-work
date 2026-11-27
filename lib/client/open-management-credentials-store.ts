@@ -28,7 +28,9 @@ export type OpenManagementCredentialAction =
   | "enableH5"
   | "resetH5Slug"
   | "disableH5"
-  | "disconnectH5Sessions";
+  | "disconnectH5Sessions"
+  | "enableAll"
+  | "disableAll";
 
 export type OpenManagementCopiedKind = "token" | "example" | "h5Link" | "h5Iframe";
 
@@ -44,6 +46,8 @@ export interface OpenManagementCredentialsAdapter {
   disableH5(cwd: string): Promise<OpenManagementCredentialEntry>;
   disconnectH5Sessions(cwd: string): Promise<OpenManagementCredentialEntry>;
   saveH5Config(cwd: string, config: H5Config): Promise<OpenManagementCredentialEntry>;
+  enableAll(cwd: string): Promise<OpenManagementCredentialEntry>;
+  disableAll(cwd: string): Promise<OpenManagementCredentialEntry>;
 }
 
 export interface OpenManagementCredentialsState {
@@ -72,6 +76,8 @@ export interface OpenManagementCredentialsStore {
   disableH5(): Promise<void>;
   disconnectH5Sessions(): Promise<void>;
   saveH5Config(config: H5Config): Promise<boolean>;
+  enableAll(): Promise<void>;
+  disableAll(): Promise<void>;
   markCopied(kind: OpenManagementCopiedKind): void;
 }
 
@@ -96,6 +102,12 @@ function entryPatch(entry: OpenManagementCredentialEntry): Partial<OpenManagemen
   };
 }
 
+const CONFIG_SAVE_FAILED = "Failed to save config";
+
+function saveErrorOf(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : CONFIG_SAVE_FAILED;
+}
+
 export function createOpenManagementCredentialsStore(
   adapter: OpenManagementCredentialsAdapter,
 ): OpenManagementCredentialsStore {
@@ -109,13 +121,29 @@ export function createOpenManagementCredentialsStore(
     state = { ...state, ...partial };
     emit();
   };
-  const run = async (action: OpenManagementCredentialAction, cwd: string): Promise<void> => {
+  const run = async (action: OpenManagementCredentialAction): Promise<void> => {
+    const cwd = state.cwd;
+    if (!cwd) return;
     patch({ busy: true, configError: null });
     try {
       const entry = await adapter[action](cwd);
       patch({ ...entryPatch(entry), busy: false, copied: null });
     } catch {
       patch({ phase: "error", busy: false });
+    }
+  };
+
+  const save = async (request: (cwd: string) => Promise<OpenManagementCredentialEntry>): Promise<boolean> => {
+    const cwd = state.cwd;
+    if (!cwd) return false;
+    patch({ busy: true, configError: null });
+    try {
+      const entry = await request(cwd);
+      patch({ ...entryPatch(entry), busy: false, copied: null });
+      return true;
+    } catch (error) {
+      patch({ busy: false, configError: saveErrorOf(error) });
+      return false;
     }
   };
 
@@ -138,47 +166,18 @@ export function createOpenManagementCredentialsStore(
           patch({ phase: "error" });
         });
     },
-    enable: () => (state.cwd ? run("enable", state.cwd) : Promise.resolve()),
-    reset: () => (state.cwd ? run("reset", state.cwd) : Promise.resolve()),
-    disable: () => (state.cwd ? run("disable", state.cwd) : Promise.resolve()),
-    resetSession: () => (state.cwd ? run("resetSession", state.cwd) : Promise.resolve()),
-    enableH5: () => (state.cwd ? run("enableH5", state.cwd) : Promise.resolve()),
-    resetH5Slug: () => (state.cwd ? run("resetH5Slug", state.cwd) : Promise.resolve()),
-    disableH5: () => (state.cwd ? run("disableH5", state.cwd) : Promise.resolve()),
-    disconnectH5Sessions: () =>
-      state.cwd ? run("disconnectH5Sessions", state.cwd) : Promise.resolve(),
-    async saveConfig(config) {
-      const cwd = state.cwd;
-      if (!cwd) return false;
-      patch({ busy: true, configError: null });
-      try {
-        const entry = await adapter.saveConfig(cwd, config);
-        patch({ ...entryPatch(entry), busy: false, copied: null });
-        return true;
-      } catch (err) {
-        patch({
-          busy: false,
-          configError: err instanceof Error && err.message ? err.message : "Failed to save config",
-        });
-        return false;
-      }
-    },
-    async saveH5Config(config) {
-      const cwd = state.cwd;
-      if (!cwd) return false;
-      patch({ busy: true, configError: null });
-      try {
-        const entry = await adapter.saveH5Config(cwd, config);
-        patch({ ...entryPatch(entry), busy: false, copied: null });
-        return true;
-      } catch (err) {
-        patch({
-          busy: false,
-          configError: err instanceof Error && err.message ? err.message : "Failed to save config",
-        });
-        return false;
-      }
-    },
+    enable: () => run("enable"),
+    reset: () => run("reset"),
+    disable: () => run("disable"),
+    resetSession: () => run("resetSession"),
+    enableH5: () => run("enableH5"),
+    resetH5Slug: () => run("resetH5Slug"),
+    disableH5: () => run("disableH5"),
+    disconnectH5Sessions: () => run("disconnectH5Sessions"),
+    enableAll: () => run("enableAll"),
+    disableAll: () => run("disableAll"),
+    saveConfig: (config) => save((cwd) => adapter.saveConfig(cwd, config)),
+    saveH5Config: (config) => save((cwd) => adapter.saveH5Config(cwd, config)),
     markCopied(kind) {
       patch({ copied: kind });
     },
@@ -230,6 +229,8 @@ export const openManagementHttpAdapter: OpenManagementCredentialsAdapter = {
   disableH5: (cwd) => requestEntry(cwd, "disableH5"),
   disconnectH5Sessions: (cwd) => requestEntry(cwd, "disconnectH5Sessions"),
   saveH5Config: (cwd, config) => requestEntry(cwd, "saveH5Config", config),
+  enableAll: (cwd) => requestEntry(cwd, "enableAll"),
+  disableAll: (cwd) => requestEntry(cwd, "disableAll"),
 };
 
 export function curlExample(host: string, token: string): string {

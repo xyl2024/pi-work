@@ -7,6 +7,7 @@ import {
   normalizeAllowedModels,
   normalizeH5Config,
   selectAllowedModels,
+  validateH5ConfigInput,
 } from "@/lib/shared/h5-config";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
@@ -68,8 +69,9 @@ describe("normalizeH5Config", () => {
     });
   });
 
-  it("prefills the default tool set when it is absent", () => {
+  it("prefills the default tool set when a stored entry has none", () => {
     expect(normalizeH5Config({}).toolNames).toEqual([...DEFAULT_CWD_TOOL_NAMES]);
+    expect(normalizeH5Config({ toolNames: null }).toolNames).toEqual([...DEFAULT_CWD_TOOL_NAMES]);
   });
 
   it("rejects an empty tool set", () => {
@@ -158,6 +160,36 @@ describe("h5ConfigProblem", () => {
 
   it("flags an empty tool set", () => {
     expect(h5ConfigProblem({ ...DEFAULT_H5_CONFIG, toolNames: [] })).toBe("toolNames");
+  });
+});
+
+describe("validateH5ConfigInput", () => {
+  it("requires an explicit non-empty tool set", () => {
+    expect(() => validateH5ConfigInput({})).toThrow(/toolNames/);
+    expect(() => validateH5ConfigInput({ toolNames: null })).toThrow(/toolNames/);
+    expect(() => validateH5ConfigInput({ toolNames: [] })).toThrow(/toolNames/);
+  });
+
+  it("keeps a complete input", () => {
+    expect(
+      validateH5ConfigInput({
+        allowedModels: null,
+        toolNames: ["read"],
+        permissionMode: "full_access",
+        thinkingLevel: null,
+      }),
+    ).toEqual({
+      enabled: false,
+      slug: null,
+      allowedModels: null,
+      toolNames: ["read"],
+      permissionMode: "full_access",
+      thinkingLevel: null,
+    });
+  });
+
+  it("rejects a non-object input", () => {
+    expect(() => validateH5ConfigInput(undefined)).toThrow(/config/);
   });
 });
 

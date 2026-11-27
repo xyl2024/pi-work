@@ -13,14 +13,20 @@ export type H5Config = {
   thinkingLevel: string | null;
 };
 
-export const DEFAULT_H5_CONFIG: H5Config = {
-  enabled: false,
-  slug: null,
-  allowedModels: null,
-  toolNames: [...DEFAULT_CWD_TOOL_NAMES],
-  permissionMode: DEFAULT_PERMISSION_MODE,
-  thinkingLevel: null,
-};
+export const DEFAULT_H5_CONFIG: H5Config = defaultH5Config();
+
+export function defaultH5Config(): H5Config {
+  return {
+    enabled: false,
+    slug: null,
+    allowedModels: null,
+    toolNames: [...DEFAULT_CWD_TOOL_NAMES],
+    permissionMode: DEFAULT_PERMISSION_MODE,
+    thinkingLevel: null,
+  };
+}
+
+export type H5ModelOption = ModelRef & { name: string };
 
 export class H5ConfigValidationError extends Error {
   readonly field: string;
@@ -64,6 +70,10 @@ export function normalizeAllowedModels(raw: unknown): ModelRef[] | null {
 
 function normalizeToolNames(raw: unknown): string[] {
   if (raw === undefined || raw === null) return [...DEFAULT_CWD_TOOL_NAMES];
+  return validateToolNames(raw);
+}
+
+function validateToolNames(raw: unknown): string[] {
   if (!Array.isArray(raw)) {
     throw new H5ConfigValidationError("toolNames", "toolNames must be an array of strings");
   }
@@ -108,19 +118,30 @@ function normalizeSlug(raw: unknown): string | null {
   return slug || null;
 }
 
-export function normalizeH5Config(values: unknown): H5Config {
-  if (!isRecord(values)) return { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] };
+function buildH5Config(values: Record<string, unknown>, toolNames: string[]): H5Config {
   return {
     enabled: values.enabled === true,
     slug: normalizeSlug(values.slug),
     allowedModels: normalizeAllowedModels(values.allowedModels),
-    toolNames: normalizeToolNames(values.toolNames),
+    toolNames,
     permissionMode: normalizePermissionMode(values.permissionMode),
     thinkingLevel: normalizeThinkingLevel(values.thinkingLevel),
   };
 }
 
-function modelRefsEqual(a: ModelRef[] | null, b: ModelRef[] | null): boolean {
+export function normalizeH5Config(values: unknown): H5Config {
+  if (!isRecord(values)) return defaultH5Config();
+  return buildH5Config(values, normalizeToolNames(values.toolNames));
+}
+
+export function validateH5ConfigInput(values: unknown): H5Config {
+  if (!isRecord(values)) {
+    throw new H5ConfigValidationError("config", "config must be an object");
+  }
+  return buildH5Config(values, validateToolNames(values.toolNames));
+}
+
+export function modelRefsEqual(a: ModelRef[] | null, b: ModelRef[] | null): boolean {
   if (a === null || b === null) return a === b;
   if (a.length !== b.length) return false;
   return a.every((entry, i) => entry.provider === b[i].provider && entry.modelId === b[i].modelId);
@@ -152,14 +173,16 @@ export function selectAllowedModels<T extends ModelRef>(
   return models.filter((model) => keys.has(modelKey(model)));
 }
 
-export function h5ConfigEquals(a: H5Config, b: H5Config): boolean {
+export function h5CapabilityEquals(a: H5Config, b: H5Config): boolean {
   return (
-    a.enabled === b.enabled &&
-    a.slug === b.slug &&
     modelRefsEqual(a.allowedModels, b.allowedModels) &&
     a.toolNames.length === b.toolNames.length &&
     a.toolNames.every((name, i) => name === b.toolNames[i]) &&
     a.permissionMode === b.permissionMode &&
     a.thinkingLevel === b.thinkingLevel
   );
+}
+
+export function h5ConfigEquals(a: H5Config, b: H5Config): boolean {
+  return a.enabled === b.enabled && a.slug === b.slug && h5CapabilityEquals(a, b);
 }

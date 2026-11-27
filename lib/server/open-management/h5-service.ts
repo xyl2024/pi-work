@@ -11,7 +11,11 @@ import { resolveH5ChannelBySlug } from "../open-api/credentials";
 import { isModelAllowed, type H5Config, type ModelRef } from "../../shared/h5-config";
 import type { MessageOrigin } from "../../shared/message-origin";
 import { registerH5Instance, clearH5Instances } from "./h5-instances";
-import { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT } from "./h5-limits";
+import {
+  H5_IDLE_RELEASE_MS,
+  H5_PERMISSION_GATE_TIMEOUT_MS,
+  H5_QUEUE_LIMIT,
+} from "../../shared/h5-limits";
 import {
   clearH5SessionInstances,
   h5SlugOf,
@@ -60,11 +64,6 @@ export interface H5SessionPort {
 }
 
 const SESSION_SOURCE = "h5" as const;
-
-export const H5_PERMISSION_GATE_TIMEOUT_MS = 60_000;
-
-export { H5_MAX_ACTIVE_INSTANCES } from "./h5-limits";
-export { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT };
 
 export type H5SessionEndReason = "released" | "terminated";
 
@@ -296,12 +295,6 @@ export const rpcH5SessionPort: H5SessionPort = {
   },
 };
 
-type H5Resolution = { cwd: string; config: H5Config };
-
-function resolveSlug(slug: string): H5Resolution | null {
-  return resolveH5ChannelBySlug(slug);
-}
-
 function instanceFromRequest(req: Request, body?: Record<string, unknown>): string | null {
   const fromQuery = new URL(req.url).searchParams.get("instance");
   if (fromQuery && fromQuery.trim()) return fromQuery.trim();
@@ -323,7 +316,7 @@ export async function handleH5Prompt(
   slug: string,
   port: H5SessionPort = rpcH5SessionPort,
 ): Promise<Response> {
-  const resolved = resolveSlug(slug);
+  const resolved = resolveH5ChannelBySlug(slug);
   if (!resolved) return json({ error: "not_found" }, 404);
   const body = await readJsonBody(req);
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
@@ -374,7 +367,7 @@ export async function handleH5Status(
   slug: string,
   port: H5SessionPort = rpcH5SessionPort,
 ): Promise<Response> {
-  if (!resolveSlug(slug)) return json({ error: "not_found" }, 404);
+  if (!resolveH5ChannelBySlug(slug)) return json({ error: "not_found" }, 404);
   const instanceId = instanceFromRequest(req);
   if (!instanceId) return json({ invalid_request: "instance" }, 400);
   const session = await port.findSession({ slug, instanceId });
@@ -389,7 +382,7 @@ export async function handleH5Abort(
   slug: string,
   port: H5SessionPort = rpcH5SessionPort,
 ): Promise<Response> {
-  if (!resolveSlug(slug)) return json({ error: "not_found" }, 404);
+  if (!resolveH5ChannelBySlug(slug)) return json({ error: "not_found" }, 404);
   const instanceId = instanceFromRequest(req);
   if (!instanceId) return json({ invalid_request: "instance" }, 400);
   const session = await port.findSession({ slug, instanceId });
@@ -403,7 +396,7 @@ export async function handleH5SetModel(
   slug: string,
   port: H5SessionPort = rpcH5SessionPort,
 ): Promise<Response> {
-  const resolved = resolveSlug(slug);
+  const resolved = resolveH5ChannelBySlug(slug);
   if (!resolved) return json({ error: "not_found" }, 404);
   const body = await readJsonBody(req);
   const payload = typeof body === "object" && body !== null && !Array.isArray(body)
@@ -428,7 +421,7 @@ export async function handleH5Permission(
   slug: string,
   port: H5SessionPort = rpcH5SessionPort,
 ): Promise<Response> {
-  if (!resolveSlug(slug)) return json({ error: "not_found" }, 404);
+  if (!resolveH5ChannelBySlug(slug)) return json({ error: "not_found" }, 404);
   const body = await readJsonBody(req);
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return json({ invalid_request: "body" }, 400);
@@ -452,12 +445,6 @@ export async function handleH5Permission(
 
 export function rejectPendingH5Permissions(wrapper: AgentSessionWrapper): void {
   wrapper.gates.invalidatePermissions();
-}
-
-export function activeH5SessionKeys(cwd: string): H5SessionKey[] {
-  const slug = h5SlugOf(cwd);
-  if (!slug) return [];
-  return listH5SessionInstances(slug).map(([instanceId]) => ({ slug, instanceId }));
 }
 
 export function terminateH5Sessions(cwd: string): void {

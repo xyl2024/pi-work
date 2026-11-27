@@ -1,15 +1,16 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type {
-  OpenApiConfiguredProject,
-  OpenApiExecutionConfig,
+import {
+  openApiExecutionConfigEquals,
+  type OpenApiConfiguredProject,
+  type OpenApiExecutionConfig,
 } from "@/lib/shared/open-api-execution-config";
 import {
   DEFAULT_OPEN_CHANNEL,
   type OpenChannel,
 } from "@/lib/shared/open-management";
-import { type H5Config } from "@/lib/shared/h5-config";
+import { h5CapabilityEquals, type H5Config } from "@/lib/shared/h5-config";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 
 export interface OpenManagementWorkspaceInput {
@@ -73,51 +74,12 @@ export function selectOpenManagementProjects(
   return rows;
 }
 
-function executionConfigEquals(
-  a: OpenApiExecutionConfig,
-  b: OpenApiExecutionConfig,
-): boolean {
-  const modelEquals =
-    (a.model === null && b.model === null) ||
-    (a.model !== null &&
-      b.model !== null &&
-      a.model.provider === b.model.provider &&
-      a.model.modelId === b.model.modelId);
-  const toolNamesEquals =
-    (a.toolNames === null && b.toolNames === null) ||
-    (a.toolNames !== null &&
-      b.toolNames !== null &&
-      a.toolNames.length === b.toolNames.length &&
-      a.toolNames.every((name, i) => name === b.toolNames?.[i]));
-  return modelEquals && toolNamesEquals && a.permissionMode === b.permissionMode && a.thinkingLevel === b.thinkingLevel;
-}
-
 export function selectOpenManagementApiDraftDirty(entry?: OpenManagementApiDraft): boolean {
-  return entry !== undefined && (entry.saved === undefined || !executionConfigEquals(entry.draft, entry.saved));
-}
-
-function h5DraftEquals(a: H5Config, b: H5Config): boolean {
-  return (
-    a.permissionMode === b.permissionMode &&
-    a.thinkingLevel === b.thinkingLevel &&
-    a.toolNames.length === b.toolNames.length &&
-    a.toolNames.every((name, i) => name === b.toolNames[i]) &&
-    modelRefsEqual(a, b)
-  );
-}
-
-function modelRefsEqual(a: H5Config, b: H5Config): boolean {
-  if (a.allowedModels === null || b.allowedModels === null) return a.allowedModels === b.allowedModels;
-  if (a.allowedModels.length !== b.allowedModels.length) return false;
-  return a.allowedModels.every(
-    (model, i) =>
-      model.provider === b.allowedModels?.[i].provider &&
-      model.modelId === b.allowedModels?.[i].modelId,
-  );
+  return entry !== undefined && (entry.saved === undefined || !openApiExecutionConfigEquals(entry.draft, entry.saved));
 }
 
 export function selectOpenManagementH5DraftDirty(entry?: OpenManagementH5Draft): boolean {
-  return entry !== undefined && (entry.saved === undefined || !h5DraftEquals(entry.draft, entry.saved));
+  return entry !== undefined && (entry.saved === undefined || !h5CapabilityEquals(entry.draft, entry.saved));
 }
 
 export function selectOpenManagementDraftDirty(

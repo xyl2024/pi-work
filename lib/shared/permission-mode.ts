@@ -40,6 +40,14 @@ export function resolveBackgroundPermissionMode(value: unknown): BackgroundPermi
   return isBackgroundPermissionMode(value) ? value : DEFAULT_BACKGROUND_PERMISSION_MODE;
 }
 
+export function resolveRequestedPermissionMode(
+  source: string,
+  requested: SessionPermissionMode | undefined,
+): SessionPermissionMode | null {
+  if (isBackgroundSessionSource(source)) return resolveBackgroundPermissionMode(requested);
+  return isPermissionMode(requested) ? requested : null;
+}
+
 export function isBackgroundSessionSource(source: string): boolean {
   return source === "scheduled" || source === "subagent";
 }

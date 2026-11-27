@@ -14,10 +14,10 @@ vi.mock("@/lib/server/rpc-manager", () => ({
 }));
 
 import {
-  H5_PERMISSION_GATE_TIMEOUT_MS,
   rejectPendingH5Permissions,
   rpcH5SessionPort,
 } from "@/lib/server/open-management/h5-service";
+import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
 import { InteractionGates } from "@/lib/server/interaction-gates";
 import type { AgentSessionWrapper } from "@/lib/server/rpc-manager";
@@ -64,7 +64,7 @@ function stubStart() {
 
 async function startConfigured(cwd: string, permissionMode: "confirm" | "full_access") {
   const slug = channelFor(cwd);
-  saveH5Config(cwd, { permissionMode });
+  saveH5Config(cwd, { permissionMode, toolNames: ["read"] });
   await rpcH5SessionPort.ensureSession({
     key: { slug, instanceId: "i1" },
     cwd,

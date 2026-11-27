@@ -1,6 +1,6 @@
 import { dataPath } from "../data-dir";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
-import { H5_MAX_ACTIVE_INSTANCES, H5_PRESENCE_TTL_MS } from "./h5-limits";
+import { H5_MAX_ACTIVE_INSTANCES, H5_PRESENCE_TTL_MS } from "../../shared/h5-limits";
 
 const FILE_NAME = "open-management-h5-instances.json";
 

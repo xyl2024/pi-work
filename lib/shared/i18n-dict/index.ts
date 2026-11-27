@@ -1,7 +1,7 @@
 import { askUserQuestions } from "./ask-user-questions";
 import { auth } from "./auth";
 import { EN_TRANSLATIONS as BASE_EN_TRANSLATIONS } from "./en";
-import { openManagement, openManagementEn } from "./open-management";
+import { openManagement } from "./open-management";
 import { chat } from "./chat";
 import { channels } from "./channels";
 import { commands } from "./commands";
@@ -23,10 +23,7 @@ import { usefulTips } from "./useful-tips";
 
 export type Locale = "en" | "zh";
 
-export const EN_TRANSLATIONS = {
-  ...openManagementEn,
-  ...BASE_EN_TRANSLATIONS,
-};
+export const EN_TRANSLATIONS = BASE_EN_TRANSLATIONS;
 
 export const ZH_TRANSLATIONS = {
   ...auth,

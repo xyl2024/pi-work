@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  H5_PERMISSION_TIMEOUT_MS,
   H5RequestError,
   createH5ChatStore,
   type H5ChatAdapter,
   type H5ChatStatus,
   type H5PermissionDecision,
 } from "@/lib/client/h5-chat-store";
+import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 
 class FakeAdapter implements H5ChatAdapter {
   prompts: { instanceId: string; text: string }[] = [];
@@ -209,9 +209,9 @@ describe("h5 chat store", () => {
     const store = createH5ChatStore(adapter, "inst-1");
 
     store.requestPermission({ toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" });
-    await vi.advanceTimersByTimeAsync(H5_PERMISSION_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(H5_PERMISSION_GATE_TIMEOUT_MS);
 
-    expect(H5_PERMISSION_TIMEOUT_MS).toBe(60_000);
+    expect(H5_PERMISSION_GATE_TIMEOUT_MS).toBe(60_000);
     expect(store.getState().pendingPermission).toBeNull();
     expect(store.getState().permissionTimedOut).toBe(true);
     expect(adapter.permissions).toEqual([]);
@@ -224,7 +224,7 @@ describe("h5 chat store", () => {
     const store = createH5ChatStore(adapter, "inst-1");
 
     store.requestPermission({ toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" });
-    await vi.advanceTimersByTimeAsync(H5_PERMISSION_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(H5_PERMISSION_GATE_TIMEOUT_MS);
     store.requestPermission({ toolCallId: "call-2", ruleName: "rm -rf", command: "rm -rf dist" });
 
     expect(store.getState().permissionTimedOut).toBe(false);

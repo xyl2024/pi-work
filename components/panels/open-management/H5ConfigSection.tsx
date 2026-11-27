@@ -129,7 +129,7 @@ export function H5ConfigSection({
         >
           {busy ? t("Saving...") : t("Save H5 config")}
         </button>
-        {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{configError}</span>}
+        {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{t(configError)}</span>}
       </div>
     </div>
   );

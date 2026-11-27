@@ -14,7 +14,7 @@ import {
   readH5ModelPreference,
   writeH5ModelPreference,
 } from "@/lib/client/h5-model-preference";
-import type { ModelRef } from "@/lib/shared/h5-config";
+import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
 import {
   createH5ChatHttpAdapter,
   createH5ChatStore,
@@ -34,8 +34,6 @@ interface Props {
   slug: string;
   projectName: string;
 }
-
-type H5ModelOption = ModelRef & { name: string };
 
 type H5ModelsResponse = {
   modelList?: H5ModelOption[];
@@ -112,7 +110,7 @@ function releasePresence(slug: string, instanceId: string): void {
   }
 }
 
-function displayMessage(message: AgentMessage): AgentMessage {
+function viewOnlyOrigin(message: AgentMessage): AgentMessage {
   if (message.role === "user" && message.origin?.kind === "h5") {
     return { ...message, origin: { kind: "web" } };
   }
@@ -411,7 +409,7 @@ function H5Conversation({
             {messages.map((message, index) => (
               <MessageView
                 key={entryIds[index] ?? `message-${index}`}
-                message={displayMessage(message)}
+                message={viewOnlyOrigin(message)}
                 entryId={entryIds[index]}
                 toolResults={toolResults}
                 modelNames={{}}

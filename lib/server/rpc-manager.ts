@@ -51,7 +51,7 @@ import {
   DEFAULT_PERMISSION_MODE,
   isBackgroundSessionSource,
   isPermissionMode,
-  resolveBackgroundPermissionMode,
+  resolveRequestedPermissionMode,
   type SessionPermissionMode,
 } from "../shared/permission-mode";
 import { readSessionPermissionMode, writeSessionPermissionMode } from "./session-permission-mode";
@@ -1082,15 +1082,12 @@ export async function startRpcSession(
     }
 
     const background = isBackgroundSessionSource(source);
+    const requestedPermissionMode = resolveRequestedPermissionMode(source, options.permissionMode);
     const wrapper = new AgentSessionWrapper(
       inner,
       source,
       cwd,
-      background
-        ? resolveBackgroundPermissionMode(options.permissionMode)
-        : isPermissionMode(options.permissionMode)
-          ? options.permissionMode
-          : readSessionPermissionMode(inner.sessionId),
+      requestedPermissionMode ?? readSessionPermissionMode(inner.sessionId),
       { piDocsManaged, background },
     );
     wrapper.setToolSelection(effectiveToolNames);

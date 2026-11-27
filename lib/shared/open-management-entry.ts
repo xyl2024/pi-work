@@ -1,5 +1,5 @@
 import {
-  DEFAULT_H5_CONFIG,
+  defaultH5Config,
   normalizeH5Config,
   type H5Config,
 } from "./h5-config";
@@ -54,13 +54,11 @@ function normalizeExecutionConfig(raw: unknown): OpenApiExecutionConfig {
 }
 
 function normalizeH5(raw: unknown): H5Config {
-  if (!isRecord(raw)) {
-    return { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] };
-  }
+  if (!isRecord(raw)) return defaultH5Config();
   try {
     return normalizeH5Config(raw);
   } catch {
-    return { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] };
+    return defaultH5Config();
   }
 }
 
@@ -77,7 +75,7 @@ export function normalizeOpenManagementEntry(
         executionConfig: normalizeExecutionConfig(value.api.executionConfig),
       }
     : {
-        enabled: true,
+        enabled,
         executionConfig: normalizeExecutionConfig(value.executionConfig),
       };
   return { enabled, token, api, h5: normalizeH5(value.h5) };
