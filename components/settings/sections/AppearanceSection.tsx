@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
+import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { useTheme, type ThemePreset } from "@/hooks/useTheme";
 import { ICONS } from "@/components/ui/icons";
 import { SegmentedControl } from "../controls";
@@ -17,9 +18,21 @@ const LOCALE_OPTIONS = [
   { value: "zh", label: "Chinese" },
 ] as const;
 
-export function AppearanceSection() {
+const AGENT_LANGUAGE_OPTIONS = [
+  { value: "en", label: "English" },
+  { value: "zh", label: "Chinese" },
+] as const;
+
+export function AppearanceSection({
+  config,
+  apply,
+}: {
+  config: PiWorkConfig;
+  apply: (computeNext: (prev: PiWorkConfig) => PiWorkConfig) => Promise<boolean>;
+}) {
   const { t, locale, setLocale } = useI18n();
   const { preset, setPreset } = useTheme();
+  const agentLanguage = config.agent_language.language;
 
   return (
     <>
@@ -49,7 +62,7 @@ export function AppearanceSection() {
 
       <SettingsGroup title={t("Language")}>
         <SettingsRow
-          title={t("Language")}
+          title={t("Interface language")}
           description={t("Language of the interface.")}
         >
           <SegmentedControl
@@ -59,7 +72,26 @@ export function AppearanceSection() {
               value: option.value,
               label: t(option.label),
             }))}
-            ariaLabel={t("Language")}
+            ariaLabel={t("Interface language")}
+          />
+        </SettingsRow>
+        <SettingsRow
+          title={t("Agent language")}
+          description={t("Language of the agent's system prompt. New sessions apply it; running sessions are not affected.")}
+        >
+          <SegmentedControl
+            value={agentLanguage}
+            onChange={(next) => {
+              void apply((prev) => ({
+                ...prev,
+                agent_language: { language: next as "en" | "zh" },
+              }));
+            }}
+            options={AGENT_LANGUAGE_OPTIONS.map((option) => ({
+              value: option.value,
+              label: t(option.label),
+            }))}
+            ariaLabel={t("Agent language")}
           />
         </SettingsRow>
       </SettingsGroup>

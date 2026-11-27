@@ -41,7 +41,7 @@ export const SETTINGS_PAGES = {
   profile: ({ onProfileSaved, reportDirty }) => (
     <ProfileSection onProfileSaved={onProfileSaved} onDirtyChange={reportDirty} />
   ),
-  appearance: () => <AppearanceSection />,
+  appearance: ({ config, apply }) => <AppearanceSection config={config} apply={apply} />,
   "right-bar": ({ config, apply }) => <RightBarSection config={config} apply={apply} />,
   assistant: ({ config, apply }) => <AssistantSection config={config} apply={apply} />,
   "text-selection-toolbar": ({ config, apply }) => (

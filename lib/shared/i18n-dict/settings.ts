@@ -240,7 +240,10 @@ export const settings = {
 
   "Events": "事件",
   "API key": "API 密钥",
+  "Interface language": "界面语言",
+  "Agent language": "Agent语言",
   "Language of the interface.": "界面语言。",
+  "Language of the agent's system prompt. New sessions apply it; running sessions are not affected.": "控制 Agent 系统提示词的语言。新会话生效，运行中的会话不受影响。",
   "Show the assistant entry in the sidebar.": "在侧栏显示助手入口。",
   "Show quick actions next to selected text.": "选中文本时显示快捷操作。",
   "Offer follow-up questions after each reply.": "每次回复后给出可追问的问题建议。",

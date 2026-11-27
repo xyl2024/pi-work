@@ -13,6 +13,12 @@ export interface DangerousPatternsConfig {
   full_access_by_default: boolean;
 }
 
+export type AgentLanguage = "en" | "zh";
+
+export interface AgentLanguageConfig {
+  language: AgentLanguage;
+}
+
 export interface AppendSystemConfig {
   enabled: boolean;
 }
@@ -52,6 +58,7 @@ export interface SuggestedPromptConfig {
 }
 
 export interface PiWorkConfig {
+  agent_language: AgentLanguageConfig;
   dangerous_patterns: DangerousPatternsConfig;
   right_side_bar: RightSideBarConfig;
   append_system: AppendSystemConfig;

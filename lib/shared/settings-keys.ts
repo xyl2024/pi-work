@@ -1,4 +1,5 @@
 import type {
+  AgentLanguageConfig,
   AppendSystemConfig,
   AssistantConfig,
   MemoryConfig,
@@ -13,6 +14,7 @@ import type { FileViewerConfig } from "./file-viewer-limits";
 import type { RightSideBarConfig } from "./right-bar";
 
 export const SETTINGS_OWNED_KEYS = [
+  "agent_language",
   "right_side_bar",
   "append_system",
   "load_pi_docs",
@@ -30,6 +32,7 @@ export const SETTINGS_OWNED_KEYS = [
 export type SettingsOwnedKey = (typeof SETTINGS_OWNED_KEYS)[number];
 
 export type SettingsPatch = Partial<{
+  agent_language: AgentLanguageConfig;
   right_side_bar: RightSideBarConfig;
   append_system: AppendSystemConfig;
   load_pi_docs: boolean;

@@ -5,6 +5,7 @@ import { createLogger } from "./logger";
 import { dataPath } from "./data-dir";
 import {
   UI_SOUND_EVENT_IDS,
+  type AgentLanguageConfig,
   type AppendSystemConfig,
   type DangerousPatternRule,
   type DangerousPatternsConfig,
@@ -92,6 +93,7 @@ function parseAssistant(raw: unknown): AssistantConfig {
 }
 
 const DEFAULT_CONFIG: PiWorkConfig = {
+  agent_language: { language: "en" },
   dangerous_patterns: DEFAULT_DANGEROUS_PATTERNS,
   right_side_bar: { ...DEFAULT_RIGHT_SIDE_BAR },
   append_system: { enabled: true },
@@ -199,6 +201,11 @@ function parseAppendSystem(raw: unknown): AppendSystemConfig {
 function parseMemory(raw: unknown): MemoryConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { enabled: false };
   return { enabled: (raw as Record<string, unknown>).enabled === true };
+}
+
+function parseAgentLanguage(raw: unknown): AgentLanguageConfig {
+  const language = (raw as Record<string, unknown> | null)?.language;
+  return { language: language === "zh" ? "zh" : "en" };
 }
 
 function parseVisualReplies(raw: unknown): VisualRepliesConfig {
@@ -367,6 +374,7 @@ export function readConfig(): PiWorkConfig {
       {
         dangerous_patterns: parseDangerousPatterns(cfg.dangerous_patterns),
         right_side_bar: parseRightSideBar(cfg.right_side_bar),
+        agent_language: parseAgentLanguage(cfg.agent_language),
         append_system: parseAppendSystem(cfg.append_system),
         load_pi_docs: typeof cfg.load_pi_docs === "boolean" ? cfg.load_pi_docs : true,
         text_selection_toolbar: parseTextSelectionToolbar(cfg.text_selection_toolbar),

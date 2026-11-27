@@ -102,6 +102,18 @@ function validateSuggestedPrompt(
   return { ok: true };
 }
 
+function validateAgentLanguage(raw: unknown): { ok: true } | { ok: false; error: string } {
+  if (raw === undefined) return { ok: true };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "agent_language must be an object" };
+  }
+  const language = (raw as Record<string, unknown>).language;
+  if (language !== undefined && language !== "en" && language !== "zh") {
+    return { ok: false, error: 'agent_language.language must be "en" or "zh"' };
+  }
+  return { ok: true };
+}
+
 function validateMemory(
   raw: unknown,
 ): { ok: true } | { ok: false; error: string } {
@@ -264,6 +276,17 @@ export async function PUT(req: Request) {
       }
     }
 
+    if (body.agent_language !== undefined) {
+      const agentLanguageCheck = validateAgentLanguage(body.agent_language);
+      if (!agentLanguageCheck.ok) {
+        log.warn("settings rejected: invalid agent_language", {
+          error: agentLanguageCheck.error,
+          durationMs: elapsedMs(startedAt),
+        });
+        return NextResponse.json({ error: agentLanguageCheck.error }, { status: 400 });
+      }
+    }
+
     if (body.memory !== undefined) {
       const memoryCheck = validateMemory(body.memory);
       if (!memoryCheck.ok) {
@@ -304,6 +327,9 @@ export async function PUT(req: Request) {
 
     const next: PiWorkConfig = {
       ...onDisk,
+      ...(isObject(body.agent_language)
+        ? { agent_language: body.agent_language as unknown as PiWorkConfig["agent_language"] }
+        : {}),
       ...(isObject(body.right_side_bar)
         ? {
             right_side_bar: mergeRightSideBar(

@@ -16,6 +16,7 @@ import {
 } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
+import { translateSystemPrompt } from "./system-prompt-i18n";
 import { loadPiWorkSkillsSafety } from "./pi-work-skills";
 import path from "node:path";
 
@@ -258,6 +259,15 @@ export class AgentSessionWrapper {
     const prompt = this.inner.systemPrompt ?? "";
     if (!this.piDocsManaged || !prompt || piDocsEnabled()) return prompt;
     return stripPiDocumentationSection(prompt);
+  }
+
+  displaySystemPrompt(): string {
+    let language: "en" | "zh" = "en";
+    try {
+      language = readConfig().agent_language.language;
+    } catch {
+    }
+    return translateSystemPrompt(this.effectiveSystemPrompt(), language);
   }
 
   private scheduleContextCompositionRefresh(): void {
@@ -564,7 +574,7 @@ export class AgentSessionWrapper {
             ? { percent: contextUsage.percent, contextWindow: contextUsage.contextWindow, tokens: contextUsage.tokens }
             : null,
           contextComposition: this.contextComposition,
-          systemPrompt: this.effectiveSystemPrompt(),
+          systemPrompt: this.displaySystemPrompt(),
           thinkingLevel: this.inner.agent.state?.thinkingLevel ?? "off",
           permissionMode: this.permissionMode,
           background: this.isBackgroundSession,
@@ -842,8 +852,10 @@ export async function startRpcSession(
     let memoryPromptBlock: string | null = null;
     let visualRepliesPromptBlock: string | null = null;
     let disabledSkillPaths = new Set<string>();
+    let agentLanguage: "en" | "zh" = "en";
     try {
       const cfg = readConfig();
+      agentLanguage = cfg.agent_language.language;
       disabledSkillPaths = new Set(cfg.disabled_skills[cwd] ?? []);
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
@@ -933,6 +945,11 @@ export async function startRpcSession(
               },
             ]
           : []),
+        (pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
+          pi.on("before_agent_start", (event) => ({
+            systemPrompt: translateSystemPrompt(event.systemPrompt, agentLanguage),
+          }));
+        },
         (pi) => {
           pi.on("tool_call", async (event) => {
             const isShellCall =
