@@ -504,6 +504,36 @@ export function openModelsConfigApiKey(providerId: string): void {
   modelsConfigPanel.patch({ rawEdit: null });
 }
 
+export function openModelsConfigConvert(providerId: string): void {
+  openPanelPage({ kind: "convert", providerId });
+}
+
+export async function convertModelsConfigProvider(
+  providerId: string,
+  modelIds: string[],
+): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/models-config/convert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerId, modelIds }),
+    });
+    const body = (await res.json()) as { name?: string; error?: string };
+    if (!res.ok || !body.name) return { ok: false, error: body.error ?? `HTTP ${res.status}` };
+    const raw = await fetchModelsConfigPayload();
+    const draft = modelsConfigDraftFrom(raw);
+    modelsConfigPanel.patch({
+      config: draft.config,
+      baseline: draft.baseline,
+      selected: { name: body.name, kind: "custom" },
+    });
+    openPanelPage({ kind: "provider", name: body.name });
+    return { ok: true, name: body.name };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
 export function openModelsConfigAddProvider(): void {
   openPanelPage({ kind: "addProvider" });
   modelsConfigPanel.patch({ rawEdit: null });

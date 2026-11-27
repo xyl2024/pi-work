@@ -556,3 +556,45 @@
   flex-direction: column;
   gap: 18px;
 }
+
+.convertList {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.convertRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.convertRow:hover {
+  background: var(--bg-hover);
+}
+.convertRow + .convertRow {
+  border-top: 1px solid var(--border-soft);
+}
+.convertName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.convertId {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.convertAll {
+  border-bottom: 1px solid var(--border-soft);
+  font-weight: 600;
+}

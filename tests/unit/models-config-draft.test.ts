@@ -11,6 +11,8 @@ import {
   withAddedModelFromCatalog,
   withCustomProvider,
   withModelFromCatalog,
+  withConvertedProvider,
+  convertedProviderName,
   withModel,
   withProvider,
   withRenamedProvider,
@@ -309,5 +311,76 @@ describe("modelsConfigProblem", () => {
       message: "not a JSON object",
       location: { providerName: null, index: null },
     });
+  });
+});
+
+describe("withConvertedProvider", () => {
+  const source = {
+    providerId: "acme",
+    baseUrl: "https://api.acme.com/v1",
+    headers: { "x-org": "org-1", "x-secret": null },
+    apiKey: "sk-test",
+    models: [
+      { id: "acme-large", name: "Acme Large", api: "openai-completions" },
+      { id: "acme-small", name: "Acme Small", api: "openai-completions" },
+    ],
+  };
+
+  it("creates an independently named provider with the api key inlined", () => {
+    const { config, name } = withConvertedProvider({ providers: {} }, ["acme", "other"], source);
+    expect(name).toBe("acme-custom");
+    expect(config.providers?.[name]).toEqual({
+      baseUrl: "https://api.acme.com/v1",
+      api: "openai-completions",
+      apiKey: "sk-test",
+      headers: { "x-org": "org-1" },
+      models: source.models,
+    });
+  });
+
+  it("suffixes the name until it collides with neither existing nor builtin providers", () => {
+    expect(convertedProviderName(["acme"], "acme")).toBe("acme-custom");
+    expect(convertedProviderName(["acme", "acme-custom"], "acme")).toBe("acme-custom-2");
+    expect(convertedProviderName(["acme", "acme-custom", "acme-custom-2"], "acme")).toBe("acme-custom-3");
+  });
+
+  it("falls back to the models' own baseUrl when the provider has none", () => {
+    const { config, name } = withConvertedProvider({ providers: {} }, ["acme"], {
+      providerId: "acme",
+      baseUrl: undefined,
+      headers: undefined,
+      apiKey: "sk-test",
+      models: [
+        { id: "acme-chat", api: "openai-completions", baseUrl: "https://acme.test/openai/v1" },
+        { id: "acme-claude", api: "anthropic-messages", baseUrl: "https://acme.test/anthropic" },
+      ],
+    });
+    const provider = config.providers?.[name];
+    expect(provider?.baseUrl).toBeUndefined();
+    expect(provider?.api).toBeUndefined();
+    expect(provider?.models?.map((model) => model.baseUrl)).toEqual([
+      "https://acme.test/openai/v1",
+      "https://acme.test/anthropic",
+    ]);
+  });
+
+  it("hoists a single shared model baseUrl to the provider level", () => {
+    const { config, name } = withConvertedProvider({ providers: {} }, ["acme"], {
+      providerId: "acme",
+      baseUrl: undefined,
+      headers: undefined,
+      apiKey: "sk-test",
+      models: [
+        { id: "acme-one", api: "anthropic-messages", baseUrl: "https://acme.test/anthropic" },
+        { id: "acme-two", api: "anthropic-messages", baseUrl: "https://acme.test/anthropic" },
+      ],
+    });
+    const provider = config.providers?.[name];
+    expect(provider?.baseUrl).toBe("https://acme.test/anthropic");
+    expect(provider?.api).toBe("anthropic-messages");
+  });
+
+  it("rejects an empty model selection", () => {
+    expect(() => withConvertedProvider({ providers: {} }, [], { ...source, models: [] })).toThrow();
   });
 });

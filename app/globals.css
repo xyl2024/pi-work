@@ -451,7 +451,7 @@ pre, code {
 }
 
 .thinking-collapsed {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   position: relative;
   white-space: nowrap;
@@ -541,7 +541,6 @@ pre, code {
   display: block;
   flex: 0 0 auto;
   width: max-content;
-  min-width: 100%;
   overflow: visible;
   text-overflow: clip;
   user-select: none;

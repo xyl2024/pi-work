@@ -5,6 +5,7 @@ import { ModelTable } from "@/components/settings/models-config/ModelTable";
 import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
 import { useModelsApi } from "@/components/settings/models-config/use-catalog-entries";
 import { runtimeModelTableItems } from "@/lib/shared/models-config-table";
+import { openModelsConfigConvert } from "@/lib/client/models-config-panel";
 import styles from "./models-config.module.css";
 
 export function ApiKeyModels({ providerId }: { providerId: string }) {
@@ -14,19 +15,30 @@ export function ApiKeyModels({ providerId }: { providerId: string }) {
     messages: { refreshSuccessKey: "Models refreshed", refreshFailureKey: "Failed to refresh models" },
   });
   const items = runtimeModelTableItems(data.modelList, providerId);
+  const catalogProvider = data.catalog.providers.find((provider) => provider.id === providerId);
 
   return (
     <section className={styles.authSection}>
       <div className={styles.toolbar}>
         <h3 className={styles.title}>{t("Available models")}</h3>
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() => { void refresh(); }}
-          disabled={loading || refreshing}
-        >
-          {refreshing ? t("Refreshing...") : t("Refresh models")}
-        </button>
+        <div className={styles.modelActions}>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.primary}`}
+            onClick={() => openModelsConfigConvert(providerId)}
+            disabled={loading || catalogProvider === undefined || catalogProvider.models.length === 0}
+          >
+            {t("Convert to custom models")}
+          </button>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => { void refresh(); }}
+            disabled={loading || refreshing}
+          >
+            {refreshing ? t("Refreshing...") : t("Refresh models")}
+          </button>
+        </div>
       </div>
       {loading ? (
         <ListSkeleton rows={4} label={t("Loading models...")} />
