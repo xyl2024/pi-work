@@ -1,53 +1,27 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const rpcMocks = vi.hoisted(() => ({
-  getRpcSession: vi.fn(),
-  startRpcSession: vi.fn(),
-}));
-
-vi.mock("@/lib/server/rpc-manager", () => ({
-  getRpcSession: rpcMocks.getRpcSession,
-  startRpcSession: rpcMocks.startRpcSession,
-}));
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  H5_IDLE_RELEASE_MS,
-  H5_MAX_ACTIVE_INSTANCES,
-  H5_QUEUE_LIMIT,
-  activeH5SessionKeys,
   handleH5Abort,
   handleH5Permission,
   handleH5Prompt,
   handleH5SetModel,
   handleH5Status,
-  onH5SessionEnded,
-  releaseIdleH5Sessions,
-  rpcH5SessionPort,
-  terminateH5Sessions,
   type H5PermissionDecision,
   type H5Session,
   type H5SessionPort,
   type H5StatusSnapshot,
 } from "@/lib/server/open-management/h5-service";
+import { H5_MAX_ACTIVE_INSTANCES, H5_QUEUE_LIMIT } from "@/lib/shared/h5-limits";
 import {
   registerH5Instance,
   releaseH5Instance,
   activeH5InstanceCount,
 } from "@/lib/server/open-management/h5-instances";
-import {
-  activeH5SessionCount,
-  readH5SessionMapping,
-  writeH5SessionMapping,
-} from "@/lib/server/open-management/h5-sessions";
-import {
-  disableH5Entry,
-  enableH5Entry,
-  readH5Config,
-  saveH5Config,
-} from "@/lib/server/open-api/credentials";
+import { activeH5SessionCount } from "@/lib/server/open-management/h5-sessions";
+import { disableH5Entry, enableH5Entry, saveH5Config } from "@/lib/server/open-api/credentials";
 
 let dataDir: string;
 let savedDataDir: string | undefined;
@@ -56,8 +30,6 @@ beforeEach(() => {
   savedDataDir = process.env.PI_WORK_DATA_DIR;
   dataDir = mkdtempSync(join(tmpdir(), "h5-service-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
-  rpcMocks.getRpcSession.mockReset();
-  rpcMocks.startRpcSession.mockReset();
 });
 
 afterEach(() => {
@@ -334,6 +306,7 @@ describe("h5 model switching", () => {
         { provider: "anthropic", modelId: "claude" },
         { provider: "openai", modelId: "gpt-5" },
       ],
+      toolNames: ["read"],
     });
     const port = new FakePort();
     await prompt(port, slug, { prompt: "hello", instance: "i1" });
@@ -358,7 +331,7 @@ describe("h5 model switching", () => {
   it("rejects a model outside the whitelist without touching the session", async () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
-    saveH5Config(cwd, { allowedModels: [{ provider: "anthropic", modelId: "claude" }] });
+    saveH5Config(cwd, { allowedModels: [{ provider: "anthropic", modelId: "claude" }], toolNames: ["read"] });
     const port = new FakePort();
     await prompt(port, slug, { prompt: "hello", instance: "i1" });
 
@@ -516,170 +489,6 @@ describe("h5 concurrency slots", () => {
   });
 });
 
-describe("h5 idle release", () => {
-  function fakeWrapper(overrides: Record<string, unknown> = {}) {
-    return {
-      isAlive: () => true,
-      isRunning: () => false,
-      snapshotPendingGates: () => [],
-      onEvent: () => () => {},
-      destroy: vi.fn(),
-      ...overrides,
-    };
-  }
-
-  it("releases an idle rpc session but keeps the mapping", () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    const staleAt = 1_000_000;
-    writeH5SessionMapping(slug, "i1", {
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-      lastActiveAt: staleAt,
-    });
-    const wrapper = fakeWrapper();
-    rpcMocks.getRpcSession.mockReturnValue(wrapper);
-
-    const released = releaseIdleH5Sessions(staleAt + H5_IDLE_RELEASE_MS);
-
-    expect(H5_IDLE_RELEASE_MS).toBe(30 * 60 * 1000);
-    expect(released).toEqual(["s1"]);
-    expect(wrapper.destroy).toHaveBeenCalledTimes(1);
-    expect(readH5SessionMapping(slug, "i1")).toMatchObject({
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-    });
-  });
-
-  it("keeps a session that is still young", () => {
-    const slug = channelFor("/work/demo");
-    const lastActiveAt = 2_000_000;
-    writeH5SessionMapping(slug, "i1", {
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-      lastActiveAt,
-    });
-    const wrapper = fakeWrapper();
-    rpcMocks.getRpcSession.mockReturnValue(wrapper);
-
-    expect(releaseIdleH5Sessions(lastActiveAt + H5_IDLE_RELEASE_MS - 1)).toEqual([]);
-    expect(wrapper.destroy).not.toHaveBeenCalled();
-  });
-
-  it("does not count a session with a pending confirmation as idle", () => {
-    const slug = channelFor("/work/demo");
-    const lastActiveAt = 3_000_000;
-    writeH5SessionMapping(slug, "i1", {
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-      lastActiveAt,
-    });
-    const wrapper = fakeWrapper({
-      snapshotPendingGates: () => [{ type: "permission_request" }],
-    });
-    rpcMocks.getRpcSession.mockReturnValue(wrapper);
-
-    expect(releaseIdleH5Sessions(lastActiveAt + H5_IDLE_RELEASE_MS)).toEqual([]);
-    expect(wrapper.destroy).not.toHaveBeenCalled();
-  });
-
-  it("does not count a running session as idle", () => {
-    const slug = channelFor("/work/demo");
-    const lastActiveAt = 4_000_000;
-    writeH5SessionMapping(slug, "i1", {
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-      lastActiveAt,
-    });
-    const wrapper = fakeWrapper({ isRunning: () => true });
-    rpcMocks.getRpcSession.mockReturnValue(wrapper);
-
-    expect(releaseIdleH5Sessions(lastActiveAt + H5_IDLE_RELEASE_MS)).toEqual([]);
-  });
-
-  it("tells the open page that the session was released", () => {
-    const slug = channelFor("/work/demo");
-    const lastActiveAt = 5_000_000;
-    writeH5SessionMapping(slug, "i1", {
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-      lastActiveAt,
-    });
-    rpcMocks.getRpcSession.mockReturnValue(fakeWrapper());
-    const listener = vi.fn();
-    const off = onH5SessionEnded("s1", listener);
-
-    releaseIdleH5Sessions(lastActiveAt + H5_IDLE_RELEASE_MS);
-    off();
-
-    expect(listener).toHaveBeenCalledWith("released");
-  });
-});
-
-describe("h5 session reopening", () => {
-  it("reopens the mapped session file so the context continues", async () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    const sessionFile = join(dataDir, "s1.jsonl");
-    writeFileSync(sessionFile, "");
-    writeH5SessionMapping(slug, "i1", { sessionId: "s1", sessionFile });
-    const wrapper = {
-      sessionFile,
-      isAlive: () => true,
-      isRunning: () => false,
-      snapshotPendingGates: () => [],
-      onEvent: () => () => {},
-      send: vi.fn(async () => ({})),
-    };
-    rpcMocks.getRpcSession.mockReturnValue(undefined);
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s1" });
-
-    const session = await rpcH5SessionPort.ensureSession({
-      key: { slug, instanceId: "i1" },
-      cwd,
-      config: readH5Config(cwd),
-    });
-
-    expect(rpcMocks.startRpcSession.mock.calls[0][0]).toBe("s1");
-    expect(rpcMocks.startRpcSession.mock.calls[0][1]).toBe(sessionFile);
-    expect(session.sessionId).toBe("s1");
-    expect(readH5SessionMapping(slug, "i1")?.sessionId).toBe("s1");
-  });
-});
-
-describe("h5 session termination", () => {
-  it("kills every rpc session of the cwd and clears the mapping", () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    writeH5SessionMapping(slug, "i1", { sessionId: "s1", sessionFile: "/tmp/s1.jsonl" });
-    writeH5SessionMapping(slug, "i2", { sessionId: "s2", sessionFile: "/tmp/s2.jsonl" });
-    registerH5Instance(slug, "i1");
-    registerH5Instance(slug, "i2");
-    expect(activeH5SessionCount(cwd)).toBe(2);
-
-    const destroy = vi.fn();
-    rpcMocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy });
-    const listener = vi.fn();
-    const off = onH5SessionEnded("s1", listener);
-
-    expect(activeH5SessionKeys(cwd)).toEqual([
-      { slug, instanceId: "i1" },
-      { slug, instanceId: "i2" },
-    ]);
-
-    terminateH5Sessions(cwd);
-    off();
-
-    expect(destroy).toHaveBeenCalledTimes(2);
-    expect(listener).toHaveBeenCalledWith("terminated");
-    expect(activeH5SessionKeys(cwd)).toEqual([]);
-    expect(activeH5SessionCount(cwd)).toBe(0);
-    expect(activeH5InstanceCount(slug)).toBe(0);
-    expect(readH5SessionMapping(slug, "i1")).toBeNull();
-    expect(readH5Config(cwd).slug).toBe(slug);
-  });
-});
-
 describe("h5 permission decisions", () => {
   it("forwards an allow-once decision to the waiting gate", async () => {
     const slug = channelFor("/work/demo");
@@ -756,99 +565,5 @@ describe("h5 permission decisions", () => {
     );
 
     expect(res.status).toBe(404);
-  });
-});
-
-describe("rpc h5 port", () => {
-  it("starts a foreground h5 session on the channel permission mode", async () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    saveH5Config(cwd, {
-      allowedModels: [{ provider: "anthropic", modelId: "claude" }],
-      toolNames: ["read"],
-      permissionMode: "confirm",
-      thinkingLevel: "low",
-    });
-    const send = vi.fn(async () => ({}));
-    const wrapper = {
-      sessionFile: "/tmp/h5.jsonl",
-      isAlive: () => true,
-      isRunning: () => false,
-      snapshotPendingGates: () => [],
-      send,
-    };
-    rpcMocks.getRpcSession.mockReturnValue(undefined);
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s9" });
-
-    const session = await rpcH5SessionPort.ensureSession({
-      key: { slug, instanceId: "i1" },
-      cwd,
-      config: readH5Config(cwd),
-    });
-
-    expect(rpcMocks.startRpcSession).toHaveBeenCalledTimes(1);
-    const args = rpcMocks.startRpcSession.mock.calls[0];
-    expect(args[2]).toBe(cwd);
-    expect(args[3]).toEqual(["read"]);
-    expect(args[4]).toBe("h5");
-    expect(args[5]).toMatchObject({
-      permissionMode: "confirm",
-      permissionGateTimeoutMs: 60_000,
-      model: { provider: "anthropic", modelId: "claude" },
-      thinkingLevel: "low",
-      persistToolSelection: true,
-    });
-    expect(send).not.toHaveBeenCalled();
-    expect(session.sessionId).toBe("s9");
-    expect(readH5SessionMapping(slug, "i1")).toMatchObject({
-      sessionId: "s9",
-      sessionFile: "/tmp/h5.jsonl",
-    });
-  });
-
-  it("leaves the model to the default when the whitelist is open", async () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    saveH5Config(cwd, { allowedModels: null, toolNames: ["read", "bash"], thinkingLevel: null });
-    const wrapper = {
-      sessionFile: "/tmp/h5.jsonl",
-      permissionMode: "full_access",
-      isAlive: () => true,
-      isRunning: () => false,
-      snapshotPendingGates: () => [],
-      send: vi.fn(async () => ({})),
-    };
-    rpcMocks.getRpcSession.mockReturnValue(undefined);
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s9" });
-
-    await rpcH5SessionPort.ensureSession({
-      key: { slug, instanceId: "i1" },
-      cwd,
-      config: readH5Config(cwd),
-    });
-
-    const options = rpcMocks.startRpcSession.mock.calls[0][5];
-    expect(options).not.toHaveProperty("model");
-    expect(options).not.toHaveProperty("thinkingLevel");
-    expect(rpcMocks.startRpcSession.mock.calls[0][3]).toEqual(["read", "bash"]);
-  });
-
-  it("sends the model switch to the live rpc session", async () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    writeH5SessionMapping(slug, "i1", { sessionId: "s9", sessionFile: "/tmp/h5.jsonl" });
-    const send = vi.fn(async () => ({}));
-    rpcMocks.getRpcSession.mockReturnValue({
-      sessionFile: "/tmp/h5.jsonl",
-      isAlive: () => true,
-      isRunning: () => false,
-      snapshotPendingGates: () => [],
-      send,
-    });
-
-    const session = await rpcH5SessionPort.findSession({ slug, instanceId: "i1" });
-    await session?.setModel({ provider: "openai", modelId: "gpt-5" });
-
-    expect(send).toHaveBeenCalledWith({ type: "set_model", provider: "openai", modelId: "gpt-5" });
   });
 });

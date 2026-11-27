@@ -2,12 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE_NAME, isAuthDisabled, verifySessionToken } from "@/lib/server/auth";
 import { isDesktopMode } from "@/lib/server/trust-boundary";
 import { resolveBearerCwd, resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
+import { isH5ApiPath, isH5PagePath, parseH5ApiPath, parseH5Path } from "@/lib/shared/h5-link";
 
 const OPEN_API_PREFIX = "/api/open/";
 const OPEN_API_DOC_PATH = "/api/open/openapi.json";
 
-const H5_PAGE_PREFIX = "/h5/";
-const H5_API_PREFIX = "/api/h5/";
 const H5_UNAVAILABLE_PATH = "/h5/unavailable";
 const H5_FRAME_ANCESTORS = "frame-ancestors *";
 
@@ -32,27 +31,15 @@ function withFrameAncestors(res: NextResponse): NextResponse {
   return res;
 }
 
-function h5PageSlug(pathname: string): string | null {
-  if (!pathname.startsWith(H5_PAGE_PREFIX)) return null;
-  const slug = pathname.slice(H5_PAGE_PREFIX.length);
-  return slug && !slug.includes("/") ? slug : null;
-}
-
-function h5ApiSlug(pathname: string): string | null {
-  if (!pathname.startsWith(H5_API_PREFIX)) return null;
-  const slug = pathname.slice(H5_API_PREFIX.length).split("/")[0];
-  return slug || null;
-}
-
 function h5PageResponse(pathname: string, req: NextRequest): NextResponse {
   if (pathname === H5_UNAVAILABLE_PATH) return withFrameAncestors(NextResponse.next());
-  const slug = h5PageSlug(pathname);
+  const slug = parseH5Path(pathname);
   if (slug && resolveH5ChannelBySlug(slug)) return withFrameAncestors(NextResponse.next());
   return withFrameAncestors(NextResponse.rewrite(new URL(H5_UNAVAILABLE_PATH, req.url)));
 }
 
 function h5ApiResponse(pathname: string): NextResponse | null {
-  const slug = h5ApiSlug(pathname);
+  const slug = parseH5ApiPath(pathname);
   if (!slug) return null;
   if (resolveH5ChannelBySlug(slug)) return NextResponse.next();
   return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -72,11 +59,11 @@ export default function authProxy(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  if (pathname === H5_UNAVAILABLE_PATH || pathname.startsWith(H5_PAGE_PREFIX)) {
+  if (isH5PagePath(pathname)) {
     return h5PageResponse(pathname, req);
   }
 
-  if (pathname.startsWith(H5_API_PREFIX)) {
+  if (isH5ApiPath(pathname)) {
     return h5ApiResponse(pathname) ?? NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 

@@ -1,7 +1,5 @@
 import { ModelRuntime, SettingsManager, getAgentDir } from "@earendil-works/pi-coding-agent";
-import { selectAllowedModels, type ModelRef } from "../../shared/h5-config";
-
-export type H5ModelOption = ModelRef & { name: string };
+import { selectAllowedModels, type H5ModelOption, type ModelRef } from "../../shared/h5-config";
 
 export type H5ModelCatalog = {
   modelList: H5ModelOption[];
@@ -9,10 +7,11 @@ export type H5ModelCatalog = {
 };
 
 function defaultModelOf(
+  cwd: string,
   available: readonly H5ModelOption[],
 ): ModelRef | null {
   try {
-    const settings = SettingsManager.create(process.cwd(), getAgentDir());
+    const settings = SettingsManager.create(cwd, getAgentDir());
     const provider = settings.getDefaultProvider();
     if (!provider) return null;
     return { provider, modelId: settings.getDefaultModel() ?? available[0]?.modelId ?? "" };
@@ -22,6 +21,7 @@ function defaultModelOf(
 }
 
 export async function readH5ModelCatalog(
+  cwd: string,
   allowed: ModelRef[] | null,
 ): Promise<H5ModelCatalog> {
   let available: H5ModelOption[] = [];
@@ -36,6 +36,6 @@ export async function readH5ModelCatalog(
     available = [];
   }
   const modelList = selectAllowedModels(available, allowed);
-  const current = allowed && allowed.length > 0 ? allowed[0] : defaultModelOf(available);
+  const current = allowed && allowed.length > 0 ? allowed[0] : defaultModelOf(cwd, available);
   return { modelList, current };
 }

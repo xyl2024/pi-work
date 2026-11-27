@@ -12,6 +12,7 @@ import {
   isBackgroundSessionSource,
   isSessionPermissionMode,
   resolveBackgroundPermissionMode,
+  resolveRequestedPermissionMode,
 } from "@/lib/shared/permission-mode";
 
 const root = mkdtempSync(join(tmpdir(), "pi-work-permission-mode-"));
@@ -372,5 +373,22 @@ describe("h5 permission modes", () => {
     expect(evaluateDangerousCommand("shutdown -h now", "full_access")).toMatchObject({
       kind: "self_protected",
     });
+  });
+});
+
+describe("resolveRequestedPermissionMode", () => {
+  it("lets an explicit foreground mode win over the sidecar", () => {
+    expect(resolveRequestedPermissionMode("h5", "confirm")).toBe("confirm");
+    expect(resolveRequestedPermissionMode("user", "full_access")).toBe("full_access");
+  });
+
+  it("falls back to the sidecar when a foreground start asks for nothing", () => {
+    expect(resolveRequestedPermissionMode("user", undefined)).toBeNull();
+    expect(resolveRequestedPermissionMode("h5", undefined)).toBeNull();
+  });
+
+  it("keeps a background source on the background tiers", () => {
+    expect(resolveRequestedPermissionMode("scheduled", undefined)).toBe("auto_deny");
+    expect(resolveRequestedPermissionMode("subagent", "full_access")).toBe("full_access");
   });
 });

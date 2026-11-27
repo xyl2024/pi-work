@@ -3,10 +3,10 @@ import type { SessionEvent } from "@/lib/shared/session-events";
 import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import {
-  H5_IDLE_RELEASE_MS,
   readH5SessionMapping,
   touchH5SessionMapping,
 } from "@/lib/server/open-management/h5-sessions";
+import { H5_IDLE_RELEASE_MS } from "@/lib/shared/h5-limits";
 import {
   onH5SessionEnded,
   rpcH5SessionPort,

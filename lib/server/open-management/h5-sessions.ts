@@ -3,7 +3,6 @@ import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import { readH5Config } from "../open-api/credentials";
 import { activeH5InstanceCount } from "./h5-instances";
 
-export { H5_IDLE_RELEASE_MS } from "./h5-limits";
 
 const FILE_NAME = "open-management-h5-sessions.json";
 
