@@ -126,6 +126,10 @@ export const chat = {
   "New conversation": "新对话",
   "{count} queued": "{count} 条排队",
   "Send failed": "发送失败",
+  "The reply queue is full. Wait for the current answer to finish.":
+    "排队已满，等当前回答结束后再发。",
+  "The session has ended": "会话已结束",
+  "Start a new conversation": "新开一段对话",
   "This link is unavailable": "此链接不可用",
   "Ask for a new link from whoever shared it.": "请向分享链接的人索取新链接。",
   "Message from H5 {project}": "来自 H5 {project}",

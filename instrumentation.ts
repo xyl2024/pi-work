@@ -23,4 +23,5 @@ export async function register(): Promise<void> {
   await safeBootstrap("memory-migration", () => import("@/lib/server/memory-migration").then((m) => ({ bootstrap: () => m.runMemoryMigration() })));
   await safeBootstrap("subagents", () => import("@/lib/server/subagent-startup"));
   await safeBootstrap("terminal",  () => import("@/lib/server/terminal/startup"));
+  await safeBootstrap("open-management", () => import("@/lib/server/open-management/startup"));
 }

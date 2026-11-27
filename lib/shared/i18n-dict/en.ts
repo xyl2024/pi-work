@@ -26,6 +26,10 @@ export const EN_TRANSLATIONS = {
   "New conversation": "New conversation",
   "{count} queued": "{count} queued",
   "Send failed": "Send failed",
+  "The reply queue is full. Wait for the current answer to finish.":
+    "The reply queue is full. Wait for the current answer to finish.",
+  "The session has ended": "The session has ended",
+  "Start a new conversation": "Start a new conversation",
   "This link is unavailable": "This link is unavailable",
   "Ask for a new link from whoever shared it.": "Ask for a new link from whoever shared it.",
   "Message from H5 {project}": "From H5 in {project}",
