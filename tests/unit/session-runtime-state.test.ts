@@ -3,6 +3,7 @@ import {
   createSeenLedger,
   createSessionRuntimeState,
   inFlightToolResultsOf,
+  mergeInFlightToolPartialResult,
   patchSessionRuntimeState,
   removeInFlightTool,
   upsertInFlightTool,
@@ -97,12 +98,19 @@ describe("session runtime state", () => {
     expect(inFlightToolResultsOf(noResult.inFlightTools).size).toBe(0);
   });
 
-  it("records a started tool call with name, args and an empty result", () => {
+  it("records a started tool call with name and args, without a result", () => {
     const tools = upsertInFlightTool(new Map(), "call-1", "bash", { command: "git status" });
     const entry = tools.get("call-1");
     expect(entry?.name).toBe("bash");
     expect(entry?.args).toEqual({ command: "git status" });
-    expect(entry?.result).toMatchObject({ role: "toolResult", toolCallId: "call-1", toolName: "bash", content: [] });
+    expect(entry?.result).toBeUndefined();
+    expect(inFlightToolResultsOf(tools).size).toBe(0);
+  });
+
+  it("creates the result on first partial update", () => {
+    const tools = upsertInFlightTool(new Map(), "call-1", "bash", { command: "ls" });
+    const merged = mergeInFlightToolPartialResult(tools, "call-1", { content: [{ type: "text", text: "partial" }] });
+    expect(merged?.get("call-1")?.result).toMatchObject({ toolCallId: "call-1", toolName: "bash" });
   });
 
   it("keeps the accumulated result when a start is replayed", () => {

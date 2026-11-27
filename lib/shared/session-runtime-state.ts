@@ -159,12 +159,7 @@ export function upsertInFlightTool(
   next.set(id, {
     name,
     args,
-    result: existing?.result ?? {
-      role: "toolResult",
-      toolCallId: id,
-      toolName: name,
-      content: [],
-    },
+    ...(existing?.result ? { result: existing.result } : {}),
   });
   return next;
 }
@@ -179,7 +174,10 @@ export function mergeInFlightToolPartialResult(
   const next = new Map(inFlightTools);
   next.set(id, {
     ...existing,
-    result: { ...existing.result, ...patch } as ToolResultMessage,
+    result: {
+      ...(existing.result ?? { role: "toolResult" as const, toolCallId: id, toolName: existing.name, content: [] }),
+      ...patch,
+    } as ToolResultMessage,
   });
   return next;
 }
