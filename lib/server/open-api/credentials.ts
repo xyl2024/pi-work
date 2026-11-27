@@ -12,6 +12,18 @@ import {
   type OpenApiConfiguredProject,
   type OpenApiExecutionConfig,
 } from "../../shared/open-api-execution-config";
+import {
+  DEFAULT_H5_CONFIG,
+  H5ConfigValidationError,
+  h5ConfigEquals,
+  normalizeH5Config,
+  type H5Config,
+} from "../../shared/h5-config";
+import {
+  normalizeOpenManagementEntry,
+  openManagementEntryToStorage,
+  type OpenManagementEntry,
+} from "../../shared/open-management-entry";
 
 const FILE_NAME = "open-api-tokens.json";
 
@@ -34,28 +46,22 @@ function normalizeExecutionConfig(values: ExecutionConfigValues): OpenApiExecuti
 }
 
 function executionConfigEquals(a: OpenApiExecutionConfig, b: OpenApiExecutionConfig): boolean {
-  return (
-    JSON.stringify(a) === JSON.stringify(b)
-  );
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export type OpenApiCredentialsEntry = {
-  token: string;
-  enabled: boolean;
-  executionConfig?: OpenApiExecutionConfig;
-};
+export type OpenApiCredentialsEntry = OpenManagementEntry;
 
-type OpenApiTokenStore = Record<string, OpenApiCredentialsEntry>;
+type RawStore = Record<string, unknown>;
 
 function storePath(): string {
   return dataPath(FILE_NAME);
 }
 
-function readStore(): OpenApiTokenStore {
-  return readJsonSidecar<OpenApiTokenStore>(storePath(), {});
+function readRawStore(): RawStore {
+  return readJsonSidecar<RawStore>(storePath(), {});
 }
 
-function writeStore(store: OpenApiTokenStore): void {
+function writeRawStore(store: RawStore): void {
   writeJsonSidecar(storePath(), store);
 }
 
@@ -63,52 +69,133 @@ function createToken(): string {
   return `owk_${randomBytes(24).toString("hex")}`;
 }
 
-function mutateEntry(cwd: string, mutate: (entry: OpenApiCredentialsEntry) => OpenApiCredentialsEntry | null): void {
-  const store = readStore();
-  const entry = store[cwd] ?? { token: createToken(), enabled: false };
-  const next = mutate(entry);
-  if (next === null) delete store[cwd];
-  else store[cwd] = next;
-  writeStore(store);
+function createH5Slug(): string {
+  return randomBytes(32).toString("base64url");
 }
 
-export function enableOpenApiEntry(cwd: string): OpenApiCredentialsEntry {
-  const store = readStore();
-  const entry = store[cwd] ?? { token: createToken(), enabled: false };
-  const next = { ...entry, enabled: true };
-  store[cwd] = next;
-  writeStore(store);
-  return next;
+function freshEntry(): OpenManagementEntry {
+  return {
+    enabled: false,
+    token: createToken(),
+    api: { enabled: false, executionConfig: { ...DEFAULT_OPEN_API_EXECUTION_CONFIG } },
+    h5: { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] },
+  };
+}
+
+function readEntry(cwd: string): OpenManagementEntry | null {
+  const raw = readRawStore()[cwd];
+  return raw === undefined ? null : normalizeOpenManagementEntry(cwd, raw);
+}
+
+function ensureEntry(store: RawStore, cwd: string): OpenManagementEntry {
+  return normalizeOpenManagementEntry(cwd, store[cwd] ?? openManagementEntryToStorage(freshEntry()));
+}
+
+function writeEntry(store: RawStore, cwd: string, entry: OpenManagementEntry): OpenManagementEntry {
+  store[cwd] = openManagementEntryToStorage(entry);
+  return entry;
+}
+
+function mutateEntry(
+  cwd: string,
+  mutate: (entry: OpenManagementEntry) => OpenManagementEntry,
+): OpenManagementEntry {
+  const store = readRawStore();
+  const entry = writeEntry(store, cwd, mutate(ensureEntry(store, cwd)));
+  writeRawStore(store);
+  return entry;
+}
+
+export function enableOpenApiEntry(cwd: string): OpenManagementEntry {
+  return mutateEntry(cwd, (entry) => ({
+    ...entry,
+    enabled: true,
+    api: { ...entry.api, enabled: true },
+  }));
 }
 
 export function resetOpenApiToken(cwd: string): string {
   const token = createToken();
-  mutateEntry(cwd, (entry) => ({ token, enabled: entry.enabled }));
+  mutateEntry(cwd, (entry) => ({ ...entry, token }));
   return token;
 }
 
 export function disableOpenApiToken(cwd: string): void {
-  mutateEntry(cwd, (entry) => ({ ...entry, enabled: false }));
+  mutateEntry(cwd, (entry) => ({ ...entry, api: { ...entry.api, enabled: false } }));
+}
+
+export function enableH5Entry(cwd: string): OpenManagementEntry {
+  return mutateEntry(cwd, (entry) => ({
+    ...entry,
+    enabled: true,
+    h5: { ...entry.h5, enabled: true, slug: entry.h5.slug ?? createH5Slug() },
+  }));
+}
+
+export function resetH5Slug(cwd: string): string {
+  const slug = createH5Slug();
+  mutateEntry(cwd, (entry) => ({ ...entry, h5: { ...entry.h5, slug } }));
+  return slug;
+}
+
+export function disableH5Entry(cwd: string): void {
+  mutateEntry(cwd, (entry) => ({ ...entry, h5: { ...entry.h5, enabled: false } }));
+}
+
+export function readH5Config(cwd: string): H5Config {
+  const h5 = readEntry(cwd)?.h5;
+  if (!h5) return { ...DEFAULT_H5_CONFIG, toolNames: [...DEFAULT_H5_CONFIG.toolNames] };
+  return { ...h5, toolNames: [...h5.toolNames], allowedModels: h5.allowedModels?.map((model) => ({ ...model })) ?? null };
+}
+
+export function saveH5Config(
+  cwd: string,
+  raw: unknown,
+): { config: H5Config; changed: boolean } {
+  const store = readRawStore();
+  const entry = ensureEntry(store, cwd);
+  const current = entry.h5;
+  let normalized: H5Config;
+  try {
+    normalized = normalizeH5Config(raw);
+  } catch (err) {
+    if (err instanceof H5ConfigValidationError) {
+      throw new SchedulerValidationError(err.field, err.message);
+    }
+    throw err;
+  }
+  const next: H5Config = { ...normalized, enabled: current.enabled, slug: current.slug };
+  const changed = !h5ConfigEquals(current, next);
+  writeEntry(store, cwd, { ...entry, h5: next });
+  writeRawStore(store);
+  return { config: next, changed };
 }
 
 export type OpenApiConfiguredEntry = OpenApiConfiguredProject & {
   executionConfig: OpenApiExecutionConfig;
+  api: { enabled: boolean; executionConfig: OpenApiExecutionConfig };
+  h5: H5Config;
 };
 
 export function listOpenApiEntries(): OpenApiConfiguredEntry[] {
-  return Object.entries(readStore()).map(([cwd, entry]) => ({
-    cwd,
-    enabled: entry.enabled,
-    executionConfig: entry.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG,
-  }));
+  return Object.entries(readRawStore()).map(([cwd, raw]) => {
+    const entry = normalizeOpenManagementEntry(cwd, raw);
+    return {
+      cwd,
+      enabled: entry.enabled,
+      executionConfig: entry.api.executionConfig,
+      api: entry.api,
+      h5: entry.h5,
+    };
+  });
 }
 
-export function readOpenApiEntry(cwd: string): OpenApiCredentialsEntry | null {
-  return readStore()[cwd] ?? null;
+export function readOpenApiEntry(cwd: string): OpenManagementEntry | null {
+  return readEntry(cwd);
 }
 
 export function readOpenApiExecutionConfig(cwd: string): OpenApiExecutionConfig {
-  return readStore()[cwd]?.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
+  return readEntry(cwd)?.api.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG;
 }
 
 export function saveOpenApiExecutionConfig(
@@ -116,11 +203,11 @@ export function saveOpenApiExecutionConfig(
   raw: unknown,
 ): { config: OpenApiExecutionConfig; changed: boolean } {
   const config = normalizeExecutionConfig(validateExecutionConfig(raw));
-  const store = readStore();
-  const entry = store[cwd] ?? { token: createToken(), enabled: false };
-  const changed = !executionConfigEquals(entry.executionConfig ?? DEFAULT_OPEN_API_EXECUTION_CONFIG, config);
-  store[cwd] = { ...entry, executionConfig: config };
-  writeStore(store);
+  const store = readRawStore();
+  const entry = ensureEntry(store, cwd);
+  const changed = !executionConfigEquals(entry.api.executionConfig, config);
+  writeEntry(store, cwd, { ...entry, api: { ...entry.api, executionConfig: config } });
+  writeRawStore(store);
   return { config, changed };
 }
 
@@ -137,8 +224,9 @@ export function resolveBearerCwd(
 ): string | null {
   const token = bearerTokenFrom(req);
   if (!token) return null;
-  for (const [cwd, entry] of Object.entries(readStore())) {
-    if (entry.enabled && entry.token === token) return cwd;
+  for (const [cwd, raw] of Object.entries(readRawStore())) {
+    const entry = normalizeOpenManagementEntry(cwd, raw);
+    if (entry.enabled && entry.api.enabled && entry.token === token) return cwd;
   }
   return null;
 }

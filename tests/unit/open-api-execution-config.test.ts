@@ -94,7 +94,7 @@ describe("open api execution config storage", () => {
     });
     expect(readOpenApiExecutionConfig(CWD)).toEqual(config);
     const store = JSON.parse(readFileSync(dataPath("open-api-tokens.json"), "utf8"));
-    expect(store[CWD].executionConfig).toEqual(config);
+    expect(store[CWD].api.executionConfig).toEqual(config);
   });
 
   it("throws a validation error with the field message for an illegal value", () => {
