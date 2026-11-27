@@ -506,9 +506,14 @@ describe("POST /api/open-api-credential", () => {
       expect(readH5Mapping()).toEqual({});
     });
 
-    it("counts the active H5 sessions of the entry's slug", async () => {
+    it("counts the page instances connected to the entry's slug", async () => {
       const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
-      writeH5Mapping(enabled.h5.slug);
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(
+        join(dataDir, "open-management-h5-instances.json"),
+        JSON.stringify({ [enabled.h5.slug]: { instance: Date.now() } }),
+        "utf8",
+      );
 
       const res = await GET(getReq(CWD));
 

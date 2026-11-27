@@ -5,6 +5,7 @@ import { Plus, Send, Square } from "lucide-react";
 import { MessageView } from "@/components/chat/MessageView";
 import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
 import { CollapseNonceProvider } from "@/components/chat/message-view/context";
+import { H5Unavailable } from "@/components/h5/H5Unavailable";
 import { IconButton } from "@/components/ui/IconButton";
 import { ProviderGearIcon, ProviderIcon, resolveProviderIcon } from "@/components/ui/ProviderIcon";
 import { useI18n } from "@/hooks/useI18n";
@@ -26,6 +27,7 @@ import {
   type SessionEventEffect,
 } from "@/lib/shared/session-events";
 import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
+import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import styles from "./H5ChatPage.module.css";
 
 interface Props {
@@ -78,6 +80,36 @@ function eventsPath(slug: string, instanceId: string): string {
 
 function modelsPath(slug: string): string {
   return `/api/h5/${encodeURIComponent(slug)}/models`;
+}
+
+function instancePath(slug: string): string {
+  return `/api/h5/${encodeURIComponent(slug)}/instance`;
+}
+
+async function registerPresence(slug: string, instanceId: string): Promise<boolean> {
+  try {
+    const res = await fetch(instancePath(slug), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ instanceId }),
+      cache: "no-store",
+    });
+    return res.ok;
+  } catch {
+    return true;
+  }
+}
+
+function releasePresence(slug: string, instanceId: string): void {
+  try {
+    void fetch(instancePath(slug), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ instanceId, action: "release" }),
+      keepalive: true,
+    });
+  } catch {
+  }
 }
 
 function displayMessage(message: AgentMessage): AgentMessage {
@@ -133,12 +165,29 @@ function H5Conversation({
   const [models, setModels] = useState<H5ModelOption[]>([]);
   const [model, setModel] = useState<ModelRef | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [presence, setPresence] = useState<"checking" | "active" | "unavailable">("checking");
+  const [streamToken, setStreamToken] = useState(0);
+  const connectedRef = useRef(false);
   const appliedModelRef = useRef<string | null>(null);
   const preferredModelRef = useRef<ModelRef | null>(null);
   const runtimeRef = useRef(createSessionRuntimeState());
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    const release = () => releasePresence(slug, instanceId);
+    window.addEventListener("pagehide", release);
+    void registerPresence(slug, instanceId).then((accepted) => {
+      if (!cancelled) setPresence(accepted ? "active" : "unavailable");
+    });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pagehide", release);
+      release();
+    };
+  }, [slug, instanceId]);
+  useEffect(() => {
+    if (presence !== "active") return;
     let cancelled = false;
     void fetch(modelsPath(slug), { cache: "no-store" })
       .then(async (res) => (res.ok ? ((await res.json()) as H5ModelsResponse) : null))
@@ -158,7 +207,7 @@ function H5Conversation({
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [presence, slug]);
 
   const selectModel = useCallback(
     (provider: string, modelId: string) => {
@@ -193,10 +242,9 @@ function H5Conversation({
   }, [slug, instanceId]);
 
   const loadStatus = useCallback(async () => {
-    const status = await adapter.status(instanceId);
-    store.applyStatus(status);
-    if (status.sessionId) setSessionId(status.sessionId);
-  }, [adapter, instanceId, store]);
+    const status = await store.resume();
+    if (status?.sessionId) setSessionId(status.sessionId);
+  }, [store]);
 
   const applyEffect = useCallback(
     (effect: SessionEventEffect) => {
@@ -230,33 +278,60 @@ function H5Conversation({
   const handleEvent = useCallback(
     (event: SessionEvent) => {
       if (event.type === "connected") return;
+      if (event.type === "queue_update") {
+        store.applyQueueUpdate(event.steering, event.followUp);
+        return;
+      }
       if (event.type === "agent_start") setCollapseNonce((value) => value + 1);
       const { state, effects } = reduceSessionInput(runtimeRef.current, event);
       runtimeRef.current = state;
       for (const effect of effects) applyEffect(effect);
     },
-    [applyEffect],
+    [applyEffect, store],
   );
 
   useEffect(() => {
+    if (presence !== "active") return;
     void loadHistory().catch(() => {});
     void loadStatus().catch(() => {});
-  }, [loadHistory, loadStatus]);
+  }, [presence, loadHistory, loadStatus]);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (presence !== "active" || !sessionId) return;
     const source = new EventSource(eventsPath(slug, instanceId));
     source.onopen = () => {
+      connectedRef.current = true;
       void loadHistory().catch(() => {});
       void loadStatus().catch(() => {});
     };
     source.onmessage = (message) => {
+      let frame: unknown;
       try {
-        handleEvent(JSON.parse(message.data) as SessionEvent);
-      } catch {}
+        frame = JSON.parse(message.data);
+      } catch {
+        return;
+      }
+      if (
+        typeof frame === "object" &&
+        frame !== null &&
+        (frame as { type?: unknown }).type === H5_SESSION_ENDED_EVENT
+      ) {
+        connectedRef.current = false;
+        store.markEnded();
+        source.close();
+        return;
+      }
+      handleEvent(frame as SessionEvent);
     };
-    return () => source.close();
-  }, [slug, instanceId, sessionId, handleEvent, loadHistory, loadStatus]);
+    source.onerror = () => {
+      connectedRef.current = false;
+      source.close();
+    };
+    return () => {
+      connectedRef.current = false;
+      source.close();
+    };
+  }, [presence, slug, instanceId, sessionId, streamToken, handleEvent, loadHistory, loadStatus, store]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -265,16 +340,17 @@ function H5Conversation({
 
   const submit = useCallback(() => {
     const text = input.trim();
-    if (!text || chat.sending) return;
+    if (!text || chat.sending || chat.ended) return;
     setInput("");
     setMessages((previous) => [
       ...previous,
       { role: "user", content: text, timestamp: Date.now(), origin: { kind: "web" } },
     ]);
-    void store
-      .send(text)
-      .then(() => loadStatus().catch(() => {}));
-  }, [input, chat.sending, store, loadStatus]);
+    void store.send(text).then(() => {
+      void loadStatus().catch(() => {});
+      if (!connectedRef.current && !store.getState().ended) setStreamToken((value) => value + 1);
+    });
+  }, [input, chat.sending, chat.ended, store, loadStatus]);
 
   const abort = useCallback(() => {
     void store.abort().then(() => loadStatus().catch(() => {}));
@@ -289,6 +365,9 @@ function H5Conversation({
   }, [messages]);
 
   const streaming_ = chat.phase === "streaming";
+
+  if (presence === "unavailable") return <H5Unavailable />;
+  if (presence === "checking") return <div className={styles.page} />;
 
   return (
     <div className={styles.page}>
@@ -355,7 +434,13 @@ function H5Conversation({
           {chat.queuedFollowUps > 0 && (
             <div className={styles.queued}>{t("{count} queued", { count: chat.queuedFollowUps })}</div>
           )}
-          {chat.error && <div className={styles.error}>{t("Send failed")}</div>}
+          {chat.error && (
+            <div className={styles.error}>
+              {chat.errorCode === "queue_full"
+                ? t("The reply queue is full. Wait for the current answer to finish.")
+                : t("Send failed")}
+            </div>
+          )}
         </div>
       </div>
       {chat.pendingPermission && (
@@ -385,39 +470,48 @@ function H5Conversation({
           {t("Confirmation timed out. The command was not run. Try again.")}
         </div>
       )}
-      <div className={styles.composer}>
-        <div className={styles.composerInner}>
-          <textarea
-            className={styles.input}
-            value={input}
-            placeholder={t("Send a task to the agent")}
-            aria-label={t("Send a task to the agent")}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                submit();
-              }
-            }}
-          />
-          {streaming_ || chat.sending ? (
-            <IconButton
-              label={t("Stop")}
-              className={styles.stop}
-              icon={<Square size={16} />}
-              onClick={abort}
-            />
-          ) : (
-            <IconButton
-              label={t("Send")}
-              variant="primary"
-              icon={<Send size={16} />}
-              disabled={!input.trim()}
-              onClick={submit}
-            />
-          )}
+      {chat.ended ? (
+        <div className={styles.ended}>
+          <span className={styles.endedText}>{t("The session has ended")}</span>
+          <button type="button" className={styles.endedButton} onClick={onStartNewConversation}>
+            {t("Start a new conversation")}
+          </button>
         </div>
-      </div>
+      ) : (
+        <div className={styles.composer}>
+          <div className={styles.composerInner}>
+            <textarea
+              className={styles.input}
+              value={input}
+              placeholder={t("Send a task to the agent")}
+              aria-label={t("Send a task to the agent")}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  submit();
+                }
+              }}
+            />
+            {streaming_ || chat.sending ? (
+              <IconButton
+                label={t("Stop")}
+                className={styles.stop}
+                icon={<Square size={16} />}
+                onClick={abort}
+              />
+            ) : (
+              <IconButton
+                label={t("Send")}
+                variant="primary"
+                icon={<Send size={16} />}
+                disabled={!input.trim()}
+                onClick={submit}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

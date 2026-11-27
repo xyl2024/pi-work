@@ -10,11 +10,15 @@ import { basenameOf } from "../../shared/cwd-basename";
 import { resolveH5ChannelBySlug } from "../open-api/credentials";
 import { isModelAllowed, type H5Config, type ModelRef } from "../../shared/h5-config";
 import type { MessageOrigin } from "../../shared/message-origin";
+import { registerH5Instance, clearH5Instances } from "./h5-instances";
+import { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT } from "./h5-limits";
 import {
   clearH5SessionInstances,
   h5SlugOf,
   listH5SessionInstances,
+  listH5SessionMappings,
   readH5SessionMapping,
+  touchH5SessionMapping,
   writeH5SessionMapping,
 } from "./h5-sessions";
 
@@ -58,6 +62,51 @@ export interface H5SessionPort {
 const SESSION_SOURCE = "h5" as const;
 
 export const H5_PERMISSION_GATE_TIMEOUT_MS = 60_000;
+
+export { H5_MAX_ACTIVE_INSTANCES } from "./h5-limits";
+export { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT };
+
+export type H5SessionEndReason = "released" | "terminated";
+
+type H5SessionEndListener = (reason: H5SessionEndReason) => void;
+
+const sessionEndListeners = new Map<string, Set<H5SessionEndListener>>();
+
+const followUpDepths = new WeakMap<AgentSessionWrapper, number>();
+
+function followUpDepthOf(wrapper: AgentSessionWrapper): number {
+  const tracked = followUpDepths.get(wrapper);
+  if (tracked !== undefined) return tracked;
+  followUpDepths.set(wrapper, 0);
+  wrapper.onEvent((event) => {
+    if (event.type === "queue_update") followUpDepths.set(wrapper, event.followUp.length);
+  });
+  return 0;
+}
+
+export function onH5SessionEnded(
+  sessionId: string,
+  listener: H5SessionEndListener,
+): () => void {
+  const listeners = sessionEndListeners.get(sessionId) ?? new Set<H5SessionEndListener>();
+  listeners.add(listener);
+  sessionEndListeners.set(sessionId, listeners);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) sessionEndListeners.delete(sessionId);
+  };
+}
+
+function notifyH5SessionEnded(sessionId: string, reason: H5SessionEndReason): void {
+  const listeners = sessionEndListeners.get(sessionId);
+  if (!listeners) return;
+  for (const listener of [...listeners]) {
+    try {
+      listener(reason);
+    } catch {
+    }
+  }
+}
 
 const IDLE_SNAPSHOT: H5StatusSnapshot = {
   running: false,
@@ -105,7 +154,7 @@ class RpcH5Session implements H5Session {
     if (!running) return IDLE_SNAPSHOT;
     const phase: H5Phase =
       this.wrapper.snapshotPendingGates().length > 0 ? "permission_gate" : "streaming";
-    return { running, phase, queuedFollowUps: 0 };
+    return { running, phase, queuedFollowUps: followUpDepthOf(this.wrapper) };
   }
 
   async dispatchPrompt(text: string): Promise<void> {
@@ -289,6 +338,8 @@ export async function handleH5Prompt(
   }
 
   const key: H5SessionKey = { slug, instanceId };
+  const registration = registerH5Instance(slug, instanceId);
+  if (!registration.ok) return json({ error: "busy" }, 503);
   let session: H5Session;
   try {
     session = await port.ensureSession({ key, cwd: resolved.cwd, config: resolved.config });
@@ -297,11 +348,15 @@ export async function handleH5Prompt(
   }
 
   if (session.status().running) {
+    if (session.status().queuedFollowUps >= H5_QUEUE_LIMIT) {
+      return json({ error: "queue_full" }, 429);
+    }
     try {
       await session.followUp(prompt);
     } catch {
       return json({ error: "dispatch_failed" }, 500);
     }
+    touchH5SessionMapping(slug, instanceId);
     return json({ dispatched: "follow_up" }, 202);
   }
 
@@ -310,6 +365,7 @@ export async function handleH5Prompt(
   } catch {
     return json({ error: "dispatch_failed" }, 500);
   }
+  touchH5SessionMapping(slug, instanceId);
   return json({ dispatched: "prompt" }, 202);
 }
 
@@ -408,8 +464,26 @@ export function terminateH5Sessions(cwd: string): void {
   const slug = h5SlugOf(cwd);
   if (!slug) return;
   for (const [, mapping] of listH5SessionInstances(slug)) {
+    notifyH5SessionEnded(mapping.sessionId, "terminated");
     const live = getRpcSession(mapping.sessionId);
     if (live?.isAlive()) live.destroy();
   }
   clearH5SessionInstances(slug);
+  clearH5Instances(slug);
+}
+
+export function releaseIdleH5Sessions(now: number): string[] {
+  const released: string[] = [];
+  for (const { mapping } of listH5SessionMappings()) {
+    if (now - mapping.lastActiveAt < H5_IDLE_RELEASE_MS) continue;
+    const live = getRpcSession(mapping.sessionId);
+    if (!live?.isAlive()) continue;
+    if (live.isRunning()) continue;
+    if (live.snapshotPendingGates().length > 0) continue;
+    if (followUpDepthOf(live) > 0) continue;
+    notifyH5SessionEnded(mapping.sessionId, "released");
+    live.destroy();
+    released.push(mapping.sessionId);
+  }
+  return released;
 }

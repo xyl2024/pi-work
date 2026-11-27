@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   H5_PERMISSION_TIMEOUT_MS,
+  H5RequestError,
   createH5ChatStore,
   type H5ChatAdapter,
   type H5ChatStatus,
@@ -67,8 +68,10 @@ describe("h5 chat store", () => {
       queuedFollowUps: 0,
       sending: false,
       error: null,
+      errorCode: null,
       pendingPermission: null,
       permissionTimedOut: false,
+      ended: false,
     });
 
     const pending = store.send("hello");
@@ -81,8 +84,10 @@ describe("h5 chat store", () => {
       queuedFollowUps: 0,
       sending: false,
       error: null,
+      errorCode: null,
       pendingPermission: null,
       permissionTimedOut: false,
+      ended: false,
     });
   });
 
@@ -122,9 +127,23 @@ describe("h5 chat store", () => {
       queuedFollowUps: 0,
       sending: false,
       error: "network down",
+      errorCode: "send_failed",
       pendingPermission: null,
       permissionTimedOut: false,
+      ended: false,
     });
+  });
+
+  it("flags a full queue so the page can say so", async () => {
+    const adapter = new FakeAdapter();
+    adapter.promptError = new H5RequestError("queue_full", "prompt 429");
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    await store.send("hello");
+
+    expect(store.getState().errorCode).toBe("queue_full");
+    expect(store.getState().error).toBe("queue_full");
+    expect(store.getState().sending).toBe(false);
   });
 
   it("notifies subscribers when state changes", async () => {
@@ -211,5 +230,59 @@ describe("h5 chat store", () => {
     expect(store.getState().permissionTimedOut).toBe(false);
     expect(store.getState().pendingPermission?.toolCallId).toBe("call-2");
     vi.useRealTimers();
+  });
+});
+
+describe("h5 chat store resume and queue", () => {
+  it("restores the running turn and the queue depth after a refresh", async () => {
+    const adapter = new FakeAdapter();
+    adapter.nextStatus = {
+      running: true,
+      phase: "streaming",
+      queuedFollowUps: 2,
+      sessionId: "s1",
+    };
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    const status = await store.resume();
+
+    expect(status?.sessionId).toBe("s1");
+    expect(adapter.statusCalls).toEqual(["inst-1"]);
+    expect(store.getState().phase).toBe("streaming");
+    expect(store.getState().queuedFollowUps).toBe(2);
+  });
+
+  it("stays idle when the refresh status cannot be read", async () => {
+    const adapter = new FakeAdapter();
+    adapter.status = () => Promise.reject(new Error("offline"));
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    expect(await store.resume()).toBeNull();
+    expect(store.getState().phase).toBe("idle");
+  });
+
+  it("takes the queue depth from the server queue event", () => {
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+
+    store.applyQueueUpdate([], ["a", "b"]);
+    expect(store.getState().queuedFollowUps).toBe(2);
+
+    store.applyQueueUpdate([], []);
+    expect(store.getState().queuedFollowUps).toBe(0);
+  });
+
+  it("marks the conversation ended and ignores later sends", async () => {
+    const adapter = new FakeAdapter();
+    const store = createH5ChatStore(adapter, "inst-1");
+    store.applyStatus({ running: true, phase: "streaming", queuedFollowUps: 1, sessionId: "s1" });
+
+    store.markEnded();
+    await store.send("hello");
+
+    expect(store.getState().ended).toBe(true);
+    expect(store.getState().phase).toBe("idle");
+    expect(store.getState().queuedFollowUps).toBe(0);
+    expect(adapter.prompts).toEqual([]);
   });
 });

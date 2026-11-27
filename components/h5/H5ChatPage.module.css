@@ -168,6 +168,38 @@
   color: var(--error);
 }
 
+.ended {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.endedText {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.endedButton {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease-standard);
+}
+
+.endedButton:hover {
+  background: var(--bg-hover);
+}
+
 .unavailable {
   min-height: 100dvh;
   display: flex;

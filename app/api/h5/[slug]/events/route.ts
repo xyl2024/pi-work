@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import type { SessionEvent } from "@/lib/shared/session-events";
+import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
-import { readH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
-import { rpcH5SessionPort, rejectPendingH5Permissions } from "@/lib/server/open-management/h5-service";
+import {
+  H5_IDLE_RELEASE_MS,
+  readH5SessionMapping,
+  touchH5SessionMapping,
+} from "@/lib/server/open-management/h5-sessions";
+import {
+  onH5SessionEnded,
+  rpcH5SessionPort,
+  rejectPendingH5Permissions,
+} from "@/lib/server/open-management/h5-service";
+import { releaseH5Instance, touchH5Instance } from "@/lib/server/open-management/h5-instances";
 import { getRpcSession } from "@/lib/server/rpc-manager";
 
 type RouteContext = { params: Promise<{ slug: string }> };
@@ -15,6 +25,11 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
   if (!instanceId) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   const mapping = readH5SessionMapping(slug, instanceId);
   if (!mapping) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const cached = getRpcSession(mapping.sessionId);
+  if (!cached?.isAlive() && Date.now() - mapping.lastActiveAt >= H5_IDLE_RELEASE_MS) {
+    return new Response(null, { status: 204 });
+  }
 
   let sessionId: string;
   try {
@@ -30,18 +45,52 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
   const session = getRpcSession(sessionId);
   if (!session) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
+  touchH5Instance(slug, instanceId);
+  touchH5SessionMapping(slug, instanceId);
+
   const stream = new ReadableStream({
     start(controller) {
+      let closed = false;
+      let heartbeat: ReturnType<typeof setInterval> | null = null;
+
       const encode = (data: unknown) => {
         const text = `data: ${JSON.stringify(data)}\n\n`;
         controller.enqueue(new TextEncoder().encode(text));
+      };
+
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        if (heartbeat !== null) clearInterval(heartbeat);
+        unsubscribe();
+        unsubscribeEnded();
+        releaseH5Instance(slug, instanceId);
+        try {
+          rejectPendingH5Permissions(session);
+        } catch {}
+        try {
+          controller.close();
+        } catch {}
       };
 
       const connected: SessionEvent = { type: "connected", sessionId };
       encode(connected);
 
       const unsubscribe = session.onEvent((event) => {
-        encode(event);
+        if (closed) return;
+        try {
+          encode(event);
+        } catch {}
+      });
+
+      const unsubscribeEnded = onH5SessionEnded(sessionId, (reason) => {
+        if (closed) return;
+        if (reason === "terminated") {
+          try {
+            encode({ type: H5_SESSION_ENDED_EVENT });
+          } catch {}
+        }
+        cleanup();
       });
 
       try {
@@ -54,21 +103,13 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
       } catch {
       }
 
-      const heartbeat = setInterval(() => {
+      heartbeat = setInterval(() => {
+        touchH5Instance(slug, instanceId);
         try {
           controller.enqueue(new TextEncoder().encode(":\n\n"));
         } catch {
         }
       }, 30_000);
-
-      const cleanup = () => {
-        clearInterval(heartbeat);
-        unsubscribe();
-        try {
-          rejectPendingH5Permissions(session);
-        } catch {}
-        try { controller.close(); } catch {}
-      };
 
       req.signal?.addEventListener("abort", cleanup);
     },
