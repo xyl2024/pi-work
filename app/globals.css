@@ -715,6 +715,30 @@ span.linenumber {
   border-radius: 8px;
 }
 
+.useful-tip {
+  opacity: 1;
+  transition: opacity 160ms var(--ease-standard);
+  animation: useful-tip-in 160ms var(--ease-standard);
+}
+.useful-tip[data-visible="false"] {
+  opacity: 0;
+}
+.useful-tip:hover {
+  color: var(--text);
+}
+
+@keyframes useful-tip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .useful-tip {
+    transition: none;
+    animation: none;
+  }
+}
+
 @keyframes drop-ripple {
   0%   { transform: scale(0); opacity: 0.6; }
   100% { transform: scale(1); opacity: 0; }

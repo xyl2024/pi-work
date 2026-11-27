@@ -62,6 +62,7 @@ export interface PiWorkConfig {
   suggested_prompt: SuggestedPromptConfig;
   memory: MemoryConfig;
   assistant: AssistantConfig;
+  tips: string[] | null;
 }
 
 export const UI_SOUND_EVENT_IDS = [

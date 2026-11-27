@@ -243,4 +243,10 @@ export const settings = {
   "Retry failed agent runs with exponential backoff.": "用指数退避重试失败的 agent 运行。",
   "SDK default": "SDK 默认值",
   "no retries": "不重试",
+  "Useful tips": "使用提示",
+  "Short guides shown in the center of an empty session.": "空会话中央展示的简短使用指南。",
+  "Built-in tips are shown. Customizing replaces them with your own list.": "当前展示内置提示，自定义后将替换为你自己的列表。",
+  "Customize": "自定义",
+  "Tip text": "提示文案",
+  "Add tip": "添加提示",
 } as const;

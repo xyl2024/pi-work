@@ -8,6 +8,7 @@ import {
 import { UI_SOUND_EVENT_IDS } from "@/lib/shared/config-types";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { isSettingsOwnedKey } from "@/lib/shared/settings-keys";
+import { tipsValidationError } from "@/lib/shared/useful-tips";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
@@ -127,6 +128,11 @@ function validateAssistant(
     return { ok: false, error: "assistant.sidebar_entry must be a boolean" };
   }
   return { ok: true };
+}
+
+function validateTips(raw: unknown): { ok: true } | { ok: false; error: string } {
+  const error = tipsValidationError(raw);
+  return error ? { ok: false, error } : { ok: true };
 }
 
 function validateTextSelectionToolbar(
@@ -269,6 +275,17 @@ export async function PUT(req: Request) {
       }
     }
 
+    if (body.tips !== undefined) {
+      const tipsCheck = validateTips(body.tips);
+      if (!tipsCheck.ok) {
+        log.warn("settings rejected: invalid tips", {
+          error: tipsCheck.error,
+          durationMs: elapsedMs(startedAt),
+        });
+        return NextResponse.json({ error: tipsCheck.error }, { status: 400 });
+      }
+    }
+
     if (body.assistant !== undefined) {
       const assistantCheck = validateAssistant(body.assistant);
       if (!assistantCheck.ok) {
@@ -316,6 +333,9 @@ export async function PUT(req: Request) {
       ...(isObject(body.assistant)
         ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] }
         : {}),
+      ...(body.tips === undefined
+        ? {}
+        : { tips: body.tips as unknown as PiWorkConfig["tips"] }),
     };
 
     writeConfig(next);

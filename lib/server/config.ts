@@ -34,6 +34,7 @@ declare global {
 
 import type { RightBarButtonId, RightSideBarConfig } from "../shared/right-bar";
 import { resolveSessionBoundAlignment } from "../shared/right-bar";
+import { parseTips } from "../shared/useful-tips";
 import { PANEL_TAB_SPEC_BY_KIND } from "../shared/panelTabs";
 
 const DEFAULT_DANGEROUS_PATTERNS: DangerousPatternsConfig = {
@@ -110,6 +111,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   suggested_prompt: { ...DEFAULT_SUGGESTED_PROMPT },
   memory: { enabled: false },
   assistant: { ...DEFAULT_ASSISTANT },
+  tips: null,
 };
 
 function parseDangerousPatterns(raw: unknown): DangerousPatternsConfig {
@@ -368,6 +370,7 @@ export function readConfig(): PiWorkConfig {
         suggested_prompt: parseSuggestedPrompt(cfg.suggested_prompt),
         memory: parseMemory(cfg.memory),
         assistant: parseAssistant(cfg.assistant),
+        tips: parseTips(cfg.tips),
       },
       statConfig(),
     );

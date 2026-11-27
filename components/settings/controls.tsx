@@ -39,6 +39,8 @@ export function TextInput({
   maxLength,
   invalid,
   style,
+  onBlur,
+  onFocus,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -49,6 +51,8 @@ export function TextInput({
   maxLength?: number;
   invalid?: boolean;
   style?: CSSProperties;
+  onBlur?: () => void;
+  onFocus?: () => void;
 }) {
   return (
     <input
@@ -58,6 +62,8 @@ export function TextInput({
       data-lpignore="true"
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
+      onFocus={onFocus}
       placeholder={placeholder}
       disabled={disabled}
       maxLength={maxLength}

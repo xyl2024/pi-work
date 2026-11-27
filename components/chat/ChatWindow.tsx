@@ -31,6 +31,7 @@ import { ModelPickerModal } from "./ModelPickerModal";
 import { Tooltip } from "../ui/Tooltip";
 import { usePendingAskUserQuestions } from "@/hooks/askUserQuestionsStore";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
+import { UsefulTips } from "./UsefulTips";
 import { MoreActionsRow } from "./chat-window/MoreActionsRow";
 import { AskUserQuestionsPanel } from "./AskUserQuestionsPanel";
 import LoadingState from "../ui/LoadingState";
@@ -780,7 +781,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
 
       {isEmptyNew ? (
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
-          <div className="mb-8 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>
+          <div className="mb-3 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>
             <span style={{ fontSize: 22, color: "var(--text)", fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.2 }}>Pi Work</span>
             <span style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 8 }}>
               web <span style={{ color: "var(--text)" }}>v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}</span>
@@ -804,6 +805,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
               {t("Hi, {name}, what shall we create together today?").replace("{name}", username ?? t("Guest"))}
             </span>
           </div>
+          <UsefulTips />
           <div className="relative w-full">{chatInputElement}</div>
         </div>
       ) : (

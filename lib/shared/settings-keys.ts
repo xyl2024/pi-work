@@ -22,6 +22,7 @@ export const SETTINGS_OWNED_KEYS = [
   "suggested_prompt",
   "memory",
   "assistant",
+  "tips",
 ] as const satisfies readonly (keyof PiWorkConfig)[];
 
 export type SettingsOwnedKey = (typeof SETTINGS_OWNED_KEYS)[number];
@@ -37,6 +38,7 @@ export type SettingsPatch = Partial<{
   suggested_prompt: SuggestedPromptConfig;
   memory: MemoryConfig;
   assistant: AssistantConfig;
+  tips: string[] | null;
 }>;
 
 const OWNED_KEY_SET: ReadonlySet<string> = new Set(SETTINGS_OWNED_KEYS);
