@@ -183,6 +183,7 @@ export interface ToolCallView {
   summary: string;
   summaryTitle: string | null;
   status: ToolCallStatus;
+  expandedByDefault: boolean;
   diffStats: ToolDiffStats | null;
   duration: string | null;
   copyText: string;
@@ -207,6 +208,10 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
 function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
   if (!result) return "running";
   return result.isError ? "error" : "success";
+}
+
+function expandsByDefault(toolName: string): boolean {
+  return classifyToolCall(toolName) === "file-mutation";
 }
 
 function subagentNameOf(record: Record<string, unknown>): string {
@@ -352,6 +357,7 @@ export function describeToolCall(
     summary: path ? getFileName(path) : getToolPreview(block),
     summaryTitle: path,
     status,
+    expandedByDefault: expandsByDefault(block.toolName),
     diffStats: toolCallDiffStats(block, result),
     duration: formatToolDuration(result?.durationMs),
     copyText: copyTextOfPanel(panel),

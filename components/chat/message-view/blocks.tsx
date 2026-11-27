@@ -168,10 +168,10 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { t } = useI18n();
   const { isDark } = useTheme();
-  const [expanded, setExpanded] = useState(false);
+  const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
+  const [expanded, setExpanded] = useState(() => view.expandedByDefault);
   const collapseNonce = useCollapseNonce();
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
-  const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
 
   const resultImages = extractToolResultContent(result).images;
   const imageCount = resultImages.length;
