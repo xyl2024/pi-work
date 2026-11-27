@@ -1,4 +1,4 @@
-export type LlmAuditSource = "user" | "scheduled" | "subagent" | "direct" | "btw" | "unknown";
+export type LlmAuditSource = "user" | "scheduled" | "subagent" | "h5" | "direct" | "btw" | "unknown";
 
 export interface ProviderCall {
   id: number;

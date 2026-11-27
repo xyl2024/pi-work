@@ -6,6 +6,7 @@ const CALL_SOURCES = new Set<CallSource>([
   "user",
   "scheduled",
   "subagent",
+  "h5",
   "direct",
   "btw",
   "unknown",

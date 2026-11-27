@@ -11,6 +11,7 @@ export const MESSAGE_ORIGIN_ICONS = {
   "scheduled-task": "CalendarClock",
   "subagent-session": "Bot",
   "open-api": "Webhook",
+  h5: "MonitorSmartphone",
 } as const;
 
 export interface MessageOriginDisplay {
@@ -48,6 +49,7 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
         typeof o.childSessionId === "string" && o.childSessionId !== ""
       );
     case "open-api":
+    case "h5":
       return (
         typeof o.cwd === "string" && o.cwd !== "" &&
         typeof o.name === "string" && o.name !== ""
@@ -101,6 +103,13 @@ export function messageOriginDisplay(origin: MessageOrigin | undefined | unknown
       hover: { key: "Message from open API {project}", params: { project: resolved.name } },
     };
   }
+  if (resolved.kind === "h5") {
+    return {
+      icon: MESSAGE_ORIGIN_ICONS.h5,
+      label: resolved.name,
+      hover: { key: "Message from H5 {project}", params: { project: resolved.name } },
+    };
+  }
   return {
     icon: MESSAGE_ORIGIN_ICONS["subagent-session"],
     label: resolved.parentSessionTitle,
@@ -118,4 +127,5 @@ export type MessageOrigin =
       parentSessionTitle: string;
       childSessionId: string;
     }
-  | { kind: "open-api"; cwd: string; name: string };
+  | { kind: "open-api"; cwd: string; name: string }
+  | { kind: "h5"; cwd: string; name: string };

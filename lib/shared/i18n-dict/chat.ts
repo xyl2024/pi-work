@@ -122,6 +122,13 @@ export const chat = {
   "Active sessions": "活跃会话",
   "Disconnect sessions": "断开全部会话",
   "Save H5 config": "保存 H5 配置",
+  "H5": "H5",
+  "New conversation": "新对话",
+  "{count} queued": "{count} 条排队",
+  "Send failed": "发送失败",
+  "This link is unavailable": "此链接不可用",
+  "Ask for a new link from whoever shared it.": "请向分享链接的人索取新链接。",
+  "Message from H5 {project}": "来自 H5 {project}",
 
   "Close": "关闭",
   "Open": "打开",
