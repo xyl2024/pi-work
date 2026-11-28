@@ -456,7 +456,7 @@ async function proposeScheduledTaskChange(scheduler: SchedulerWriter, params: Sc
       nextRunText: ticket.nextRunText,
       expiresAt: ticket.expiresAt,
     };
-    const text = `${ticket.summary}\n\nproposeId: ${ticket.proposeId}\n请把上面的摘要完整转述给用户，等用户答复之后再调用 commit_scheduled_task_change。`;
+    const text = `${ticket.summary}\n\nproposeId: ${ticket.proposeId}\n把上面这份摘要逐行完整转述给用户：不要压缩成一句，不要省掉权限档位那一行。等用户答复之后再调用 commit_scheduled_task_change；用户否决就不要提交，也不要立刻重提同一个任务。`;
     return { content: [{ type: "text" as const, text }], details };
   } catch (error) {
     return {
@@ -479,13 +479,13 @@ async function proposeScheduledTaskChange(scheduler: SchedulerWriter, params: Sc
 function commitScheduledTaskChange(
   scheduler: SchedulerWriter,
   params: SchedulerProposalParams,
-  turn: { sessionId: string; lastUserMessageAt: number | null },
+  turn: PiWorkCallTurn,
 ) {
   const proposeId = params.proposeId ?? "";
   try {
     const result = scheduler.commitProposal(proposeId, {
       sessionId: turn.sessionId,
-      lastUserMessageAt: turn.lastUserMessageAt,
+      userMessageTimestamps: turn.userMessageTimestamps,
     });
     const details: CommitScheduledTaskChangeDetails = {
       action: "commit_scheduled_task_change",
@@ -523,22 +523,17 @@ function commitText(result: { kind: ProposalKind; task: ScheduledTask | null; ru
   return `${action}定时任务「${task.name}」（id ${task.id}）：${nextRunLine(task)}。来源：${result.source}。`;
 }
 
-export function readSessionTurn(ctx: { sessionManager?: ExtensionToolContext["sessionManager"] }): {
-  sessionId: string;
-  lastUserMessageAt: number | null;
-} {
+export function readSessionTurn(ctx: { sessionManager?: ExtensionToolContext["sessionManager"] }): PiWorkCallTurn {
   const sessionManager = ctx.sessionManager;
   const sessionId = sessionManager?.getSessionId() ?? "";
   const entries = sessionManager?.getEntries() ?? [];
-  let lastUserMessageAt: number | null = null;
-  for (let index = entries.length - 1; index >= 0; index -= 1) {
-    const entry = entries[index];
+  const userMessageTimestamps: number[] = [];
+  for (const entry of entries) {
     if (entry.type !== "message" || entry.message.role !== "user") continue;
     const at = Date.parse(entry.timestamp);
-    lastUserMessageAt = Number.isFinite(at) ? at : null;
-    break;
+    if (Number.isFinite(at)) userMessageTimestamps.push(at);
   }
-  return { sessionId, lastUserMessageAt };
+  return { sessionId, userMessageTimestamps: userMessageTimestamps.slice(-50) };
 }
 
 const PiWorkCallParams = Type.Object(
@@ -662,7 +657,7 @@ export type PiWorkCallDetails =
 
 export interface PiWorkCallTurn {
   sessionId: string;
-  lastUserMessageAt: number | null;
+  userMessageTimestamps: readonly number[];
 }
 
 export interface PiWorkCallParamsInput extends SchedulerProposalParams {
@@ -677,7 +672,7 @@ export interface PiWorkCallParamsInput extends SchedulerProposalParams {
 export async function runPiWorkCall(
   params: PiWorkCallParamsInput,
   scheduler: SchedulerCapability = schedulerCapability,
-  turn: PiWorkCallTurn = { sessionId: "", lastUserMessageAt: null },
+  turn: PiWorkCallTurn = { sessionId: "", userMessageTimestamps: [] },
 ) {
   switch (params.action) {
     case "list_recent_sessions":
@@ -708,11 +703,21 @@ export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDeta
   name: PI_WORK_CALL_TOOL,
   label: "Pi Work Call",
   description:
-    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). 'update' is a strict patch — only the fields you pass change, everything else keeps its value; to EMPTY a field list it in `clearFields` instead of passing a default-like value, and pause/resume goes through kind 'set_enabled' rather than an update. There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model and the permission level in full sentences, (3) call commit_scheduled_task_change only after the user replies. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
+    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). 'update' is a strict patch — only the fields you pass change, everything else keeps its value; to EMPTY a field list it in `clearFields` instead of passing a default-like value, and pause/resume goes through kind 'set_enabled' rather than an update. There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model, the tool set and the permission level in full sentences, with every value you picked for the user marked as a default, (3) call commit_scheduled_task_change only after the user replies, and in that same turn: a second user message invalidates the proposal (error proposal_user_turn_stale) and the change has to be proposed again. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
   parameters: PiWorkCallParams,
   executionMode: "sequential",
   promptSnippet:
     "Call Pi Work platform APIs: recent/active sessions, session detail, read-only scheduled task views, and scheduled task writes (propose a change, relay the summary to the user, commit only after the user replies). Updates are strict patches; emptying a field takes `clearFields`, pausing/resuming takes kind 'set_enabled'.",
+  promptGuidelines: [
+    "Before asking the user anything about a scheduled task, call get_scheduled_task_options and quote the relevant choices in the question — never dump every timezone or the whole tool catalog into the conversation.",
+    "When a scheduled-task request is missing something you cannot infer (schedule, working directory, prompt, name), ask the user instead of filling it in yourself.",
+    "When the user hands the decision over, pick one default per open field and mark those fields as defaults in the summary you relay; a default the user cannot see is a guess.",
+    "Relay a scheduled-task proposal summary verbatim, line by line — never compress it into one sentence and never drop the permission line.",
+    "'Don't ask, just create it' removes the round trip, not the summary: propose, show the summary, and commit only after the user replied to it.",
+    "Commit a scheduled-task proposal in the turn right after the user replied to that proposal; once another user message arrives the proposal is dead and has to be proposed again.",
+    "When the user declines a scheduled-task proposal, do not commit it and do not propose the same task again in that turn: nothing leaves on a declined proposal, so there is nothing to clean up.",
+    "Never raise a scheduled task to full_access on your own: full_access has to come from the user's words, and you must repeat the summary's full-access sentence in your reply.",
+  ],
   async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
     return runPiWorkCall(params, schedulerCapability, readSessionTurn(ctx ?? {}));
   },

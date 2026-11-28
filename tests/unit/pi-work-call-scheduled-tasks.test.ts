@@ -106,6 +106,23 @@ describe("propose_scheduled_task_change", () => {
     expect(result.content[0].text).toContain("proposal-1");
   });
 
+  it("提案的返回文本要求模型完整转述、等答复、被否决就别提交", async () => {
+    const { result } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "create",
+      name: "喝水提醒",
+      cron: "0 9 * * *",
+      cwd: "/repo",
+      prompt: "提醒我喝水",
+    });
+    const text = result.content[0].text;
+    expect(text).toContain("逐行完整转述给用户");
+    expect(text).toContain("不要压缩成一句");
+    expect(text).toContain("不要省掉权限档位那一行");
+    expect(text).toContain("等用户答复之后再调用 commit_scheduled_task_change");
+    expect(text).toContain("用户否决就不要提交");
+  });
+
   it("set_enabled 只带 id 与目标状态", async () => {
     const { proposeChange } = await run({
       action: "propose_scheduled_task_change",
@@ -133,7 +150,7 @@ describe("commit_scheduled_task_change", () => {
 
     expect(commitProposal).toHaveBeenCalledWith("proposal-1", {
       sessionId: "session-1",
-      lastUserMessageAt: Date.parse("2026-03-01T04:05:00.000Z"),
+      userMessageTimestamps: [Date.parse("2026-03-01T04:05:00.000Z")],
     });
     expect(result.details.taskId).toBe("task-1");
     expect(result.details.source).toBe("agent:session-1");
@@ -141,9 +158,32 @@ describe("commit_scheduled_task_change", () => {
     expect(result.content[0].text).toContain("下次运行");
   });
 
-  it("没有用户回合时把 null 交给能力层", async () => {
+  it("没有用户回合时把空列表交给能力层", async () => {
     const { commitProposal } = await run({ action: "commit_scheduled_task_change", proposeId: "proposal-1" });
-    expect(commitProposal).toHaveBeenCalledWith("proposal-1", { sessionId: "session-1", lastUserMessageAt: null });
+    expect(commitProposal).toHaveBeenCalledWith("proposal-1", { sessionId: "session-1", userMessageTimestamps: [] });
+  });
+
+  it("会话里的每条用户消息的时间戳都交给能力层，由它判断提案后有几条回复", () => {
+    const turn = readSessionTurn({
+      sessionManager: {
+        getSessionId: () => "session-1",
+        getEntries: () => [
+          { type: "message", id: "e0", parentId: null, timestamp: "2026-03-01T03:00:00.000Z", message: { role: "user", content: "建个提醒" } },
+          { type: "message", id: "e1", parentId: "e0", timestamp: "2026-03-01T03:01:00.000Z", message: { role: "assistant", content: "好" } },
+          { type: "message", id: "e2", parentId: "e1", timestamp: "2026-03-01T03:02:00.000Z", message: { role: "user", content: "算了不要了" } },
+          { type: "message", id: "e3", parentId: "e2", timestamp: "2026-03-01T03:03:00.000Z", message: { role: "user", content: "对了换个名字" } },
+        ],
+      },
+    } as unknown as ExtensionToolContext);
+
+    expect(turn).toEqual({
+      sessionId: "session-1",
+      userMessageTimestamps: [
+        Date.parse("2026-03-01T03:00:00.000Z"),
+        Date.parse("2026-03-01T03:02:00.000Z"),
+        Date.parse("2026-03-01T03:03:00.000Z"),
+      ],
+    });
   });
 });
 
