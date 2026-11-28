@@ -7,6 +7,7 @@ import styles from "./main-view.module.css";
 export interface MainViewListRowProps {
   id: string;
   name: string;
+  nameSuffix?: ReactNode;
   description?: string | null;
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -17,6 +18,7 @@ export interface MainViewListRowProps {
 export function MainViewListRow({
   id,
   name,
+  nameSuffix = null,
   description = null,
   leading = null,
   trailing = null,
@@ -39,7 +41,10 @@ export function MainViewListRow({
     >
       {leading !== null && <span className={styles.rowLeading}>{leading}</span>}
       <span className={styles.rowBody}>
-        <span className={mono ? `${styles.rowName} ${styles.rowMono}` : styles.rowName}>{name}</span>
+        <span className={styles.rowLine}>
+          <span className={mono ? `${styles.rowName} ${styles.rowMono}` : styles.rowName}>{name}</span>
+          {nameSuffix !== null && <span className={styles.rowNameSuffix}>{nameSuffix}</span>}
+        </span>
         {description !== null && <span className={styles.rowDescription}>{description}</span>}
       </span>
       {trailing !== null && (

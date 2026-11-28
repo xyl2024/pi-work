@@ -25,6 +25,13 @@
   font-size: var(--fs-11);
   font-weight: 500;
 }
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  flex-shrink: 1;
+}
 .chips {
   display: flex;
   align-items: center;
@@ -146,7 +153,19 @@
   flex-direction: column;
   gap: 3px;
 }
+.rowLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rowNameSuffix {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
 .rowName {
+  min-width: 0;
   font-size: var(--fs-13);
   font-weight: 500;
   color: var(--text);
