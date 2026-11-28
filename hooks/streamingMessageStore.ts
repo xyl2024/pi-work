@@ -1,15 +1,21 @@
 "use client";
 
-import type { AgentMessage, ToolCallContent } from "@/lib/shared/types";
+import type { AgentMessage } from "@/lib/shared/types";
+import {
+  EMPTY_STREAMING_SNAPSHOT,
+  isStreamingThinkingMessage,
+  type SessionStreamingSnapshot,
+} from "@/lib/shared/streaming-snapshot";
 
-export interface StreamingSnapshot {
-  isStreaming: boolean;
-  isThinking: boolean;
-  hasContent: boolean;
-  streamingMessage: Partial<AgentMessage> | null;
-}
+export type StreamingSnapshot = SessionStreamingSnapshot;
+export {
+  isStreamingBodyMessage,
+  isStreamingErrorMessage,
+  isStreamingToolCallMessage,
+  streamingToolCallBlock,
+} from "@/lib/shared/streaming-snapshot";
 
-const EMPTY_SNAPSHOT: StreamingSnapshot = { isStreaming: false, isThinking: false, hasContent: false, streamingMessage: null };
+const EMPTY_SNAPSHOT = EMPTY_STREAMING_SNAPSHOT;
 type Entry = { snapshot: StreamingSnapshot; listeners: Set<() => void>; pending: Partial<AgentMessage> | null; raf: number | null };
 const entries = new Map<string, Entry>();
 
@@ -22,27 +28,6 @@ function entry(key: string): Entry {
   return value;
 }
 function emit(e: Entry) { for (const listener of e.listeners) listener(); }
-function isThinkingMessage(message: Partial<AgentMessage> | null): boolean {
-  if (!message || message.role !== "assistant" || !Array.isArray(message.content)) return false;
-  const block = message.content[message.content.length - 1];
-  return block?.type === "thinking" && typeof block.thinking === "string";
-}
-
-export function isStreamingBodyMessage(message: Partial<AgentMessage> | null): boolean {
-  if (!message || message.role !== "assistant" || !Array.isArray(message.content)) return false;
-  const block = message.content[message.content.length - 1];
-  return block?.type === "text" && typeof block.text === "string";
-}
-
-export function isStreamingToolCallMessage(message: Partial<AgentMessage> | null): boolean {
-  return streamingToolCallBlock(message) !== null;
-}
-
-export function streamingToolCallBlock(message: Partial<AgentMessage> | null): ToolCallContent | null {
-  if (!message || message.role !== "assistant" || !Array.isArray(message.content)) return null;
-  const block = message.content[message.content.length - 1];
-  return block?.type === "toolCall" ? block : null;
-}
 function setSnapshot(e: Entry, next: StreamingSnapshot) {
   if (e.snapshot.isStreaming === next.isStreaming && e.snapshot.isThinking === next.isThinking && e.snapshot.hasContent === next.hasContent && e.snapshot.streamingMessage === next.streamingMessage) return;
   e.snapshot = next; emit(e);
@@ -56,7 +41,7 @@ function schedule(key: string, cb: () => void): number {
   return typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame(cb) : window.setTimeout(cb, 0);
 }
 function clear(key: string) { const e = entry(key); if (e.raf === null) return; if (typeof window !== "undefined" && window.cancelAnimationFrame) window.cancelAnimationFrame(e.raf); else if (typeof window !== "undefined") window.clearTimeout(e.raf); e.raf = null; }
-function flush(key: string) { const e = entry(key); e.raf = null; const message = e.pending; e.pending = null; if (message) setSnapshot(e, { isStreaming: true, isThinking: isThinkingMessage(message), hasContent: true, streamingMessage: message }); }
+function flush(key: string) { const e = entry(key); e.raf = null; const message = e.pending; e.pending = null; if (message) setSnapshot(e, { isStreaming: true, isThinking: isStreamingThinkingMessage(message), hasContent: true, streamingMessage: message }); }
 export function scheduleStreamingUpdate(key: string, message: Partial<AgentMessage>) { const e = entry(key); e.pending = message; if (e.raf === null) e.raf = schedule(key, () => flush(key)); }
 export function flushStreamingUpdateSync(key: string, message: Partial<AgentMessage>) { const e = entry(key); e.pending = message; clear(key); flush(key); }
 export function startStreaming(key: string) {

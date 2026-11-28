@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useReducer, memo, type RefObject, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSessionUiState, useSessionLeafChange } from "@/hooks/sessionUiStore";
+import { useDesktopSessionSource } from "@/lib/client/desktop-session-source";
 import { initCwdList } from "@/hooks/cwdListStore";
 import { SessionSidebar } from "../sessions/SessionSidebar";
 import { createUsageCommandController, type UsageCommandController } from "@/lib/client/usage-command";
@@ -237,6 +238,7 @@ interface WorkspaceChatTabProps {
   onOpenSkillsPanel: () => void;
   onDraftChange: (tabId: string, draft: { dirty: boolean }) => void;
   onAgentStatusChange: (tabId: string, status: { running: boolean; streaming: boolean; error: string | null }) => void;
+  textSelectionEnabled: boolean;
 }
 
 function WorkspaceChatTabView({
@@ -264,8 +266,23 @@ function WorkspaceChatTabView({
   onOpenSkillsPanel,
   onDraftChange,
   onAgentStatusChange,
+  textSelectionEnabled,
 }: WorkspaceChatTabProps) {
   const chatInputRef = useRef<ChatInputHandle | null>(null);
+  const session = tab.kind === "session" ? tab.session : null;
+  const newSessionCwd = tab.kind === "draft" ? tab.cwd : null;
+  const source = useDesktopSessionSource({
+    session,
+    newSessionCwd,
+    onAgentEnd: () => onAgentEnd(tab.tabId),
+    onSessionCreated: (created) => onSessionCreated(tab.tabId, created),
+    onFirstAssistantReady: () => onFirstAssistantReady(tab.tabId),
+    modelsRefreshKey,
+    isActive,
+    controllerId: tab.tabId,
+    onOpenSession,
+    onNewSessionRequest: () => onNewSessionRequest(),
+  });
 
   useEffect(() => {
     registerChatInputRef(tab.tabId, chatInputRef);
@@ -282,16 +299,14 @@ function WorkspaceChatTabView({
       }}
     >
       <ChatWindow
+        source={source}
         tabId={tab.tabId}
         isActive={isActive}
         foreground={foreground}
-        session={tab.kind === "session" ? tab.session : null}
-        newSessionCwd={tab.kind === "draft" ? tab.cwd : null}
-        onAgentEnd={() => onAgentEnd(tab.tabId)}
-        onSessionCreated={(session) => onSessionCreated(tab.tabId, session)}
-        onSessionInfoLoaded={(session) => onSessionInfoLoaded(tab.tabId, session)}
+        session={session}
+        newSessionCwd={newSessionCwd}
+        onSessionInfoLoaded={(info) => onSessionInfoLoaded(tab.tabId, info)}
         onFirstAssistantReady={() => onFirstAssistantReady(tab.tabId)}
-        modelsRefreshKey={modelsRefreshKey}
         chatInputRef={chatInputRef}
         scrollToEntryId={scrollToEntryId}
         onScrollComplete={onScrollComplete}
@@ -309,6 +324,7 @@ function WorkspaceChatTabView({
         onOpenSkillsPanel={onOpenSkillsPanel}
         onDraftChange={(draft) => onDraftChange(tab.tabId, draft)}
         onAgentStatusChange={(status) => onAgentStatusChange(tab.tabId, status)}
+        textSelectionEnabled={textSelectionEnabled}
       />
     </div>
   );
@@ -321,7 +337,8 @@ const WorkspaceChatTab = memo(WorkspaceChatTabView, (previous, next) =>
   previous.modelsRefreshKey === next.modelsRefreshKey &&
   previous.scrollToEntryId === next.scrollToEntryId &&
   previous.usageSendSignal === next.usageSendSignal &&
-  previous.onOpenSkillsPanel === next.onOpenSkillsPanel
+  previous.onOpenSkillsPanel === next.onOpenSkillsPanel &&
+  previous.textSelectionEnabled === next.textSelectionEnabled
 );
 
 export function AppShell() {
@@ -1288,6 +1305,7 @@ export function AppShell() {
               onOpenSkillsPanel={handleOpenSkillsPanel}
               onDraftChange={handleDraftChange}
               onAgentStatusChange={handleAgentStatusChange}
+              textSelectionEnabled={textSelectionEnabled}
             />
           );
         })}
