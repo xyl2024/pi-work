@@ -10,6 +10,7 @@ const options: SchedulerOptions = {
   models: { available: [], thinkingLevels: {}, defaultModel: null },
   permissionModes: { values: ["full_access", "auto_deny"], default: "auto_deny" },
   timezones: { common: ["UTC"], server: "UTC" },
+  notifications: { channels: [] },
   cwd: null,
   allowedRoots: [],
   tools: null,

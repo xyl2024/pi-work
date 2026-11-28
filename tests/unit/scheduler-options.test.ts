@@ -93,4 +93,23 @@ describe("readSchedulerOptions", () => {
     expect(options.errors.models).toBe("no runtime");
     expect(options.allowedRoots).toHaveLength(2);
   });
+
+  it("列出可用的通知渠道，供模型在问句里报出通知目标", async () => {
+    const options = await readSchedulerOptions({}, {
+      ...permissive,
+      listNotificationChannels: () => ["wechat"],
+    });
+    expect(options.notifications.channels).toEqual(["wechat"]);
+  });
+
+  it("通知渠道读不到时降级为空列表，不拖垮其余选项", async () => {
+    const options = await readSchedulerOptions({}, {
+      ...permissive,
+      listNotificationChannels: () => {
+        throw new Error("channel registry unavailable");
+      },
+    });
+    expect(options.notifications.channels).toEqual([]);
+    expect(options.models.available).toHaveLength(1);
+  });
 });

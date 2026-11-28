@@ -50,6 +50,11 @@ describe("工具描述是给模型看的规格", () => {
     expect(mentions(description, "only after the user replies", "second user message")).toBe(true);
   });
 
+  it("选了通知就必须能用上：选项面列出渠道，提案面能传 notification", () => {
+    expect(mentions(guidelines, "notification", "get_scheduled_task_options")).toBe(true);
+    expect(mentions(description, "notification channels")).toBe(true);
+  });
+
   it("snippet 保持一行，并点明提案摘要是给人看的", () => {
     expect(snippet).not.toContain("\n");
     expect(mentions(snippet, "summary")).toBe(true);

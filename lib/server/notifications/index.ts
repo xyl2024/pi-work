@@ -1,4 +1,4 @@
-import { getChannel } from "./channel";
+import { getChannel, listChannels } from "./channel";
 import "./channels/wechat";
 import { createLogger } from "@/lib/server/logger";
 import type {
@@ -8,6 +8,10 @@ import type {
 } from "@/lib/shared/notifications";
 
 const log = createLogger("notify");
+
+export function listNotificationChannelTypes(): string[] {
+  return listChannels().map((channel) => channel.type);
+}
 
 export function shouldNotify(
   notification: TaskNotification | null | undefined,

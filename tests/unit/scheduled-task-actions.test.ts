@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { registerChannel } from "@/lib/server/notifications/channel";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import { MAX_TEXT } from "@/lib/server/self-tools/text";
 import type * as ActionsModule from "@/lib/server/self-tools/scheduled-task-actions";
@@ -36,6 +37,7 @@ function capability(): SchedulerCapability {
       }),
       readCwdToolSelection: () => ["read", "bash"],
       readAllowedRoots: async () => new Set([workspace]),
+      listNotificationChannels: () => ["wechat"],
       serverTimezone: () => "UTC",
       listTools: async () => [{ name: "read", description: "read a file" }],
     },
@@ -54,6 +56,7 @@ beforeAll(async () => {
   workspace = join(dir, "workspace");
   mkdirSync(workspace, { recursive: true });
   process.env.PI_WORK_LOG_FILE = "off";
+  registerChannel({ type: "test-channel", validate: (config) => config, send: async () => {} });
   mod = await import("@/lib/server/scheduler/capability");
   actions = await import("@/lib/server/self-tools/scheduled-task-actions");
 });
@@ -85,13 +88,13 @@ describe("list_scheduled_tasks", () => {
       id: task.id,
       name: "morning report",
       cron: "0 9 * * *",
-      scheduleText: "每天 09:00",
+      scheduleText: "daily at 09:00",
       enabled: true,
       lastRunAt: null,
     });
     expect(result.details.tasks[0].nextRunAt).toBeTypeOf("number");
     expect(result.content[0].text).toContain("morning report");
-    expect(result.content[0].text).toContain("每天 09:00");
+    expect(result.content[0].text).toContain("daily at 09:00");
   });
 });
 
@@ -104,7 +107,7 @@ describe("get_scheduled_task", () => {
       id: task.id,
       name: "morning report",
       cron: "0 9 * * *",
-      scheduleText: "每天 09:00",
+      scheduleText: "daily at 09:00",
       cwd: workspace,
       prompt: "summarize the repo",
       enabled: true,
@@ -119,6 +122,22 @@ describe("get_scheduled_task", () => {
     expect(result.details.task).toBeNull();
     expect(result.details.error).toBe("not_found");
     expect(result.content[0].text).toContain("not_found");
+  });
+
+  it("详情文本里能读到通知目标与触发条件", async () => {
+    const cap = capability();
+    const task = cap.createTask({
+      ...baseInput(),
+      notification: {
+        onSuccess: true,
+        onError: false,
+        onTimeout: false,
+        channels: [{ type: "test-channel", recipientId: "user-1" }],
+      },
+    });
+    const result = await actions.getScheduledTask(cap, task.id);
+    expect(result.details.task?.notification?.channels[0]).toMatchObject({ type: "test-channel", recipientId: "user-1" });
+    expect(result.content[0].text).toContain("test-channel:user-1 (success=true error=false timeout=false)");
   });
 
   it("超长 prompt 走截断语义", async () => {
@@ -186,5 +205,11 @@ describe("get_scheduled_task_options", () => {
     expect(result.content[0].text).toContain("auto_deny");
     expect(result.content[0].text).toContain("UTC");
     expect(result.content[0].text).toContain(workspace);
+  });
+
+  it("文本里能读到可用的通知渠道", async () => {
+    const result = await actions.getScheduledTaskOptions(capability(), { cwd: workspace });
+    expect(result.details.options?.notifications.channels).toEqual(["wechat"]);
+    expect(result.content[0].text).toContain("notificationChannels: wechat");
   });
 });
