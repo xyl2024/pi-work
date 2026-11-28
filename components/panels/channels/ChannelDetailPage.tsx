@@ -8,6 +8,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
+import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { fetchChannelStatus, fetchRecentCwds, type ChannelStatusDetail } from "@/lib/client/channels-io";
 import {
   refreshLoginQr,
@@ -384,9 +385,13 @@ export function ChannelDetailPage({
           blocked: false,
         }}
         onRetry={() => void submitRename()}
-        onSave={() => void submitRename()}
-        saveLabel={t("channels.save")}
-        saveDisabled={renameSaving}
+        actions={
+          draft.renameDirty || renameSaving || renameError !== null ? (
+            <MainViewPrimaryButton onClick={() => void submitRename()} disabled={renameSaving}>
+              {t("channels.save")}
+            </MainViewPrimaryButton>
+          ) : null
+        }
       />
     </div>
   );

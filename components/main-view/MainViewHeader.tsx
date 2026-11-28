@@ -41,7 +41,7 @@ export function MainViewHeader({
         {count !== null && <span className={styles.count}>{count}</span>}
         {actions !== null && <div className={styles.headerActions}>{actions}</div>}
         {onNew !== null && newLabel !== undefined && (
-          <button type="button" className={styles.newButton} onClick={onNew}>
+          <button type="button" className={`${styles.primaryButton} ${styles.newButton}`} onClick={onNew}>
             {newLabel}
           </button>
         )}

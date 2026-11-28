@@ -11,9 +11,6 @@ export interface MainViewSaveBarProps {
   blockedMessage?: string | null;
   onBlockedClick?: () => void;
   unsavedLabel?: string;
-  onSave?: () => void;
-  saveLabel?: string;
-  saveDisabled?: boolean;
   actions?: ReactNode;
 }
 
@@ -23,9 +20,6 @@ export function MainViewSaveBar({
   blockedMessage = null,
   onBlockedClick,
   unsavedLabel,
-  onSave,
-  saveLabel,
-  saveDisabled = false,
   actions = null,
 }: MainViewSaveBarProps) {
   const { t } = useI18n();
@@ -60,13 +54,6 @@ export function MainViewSaveBar({
         </div>
       )}
       {actions !== null && <div className={styles.saveBarActions}>{actions}</div>}
-      {onSave !== undefined && phase === "unsaved" && (
-        <div className={styles.saveBarActions}>
-          <button type="button" className={styles.saveBarPrimary} onClick={onSave} disabled={saveDisabled}>
-            {saveLabel ?? t("Save")}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList, type MainViewListGroup } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { filterSkills, groupSkills } from "@/lib/shared/skills";
 import {
@@ -53,7 +54,7 @@ export function SkillsList() {
   }));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <MainViewHeader
         title={t("Skills")}
         count={skills.length > 0 ? t("{n} skills", { n: skills.length }) : null}
@@ -78,6 +79,6 @@ export function SkillsList() {
         onClearSearch={() => setSkillsQuery("")}
         empty={t("No skills found")}
       />
-    </div>
+    </MainViewContainer>
   );
 }

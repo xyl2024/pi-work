@@ -5,9 +5,10 @@ import { IconButton } from "@/components/ui/IconButton";
 import { TrashIcon } from "@/components/ui/icons";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
-import { PrimaryButton, TextArea } from "@/components/settings/controls";
+import { TextArea } from "@/components/settings/controls";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
+import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { requestMainViewLeave } from "@/lib/client/main-view-leave";
 import { MemoryConflictDialog } from "./MemoryConflictDialog";
 import {
@@ -82,9 +83,9 @@ export function MemoryDetailPage({ onBack }: { onBack?: () => void }) {
         onRetry={save}
         actions={
           dirty || saving || saveError !== null ? (
-            <PrimaryButton onClick={save} disabled={saving || !dirty}>
+            <MainViewPrimaryButton onClick={save} disabled={saving || !dirty}>
               {t("Save")}
-            </PrimaryButton>
+            </MainViewPrimaryButton>
           ) : null
         }
       />
