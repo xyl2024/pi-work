@@ -32,7 +32,7 @@ declare global {
 const STAT_CONCURRENCY = 32;
 const READ_CONCURRENCY = 16;
 const PERSIST_DELAY_MS = 500;
-const DISK_VERSION = 2;
+const DISK_VERSION = 3;
 
 const log = createLogger("sessions/index");
 

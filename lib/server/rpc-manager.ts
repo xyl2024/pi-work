@@ -1085,11 +1085,10 @@ export async function startRpcSession(
       );
     }
 
-    const persistedSource = runtimeSourceToSessionSource(capturedSource);
-    if (isNewSession && persistedSource) {
+    if (isNewSession) {
       inner.sessionManager.appendCustomEntry(
         SESSION_SOURCE_ENTRY_TYPE,
-        buildSessionSourceMarkerData(persistedSource),
+        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource)),
       );
     }
 
