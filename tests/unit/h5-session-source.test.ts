@@ -49,6 +49,7 @@ class FakeH5Port implements H5SessionPort {
   };
   bindError: string | null = null;
   promptError: string | null = null;
+  permissionResolved = true;
   private readonly frameListeners = new Set<(frame: H5SessionFrame) => void>();
 
   push(frame: H5SessionFrame): void {
@@ -89,6 +90,7 @@ class FakeH5Port implements H5SessionPort {
 
   async resolvePermission(toolCallId: string, decision: string) {
     this.log.push(`permission:${toolCallId}:${decision}`);
+    return this.permissionResolved;
   }
 
   subscribeEvents(listener: (frame: H5SessionFrame) => void) {
@@ -167,10 +169,10 @@ describe("h5 session source actions", () => {
 
   it("reports a failed dispatch as not accepted", async () => {
     const { port, source } = await opened();
-    port.promptError = "queue_full";
+    port.promptError = "dispatch_failed";
 
     await expect(source.send("hello")).resolves.toBe(false);
-    expect(source.getState().error).toBe("queue_full");
+    expect(source.getState().error).toBe("dispatch_failed");
   });
 
   it("aborts the running answer", async () => {
@@ -234,7 +236,7 @@ describe("h5 session source actions", () => {
 
     await source.switchSession("s9");
 
-    expect(source.getState().error).toBe(H5_SESSION_IN_USE);
+    expect(source.blockage()?.kind).toBe(H5_SESSION_IN_USE);
     expect(source.getState().sessionId).toBe("s1");
     expect(source.getState().messages).toHaveLength(1);
   });
@@ -268,6 +270,144 @@ describe("h5 session source actions", () => {
 
     expect(port.log).toEqual(["model:openai/gpt"]);
     expect(source.getState().displayModel).toEqual({ provider: "openai", modelId: "gpt" });
+  });
+});
+
+describe("h5 session source failure states", () => {
+  it("denies the command once nobody answers in time, and can be retried", async () => {
+    vi.useFakeTimers();
+    try {
+      const { port, source } = await opened();
+      port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+
+      vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
+
+      expect(port.log).toEqual(["permission:tc1:deny"]);
+      expect(source.getState().permissionTimedOut).toBe(true);
+
+      port.status_ = { ...port.status_, running: false };
+      await expect(source.send("try another way")).resolves.toBe(true);
+      expect(port.log).toContain("prompt:try another way");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("denies the pending command when the stream drops", async () => {
+    const { port, source } = await opened();
+    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+
+    port.push({ type: "h5_connection_lost" });
+
+    expect(source.getState().pendingPermission).toBeNull();
+    expect(source.notice()).toBe("connection_lost");
+  });
+
+  it("denies the pending command when the page goes away", async () => {
+    const { port, source } = await opened();
+    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+
+    source.denyPendingPermission();
+    await Promise.resolve();
+
+    expect(port.log).toEqual(["permission:tc1:deny"]);
+    expect(source.getState().pendingPermission).toBeNull();
+  });
+
+  it("says the confirmation lapsed when the visitor switches sessions", async () => {
+    const { port, source } = await opened();
+    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+
+    await source.switchSession("s9");
+
+    expect(port.log).toEqual(["bind:s9"]);
+    expect(source.getState().pendingPermission).toBeNull();
+    expect(source.notice()).toBe("permission_stale");
+  });
+
+  it("stays quiet when the stream drops with nothing waiting on an answer", async () => {
+    const { port, source } = await opened();
+
+    port.push({ type: "h5_connection_lost" });
+
+    expect(source.notice()).toBeNull();
+  });
+
+  it("offers the way back to the list once the session has ended, without starting a new one", async () => {
+    const { port, source } = await opened();
+
+    port.push({ type: "h5_session_ended" });
+
+    expect(source.blockage()).toEqual({ kind: "session_ended", exits: ["back_to_list"] });
+    source.dismissBlockage();
+    expect(source.blockage()).toBeNull();
+    expect(source.getState().ended).toBe(true);
+    expect(port.log).toEqual([]);
+  });
+
+  it("names the conflict when the target session sits in another page", async () => {
+    const { port, source } = await opened();
+    port.history_ = { messages: [userMessage("older")], entryIds: ["e1"], sessionId: "s1" };
+    await source.reload();
+    port.bindError = H5_SESSION_IN_USE;
+
+    await source.switchSession("s9");
+
+    expect(source.blockage()).toEqual({ kind: "session_in_use", exits: ["back_to_list"] });
+    expect(source.getState().error).toBeNull();
+    expect(source.getState().sessionId).toBe("s1");
+    source.dismissBlockage();
+    expect(source.blockage()).toBeNull();
+  });
+
+  it("says the session is gone when binding finds nothing", async () => {
+    const { port, source } = await opened();
+    port.bindError = "session_not_found";
+
+    await source.switchSession("s9");
+
+    expect(source.blockage()?.kind).toBe("session_not_found");
+  });
+
+  it("turns a full queue into a notice instead of failing the conversation", async () => {
+    const { port, source } = await opened();
+    port.promptError = "queue_full";
+
+    await expect(source.send("hello")).resolves.toBe(false);
+
+    expect(source.notice()).toBe("queue_full");
+    expect(source.getState().error).toBeNull();
+  });
+
+  it("turns a full house on the send path into its own notice", async () => {
+    const { port, source } = await opened();
+    port.promptError = "busy";
+
+    await expect(source.send("hello")).resolves.toBe(false);
+
+    expect(source.notice()).toBe("busy");
+    expect(source.getState().error).toBeNull();
+  });
+
+  it("says the confirmation is stale when its gate is already gone", async () => {
+    const { port, source } = await opened();
+    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.permissionResolved = false;
+
+    await source.respondPermission("tc1", "allow_once");
+
+    expect(source.notice()).toBe("permission_stale");
+    expect(source.getState().pendingPermission).toBeNull();
+  });
+
+  it("clears a notice once the visitor acknowledges it", async () => {
+    const { port, source } = await opened();
+    port.promptError = "queue_full";
+    await source.send("hello");
+
+    source.dismissNotice();
+
+    expect(source.notice()).toBeNull();
   });
 });
 

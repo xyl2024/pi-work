@@ -4,7 +4,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import type { SessionInfo, Workspace } from "@/lib/shared/types";
 import { useI18n } from "@/hooks/useI18n";
-import { SessionItem } from "./SessionItem";
+import { SessionItem, type SessionMenuActions } from "./SessionItem";
 import { Tooltip } from "../ui/Tooltip";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
 import { CwdProjectIcon } from "../files/CwdProjectIcon";
@@ -49,6 +49,7 @@ interface MultiCwdListProps {
   onLoadMoreCwdSessions: (cwd: string) => void;
   onSessionRenamed: (sessionId: string, name: string) => void;
   onSessionDeleted: (sessionId: string) => void;
+  sessionActions?: SessionMenuActions;
   onNewSession?: (cwd: string) => void;
   onOpenCwdSessions: (cwd: string) => void;
 }
@@ -72,6 +73,7 @@ export function MultiCwdList({
   onLoadMoreCwdSessions,
   onSessionRenamed,
   onSessionDeleted,
+  sessionActions,
   onNewSession,
   onOpenCwdSessions,
 }: MultiCwdListProps) {
@@ -142,6 +144,7 @@ export function MultiCwdList({
             onOpenCwdSessions={() => onOpenCwdSessions(ws.cwd)}
             onSessionRenamed={onSessionRenamed}
             onSessionDeleted={onSessionDeleted}
+            sessionActions={sessionActions}
             onNewSession={onNewSession}
           />
         );
@@ -193,6 +196,7 @@ interface CwdGroupProps {
   onOpenCwdSessions: () => void;
   onSessionRenamed: (sessionId: string, name: string) => void;
   onSessionDeleted: (sessionId: string) => void;
+  sessionActions?: SessionMenuActions;
   onNewSession?: (cwd: string) => void;
 }
 
@@ -209,6 +213,7 @@ function CwdGroup({
   onOpenCwdSessions,
   onSessionRenamed,
   onSessionDeleted,
+  sessionActions,
   onNewSession,
 }: CwdGroupProps) {
   const { t } = useI18n();
@@ -282,6 +287,7 @@ function CwdGroup({
       onClick={() => onSelectSession(s)}
       onRenamed={onSessionRenamed}
       onDeleted={(id) => onSessionDeleted(id)}
+      actions={sessionActions}
       attention={attentionBySessionId.get(s.id)}
     />
   );

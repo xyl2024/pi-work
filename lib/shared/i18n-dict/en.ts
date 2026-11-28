@@ -48,6 +48,25 @@ export const EN_TRANSLATIONS = {
   "Start a new conversation": "Start a new conversation",
   "This link is unavailable": "This link is unavailable",
   "Ask for a new link from whoever shared it.": "Ask for a new link from whoever shared it.",
+  "Pick another session from the list to keep chatting.":
+    "Pick another session from the list to keep chatting.",
+  "This session is open in another page": "This session is open in another page",
+  "Close that page first, or pick another session from the list.":
+    "Close that page first, or pick another session from the list.",
+  "This session no longer exists": "This session no longer exists",
+  "This session did not open": "This session did not open",
+  "Try again, or pick another session from the list.":
+    "Try again, or pick another session from the list.",
+  "Back to the list": "Back to the list",
+  "Too many pages are open": "Too many pages are open",
+  "This link allows a few pages at a time. Try again in a moment.":
+    "This link allows a few pages at a time. Try again in a moment.",
+  "Too many pages are open right now. Try again in a moment.":
+    "Too many pages are open right now. Try again in a moment.",
+  "This confirmation is no longer valid. The command was not run.":
+    "This confirmation is no longer valid. The command was not run.",
+  "The connection dropped. The pending command was denied.":
+    "The connection dropped. The pending command was denied.",
   "⌘/Ctrl+Enter to send": "⌘/Ctrl+Enter to send",
   "Message from H5 {project}": "From H5 in {project}",
   "Confirmation timed out. The command was not run. Try again.":

@@ -1,3 +1,4 @@
+import { h5PresenceFromRegister, type H5PresenceStatus } from "@/lib/shared/h5-blockage";
 import { getLocalStorage } from "./local-storage";
 
 const PREFIX = "pi-work:h5";
@@ -26,7 +27,10 @@ function instancePath(slug: string): string {
   return `/api/h5/${encodeURIComponent(slug)}/instance`;
 }
 
-export async function registerH5Presence(slug: string, instanceId: string): Promise<boolean> {
+export async function registerH5Presence(
+  slug: string,
+  instanceId: string,
+): Promise<H5PresenceStatus> {
   try {
     const res = await fetch(instancePath(slug), {
       method: "POST",
@@ -34,9 +38,12 @@ export async function registerH5Presence(slug: string, instanceId: string): Prom
       body: JSON.stringify({ instanceId }),
       cache: "no-store",
     });
-    return res.ok;
+    if (res.ok) return "active";
+    const body = (await res.json().catch(() => ({}))) as { error?: unknown };
+    const code = typeof body.error === "string" ? body.error : null;
+    return h5PresenceFromRegister(false, code);
   } catch {
-    return true;
+    return "active";
   }
 }
 

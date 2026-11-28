@@ -17,13 +17,20 @@ import {
   type SessionEvent,
   type SessionEventEffect,
 } from "@/lib/shared/session-events";
-import { H5_SESSION_ENDED_EVENT, type H5SessionEndedFrame } from "@/lib/shared/h5-session-frames";
+import { H5_SESSION_ENDED_EVENT, H5_CONNECTION_LOST_EVENT, type H5SessionEndedFrame, type H5ConnectionLostFrame } from "@/lib/shared/h5-session-frames";
+import {
+  h5BlockageOf,
+  h5NoticeOfError,
+  type H5Blockage,
+  type H5NoticeKind,
+} from "@/lib/shared/h5-blockage";
 import type { H5Surface } from "@/lib/shared/h5-surface";
 import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { THINKING_LEVEL_ORDER, type ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
 import {
   createH5ChatHttpAdapter,
+  H5RequestError,
   type H5ChatStatus,
   type H5PermissionDecision,
 } from "./h5-chat-store";
@@ -37,7 +44,7 @@ import {
   subscribeStreaming,
 } from "@/hooks/streamingMessageStore";
 
-export type H5SessionFrame = SessionEvent | H5SessionEndedFrame;
+export type H5SessionFrame = SessionEvent | H5SessionEndedFrame | H5ConnectionLostFrame;
 
 export interface H5SessionHistory {
   messages: AgentMessage[];
@@ -61,13 +68,18 @@ export interface H5SessionPort {
   prompt(text: string): Promise<void>;
   abort(): Promise<void>;
   setModel(model: ModelRef): Promise<void>;
-  resolvePermission(toolCallId: string, decision: H5PermissionDecision): Promise<void>;
+  resolvePermission(toolCallId: string, decision: H5PermissionDecision): Promise<boolean>;
   subscribeEvents(onFrame: (frame: H5SessionFrame) => void): () => void;
 }
 
 export interface H5SessionSource extends SessionSource {
   initialize(): Promise<void>;
   reload(): Promise<void>;
+  blockage(): H5Blockage | null;
+  dismissBlockage(): void;
+  notice(): H5NoticeKind | null;
+  dismissNotice(): void;
+  denyPendingPermission(): void;
   dispose(): void;
 }
 
@@ -164,6 +176,9 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   let loading = true;
   let error: string | null = null;
   let ended = false;
+  let endedDismissed = false;
+  let bindError: string | null = null;
+  let notice: H5NoticeKind | null = null;
   let permissionTimedOut = false;
   let pending: PendingPermission | null = null;
   let queuedFollowUps = 0;
@@ -246,11 +261,14 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     clearPermissionTimer();
     pending = request;
     permissionTimedOut = false;
+    notice = null;
     permissionTimer = setTimeout(() => {
       permissionTimer = null;
+      const lapsed = pending;
       pending = null;
       permissionTimedOut = true;
       notify();
+      if (lapsed) void port.resolvePermission(lapsed.toolCallId, "deny").catch(() => {});
     }, H5_PERMISSION_GATE_TIMEOUT_MS);
   };
 
@@ -293,6 +311,14 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
 
   const handleFrame = (frame: H5SessionFrame): void => {
     if (disposed) return;
+    if (frame.type === H5_CONNECTION_LOST_EVENT) {
+      if (pending !== null) notice = "connection_lost";
+      clearPermissionTimer();
+      pending = null;
+      permissionTimedOut = false;
+      notify();
+      return;
+    }
     if (frame.type === H5_SESSION_ENDED_EVENT) {
       endStreaming(port.streamingKey);
       clearPermissionTimer();
@@ -300,6 +326,8 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       permissionTimedOut = false;
       queuedFollowUps = 0;
       ended = true;
+      endedDismissed = false;
+      bindError = null;
       runtime = patchSessionRuntimeState(runtime, "agentRunning", false);
       runtime = patchSessionRuntimeState(runtime, "agentPhase", null);
       notify();
@@ -375,11 +403,18 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     try {
       await port.prompt(text);
     } catch (caught) {
-      error = h5SessionErrorMessage(caught);
+      const code = h5SessionErrorMessage(caught);
+      const asNotice = h5NoticeOfError(code);
+      if (asNotice) {
+        notice = asNotice;
+      } else {
+        error = code;
+      }
       notify();
       return false;
     }
     error = null;
+    notice = null;
     runtime = patchSessionRuntimeState(runtime, "agentRunning", true);
     runtime = patchSessionRuntimeState(runtime, "agentPhase", { kind: "waiting_model" });
     notify();
@@ -388,10 +423,14 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   };
 
   const resetConversation = (): void => {
+    const hadPending = pending !== null;
     clearPermissionTimer();
     pending = null;
     permissionTimedOut = false;
     queuedFollowUps = 0;
+    endedDismissed = false;
+    bindError = null;
+    notice = hadPending ? "permission_stale" : null;
     endStreaming(port.streamingKey);
     runtime = initialRuntime();
   };
@@ -402,7 +441,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     try {
       await port.bind(nextSessionId);
     } catch (caught) {
-      error = h5SessionErrorMessage(caught);
+      bindError = h5SessionErrorMessage(caught);
       notify();
       return;
     }
@@ -425,7 +464,13 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       entryIds = [];
       error = null;
     } catch (caught) {
-      error = h5SessionErrorMessage(caught);
+      const code = h5SessionErrorMessage(caught);
+      const asNotice = h5NoticeOfError(code);
+      if (asNotice) {
+        notice = asNotice;
+      } else {
+        error = code;
+      }
     }
     notify();
     await reload();
@@ -449,12 +494,39 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     initialize,
     reload,
     send,
+    blockage: () => h5BlockageOf({ ended: ended && !endedDismissed, bindError }),
+    dismissBlockage: () => {
+      endedDismissed = true;
+      bindError = null;
+      notify();
+    },
+    notice: () => notice,
+    dismissNotice: () => {
+      notice = null;
+      notify();
+    },
+    denyPendingPermission: () => {
+      const lapsed = pending;
+      if (lapsed === null) return;
+      clearPermissionTimer();
+      pending = null;
+      permissionTimedOut = false;
+      notify();
+      void port.resolvePermission(lapsed.toolCallId, "deny").catch(() => {});
+    },
     sendQueued: async (text) => {
       if (ended) return;
       try {
         await port.prompt(text);
+        notice = null;
       } catch (caught) {
-        error = h5SessionErrorMessage(caught);
+        const code = h5SessionErrorMessage(caught);
+        const asNotice = h5NoticeOfError(code);
+        if (asNotice) {
+          notice = asNotice;
+        } else {
+          error = code;
+        }
         notify();
       }
     },
@@ -472,7 +544,14 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       permissionTimedOut = false;
       notify();
       try {
-        await port.resolvePermission(toolCallId, decision === "deny" ? "deny" : "allow_once");
+        const resolved = await port.resolvePermission(
+          toolCallId,
+          decision === "deny" ? "deny" : "allow_once",
+        );
+        if (!resolved) {
+          notice = "permission_stale";
+          notify();
+        }
       } catch (caught) {
         error = h5SessionErrorMessage(caught);
         notify();
@@ -563,6 +642,7 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
       source.close();
       if (stream === source) stream = null;
       if (closed) return;
+      onFrame?.({ type: H5_CONNECTION_LOST_EVENT });
       retryTimer = setTimeout(openStream, SSE_RETRY_MS);
     };
   };
@@ -631,7 +711,14 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
       await chat.setModel(instanceId, model);
       writeH5ModelPreference(slug, model);
     },
-    resolvePermission: (toolCallId, decision) => chat.permission(instanceId, toolCallId, decision),
+    async resolvePermission(toolCallId, decision) {
+      try {
+        return await chat.permission(instanceId, toolCallId, decision);
+      } catch (caught) {
+        if (caught instanceof H5RequestError && caught.code === "not_found") return false;
+        throw caught;
+      }
+    },
     subscribeEvents(listener) {
       onFrame = listener;
       closed = false;
