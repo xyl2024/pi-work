@@ -409,7 +409,46 @@ describe("describeToolCall shell panels", () => {
 });
 
 describe("describeToolCall subagent and unknown tools", () => {
-  it("labels a subagent call and shows its task in a text panel", () => {
+  it("keeps a running tool in the loading state while its result is only a partial update", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      { role: "toolResult", toolCallId: "s1", content: [], partial: true },
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view.status).toBe("running");
+    expect(view.duration).toBeNull();
+    expect(view.panel).toMatchObject({ kind: "subagent", body: "", bodyEmpty: false });
+  });
+
+  it("shows a running subagent partial body instead of calling it empty", () => {
+    const partial = describeToolCall(
+      { toolName: "subagent", input: { action: "wait", task_id: "t1" } },
+      textResult("s1", "still working", { partial: true }),
+      { t: translate },
+    );
+
+    expect(partial.status).toBe("running");
+    expect(partial.panel).toMatchObject({ kind: "subagent", body: "still working", bodyEmpty: false });
+  });
+
+  it("settles on success or error once the result is final", () => {
+    const ok = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    const failed = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      textResult("s1", "boom", { isError: true }),
+      { t: translate },
+    );
+
+    expect(ok.status).toBe("success");
+    expect(failed.status).toBe("error");
+  });
+
+  it("labels a subagent call and shows its task in a subagent panel", () => {
     const view = describeToolCall(
       { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
       textResult("s1", "report"),
@@ -418,31 +457,125 @@ describe("describeToolCall subagent and unknown tools", () => {
 
     expect(view).toMatchObject({
       icon: "bot",
-      label: "Subagent",
+      label: "Spawn subagent",
       summary: "explorer · Explore",
       summaryTitle: null,
       status: "success",
       copyText: "report",
     });
     expect(view.panel).toEqual({
-      kind: "text",
+      kind: "subagent",
       headerLabel: "explorer",
-      headerTitle: null,
       headerSub: "Explore",
+      timeout: null,
+      prompt: null,
       body: "report",
       bodyEmpty: false,
     });
   });
 
-  it("labels the legacy spawn tool like the subagent tool", () => {
+  it("reports the wait timeout in seconds for the actions that accept wait_ms", () => {
+    const spawn = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", wait_ms: 900000 } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    const wait = describeToolCall(
+      { toolName: "subagent", input: { action: "wait", task_id: "t1", wait_ms: 1500 } },
+      textResult("s2", "report"),
+      { t: translate },
+    );
+    const cancel = describeToolCall(
+      { toolName: "subagent", input: { action: "cancel", task_id: "t1", wait_ms: 1500 } },
+      textResult("s3", "report"),
+      { t: translate },
+    );
+
+    expect(spawn.panel).toMatchObject({ kind: "subagent", timeout: "900" });
+    expect(wait.panel).toMatchObject({ kind: "subagent", timeout: "1.5" });
+    expect(cancel.panel).toMatchObject({ kind: "subagent", timeout: null });
+  });
+
+  it("carries the prompt of spawn and continue but not of the observing actions", () => {
+    const spawn = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "Map it\n\n- a\n- b" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    const legacy = describeToolCall(
+      { toolName: "spawn_subagent", input: { subagent_type: "explorer", description: "Explore", prompt: "Legacy prompt" } },
+      textResult("s2", "report"),
+      { t: translate },
+    );
+    const continued = describeToolCall(
+      { toolName: "subagent", input: { action: "continue", session_id: "c1", prompt: "Next turn" } },
+      textResult("s3", "report"),
+      { t: translate },
+    );
+
+    expect(spawn.panel).toMatchObject({ kind: "subagent", prompt: "Map it\n\n- a\n- b" });
+    expect(legacy.panel).toMatchObject({ kind: "subagent", prompt: "Legacy prompt" });
+    expect(continued.panel).toMatchObject({ kind: "subagent", prompt: "Next turn" });
+
+    for (const input of [
+      { action: "wait", task_id: "t1" },
+      { action: "cancel", task_id: "t1" },
+      { action: "get", task_id: "t1" },
+      { action: "list" },
+      { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "   " },
+    ]) {
+      const view = describeToolCall({ toolName: "subagent", input }, textResult("s1", "r"), { t: translate });
+      expect(view.panel).toMatchObject({ kind: "subagent", prompt: null });
+    }
+  });
+
+  it("keeps the prompt out of the copied text", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "do the thing" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+
+    expect(view.copyText).toBe("report");
+  });
+
+  it("labels the legacy spawn tool as a spawn", () => {
     const view = describeToolCall(
       { toolName: "spawn_subagent", input: { subagent_type: "explorer", description: "Explore" } },
       textResult("s1", "report"),
       { t: translate },
     );
 
-    expect(view).toMatchObject({ icon: "bot", label: "Subagent", summary: "explorer · Explore" });
-    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "explorer" });
+    expect(view).toMatchObject({ icon: "bot", label: "Spawn subagent", summary: "explorer · Explore" });
+    expect(view.panel).toMatchObject({ kind: "subagent", headerLabel: "explorer" });
+  });
+
+  it("labels each subagent action with its own verb", () => {
+    const cases: Array<[string, string]> = [
+      ["spawn", "Spawn subagent"],
+      ["continue", "Continue subagent"],
+      ["wait", "Wait for subagent"],
+      ["cancel", "Cancel subagent"],
+      ["get", "Get subagent messages"],
+      ["list", "List subagents"],
+    ];
+    for (const [action, label] of cases) {
+      const view = describeToolCall(
+        { toolName: "subagent", input: { action } },
+        textResult("s1", "report"),
+        { t: translate },
+      );
+      expect(view.label).toBe(label);
+    }
+  });
+
+  it("falls back to the plain subagent label when the action is unknown", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: {} },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    expect(view.label).toBe("Subagent");
   });
 
   it("falls back to the raw tool name, no icon and a json panel for unknown tools", () => {
@@ -541,10 +674,11 @@ describe("describeToolCall text panels", () => {
     );
 
     expect(view.panel).toEqual({
-      kind: "text",
+      kind: "subagent",
       headerLabel: "explorer",
-      headerTitle: null,
       headerSub: "Map the panel code",
+      timeout: null,
+      prompt: null,
       body: "# Findings\n- panels live here",
       bodyEmpty: false,
     });
@@ -552,14 +686,14 @@ describe("describeToolCall text panels", () => {
     expect(view.copyText).not.toContain("Map the panel code");
   });
 
-  it("leaves the subagent header without a task description when there is none", () => {
+  it("shows only the observed task id for the observing actions", () => {
     const view = describeToolCall(
       { toolName: "subagent", input: { action: "wait", task_id: "t1" } },
       textResult("s1", "done"),
       { t: translate },
     );
 
-    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "t1", headerSub: null, body: "done" });
+    expect(view.panel).toMatchObject({ kind: "subagent", headerLabel: "t1", headerSub: null, body: "done" });
   });
 
   it("marks an empty text body without dropping the copied text", () => {

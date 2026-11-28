@@ -110,7 +110,7 @@ describe("session runtime state", () => {
   it("creates the result on first partial update", () => {
     const tools = upsertInFlightTool(new Map(), "call-1", "bash", { command: "ls" });
     const merged = mergeInFlightToolPartialResult(tools, "call-1", { content: [{ type: "text", text: "partial" }] });
-    expect(merged?.get("call-1")?.result).toMatchObject({ toolCallId: "call-1", toolName: "bash" });
+    expect(merged?.get("call-1")?.result).toMatchObject({ toolCallId: "call-1", toolName: "bash", partial: true });
   });
 
   it("keeps the accumulated result when a start is replayed", () => {

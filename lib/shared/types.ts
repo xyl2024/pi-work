@@ -75,6 +75,7 @@ export interface ToolResultMessage {
   content: (TextContent | ImageContent)[];
   details?: unknown;
   isError?: boolean;
+  partial?: boolean;
   timestamp?: number;
   durationMs?: number;
 }

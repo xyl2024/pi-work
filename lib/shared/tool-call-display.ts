@@ -71,6 +71,21 @@ function firstLine(value: string): string {
 
 type SubagentAction = "spawn" | "continue" | "wait" | "cancel" | "list" | "get";
 
+const SUBAGENT_ACTION_LABEL_KEYS: Record<SubagentAction, string> = {
+  spawn: "Spawn subagent",
+  continue: "Continue subagent",
+  wait: "Wait for subagent",
+  cancel: "Cancel subagent",
+  get: "Get subagent messages",
+  list: "List subagents",
+};
+
+function subagentLabelKey(toolName: string, input: unknown): string {
+  const action = subagentActionOf(input);
+  if (action) return SUBAGENT_ACTION_LABEL_KEYS[action];
+  return toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME ? SUBAGENT_ACTION_LABEL_KEYS.spawn : "Subagent";
+}
+
 function subagentActionOf(input: unknown): SubagentAction | null {
   if (!input || typeof input !== "object") return null;
   const action = (input as Record<string, unknown>).action;
@@ -175,6 +190,7 @@ export type ToolPanel =
   | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
   | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
+  | { kind: "subagent"; headerLabel: string; headerSub: string | null; timeout: string | null; prompt: string | null; body: string | null; bodyEmpty: boolean }
   | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
 
 export interface ToolCallView {
@@ -207,8 +223,12 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
 };
 
 function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
-  if (!result) return "running";
+  if (!result || result.partial) return "running";
   return result.isError ? "error" : "success";
+}
+
+function resultBodyEmpty(result?: ToolResultMessage): boolean {
+  return result?.partial ? false : isToolResultEmpty(result);
 }
 
 function expandsByDefault(toolName: string): boolean {
@@ -263,6 +283,27 @@ export function buildDiffLines(toolName: string, input: Record<string, unknown>)
   return lines;
 }
 
+const SUBAGENT_PROMPT_ACTIONS: readonly string[] = ["spawn", "continue"];
+
+const SUBAGENT_WAIT_ACTIONS: readonly string[] = ["spawn", "continue", "wait"];
+
+function subagentPromptOf(record: Record<string, unknown>): string | null {
+  const action = subagentActionOf(record);
+  if (action !== null && !SUBAGENT_PROMPT_ACTIONS.includes(action)) return null;
+  const prompt = typeof record.prompt === "string" ? record.prompt : "";
+  return prompt.trim() === "" ? null : prompt.trimEnd();
+}
+
+function subagentTimeoutOf(record: Record<string, unknown>): string | null {
+  const action = subagentActionOf(record);
+  if (action !== null && !SUBAGENT_WAIT_ACTIONS.includes(action)) return null;
+  const raw = record.wait_ms;
+  const ms = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const seconds = ms / 1000;
+  return Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(1);
+}
+
 function subagentPanelHeader(input: Record<string, unknown>): { headerLabel: string; headerSub: string | null } {
   const text = (value: unknown): string => (typeof value === "string" ? value : "");
   const action = subagentActionOf(input);
@@ -293,6 +334,8 @@ function copyTextOfPanel(panel: ToolPanel): string {
       return panel.lines.map((line) => `${line.kind === "added" ? "+" : "-"}${line.text}`).join("\n");
     case "text":
       return panel.body ?? "";
+    case "subagent":
+      return panel.body ?? "";
     case "json":
       return panel.body;
   }
@@ -314,7 +357,7 @@ function panelOf(
       command: typeof block.input?.command === "string" ? block.input.command : "",
       language: block.toolName === "powershell" ? "powershell" : "bash",
       output: body,
-      outputEmpty: isToolResultEmpty(result),
+      outputEmpty: resultBodyEmpty(result),
     };
   }
   if (kind === "file-mutation") {
@@ -323,11 +366,12 @@ function panelOf(
   if (block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME) {
     const record = (block.input ?? {}) as Record<string, unknown>;
     return {
-      kind: "text",
+      kind: "subagent",
       ...subagentPanelHeader(record),
-      headerTitle: null,
+      timeout: subagentTimeoutOf(record),
+      prompt: subagentPromptOf(record),
       body,
-      bodyEmpty: isToolResultEmpty(result),
+      bodyEmpty: resultBodyEmpty(result),
     };
   }
   if (kind === "other") {
@@ -335,7 +379,7 @@ function panelOf(
       kind: "json",
       body: JSON.stringify(block.input ?? {}, null, 2),
       result: body,
-      resultEmpty: isToolResultEmpty(result),
+      resultEmpty: resultBodyEmpty(result),
     };
   }
   return {
@@ -344,7 +388,7 @@ function panelOf(
     headerTitle: path,
     headerSub: null,
     body,
-    bodyEmpty: isToolResultEmpty(result),
+    bodyEmpty: resultBodyEmpty(result),
   };
 }
 
@@ -354,6 +398,9 @@ export function describeToolCall(
   { cwd, t }: { cwd?: string | null; t: ToolTranslator },
 ): ToolCallView {
   const entry = TOOL_REGISTRY[block.toolName] ?? null;
+  const labelKey = block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME
+    ? subagentLabelKey(block.toolName, block.input)
+    : entry?.label ?? null;
   const path = resolveToolPath(block.input?.path, cwd);
   const status = toolCallStatus(result);
   const body = result ? extractToolResultContent(result).text : null;
@@ -361,7 +408,7 @@ export function describeToolCall(
 
   return {
     icon: entry?.icon ?? null,
-    label: entry ? t(entry.label) : block.toolName,
+    label: labelKey ? t(labelKey) : block.toolName,
     summary: path ?? getToolPreview(block),
     summaryOverflow: path ? "start" : "end",
     summaryTitle: path,

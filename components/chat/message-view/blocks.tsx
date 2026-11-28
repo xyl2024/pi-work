@@ -15,6 +15,7 @@ import { codeTheme } from "@/lib/client/code-theme";
 import { highlightDiffLines, highlightLines } from "@/components/renderers/CodeTokens";
 import { fileLanguage } from "@/lib/shared/skill-files";
 import { closeOpenFence } from "@/lib/client/streaming-markdown";
+import { hardenSoftBreaks } from "@/lib/client/markdown-breaks";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
@@ -258,6 +259,8 @@ function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: Im
       return <DiffToolCallContent panel={panel} copyText={view.copyText} images={images} />;
     case "text":
       return <TextToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "subagent":
+      return <SubagentToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "json":
       return <JsonToolCallContent label={view.label} status={view.status} panel={panel} copyText={view.copyText} images={images} />;
     default: {
@@ -482,13 +485,27 @@ const PANEL_EMPTY_STYLE: React.CSSProperties = {
 
 type TextPanel = Extract<ToolPanel, { kind: "text" }>;
 
+function ToolPanelBody({ body, bodyEmpty, status }: {
+  body: string | null;
+  bodyEmpty: boolean;
+  status: ToolCallStatus;
+}) {
+  const { t } = useI18n();
+  if (bodyEmpty) return <div style={PANEL_EMPTY_STYLE}>{t("No output")}</div>;
+  if (!body) return null;
+  return (
+    <div data-scroll-inset style={{ ...PANEL_BODY_STYLE, ...(status === "error" ? { color: "var(--error)" } : null) }}>
+      {body}
+    </div>
+  );
+}
+
 function TextToolCallContent({ panel, status, copyText, images }: {
   panel: TextPanel;
   status: ToolCallStatus;
   copyText: string;
   images: ImageContent[];
 }) {
-  const { t } = useI18n();
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -508,13 +525,71 @@ function TextToolCallContent({ panel, status, copyText, images }: {
         </>
       }
     >
-      {panel.bodyEmpty ? (
-        <div style={PANEL_EMPTY_STYLE}>{t("No output")}</div>
-      ) : panel.body ? (
-        <div data-scroll-inset style={{ ...PANEL_BODY_STYLE, ...(status === "error" ? { color: "var(--error)" } : null) }}>
-          {panel.body}
-        </div>
-      ) : null}
+      <ToolPanelBody body={panel.body} bodyEmpty={panel.bodyEmpty} status={status} />
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type SubagentPanel = Extract<ToolPanel, { kind: "subagent" }>;
+
+const SUBAGENT_PROMPT_STYLE: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  maxHeight: 320,
+  overflowY: "auto",
+  overflowX: "hidden",
+  fontSize: 12,
+  lineHeight: 1.5,
+};
+
+const SUBAGENT_FACT_COLUMN_STYLE: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  flexShrink: 0,
+  maxWidth: "50%",
+  minWidth: 0,
+  color: "var(--text-dim)",
+};
+
+function SubagentToolCallContent({ panel, status, copyText, images }: {
+  panel: SubagentPanel;
+  status: ToolCallStatus;
+  copyText: string;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const components = useMarkdownComponents();
+  const hasFacts = panel.headerLabel !== "" || panel.headerSub !== null || panel.timeout !== null;
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={
+        <>
+          {hasFacts && (
+            <span style={SUBAGENT_FACT_COLUMN_STYLE}>
+              {panel.headerLabel !== "" && (
+                <span title={panel.headerLabel} style={PANEL_HEADER_TEXT_STYLE}>{panel.headerLabel}</span>
+              )}
+              {panel.headerSub !== null && (
+                <span title={panel.headerSub} style={PANEL_HEADER_TEXT_STYLE}>{panel.headerSub}</span>
+              )}
+              {panel.timeout !== null && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>{t("(timeout: {seconds})", { seconds: panel.timeout })}</span>
+              )}
+            </span>
+          )}
+          {panel.prompt !== null && (
+            <div data-scroll-inset className="markdown-body" style={SUBAGENT_PROMPT_STYLE}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+                {hardenSoftBreaks(panel.prompt)}
+              </ReactMarkdown>
+            </div>
+          )}
+        </>
+      }
+    >
+      <ToolPanelBody body={panel.body} bodyEmpty={panel.bodyEmpty} status={status} />
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );

@@ -177,6 +177,7 @@ export function mergeInFlightToolPartialResult(
     result: {
       ...(existing.result ?? { role: "toolResult" as const, toolCallId: id, toolName: existing.name, content: [] }),
       ...patch,
+      partial: true,
     } as ToolResultMessage,
   });
   return next;
