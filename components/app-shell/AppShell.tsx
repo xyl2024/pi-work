@@ -34,20 +34,17 @@ import type { SessionTreeNode } from "@/lib/shared/types";
 import { CommandPalette } from "./CommandPalette";
 import { CwdPicker } from "../sessions/CwdPicker";
 import { useI18n } from "@/hooks/useI18n";
-import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useTheme } from "@/hooks/useTheme";
 import { useDisableDefaultTab } from "@/hooks/useDisableDefaultTab";
 import { useExternalLinks } from "@/hooks/useExternalLinks";
 import { MorphToggleIcon } from "../ui/MorphToggleIcon";
-import { ArrowLeftIcon, ICONS } from "../ui/icons";
+import { ArrowLeftIcon } from "../ui/icons";
 import { MENU, PANEL_LEFT } from "@/lib/client/icon-paths";
 import { ExpandLeftIcon } from "../panels/right-bar/icons";
 import { ExpandRightIcon } from "../ui/animated-icons";
 import { useToast } from "../ui/Toast";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
-import { formatTtft, formatTps } from "@/lib/shared/model-call-metrics";
 import type { SessionInfo, SessionSearchResult } from "@/lib/shared/types";
-import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
 import { getRelativeFilePath } from "@/lib/shared/file-paths";
 import { copyText as copyToClipboard } from "@/lib/client/clipboard";
 import { downloadFile } from "@/lib/client/file-download";
@@ -89,6 +86,14 @@ import {
 } from "@/lib/client/main-view-leave";
 import type { MainViewLeaveIntent } from "@/lib/shared/main-view-leave";
 import { subscribeModelsConfigSaved } from "@/lib/client/models-config-io";
+import {
+  SHELL_DESKTOP_LAYOUT,
+  clampTerminalHeight,
+  resolveTerminalHeight,
+  type ShellLayoutState,
+} from "@/lib/shared/shell-layout";
+import { ShellLayout } from "./ShellLayout";
+import { ShellStatusBar, type ShellStatusBarData } from "./ShellStatusBar";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
@@ -171,20 +176,6 @@ const MAIN_VIEW_BODY_BY_KIND: Record<MainViewKind, (ctx: MainViewBodyCtx) => Rea
   memory: (ctx) => <MemoryPanel onExit={ctx.onExit} onOpenSettings={ctx.openSettings} visible={ctx.visible} />,
   openManagement: (ctx) => <OpenManagementPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
 };
-
-function formatTokenCount(tokens: number): string {
-  if (!Number.isFinite(tokens) || tokens <= 0) return "0";
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
-  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}k`;
-  return String(Math.round(tokens));
-}
-
-const LEFT_PANEL_RATIO = 0.18;
-const RIGHT_PANEL_RATIO = 0.32;
-
-const TERMINAL_HEIGHT_KEY = "pi-terminal-panel-height";
-const MIN_TERMINAL_HEIGHT = 80;
-const MIN_CHAT_HEIGHT = 240;
 
 function findDeepestLeafEntryId(
   entryId: string,
@@ -325,10 +316,10 @@ const WorkspaceChatTab = memo(WorkspaceChatTabView, (previous, next) =>
 );
 
 export function AppShell() {
+  const layout = SHELL_DESKTOP_LAYOUT;
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, setLocale } = useI18n();
-  const { formatCost } = useFormatCurrency();
   const theme = useTheme();
   const toast = useToast();
   useDisableDefaultTab();
@@ -453,7 +444,7 @@ export function AppShell() {
   const [settingsConfigOpen, setSettingsConfigOpen] = useState(false);
   const [cwdPickerOpen, setCwdPickerOpen] = useState(false);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(layout.sidebarOpenByDefault);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const chatInputRefs = useRef<Map<string, RefObject<ChatInputHandle | null>>>(new Map());
   const rightPanelRef = useRef<HTMLDivElement | null>(null);
@@ -479,9 +470,6 @@ export function AppShell() {
 
   const { branchTree, branchActiveLeafId, isStreaming, agentRunning, currentModel, thinkingLevel } = useSessionUiState();
   const handleBranchLeafChange = useSessionLeafChange();
-
-  const leftWidth = `${LEFT_PANEL_RATIO * 100}%`;
-  const rightWidth = `${RIGHT_PANEL_RATIO * 100}%`;
 
   const getActiveChatInput = useCallback(() => {
     if (!canFocusChatInput({ foreground: chatForeground })) return null;
@@ -979,22 +967,24 @@ export function AppShell() {
   const [terminalFullscreen, setTerminalFullscreen] = useState(false);
 
   const [terminalHeight, setTerminalHeight] = useState<number>(() => {
-    if (typeof window === "undefined") return 200;
+    if (typeof window === "undefined") return layout.sizes.defaultTerminalHeight;
     try {
-      const v = Number(localStorage.getItem(TERMINAL_HEIGHT_KEY));
-      const maxH = Math.max(MIN_TERMINAL_HEIGHT, window.innerHeight - 60 - MIN_CHAT_HEIGHT);
-      if (Number.isFinite(v) && v >= MIN_TERMINAL_HEIGHT && v <= maxH) return v;
+      return resolveTerminalHeight(
+        layout.sizes,
+        localStorage.getItem(layout.terminalHeightStorageKey),
+        window.innerHeight,
+      );
     } catch {
     }
-    return 200;
+    return layout.sizes.defaultTerminalHeight;
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(TERMINAL_HEIGHT_KEY, String(terminalHeight));
+      localStorage.setItem(layout.terminalHeightStorageKey, String(terminalHeight));
     } catch {
     }
-  }, [terminalHeight]);
+  }, [layout.terminalHeightStorageKey, terminalHeight]);
 
   const toggleTerminal = useCallback(() => {
     setTerminalOpen((v) => !v);
@@ -1006,14 +996,7 @@ export function AppShell() {
 
   const selectedSessionId = selectedSession?.id ?? null;
   const selectedCwd = selectedSession?.cwd ?? newSessionCwd ?? null;
-  const [statusBar, setStatusBar] = useState<{
-    os: string;
-    shell: string;
-    channels: number;
-    git: { branch: string | null; changedFiles: number; additions: number; deletions: number };
-    today: { tokens: number; cost: number };
-    session: SessionUsageSummary | null;
-  }>({
+  const [statusBar, setStatusBar] = useState<ShellStatusBarData>({
     os: "—",
     shell: "—",
     channels: 0,
@@ -1091,8 +1074,7 @@ export function AppShell() {
       const startH = terminalHeight;
       const onMove = (ev: MouseEvent) => {
         const next = startH - (ev.clientY - startY);
-        const maxH = Math.max(MIN_TERMINAL_HEIGHT, window.innerHeight - 60 - MIN_CHAT_HEIGHT);
-        setTerminalHeight(Math.min(Math.max(next, MIN_TERMINAL_HEIGHT), maxH));
+        setTerminalHeight(clampTerminalHeight(layout.sizes, next, window.innerHeight));
       };
       const onUp = () => {
         window.removeEventListener("mousemove", onMove);
@@ -1103,7 +1085,7 @@ export function AppShell() {
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
     },
-    [terminalHeight],
+    [layout.sizes, terminalHeight],
   );
 
   const terminalDefaultCwd = useMemo(() => {
@@ -1215,19 +1197,8 @@ export function AppShell() {
   const chatHiddenByTerminalFullscreen = terminalFullscreen;
   const mainViewInForeground = !chatForeground;
   const chatHidden = chatHiddenByTerminalFullscreen || mainViewInForeground;
-  const chatCard = (
-    <div
-      style={{
-        flex: chatHidden ? "0 0 0%" : "1 1 0%",
-        minHeight: chatHidden ? 0 : MIN_CHAT_HEIGHT,
-        display: chatHidden ? "none" : "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        borderRadius: "var(--panel-radius)",
-        border: "1px solid var(--panel-border)",
-        background: "var(--bg)",
-      }}
-    >
+  const chatBody = (
+    <>
       {showChat && (
         <SessionTabBar
           leadingControl={sidebarToggleLeading}
@@ -1292,7 +1263,7 @@ export function AppShell() {
           );
         })}
       </div>
-    </div>
+    </>
   );
 
   const mainViewBodyCtx: Omit<MainViewBodyCtx, "visible"> = {
@@ -1307,19 +1278,8 @@ export function AppShell() {
   const mainViewBackLabelKey = activeMainViewKind === null ? null : MAIN_VIEW_SPEC_BY_KIND[activeMainViewKind].backLabelKey;
   const mainViewHeader = useMainViewHeader();
   const mainViewTitle = mainViewHeader.titleKey === null ? null : t(mainViewHeader.titleKey);
-  const mainViewCard = (
-    <div
-      style={{
-        flex: mainViewHidden ? "0 0 0%" : "1 1 0%",
-        minHeight: mainViewHidden ? 0 : MIN_CHAT_HEIGHT,
-        display: mainViewHidden ? "none" : "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        borderRadius: "var(--panel-radius)",
-        border: "1px solid var(--panel-border)",
-        background: "var(--bg)",
-      }}
-    >
+  const mainViewBody = (
+    <>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, height: 34, padding: "0 10px", borderBottom: "1px solid var(--panel-border)" }}>
         <button
           type="button"
@@ -1384,7 +1344,7 @@ export function AppShell() {
           </div>
         )}
       </div>
-    </div>
+    </>
   );
 
   const panelCard = (
@@ -1464,243 +1424,53 @@ export function AppShell() {
     />
   );
 
+  const shellState: ShellLayoutState = {
+    sidebarOpen,
+    chatCollapsed: chatHidden,
+    mainViewCollapsed: mainViewHidden,
+    terminalOpen,
+    terminalFullscreen,
+    terminalHeight,
+    rightPanelMode: rightPanelState,
+  };
+
   return (
     <>
-    <div style={{ display: "flex", flexDirection: "column", height: "calc(100dvh - env(titlebar-area-height, 0px))", overflow: "hidden", padding: "var(--panel-padding)", paddingBottom: 0, background: "var(--bg-app)" }}>
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-      <div style={{ display: "flex", flex: 1, flexDirection: "column", minWidth: 0, minHeight: 0 }}>
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-      <div
-        className="sidebar-overlay-backdrop"
-        onClick={() => setSidebarOpen(false)}
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 199,
-          background: "rgba(0,0,0,0.4)",
-          opacity: sidebarOpen ? 1 : 0,
-          pointerEvents: sidebarOpen ? "auto" : "none",
-          transition: "opacity 0.25s ease",
+      <ShellLayout
+        layout={layout}
+        state={shellState}
+        onCloseSidebar={() => setSidebarOpen(false)}
+        onTerminalDragStart={startTerminalDrag}
+        slots={{
+          sidebar: sidebarContent,
+          chat: chatBody,
+          mainView: mainViewBody,
+          terminal: (
+            <TerminalPanel
+              defaultCwd={terminalDefaultCwd}
+              open={terminalOpen}
+              fullscreen={terminalFullscreen}
+              onToggleFullscreen={() => setTerminalFullscreen((value) => !value)}
+              onClosePanel={() => {
+                setTerminalFullscreen(false);
+                setTerminalOpen(false);
+              }}
+            />
+          ),
+          rightPanel: panelCard,
+          statusBar: (
+            <ShellStatusBar
+              sizes={layout.sizes}
+              statusBar={statusBar}
+              runningSessionCount={runningSessionCount}
+              terminalOpen={terminalOpen}
+              onToggleTerminal={toggleTerminal}
+              onOpenGitDiff={() => handleTogglePanel("gitDiff")}
+            />
+          ),
+          rightBar: <RightBarColumn cfg={rightSideBarConfig} ctx={rightBarCtx} />,
         }}
       />
-
-      <div
-        className={`sidebar-container${sidebarOpen ? "" : " sidebar-closed"}`}
-        style={{
-          background: "var(--bg-panel)",
-          border: "1px solid var(--panel-border)",
-          display: "flex",
-          flexDirection: "column",
-          flexShrink: 0,
-          zIndex: 200,
-          width: sidebarOpen ? leftWidth : 0,
-          minWidth: sidebarOpen ? leftWidth : 0,
-        }}
-      >
-          {sidebarContent}
-      </div>
-
-      <div style={{ flex: rightPanelState === "expanded" ? "0 1 0%" : "1 1 0%", display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0, gap: terminalOpen && !terminalFullscreen ? "var(--panel-gap-stack)" : 0, transition: "flex-grow 0.18s cubic-bezier(0.32, 0.72, 0, 1), gap 0.18s ease" }}>
-        {chatCard}
-        {mainViewCard}
-
-        <div
-          onMouseDown={(e) => {
-            e.preventDefault();
-            startTerminalDrag(e.clientY);
-          }}
-          title={t("Drag to resize")}
-          aria-hidden
-          style={{
-            flexShrink: 0,
-            height: terminalOpen && !terminalFullscreen ? 5 : 0,
-            cursor: terminalOpen && !terminalFullscreen ? "ns-resize" : "default",
-            pointerEvents: terminalOpen && !terminalFullscreen ? "auto" : "none",
-            background: "transparent",
-            transition: "height 0.2s ease",
-          }}
-        />
-
-        <div
-          style={{
-            flexShrink: terminalFullscreen ? 1 : 0,
-            flexGrow: terminalFullscreen ? 1 : 0,
-            flexBasis: terminalFullscreen ? 0 : (terminalOpen ? terminalHeight : 0),
-            minHeight: 0,
-            overflow: "hidden",
-            border: terminalOpen ? "1px solid var(--panel-border)" : "none",
-            borderRadius: terminalOpen ? "var(--panel-radius)" : 0,
-            background: "var(--bg)",
-            display: "flex",
-            flexDirection: "column",
-            transition: "flex-basis 0.2s ease, flex-grow 0.2s ease",
-          }}
-        >
-          <TerminalPanel
-            defaultCwd={terminalDefaultCwd}
-            open={terminalOpen}
-            fullscreen={terminalFullscreen}
-            onToggleFullscreen={() => setTerminalFullscreen((value) => !value)}
-            onClosePanel={() => {
-              setTerminalFullscreen(false);
-              setTerminalOpen(false);
-            }}
-          />
-        </div>
-      </div>
-
-      <div
-        className={`right-panel-container right-panel-${rightPanelState}`}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          border: "1px solid var(--panel-border)",
-          background: "var(--bg)",
-          width: rightPanelState === "closed" ? 0 : rightWidth,
-          minWidth: rightPanelState === "closed" ? 0 : rightWidth,
-        }}
-      >
-        {panelCard}
-      </div>
-
-      </div>
-
-      <div
-        style={{
-          flexShrink: 0,
-          minHeight: 20,
-          display: "flex",
-          alignItems: "center",
-          padding: "0 2px",
-          border: "none",
-          background: "transparent",
-          color: "var(--text-dim)",
-          fontSize: 11,
-          lineHeight: 1,
-          height: 26,
-          marginTop: 2,
-          overflow: "hidden",
-        }}
-      >
-        <button
-          type="button"
-          onClick={toggleTerminal}
-          aria-label={t("Toggle terminal")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 2,
-            border: "none",
-            borderRadius: "var(--radius-xs)",
-            background: "transparent",
-            color: terminalOpen ? "var(--accent)" : "inherit",
-            padding: "2px 0",
-            margin: 0,
-            font: "inherit",
-            lineHeight: 1,
-            whiteSpace: "nowrap",
-            cursor: "pointer",
-            transition: "background-color 0.12s ease",
-          }}
-          onMouseEnter={(event) => {
-            event.currentTarget.style.background = "color-mix(in srgb, var(--accent) 12%, transparent)";
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.background = "transparent";
-          }}
-        >
-          <ICONS.terminalBox size={12} />
-          {statusBar.os} : {statusBar.shell}
-        </button>
-        {statusBar.git.branch != null && (
-        <button
-          type="button"
-          onClick={() => handleTogglePanel("gitDiff")}
-          aria-label={t("Open git diff")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 2,
-            border: "none",
-            borderRadius: "var(--radius-xs)",
-            background: "transparent",
-            color: "inherit",
-            padding: "3px 6px",
-            margin: "0 0 0 2px",
-            font: "inherit",
-            lineHeight: 1,
-            cursor: "pointer",
-            transition: "background-color 0.12s ease",
-          }}
-          onMouseEnter={(event) => {
-            event.currentTarget.style.background = "var(--bg-hover)";
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.background = "transparent";
-          }}
-        >
-          <ICONS.gitBranch size={12} />
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-            {statusBar.git.branch}
-            {statusBar.git.additions > 0 && <span style={{ color: "var(--git-status-added)" }}>+{statusBar.git.additions}</span>}
-            {statusBar.git.deletions > 0 && <span style={{ color: "var(--git-status-deleted)" }}>-{statusBar.git.deletions}</span>}
-          </span>
-        </button>
-        )}
-        <span style={{ marginLeft: 8 }}>Active: <span style={{ color: runningSessionCount > 0 ? "var(--accent)" : "inherit" }}>{runningSessionCount}</span></span>
-        <span style={{ marginLeft: 8 }}>{t("Channels")}: {statusBar.channels}</span>
-        {statusBar.session && (() => {
-          const usage = statusBar.session;
-          if (
-            usage.totalTokens === 0 &&
-            usage.costTotal === 0 &&
-            usage.avgTtftMs === null &&
-            usage.avgGenerationTps === null
-          ) {
-            return null;
-          }
-          const items: Array<{ key: string; title: string; label: string; value: string }> = [
-            { key: "in", title: t("Input tokens with cache"), label: t("In"), value: formatTokenCount(usage.inputTokensWithCache) },
-            { key: "out", title: t("Output tokens"), label: t("Out"), value: formatTokenCount(usage.outputTokens) },
-            { key: "total", title: t("Total tokens"), label: t("Total"), value: formatTokenCount(usage.totalTokens) },
-            { key: "cost", title: t("Total cost"), label: t("Cost"), value: formatCost(usage.costTotal) },
-            {
-              key: "cache",
-              title: t("Cache hit rate"),
-              label: t("Cache"),
-              value: usage.cacheHitRate === null ? "—" : `${Math.round(usage.cacheHitRate * 100)}%`,
-            },
-            {
-              key: "ttft",
-              title: t("Avg TTFT"),
-              label: t("TTFT"),
-              value: usage.avgTtftMs === null ? "—" : formatTtft(usage.avgTtftMs),
-            },
-            {
-              key: "tps",
-              title: t("Avg TPS"),
-              label: t("TPS"),
-              value: usage.avgGenerationTps === null ? "—" : formatTps(usage.avgGenerationTps),
-            },
-          ];
-          return items.map((item) => (
-            <Tooltip key={item.key} content={item.title}>
-              <span style={{ marginLeft: 8, whiteSpace: "nowrap" }}>
-                {item.label} {item.value}
-              </span>
-            </Tooltip>
-          ));
-        })()}
-        <span style={{ marginLeft: "auto" }}>
-          Today: {statusBar.today.tokens.toString().replace(/\B(?=(\d{4})+(?!\d))/g, ",")} tokens ${statusBar.today.cost.toFixed(4)}
-        </span>
-      </div>
-      </div>
-
-      <RightBarColumn cfg={rightSideBarConfig} ctx={rightBarCtx} />
-    </div>
-
-  </div>
     {settingsConfigOpen && (
       <SettingsModal
         onClose={() => setSettingsConfigOpen(false)}
