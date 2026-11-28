@@ -93,6 +93,7 @@ export const scheduler = {
   "Last run": "上次运行",
   "No runs yet": "暂无运行记录",
   "Open session": "打开会话",
+  "Created in conversation": "由对话创建",
 
   "Task name": "任务名称",
   "Working directory": "工作目录",

@@ -33,7 +33,8 @@ import {
   type SchedulerDetailSection,
 } from "@/lib/shared/scheduler-detail";
 import type { TaskRun } from "@/lib/shared/scheduler";
-import { ChevronDownIcon, EditIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
+import { sessionShortId, taskOrigin } from "@/lib/shared/scheduler-origin";
+import { ChevronDownIcon, EditIcon, ExternalLinkIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { SchedulerExecutionConfig } from "./SchedulerExecutionConfig";
@@ -183,6 +184,8 @@ export function SchedulerDetailPage({
     setOpenSections((current) => ({ ...current, [section]: !current[section] }));
   };
 
+  const origin = taskOrigin(task.source);
+
   return (
     <MainViewContainer>
       <MainViewDetailHeader
@@ -242,6 +245,25 @@ export function SchedulerDetailPage({
                 t("Never run")
               )}
             </SummaryMeta>
+            {origin.kind === "agent" && (
+              <SummaryMeta label={t("Created in conversation")}>
+                {origin.sessionId === null ? (
+                  "—"
+                ) : (
+                  <Tooltip content={t("Open session")}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSession(origin.sessionId!)}
+                      aria-label={t("Open session")}
+                      style={sessionLinkStyle}
+                    >
+                      <span style={{ fontFamily: "var(--font-mono)" }}>{sessionShortId(origin.sessionId)}</span>
+                      <ExternalLinkIcon width={10} height={10} />
+                    </button>
+                  </Tooltip>
+                )}
+              </SummaryMeta>
+            )}
           </>
         }
       />
@@ -380,6 +402,20 @@ const actionButtonStyle = {
   border: "1px solid var(--border)",
   borderRadius: "var(--radius-sm)",
   color: "var(--text-muted)",
+  cursor: "pointer",
+  fontFamily: "inherit",
+} as const;
+
+const sessionLinkStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  padding: 0,
+  background: "transparent",
+  border: "none",
+  borderRadius: "var(--radius-xs)",
+  color: "var(--text-muted)",
+  fontSize: 12,
   cursor: "pointer",
   fontFamily: "inherit",
 } as const;
