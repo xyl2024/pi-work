@@ -9,6 +9,7 @@ import {
 import { H5_IDLE_RELEASE_MS } from "@/lib/shared/h5-limits";
 import {
   onH5SessionEnded,
+  releaseH5InstanceBinding,
   rpcH5SessionPort,
   rejectPendingH5Permissions,
 } from "@/lib/server/open-management/h5-service";
@@ -65,6 +66,7 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
         unsubscribe();
         unsubscribeEnded();
         releaseH5Instance(slug, instanceId);
+        releaseH5InstanceBinding(slug, instanceId);
         try {
           rejectPendingH5Permissions(session);
         } catch {}

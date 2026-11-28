@@ -643,8 +643,31 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
       if (stream === source) stream = null;
       if (closed) return;
       onFrame?.({ type: H5_CONNECTION_LOST_EVENT });
-      retryTimer = setTimeout(openStream, SSE_RETRY_MS);
+      retryTimer = setTimeout(() => void reconnect(), SSE_RETRY_MS);
     };
+  };
+
+  const bindSession = async (sessionId: string): Promise<void> => {
+    const res = await fetcher(`${base}/bind`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ instance: instanceId, sessionId }),
+    });
+    if (!res.ok) throw new Error(await responseErrorCode(res));
+    const body = (await res.json()) as { sessionId?: string };
+    boundSessionId = body.sessionId ?? sessionId;
+    openStream();
+  };
+
+  const reconnect = async (): Promise<void> => {
+    if (closed) return;
+    const sessionId = boundSessionId;
+    if (sessionId === null) return;
+    try {
+      await bindSession(sessionId);
+    } catch {
+      onFrame?.({ type: H5_CONNECTION_LOST_EVENT });
+    }
   };
 
   return {
@@ -681,17 +704,7 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
           : null;
       return { modelList, current: allowed ?? catalog.current ?? null };
     },
-    async bind(sessionId) {
-      const res = await fetcher(`${base}/bind`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ instance: instanceId, sessionId }),
-      });
-      if (!res.ok) throw new Error(await responseErrorCode(res));
-      const body = (await res.json()) as { sessionId?: string };
-      boundSessionId = body.sessionId ?? sessionId;
-      openStream();
-    },
+    bind: bindSession,
     async createSession() {
       const res = await fetcher(`${base}/new`, {
         method: "POST",

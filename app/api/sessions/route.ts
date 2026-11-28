@@ -9,29 +9,11 @@ import {
 import { getRpcSession } from "@/lib/server/rpc-manager";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 import { resolveSessionPermissions, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
+import { decodeSessionCursor, encodeSessionCursor } from "@/lib/server/session-cursor";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import type { SessionInfo } from "@/lib/shared/types";
 
 const log = createLogger("api/sessions");
-
-interface Cursor {
-  modified: string;
-  id: string;
-}
-
-function encodeCursor(c: Cursor): string {
-  return Buffer.from(JSON.stringify(c), "utf8").toString("base64url");
-}
-
-function decodeCursor(raw: string): Cursor | null {
-  try {
-    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<Cursor>;
-    if (typeof parsed.modified === "string" && typeof parsed.id === "string") {
-      return { modified: parsed.modified, id: parsed.id };
-    }
-  } catch {}
-  return null;
-}
 
 function recentCwds(sessions: SessionInfo[], topN: number): string[] {
   const latestByCwd = new Map<string, string>();
@@ -62,7 +44,7 @@ export async function GET(request: Request) {
   const cursorRaw = url.searchParams.get("cursor");
   const q = url.searchParams.get("q")?.trim() || "";
   const limit = limitRaw ? Math.max(1, parseInt(limitRaw, 10) || 0) : 0;
-  const cursor = cursorRaw ? decodeCursor(cursorRaw) : null;
+  const cursor = cursorRaw ? decodeSessionCursor(cursorRaw) : null;
 
   log.debug("list sessions requested", {
     cwd,
@@ -108,7 +90,7 @@ export async function GET(request: Request) {
         durationMs: elapsedMs(startedAt),
       });
       const nextCursor = search.nextCursor
-        ? encodeCursor({ modified: "", id: search.nextCursor })
+        ? encodeSessionCursor({ modified: "", id: search.nextCursor })
         : null;
       return NextResponse.json({
         sessions: enriched,
@@ -132,7 +114,7 @@ export async function GET(request: Request) {
       page = filtered.slice(startIdx, startIdx + limit);
       const hasMore = startIdx + limit < filtered.length;
       if (hasMore && page.length > 0) {
-        nextCursor = encodeCursor({
+        nextCursor = encodeSessionCursor({
           modified: page[page.length - 1].modified,
           id: page[page.length - 1].id,
         });

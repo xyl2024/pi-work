@@ -23,7 +23,7 @@ import { resolveMainViewNav } from "@/lib/shared/main-view-nav";
 import { MAIN_VIEW_NAV_ICON_BY_KIND } from "@/lib/client/main-view-icons";
 import { PopoverPortal, useDismissableLayer } from "../ui/popover";
 import { localSessionDay, matchesSessionDate } from "@/lib/shared/session-date-filter";
-import type { SessionSourceKind } from "@/lib/shared/session-source-marker";
+import { parseSessionSourceList } from "@/lib/shared/session-source-marker";
 import {
   desktopSessionListSource,
   type SessionListScope,
@@ -213,7 +213,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
   const scopeCwd = scope?.cwd;
   const scopeSourcesKey = scope?.sources?.join(",") ?? "";
   const scopeSources = useMemo(
-    () => (scopeSourcesKey ? (scopeSourcesKey.split(",") as SessionSourceKind[]) : undefined),
+    () => parseSessionSourceList(scopeSourcesKey) ?? null,
     [scopeSourcesKey],
   );
   const { byId: runningById } = useRunningSessions();

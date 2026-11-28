@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,6 +43,7 @@ import {
   writeH5SessionMapping,
 } from "@/lib/server/open-management/h5-sessions";
 import { registerH5Instance } from "@/lib/server/open-management/h5-instances";
+import { releaseH5InstanceBinding } from "@/lib/server/open-management/h5-service";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
 import { readSessionPermissionMode, writeSessionPermissionMode } from "@/lib/server/session-permission-mode";
 import { H5_IDLE_RELEASE_MS } from "@/lib/shared/h5-limits";
@@ -117,6 +118,15 @@ function fakeWrapper(overrides: Record<string, unknown> = {}) {
   return wrapper;
 }
 
+function writeRawMapping(slug: string, instanceId: string, mapping: Record<string, unknown>): void {
+  const file = join(dataDir, "open-management-h5-sessions.json");
+  const store = existsSync(file)
+    ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, unknown>>)
+    : {};
+  store[slug] = { ...(store[slug] ?? {}), [instanceId]: mapping };
+  writeFileSync(file, JSON.stringify(store));
+}
+
 describe("h5 session binding", () => {
   it("binds a session of the channel's own cwd", async () => {
     const cwd = "/work/demo";
@@ -134,10 +144,11 @@ describe("h5 session binding", () => {
     });
   });
 
-  it("refuses a session another page instance is holding", async () => {
+  it("refuses a session another live page instance is holding", async () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
     listOf(session({ id: "s1", cwd }));
+    registerH5Instance(slug, "i1");
 
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
     const second = await handleH5Bind(
@@ -149,6 +160,34 @@ describe("h5 session binding", () => {
     expect(await second.json()).toEqual({ error: "session_in_use" });
     expect(readH5SessionMapping(slug, "i2")).toBeNull();
     expect(boundInstanceOf(slug, "s1")).toBe("i1");
+  });
+
+  it("takes the session over once the page holding it is gone", async () => {
+    const cwd = "/work/demo";
+    const slug = channelFor(cwd);
+    listOf(session({ id: "s1", cwd }));
+    registerH5Instance(slug, "i1", 1);
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "s1",
+      sessionFile: "/sessions/s1.jsonl",
+      source: "web",
+    });
+
+    const takeover = await handleH5Bind(
+      post(`/api/h5/${slug}/bind`, { instance: "i2", sessionId: "s1" }),
+      slug,
+    );
+
+    expect(takeover.status).toBe(200);
+    expect(readH5SessionMapping(slug, "i2")?.sessionId).toBe("s1");
+    expect(readH5SessionMapping(slug, "i1")).toBeNull();
+    expect(boundInstanceOf(slug, "s1")).toBe("i2");
+
+    const third = await handleH5Bind(
+      post(`/api/h5/${slug}/bind`, { instance: "i3", sessionId: "s1" }),
+      slug,
+    );
+    expect(third.status).toBe(409);
   });
 
   it("lets the same page instance rebind the session it already holds", async () => {
@@ -354,7 +393,12 @@ describe("h5 idle sweep", () => {
 
   it("releases an idle h5 session nobody is holding", () => {
     const slug = channelFor("/work/demo");
-    writeH5SessionMapping(slug, "i1", { sessionId: "s1", sessionFile: "/tmp/s1.jsonl", lastActiveAt: stale });
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "s1",
+      sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
+      lastActiveAt: stale,
+    });
     const wrapper = fakeWrapper({ permissionMode: "confirm" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
@@ -364,7 +408,12 @@ describe("h5 idle sweep", () => {
 
   it("leaves the session of a page that is still connected", () => {
     const slug = channelFor("/work/demo");
-    writeH5SessionMapping(slug, "i1", { sessionId: "s1", sessionFile: "/tmp/s1.jsonl", lastActiveAt: stale });
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "s1",
+      sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
+      lastActiveAt: stale,
+    });
     registerH5Instance(slug, "i1", stale + H5_IDLE_RELEASE_MS - 1000);
     const wrapper = fakeWrapper({ permissionMode: "confirm" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
@@ -389,12 +438,88 @@ describe("h5 idle sweep", () => {
     expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 
-  it("keeps the binding so the page can reopen the session", () => {
+  it("unbinds an idle web session and hands it back its stored mode", () => {
     const slug = channelFor("/work/demo");
-    writeH5SessionMapping(slug, "i1", { sessionId: "s1", sessionFile: "/tmp/s1.jsonl", lastActiveAt: stale });
-    rpcMocks.getRpcSession.mockReturnValue(fakeWrapper({ permissionMode: "confirm" }));
+    listOf(session({ id: "web-one", cwd: "/work/demo" }));
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "web-one",
+      sessionFile: "/tmp/web-one.jsonl",
+      source: "web",
+      lastActiveAt: stale,
+    });
+    writeSessionPermissionMode("web-one", "full_access");
+    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS);
+
+    expect(readH5SessionMapping(slug, "i1")).toBeNull();
+    expect(wrapper.destroy).not.toHaveBeenCalled();
+    expect(wrapper.permissionMode).toBe("full_access");
+  });
+
+  it("reads a mapping without a source as a web session", () => {
+    const slug = channelFor("/work/demo");
+    listOf(session({ id: "legacy", cwd: "/work/demo" }));
+    writeRawMapping(slug, "i1", {
+      sessionId: "legacy",
+      sessionFile: "/tmp/legacy.jsonl",
+      lastActiveAt: stale,
+    });
+    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    rpcMocks.getRpcSession.mockReturnValue(wrapper);
+
+    expect(releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS)).toEqual([]);
+    expect(wrapper.destroy).not.toHaveBeenCalled();
+    expect(readH5SessionMapping(slug, "i1")).toBeNull();
+  });
+
+  it("keeps an idle web session bound while it is still running", () => {
+    const slug = channelFor("/work/demo");
+    listOf(session({ id: "web-one", cwd: "/work/demo" }));
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "web-one",
+      sessionFile: "/tmp/web-one.jsonl",
+      source: "web",
+      lastActiveAt: stale,
+    });
+    const wrapper = fakeWrapper({ isRunning: () => true });
+    rpcMocks.getRpcSession.mockReturnValue(wrapper);
+
+    expect(releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS)).toEqual([]);
+    expect(readH5SessionMapping(slug, "i1")).not.toBeNull();
+    expect(wrapper.destroy).not.toHaveBeenCalled();
+  });
+
+  it("drops the binding of a page that left", () => {
+    const slug = channelFor("/work/demo");
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "session-1",
+      sessionFile: "/tmp/s1.jsonl",
+      source: "web",
+    });
+    writeSessionPermissionMode("session-1", "full_access");
+    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    rpcMocks.getRpcSession.mockReturnValue(wrapper);
+
+    expect(releaseH5InstanceBinding(slug, "i1")).toBe("session-1");
+
+    expect(readH5SessionMapping(slug, "i1")).toBeNull();
+    expect(wrapper.permissionMode).toBe("full_access");
+    expect(wrapper.destroy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the binding of a fresh h5 session the page can reopen", () => {
+    const slug = channelFor("/work/demo");
+    writeH5SessionMapping(slug, "i1", {
+      sessionId: "s1",
+      sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
+      lastActiveAt: Date.now(),
+    });
+    rpcMocks.getRpcSession.mockReturnValue(fakeWrapper({ permissionMode: "confirm" }));
+
+    releaseIdleH5Sessions(Date.now());
 
     expect(readH5SessionMapping(slug, "i1")).toMatchObject({ sessionId: "s1" });
     expect(readH5Config("/work/demo").slug).toBe(slug);
