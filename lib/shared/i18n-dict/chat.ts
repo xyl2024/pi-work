@@ -60,6 +60,7 @@ export const chat = {
   "Remove": "移除",
   "Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level":
     "输入 / 选择技能，输入 @ 选择文件，⌘/Ctrl+Enter 发送，Tab 切换思考强度",
+  "⌘/Ctrl+Enter to send": "⌘/Ctrl+Enter 发送",
   "Upload image": "上传图片",
   "Add context": "添加内容",
   "Choose skill": "选择技能",

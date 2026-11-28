@@ -38,6 +38,7 @@ export interface BottomToolbarProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   isStreaming: boolean;
 
+  attachFiles?: boolean;
   composerPicker: ComposerPickerStore;
   onPickComposerImage: () => void;
   onSelectComposerSkill: (resource: SlashResource) => void;
@@ -93,6 +94,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
   const {
     t,
     isStreaming,
+    attachFiles,
     composerPicker,
     onPickComposerImage,
     onSelectComposerSkill,
@@ -241,7 +243,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
       style={{ marginTop: chatInputMetrics.toolbarGap, display: "flex", alignItems: "center", gap: layout.buttonGap }}
     >
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: chatInputMetrics.groupGap }}>
-        <ComposerPicker
+        {attachFiles !== false && <ComposerPicker
           picker={composerPicker}
           onPickImage={onPickComposerImage}
           cwd={cwd}
@@ -249,7 +251,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           onSelectSkill={onSelectComposerSkill}
           onInsertText={onInsertComposerText}
           onOpenSkillsPanel={onOpenSkillsPanel}
-        />
+        />}
         {!modelOptionsEmpty && (
           <Tooltip
             content={modelMetaTooltip}

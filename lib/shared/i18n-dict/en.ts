@@ -48,6 +48,7 @@ export const EN_TRANSLATIONS = {
   "Start a new conversation": "Start a new conversation",
   "This link is unavailable": "This link is unavailable",
   "Ask for a new link from whoever shared it.": "Ask for a new link from whoever shared it.",
+  "⌘/Ctrl+Enter to send": "⌘/Ctrl+Enter to send",
   "Message from H5 {project}": "From H5 in {project}",
   "Confirmation timed out. The command was not run. Try again.":
     "Confirmation timed out. The command was not run. Try again.",

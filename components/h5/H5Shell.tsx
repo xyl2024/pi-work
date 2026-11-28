@@ -1,0 +1,239 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChatWindow } from "@/components/chat/ChatWindow";
+import { ShellLayout } from "@/components/app-shell/ShellLayout";
+import { ShellStatusBar } from "@/components/app-shell/ShellStatusBar";
+import { H5Unavailable } from "@/components/h5/H5Unavailable";
+import { SessionSidebar } from "@/components/sessions/SessionSidebar";
+import { ICONS } from "@/components/ui/icons";
+import { useH5SessionSource } from "@/hooks/useH5SessionSource";
+import { useH5StatusBar } from "@/hooks/useH5StatusBar";
+import { useShellCompactLayout } from "@/hooks/useShellCompactLayout";
+import { useI18n } from "@/hooks/useI18n";
+import { useSessionSourceState } from "@/hooks/useSessionSource";
+import { createH5SessionListSource } from "@/lib/client/h5-session-list-source";
+import {
+  readH5InstanceId,
+  registerH5Presence,
+  releaseH5Presence,
+} from "@/lib/client/h5-instance";
+import {
+  deriveH5ShellConfig,
+  h5ActionEnabled,
+  h5ShellHasRegion,
+  h5ShellSidebarInitiallyOpen,
+  type H5ShellConfig,
+} from "@/lib/shared/h5-shell-layout";
+import type { ShellLayoutState } from "@/lib/shared/shell-layout";
+import type { H5Surface } from "@/lib/shared/h5-surface";
+import type { SessionInfo } from "@/lib/shared/types";
+
+export interface H5ShellProps {
+  slug: string;
+  cwd: string;
+  projectName: string;
+  surface: H5Surface;
+}
+
+export function H5Shell({ slug, cwd, projectName, surface }: H5ShellProps) {
+  const [instanceId, setInstanceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInstanceId(readH5InstanceId(slug));
+  }, [slug]);
+
+  useEffect(() => {
+    document.title = projectName || "Pi Work";
+  }, [projectName]);
+
+  const config = useMemo(() => deriveH5ShellConfig(surface), [surface]);
+
+  if (!instanceId) return <div style={{ height: "100dvh", background: "var(--bg-app)" }} />;
+
+  return (
+    <H5Workspace
+      key={instanceId}
+      slug={slug}
+      cwd={cwd}
+      surface={surface}
+      config={config}
+      instanceId={instanceId}
+    />
+  );
+}
+
+function H5Workspace({
+  slug,
+  cwd,
+  surface,
+  config,
+  instanceId,
+}: {
+  slug: string;
+  cwd: string;
+  surface: H5Surface;
+  config: H5ShellConfig;
+  instanceId: string;
+}) {
+  const { t } = useI18n();
+  const layout = config.layout;
+  const compact = useShellCompactLayout(layout.compactMediaQuery);
+  const [presence, setPresence] = useState<"checking" | "active" | "unavailable">("checking");
+  const [sidebarOpen, setSidebarOpen] = useState(() => h5ShellSidebarInitiallyOpen(config, false));
+  const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
+  const source = useH5SessionSource({ slug, instanceId, surface });
+  const state = useSessionSourceState(source);
+  const statusBar = useH5StatusBar(slug, instanceId);
+  const sessionListSource = useMemo(() => createH5SessionListSource(slug, cwd), [slug, cwd]);
+
+  useEffect(() => {
+    setSidebarOpen(sidebarOpenAllowed(config, compact));
+  }, [compact, config]);
+
+  useEffect(() => {
+    const release = () => releaseH5Presence(slug, instanceId);
+    window.addEventListener("pagehide", release);
+    void registerH5Presence(slug, instanceId).then((accepted) => {
+      setPresence(accepted ? "active" : "unavailable");
+    });
+    return () => {
+      window.removeEventListener("pagehide", release);
+      release();
+    };
+  }, [slug, instanceId]);
+
+  useEffect(() => {
+    setSidebarRefreshKey((value) => value + 1);
+  }, [state.sessionId, state.isRunning]);
+
+  const sessionInfo: SessionInfo | null = state.sessionId
+    ? {
+        path: "",
+        id: state.sessionId,
+        cwd,
+        name: "",
+        created: "",
+        modified: "",
+        messageCount: state.messages.length,
+        firstMessage: "",
+        running: state.isRunning,
+      }
+    : null;
+
+  const selectSession = useCallback(
+    (session: SessionInfo) => {
+      void source.switchSession(session.id);
+      if (compact) setSidebarOpen(false);
+    },
+    [compact, source],
+  );
+
+  const createSession = useCallback(() => {
+    void source.createSession();
+    if (compact) setSidebarOpen(false);
+  }, [compact, source]);
+
+  const shellState: ShellLayoutState = {
+    sidebarOpen,
+    chatCollapsed: false,
+    mainViewCollapsed: true,
+    terminalOpen: false,
+    terminalFullscreen: false,
+    terminalHeight: layout.sizes.defaultTerminalHeight,
+    rightPanelMode: "closed",
+  };
+
+  if (presence === "unavailable") return <H5Unavailable />;
+  if (presence === "checking") return <div style={{ height: "100dvh", background: "var(--bg-app)" }} />;
+
+  const toggleSidebar = (
+    <button
+      type="button"
+      onClick={() => setSidebarOpen(true)}
+      aria-label={t("Show sidebar")}
+      style={{
+        position: "absolute",
+        top: 8,
+        left: 8,
+        zIndex: 40,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 28,
+        height: 28,
+        padding: 0,
+        border: "1px solid var(--panel-border)",
+        borderRadius: "var(--radius-sm)",
+        background: "var(--bg)",
+        color: "var(--text-muted)",
+        cursor: "pointer",
+      }}
+    >
+      <ICONS.sidebar size={14} />
+    </button>
+  );
+
+  return (
+    <ShellLayout
+      layout={layout}
+      state={shellState}
+      onCloseSidebar={() => setSidebarOpen(false)}
+      onTerminalDragStart={() => {}}
+      slots={{
+        sidebar: (
+          <SessionSidebar
+            selectedSession={sessionInfo}
+            selectedSessionId={state.sessionId}
+            onSelectSession={selectSession}
+            refreshKey={sidebarRefreshKey}
+            onNewSession={createSession}
+            selectedCwd={cwd}
+            sessionListSource={sessionListSource}
+            scope={{ cwd, sources: config.sidebar.sources }}
+            explorer={false}
+          />
+        ),
+        chat: (
+          <div style={{ position: "relative", height: "100%", minHeight: 0, display: "flex" }}>
+            {!sidebarOpen && h5ShellHasRegion(config, "sidebar") && toggleSidebar}
+            <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+              <ChatWindow
+                source={source}
+                session={sessionInfo}
+                newSessionCwd={state.isNew ? cwd : null}
+                onOpenSession={(sessionId) => void source.switchSession(sessionId)}
+                cwd={cwd}
+                attachFiles={h5ActionEnabled(config, "attachFiles")}
+                voiceInputEnabled={h5ActionEnabled(config, "voiceInput")}
+                slashMenu={h5ActionEnabled(config, "slashMenu")}
+                dragDrop={h5ActionEnabled(config, "dragDrop")}
+                notifyChannels={false}
+                permissionCard
+              />
+            </div>
+          </div>
+        ),
+        mainView: null,
+        terminal: null,
+        rightPanel: null,
+        statusBar: (
+          <ShellStatusBar
+            sizes={layout.sizes}
+            statusBar={statusBar}
+            items={config.statusBarItems}
+            runningSessionCount={0}
+            terminalOpen={false}
+            onOpenGitDiff={() => {}}
+          />
+        ),
+        rightBar: null,
+      }}
+    />
+  );
+}
+
+function sidebarOpenAllowed(config: H5ShellConfig, compact: boolean): boolean {
+  if (!h5ShellHasRegion(config, "sidebar")) return false;
+  return h5ShellSidebarInitiallyOpen(config, compact);
+}
