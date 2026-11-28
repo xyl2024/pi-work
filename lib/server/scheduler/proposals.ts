@@ -457,7 +457,8 @@ function describeExisting(kind: ProposalKind, task: ScheduledTask, now: number):
   const nextRunAt = cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null;
   const nextRunText = nextRunAt === null ? "暂无下次运行时间" : formatMoment(nextRunAt, task.timezone, now);
   const header = kind === "delete" ? "【定时任务提案 · 删除】" : "【定时任务提案 · 立即运行】";
-  const action = kind === "delete" ? "删除后不可恢复。" : "立即运行会消耗一次模型调用。";
+  const action =
+    kind === "delete" ? "删除后不可恢复。" : "将立刻执行一次：会立刻消耗一次模型调用，且不会改变下次运行时间。";
   const lines = [
     header,
     `任务：${task.name}（id ${task.id}）`,
