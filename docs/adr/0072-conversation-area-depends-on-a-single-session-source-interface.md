@@ -6,6 +6,7 @@
 
 - **状态与动作按会话走**：`getState()` 给出 `SessionSourceState`（消息、`entryIds` / 时间戳、压缩点与模型变更点、在飞工具结果、活动叶子、流式态、运行态、阶段、重试信息、排队条数、载入错误与运行错误、结束态、待确认权限与超时、模型与白名单及思考档位、权限档位、工具选择、提问面板待答、上下文用量与用量统计）；动作是 `send` / `sendQueued` / `abort` / `respondPermission` / `selectModel` / `selectThinkingLevel` / `selectTools` / `ensureTools` / `setPermissionMode` / `navigate` / `compact` / `switchSession` / `createSession`。`send` 返回「这次派发是否被接受」，因为调用方（待发文本接力、输入框）要靠它决定是否回滚。
 - **流式增量是第二个订阅**：`source.streaming` 是 `SessionStreamingReader`（`subscribe` + `getSnapshot`），与状态订阅分开。流式快照按帧率写、只影响订阅它的那几个组件；状态订阅只在会话状态真的变了时才响。把两者合成一个快照会让每个流式帧重渲染整个对话区。
+- **能力有无写在 interface 上，不是空实现**：`selectThinkingLevel` / `selectTools` / `ensureTools` / `setPermissionMode` / `navigate` / `compact` 是可选成员。实现不提供就意味着「这个入口没有这档能力」，`ChatWindow` 见到缺席就不渲染对应入口（思考档位固定取 `surface.session.thinkingLevel`，工具集固定由通道配置决定），也不在对话区里判断运行环境。空实现的 no-op 会让点了没反应的按钮继续留着，所以禁止。
 - **工作区概念不进 interface**：`tabId` / 是否前台 / 草稿 / 跨标签待发文本 / 多标签迁移统统留在调用方。桌面实现把这些当参数（`controllerId`、`isActive`），`switchSession` / `createSession` 交给调用方提供的「开标签」「新对话」回调——它们是工作区动作，只是恰好被会话动作语义命名。
 - **DOM 句柄由 interface 交出来**：`source.handles` 给滚动容器、消息末尾、最后一条用户消息与「发送后待滚到用户消息」这个闩。这几根 ref 必须由发出 `send` 的一方写入、由渲染消息的一方读取，跨过 interface 边界才能保持「发送即滚动」，因此显式列出而不是藏进状态。
 - **桌面实现是 hook 参数进、store 对象出**：`lib/client/desktop-session-source.ts` 的 `useDesktopSessionSource(options)` 包 `useAgentSession`、`useSessionUiState`、`usePendingAskUserQuestions`、`useStreamingMessage` 系列与 `useSuggestedPrompt`，产出一个稳定引用的 `SessionSource`；纯派生部分 `deriveDesktopSessionSourceState` 单独可测。与 `createH5ChatStore` 同构，H5 实现照同一形状写。命令面板的中止 / 权限登记（`setAgentControls`）也搬进这份 adapter，因为它是「哪个标签在前台」的联动，属于工作区一侧。
@@ -25,6 +26,7 @@
 - `SessionSourceState` 的字段是「单会话视图需要什么」的清单，不是 `UseAgentSessionResult` 的照抄：工作区字段（`tabId`、`isActive`、草稿、待发文本）没有对应项，`ended` / `queuedCount` / `pendingPermission` / `permissionTimedOut` 这些桌面今天没有的概念有位置但恒为默认值（桌面错误另见：`error` 是载入错误，`runtimeError` 是运行错误，`sessionSourceError` 先报前者）。
 - 桌面侧的行为逐条保持：发送失败照旧回滚并置运行错误、排队（follow-up）仍是输入框内的本地队列、steer 走 `sendQueued`、中止 / 权限 / 模型 / 思考档位 / 工具 / 压缩 / 分支跳转仍转发到原 hook 能力，流式仍按原键与帧率写。
 - 契约测试的 seam 收成一个：`tests/unit/session-source.test.ts` 用假 store（假 port）驱动桌面实现的 external interface，钉住发送 → 流式 → 结束的状态迁移、运行中不重复派发、排队发送、中止、权限应答、切会话与新建会话的动作序列、错误与结束态的判定、以及快照引用稳定与两个订阅互不牵连。不渲染 React。
+- 可选动作让「有哪些入口」由实现决定：桌面实现给全，H5 实现只给 `send` / `sendQueued` / `abort` / `respondPermission` / `selectModel` / `switchSession` / `createSession`，因此同一个 `ChatWindow` 在 H5 下自然少掉思考档位、工具集、权限开关、压缩与分支跳转。
 - 权限应答在桌面实现里仍是「发 `permission_decision` 到 `/api/agent/<id>`」，但桌面 UI 的确认卡片仍由全局权限队列渲染（多标签共用），对话区不参与；H5 实现在此位置上渲染自己的确认卡片与 60 秒超时。
 
 **参见**：ADR-0069「H5 页面复用完整外壳与由服务端下发的能力面」（本决策服务的 spec）、ADR-0024「client 模块契约测试用假 adapter 驱动 external interface」、ADR-0040「代码里不写注释」（本决策的取舍记在这里而不是源码里）。

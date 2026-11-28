@@ -18,6 +18,7 @@ import { useShellCompactLayout } from "@/hooks/useShellCompactLayout";
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionSourceState } from "@/hooks/useSessionSource";
 import { createH5FileAccess } from "@/lib/client/h5-file-access";
+import { renameH5Session } from "@/lib/client/h5-session-actions";
 import { createH5SessionListSource } from "@/lib/client/h5-session-list-source";
 import {
   readH5InstanceId,
@@ -46,6 +47,7 @@ import {
 } from "@/lib/shared/h5-blockage";
 import type { ShellLayoutState } from "@/lib/shared/shell-layout";
 import type { H5Surface } from "@/lib/shared/h5-surface";
+import { sessionInfoOf } from "@/lib/shared/session-info";
 import type { SessionInfo } from "@/lib/shared/types";
 
 export interface H5ShellProps {
@@ -105,10 +107,7 @@ function H5Workspace({
   const state = useSessionSourceState(source);
   const statusBar = useH5StatusBar(slug, instanceId);
   const sessionListSource = useMemo(() => createH5SessionListSource(slug, cwd), [slug, cwd]);
-  const fileAccess = useMemo(
-    () => createH5FileAccess(slug, !h5ActionEnabled(config, "writeFiles")),
-    [slug, config],
-  );
+  const fileAccess = useMemo(() => createH5FileAccess(slug), [slug]);
   const [panelTabs, dispatchPanelTabs] = useReducer(
     panelTabsReducer,
     undefined,
@@ -169,18 +168,20 @@ function H5Workspace({
   }, [state.sessionId, state.isRunning]);
 
   const sessionInfo: SessionInfo | null = state.sessionId
-    ? {
-        path: "",
-        id: state.sessionId,
-        cwd,
-        name: "",
-        created: "",
-        modified: "",
+    ? sessionInfoOf(state.sessionId, cwd, {
         messageCount: state.messages.length,
-        firstMessage: "",
         running: state.isRunning,
-      }
+      })
     : null;
+
+  const sessionActions = useMemo(
+    () => ({
+      rename: config.sidebar.canRenameSession,
+      delete: config.sidebar.canDeleteSession,
+      renameSession: (sessionId: string, name: string) => renameH5Session(slug, sessionId, name),
+    }),
+    [config.sidebar, slug],
+  );
 
   const selectSession = useCallback(
     (session: SessionInfo) => {
@@ -205,8 +206,8 @@ function H5Workspace({
   const blockageActions = (value: H5Blockage): H5StateNoticeAction[] =>
     value.exits.map((exit) =>
       exit === "retry"
-        ? { label: "Retry", onClick: () => dismissBlockage("retry") }
-        : { label: "Back to the list", onClick: () => dismissBlockage("back_to_list") },
+        ? { label: t("Retry"), onClick: () => dismissBlockage("retry") }
+        : { label: t("Back to the list"), onClick: () => dismissBlockage("back_to_list") },
     );
 
   const createSession = useCallback(() => {
@@ -234,7 +235,7 @@ function H5Workspace({
       <H5StateNotice
         title={t("Too many pages are open")}
         detail={t("This link allows a few pages at a time. Try again in a moment.")}
-        actions={[{ label: "Retry", onClick: register }]}
+        actions={[{ label: t("Retry"), onClick: register }]}
       />
     );
   }
@@ -295,10 +296,7 @@ function H5Workspace({
               selectedCwd={cwd}
               sessionListSource={sessionListSource}
               scope={{ cwd, sources: config.sidebar.sources }}
-              sessionActions={{
-                rename: config.sidebar.canRenameSession,
-                delete: config.sidebar.canDeleteSession,
-              }}
+              sessionActions={sessionActions}
               onOpenFile={openFile}
               explorerCwd="/"
               activeFilePath={activePanelTab?.kind === "file" ? activePanelTab.params.path : null}

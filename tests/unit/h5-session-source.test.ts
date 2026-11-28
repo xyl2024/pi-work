@@ -142,6 +142,30 @@ describe("h5 session source surface", () => {
   it("falls back to thinking level off for a channel without one", () => {
     expect(h5ThinkingLevelOf(surface())).toBe("off");
   });
+
+  it("shows a message the h5 page sent as coming from the web", async () => {
+    const port = new FakeH5Port();
+    port.history_ = {
+      messages: [
+        {
+          role: "user",
+          content: "hello",
+          timestamp: 1,
+          origin: { kind: "h5", cwd: "/work/demo", name: "Demo" },
+        },
+        userMessage("plain"),
+      ],
+      entryIds: ["e1", "e2"],
+      sessionId: "s1",
+    };
+    const source = createH5SessionSource(port);
+
+    await source.initialize();
+
+    const [fromH5, plain] = source.getState().messages as { origin?: { kind?: string } }[];
+    expect(fromH5.origin).toEqual({ kind: "web" });
+    expect(plain.origin).toBeUndefined();
+  });
 });
 
 describe("h5 session source actions", () => {

@@ -26,14 +26,14 @@ afterEach(() => {
 
 describe("h5 file access", () => {
   it("is read only", async () => {
-    const access = createH5FileAccess("slug-1", true);
+    const access = createH5FileAccess("slug-1");
 
     expect(access.readOnly).toBe(true);
     await expect(access.writeText("src/a.ts", "x")).rejects.toThrow("read_only");
   });
 
   it("lists a directory through the h5 route, rooted at the channel cwd", async () => {
-    const access = createH5FileAccess("slug-1", true);
+    const access = createH5FileAccess("slug-1");
 
     await access.listDir("/src/nested");
     await access.listDir("/");
@@ -45,7 +45,7 @@ describe("h5 file access", () => {
   });
 
   it("serves file content and images through the h5 route", () => {
-    const access = createH5FileAccess("slug-1", true);
+    const access = createH5FileAccess("slug-1");
 
     expect(access.readUrl("/assets/logo.png")).toBe(
       "/api/h5/slug-1/file?path=assets%2Flogo.png&type=read",
@@ -59,7 +59,7 @@ describe("h5 file access", () => {
   });
 
   it("reads diffs and repository status through the h5 route", async () => {
-    const access = createH5FileAccess("slug-1", true);
+    const access = createH5FileAccess("slug-1");
 
     await access.loadFileDiff("/", "src/a.ts", true);
     await access.loadGitStatus("/", false);

@@ -20,8 +20,7 @@ export type H5Action =
   | "slashMenu"
   | "terminal"
   | "settings"
-  | "dragDrop"
-  | "writeFiles";
+  | "dragDrop";
 
 export interface H5SurfaceSidebar {
   sessionScope: "cwd";
@@ -68,7 +67,6 @@ const ACTIONS: Readonly<Record<H5Action, false>> = {
   terminal: false,
   settings: false,
   dragDrop: false,
-  writeFiles: false,
 };
 
 export function deriveH5Surface(config: H5Config): H5Surface {
@@ -78,7 +76,7 @@ export function deriveH5Surface(config: H5Config): H5Surface {
       sessionScope: "cwd",
       sources: [...SESSION_SOURCES],
       canCreateSession: true,
-      canRenameSession: false,
+      canRenameSession: true,
       canDeleteSession: false,
     },
     panelKinds: [...H5_PANEL_KINDS],
