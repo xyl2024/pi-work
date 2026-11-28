@@ -8,7 +8,7 @@ import type { FileAccess } from "@/lib/client/file-access";
 import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "../ui/Tooltip";
 import { useToast } from "../ui/Toast";
-import { useConfirm } from "../ui/ConfirmDialog";
+import { useOptionalConfirm } from "../ui/ConfirmDialog";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
 import { validateFileName } from "@/lib/shared/file-name";
 import { FileGitBadge, gitStatusColor } from "./FileGitBadge";
@@ -141,7 +141,7 @@ function TreeNode({
 }) {
   const { t } = useI18n();
   const toast = useToast();
-  const confirm = useConfirm();
+  const confirm = useOptionalConfirm();
   const cm = useContextMenu();
   const access = useFileAccess();
   const readOnly = access.readOnly;

@@ -7,7 +7,7 @@ import { useToast } from "@/components/ui/Toast";
 import { hasRunningSubagentTask, hasUnfinishedSubagentTask } from "@/lib/shared/subagent-task-duration";
 import type { SubagentSessionStatsView, SubagentTaskSummary } from "@/lib/shared/types";
 import { PopoverPortal, useDismissableLayer } from "@/components/ui/popover";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useOptionalConfirm } from "@/components/ui/ConfirmDialog";
 import { SubagentSessionsPopover } from "./subagent-sessions/SubagentSessionsPopover";
 
 interface Props {
@@ -27,7 +27,7 @@ export function SubagentSessionsButton({
 }: Props) {
   const { t } = useI18n();
   const { show: showToast } = useToast();
-  const confirm = useConfirm();
+  const confirm = useOptionalConfirm();
   const [open, setOpen] = useState(false);
   const [tasks, setTasks] = useState<SubagentTaskSummary[]>([]);
   const [sessions, setSessions] = useState<SubagentSessionStatsView[]>([]);
