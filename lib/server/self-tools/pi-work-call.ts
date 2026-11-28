@@ -3,17 +3,29 @@ import { defineTool } from "@earendil-works/pi-coding-agent";
 import { listAllSessionsHeaderOnly, readSessionDetails } from "@/lib/server/session-reader";
 import { getRpcSession, listRunningRpcSessions } from "@/lib/server/session-registry";
 import type { AgentMessage, AssistantMessage, SessionContext } from "@/lib/shared/types";
+import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
+import {
+  getScheduledTask,
+  getScheduledTaskOptions,
+  listScheduledTasks,
+  listTaskRuns,
+  type GetScheduledTaskDetails,
+  type GetScheduledTaskOptionsDetails,
+  type ListScheduledTasksDetails,
+  type ListTaskRunsDetails,
+} from "./scheduled-task-actions";
+import { truncate } from "./text";
 
 export const PI_WORK_CALL_TOOL = "pi_work_call";
 
-export type PiWorkCallAction = "list_recent_sessions" | "list_active_sessions" | "get_session_info";
-
-const MAX_TEXT = 2000;
-
-function truncate(text: string, max = MAX_TEXT): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max)}\n… [truncated ${text.length - max} chars]`;
-}
+export type PiWorkCallAction =
+  | "list_recent_sessions"
+  | "list_active_sessions"
+  | "get_session_info"
+  | "list_scheduled_tasks"
+  | "get_scheduled_task"
+  | "list_task_runs"
+  | "get_scheduled_task_options";
 
 function messageText(msg: AgentMessage): string {
   const content = (msg as { content: unknown }).content;
@@ -252,10 +264,14 @@ const PiWorkCallParams = Type.Object(
         Type.Literal("list_recent_sessions"),
         Type.Literal("list_active_sessions"),
         Type.Literal("get_session_info"),
+        Type.Literal("list_scheduled_tasks"),
+        Type.Literal("get_scheduled_task"),
+        Type.Literal("list_task_runs"),
+        Type.Literal("get_scheduled_task_options"),
       ],
       {
         description:
-          "Which Pi Work platform operation to perform. 'list_recent_sessions' lists the most recently modified sessions (use `limit`). 'list_active_sessions' lists sessions currently loaded in memory. 'get_session_info' returns a detail snapshot for one session (use `sessionId`).",
+          "Which Pi Work platform operation to perform. 'list_recent_sessions' lists the most recently modified sessions (use `limit`). 'list_active_sessions' lists sessions currently loaded in memory. 'get_session_info' returns a detail snapshot for one session (use `sessionId`). 'list_scheduled_tasks' lists every scheduled task with its cron described in plain language, enabled state and next/last run times. 'get_scheduled_task' returns the full configuration of one scheduled task (use `taskId`). 'list_task_runs' returns the most recent runs of one scheduled task with status, start time, duration, output summary and session id (use `taskId`, optional `limit`). 'get_scheduled_task_options' returns the choices available when configuring a scheduled task: models with their thinking levels, permission mode values and default, common plus server timezone, the default tool selection for `cwd`, and the allowed working directories.",
       },
     ),
     limit: Type.Optional(
@@ -272,6 +288,24 @@ const PiWorkCallParams = Type.Object(
         description: "get_session_info only: the Pi Work session id to inspect (e.g. one returned by list_active_sessions or list_recent_sessions).",
       }),
     ),
+    taskId: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: "get_scheduled_task / list_task_runs only: the scheduled task id (e.g. one returned by list_scheduled_tasks).",
+      }),
+    ),
+    cwd: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: "get_scheduled_task_options only: working directory to report the default tool selection for. Defaults to the server's working directory.",
+      }),
+    ),
+    withTools: Type.Optional(
+      Type.Boolean({
+        default: false,
+        description: "get_scheduled_task_options only: also load the tool list for `cwd`. This starts a temporary agent session, so only pass true when tool names are actually needed.",
+      }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -279,24 +313,56 @@ const PiWorkCallParams = Type.Object(
 export type PiWorkCallDetails =
   | ListRecentSessionsDetails
   | ListActiveSessionsDetails
-  | GetSessionInfoDetails;
+  | GetSessionInfoDetails
+  | ListScheduledTasksDetails
+  | GetScheduledTaskDetails
+  | ListTaskRunsDetails
+  | GetScheduledTaskOptionsDetails;
+
+export interface PiWorkCallParamsInput {
+  action: PiWorkCallAction;
+  limit?: number;
+  sessionId?: string;
+  taskId?: string;
+  cwd?: string;
+  withTools?: boolean;
+}
+
+export async function runPiWorkCall(
+  params: PiWorkCallParamsInput,
+  scheduler: SchedulerCapability = schedulerCapability,
+) {
+  switch (params.action) {
+    case "list_recent_sessions":
+      return listRecentSessions(params.limit);
+    case "list_active_sessions":
+      return listActiveSessions();
+    case "get_session_info":
+      return getSessionInfo(params.sessionId ?? "");
+    case "list_scheduled_tasks":
+      return listScheduledTasks(scheduler);
+    case "get_scheduled_task":
+      return getScheduledTask(scheduler, params.taskId ?? "");
+    case "list_task_runs":
+      return listTaskRuns(scheduler, params.taskId ?? "", params.limit);
+    case "get_scheduled_task_options":
+      return getScheduledTaskOptions(scheduler, {
+        cwd: params.cwd ?? process.cwd(),
+        withTools: params.withTools === true,
+      });
+  }
+}
 
 export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDetails>({
   name: PI_WORK_CALL_TOOL,
   label: "Pi Work Call",
   description:
-    "Call Pi Work platform capabilities. Actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info.",
+    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself.",
   parameters: PiWorkCallParams,
   executionMode: "sequential",
-  promptSnippet: "Call Pi Work platform APIs: recent/active sessions and session detail.",
+  promptSnippet:
+    "Call Pi Work platform APIs: recent/active sessions, session detail, and read-only scheduled task views (list tasks, one task's config, run history, and the options available when configuring a task).",
   async execute(_toolCallId, params) {
-    switch (params.action) {
-      case "list_recent_sessions":
-        return listRecentSessions(params.limit);
-      case "list_active_sessions":
-        return listActiveSessions();
-      case "get_session_info":
-        return getSessionInfo(params.sessionId ?? "");
-    }
+    return runPiWorkCall(params);
   },
 });

@@ -1,4 +1,5 @@
 import { reschedule as rescheduleLoop } from "./loop";
+import { readSchedulerOptions, type SchedulerOptions, type SchedulerOptionsDeps, type SchedulerOptionsInput } from "./options";
 import { runTask } from "./runner";
 import {
   adoptLegacyTaskTimezone,
@@ -43,11 +44,13 @@ export interface SchedulerCapability {
   runNow(id: string): { runId: string };
   setEnabled(id: string, enabled: boolean): ScheduledTask;
   adoptClientTimezone(timezone: string | null): boolean;
+  getOptions(input?: SchedulerOptionsInput): Promise<SchedulerOptions>;
 }
 
 export interface SchedulerCapabilityHooks {
   reschedule?: () => void;
   launchRun?: (task: ScheduledTask, runId: string) => void;
+  options?: SchedulerOptionsDeps;
 }
 
 function notFound(id: string): SchedulerCapabilityError {
@@ -120,6 +123,9 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
       const repaired = guard(() => adoptLegacyTaskTimezone(timezone));
       if (repaired) reschedule();
       return repaired;
+    },
+    getOptions(input) {
+      return readSchedulerOptions(input, hooks.options);
     },
   };
 }
