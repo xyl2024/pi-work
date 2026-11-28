@@ -16,6 +16,7 @@ import {
   type TokenCategoryMetric,
 } from "@/lib/client/tokens-panel";
 import type { Range, SummaryBucket } from "@/lib/shared/token-audit-types";
+import { MainViewBackButton } from "./MainViewBackButton";
 
 const RANGES: Range[] = ["today", "7d", "30d", "all"];
 
@@ -119,7 +120,7 @@ function useChartTheme() {
   }, [preset, isDark]);
 }
 
-export function TokensPanel() {
+export function TokensPanel({ onExit }: { onExit?: () => void } = {}) {
   const { t } = useI18n();
   const toast = useToast();
   const { view } = useTokensPanel();
@@ -139,6 +140,7 @@ export function TokensPanel() {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: "transparent" }}>
       <Toolbar
+        onExit={onExit}
         range={range}
         cwdFilter={cwdFilter}
         cwds={cwds}
@@ -178,6 +180,7 @@ export function TokensPanel() {
 }
 
 interface ToolbarProps {
+  onExit?: () => void;
   range: Range;
   cwdFilter: string | null;
   cwds: string[];
@@ -185,7 +188,7 @@ interface ToolbarProps {
   onChangeCwd: (cwd: string | null) => void;
 }
 
-function Toolbar({ range, cwdFilter, cwds, onChangeRange, onChangeCwd }: ToolbarProps) {
+function Toolbar({ onExit, range, cwdFilter, cwds, onChangeRange, onChangeCwd }: ToolbarProps) {
   const { t } = useI18n();
   return (
     <div
@@ -199,8 +202,11 @@ function Toolbar({ range, cwdFilter, cwds, onChangeRange, onChangeCwd }: Toolbar
         flexShrink: 0,
       }}
     >
-      <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text)", marginRight: 4 }}>
-        {t("Token audit")}
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginRight: 4 }}>
+        <MainViewBackButton onBack={onExit} />
+        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>
+          {t("Token audit")}
+        </span>
       </span>
       {RANGES.map((r) => (
         <ChipButton key={r} active={range === r} onClick={() => onChangeRange(r)} label={rangeLabel(r, t)} />

@@ -22,7 +22,6 @@ export interface MainViewSpec<K extends MainViewKind = MainViewKind> {
   kind: K;
   navPriority: number;
   labelKey: string;
-  backLabelKey: string;
   commands?: readonly MainViewCommand[];
 }
 
@@ -31,7 +30,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "scheduler",
     navPriority: 1,
     labelKey: "Scheduled tasks",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open scheduled tasks",
@@ -43,7 +41,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "modelsConfig",
     navPriority: 2,
     labelKey: "Models config",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open models config",
@@ -55,7 +52,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "skills",
     navPriority: 3,
     labelKey: "Skills management",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open skills",
@@ -67,7 +63,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "channels",
     navPriority: 4,
     labelKey: "External channels",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open channels",
@@ -79,7 +74,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "tokens",
     navPriority: 5,
     labelKey: "Token audit",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open token audit",
@@ -91,7 +85,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "memory",
     navPriority: 6,
     labelKey: "Memory management",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open memory management",
@@ -103,7 +96,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     kind: "openManagement",
     navPriority: 7,
     labelKey: "Open management",
-    backLabelKey: "Back to chat",
     commands: [
       {
         labelKey: "Open management",

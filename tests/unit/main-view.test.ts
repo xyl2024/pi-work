@@ -155,7 +155,6 @@ describe("mainView registry", () => {
     expect(MAIN_VIEW_KINDS.indexOf("memory")).toBe(MAIN_VIEW_KINDS.indexOf("tokens") + 1);
     expect(MAIN_VIEW_SPEC_BY_KIND.memory.navPriority).toBe(6);
     expect(MAIN_VIEW_SPEC_BY_KIND.memory.labelKey).toBe("Memory management");
-    expect(MAIN_VIEW_SPEC_BY_KIND.memory.backLabelKey).toBe("Back to chat");
     expect(ZH_TRANSLATIONS["Memory management"]).toBe("记忆管理");
   });
 
@@ -165,13 +164,11 @@ describe("mainView registry", () => {
     );
     expect(MAIN_VIEW_SPEC_BY_KIND.modelsConfig.navPriority).toBe(2);
     expect(MAIN_VIEW_SPEC_BY_KIND.modelsConfig.labelKey).toBe("Models config");
-    expect(MAIN_VIEW_SPEC_BY_KIND.modelsConfig.backLabelKey).toBe("Back to chat");
   });
 
   it("registers channels as a main view in the fourth navigation slot", () => {
     expect(MAIN_VIEW_KINDS).toContain("channels");
     expect(MAIN_VIEW_SPEC_BY_KIND.channels.labelKey).toBe("External channels");
-    expect(MAIN_VIEW_SPEC_BY_KIND.channels.backLabelKey).toBe("Back to chat");
     expect(MAIN_VIEW_SPEC_BY_KIND.channels.navPriority).toBe(4);
     expect(ZH_TRANSLATIONS["Channels"]).toBe("频道");
     expect(MAIN_VIEW_SPEC_BY_KIND.channels.commands?.[0]?.labelKey).toBe("Open channels");
@@ -206,11 +203,10 @@ describe("mainView registry", () => {
     }
   });
 
-  it("points the header back button at chat rather than at the view's own name", () => {
+  it("labels the header back button as going back rather than naming the view", () => {
     expect(MAIN_VIEW_SPEC_BY_KIND.scheduler.labelKey).toBe("Scheduled tasks");
-    expect(MAIN_VIEW_SPEC_BY_KIND.scheduler.backLabelKey).toBe("Back to chat");
-    expect(ZH_TRANSLATIONS["Back to chat"]).toBe("会话");
-    expect(EN_TRANSLATIONS["Back to chat"]).toBe("Back to chat");
+    expect(ZH_TRANSLATIONS["Back"]).toBe("返回");
+    expect(ZH_TRANSLATIONS["Back"]).not.toBe(ZH_TRANSLATIONS["Scheduled tasks"]);
   });
 
   it("names the sidebar's session-draft entry apart from the scheduler's New task", () => {
@@ -226,7 +222,6 @@ describe("mainView registry", () => {
     expect(ordered.indexOf("skills")).toBe(ordered.indexOf("modelsConfig") + 1);
     expect(ordered.indexOf("skills")).toBeGreaterThan(ordered.indexOf("scheduler"));
     expect(MAIN_VIEW_SPEC_BY_KIND.skills.labelKey).toBe("Skills management");
-    expect(MAIN_VIEW_SPEC_BY_KIND.skills.backLabelKey).toBe("Back to chat");
     expect(MAIN_VIEW_SPEC_BY_KIND.skills.commands?.[0]?.labelKey).toBe("Open skills");
     expect(MAIN_VIEW_SPEC_BY_KIND.skills.commands?.[0]?.keywords).toEqual(
       expect.arrayContaining(["skills", "技能"]),
@@ -245,7 +240,6 @@ describe("mainView registry", () => {
     expect(MAIN_VIEW_KINDS.indexOf("openManagement")).toBe(MAIN_VIEW_KINDS.length - 1);
     expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.navPriority).toBe(7);
     expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.labelKey).toBe("Open management");
-    expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.backLabelKey).toBe("Back to chat");
     expect(ZH_TRANSLATIONS["Open management"]).toBe("开放管理");
     expect(ZH_TRANSLATIONS["Back to chat"]).toBe("会话");
     expect(EN_TRANSLATIONS["Open management"]).toBe("Open management");

@@ -28,6 +28,7 @@ import {
   useOpenManagementPanel,
 } from "@/lib/client/open-management-panel-store";
 import { MainViewMasterDetail } from "./MainViewMasterDetail";
+import { MainViewBackButton } from "./MainViewBackButton";
 import { CwdProjectIcon } from "../files/CwdProjectIcon";
 import { SegmentedControl } from "@/components/settings/controls";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
@@ -106,13 +107,20 @@ function ProjectRow({ cwd, enabled }: { cwd: string; enabled: boolean }) {
 }
 
 function ProjectList() {
+  const { t } = useI18n();
   const { rows } = useOpenManagementPanel();
   return (
-    <div data-scroll-side style={{ height: "100%", minHeight: 0, overflowY: "auto", padding: "8px 8px 18px" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-        {rows.map((row) => (
-          <ProjectRow key={row.cwd} cwd={row.cwd} enabled={row.enabled} />
-        ))}
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "16px 16px 8px", flexShrink: 0 }}>
+        <MainViewBackButton />
+        <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{t("Open management")}</span>
+      </div>
+      <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 8px 18px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          {rows.map((row) => (
+            <ProjectRow key={row.cwd} cwd={row.cwd} enabled={row.enabled} />
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -39,7 +39,6 @@ import { useTheme } from "@/hooks/useTheme";
 import { useDisableDefaultTab } from "@/hooks/useDisableDefaultTab";
 import { useExternalLinks } from "@/hooks/useExternalLinks";
 import { MorphToggleIcon } from "../ui/MorphToggleIcon";
-import { ArrowLeftIcon } from "../ui/icons";
 import { MENU, PANEL_LEFT } from "@/lib/client/icon-paths";
 import { ExpandLeftIcon } from "../panels/right-bar/icons";
 import { ExpandRightIcon } from "../ui/animated-icons";
@@ -64,7 +63,6 @@ import {
 } from "@/lib/shared/panelTabs";
 import { useEnsureSettings } from "@/hooks/settingsStore";
 import {
-  MAIN_VIEW_SPEC_BY_KIND,
   createMainViewState,
   mainViewReducer,
   selectMainViewKind,
@@ -80,7 +78,6 @@ import { PANEL_COMMAND_ICON_BY_KIND, type RightBarCtx } from "../panels/right-ba
 import { MAIN_VIEW_COMMAND_ICON_BY_KIND } from "@/lib/client/main-view-icons";
 import { renderMainViewBadges } from "@/lib/client/main-view-badges";
 import { markSchedulerSeen } from "@/lib/client/scheduler-unread";
-import { useMainViewHeader } from "@/lib/client/main-view-header";
 import {
   requestMainViewLeave,
   setMainViewLeaveConfirm,
@@ -174,7 +171,7 @@ const MAIN_VIEW_BODY_BY_KIND: Record<MainViewKind, (ctx: MainViewBodyCtx) => Rea
   modelsConfig: (ctx) => <ModelsConfigPanel onExit={ctx.onExit} visible={ctx.visible} />,
   skills: (ctx) => <SkillsPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
   channels: (ctx) => <ChannelsMainView onExit={ctx.onExit} visible={ctx.visible} />,
-  tokens: () => <TokensPanel />,
+  tokens: (ctx) => <TokensPanel onExit={ctx.onExit} />,
   memory: (ctx) => <MemoryPanel onExit={ctx.onExit} onOpenSettings={ctx.openSettings} visible={ctx.visible} />,
   openManagement: (ctx) => <OpenManagementPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
 };
@@ -1294,76 +1291,25 @@ export function AppShell() {
   };
   const mainViewBadges = renderMainViewBadges();
   const mainViewHidden = activeMainViewKind === null || terminalFullscreen;
-  const mainViewBackLabelKey = activeMainViewKind === null ? null : MAIN_VIEW_SPEC_BY_KIND[activeMainViewKind].backLabelKey;
-  const mainViewHeader = useMainViewHeader();
-  const mainViewTitle = mainViewHeader.titleKey === null ? null : t(mainViewHeader.titleKey);
   const mainViewBody = (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, height: 34, padding: "0 10px", borderBottom: "1px solid var(--panel-border)" }}>
-        <button
-          type="button"
-          onClick={() => {
-            if (mainViewHeader.onBack) {
-              mainViewHeader.onBack();
-              return;
-            }
-            void handleLeaveMainView();
-          }}
-          aria-label={t(mainViewHeader.onBack === null && mainViewBackLabelKey !== null ? mainViewBackLabelKey : "Back")}
+    <div style={{ flex: 1, minHeight: 0, overflow: "hidden", position: "relative" }}>
+      {activeMainViewKind !== null && (
+        <div
           style={{
+            position: "absolute",
+            inset: 0,
             display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 22,
-            height: 22,
-            padding: 0,
-            background: "none",
-            border: "none",
-            borderRadius: 5,
-            color: "var(--text-muted)",
-            cursor: "pointer",
-            flexShrink: 0,
+            flexDirection: "column",
+            overflow: "hidden",
           }}
-          onMouseEnter={(event) => { event.currentTarget.style.color = "var(--text)"; }}
-          onMouseLeave={(event) => { event.currentTarget.style.color = "var(--text-muted)"; }}
         >
-          <ArrowLeftIcon width={14} height={14} aria-hidden="true" />
-        </button>
-        {mainViewTitle !== null && (
-          <span
-            style={{
-              fontSize: 13,
-              fontWeight: 600,
-              color: "var(--text)",
-              minWidth: 0,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {mainViewTitle}
-          </span>
-        )}
-      </div>
-      <div style={{ flex: 1, minHeight: 0, overflow: "hidden", position: "relative" }}>
-        {activeMainViewKind !== null && (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-            }}
-          >
-            {MAIN_VIEW_BODY_BY_KIND[activeMainViewKind]({
-              ...mainViewBodyCtx,
-              visible: true,
-            })}
-          </div>
-        )}
-      </div>
-    </>
+          {MAIN_VIEW_BODY_BY_KIND[activeMainViewKind]({
+            ...mainViewBodyCtx,
+            visible: true,
+          })}
+        </div>
+      )}
+    </div>
   );
 
   const panelCard = (

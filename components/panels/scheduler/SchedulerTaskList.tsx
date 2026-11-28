@@ -25,6 +25,7 @@ import {
 } from "@/lib/shared/scheduler-filter";
 import type { ScheduledTask } from "@/lib/shared/scheduler";
 import { AlertIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { MainViewBackButton } from "../MainViewBackButton";
 
 const FILTERS: { id: SchedulerFilter; label: string }[] = [
   { id: "all", label: "All" },
@@ -61,6 +62,7 @@ export function SchedulerTaskList({ cwd }: { cwd: string | null }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 16px 8px", flexShrink: 0 }}>
+        <MainViewBackButton />
         <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{t("Scheduled tasks")}</span>
         <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
           {tasks.length > 0 ? t("{n} tasks", { n: tasks.length }) : ""}

@@ -17,6 +17,7 @@ import {
   type ModelsConfigProviderRow,
 } from "@/lib/shared/models-config-filter";
 import styles from "./models-config.module.css";
+import { MainViewBackButton } from "../MainViewBackButton";
 
 const MATCH_PREVIEW_LIMIT = 2;
 
@@ -60,6 +61,7 @@ export function ModelsConfigProviderList() {
     <nav className={styles.navigation} aria-label={t("Providers")}>
       <div className={styles.navigationHeader}>
         <div className={styles.heading}>
+          <MainViewBackButton />
           <h2 className={styles.title}>
             {t("Providers")} <span className={styles.count}>{total}</span>
           </h2>

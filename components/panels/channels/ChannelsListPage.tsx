@@ -10,6 +10,7 @@ import {
 } from "@/lib/client/channels-panel";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
 import { channelStatusColor, channelStatusLabelKey } from "./channelStatus";
+import { MainViewBackButton } from "../MainViewBackButton";
 
 export function ChannelsListPage() {
   const { t } = useI18n();
@@ -19,6 +20,7 @@ export function ChannelsListPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "16px 16px 8px", flexShrink: 0 }}>
+        <MainViewBackButton />
         <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{t("Channels")}</span>
         <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
           {channels.length > 0 ? String(channels.length) : ""}

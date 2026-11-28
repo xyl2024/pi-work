@@ -3,8 +3,9 @@
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
-import { useInjectMainViewHeader } from "@/lib/client/main-view-header";
+import { useI18n } from "@/hooks/useI18n";
 import { resolveSchedulerLayout, SCHEDULER_LIST_WIDTH } from "@/lib/shared/scheduler-layout";
+import { MainViewBackButton, MainViewBackProvider } from "./MainViewBackButton";
 
 export interface MainViewMasterDetailProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -33,9 +34,9 @@ export function MainViewMasterDetail({
   visible = true,
   focusKey = null,
 }: MainViewMasterDetailProps) {
+  const { t } = useI18n();
   const { ref, width } = useContainerWidth<HTMLDivElement>(containerRef);
   const layout = resolveSchedulerLayout(width);
-  useInjectMainViewHeader(titleKey, onBack);
 
   useEffect(() => {
     if (!visible) return;
@@ -60,33 +61,55 @@ export function MainViewMasterDetail({
   );
 
   return (
-    <div
-      ref={ref}
-      tabIndex={-1}
-      style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, outline: "none" }}
-    >
-      {full != null ? (
-        full
-      ) : layout === "split" ? (
-        <div style={{ flex: 1, display: "flex", minHeight: 0, minWidth: 0 }}>
-          <div
-            style={{
-              width: SCHEDULER_LIST_WIDTH,
-              flexShrink: 0,
-              minHeight: 0,
-              minWidth: 0,
-              borderRight: "1px solid var(--border)",
-            }}
-          >
-            {list}
+    <MainViewBackProvider onBack={onBack ?? onExit ?? null}>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, outline: "none" }}
+      >
+        {full != null ? (
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, padding: "12px 16px 0" }}>
+              <MainViewBackButton />
+              {titleKey !== null && (
+                <span
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: "var(--text)",
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {t(titleKey)}
+                </span>
+              )}
+            </div>
+            <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{full}</div>
           </div>
-          <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{detail()}</div>
-        </div>
-      ) : hasDetail ? (
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{detail(onClearDetail)}</div>
-      ) : (
-        list
-      )}
-    </div>
+        ) : layout === "split" ? (
+          <div style={{ flex: 1, display: "flex", minHeight: 0, minWidth: 0 }}>
+            <div
+              style={{
+                width: SCHEDULER_LIST_WIDTH,
+                flexShrink: 0,
+                minHeight: 0,
+                minWidth: 0,
+                borderRight: "1px solid var(--border)",
+              }}
+            >
+              {list}
+            </div>
+            <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{detail()}</div>
+          </div>
+        ) : hasDetail ? (
+          <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{detail(onClearDetail)}</div>
+        ) : (
+          list
+        )}
+      </div>
+    </MainViewBackProvider>
   );
 }

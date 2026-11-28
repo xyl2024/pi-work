@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { SearchIcon } from "@/components/ui/icons";
+import { MainViewBackButton } from "../MainViewBackButton";
 import { filterSkills, groupSkills } from "@/lib/shared/skills";
 import { toggleSkillInvocation } from "@/lib/client/skills-panel";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
@@ -24,6 +25,7 @@ export function SkillsList() {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "16px 16px 8px", flexShrink: 0 }}>
+        <MainViewBackButton />
         <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{t("Skills")}</span>
         <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--text-dim)" }}>
           {skills.length > 0 ? t("{n} skills", { n: skills.length }) : ""}
