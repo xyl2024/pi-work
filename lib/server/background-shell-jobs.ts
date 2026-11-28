@@ -11,6 +11,8 @@ import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-typ
 export const COMMAND_SYNC_WAIT_SECONDS = 120;
 export const HANDOVER_EXIT_CODE = 124;
 export const MAX_INCREMENT_BYTES = 32 * 1024;
+export const CANCEL_GRACE_MS = 5000;
+export const CANCEL_SETTLE_MS = 2000;
 
 const MAX_SYNC_WAIT_MS = 2_147_483_647;
 const EXIT_STDIO_GRACE_MS = 100;
@@ -29,6 +31,16 @@ export type ShellSpawn = (
   options: Parameters<typeof nodeSpawn>[2],
 ) => ChildProcess;
 
+export interface BackgroundShellSignals {
+  terminate(pid: number | undefined): void;
+  kill(pid: number | undefined): void;
+}
+
+export interface BackgroundShellJobsOptions {
+  timers?: BackgroundShellTimers;
+  signals?: BackgroundShellSignals;
+}
+
 export class BackgroundShellJob {
   readonly id: string;
   readonly sessionId: string;
@@ -39,6 +51,8 @@ export class BackgroundShellJob {
   readonly pid: number | undefined;
   status: BackgroundCommandStatus = "running";
   exitCode: number | null = null;
+  private ended = false;
+  private cancelRequested = false;
   private unreadCursor = 0;
   private readonly outputWaiters = new Set<() => void>();
   private readonly exitWaiters = new Set<() => void>();
@@ -61,18 +75,31 @@ export class BackgroundShellJob {
     this.pid = input.pid;
   }
 
+  get hasEnded(): boolean {
+    return this.ended;
+  }
+
   append(chunk: Buffer): void {
-    if (this.status !== "running") return;
+    if (this.ended) return;
     appendFileSync(this.outputFile, chunk);
     this.wake(this.outputWaiters);
   }
 
   markExited(exitCode: number | null): void {
-    if (this.status !== "running") return;
-    this.status = "exited";
+    if (this.ended) return;
+    this.ended = true;
     this.exitCode = exitCode;
+    if (!this.cancelRequested) this.status = "exited";
     this.wake(this.outputWaiters);
     this.wake(this.exitWaiters);
+  }
+
+  requestCancel(): boolean {
+    if (this.ended || this.cancelRequested) return false;
+    this.cancelRequested = true;
+    this.status = "cancelled";
+    this.wake(this.outputWaiters);
+    return true;
   }
 
   outputArrived(): Promise<void> {
@@ -94,7 +121,7 @@ export class BackgroundShellJob {
   }
 
   exited(): Promise<void> {
-    if (this.status !== "running") return Promise.resolve();
+    if (this.ended) return Promise.resolve();
     return new Promise((resolve) => this.exitWaiters.add(resolve));
   }
 
@@ -134,6 +161,13 @@ function trimPartialUtf8(buffer: Buffer): Buffer {
 
 export class BackgroundShellJobs {
   private readonly sessions = new Map<string, { nextIndex: number; jobs: Map<string, BackgroundShellJob> }>();
+  private readonly timers: BackgroundShellTimers;
+  private readonly signals: BackgroundShellSignals;
+
+  constructor(options: BackgroundShellJobsOptions = {}) {
+    this.timers = options.timers ?? defaultTimers;
+    this.signals = options.signals ?? defaultSignals;
+  }
 
   registerJob(input: { sessionId: string; command: string; cwd: string; pid?: number }): BackgroundShellJob {
     const session = this.sessionOf(input.sessionId);
@@ -157,6 +191,24 @@ export class BackgroundShellJobs {
 
   list(sessionId: string): BackgroundShellJob[] {
     return [...(this.sessions.get(sessionId)?.jobs.values() ?? [])];
+  }
+
+  async cancel(job: BackgroundShellJob): Promise<void> {
+    if (!job.requestCancel()) return;
+    this.signals.terminate(job.pid);
+    if (await this.waitForExit(job, CANCEL_GRACE_MS)) return;
+    this.signals.kill(job.pid);
+    await this.waitForExit(job, CANCEL_SETTLE_MS);
+  }
+
+  private waitForExit(job: BackgroundShellJob, ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const handle = this.timers.setTimeout(() => resolve(false), ms);
+      void job.exited().then(() => {
+        this.timers.clearTimeout(handle);
+        resolve(true);
+      });
+    });
   }
 
   private sessionOf(sessionId: string): { nextIndex: number; jobs: Map<string, BackgroundShellJob> } {
@@ -454,6 +506,20 @@ function waitForShellExit(child: ChildProcess, timers: BackgroundShellTimers): P
     child.once("close", onClose);
   });
 }
+
+function terminateShellProcessTree(pid: number | undefined): void {
+  if (!pid) return;
+  if (process.platform === "win32") {
+    killOnWindows(pid);
+    return;
+  }
+  if (!signalProcess(-pid, "SIGTERM")) signalProcess(pid, "SIGTERM");
+}
+
+const defaultSignals: BackgroundShellSignals = {
+  terminate: terminateShellProcessTree,
+  kill: killShellProcessTree,
+};
 
 function killShellProcessTree(pid: number | undefined): void {
   if (!pid) return;
