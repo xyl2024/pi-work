@@ -15,3 +15,7 @@ export function registerChannel(channel: NotificationChannel): void {
 export function getChannel(type: string): NotificationChannel | undefined {
   return channels.get(type);
 }
+
+export function listChannels(): NotificationChannel[] {
+  return [...channels.values()];
+}

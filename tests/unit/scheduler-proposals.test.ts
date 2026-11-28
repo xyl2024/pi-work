@@ -141,6 +141,18 @@ describe("提案只产票不写库", () => {
     expect(capability.listTasks()).toHaveLength(0);
   });
 
+  it("create 指定 enabled=false 时摘要写明停用，落库也是停用", async () => {
+    const { capability } = await makeCapability();
+    const ticket = await capability.proposeChange("create", baseCreate({ enabled: false }));
+    expect(ticket.nextRunAt).toBeNull();
+    expect(ticket.summary).toContain("已停用");
+
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
+    const task = capability.listTasks()[0];
+    expect(task.enabled).toBe(false);
+    expect(task.nextRunAt).toBeNull();
+  });
+
   it("权限档位是完整权限时摘要里有一句明确的话，而不是只出现一个词", async () => {
     const { capability } = await makeCapability();
     const ticket = await capability.proposeChange("create", baseCreate({ permissionMode: "full_access" }));
@@ -159,6 +171,35 @@ describe("提案只产票不写库", () => {
     }
     expect(message).toContain(allowedCwd);
     expect(capability.listTasks()).toHaveLength(0);
+  });
+
+  it("update 把 cwd 改到允许根之外被拒绝，任务留在原地", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    let message = "";
+    let code = "";
+    try {
+      await capability.proposeChange("update", { id: task.id, cwd: outsideCwd });
+    } catch (error) {
+      message = (error as Error).message;
+      code = (error as { code?: string }).code ?? "";
+    }
+
+    expect(code).toBe("validation");
+    expect(message).toContain(allowedCwd);
+    expect(capability.getTask(task.id)?.cwd).toBe(allowedCwd);
+  });
+
+  it("update 把 cwd 改到允许根之内仍然产票", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    const inner = join(allowedCwd, "sub");
+    mkdirSync(inner, { recursive: true });
+
+    const ticket = await capability.proposeChange("update", { id: task.id, cwd: inner });
+
+    expect(ticket.kind).toBe("update");
+    expect(ticket.summary).toContain(inner);
   });
 
   it("同名任务被拒绝，回显已有任务的 id 与节奏", async () => {
@@ -207,7 +248,7 @@ describe("摘要标出模型替用户选的默认值", () => {
     expect(ticket.summary).toContain("权限档位：完整权限");
     expect(ticket.summary).toContain("anthropic/claude-sonnet-4");
     expect(ticket.summary).not.toContain("模型【默认】");
-    expect(ticket.summary).toContain("test-channel:user-1");
+    expect(ticket.summary).toContain("test-channel:user-1（成功 是 / 失败 是 / 超时 否）");
   });
 
   it("时区没指定时按默认标注，指定过就不标", async () => {
@@ -696,6 +737,80 @@ describe("改任务：严格部分更新", () => {
     expect(reschedules()).toBeGreaterThan(before);
     expect(withoutVolatile(after)).toEqual(withoutVolatile(task));
     expect(result.task?.cron).toBe("30 21 * * *");
+  });
+
+  it("update 的 provider 与 modelId 必须成对出现，单给一个就拒绝", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(richCreate());
+
+    expect(await codeOf(() => capability.proposeChange("update", { id: task.id, modelId: "claude-opus-4" }))).toBe(
+      "validation",
+    );
+    expect(await codeOf(() => capability.proposeChange("update", { id: task.id, provider: "openai" }))).toBe(
+      "validation",
+    );
+    expect(capability.getTask(task.id)).toEqual(task);
+  });
+
+  it("update 成对给模型时摘要与落库都是同一对", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+
+    const ticket = await capability.proposeChange("update", {
+      id: task.id,
+      provider: "openai",
+      modelId: "gpt-5",
+    });
+    expect(ticket.summary).toContain("openai/gpt-5");
+
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
+    const after = capability.getTask(task.id)!;
+    expect([after.provider, after.modelId]).toEqual(["openai", "gpt-5"]);
+  });
+
+  it("通知目标在产票阶段就校验：未知渠道被拒绝，库不变", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    const unknownChannel = {
+      onSuccess: true,
+      onError: false,
+      onTimeout: false,
+      channels: [{ type: "no-such-channel", recipientId: "user-1" }],
+    };
+
+    expect(await codeOf(() => capability.proposeChange("create", richCreate({ name: "通知", notification: unknownChannel })))).toBe(
+      "validation",
+    );
+    expect(await codeOf(() => capability.proposeChange("update", { id: task.id, notification: unknownChannel }))).toBe(
+      "validation",
+    );
+    expect(capability.listTasks()).toHaveLength(1);
+    expect(capability.getTask(task.id)?.notification).toBeNull();
+  });
+
+  it("update 换成另一个通知目标时摘要与落库一致", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(richCreate());
+
+    const ticket = await capability.proposeChange("update", {
+      id: task.id,
+      notification: {
+        onSuccess: false,
+        onError: true,
+        onTimeout: true,
+        channels: [{ type: "test-channel", recipientId: "user-2" }],
+      },
+    });
+    expect(ticket.summary).toContain("test-channel:user-2");
+
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
+    const after = capability.getTask(task.id)!;
+    expect(after.notification).toEqual({
+      onSuccess: false,
+      onError: true,
+      onTimeout: true,
+      channels: [{ type: "test-channel", recipientId: "user-2" }],
+    });
   });
 
   it("只提交新的 prompt 时其余字段不动，摘要里能看到旧值与新值", async () => {

@@ -4,7 +4,7 @@ import { listAllSessionsHeaderOnly, readSessionDetails } from "@/lib/server/sess
 import { getRpcSession, listRunningRpcSessions } from "@/lib/server/session-registry";
 import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/errors";
-import { formatRunMoment } from "@/lib/server/scheduler/proposals";
+import { formatMoment } from "@/lib/server/scheduler/proposals";
 import { describeCron, cronNextRuns } from "@/lib/shared/cron-human";
 import type { ProposalKind, ProposalPayloads } from "@/lib/server/scheduler/proposals";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
@@ -294,7 +294,15 @@ interface SchedulerProposalParams {
   maxLifetimeMs?: number;
   timezone?: string;
   enabled?: boolean;
+  notification?: SchedulerNotificationParams;
   clearFields?: ClearableField[];
+}
+
+interface SchedulerNotificationParams {
+  onSuccess?: boolean;
+  onError?: boolean;
+  onTimeout?: boolean;
+  channels: { type: string; recipientId: string; channelId?: string }[];
 }
 
 interface ProposeScheduledTaskChangeDetails {
@@ -320,7 +328,7 @@ interface CommitScheduledTaskChangeDetails {
   error?: string;
 }
 
-export function schedulerErrorText(error: unknown): string {
+function schedulerErrorText(error: unknown): string {
   const code = (error as { code?: string }).code;
   const message = error instanceof Error ? error.message : String(error);
   return code ? `Error [${code}]: ${message}` : `Error: ${message}`;
@@ -342,6 +350,7 @@ function createPayload(params: SchedulerProposalParams): ProposalPayloads["creat
     cron: params.cron ?? "",
     cwd: params.cwd ?? "",
     prompt: params.prompt ?? "",
+    enabled: params.enabled,
     provider: params.provider ?? null,
     modelId: params.modelId ?? null,
     thinkingLevel: params.thinkingLevel ?? null,
@@ -349,6 +358,7 @@ function createPayload(params: SchedulerProposalParams): ProposalPayloads["creat
     permissionMode: asPermissionMode(params.permissionMode),
     maxLifetimeMs: params.maxLifetimeMs ?? null,
     timezone: params.timezone,
+    notification: params.notification as ProposalPayloads["create"]["notification"],
   };
 }
 
@@ -365,6 +375,7 @@ function updatePayload(params: SchedulerProposalParams): ProposalPayloads["updat
   if (params.permissionMode !== undefined) patch.permissionMode = asPermissionMode(params.permissionMode);
   if (params.maxLifetimeMs !== undefined) patch.maxLifetimeMs = params.maxLifetimeMs;
   if (params.timezone !== undefined) patch.timezone = params.timezone;
+  if (params.notification !== undefined) patch.notification = params.notification as ProposalPayloads["update"]["notification"];
   for (const field of params.clearFields ?? []) {
     for (const key of CLEARED_KEYS[field]) {
       (patch as unknown as Record<string, unknown>)[key] = null;
@@ -403,11 +414,18 @@ function assertProposalParams(params: SchedulerProposalParams): void {
   }
 }
 
-function assertUpdateShape(params: SchedulerProposalParams): void {
+function assertProposalShape(params: SchedulerProposalParams): void {
   if (params.kind === "update" && params.enabled !== undefined) {
     throw new SchedulerCapabilityError(
       "validation",
       "update does not change the enabled state: use kind 'set_enabled' to pause or resume a task",
+      "enabled",
+    );
+  }
+  if (params.kind === "set_enabled" && params.enabled === undefined) {
+    throw new SchedulerCapabilityError(
+      "validation",
+      "set_enabled needs `enabled`: pass true to resume the task or false to pause it",
       "enabled",
     );
   }
@@ -425,7 +443,7 @@ function proposeByKind(scheduler: SchedulerWriter, params: SchedulerProposalPara
     case "run_now":
       return scheduler.proposeChange("run_now", { id: taskId });
     case "set_enabled":
-      return scheduler.proposeChange("set_enabled", { id: taskId, enabled: params.enabled ?? true });
+      return scheduler.proposeChange("set_enabled", { id: taskId, enabled: params.enabled as boolean });
     default:
       return Promise.reject(
         new SchedulerCapabilityError("validation", "kind is required: create, update, delete, run_now or set_enabled", "kind"),
@@ -438,13 +456,13 @@ function nextRunLine(task: ScheduledTask): string {
   const cadence = describeCron(task.cron);
   const human = cadence.readable ? cadence.text : task.cron;
   if (from === null) return `${human}，暂无下次运行时间`;
-  return `${human}，下次运行 ${formatRunMoment(from, task.timezone)}`;
+  return `${human}，下次运行 ${formatMoment(from, task.timezone)}`;
 }
 
 async function proposeScheduledTaskChange(scheduler: SchedulerWriter, params: SchedulerProposalParams) {
   try {
     assertProposalParams(params);
-    assertUpdateShape(params);
+    assertProposalShape(params);
     const ticket = await proposeByKind(scheduler, params);
     const details: ProposeScheduledTaskChangeDetails = {
       action: "propose_scheduled_task_change",
@@ -607,7 +625,28 @@ const PiWorkCallParams = Type.Object(
       Type.Integer({ minimum: 1000, maximum: 86_400_000, description: "create/update: hard timeout of one run in milliseconds." }),
     ),
     timezone: Type.Optional(Type.String({ description: "create/update: IANA timezone the cron is interpreted in." })),
-    enabled: Type.Optional(Type.Boolean({ description: "create: start enabled (default true). set_enabled: target state." })),
+    enabled: Type.Optional(Type.Boolean({ description: "create: start enabled (default true). set_enabled: target state (required)." })),
+    notification: Type.Optional(
+      Type.Object(
+        {
+          onSuccess: Type.Optional(Type.Boolean({ description: "notify when the run succeeds." })),
+          onError: Type.Optional(Type.Boolean({ description: "notify when the run fails." })),
+          onTimeout: Type.Optional(Type.Boolean({ description: "notify when the run times out." })),
+          channels: Type.Array(
+            Type.Object(
+              {
+                type: Type.String({ minLength: 1, description: "channel type, e.g. the ones listed by get_scheduled_task_options." }),
+                recipientId: Type.String({ minLength: 1, description: "who receives it." }),
+                channelId: Type.Optional(Type.String({ minLength: 1, description: "the platform channel to send through, when the channel type needs one." })),
+              },
+              { additionalProperties: false },
+            ),
+            { description: "notification targets; the whole object replaces the task's current notification setting." },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
     clearFields: Type.Optional(
       Type.Array(Type.Union([
         Type.Literal("model"),
@@ -664,8 +703,6 @@ export interface PiWorkCallParamsInput extends SchedulerProposalParams {
   action: PiWorkCallAction;
   limit?: number;
   sessionId?: string;
-  taskId?: string;
-  cwd?: string;
   withTools?: boolean;
 }
 
@@ -703,7 +740,7 @@ export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDeta
   name: PI_WORK_CALL_TOOL,
   label: "Pi Work Call",
   description:
-    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). 'update' is a strict patch — only the fields you pass change, everything else keeps its value; to EMPTY a field list it in `clearFields` instead of passing a default-like value, and pause/resume goes through kind 'set_enabled' rather than an update. There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model, the tool set and the permission level in full sentences, with every value you picked for the user marked as a default, (3) call commit_scheduled_task_change only after the user replies, and in that same turn: a second user message invalidates the proposal (error proposal_user_turn_stale) and the change has to be proposed again. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
+    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the notification channels this instance can deliver to, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). 'update' is a strict patch — only the fields you pass change, everything else keeps its value; to EMPTY a field list it in `clearFields` instead of passing a default-like value, and pause/resume goes through kind 'set_enabled' rather than an update. There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model, the tool set and the permission level in full sentences, with every value you picked for the user marked as a default, (3) call commit_scheduled_task_change only after the user replies, and in that same turn: a second user message invalidates the proposal (error proposal_user_turn_stale) and the change has to be proposed again. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
   parameters: PiWorkCallParams,
   executionMode: "sequential",
   promptSnippet:
@@ -717,6 +754,7 @@ export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDeta
     "Commit a scheduled-task proposal in the turn right after the user replied to that proposal; once another user message arrives the proposal is dead and has to be proposed again.",
     "When the user declines a scheduled-task proposal, do not commit it and do not propose the same task again in that turn: nothing leaves on a declined proposal, so there is nothing to clean up.",
     "Never raise a scheduled task to full_access on your own: full_access has to come from the user's words, and you must repeat the summary's full-access sentence in your reply.",
+    "Offer notifications only when get_scheduled_task_options listed a delivery channel, and pass the agreed target as `notification` so the task actually sends there.",
   ],
   async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
     return runPiWorkCall(params, schedulerCapability, readSessionTurn(ctx ?? {}));

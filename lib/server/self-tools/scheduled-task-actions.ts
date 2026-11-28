@@ -1,5 +1,5 @@
 import { describeCron } from "@/lib/shared/cron-human";
-import type { Locale } from "@/lib/shared/i18n-dict";
+import { describeNotification } from "@/lib/shared/notification-text";
 import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import type { SchedulerCapability, SchedulerErrorCode } from "@/lib/server/scheduler/capability";
@@ -116,8 +116,7 @@ function iso(ms: number | null): string {
 }
 
 function scheduleText(cron: string): string {
-  const described = describeCron(cron, "zh" as Locale);
-  return described.text;
+  return describeCron(cron, "en").text;
 }
 
 function summarizeTask(task: ScheduledTask): ScheduledTaskSummary {
@@ -173,9 +172,7 @@ function summarizeRun(run: TaskRun): TaskRunSummary {
 }
 
 function notificationText(notification: TaskNotification | null): string {
-  if (!notification) return "none";
-  const channels = notification.channels.map((channel) => `${channel.type}:${channel.recipientId}`);
-  return `${channels.join(", ") || "no channels"} (success=${notification.onSuccess} error=${notification.onError} timeout=${notification.onTimeout})`;
+  return describeNotification(notification, "en");
 }
 
 export async function listScheduledTasks(cap: SchedulerReadCapability): Promise<TextResult<ListScheduledTasksDetails>> {
@@ -299,6 +296,7 @@ function optionsText(options: SchedulerOptions): string {
     "",
     `serverTimezone: ${options.timezones.server}`,
     `commonTimezones: ${options.timezones.common.join(", ")}`,
+    `notificationChannels: ${options.notifications.channels.join(", ") || "none (notifications unavailable on this instance)"}`,
     "",
     `allowedRoots: ${options.allowedRoots.join(", ") || "none"}`,
     options.cwd

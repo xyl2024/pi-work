@@ -123,6 +123,72 @@ describe("propose_scheduled_task_change", () => {
     expect(text).toContain("用户否决就不要提交");
   });
 
+  it("create 的 enabled 真的交给能力层，不止写在参数描述里", async () => {
+    const { proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "create",
+      name: "喝水提醒",
+      cron: "0 9 * * *",
+      cwd: "/repo",
+      prompt: "提醒我喝水",
+      enabled: false,
+    });
+
+    expect(proposeChange.mock.calls[0]).toEqual([
+      "create",
+      expect.objectContaining({ enabled: false }),
+    ]);
+  });
+
+  it("create 带上通知目标时原样交给能力层", async () => {
+    const notification = {
+      onSuccess: true,
+      onError: true,
+      onTimeout: false,
+      channels: [{ type: "wechat", recipientId: "u@im.wechat", channelId: "ch-1" }],
+    };
+    const { proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "create",
+      name: "喝水提醒",
+      cron: "0 9 * * *",
+      cwd: "/repo",
+      prompt: "提醒我喝水",
+      notification,
+    });
+
+    expect(proposeChange.mock.calls[0]?.[1]).toMatchObject({ notification });
+  });
+
+  it("update 带上通知目标时 patch 里有 notification", async () => {
+    const notification = {
+      onSuccess: true,
+      onError: false,
+      onTimeout: false,
+      channels: [{ type: "wechat", recipientId: "u@im.wechat", channelId: "ch-1" }],
+    };
+    const { proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "update",
+      taskId: "task-1",
+      notification,
+    });
+
+    expect(proposeChange.mock.calls[0]).toEqual(["update", { id: "task-1", notification }]);
+  });
+
+  it("set_enabled 省略 enabled 时报 validation，不默默当成恢复", async () => {
+    const { result, proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "set_enabled",
+      taskId: "task-1",
+    });
+
+    expect(proposeChange).not.toHaveBeenCalled();
+    expect(result.content[0].text).toContain("Error [validation]");
+    expect(result.details.error).toBe("validation");
+  });
+
   it("set_enabled 只带 id 与目标状态", async () => {
     const { proposeChange } = await run({
       action: "propose_scheduled_task_change",

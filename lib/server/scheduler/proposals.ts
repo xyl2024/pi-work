@@ -6,7 +6,9 @@ import {
   isBackgroundPermissionMode,
   type BackgroundPermissionMode,
 } from "@/lib/shared/permission-mode";
+import { describeNotification } from "@/lib/shared/notification-text";
 import type { TaskNotification } from "@/lib/shared/notifications";
+import { sanitizeNotification } from "../notifications";
 import { getAllowedRoots, isPathAllowed } from "../file-access";
 import { createLogger } from "../logger";
 import { SchedulerCapabilityError } from "./errors";
@@ -69,8 +71,6 @@ export interface ProposalStore {
   propose<K extends ProposalKind>(kind: K, payload: ProposalPayloads[K]): Promise<ProposalTicket>;
   commit(proposeId: string, options: CommitProposalOptions): CommitProposalResult;
 }
-
-export const UI_TASK_SOURCE = "ui";
 
 export function agentTaskSource(sessionId: string): string {
   return `agent:${sessionId}`;
@@ -147,6 +147,15 @@ function timezoneOrUndefined(raw: unknown): string | undefined {
   }
 }
 
+function notificationOrNull(raw: unknown): TaskNotification | null {
+  if (raw === null || raw === undefined) return null;
+  try {
+    return sanitizeNotification(raw);
+  } catch (error) {
+    validation("notification", error instanceof Error ? error.message : String(error));
+  }
+}
+
 function parseCron(raw: unknown): string {
   const value = requiredText(raw, "cron");
   try {
@@ -175,7 +184,7 @@ function normalizeCreate(payload: unknown): CreateTaskInput {
     permissionMode: permissionModeOrNull(raw.permissionMode) ?? undefined,
     maxLifetimeMs: optionalInteger(raw.maxLifetimeMs, "maxLifetimeMs"),
     timezone: timezoneOrUndefined(raw.timezone),
-    notification: (raw.notification ?? null) as CreateTaskInput["notification"],
+    notification: notificationOrNull(raw.notification),
   };
 }
 
@@ -187,14 +196,22 @@ function normalizeUpdate(payload: unknown): UpdateTaskInput {
   if (raw.cwd !== undefined) patch.cwd = requiredText(raw.cwd, "cwd");
   if (raw.prompt !== undefined) patch.prompt = requiredText(raw.prompt, "prompt");
   if (raw.enabled !== undefined) patch.enabled = Boolean(raw.enabled);
-  if (raw.provider !== undefined) patch.provider = optionalText(raw.provider, "provider");
-  if (raw.modelId !== undefined) patch.modelId = optionalText(raw.modelId, "modelId");
+  if ((raw.provider !== undefined) !== (raw.modelId !== undefined)) {
+    validation("model", "provider and modelId must be given together");
+  }
+  const provider = raw.provider === undefined ? undefined : optionalText(raw.provider, "provider");
+  const modelId = raw.modelId === undefined ? undefined : optionalText(raw.modelId, "modelId");
+  if (provider !== undefined && (provider === null) !== (modelId === null)) {
+    validation("model", "provider and modelId must be given together");
+  }
+  if (provider !== undefined) patch.provider = provider;
+  if (modelId !== undefined) patch.modelId = modelId;
   if (raw.thinkingLevel !== undefined) patch.thinkingLevel = optionalText(raw.thinkingLevel, "thinkingLevel");
   if (raw.toolNames !== undefined) patch.toolNames = optionalToolNames(raw.toolNames);
   if (raw.permissionMode !== undefined) patch.permissionMode = permissionModeOrNull(raw.permissionMode) ?? undefined;
   if (raw.maxLifetimeMs !== undefined) patch.maxLifetimeMs = optionalInteger(raw.maxLifetimeMs, "maxLifetimeMs");
   if (raw.timezone !== undefined) patch.timezone = timezoneOrUndefined(raw.timezone);
-  if (raw.notification !== undefined) patch.notification = (raw.notification ?? null) as UpdateTaskInput["notification"];
+  if (raw.notification !== undefined) patch.notification = notificationOrNull(raw.notification);
   return patch;
 }
 
@@ -282,7 +299,7 @@ const WEEKDAY_ZH: Record<string, string> = {
   Sat: "周六",
 };
 
-function formatMoment(at: number, timezone: string, now: number): string {
+export function formatMoment(at: number, timezone: string, now = Date.now()): string {
   const target = momentParts(at, timezone);
   const today = momentParts(now, timezone);
   const tomorrow = momentParts(now + 24 * 60 * 60 * 1000, timezone);
@@ -293,10 +310,6 @@ function formatMoment(at: number, timezone: string, now: number): string {
         ? "明天"
         : WEEKDAY_ZH[target.weekday] ?? target.weekday;
   return `${relative} ${target.time}（${target.day} ${target.time} ${timezone}）`;
-}
-
-export function formatRunMoment(at: number, timezone: string, now = Date.now()): string {
-  return formatMoment(at, timezone, now);
 }
 
 function cronLine(cron: string): string {
@@ -340,10 +353,7 @@ function lifetimeTarget(ms: number | null): string {
 }
 
 function notificationText(notification: TaskNotification | null): string {
-  if (!notification) return "未配置";
-  const channels = notification.channels.map((channel) => `${channel.type}:${channel.recipientId}`).join(", ") || "无频道";
-  const flags = `成功 ${notification.onSuccess ? "是" : "否"} / 失败 ${notification.onError ? "是" : "否"} / 超时 ${notification.onTimeout ? "是" : "否"}`;
-  return `${channels}（${flags}）`;
+  return describeNotification(notification, "zh");
 }
 
 function notificationTarget(notification: TaskNotification | null): string {
@@ -354,7 +364,7 @@ function fullAccessSuffix(): string {
   return PERMISSION_MODE_TEXT.full_access;
 }
 
-function truncate(text: string, max = 200): string {
+function clipForSummary(text: string, max = 200): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max)}…`;
 }
@@ -398,7 +408,7 @@ function describeCreate(payload: CreateTaskInput, now: number): Described {
     `${factLabel("权限档位", defaults.permissionMode)}：${PERMISSION_MODE_TEXT[permissionMode]}`,
     `${factLabel("超时", defaults.maxLifetimeMs)}：${payload.maxLifetimeMs == null ? "2 小时" : lifetimeText(payload.maxLifetimeMs)}`,
     `${factLabel("通知", defaults.notification)}：${notificationText(payload.notification ?? null)}`,
-    `任务内容：${truncate(payload.prompt)}`,
+    `任务内容：${clipForSummary(payload.prompt)}`,
   ];
   if (Object.values(defaults).some(Boolean)) {
     lines.push(`标${DEFAULT_MARK}的项是你没有指定、我按默认值选的；要改哪一项直接说。`);
@@ -414,8 +424,7 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   if (payload.name !== undefined) changed.push(`名称：${task.name} → ${payload.name}`);
   if (payload.cron !== undefined) changed.push(`调度：${cronLine(task.cron)} → ${cronLine(payload.cron)}`);
   if (payload.cwd !== undefined) changed.push(`工作目录：${task.cwd} → ${payload.cwd}`);
-  if (payload.prompt !== undefined) changed.push(`任务内容：${truncate(task.prompt, 60)} → ${truncate(payload.prompt, 60)}`);
-  if (payload.enabled !== undefined) changed.push(`启用：${task.enabled ? "启用" : "停用"} → ${payload.enabled ? "启用" : "停用"}`);
+  if (payload.prompt !== undefined) changed.push(`任务内容：${clipForSummary(task.prompt, 60)} → ${clipForSummary(payload.prompt, 60)}`);
   if (payload.provider !== undefined || payload.modelId !== undefined) {
     const provider = payload.provider === undefined ? task.provider : payload.provider;
     const modelId = payload.modelId === undefined ? task.modelId : payload.modelId;
@@ -527,6 +536,10 @@ export function createProposalStore(deps: ProposalDeps): ProposalStore {
       }
       const normalized = normalizePayload(kind, payload);
       if (kind === "create") await assertCwdAllowed((normalized as CreateTaskInput).cwd);
+      if (kind === "update") {
+        const cwd = (normalized as UpdateTaskInput).cwd;
+        if (cwd !== undefined) await assertCwdAllowed(cwd);
+      }
 
       const targetId = targetIdOf(kind, normalized);
       const target = targetId === null ? null : deps.getTask(targetId);
