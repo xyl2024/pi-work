@@ -16,6 +16,7 @@ export interface MainViewHeaderProps {
   title: string;
   count?: string | null;
   onBack?: (() => void) | null;
+  actions?: ReactNode;
   onNew?: (() => void) | null;
   newLabel?: string;
   search?: MainViewHeaderSearch | null;
@@ -26,6 +27,7 @@ export function MainViewHeader({
   title,
   count = null,
   onBack,
+  actions = null,
   onNew = null,
   newLabel,
   search = null,
@@ -37,6 +39,7 @@ export function MainViewHeader({
         <MainViewBackButton onBack={onBack ?? undefined} />
         <span className={styles.title}>{title}</span>
         {count !== null && <span className={styles.count}>{count}</span>}
+        {actions !== null && <div className={styles.headerActions}>{actions}</div>}
         {onNew !== null && newLabel !== undefined && (
           <button type="button" className={styles.newButton} onClick={onNew}>
             {newLabel}
