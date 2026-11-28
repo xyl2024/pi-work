@@ -61,7 +61,35 @@ export function useGitStatusStore(): GitStatusStoreState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
-export function startTracking(cwd: string): void {
+export type GitStatusLoader = (
+  cwd: string,
+  force: boolean,
+) => Promise<GitStatusResponse | null>;
+
+const desktopLoader: GitStatusLoader = async (cwd, force) => {
+  if (fetchAbort) {
+    fetchAbort.abort();
+  }
+  fetchAbort = new AbortController();
+  const signal = fetchAbort.signal;
+  const timeoutId = setTimeout(() => fetchAbort?.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(`/api/git?cwd=${encodeURIComponent(cwd)}${force ? "&force=1" : ""}`, { signal });
+    if (!res.ok) return null;
+    return (await res.json()) as GitStatusResponse;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+    if (fetchAbort?.signal === signal) fetchAbort = null;
+  }
+};
+
+let loader: GitStatusLoader = desktopLoader;
+
+export function startTracking(cwd: string, source: GitStatusLoader = desktopLoader): void {
+  loader = source;
   if (state.currentCwd === cwd) return;
 
   if (fetchAbort) {
@@ -88,33 +116,17 @@ export function notifyMutated(cwd: string, force = false): void {
 }
 
 async function fetchAndStore(cwd: string, force = false): Promise<void> {
-  if (fetchAbort) {
-    fetchAbort.abort();
-  }
-  fetchAbort = new AbortController();
-  const signal = fetchAbort.signal;
-  const timeoutId = setTimeout(() => fetchAbort?.abort(), FETCH_TIMEOUT_MS);
+  const data = await loader(cwd, force);
+  if (data === null) return;
+  if (state.currentCwd !== cwd) return;
 
-  try {
-    const res = await fetch(`/api/git?cwd=${encodeURIComponent(cwd)}${force ? "&force=1" : ""}`, { signal });
-    if (!res.ok) return;
-    const data = (await res.json()) as GitStatusResponse;
+  const nextEntries = new Map(state.entriesByCwd);
+  nextEntries.set(cwd, data);
 
-    if (state.currentCwd !== cwd) return;
+  const nextIsRepo = new Map(state.isRepoByCwd);
+  nextIsRepo.set(cwd, data.repoRoot !== null);
 
-    const nextEntries = new Map(state.entriesByCwd);
-    nextEntries.set(cwd, data);
-
-    const nextIsRepo = new Map(state.isRepoByCwd);
-    nextIsRepo.set(cwd, data.repoRoot !== null);
-
-    patch({ entriesByCwd: nextEntries, isRepoByCwd: nextIsRepo });
-  } catch (e) {
-    if ((e as Error).name === "AbortError") return;
-  } finally {
-    clearTimeout(timeoutId);
-    if (fetchAbort?.signal === signal) fetchAbort = null;
-  }
+  patch({ entriesByCwd: nextEntries, isRepoByCwd: nextIsRepo });
 }
 
 const PRIORITY: Record<GitFileStatus, number> = {

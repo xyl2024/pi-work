@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { ShellLayout } from "@/components/app-shell/ShellLayout";
 import { ShellStatusBar } from "@/components/app-shell/ShellStatusBar";
+import { FileAccessProvider } from "@/components/files/FileAccessProvider";
+import { H5RightPanel } from "@/components/h5/H5RightPanel";
 import { H5Unavailable } from "@/components/h5/H5Unavailable";
+import { RightBarColumn } from "@/components/panels/right-bar/RightBarColumn";
+import type { RightBarCtx } from "@/components/panels/right-bar/desc";
 import { SessionSidebar } from "@/components/sessions/SessionSidebar";
 import { ICONS } from "@/components/ui/icons";
 import { useH5SessionSource } from "@/hooks/useH5SessionSource";
@@ -12,12 +16,20 @@ import { useH5StatusBar } from "@/hooks/useH5StatusBar";
 import { useShellCompactLayout } from "@/hooks/useShellCompactLayout";
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionSourceState } from "@/hooks/useSessionSource";
+import { createH5FileAccess } from "@/lib/client/h5-file-access";
 import { createH5SessionListSource } from "@/lib/client/h5-session-list-source";
 import {
   readH5InstanceId,
   registerH5Presence,
   releaseH5Presence,
 } from "@/lib/client/h5-instance";
+import { h5PanelAccess, h5PanelOpenable, h5RightBarConfig } from "@/lib/shared/h5-panel";
+import {
+  createPanelTabsState,
+  panelTabsReducer,
+  selectActiveTab,
+  type PanelViewKind,
+} from "@/lib/shared/panelTabs";
 import {
   deriveH5ShellConfig,
   h5ActionEnabled,
@@ -86,6 +98,41 @@ function H5Workspace({
   const state = useSessionSourceState(source);
   const statusBar = useH5StatusBar(slug, instanceId);
   const sessionListSource = useMemo(() => createH5SessionListSource(slug, cwd), [slug, cwd]);
+  const fileAccess = useMemo(
+    () => createH5FileAccess(slug, !h5ActionEnabled(config, "writeFiles")),
+    [slug, config],
+  );
+  const [panelTabs, dispatchPanelTabs] = useReducer(
+    panelTabsReducer,
+    undefined,
+    createPanelTabsState,
+  );
+  const activePanelTab = selectActiveTab(panelTabs);
+  const panelAccess = useMemo(() => h5PanelAccess(config.panelKinds), [config.panelKinds]);
+  const rightBarConfig = useMemo(() => h5RightBarConfig(panelAccess), [panelAccess]);
+
+  const openFile = useCallback(
+    (filePath: string, fileName: string) => {
+      dispatchPanelTabs({ type: "open_file", path: filePath, label: fileName });
+      if (compact) setSidebarOpen(false);
+    },
+    [compact],
+  );
+
+  const togglePanel = useCallback(
+    (kind: PanelViewKind) => {
+      if (!h5PanelOpenable(config.panelKinds, kind)) return;
+      dispatchPanelTabs({ type: "toggle", kind });
+    },
+    [config.panelKinds],
+  );
+
+  useEffect(() => {
+    if (panelTabs.mode === "closed") return;
+    if (activePanelTab === null) return;
+    if (h5PanelOpenable(config.panelKinds, activePanelTab.kind)) return;
+    dispatchPanelTabs({ type: "set_mode", mode: "closed" });
+  }, [panelTabs.mode, activePanelTab, config.panelKinds]);
 
   useEffect(() => {
     setSidebarOpen(sidebarOpenAllowed(config, compact));
@@ -141,11 +188,22 @@ function H5Workspace({
     terminalOpen: false,
     terminalFullscreen: false,
     terminalHeight: layout.sizes.defaultTerminalHeight,
-    rightPanelMode: "closed",
+    rightPanelMode: panelTabs.mode,
   };
 
   if (presence === "unavailable") return <H5Unavailable />;
   if (presence === "checking") return <div style={{ height: "100dvh", background: "var(--bg-app)" }} />;
+
+  const rightBarCtx: RightBarCtx = {
+    rightPanelState: panelTabs.mode,
+    activeTabKind: activePanelTab?.kind ?? null,
+    selectedSessionId: state.sessionId,
+    selectedCwd: cwd,
+    t,
+    toggleRightPanel: () =>
+      dispatchPanelTabs({ type: "set_mode", mode: panelTabs.mode === "closed" ? "normal" : "closed" }),
+    togglePanel,
+  };
 
   const toggleSidebar = (
     <button
@@ -175,61 +233,74 @@ function H5Workspace({
   );
 
   return (
-    <ShellLayout
-      layout={layout}
-      state={shellState}
-      onCloseSidebar={() => setSidebarOpen(false)}
-      onTerminalDragStart={() => {}}
-      slots={{
-        sidebar: (
-          <SessionSidebar
-            selectedSession={sessionInfo}
-            selectedSessionId={state.sessionId}
-            onSelectSession={selectSession}
-            refreshKey={sidebarRefreshKey}
-            onNewSession={createSession}
-            selectedCwd={cwd}
-            sessionListSource={sessionListSource}
-            scope={{ cwd, sources: config.sidebar.sources }}
-            explorer={false}
-          />
-        ),
-        chat: (
-          <div style={{ position: "relative", height: "100%", minHeight: 0, display: "flex" }}>
-            {!sidebarOpen && h5ShellHasRegion(config, "sidebar") && toggleSidebar}
-            <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-              <ChatWindow
-                source={source}
-                session={sessionInfo}
-                newSessionCwd={state.isNew ? cwd : null}
-                onOpenSession={(sessionId) => void source.switchSession(sessionId)}
-                cwd={cwd}
-                attachFiles={h5ActionEnabled(config, "attachFiles")}
-                voiceInputEnabled={h5ActionEnabled(config, "voiceInput")}
-                slashMenu={h5ActionEnabled(config, "slashMenu")}
-                dragDrop={h5ActionEnabled(config, "dragDrop")}
-                notifyChannels={false}
-                permissionCard
-              />
+    <FileAccessProvider access={fileAccess}>
+      <ShellLayout
+        layout={layout}
+        state={shellState}
+        onCloseSidebar={() => setSidebarOpen(false)}
+        onTerminalDragStart={() => {}}
+        slots={{
+          sidebar: (
+            <SessionSidebar
+              selectedSession={sessionInfo}
+              selectedSessionId={state.sessionId}
+              onSelectSession={selectSession}
+              refreshKey={sidebarRefreshKey}
+              onNewSession={createSession}
+              selectedCwd={cwd}
+              sessionListSource={sessionListSource}
+              scope={{ cwd, sources: config.sidebar.sources }}
+              onOpenFile={openFile}
+              explorerCwd="/"
+              activeFilePath={activePanelTab?.kind === "file" ? activePanelTab.params.path : null}
+            />
+          ),
+          chat: (
+            <div style={{ position: "relative", height: "100%", minHeight: 0, display: "flex" }}>
+              {!sidebarOpen && h5ShellHasRegion(config, "sidebar") && toggleSidebar}
+              <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                <ChatWindow
+                  source={source}
+                  session={sessionInfo}
+                  newSessionCwd={state.isNew ? cwd : null}
+                  onOpenSession={(sessionId) => void source.switchSession(sessionId)}
+                  cwd={cwd}
+                  attachFiles={h5ActionEnabled(config, "attachFiles")}
+                  voiceInputEnabled={h5ActionEnabled(config, "voiceInput")}
+                  slashMenu={h5ActionEnabled(config, "slashMenu")}
+                  dragDrop={h5ActionEnabled(config, "dragDrop")}
+                  notifyChannels={false}
+                  permissionCard
+                />
+              </div>
             </div>
-          </div>
-        ),
-        mainView: null,
-        terminal: null,
-        rightPanel: null,
-        statusBar: (
-          <ShellStatusBar
-            sizes={layout.sizes}
-            statusBar={statusBar}
-            items={config.statusBarItems}
-            runningSessionCount={0}
-            terminalOpen={false}
-            onOpenGitDiff={() => {}}
-          />
-        ),
-        rightBar: null,
-      }}
-    />
+          ),
+          mainView: null,
+          terminal: null,
+          rightPanel: h5ShellHasRegion(config, "rightPanel") ? (
+            <H5RightPanel
+              slug={slug}
+              cwd="/"
+              tab={activePanelTab}
+              onClose={() => dispatchPanelTabs({ type: "set_mode", mode: "closed" })}
+            />
+          ) : null,
+          statusBar: (
+            <ShellStatusBar
+              sizes={layout.sizes}
+              statusBar={statusBar}
+              items={config.statusBarItems}
+              runningSessionCount={0}
+              terminalOpen={false}
+              onOpenGitDiff={() => togglePanel("gitDiff")}
+            />
+          ),
+          rightBar: h5ShellHasRegion(config, "rightBar") ? (
+            <RightBarColumn cfg={rightBarConfig} ctx={rightBarCtx} />
+          ) : null,
+        }}
+      />
+    </FileAccessProvider>
   );
 }
 

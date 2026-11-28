@@ -44,6 +44,7 @@ export function ShellLayout({
   const sizes = layout.sizes;
   const terminalResizable = state.terminalOpen && !state.terminalFullscreen;
   const overlayOpen = compact && state.sidebarOpen;
+  const rightPanelOverlaid = compact && state.rightPanelMode !== "closed";
 
   const card = (id: ShellRegionId, collapsed: boolean, content: ReactNode) => (
     <div
@@ -174,8 +175,13 @@ export function ShellLayout({
         flexDirection: "column",
         border: "1px solid var(--panel-border)",
         background: "var(--bg)",
-        width: rightPanelWidth(layout, state),
-        minWidth: rightPanelWidth(layout, state),
+        position: rightPanelOverlaid ? "fixed" : undefined,
+        top: rightPanelOverlaid ? 0 : undefined,
+        right: rightPanelOverlaid ? 0 : undefined,
+        bottom: rightPanelOverlaid ? 0 : undefined,
+        zIndex: rightPanelOverlaid ? 210 : undefined,
+        width: rightPanelOverlaid ? "88%" : rightPanelWidth(layout, state),
+        minWidth: rightPanelOverlaid ? 0 : rightPanelWidth(layout, state),
       }}
     >
       {slots.rightPanel}

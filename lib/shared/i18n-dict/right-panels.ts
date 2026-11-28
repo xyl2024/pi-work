@@ -12,6 +12,7 @@ export const rightPanels = {
   "View": "查看",
   "Not a git repository": "当前目录不是 Git 仓库",
   "Select a file to view its diff": "选择一个文件查看变更",
+  "Close panel": "关闭面板",
   "No changes for this file": "该文件在此侧没有变更",
   "No staged changes": "没有已暂存的变更",
   "No unstaged changes": "没有未暂存的变更",

@@ -20,7 +20,8 @@ export type H5Action =
   | "slashMenu"
   | "terminal"
   | "settings"
-  | "dragDrop";
+  | "dragDrop"
+  | "writeFiles";
 
 export interface H5SurfaceSidebar {
   sessionScope: "cwd";
@@ -54,7 +55,7 @@ const REGIONS: readonly H5Region[] = [
   "edgeRail",
 ];
 
-const PANEL_KINDS: readonly H5PanelKind[] = ["file", "gitDiff"];
+export const H5_PANEL_KINDS: readonly H5PanelKind[] = ["file", "gitDiff"];
 
 const STATUS_BAR_ITEMS: readonly H5StatusBarItem[] = ["machine", "git", "usage"];
 
@@ -67,6 +68,7 @@ const ACTIONS: Readonly<Record<H5Action, false>> = {
   terminal: false,
   settings: false,
   dragDrop: false,
+  writeFiles: false,
 };
 
 export function deriveH5Surface(config: H5Config): H5Surface {
@@ -79,7 +81,7 @@ export function deriveH5Surface(config: H5Config): H5Surface {
       canRenameSession: false,
       canDeleteSession: false,
     },
-    panelKinds: [...PANEL_KINDS],
+    panelKinds: [...H5_PANEL_KINDS],
     statusBarItems: [...STATUS_BAR_ITEMS],
     actions: { ...ACTIONS },
     session: {
