@@ -1,12 +1,14 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useMemo, useSyncExternalStore } from "react";
 import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
+import { EMPTY_STREAMING_SNAPSHOT, type SessionStreamingReader } from "@/lib/shared/streaming-snapshot";
 import { MessageView } from "./MessageView";
-import { useStreamingMessage } from "@/hooks/useStreamingMessage";
+import { tabStreamingReader } from "@/lib/client/tab-streaming-reader";
 
 interface Props {
-  tabId: string;
+  tabId?: string;
+  streaming?: SessionStreamingReader;
   modelNames?: Record<string, string>;
   modelIcons?: Record<string, string>;
   toolResults?: Map<string, ToolResultMessage>;
@@ -15,8 +17,13 @@ interface Props {
   sessionId?: string | null;
 }
 
-function StreamingBubbleInner({ tabId, modelNames, modelIcons, toolResults, cwd, onOpenFile, sessionId }: Props) {
-  const { isStreaming, streamingMessage } = useStreamingMessage(tabId);
+function StreamingBubbleInner({ tabId, streaming, modelNames, modelIcons, toolResults, cwd, onOpenFile, sessionId }: Props) {
+  const reader = useMemo(() => streaming ?? tabStreamingReader(tabId), [streaming, tabId]);
+  const { isStreaming, streamingMessage } = useSyncExternalStore(
+    reader.subscribe,
+    reader.getSnapshot,
+    () => EMPTY_STREAMING_SNAPSHOT,
+  );
   if (!isStreaming || !streamingMessage) return null;
   return (
     <div className="streaming-message-item">

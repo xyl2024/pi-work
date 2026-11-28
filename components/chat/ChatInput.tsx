@@ -2,7 +2,6 @@
 
 import React, { useRef, useState, useCallback, useEffect, useImperativeHandle, useMemo, forwardRef, KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { ChatInputAttachments, type PendingFollowUp } from "./ChatInputAttachments";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { FileMentionMenu } from "./FileMentionMenu";
@@ -10,6 +9,8 @@ import { CollapsiblePanel } from "../ui/CollapsiblePanel";
 import { SendModeActions } from "./SendModeActions";
 import { findDirectSlashResource, formatSlashContent, type SlashResource } from "@/lib/shared/slash-commands";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
+import type { ContextUsage, SessionStats } from "@/lib/shared/session-runtime-state";
+import type { ContextComposition } from "@/lib/shared/context-composition";
 import { useImageAttachments } from "./chat-input/hooks/useImageAttachments";
 import { useInputHistory } from "./chat-input/hooks/useInputHistory";
 import { useToolsDropdown } from "./chat-input/hooks/useToolsDropdown";
@@ -80,6 +81,9 @@ interface Props {
   onNotifyChannelChange?: (channelId: string | null) => void;
   voiceRecorderFactory?: VoiceRecorderFactory;
   voiceInputShortcutActive?: boolean;
+  contextUsage?: ContextUsage | null;
+  sessionStats?: SessionStats;
+  contextComposition?: ContextComposition | null;
 }
 
 export interface ChatInputHandle {
@@ -114,9 +118,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   onNotifyChannelChange,
   voiceRecorderFactory,
   voiceInputShortcutActive = true,
+  contextUsage = null,
+  sessionStats = null,
+  contextComposition = null,
 }: Props, ref) {
   const { t } = useI18n();
-  const { contextUsage, sessionStats, contextComposition } = useSessionUiState();
 
   const [value, setValue] = useState("");
   const [cursorPosition, setCursorPosition] = useState(0);
