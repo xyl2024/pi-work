@@ -175,3 +175,86 @@ describe("错误码映射成文本", () => {
     expect(committed.details.error).toBe("proposal_user_turn_missing");
   });
 });
+
+describe("改任务的参数面", () => {
+  it("只传要改的那一项时 patch 里没有别的键", async () => {
+    const { proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "update",
+      taskId: "task-1",
+      cron: "30 21 * * *",
+    });
+
+    expect(proposeChange.mock.calls[0]).toEqual(["update", { id: "task-1", cron: "30 21 * * *" }]);
+  });
+
+  it("clearFields 把要清空的项变成显式 null 交给能力层", async () => {
+    const { proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "update",
+      taskId: "task-1",
+      clearFields: ["toolNames", "notification", "maxLifetimeMs"],
+    });
+
+    expect(proposeChange.mock.calls[0]).toEqual([
+      "update",
+      { id: "task-1", toolNames: null, notification: null, maxLifetimeMs: null },
+    ]);
+  });
+
+  it("clearFields 里的 model 同时清掉 provider 与 modelId", async () => {
+    const { proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "update",
+      taskId: "task-1",
+      clearFields: ["model", "thinkingLevel"],
+    });
+
+    expect(proposeChange.mock.calls[0]).toEqual([
+      "update",
+      { id: "task-1", provider: null, modelId: null, thinkingLevel: null },
+    ]);
+  });
+
+  it("同一项既要设置又要清空时报 validation，不碰能力层", async () => {
+    const { result, proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "update",
+      taskId: "task-1",
+      toolNames: ["read"],
+      clearFields: ["toolNames"],
+    });
+
+    expect(proposeChange).not.toHaveBeenCalled();
+    expect(result.content[0].text).toContain("Error [validation]");
+    expect(result.details.error).toBe("validation");
+  });
+
+  it("clearFields 与非 update 的 kind 一起用时报 validation", async () => {
+    const { result, proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "create",
+      name: "喝水提醒",
+      cron: "0 9 * * *",
+      cwd: "/repo",
+      prompt: "提醒我喝水",
+      clearFields: ["toolNames"],
+    });
+
+    expect(proposeChange).not.toHaveBeenCalled();
+    expect(result.details.error).toBe("validation");
+  });
+
+  it("启停只走 set_enabled，update 带 enabled 时被拒绝", async () => {
+    const { result, proposeChange } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "update",
+      taskId: "task-1",
+      enabled: false,
+    });
+
+    expect(proposeChange).not.toHaveBeenCalled();
+    expect(result.content[0].text).toContain("Error [validation]");
+    expect(result.content[0].text).toContain("set_enabled");
+  });
+});
