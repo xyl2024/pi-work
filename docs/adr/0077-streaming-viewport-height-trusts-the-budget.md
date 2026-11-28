@@ -4,7 +4,9 @@ Date: 2026-11
 
 ## 状态
 
-Accepted。推翻 ADR 之外的两处隐含假设（见「背景」），`resolveStreamingViewportHeightFromGeometry` 的公式不变。
+Accepted。**被 ADR-0080 取代**：「预算为真值 + 溢出时几何修正」两条公式与那条自我引用的择路条件已整体作废，流式视口高度改为只取它两侧剩下的可见空间。下面保留当时的问题描述与权衡，供追溯。
+
+历史状态：Accepted。推翻 ADR 之外的两处隐含假设（见「背景」），`resolveStreamingViewportHeightFromGeometry` 的公式不变。
 
 ## 背景
 

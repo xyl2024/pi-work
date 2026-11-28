@@ -479,7 +479,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     active: liveTurnActive,
     transcriptRef: scrollContainerRef,
     userMessageRef: lastUserMsgRef,
-    userScrollingUpRef: userScrolledUpRef,
   });
   const { handleResume: handleStreamingScrollResume, handleHeightIncrease: handleStreamingHeightIncrease } = scrollFollow;
   const {

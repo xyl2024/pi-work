@@ -1,165 +1,97 @@
 import { describe, expect, it } from "vitest";
 import {
-  STREAMING_STATUS_ROW_HEIGHT_PX,
-  STREAMING_TRANSCRIPT_PADDING_BOTTOM_PX,
-  STREAMING_TRANSCRIPT_PADDING_TOP_PX,
-  STREAMING_USER_MESSAGE_GAP_PX,
   STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX,
-  STREAMING_VIEWPORT_MARGIN_BOTTOM_PX,
   STREAMING_VIEWPORT_MAX_WINDOW_RATIO,
-  STREAMING_VIEWPORT_MIN_HEIGHT_PX,
-  STREAMING_VIEWPORT_TRAILING_SPACE_PX,
   resolveStreamingViewportHeight,
-  resolveStreamingViewportHeightFromGeometry,
+  streamingViewportCeiling,
 } from "@/lib/shared/streamingViewportHeight";
 
-function availableFor(transcriptClientHeight: number): number {
-  return (
-    transcriptClientHeight -
-    STREAMING_TRANSCRIPT_PADDING_TOP_PX -
-    STREAMING_TRANSCRIPT_PADDING_BOTTOM_PX -
-    STREAMING_VIEWPORT_TRAILING_SPACE_PX
-  );
-}
-
 describe("resolveStreamingViewportHeight", () => {
-  it("fills the transcript minus the user message block and the gap on a 1080p window", () => {
-    const transcriptClientHeight = 836;
-    const userMessageBlockHeight = 112;
+  it("hands the viewport what the transcript has left above and below it", () => {
     expect(
-      resolveStreamingViewportHeight({ transcriptClientHeight, userMessageBlockHeight, windowHeight: 1080 }),
-    ).toBe(availableFor(transcriptClientHeight) - userMessageBlockHeight - STREAMING_USER_MESSAGE_GAP_PX);
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: 700,
+        leadingSpaceHeight: 128,
+        tailSpaceHeight: 96,
+        windowHeight: 1080,
+      }),
+    ).toBe(476);
   });
 
-  it("keeps the avatar row, the user bubble and the viewport on screen on a 768p window", () => {
-    const transcriptClientHeight = 620;
-    const userMessageBlockHeight = 112;
+  it("never grows past the room that keeps the last user message on screen", () => {
+    const leadingSpaceHeight = 300;
+    const tailSpaceHeight = 96;
     const height = resolveStreamingViewportHeight({
-      transcriptClientHeight,
-      userMessageBlockHeight,
-      windowHeight: 768,
+      transcriptClientHeight: 700,
+      leadingSpaceHeight,
+      tailSpaceHeight,
+      windowHeight: 1080,
     });
-    const occupied =
-      STREAMING_TRANSCRIPT_PADDING_TOP_PX +
-      userMessageBlockHeight +
-      STREAMING_USER_MESSAGE_GAP_PX +
-      height +
-      STREAMING_VIEWPORT_MARGIN_BOTTOM_PX +
-      STREAMING_STATUS_ROW_HEIGHT_PX +
-      STREAMING_TRANSCRIPT_PADDING_BOTTOM_PX;
-    expect(occupied).toBeLessThanOrEqual(transcriptClientHeight);
+    expect(height + leadingSpaceHeight + tailSpaceHeight).toBeLessThanOrEqual(700);
   });
 
-  it("reserves the status row below the viewport so the user message is not pushed off screen", () => {
-    const transcriptClientHeight = 700;
-    const height = resolveStreamingViewportHeight({
-      transcriptClientHeight,
-      userMessageBlockHeight: 0,
-      windowHeight: 1440,
-    });
-    expect(height).toBe(
-      availableFor(transcriptClientHeight) - STREAMING_USER_MESSAGE_GAP_PX,
-    );
+  it("gives up its own height rather than hiding the user message on a short transcript", () => {
     expect(
-      height + STREAMING_VIEWPORT_TRAILING_SPACE_PX + STREAMING_TRANSCRIPT_PADDING_BOTTOM_PX,
-    ).toBeLessThanOrEqual(transcriptClientHeight);
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: 400,
+        leadingSpaceHeight: 280,
+        tailSpaceHeight: 96,
+        windowHeight: 600,
+      }),
+    ).toBe(24);
+  });
+
+  it("collapses to zero when the user message and the tail already fill the transcript", () => {
+    expect(
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: 400,
+        leadingSpaceHeight: 400,
+        tailSpaceHeight: 96,
+        windowHeight: 600,
+      }),
+    ).toBe(0);
   });
 
   it("stops at the window-relative ceiling on tall screens", () => {
-    const windowHeight = 1080;
-    expect(resolveStreamingViewportHeight({ transcriptClientHeight: 4000, userMessageBlockHeight: 0, windowHeight })).toBe(
-      windowHeight * STREAMING_VIEWPORT_MAX_WINDOW_RATIO,
-    );
+    expect(
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: 4000,
+        leadingSpaceHeight: 0,
+        tailSpaceHeight: 0,
+        windowHeight: 1080,
+      }),
+    ).toBe(1080 * STREAMING_VIEWPORT_MAX_WINDOW_RATIO);
   });
 
   it("stops at the absolute ceiling on very tall screens", () => {
-    expect(resolveStreamingViewportHeight({ transcriptClientHeight: 4000, userMessageBlockHeight: 0, windowHeight: 2160 })).toBe(
-      STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX,
-    );
+    expect(
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: 4000,
+        leadingSpaceHeight: 0,
+        tailSpaceHeight: 0,
+        windowHeight: 2160,
+      }),
+    ).toBe(STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX);
   });
 
-  it("falls back to the floor when the available room is too small", () => {
-    expect(resolveStreamingViewportHeight({ transcriptClientHeight: 300, userMessageBlockHeight: 112, windowHeight: 600 })).toBe(
-      STREAMING_VIEWPORT_MIN_HEIGHT_PX,
-    );
-  });
-
-  it("clamps a negative budget to the floor", () => {
-    expect(resolveStreamingViewportHeight({ transcriptClientHeight: 0, userMessageBlockHeight: 400, windowHeight: 600 })).toBe(
-      STREAMING_VIEWPORT_MIN_HEIGHT_PX,
-    );
-  });
-
-  it("never returns less than the floor when a huge user message eats the budget", () => {
-    expect(resolveStreamingViewportHeight({ transcriptClientHeight: 1200, userMessageBlockHeight: 1000, windowHeight: 1440 })).toBe(
-      STREAMING_VIEWPORT_MIN_HEIGHT_PX,
-    );
-  });
-
-  it("treats a missing user message block as zero height", () => {
-    const transcriptClientHeight = 700;
-    expect(resolveStreamingViewportHeight({ transcriptClientHeight, userMessageBlockHeight: -20, windowHeight: 1440 })).toBe(
-      availableFor(transcriptClientHeight) - STREAMING_USER_MESSAGE_GAP_PX,
-    );
+  it("treats a transcript without user message or tail as fully available", () => {
+    expect(
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: 600,
+        leadingSpaceHeight: 0,
+        tailSpaceHeight: 0,
+        windowHeight: 1080,
+      }),
+    ).toBe(600);
   });
 });
 
-describe("resolveStreamingViewportHeightFromGeometry", () => {
-  const base = {
-    currentViewportHeight: 600,
-    transcriptClientHeight: 900,
-    transcriptPaddingTop: STREAMING_TRANSCRIPT_PADDING_TOP_PX,
-    windowHeight: 1080,
-  };
-  const visibleBudget = base.transcriptClientHeight - base.transcriptPaddingTop;
-
-  it("keeps the current height when the space below the user message matches the visible budget", () => {
-    expect(
-      resolveStreamingViewportHeightFromGeometry({
-        ...base,
-        transcriptScrollHeight: 2000 + visibleBudget,
-        userMessageTopInContent: 2000,
-      }),
-    ).toBe(base.currentViewportHeight);
+describe("streamingViewportCeiling", () => {
+  it("follows the window on a laptop", () => {
+    expect(streamingViewportCeiling(1080)).toBe(702);
   });
 
-  it("grows by the shortfall of the space below the user message", () => {
-    expect(
-      resolveStreamingViewportHeightFromGeometry({
-        ...base,
-        transcriptScrollHeight: 2000 + visibleBudget - STREAMING_TRANSCRIPT_PADDING_BOTTOM_PX,
-        userMessageTopInContent: 2000,
-      }),
-    ).toBe(base.currentViewportHeight + STREAMING_TRANSCRIPT_PADDING_BOTTOM_PX);
-  });
-
-  it("shrinks by the overflow of the space below the user message", () => {
-    const overflow = 120;
-
-    expect(
-      resolveStreamingViewportHeightFromGeometry({
-        ...base,
-        transcriptScrollHeight: 2000 + visibleBudget + overflow,
-        userMessageTopInContent: 2000,
-      }),
-    ).toBe(base.currentViewportHeight - overflow);
-  });
-
-  it("clamps the geometric correction to the window ceiling", () => {
-    const ceiling = Math.min(
-      base.windowHeight * STREAMING_VIEWPORT_MAX_WINDOW_RATIO,
-      STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX,
-    );
-    const userMessageTopInContent = 2000;
-    const overflowAboveBudget = 500;
-
-    expect(
-      resolveStreamingViewportHeightFromGeometry({
-        ...base,
-        currentViewportHeight: ceiling,
-        transcriptScrollHeight: userMessageTopInContent + visibleBudget - overflowAboveBudget,
-        userMessageTopInContent,
-      }),
-    ).toBe(ceiling);
+  it("stops at the absolute ceiling on a very tall window", () => {
+    expect(streamingViewportCeiling(2160)).toBe(STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX);
   });
 });

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import {
   STREAMING_VIEWPORT_FALLBACK_HEIGHT_PX,
   resolveStreamingViewportHeight,
-  resolveStreamingViewportHeightFromGeometry,
 } from "@/lib/shared/streamingViewportHeight";
 
 const STREAMING_VIEWPORT_SELECTOR = "[data-streaming-message-viewport]";
@@ -13,7 +12,6 @@ export interface UseStreamingViewportHeightOptions {
   active: boolean;
   transcriptRef: RefObject<HTMLDivElement | null>;
   userMessageRef: RefObject<HTMLDivElement | null>;
-  userScrollingUpRef: RefObject<boolean>;
 }
 
 export interface UseStreamingViewportHeightResult {
@@ -21,47 +19,56 @@ export interface UseStreamingViewportHeightResult {
   recalculate: () => void;
 }
 
+function toPixels(value: string): number {
+  return Number.parseFloat(value) || 0;
+}
+
+function readTailSpaceHeight(transcript: HTMLElement, viewport: HTMLElement): number {
+  let height =
+    toPixels(window.getComputedStyle(transcript).paddingBottom) +
+    toPixels(window.getComputedStyle(viewport).marginBottom);
+  for (let sibling = viewport.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+    const style = window.getComputedStyle(sibling);
+    height +=
+      sibling.getBoundingClientRect().height +
+      toPixels(style.marginTop) +
+      toPixels(style.marginBottom);
+  }
+  return height;
+}
+
+function readLeadingSpaceHeight(viewport: HTMLElement, userMessage: HTMLElement | null): number {
+  if (!userMessage) return 0;
+  return Math.max(
+    0,
+    viewport.getBoundingClientRect().top - userMessage.getBoundingClientRect().top,
+  );
+}
+
 export function useStreamingViewportHeight({
   active,
   transcriptRef,
   userMessageRef,
-  userScrollingUpRef,
 }: UseStreamingViewportHeightOptions): UseStreamingViewportHeightResult {
   const [maxHeight, setMaxHeight] = useState(STREAMING_VIEWPORT_FALLBACK_HEIGHT_PX);
   const frameRef = useRef<number | null>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
-  const observedTargetsRef = useRef<Set<HTMLElement>>(new Set());
+  const observedTargetsRef = useRef<Set<Element>>(new Set());
 
   const measure = useCallback(() => {
     const transcript = transcriptRef.current;
-    if (!transcript || userScrollingUpRef.current || transcript.clientHeight === 0) return;
+    if (!transcript || transcript.clientHeight === 0) return;
     const viewport = transcript.querySelector<HTMLElement>(STREAMING_VIEWPORT_SELECTOR);
-    const userMessage = userMessageRef.current;
-    const transcriptOverflows = transcript.scrollHeight > transcript.clientHeight + 1;
-    if (viewport && userMessage && transcriptOverflows && viewport.scrollHeight > viewport.clientHeight + 1) {
-      const transcriptRect = transcript.getBoundingClientRect();
-      const userMessageTopInContent =
-        userMessage.getBoundingClientRect().top - transcriptRect.top + transcript.scrollTop;
-      setMaxHeight(
-        resolveStreamingViewportHeightFromGeometry({
-          currentViewportHeight: viewport.offsetHeight,
-          transcriptClientHeight: transcript.clientHeight,
-          transcriptPaddingTop: Number.parseFloat(window.getComputedStyle(transcript).paddingTop) || 0,
-          transcriptScrollHeight: transcript.scrollHeight,
-          userMessageTopInContent,
-          windowHeight: window.innerHeight,
-        }),
-      );
-      return;
-    }
+    if (!viewport) return;
     setMaxHeight(
       resolveStreamingViewportHeight({
         transcriptClientHeight: transcript.clientHeight,
-        userMessageBlockHeight: userMessage?.offsetHeight ?? 0,
+        leadingSpaceHeight: readLeadingSpaceHeight(viewport, userMessageRef.current),
+        tailSpaceHeight: readTailSpaceHeight(transcript, viewport),
         windowHeight: window.innerHeight,
       }),
     );
-  }, [transcriptRef, userMessageRef, userScrollingUpRef]);
+  }, [transcriptRef, userMessageRef]);
 
   const schedule = useCallback(() => {
     if (frameRef.current !== null) return;
@@ -73,12 +80,18 @@ export function useStreamingViewportHeight({
 
   const observeTargets = useCallback(() => {
     const observer = observerRef.current;
-    if (!observer) return;
     const transcript = transcriptRef.current;
-    const targets = [
-      userMessageRef.current,
-      transcript?.querySelector<HTMLElement>(STREAMING_VIEWPORT_SELECTOR) ?? null,
-    ].filter((target): target is HTMLElement => target !== null);
+    if (!observer || !transcript) return;
+    const targets: Element[] = [transcript];
+    const userMessage = userMessageRef.current;
+    if (userMessage) targets.push(userMessage);
+    const viewport = transcript.querySelector<HTMLElement>(STREAMING_VIEWPORT_SELECTOR);
+    if (viewport) {
+      targets.push(viewport);
+      for (let sibling = viewport.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+        targets.push(sibling);
+      }
+    }
     const observed = observedTargetsRef.current;
     let changed = false;
     for (const target of observed) {
@@ -108,7 +121,6 @@ export function useStreamingViewportHeight({
     const observer = new ResizeObserver(schedule);
     observerRef.current = observer;
     observedTargetsRef.current = new Set();
-    observer.observe(transcript);
     observeTargets();
     schedule();
     return () => {
