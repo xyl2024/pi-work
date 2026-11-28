@@ -37,6 +37,7 @@ import {
   type ModelsConfigRawEdit,
 } from "@/lib/shared/models-config-draft";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
+import type { MainViewSaveState } from "@/lib/shared/main-view-save-phase";
 import { errorMessage } from "@/lib/shared/error-message";
 import type { ModelsConfigProviderKind } from "@/lib/shared/models-config-filter";
 import type {
@@ -177,15 +178,13 @@ export function selectModelsConfigDeleteConfirm(
   };
 }
 
-export type ModelsConfigSaveBarPhase = "clean" | "dirty" | "blocked" | "saving" | "failed" | "saved";
-
-export function selectModelsConfigSaveBarPhase(state: ModelsConfigViewState): ModelsConfigSaveBarPhase {
-  if (state.saving) return "saving";
-  if (state.savedOk) return "saved";
-  if (state.saveError) return "failed";
-  if (selectModelsConfigProblem(state)) return "blocked";
-  if (selectModelsConfigDirty(state)) return "dirty";
-  return "clean";
+export function selectModelsConfigSaveState(state: ModelsConfigViewState): MainViewSaveState {
+  return {
+    dirty: selectModelsConfigDirty(state),
+    saving: state.saving,
+    saveError: state.saveError,
+    blocked: selectModelsConfigProblem(state) !== null,
+  };
 }
 
 export function selectModelsConfigProblem(
