@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   openTokens,
+  reloadTokens,
   setTokensCwd,
   setTokensRange,
   tokensPanel,
@@ -24,9 +25,12 @@ function summary() {
   };
 }
 
-function stubApi() {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-    const url = String(input);
+function stubApi(input?: { failUntil?: () => boolean }) {
+  const fetchMock = vi.fn(async (request: RequestInfo | URL) => {
+    const url = String(request);
+    if (input?.failUntil?.() === true) {
+      return new Response("", { status: 500 });
+    }
     const body = url.startsWith("/api/workspaces")
       ? { workspaces: [{ cwd: "/project-a" }, { cwd: "/project-b" }] }
       : summary();
@@ -88,5 +92,36 @@ describe("tokens main view store", () => {
 
     expect(tokensPanel.get().cwdFilter).toBe("/project-b");
     expect(summaryCalls(fetchMock).some((url) => url.includes("cwd=%2Fproject-b"))).toBe(true);
+  });
+
+  it("keeps both filters when the view is reopened", async () => {
+    const fetchMock = stubApi();
+
+    openTokens();
+    await vi.waitFor(() => expect(tokensPanel.get().loaded).toBe(true));
+    setTokensCwd("/project-b");
+    await vi.waitFor(() => expect(summaryCalls(fetchMock)).toHaveLength(6));
+
+    openTokens();
+
+    expect(tokensPanel.get().range).toBe("7d");
+    expect(tokensPanel.get().cwdFilter).toBe("/project-b");
+    expect(summaryCalls(fetchMock)).toHaveLength(6);
+  });
+
+  it("reports a failed load and refetches on retry", async () => {
+    let failing = true;
+    const fetchMock = stubApi({ failUntil: () => failing });
+
+    openTokens();
+    await vi.waitFor(() => expect(tokensPanel.get().loadError).not.toBeNull());
+    expect(tokensPanel.get().loaded).toBe(false);
+
+    failing = false;
+    reloadTokens();
+
+    await vi.waitFor(() => expect(tokensPanel.get().loaded).toBe(true));
+    expect(tokensPanel.get().loadError).toBeNull();
+    expect(summaryCalls(fetchMock)).toHaveLength(6);
   });
 });

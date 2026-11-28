@@ -5,6 +5,7 @@ import { MAIN_VIEW_KINDS, type MainViewKind } from "@/lib/shared/mainView";
 import { schedulerPanel } from "./scheduler-panel";
 import { channelsPanel, selectChannelsDraftState } from "./channels-panel";
 import { selectModelsConfigChangeCount, useModelsConfigPanel } from "./models-config-panel";
+import { selectOpenManagementDirtyProjectCount, useOpenManagementPanel } from "./open-management-panel-store";
 import { useSchedulerUnread } from "./scheduler-unread";
 import {
   formatUnreadSegment,
@@ -46,9 +47,7 @@ function ChannelsBadge() {
   );
 }
 
-function ModelsConfigDirtyBadge() {
-  const { view } = useModelsConfigPanel();
-  const count = selectModelsConfigChangeCount(view);
+function DirtyCountBadge({ count }: { count: number }) {
   if (count === 0) return null;
   return (
     <span
@@ -70,6 +69,15 @@ function ModelsConfigDirtyBadge() {
       {count}
     </span>
   );
+}
+
+function ModelsConfigDirtyBadge() {
+  const { view } = useModelsConfigPanel();
+  return <DirtyCountBadge count={selectModelsConfigChangeCount(view)} />;
+}
+
+function OpenManagementDirtyBadge() {
+  return <DirtyCountBadge count={selectOpenManagementDirtyProjectCount(useOpenManagementPanel())} />;
 }
 
 function SchedulerBadge() {
@@ -121,6 +129,7 @@ const MAIN_VIEW_BADGE_BY_KIND: Partial<Record<MainViewKind, () => ReactNode>> = 
   scheduler: SchedulerBadge,
   channels: ChannelsBadge,
   modelsConfig: ModelsConfigDirtyBadge,
+  openManagement: OpenManagementDirtyBadge,
 };
 
 export function renderMainViewBadges(): Partial<Record<MainViewKind, ReactNode>> {
