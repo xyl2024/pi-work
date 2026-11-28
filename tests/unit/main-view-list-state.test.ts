@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
+import { mainViewListRowIds, mainViewListSettled, selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
 
 const loaded = { loaded: true, error: null as string | null, totalCount: 0, visibleCount: 0, query: "" };
 
@@ -31,5 +31,35 @@ describe("selectMainViewListPhase", () => {
   it("is ready as soon as one row survives", () => {
     expect(selectMainViewListPhase({ ...loaded, totalCount: 5, visibleCount: 1 })).toBe("ready");
     expect(selectMainViewListPhase({ ...loaded, totalCount: 5, visibleCount: 2, query: "repo" })).toBe("ready");
+  });
+});
+
+describe("mainViewListSettled", () => {
+  it("counts a finished load as settled", () => {
+    expect(mainViewListSettled(true, null)).toBe(true);
+  });
+
+  it("counts a failed load as settled so the error phase can win", () => {
+    expect(mainViewListSettled(false, "boom")).toBe(true);
+  });
+
+  it("leaves a running load unsettled", () => {
+    expect(mainViewListSettled(false, null)).toBe(false);
+  });
+});
+
+describe("mainViewListRowIds", () => {
+  it("keeps the flat order of an ungrouped list", () => {
+    expect(mainViewListRowIds([], ["b", "a", "c"])).toEqual(["b", "a", "c"]);
+  });
+
+  it("walks the groups in render order", () => {
+    const groups = [{ ids: ["a", "b"] }, { ids: ["c"] }, { ids: ["d", "e"] }];
+    expect(mainViewListRowIds(groups, [])).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("is empty when there is nothing to walk", () => {
+    expect(mainViewListRowIds([], [])).toEqual([]);
+    expect(mainViewListRowIds([{ ids: [] }], ["a"])).toEqual([]);
   });
 });

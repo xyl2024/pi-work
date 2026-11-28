@@ -15,3 +15,15 @@ export function selectMainViewListPhase(input: MainViewListStateInput): MainView
   if (input.visibleCount === 0) return "no-match";
   return "ready";
 }
+
+export function mainViewListSettled(loaded: boolean, error: string | null): boolean {
+  return loaded || error !== null;
+}
+
+export function mainViewListRowIds(
+  groups: readonly { ids: readonly string[] }[],
+  flatIds: readonly string[],
+): string[] {
+  if (groups.length === 0) return [...flatIds];
+  return groups.flatMap((group) => [...group.ids]);
+}
