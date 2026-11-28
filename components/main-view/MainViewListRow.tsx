@@ -13,7 +13,7 @@ export interface MainViewListRowProps {
   id: string;
   name: string;
   nameSuffix?: ReactNode;
-  description?: string | null;
+  description?: ReactNode | null;
   tag?: string | null;
   dot?: MainViewListRowDot | null;
   leading?: ReactNode;
