@@ -11,7 +11,7 @@ import {
   type OpenChannel,
 } from "@/lib/shared/open-management";
 import { h5CapabilityEquals, type H5Config } from "@/lib/shared/h5-config";
-import { registerMainViewLeaveGuard } from "./main-view-leave";
+import { registerMainViewLeaveGuard, requestMainViewLeave } from "./main-view-leave";
 
 export interface OpenManagementWorkspaceInput {
   cwd: string;
@@ -44,6 +44,9 @@ export interface OpenManagementPanelState {
   selectedCwd: string | null;
   drafts: Record<string, OpenManagementProjectDrafts>;
   activeChannel: OpenChannel;
+  query: string;
+  loaded: boolean;
+  loadError: string | null;
 }
 
 const INITIAL: OpenManagementPanelState = {
@@ -51,6 +54,9 @@ const INITIAL: OpenManagementPanelState = {
   selectedCwd: null,
   drafts: {},
   activeChannel: DEFAULT_OPEN_CHANNEL,
+  query: "",
+  loaded: false,
+  loadError: null,
 };
 
 export function selectOpenManagementProjects(
@@ -102,6 +108,12 @@ export function selectOpenManagementPanelDirty(
   );
 }
 
+export function selectOpenManagementDirtyProjectCount(state: OpenManagementPanelState): number {
+  return Object.values(state.drafts).filter(
+    (entry) => selectOpenManagementApiDraftDirty(entry.api) || selectOpenManagementH5DraftDirty(entry.h5),
+  ).length;
+}
+
 export function selectDefaultSelection(
   rows: readonly OpenManagementProjectRow[],
   currentCwd: string | null,
@@ -116,6 +128,10 @@ type OpenManagementPanelStore = {
   useSnapshot(): OpenManagementPanelState;
   init(rows: readonly OpenManagementProjectRow[], currentCwd: string | null): void;
   select(cwd: string): void;
+  clearSelection(): void;
+  setQuery(query: string): void;
+  startLoad(): void;
+  failLoad(error: string): void;
   selectChannel(channel: OpenChannel): void;
   setEnabled(cwd: string, enabled: boolean): void;
   setApiDraft(cwd: string, config: OpenApiExecutionConfig, saved?: OpenApiExecutionConfig): void;
@@ -163,11 +179,27 @@ function createOpenManagementPanelStore(): OpenManagementPanelStore {
         selectedCwd: keepSelection
           ? current
           : selectDefaultSelection(rows, currentCwd),
+        loaded: true,
+        loadError: null,
       });
     },
     select(cwd) {
       if (state.selectedCwd === cwd) return;
       patch({ selectedCwd: cwd });
+    },
+    clearSelection() {
+      if (state.selectedCwd === null) return;
+      patch({ selectedCwd: null });
+    },
+    setQuery(query) {
+      if (state.query === query) return;
+      patch({ query });
+    },
+    startLoad() {
+      patch({ loaded: false, loadError: null });
+    },
+    failLoad(error) {
+      patch({ loaded: false, loadError: error });
     },
     selectChannel(channel) {
       if (state.activeChannel === channel) return;
@@ -238,8 +270,16 @@ export const openManagementPanel = createOpenManagementPanelStore();
 
 registerMainViewLeaveGuard("openManagement", {
   dirty: () => selectOpenManagementPanelDirty(openManagementPanel.get()),
+  changes: () => selectOpenManagementDirtyProjectCount(openManagementPanel.get()),
   discard: () => openManagementPanel.discardDrafts(),
 });
+
+export async function selectOpenManagementProject(cwd: string): Promise<boolean> {
+  if (openManagementPanel.get().selectedCwd === cwd) return true;
+  if (!(await requestMainViewLeave({ view: "openManagement", intent: "select_task" }))) return false;
+  openManagementPanel.select(cwd);
+  return true;
+}
 
 export function useOpenManagementPanel(): OpenManagementPanelState {
   return openManagementPanel.useSnapshot();

@@ -10,7 +10,6 @@ import {
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
-import { accentButtonStyle } from "@/components/scheduler/styles";
 import { h5ConfigProblem, type H5Config } from "@/lib/shared/h5-config";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
@@ -18,17 +17,13 @@ import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 export function H5ConfigSection({
   cwd,
   config,
-  busy,
-  configError,
+  attempted,
   onChange,
-  onSave,
 }: {
   cwd: string;
   config: H5Config;
-  busy: boolean;
-  configError: string | null;
+  attempted: boolean;
   onChange: (config: H5Config) => void;
-  onSave: (config: H5Config) => void;
 }) {
   const { t } = useI18n();
   const [meta, setMeta] = useState<SchedulerModelMeta | null>(null);
@@ -37,7 +32,6 @@ export function H5ConfigSection({
   const [toolsError, setToolsError] = useState<string | null>(null);
   const [customExpanded, setCustomExpanded] = useState(false);
   const [reloadId, setReloadId] = useState(0);
-  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,23 +108,6 @@ export function H5ConfigSection({
         meta={meta}
         onChange={(level) => onChange({ ...config, thinkingLevel: level })}
       />
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            if (problem) {
-              setAttempted(true);
-              return;
-            }
-            onSave(config);
-          }}
-          style={accentButtonStyle(busy)}
-        >
-          {busy ? t("Saving...") : t("Save H5 config")}
-        </button>
-        {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{t(configError)}</span>}
-      </div>
     </div>
   );
 }

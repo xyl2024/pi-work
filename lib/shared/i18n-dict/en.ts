@@ -87,6 +87,23 @@ export const EN_TRANSLATIONS = {
   "Abort the current task": "Abort the current task",
   "OpenAPI doc": "OpenAPI doc",
   "All requests require the token above as a Bearer token.": "All requests require the token above as a Bearer token.",
+  "Search projects...": "Search projects...",
+  "{n} projects": "{n} projects",
+  "No projects found": "No projects found",
+  "Select a project to see its details": "Select a project to see its details",
+  "Reset": "Reset",
+  "Reset token?": "Reset token?",
+  "The current token stops working right away. Anything using it must be updated.":
+    "The current token stops working right away. Anything using it must be updated.",
+  "Reset session?": "Reset session?",
+  "The current session is dropped; the next request starts a new one.":
+    "The current session is dropped; the next request starts a new one.",
+  "Reset link?": "Reset link?",
+  "The current H5 link stops working right away. Anything using it must be updated.":
+    "The current H5 link stops working right away. Anything using it must be updated.",
+  "Disconnect sessions?": "Disconnect sessions?",
+  "Every connected H5 session is disconnected right away.":
+    "Every connected H5 session is disconnected right away.",
   "SubAgent": "SubAgent",
   "Subagent sessions": "Subagent sessions",
   "No subagent sessions": "No subagent sessions",
