@@ -865,6 +865,7 @@ export function buildSubagentSystemPromptBlock(
 ${catalog}
 - Prefer a read-only explorer over exploring the codebase yourself; when you hand a subagent a change, files or a question to review, state the standards to judge against.
 - An expired \`wait\` has only ended the observation: the task is still running, not failed and not cancelled. Call \`action: "wait"\` again to observe it.
+- When a subagent stops because of a timeout, an interruption or an unknown reason, resume that same session with \`action: "continue"\` before spawning a new one; a fresh spawn throws away the context the child already built up.
 `;
 }
 
