@@ -333,3 +333,45 @@
   margin-left: auto;
   flex-shrink: 0;
 }
+
+.dot {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dotOn {
+  background: var(--text-muted);
+}
+.dotOff {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.dotUnsaved {
+  background: var(--accent);
+}
+
+.dangerButton {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--error);
+  font-family: inherit;
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dangerButton:hover:not(:disabled) {
+  background: var(--error-bg);
+}
+.dangerButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dangerButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
