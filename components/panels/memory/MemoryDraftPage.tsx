@@ -3,7 +3,9 @@
 import { useId } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { TextArea, TextInput } from "@/components/settings/controls";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { MainViewDot } from "@/components/main-view/MainViewDot";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { MainViewGhostButton, MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { memoryCategoryFileName } from "@/lib/shared/memory-main-view";
@@ -27,8 +29,12 @@ export function MemoryDraftPage({ onBack }: { onBack: () => void }) {
   const save = () => void saveMemoryDraft();
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
-      <MainViewDetailHeader title={t("New category")} onBack={onBack} />
+    <MainViewContainer>
+      <MainViewDetailHeader
+        title={t("New category")}
+        onBack={onBack}
+        badge={dirty ? <MainViewDot tone="unsaved" label={t("Unsaved changes")} /> : null}
+      />
       <div
         style={{
           flex: 1,
@@ -68,6 +74,6 @@ export function MemoryDraftPage({ onBack }: { onBack: () => void }) {
           </>
         }
       />
-    </div>
+    </MainViewContainer>
   );
 }

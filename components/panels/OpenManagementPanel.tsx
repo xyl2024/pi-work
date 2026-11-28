@@ -40,7 +40,8 @@ import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewState } from "@/components/main-view/MainViewState";
 import { MainViewDot } from "@/components/main-view/MainViewDot";
-import { MainViewDangerButton } from "@/components/main-view/MainViewDangerButton";
+import { MainViewDangerIconButton } from "@/components/main-view/MainViewDangerIconButton";
+import { KeyIcon, RefreshIcon, StopIcon } from "@/components/ui/icons";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { h5ConfigProblem } from "@/lib/shared/h5-config";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -167,10 +168,6 @@ function ProjectGate({
 }) {
   const { t } = useI18n();
 
-  if (state.phase === "error") {
-    return <span style={{ color: "var(--error)", fontSize: 12 }}>{t("Something went wrong. Try again.")}</span>;
-  }
-
   if (state.phase !== "ready") return null;
 
   const enabled = state.entry?.enabled === true;
@@ -254,17 +251,23 @@ function CredentialSection({
         <SmallButton onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
           {state.copied === "token" ? t("Copied") : t("Copy")}
         </SmallButton>
-        <MainViewDangerButton disabled={state.busy} onClick={() => { void resetToken(); }}>
-          {t("Reset token")}
-        </MainViewDangerButton>
+        <MainViewDangerIconButton
+          label={t("Reset token")}
+          icon={<KeyIcon width={12} height={12} />}
+          disabled={state.busy}
+          onClick={() => { void resetToken(); }}
+        />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 12, color: "var(--text-muted)", flex: 1, minWidth: 0 }}>
           {t("Session")}: {t(sessionLabel(state.entry?.session ?? null))}
         </span>
-        <MainViewDangerButton disabled={state.busy} onClick={() => { void resetSession(); }}>
-          {t("Reset session")}
-        </MainViewDangerButton>
+        <MainViewDangerIconButton
+          label={t("Reset session")}
+          icon={<RefreshIcon width={12} height={12} />}
+          disabled={state.busy}
+          onClick={() => { void resetSession(); }}
+        />
       </div>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
         <pre
@@ -403,9 +406,6 @@ function H5Channel({
     setOrigin(window.location.origin);
   }, []);
 
-  if (state.phase === "error") {
-    return <span style={{ color: "var(--error)", fontSize: 12 }}>{t("Something went wrong. Try again.")}</span>;
-  }
   if (state.phase !== "ready") return null;
 
   const enabled = state.entry?.enabled === true && state.h5?.enabled === true;
@@ -512,20 +512,23 @@ function H5Channel({
             >
               {t("Preview in new window")}
             </a>
-            <MainViewDangerButton disabled={state.busy} onClick={() => { void resetLink(); }}>
-              {t("Reset link")}
-            </MainViewDangerButton>
+            <MainViewDangerIconButton
+              label={t("Reset link")}
+              icon={<RefreshIcon width={12} height={12} />}
+              disabled={state.busy}
+              onClick={() => { void resetLink(); }}
+            />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 12, color: "var(--text-muted)", flex: 1, minWidth: 0 }}>
               {t("Active sessions")}: {state.activeH5Sessions}
             </span>
-            <MainViewDangerButton
+            <MainViewDangerIconButton
+              label={t("Disconnect sessions")}
+              icon={<StopIcon width={12} height={12} />}
               disabled={state.busy || state.activeH5Sessions === 0}
               onClick={() => { void disconnectSessions(); }}
-            >
-              {t("Disconnect sessions")}
-            </MainViewDangerButton>
+            />
           </div>
         </>
       )}
@@ -642,7 +645,13 @@ function ProjectDetail({ onBack }: { onBack?: () => void }) {
           />
         </div>
         <div style={{ marginTop: 14 }}>
-          {activeChannel === "api" ? (
+          {state.phase === "error" ? (
+            <MainViewState
+              phase="error"
+              onRetry={() => store.load(selectedCwd)}
+              errorMessage={null}
+            />
+          ) : activeChannel === "api" ? (
             <ApiChannel
               cwd={selectedCwd}
               store={store}

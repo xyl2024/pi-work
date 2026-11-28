@@ -6,7 +6,9 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
+import { TrashIcon } from "@/components/ui/icons";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { MainViewDangerIconButton } from "@/components/main-view/MainViewDangerIconButton";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { fetchChannelStatus, fetchRecentCwds, type ChannelStatusDetail } from "@/lib/client/channels-io";
@@ -217,15 +219,23 @@ export function ChannelDetailPage({
           </span>
         }
         actions={
-          channel.status === "connected" || channel.status === "disabled" ? (
-            <ToggleSwitch
-              size="sm"
-              on={channel.status !== "disabled"}
+          <>
+            {channel.status === "connected" || channel.status === "disabled" ? (
+              <ToggleSwitch
+                size="sm"
+                on={channel.status !== "disabled"}
+                disabled={busy}
+                label={channel.status === "disabled" ? t("channels.enable") : t("channels.disable")}
+                onChange={(enabled) => void toggleChannelEnabled(channel.id, enabled)}
+              />
+            ) : null}
+            <MainViewDangerIconButton
+              label={t("channels.delete")}
+              icon={<TrashIcon width={12} height={12} />}
               disabled={busy}
-              label={channel.status === "disabled" ? t("channels.enable") : t("channels.disable")}
-              onChange={(enabled) => void toggleChannelEnabled(channel.id, enabled)}
+              onClick={() => void deleteChannel()}
             />
-          ) : null
+          </>
         }
       />
 
@@ -239,16 +249,6 @@ export function ChannelDetailPage({
               {workspace ? shortenPath(workspace) : t("channels.notSet")}
               {workspaceBroken ? ` (${t("channels.workspaceUnavailable")})` : ""}
             </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => void deleteChannel()}
-              disabled={busy}
-              style={{ ...ghostButtonStyle, marginLeft: "auto", color: "var(--error)", border: "1px solid rgba(239,68,68,0.4)", cursor: busy ? "not-allowed" : "pointer" }}
-            >
-              {t("channels.delete")}
-            </button>
           </div>
         </section>
 

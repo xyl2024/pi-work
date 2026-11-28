@@ -12,11 +12,13 @@ vi.mock("@/lib/client/memory-io", () => ({
 import { setMainViewLeaveConfirm } from "@/lib/client/main-view-leave";
 import { createMemoryFile, deleteMemoryFile, fetchMemoryFiles, saveMemoryFile } from "@/lib/client/memory-io";
 import {
+  countMemoryUnsavedChanges,
   createMemoryCategory,
   deleteMemoryCategory,
   discardMemoryDraft,
   isMemoryDirty,
   memoryPanel,
+  reloadMemoryFileContent,
   saveMemoryDraft,
   selectMemoryFile,
   setMemoryDraftContent,
@@ -256,6 +258,36 @@ describe("drafting a new category in an empty detail page", () => {
     selectMemoryFile("INDEX.md");
     await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(memoryPanel.get().selectedFile).toBeNull();
+    setMainViewLeaveConfirm(null);
+  });
+});
+
+describe("counting unsaved memory work", () => {
+  it("reports nothing for a clean file", () => {
+    expect(countMemoryUnsavedChanges(memoryPanel.get())).toBe(0);
+  });
+
+  it("counts edited content and a filled draft separately", () => {
+    memoryPanel.patch({ content: "edited", baseline: "saved" });
+    expect(countMemoryUnsavedChanges(memoryPanel.get())).toBe(1);
+
+    memoryPanel.patch({ creating: true, draftName: "notes" });
+    expect(countMemoryUnsavedChanges(memoryPanel.get())).toBe(2);
+  });
+});
+
+describe("reloading the open file", () => {
+  it("reads the selected file again without asking to leave", async () => {
+    const confirm = vi.fn(async () => false);
+    setMainViewLeaveConfirm(confirm);
+    memoryPanel.patch({ content: "edited", baseline: "" });
+    vi.mocked(fetchMemoryFiles).mockClear();
+
+    reloadMemoryFileContent();
+    await vi.waitFor(() => expect(memoryPanel.get().detailLoading).toBe(false));
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(memoryPanel.get().selectedFile).toBe("agent-notes.md");
     setMainViewLeaveConfirm(null);
   });
 });

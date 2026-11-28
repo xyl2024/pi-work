@@ -405,7 +405,7 @@ describe("openManagementPanel Esc layers", () => {
   });
 });
 
-const GUARDED_INTENTS = ["leave_main_view", "switch_main_view", "select_task", "new_task"] as const;
+const GUARDED_INTENTS = ["leave_main_view", "switch_main_view", "select_object", "new_object"] as const;
 
 describe("openManagementPanel dirty drafts guard every leave intent", () => {
   const setConfirm = (result: boolean) => {

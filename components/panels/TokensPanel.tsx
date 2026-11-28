@@ -13,7 +13,6 @@ import { MainViewChip } from "@/components/main-view/MainViewChip";
 import { MainViewSelect } from "@/components/main-view/MainViewSelect";
 import { MainViewState } from "@/components/main-view/MainViewState";
 import { MainViewBackProvider } from "./MainViewBackButton";
-import { selectMainViewContentPhase } from "@/lib/shared/main-view-list-state";
 import {
   openTokens,
   reloadTokens,
@@ -130,7 +129,7 @@ function useChartTheme() {
 export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; visible?: boolean } = {}) {
   const { t } = useI18n();
   const { view } = useTokensPanel();
-  const { range, cwdFilter, cwds, categoryMetric, time, model, heatmap, loaded, loadError } = view;
+  const { range, cwdFilter, cwds, categoryMetric, time, model, heatmap, loadError } = view;
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -146,7 +145,7 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
   }, [visible]);
 
   const chartsReady = time !== null && model !== null && heatmap !== null;
-  const phase = selectMainViewContentPhase({ loaded: loaded && chartsReady, error: loadError });
+  const loading = !chartsReady && loadError === null;
 
   return (
     <MainViewBackProvider onBack={onExit ?? null}>
@@ -176,7 +175,11 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
           }
         />
         <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 16px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
-          {phase === "ready" && chartsReady ? (
+          {loadError !== null && (
+            <MainViewState phase="error" errorMessage={loadError} onRetry={reloadTokens} />
+          )}
+          {loading && <MainViewState phase="loading" skeletonRows={6} />}
+          {chartsReady && (
             <>
               <KpiStrip totals={time.totals} />
 
@@ -205,13 +208,6 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
                 </ChartCard>
               </div>
             </>
-          ) : (
-            <MainViewState
-              phase={phase}
-              skeletonRows={6}
-              errorMessage={loadError}
-              onRetry={reloadTokens}
-            />
           )}
         </div>
       </MainViewContainer>
@@ -504,9 +500,33 @@ function CostMetricToggle({ metric, onChange }: { metric: TokenCategoryMetric; o
   const { t } = useI18n();
   return (
     <div style={{ display: "flex", gap: 4 }}>
-      <MainViewChip active={metric === "cost"} onClick={() => onChange("cost")} label={t("Cost")} />
-      <MainViewChip active={metric === "tokens"} onClick={() => onChange("tokens")} label={t("Token count")} />
+      <MetricChip active={metric === "cost"} onClick={() => onChange("cost")} label={t("Cost")} />
+      <MetricChip active={metric === "tokens"} onClick={() => onChange("tokens")} label={t("Token count")} />
     </div>
+  );
+}
+
+function MetricChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      style={{
+        fontSize: 10,
+        fontWeight: 600,
+        padding: "2px 8px",
+        borderRadius: "var(--radius-xs)",
+        border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
+        background: active ? "var(--bg-selected)" : "transparent",
+        color: active ? "var(--accent)" : "var(--text-muted)",
+        cursor: "pointer",
+        fontFamily: "var(--font-mono)",
+        transition: "all var(--dur-fast) var(--ease-standard)",
+      }}
+    >
+      {label}
+    </button>
   );
 }
 

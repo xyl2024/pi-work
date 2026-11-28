@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui/ProviderIcon";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { MainViewDot } from "@/components/main-view/MainViewDot";
 import { ModelTable } from "@/components/settings/models-config/ModelTable";
 import { useModelsConfigDeleteConfirm } from "./useModelsConfigDeleteConfirm";
 import { ConnectionTestDialog, type ConnectionTestTarget } from "./ConnectionTestDialog";
@@ -102,12 +103,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
               </button>
             )}
             {changed && (
-              <span
-                className={styles.unsavedDot}
-                role="img"
-                aria-label={t("Unsaved changes")}
-                title={t("Unsaved changes")}
-              />
+              <MainViewDot tone="unsaved" label={t("Unsaved changes")} />
             )}
           </>
         }

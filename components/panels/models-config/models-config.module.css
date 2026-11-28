@@ -83,13 +83,6 @@
   flex-shrink: 0;
   color: var(--text-muted);
 }
-.unsavedDot {
-  width: 6px;
-  height: 6px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--accent);
-}
 .detail {
   height: 100%;
   display: flex;

@@ -6,6 +6,7 @@ import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList, type MainViewListGroup } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewDot } from "@/components/main-view/MainViewDot";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import {
   modelsConfigPanel,
@@ -109,14 +110,7 @@ export function ModelsConfigProviderList() {
             </span>
           }
           nameSuffix={
-            row.changed ? (
-              <span
-                className={styles.unsavedDot}
-                role="img"
-                aria-label={t("Unsaved changes")}
-                title={t("Unsaved changes")}
-              />
-            ) : null
+            row.changed ? <MainViewDot tone="unsaved" label={t("Unsaved changes")} /> : null
           }
           description={description === "" ? null : description}
         />

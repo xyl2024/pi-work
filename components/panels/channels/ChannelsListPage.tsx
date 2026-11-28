@@ -30,7 +30,7 @@ export function ChannelsListPage() {
   const selectChannel = useCallback(
     (channelId: string) => {
       if (channelId === selectedChannelId) return;
-      void requestMainViewLeave({ view: "channels", intent: "select_task" }).then((left) => {
+      void requestMainViewLeave({ view: "channels", intent: "select_object" }).then((left) => {
         if (left) openChannelDetail(channelId);
       });
     },
