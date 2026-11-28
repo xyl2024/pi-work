@@ -241,6 +241,7 @@ export const EN_TRANSLATIONS = {
   "Continue subagent": "Continue subagent",
   "Wait for subagent": "Wait for subagent",
   "Wait for command": "Wait for command",
+  "Stop background command": "Stop background command",
   "Cancel subagent": "Cancel subagent",
   "Get subagent messages": "Get subagent messages",
   "List subagents": "List subagents",
@@ -256,6 +257,7 @@ export const EN_TRANSLATIONS = {
   "Cancelled (exit code {code})": "Cancelled (exit code {code})",
   "Background job {jobId}": "Background job {jobId}",
   "Full output: {path}": "Full output: {path}",
+  "ran {duration}": "ran {duration}",
 
   "Message from channel {channel}": "From channel {channel}",
   "Message from scheduled task {task}": "From scheduled task {task}",

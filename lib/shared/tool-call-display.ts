@@ -211,6 +211,7 @@ export type ToolIconName =
   | "party-popper"
   | "message-circle-question"
   | "hourglass"
+  | "circle-stop"
   | "blocks";
 
 export interface DiffLine {
@@ -266,6 +267,10 @@ export interface ToolCallView {
 
 export type ToolTranslator = (key: string) => string;
 
+const WAIT_COMMAND_REGISTRY = { icon: "hourglass", label: "Wait for command" } as const;
+
+const WAIT_COMMAND_CANCEL_REGISTRY = { icon: "circle-stop", label: "Stop background command" } as const;
+
 const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   read: { icon: "file-text", label: "Read file" },
   write: { icon: "file-plus", label: "Write file" },
@@ -276,9 +281,18 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   [LEGACY_SPAWN_SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },
   [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
-  [WAIT_COMMAND_TOOL_NAME]: { icon: "hourglass", label: "Wait for command" },
+  [WAIT_COMMAND_TOOL_NAME]: WAIT_COMMAND_REGISTRY,
   pi_work_call: { icon: "blocks", label: "Call platform capability" },
 };
+
+function toolRegistryEntry(
+  block: Pick<ToolCallContent, "toolName" | "input">,
+): { icon: ToolIconName; label: string } | null {
+  if (block.toolName === WAIT_COMMAND_TOOL_NAME) {
+    return block.input?.cancel === true ? WAIT_COMMAND_CANCEL_REGISTRY : WAIT_COMMAND_REGISTRY;
+  }
+  return TOOL_REGISTRY[block.toolName] ?? null;
+}
 
 function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
   if (!result || result.partial) return "running";
@@ -639,7 +653,7 @@ export function describeToolCall(
   result: ToolResultMessage | undefined,
   { cwd, t }: { cwd?: string | null; t: ToolTranslator },
 ): ToolCallView {
-  const entry = TOOL_REGISTRY[block.toolName] ?? null;
+  const entry = toolRegistryEntry(block);
   const labelKey = block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME
     ? subagentLabelKey(block.toolName, block.input)
     : entry?.label ?? null;

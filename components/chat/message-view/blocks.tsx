@@ -502,6 +502,15 @@ function waitCommandStateLabel(state: BackgroundCommandStatus | null, exitCode: 
   return state === null ? "" : waitCommandStatusText(state, exitCode, t);
 }
 
+function waitCommandHeaderStatus(
+  panel: { state: BackgroundCommandStatus | null; exitCode: number | null; elapsed: string | null },
+  t: Translate,
+): string {
+  const state = waitCommandStateLabel(panel.state, panel.exitCode, t);
+  if (panel.elapsed === null) return state;
+  return `${state} · ${t("ran {duration}", { duration: panel.elapsed })}`;
+}
+
 function WaitCommandJobRow({ job }: { job: WaitCommandJobView }) {
   const { t } = useI18n();
   return (
@@ -537,11 +546,8 @@ function WaitCommandToolCallContent({ panel, status, copyText, images }: {
           <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: waitCommandStateColor(panel.state, panel.exitCode) }} />
           <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0 }}>{panel.jobId}</span>
           <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>
-            {waitCommandStateLabel(panel.state, panel.exitCode, t)}
+            {waitCommandHeaderStatus(panel, t)}
           </span>
-          {panel.elapsed !== null && (
-            <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0, color: "var(--text-dim)" }}>{panel.elapsed}</span>
-          )}
         </>
       )}
     >

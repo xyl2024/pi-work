@@ -1022,4 +1022,22 @@ describe("describeToolCall wait_command", () => {
     expect(view.panel).toMatchObject({ kind: "wait-command", jobId: null, jobs: [], output: null });
     expect(view.status).toBe("success");
   });
+
+  it("turns into a stop card when the call cancels the job", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3", cancel: true } },
+      textResult("w1", "Background job job-3: Cancelled (exit code 143).\n\n(no new output)", {
+        details: { jobId: "job-3", status: "cancelled", exitCode: 143, elapsedMs: 5500 },
+      }),
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "circle-stop",
+      label: "Stop background command",
+      summary: "job-3",
+      status: "success",
+    });
+    expect(view.panel).toMatchObject({ kind: "wait-command", state: "cancelled", exitCode: 143, elapsed: "5.5s" });
+  });
 });

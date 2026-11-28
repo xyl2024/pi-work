@@ -355,6 +355,7 @@ export const chat = {
   "Continue subagent": "继续与子代理对话",
   "Wait for subagent": "等待子代理",
   "Wait for command": "等待命令",
+  "Stop background command": "停止后台命令",
   "Cancel subagent": "取消子代理",
   "Get subagent messages": "获取子代理消息",
   "List subagents": "查询子代理",
@@ -370,6 +371,7 @@ export const chat = {
   "Cancelled (exit code {code})": "已取消（退出码 {code}）",
   "Background job {jobId}": "后台作业 {jobId}",
   "Full output: {path}": "完整输出：{path}",
+  "ran {duration}": "已跑 {duration}",
 
   "Message from channel {channel}": "来自频道 {channel}",
   "Message from scheduled task {task}": "来自定时任务 {task}",
