@@ -29,6 +29,22 @@ function capability(): SchedulerCapability {
   return mod.createSchedulerCapability({ reschedule, launchRun });
 }
 
+function capabilityWithOptions(): Promise<SchedulerCapability> {
+  return Promise.resolve(
+    mod.createSchedulerCapability({
+      reschedule,
+      launchRun,
+      options: {
+        readModels: async () => ({ available: [], thinkingLevels: {}, defaultModel: null }),
+        readCwdToolSelection: () => ["read"],
+        readAllowedRoots: async () => new Set([workspace]),
+        serverTimezone: () => "UTC",
+        listTools: async () => [{ name: "read", description: "read" }],
+      },
+    }),
+  );
+}
+
 const baseInput = () => ({
   name: "morning report",
   cron: "0 9 * * *",
@@ -176,6 +192,19 @@ describe("listRuns", () => {
     cap.runNow(task.id);
     expect(cap.listRuns(task.id)).toHaveLength(3);
     expect(cap.listRuns(task.id, 2)).toHaveLength(2);
+  });
+});
+
+describe("getOptions", () => {
+  it("把 withTools 与注入的依赖透给选项面", async () => {
+    const cap = await capabilityWithOptions();
+    const withoutTools = await cap.getOptions({ cwd: workspace });
+    expect(withoutTools.tools).toBeNull();
+    expect(withoutTools.cwd).toEqual({ path: workspace, toolSelection: ["read"] });
+    expect(withoutTools.allowedRoots).toEqual([workspace]);
+
+    const withTools = await cap.getOptions({ cwd: workspace, withTools: true });
+    expect(withTools.tools).toEqual([{ name: "read", description: "read" }]);
   });
 });
 
