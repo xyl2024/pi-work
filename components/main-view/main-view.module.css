@@ -445,6 +445,31 @@
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
 }
+.dangerIconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--error);
+  cursor: pointer;
+}
+.dangerIconButton:hover:not(:disabled) {
+  background: var(--error-bg);
+}
+.dangerIconButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dangerIconButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
 .chip {
   height: var(--control-sm);
   padding: 0 var(--space-2);
