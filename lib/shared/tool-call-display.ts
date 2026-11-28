@@ -172,7 +172,7 @@ export interface DiffLine {
 }
 
 export type ToolPanel =
-  | { kind: "shell"; cwdName: string; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
+  | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
   | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
   | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
@@ -226,6 +226,12 @@ function subagentNameOf(record: Record<string, unknown>): string {
 function cwdNameOf(cwd?: string | null): string {
   const normalized = normalizeFilePathSlashes(cwd ?? "").replace(/\/+$/, "");
   return normalized.split("/").pop() ?? "";
+}
+
+function timeoutOf(raw: unknown): string | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === "string" && raw.trim() !== "") return raw.trim();
+  return null;
 }
 
 function resolveToolPath(raw: unknown, cwd?: string | null): string | null {
@@ -304,6 +310,7 @@ function panelOf(
     return {
       kind: "shell",
       cwdName: cwdNameOf(cwd),
+      timeout: timeoutOf(block.input?.timeout),
       command: typeof block.input?.command === "string" ? block.input.command : "",
       language: block.toolName === "powershell" ? "powershell" : "bash",
       output: body,

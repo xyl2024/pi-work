@@ -252,6 +252,7 @@ export const chat = {
   "Go to file {n}": "第 {n} 个文件",
   "{n}× {tool}": "{n} 次 {tool}",
   "No output": "无输出",
+  "(timeout: {seconds})": "（超时：{seconds}）",
   "Empty": "无内容",
   "No messages yet": "暂无消息",
 

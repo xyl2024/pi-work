@@ -401,9 +401,16 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
             aria-hidden
             style={{ width: 6, height: 6, marginTop: 6, borderRadius: "var(--radius-pill)", background: SHELL_STATUS_COLOR[status], flexShrink: 0 }}
           />
-          {panel.cwdName && (
-            <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0, color: "var(--text-dim)" }}>
-              {panel.cwdName}
+          {(panel.cwdName !== "" || panel.timeout !== null) && (
+            <span style={{ display: "flex", flexDirection: "column", flexShrink: 0, minWidth: 0, color: "var(--text-dim)" }}>
+              {panel.cwdName && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>{panel.cwdName}</span>
+              )}
+              {panel.timeout !== null && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>
+                  {t("(timeout: {seconds})", { seconds: panel.timeout })}
+                </span>
+              )}
             </span>
           )}
           <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>

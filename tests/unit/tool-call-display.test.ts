@@ -347,11 +347,22 @@ describe("describeToolCall shell panels", () => {
     expect(view.panel).toEqual({
       kind: "shell",
       cwdName: "repo",
+      timeout: null,
       command: "pnpm test\n  --watch",
       language: "bash",
       output: "ok\n",
       outputEmpty: false,
     });
+  });
+
+  it("carries the bash timeout into the shell panel", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm test", timeout: 300 } },
+      undefined,
+      { cwd: "/work/repo", t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "shell", timeout: "300" });
   });
 
   it("falls back to the command's first line and marks powershell language", () => {
@@ -371,6 +382,7 @@ describe("describeToolCall shell panels", () => {
     expect(view.panel).toEqual({
       kind: "shell",
       cwdName: "",
+      timeout: null,
       command: "Get-ChildItem\n  -Recurse",
       language: "powershell",
       output: null,
