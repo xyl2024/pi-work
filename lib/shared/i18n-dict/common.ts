@@ -228,7 +228,6 @@ export const common = {
   "(no reply content)": "（无回复内容）",
   "Click to expand": "点击放大",
   "html": "html",
-  "Process exited": "进程已退出",
 
   "Failed to send message": "发送消息失败",
   "Failed to connect to session events": "无法连接会话事件流",

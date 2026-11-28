@@ -11,6 +11,12 @@ import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/client/clipboard";
 import { ICONS } from "@/components/ui/icons";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
+import {
+  hasLivePane,
+  panesInPhase,
+  prunePanes,
+  type TerminalPanePhase,
+} from "@/lib/shared/terminal-panes";
 
 const CWD_KEY = "pi-terminal-cwd";
 const STATE_KEY = "pi-terminal-tabs-state";
@@ -102,6 +108,7 @@ function TerminalInstance({
   sessionId,
   paneKey,
   killRegistry,
+  onPhaseChange,
 }: {
   cwd: string;
   active: boolean;
@@ -109,6 +116,7 @@ function TerminalInstance({
   sessionId: string;
   paneKey: string;
   killRegistry: React.MutableRefObject<Map<string, () => void>>;
+  onPhaseChange: (paneKey: string, phase: TerminalPanePhase | null) => void;
 }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -125,10 +133,23 @@ function TerminalInstance({
   const fitRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const [wsUrl, setWsUrl] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"connecting" | "ready" | "error" | "exited">("connecting");
+  const [phase, setPhase] = useState<Exclude<TerminalPanePhase, "closed">>("connecting");
   const [statusMsg, setStatusMsg] = useState("");
-  const [exitCode, setExitCode] = useState<number | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const onPhaseChangeRef = useRef(onPhaseChange);
+
+  useEffect(() => {
+    onPhaseChangeRef.current = onPhaseChange;
+  }, [onPhaseChange]);
+
+  useEffect(() => {
+    onPhaseChangeRef.current(paneKey, phase);
+  }, [paneKey, phase]);
+
+  useEffect(() => {
+    const report = onPhaseChangeRef.current;
+    return () => report(paneKey, null);
+  }, [paneKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -205,9 +226,18 @@ function TerminalInstance({
     const registry = killRegistry.current;
 
     let settled = false;
+    let wasReady = false;
+
+    const reportLost = (): boolean => {
+      if (!wasReady) return false;
+      wasReady = false;
+      onPhaseChangeRef.current(paneKey, "closed");
+      return true;
+    };
 
     ws.onopen = () => {
       if (settled) return;
+      wasReady = true;
       ws.send(JSON.stringify({ type: "start", cwd, sessionId }));
       ws.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
       setPhase("ready");
@@ -229,17 +259,16 @@ function TerminalInstance({
         setStatusMsg(msg.message ?? tRef.current("Terminal error"));
         setPhase("error");
       } else if (msg.type === "exit") {
-        setExitCode(msg.code ?? 0);
-        setPhase("exited");
+        reportLost();
       }
     };
     ws.onerror = () => {
-      if (settled) return;
+      if (settled || reportLost()) return;
       setStatusMsg(tRef.current("Terminal connection failed"));
       setPhase("error");
     };
     ws.onclose = () => {
-      if (settled) return;
+      if (settled || reportLost()) return;
       setStatusMsg(tRef.current("Terminal connection closed"));
       setPhase("error");
     };
@@ -335,20 +364,6 @@ function TerminalInstance({
     termRef.current?.focus();
   }, [active, focused]);
 
-  const handleRestart = useCallback(() => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    setPhase("ready");
-    setExitCode(null);
-    setStatusMsg("");
-    try {
-      const term = termRef.current;
-      if (term) ws.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
-      ws.send(JSON.stringify({ type: "start", cwd, sessionId }));
-    } catch {
-    }
-  }, [cwd, sessionId]);
-
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div ref={containerRef} style={{ flex: 1, minHeight: 0, padding: 4 }} />
@@ -375,16 +390,6 @@ function TerminalInstance({
               </button>
             </>
           )}
-          {phase === "exited" && (
-            <>
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {t("Process exited")} ({exitCode ?? 0})
-              </span>
-              <button style={smallButtonStyle} onClick={handleRestart}>
-                {t("Restart")}
-              </button>
-            </>
-          )}
         </div>
       )}
     </div>
@@ -400,10 +405,14 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
   const [tabs, setTabs] = useState<TabInfo[]>(() => initial?.tabs ?? []);
   const [activeId, setActiveId] = useState<number | null>(() => initial?.activeId ?? null);
   const nextIdRef = useRef(initial?.nextId ?? 1);
-  const openedRef = useRef((initial?.tabs.length ?? 0) > 0);
   const killRegistryRef = useRef<Map<string, () => void>>(new Map());
   const [splitRatio, setSplitRatio] = useState<Record<number, number>>(() => initial?.splitRatio ?? {});
   const [focusedPane, setFocusedPane] = useState<Record<number, string>>(() => initial?.focusedPane ?? {});
+  const [panePhases, setPanePhases] = useState<Record<string, TerminalPanePhase>>({});
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const panePhasesRef = useRef(panePhases);
+  panePhasesRef.current = panePhases;
 
   useEffect(() => {
     try {
@@ -430,11 +439,41 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
     setActiveId(id);
   }, []);
 
+  const reportPanePhase = useCallback((paneKey: string, phase: TerminalPanePhase | null) => {
+    setPanePhases((prev) => {
+      if (phase === null) {
+        if (!(paneKey in prev)) return prev;
+        const next = { ...prev };
+        delete next[paneKey];
+        return next;
+      }
+      if (prev[paneKey] === phase) return prev;
+      return { ...prev, [paneKey]: phase };
+    });
+  }, []);
+
   useEffect(() => {
-    if (open && !openedRef.current) {
-      openedRef.current = true;
-      createTerminal(defaultCwd || "~");
-    }
+    const closed = panesInPhase(tabs, panePhases, "closed");
+    if (closed.size === 0) return;
+    setPanePhases((prev) => {
+      const next = { ...prev };
+      for (const pane of closed) delete next[pane];
+      return next;
+    });
+    setTabs((prev) => prunePanes(prev, closed));
+  }, [tabs, panePhases]);
+
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!open || wasOpen) return;
+    const failed = panesInPhase(tabsRef.current, panePhasesRef.current, "error");
+    const remaining = prunePanes(tabsRef.current, failed);
+    if (remaining !== tabsRef.current) setTabs(remaining);
+    if (hasLivePane(remaining, panePhasesRef.current)) return;
+    createTerminal(defaultCwd || "~");
   }, [open, defaultCwd, createTerminal]);
 
   const closeTerminal = useCallback((id: number) => {
@@ -544,7 +583,6 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
 
   useEffect(() => {
     if (tabs.length === 0) {
-      openedRef.current = false;
       if (activeId !== null) setActiveId(null);
       return;
     }
@@ -816,7 +854,7 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
           const active = tab.id === activeId;
           const split = tab.panes.length === 2;
           const ratio = split ? (splitRatio[tab.id] ?? 0.5) : 1;
-          const focusedKey = focusedPane[tab.id] ?? tab.panes[0];
+          const focusedKey = tab.panes.includes(focusedPane[tab.id]) ? focusedPane[tab.id] : tab.panes[0];
           return (
             <div
               key={tab.id}
@@ -852,6 +890,7 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
                       sessionId={tab.sessionIds[paneKey] ?? newSessionId()}
                       paneKey={paneKey}
                       killRegistry={killRegistryRef}
+                      onPhaseChange={reportPanePhase}
                     />
                     {split && (
                       <button

@@ -6,7 +6,6 @@ export const terminal = {
   "Close terminal": "关闭终端",
   "Split tab": "拆分选项卡",
   "Unsplit tab": "取消拆分",
-  "Restart": "重启",
   "Maximize terminal": "最大化终端",
   "Restore terminal": "还原终端",
   "No terminals yet": "暂无终端",
