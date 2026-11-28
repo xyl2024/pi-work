@@ -110,9 +110,9 @@ describe("ChatInputAttachments", () => {
   });
 
   it("translates the composer placeholder", () => {
-    expect(ZH_TRANSLATIONS["Type / to select a skill, @ to select a file · Tab to switch thinking level"]).toBe(
-      "输入 / 选择技能，输入 @ 选择文件，按 Tab 切换思考强度",
-    );
+    expect(
+      ZH_TRANSLATIONS["Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level"],
+    ).toBe("输入 / 选择技能，输入 @ 选择文件，⌘/Ctrl+Enter 发送，Tab 切换思考强度");
   });
 });
 
@@ -273,6 +273,22 @@ describe("ChatInput builtin slash actions", () => {
 
     expect(onSteer).toHaveBeenCalledWith("hello", undefined);
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("queues with Ctrl+Shift+Enter while streaming even when steer is available", () => {
+    const onSteer = vi.fn();
+    const { textarea, onSend, render } = renderInput({ streaming: true, onSteer, enterToSend: false });
+    typeInto(textarea, "later");
+
+    pressEnter(textarea, { ctrlKey: true, shiftKey: true });
+
+    expect(onSteer).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("");
+    expect(container.textContent).toContain("later");
+
+    act(() => render(false));
+
+    expect(onSend).toHaveBeenCalledWith("later", undefined);
   });
 
 });

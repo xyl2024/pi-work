@@ -1,6 +1,7 @@
 "use client";
 
 import { Tooltip } from "../ui/Tooltip";
+import { CloseIcon, ClockIcon } from "../ui/icons";
 import { useI18n } from "@/hooks/useI18n";
 
 export function FollowUpHint({ text, onRemove }: {
@@ -12,15 +13,10 @@ export function FollowUpHint({ text, onRemove }: {
     <span style={{
       display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0,
       maxWidth: "min(420px, 60vw)", padding: "4px 8px",
-      background: "var(--bg-panel)", border: "1px solid var(--border)",
+      background: "var(--bg-panel)", border: "1px solid var(--panel-border)",
       borderRadius: "var(--radius-sm)", color: "var(--text-muted)", fontSize: 12,
     }}>
-      <span style={{
-        color: "var(--accent)",
-        fontWeight: 700, textTransform: "uppercase", fontSize: 10, flexShrink: 0,
-      }}>
-        {t("Follow-up")}
-      </span>
+      <ClockIcon size={11} style={{ color: "var(--accent)", flexShrink: 0 }} />
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {text}
       </span>
@@ -34,9 +30,7 @@ export function FollowUpHint({ text, onRemove }: {
             display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
           }}
         >
-          <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <line x1="1.5" y1="1.5" x2="7.5" y2="7.5" /><line x1="7.5" y1="1.5" x2="1.5" y2="7.5" />
-          </svg>
+          <CloseIcon size={10} />
         </button>
       </Tooltip>
     </span>

@@ -7,7 +7,7 @@ import { ChatInputAttachments, type PendingFollowUp } from "./ChatInputAttachmen
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { FileMentionMenu } from "./FileMentionMenu";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
-import { Tooltip } from "../ui/Tooltip";
+import { SendModeActions } from "./SendModeActions";
 import { findDirectSlashResource, formatSlashContent, type SlashResource } from "@/lib/shared/slash-commands";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import { useImageAttachments } from "./chat-input/hooks/useImageAttachments";
@@ -364,8 +364,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
 
   const handleEnterAndBuiltin = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-      if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return false;
-      if (!(e.ctrlKey || e.metaKey) && !enterToSend) return false;
+      if (e.key !== "Enter" || e.nativeEvent.isComposing) return false;
+      const primary = e.ctrlKey || e.metaKey;
+      if (!primary && (e.shiftKey || !enterToSend)) return false;
       const trimmed = value.trim();
       const builtinAction = BUILTIN_SLASH_ACTIONS.find((item) => trimmed === `/${item.command}`);
       if (builtinAction) {
@@ -379,7 +380,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       }
       e.preventDefault();
       if (isStreaming) {
-        sendQueued(onSteer ? "steer" : "followup");
+        sendQueued(primary && e.shiftKey ? "followup" : onSteer ? "steer" : "followup");
       } else {
         handleSend();
       }
@@ -504,7 +505,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     },
   }));
 
-  const canSend = !disabled && !sessionBusy && (!!value.trim() || attachedImages.length > 0 || !!selectedSlashResource);
+  const canQueue = !disabled && (!!value.trim() || attachedImages.length > 0 || !!selectedSlashResource);
+  const canSend = canQueue && !sessionBusy;
 
   return (
     <div
@@ -616,8 +618,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               suggestion: suggestedPrompt,
               inputText: value,
               fallback: isStreaming
-                ? t("Steer immediately / queue follow-up...")
-                : t("Type / to select a skill, @ to select a file · Tab to switch thinking level"),
+                ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
+                : t("Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level"),
             })}
             disabled={disabled}
             style={{
@@ -637,61 +639,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           />
 
           {isStreaming && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, alignSelf: "flex-end" }}>
-              {onSteer && (
-                <Tooltip content={t("Interrupt the running agent and inject this message")}>
-                  <button
-                    type="button"
-                    onClick={() => sendQueued("steer")}
-                    disabled={disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 10px",
-                      background: "none",
-                      border: "1px solid color-mix(in srgb, var(--warning) 35%, transparent)",
-                      borderRadius: chatInputMetrics.boxBorderRadius,
-                      color: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)
-                        ? "var(--text-dim)"
-                        : "var(--warning)",
-                      cursor: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource) ? "not-allowed" : "pointer",
-                      fontSize: chatInputMetrics.font, fontWeight: 600,
-                    }}
-                  >
-                    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 1 L9 5 L5 9" /><line x1="1" y1="5" x2="9" y2="5" />
-                    </svg>
-                    {t("Steer")}
-                  </button>
-                </Tooltip>
-              )}
-              {(
-                <Tooltip content={t("Queue this message after the agent finishes")}>
-                  <button
-                    type="button"
-                    onClick={() => sendQueued("followup")}
-                    disabled={disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 10px",
-                      background: "none",
-                      border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)",
-                      borderRadius: chatInputMetrics.boxBorderRadius,
-                      color: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)
-                        ? "var(--text-dim)"
-                        : "var(--accent)",
-                      cursor: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource) ? "not-allowed" : "pointer",
-                      fontSize: chatInputMetrics.font, fontWeight: 600,
-                    }}
-                  >
-                    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="5" y1="1" x2="5" y2="6" /><polyline points="2.5 3.5 5 1 7.5 3.5" />
-                      <line x1="2" y1="9" x2="8" y2="9" />
-                    </svg>
-                    {t("Follow-up")}
-                  </button>
-                </Tooltip>
-              )}
-            </div>
+            <SendModeActions
+              enabled={canQueue}
+              onSteer={onSteer ? () => sendQueued("steer") : undefined}
+              onQueue={() => sendQueued("followup")}
+            />
           )}
           {isStreaming ? (
             <button

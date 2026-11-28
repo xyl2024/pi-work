@@ -82,3 +82,4 @@ export const UserIcon = (props: IconProps) => <Icon {...props}><path d="M20 21v-
 export const PaletteIcon = (props: IconProps) => <Icon {...props}><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2H18a3 3 0 0 0 3-3.2A9 9 0 0 0 12 3Z" /><circle cx="8" cy="9" r="1" /><circle cx="12" cy="7" r="1" /><circle cx="16" cy="9" r="1" /></Icon>;
 export const VolumeIcon = (props: IconProps) => <Icon {...props}><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></Icon>;
 export const KeyIcon = (props: IconProps) => <Icon {...props}><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 4l3 3M14 6l3 3" /></Icon>;
+export const SteerIcon = (props: IconProps) => <Icon {...props}><line x1="3" y1="12" x2="12" y2="12" /><polyline points="9 8 13 12 9 16" /><line x1="19" y1="4" x2="19" y2="20" /></Icon>;
