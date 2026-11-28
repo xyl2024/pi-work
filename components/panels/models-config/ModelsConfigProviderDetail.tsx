@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { ArrowLeftIcon } from "@/components/ui/icons";
 import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui/ProviderIcon";
+import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { MainViewDot } from "@/components/main-view/MainViewDot";
 import { ModelTable } from "@/components/settings/models-config/ModelTable";
 import { useModelsConfigDeleteConfirm } from "./useModelsConfigDeleteConfirm";
 import { ConnectionTestDialog, type ConnectionTestTarget } from "./ConnectionTestDialog";
@@ -17,6 +18,7 @@ import {
   openModelsConfigProviderForm,
   requestModelsConfigModelDelete,
   requestModelsConfigProviderDelete,
+  selectModelsConfigChangedProviderNames,
   useModelsConfigPanel,
 } from "@/lib/client/models-config-panel";
 import styles from "./models-config.module.css";
@@ -46,7 +48,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
     return (
       <div className={`${styles.empty} ${styles.welcome}`}>
         <span className={styles.providerIcon} aria-hidden="true"><ProviderGearIcon size={24} /></span>
-        <h2 className={styles.detailTitle}>{t(hasProviders ? "Select a provider" : "Connect your first provider")}</h2>
+        <span>{t(hasProviders ? "Select a provider" : "Connect your first provider")}</span>
         <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openModelsConfigAddProvider}>
           + {t("Add provider")}
         </button>
@@ -73,40 +75,46 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
     if (kind === "subscription") openModelsConfigOAuth(selectedProvider);
     if (kind === "apiKey") openModelsConfigApiKey(selectedProvider);
   };
+  const changed =
+    kind === "custom" && selectModelsConfigChangedProviderNames(state).includes(selectedProvider);
 
   return (
     <div className={styles.detail}>
-      <div className={styles.summaryWrap}>
-        <section className={styles.summaryCard} aria-label={title}>
-          {onBack && (
-            <button type="button" onClick={onBack} aria-label={t("Back")} className={styles.button}>
-              <ArrowLeftIcon width={14} height={14} aria-hidden="true" />
-            </button>
-          )}
+      <MainViewDetailHeader
+        title={title}
+        onBack={onBack ?? null}
+        icon={
           <span className={styles.providerIcon} aria-hidden="true">
-            {hasProviderIcon(iconId) ? <ProviderIcon id={iconId} size={22} /> : <ProviderGearIcon size={22} />}
+            {hasProviderIcon(iconId) ? <ProviderIcon id={iconId} size={18} /> : <ProviderGearIcon size={18} />}
           </span>
-          <div className={styles.summaryIdentity}>
-            <div className={styles.summaryTitle}>
-              <h2 className={styles.detailTitle}>{title}</h2>
-              <span className={styles.sourceBadge}>{t(modelsConfigProviderKindLabel(kind))}</span>
-            </div>
-            {modelCount !== null && <span className={styles.muted}>{t("{n} models", { n: modelCount })}</span>}
-          </div>
-          {connected !== null && (
-            <button
-              type="button"
-              className={styles.statusButton}
-              data-connected={connected ? "true" : undefined}
-              onClick={openAuth}
-            >
-              <span className={styles.statusDot} aria-hidden="true" />
-              {t(connected ? "Connected" : "Not connected")}
-            </button>
-          )}
-          {kind === "custom" && (
+        }
+        badge={
+          <>
+            <span className={styles.sourceBadge}>{t(modelsConfigProviderKindLabel(kind))}</span>
+            {connected !== null && (
+              <button
+                type="button"
+                className={styles.statusButton}
+                data-connected={connected ? "true" : undefined}
+                onClick={openAuth}
+              >
+                <span className={styles.statusDot} aria-hidden="true" />
+                {t(connected ? "Connected" : "Not connected")}
+              </button>
+            )}
+            {changed && (
+              <MainViewDot tone="unsaved" label={t("Unsaved changes")} />
+            )}
+          </>
+        }
+        actions={
+          kind === "custom" ? (
             <>
-              <button type="button" className={styles.button} onClick={() => openModelsConfigProviderForm(selectedProvider)}>
+              <button
+                type="button"
+                className={styles.button}
+                onClick={() => openModelsConfigProviderForm(selectedProvider)}
+              >
                 {t("Settings")}
               </button>
               <button
@@ -125,9 +133,10 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                 </svg>
               </button>
             </>
-          )}
-        </section>
-      </div>
+          ) : null
+        }
+        meta={modelCount !== null ? t("{n} models", { n: modelCount }) : null}
+      />
       {kind === "custom" && (
         <div className={styles.detailBody}>
           <div className={styles.toolbar}>

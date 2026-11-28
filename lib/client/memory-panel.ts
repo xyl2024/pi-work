@@ -15,7 +15,7 @@ import {
   saveMemoryFile,
 } from "./memory-io";
 import { errorMessage } from "@/lib/shared/error-message";
-import type { MemoryFileEntry } from "@/lib/shared/memory-main-view";
+import { memoryCategoryFileName, type MemoryFileEntry } from "@/lib/shared/memory-main-view";
 import type { MainViewLeaveIntent } from "@/lib/shared/main-view-leave";
 import { registerMainViewLeaveGuard, requestMainViewLeave } from "./main-view-leave";
 
@@ -35,6 +35,10 @@ export interface MemoryViewState {
   saving: boolean;
   saveError: string | null;
   createError: string | null;
+  creating: boolean;
+  draftName: string;
+  draftContent: string;
+  draftSaving: boolean;
   deleting: boolean;
   deleteError: string | null;
   openedMtime: string | null;
@@ -55,6 +59,10 @@ const INITIAL: MemoryViewState = {
   saving: false,
   saveError: null,
   createError: null,
+  creating: false,
+  draftName: "",
+  draftContent: "",
+  draftSaving: false,
   deleting: false,
   deleteError: null,
   openedMtime: null,
@@ -67,17 +75,93 @@ export function isMemoryContentDirty(state: MemoryViewState): boolean {
   return state.selectedFile !== null && state.content !== state.baseline;
 }
 
+export function isMemoryDraftDirty(state: MemoryViewState): boolean {
+  return state.creating && (state.draftName !== "" || state.draftContent !== "");
+}
+
+export function isMemoryDirty(state: MemoryViewState): boolean {
+  return isMemoryContentDirty(state) || isMemoryDraftDirty(state);
+}
+
+export function countMemoryUnsavedChanges(state: MemoryViewState): number {
+  return (isMemoryContentDirty(state) ? 1 : 0) + (isMemoryDraftDirty(state) ? 1 : 0);
+}
+
+const EMPTY_DRAFT = { creating: false, draftName: "", draftContent: "", createError: null };
+
 export function discardMemoryChanges(): void {
   const state = memoryPanel.get();
+  if (isMemoryDraftDirty(state)) {
+    memoryPanel.patch(EMPTY_DRAFT);
+    return;
+  }
   if (state.content !== state.baseline) {
     memoryPanel.patch({ content: state.baseline, saveError: null });
   }
 }
 
+export async function startMemoryCategoryDraft(): Promise<void> {
+  if (!(await requestMemoryLeave("new_object"))) return;
+  memoryPanel.patch({
+    ...EMPTY_DRAFT,
+    creating: true,
+    selectedFile: null,
+    detailLoading: false,
+    detailError: null,
+    content: "",
+    baseline: "",
+    saveError: null,
+    conflict: null,
+  });
+}
+
+export function setMemoryDraftName(name: string): void {
+  memoryPanel.patch({ draftName: name });
+}
+
+export function setMemoryDraftContent(content: string): void {
+  memoryPanel.patch({ draftContent: content });
+}
+
+export function discardMemoryDraft(): void {
+  const state = memoryPanel.get();
+  if (!state.creating || state.draftSaving) return;
+  memoryPanel.patch(EMPTY_DRAFT);
+}
+
+export async function saveMemoryDraft(): Promise<void> {
+  const state = memoryPanel.get();
+  if (!state.creating || state.draftSaving) return;
+  const name = memoryCategoryFileName(state.draftName);
+  if (name === null) return;
+  memoryPanel.patch({ draftSaving: true, createError: null });
+  try {
+    await createMemoryFile(name);
+    const written = await saveMemoryFile(name, state.draftContent, { force: true });
+    const files = await fetchMemoryFiles().catch(() => null);
+    memoryPanel.patch({
+      ...EMPTY_DRAFT,
+      draftSaving: false,
+      files: files ?? state.files,
+      selectedFile: name,
+      detailLoading: false,
+      detailError: null,
+      content: state.draftContent,
+      baseline: state.draftContent,
+      openedMtime: written.mtime,
+      saveError: null,
+      conflict: null,
+    });
+  } catch (e) {
+    memoryPanel.patch({ draftSaving: false, createError: errorMessage(e) });
+  }
+}
+
 async function openMemoryFile(file: string | null): Promise<boolean> {
-  if (!(await requestMemoryLeave("select_task"))) return false;
+  if (!(await requestMemoryLeave("select_object"))) return false;
   if (file === null) {
     memoryPanel.patch({
+      ...EMPTY_DRAFT,
       selectedFile: null,
       detailLoading: false,
       detailError: null,
@@ -87,7 +171,13 @@ async function openMemoryFile(file: string | null): Promise<boolean> {
     });
     return true;
   }
+  await loadMemoryFileDetail(file);
+  return true;
+}
+
+async function loadMemoryFileDetail(file: string): Promise<void> {
   memoryPanel.patch({
+    ...EMPTY_DRAFT,
     selectedFile: file,
     detailLoading: true,
     detailError: null,
@@ -99,7 +189,7 @@ async function openMemoryFile(file: string | null): Promise<boolean> {
   });
   try {
     const detail = await fetchMemoryFile(file);
-    if (memoryPanel.get().selectedFile !== file) return true;
+    if (memoryPanel.get().selectedFile !== file) return;
     memoryPanel.patch({
       detailLoading: false,
       content: detail.content,
@@ -107,14 +197,23 @@ async function openMemoryFile(file: string | null): Promise<boolean> {
       openedMtime: detail.mtime,
     });
   } catch (e) {
-    if (memoryPanel.get().selectedFile !== file) return true;
+    if (memoryPanel.get().selectedFile !== file) return;
     memoryPanel.patch({ detailLoading: false, detailError: errorMessage(e) });
   }
-  return true;
+}
+
+export function reloadMemoryFileContent(): void {
+  const state = memoryPanel.get();
+  if (state.selectedFile === null || state.detailLoading) return;
+  void loadMemoryFileDetail(state.selectedFile);
 }
 
 export function selectMemoryFile(file: string | null): void {
   void openMemoryFile(file);
+}
+
+export function reloadMemoryFiles(): void {
+  void memoryPanel.reload();
 }
 
 export function setMemoryContent(content: string): void {
@@ -165,7 +264,7 @@ export async function deleteMemoryCategory(file: string): Promise<void> {
   const state = memoryPanel.get();
   if (state.deleting) return;
   if (state.selectedFile === file && isMemoryContentDirty(state)) {
-    if (!(await requestMemoryLeave("select_task"))) return;
+    if (!(await requestMemoryLeave("select_object"))) return;
   }
   memoryPanel.patch({ deleting: true, deleteError: null });
   try {
@@ -247,7 +346,7 @@ export const memoryPanel: PanelViewStore<MemoryViewState, MemoryPage, void> =
   createPanelViewStore(memoryAdapter);
 
 registerMainViewLeaveGuard("memory", {
-  dirty: () => isMemoryContentDirty(memoryPanel.get()),
+  dirty: () => isMemoryDirty(memoryPanel.get()),
   discard: discardMemoryChanges,
 });
 

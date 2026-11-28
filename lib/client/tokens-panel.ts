@@ -100,6 +100,10 @@ export function openTokens(): void {
   tokensPanel.open();
 }
 
+export function reloadTokens(): void {
+  tokensPanel.reload();
+}
+
 export function setTokensRange(range: Range): void {
   if (tokensPanel.get().range === range) return;
   tokensPanel.patch({ range });

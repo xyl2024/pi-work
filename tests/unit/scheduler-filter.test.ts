@@ -3,8 +3,11 @@ import {
   countSchedulerTasks,
   filterSchedulerTasks,
   isSchedulerErrorStatus,
-  stepSchedulerSelection,
+  schedulerListState,
+  schedulerSelectedAfterDelete,
+  schedulerVisibleIds,
 } from "@/lib/shared/scheduler-filter";
+import { selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
 import type { ScheduledTask, TaskRunStatus } from "@/lib/shared/scheduler";
 
 function makeTask(overrides: Partial<ScheduledTask> & { id: string }): ScheduledTask {
@@ -108,31 +111,56 @@ describe("countSchedulerTasks", () => {
   });
 });
 
-describe("stepSchedulerSelection", () => {
-  const order = ["a", "b", "c"];
+describe("schedulerListState", () => {
+  const phase = (input: { loaded: boolean; loadError: string | null; taskCount: number; visibleCount: number; query: string }) =>
+    selectMainViewListPhase(schedulerListState(input));
 
-  it("enters the list from either end when nothing is selected", () => {
-    expect(stepSchedulerSelection(order, null, "next")).toBe("a");
-    expect(stepSchedulerSelection(order, null, "previous")).toBe("c");
+  it("reads a failed load as an error instead of a never-ending skeleton", () => {
+    expect(phase({ loaded: false, loadError: "boom", taskCount: 0, visibleCount: 0, query: "" })).toBe("error");
   });
 
-  it("moves one row in the requested direction", () => {
-    expect(stepSchedulerSelection(order, "a", "next")).toBe("b");
-    expect(stepSchedulerSelection(order, "c", "previous")).toBe("b");
+  it("reads an unfinished load as loading", () => {
+    expect(phase({ loaded: false, loadError: null, taskCount: 0, visibleCount: 0, query: "" })).toBe("loading");
   });
 
-  it("stops at the ends instead of wrapping around", () => {
-    expect(stepSchedulerSelection(order, "c", "next")).toBe("c");
-    expect(stepSchedulerSelection(order, "a", "previous")).toBe("a");
+  it("tells an empty task list apart from a filter that matched nothing", () => {
+    expect(phase({ loaded: true, loadError: null, taskCount: 0, visibleCount: 0, query: "" })).toBe("empty");
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "absent" })).toBe(
+      "no-match",
+    );
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "" })).toBe("no-match");
   });
 
-  it("re-enters from an end when the selection fell out of the filtered list", () => {
-    expect(stepSchedulerSelection(order, "gone", "next")).toBe("a");
-    expect(stepSchedulerSelection(order, "gone", "previous")).toBe("c");
+  it("is ready once something is visible", () => {
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 2, query: "nightly" })).toBe("ready");
+  });
+});
+
+describe("schedulerVisibleIds", () => {
+  it("keeps the order the list renders in", () => {
+    expect(schedulerVisibleIds(tasks, "all", "")).toHaveLength(tasks.length);
+    expect(schedulerVisibleIds(tasks, "error", "")).toEqual(["flaky-check", "slow-check"]);
+  });
+});
+
+describe("schedulerSelectedAfterDelete", () => {
+  const order = [makeTask({ id: "a" }), makeTask({ id: "b" }), makeTask({ id: "c" })];
+
+  it("selects the neighbour of a deleted task instead of clearing the selection", () => {
+    expect(schedulerSelectedAfterDelete(order, "b", "all", "", "b")).toBe("c");
+    expect(schedulerSelectedAfterDelete(order, "c", "all", "", "c")).toBe("b");
   });
 
-  it("has nothing to move to in an empty list", () => {
-    expect(stepSchedulerSelection([], null, "next")).toBeNull();
-    expect(stepSchedulerSelection([], "a", "previous")).toBeNull();
+  it("keeps the selection when a task other than the selected one is deleted", () => {
+    expect(schedulerSelectedAfterDelete(order, "a", "all", "", "c")).toBe("c");
+  });
+
+  it("clears the selection when the list runs out", () => {
+    expect(schedulerSelectedAfterDelete([makeTask({ id: "a" })], "a", "all", "", "a")).toBeNull();
+  });
+
+  it("picks a neighbour from the filtered list the user is looking at", () => {
+    const paused = [makeTask({ id: "a", enabled: false }), makeTask({ id: "b" }), makeTask({ id: "c", enabled: false })];
+    expect(schedulerSelectedAfterDelete(paused, "a", "disabled", "", "a")).toBe("c");
   });
 });

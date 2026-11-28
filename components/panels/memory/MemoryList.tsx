@@ -1,180 +1,86 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { MainViewHeader } from "@/components/main-view/MainViewHeader";
+import { MainViewList } from "@/components/main-view/MainViewList";
+import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
+import { MainViewNameBadge } from "@/components/main-view/MainViewNameBadge";
+import { PrimaryButton } from "@/components/settings/controls";
+import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
+import { filterMemoryFiles } from "@/lib/shared/memory-main-view";
 import {
-  createMemoryCategory,
+  reloadMemoryFiles,
   selectMemoryFile,
+  startMemoryCategoryDraft,
   useMemoryPanel,
 } from "@/lib/client/memory-panel";
-import { MainViewBackButton } from "../MainViewBackButton";
 
-export function MemoryList() {
+export function MemoryList({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { t } = useI18n();
   const { view } = useMemoryPanel();
-  const { loading, loaded, loadError, disabled, files, selectedFile, createError } = view;
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [nameFocused, setNameFocused] = useState(false);
+  const { loaded, loadError, disabled, files, selectedFile } = view;
+  const [query, setQuery] = useState("");
 
-  const startCreate = () => {
-    setCreating(true);
-    setNewName("");
-  };
-
-  const submitCreate = () => {
-    const name = newName.trim();
-    if (name === "") return;
-    setCreating(false);
-    void createMemoryCategory(name.endsWith(".md") ? name : `${name}.md`);
-  };
+  const visible = useMemo(() => filterMemoryFiles(files, query), [files, query]);
+  const canCreate = loaded && loadError === null && !disabled;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "16px 16px 8px", flexShrink: 0 }}>
-        <MainViewBackButton />
-        <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{t("Memory management")}</span>
-        {!creating && (
-          <button
-            type="button"
-            onClick={startCreate}
-            disabled={!loaded || disabled}
-            style={{
-              marginLeft: "auto",
-              padding: "2px 10px",
-              fontSize: 12,
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--border)",
-              background: "var(--bg)",
-              color: "var(--text)",
-              cursor: "pointer",
-              flexShrink: 0,
-            }}
-          >
-            {t("New category")}
-          </button>
-        )}
-      </div>
-      {creating && (
-        <div style={{ padding: "0 16px 8px", flexShrink: 0 }}>
-          <input
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submitCreate();
-              if (e.key === "Escape") setCreating(false);
-            }}
-            onFocus={() => setNameFocused(true)}
-            onBlur={() => {
-              setNameFocused(false);
-              setCreating(false);
-            }}
-            placeholder={t("File name")}
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-              padding: "5px 9px",
-              fontSize: 12.5,
-              fontFamily: "var(--font-mono)",
-              borderRadius: "var(--radius-sm)",
-              border: `1px solid ${nameFocused ? "var(--accent)" : "var(--border)"}`,
-              boxShadow: nameFocused ? "inset 0 0 0 1px var(--accent)" : "none",
-              background: "var(--bg)",
-              color: "var(--text)",
-              outline: "none",
-            }}
+    <MainViewContainer>
+      <MainViewHeader
+        title={t("Memory management")}
+        count={files.length > 0 ? t("{n} categories", { n: files.length }) : null}
+        onNew={canCreate ? () => void startMemoryCategoryDraft() : null}
+        newLabel={t("New category")}
+        search={{
+          value: query,
+          onChange: setQuery,
+          placeholder: t("Search memory files..."),
+        }}
+      />
+      <MainViewList
+        ids={visible.map((entry) => entry.file)}
+        selectedId={selectedFile}
+        onSelect={selectMemoryFile}
+        listState={{
+          loaded: mainViewListSettled(loaded, loadError),
+          error: loadError,
+          totalCount: files.length,
+          visibleCount: visible.length,
+          query,
+        }}
+        onRetry={reloadMemoryFiles}
+        onClearSearch={() => setQuery("")}
+        empty={
+          disabled ? (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "var(--space-2)",
+              }}
+            >
+              <span>{t("Memory is disabled")}</span>
+              <span>{t("Turn memory on in settings to see and edit memory files here.")}</span>
+              <PrimaryButton onClick={onOpenSettings}>{t("Open in settings")}</PrimaryButton>
+            </div>
+          ) : (
+            t("No memory files yet.")
+          )
+        }
+        rows={visible.map((entry) => (
+          <MainViewListRow
+            key={entry.file}
+            id={entry.file}
+            name={entry.file}
+            mono
+            nameSuffix={entry.isIndex ? <MainViewNameBadge>{t("Index")}</MainViewNameBadge> : null}
+            description={entry.description !== "" ? entry.description : null}
           />
-        </div>
-      )}
-      {createError && (
-        <div style={{ padding: "0 16px 8px", fontSize: 12, color: "var(--error)", wordBreak: "break-word", flexShrink: 0 }}>
-          {createError}
-        </div>
-      )}
-      <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 8px 18px" }}>
-        {loadError ? (
-          <div style={{ padding: "10px 8px", fontSize: 12, color: "var(--error)", wordBreak: "break-word" }}>
-            {t("Failed to load memory files")}
-          </div>
-        ) : !loaded ? (
-          <Muted>{loading ? t("Loading...") : ""}</Muted>
-        ) : files.length === 0 ? (
-          <Muted>{t("No memory files yet.")}</Muted>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            {files.map((entry) => {
-              const selected = entry.file === selectedFile;
-              return (
-                <button
-                  key={entry.file}
-                  type="button"
-                  onClick={() => selectMemoryFile(entry.file)}
-                  aria-pressed={selected}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: "7px 9px",
-                    border: "none",
-                    borderRadius: "var(--radius-sm)",
-                    background: selected ? "var(--bg-selected)" : "none",
-                    color: "var(--text)",
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
-                >
-                  <span
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 12.5,
-                    }}
-                  >
-                    {entry.isIndex && (
-                      <span
-                        style={{
-                          flexShrink: 0,
-                          fontSize: 10,
-                          padding: "1px 5px",
-                          borderRadius: "var(--radius-xs)",
-                          background: "var(--bg-hover)",
-                          color: "var(--text-dim)",
-                        }}
-                      >
-                        {t("Index")}
-                      </span>
-                    )}
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {entry.file}
-                    </span>
-                  </span>
-                  {entry.description !== "" && (
-                    <span
-                      style={{
-                        display: "block",
-                        marginTop: 2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        fontSize: 11,
-                        color: "var(--text-dim)",
-                      }}
-                    >
-                      {entry.description}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
+        ))}
+      />
+    </MainViewContainer>
   );
-}
-
-function Muted({ children }: { children: React.ReactNode }) {
-  return <div style={{ padding: "10px 8px", fontSize: 12, color: "var(--text-dim)" }}>{children}</div>;
 }

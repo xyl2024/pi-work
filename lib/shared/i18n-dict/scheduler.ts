@@ -53,8 +53,6 @@ export const scheduler = {
   "Paused": "已暂停",
   "Has errors": "有错误",
   "{n} tasks running": "{n} 个任务正在运行",
-  "Failed to load: {error}": "加载失败：{error}",
-  "No matching tasks": "没有匹配的任务",
   "Let the agent run any task automatically at a scheduled time": "让 agent 在指定时间自动运行任何任务",
   "e.g. daily report, hourly checks": "例如每日工作报告、每小时巡检",
   "Next: {time}": "下次：{time}",

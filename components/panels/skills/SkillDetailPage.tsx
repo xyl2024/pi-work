@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "@/hooks/useI18n";
-import { ArrowLeftIcon } from "@/components/ui/icons";
 import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
 import { MarkdownRuntimeProvider } from "@/components/chat/message-view/context";
 import { getParentDirPath } from "@/lib/shared/file-paths";
@@ -16,6 +15,7 @@ import { fetchSkillDetail } from "@/lib/client/skills-io";
 import { toggleSkillInvocation, useSkillsPanel } from "@/lib/client/skills-panel";
 import { SkillFileRow } from "./SkillFileRow";
 import { HumanCallBadge } from "./HumanCallBadge";
+import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 
 export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack?: () => void }) {
   const { t } = useI18n();
@@ -90,87 +90,53 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "12px 12px 8px",
-          flexShrink: 0,
-        }}
-      >
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t("Back")}
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, padding: 0, background: "none", border: "none", borderRadius: "var(--radius-sm)", color: "var(--text-muted)", cursor: "pointer", flexShrink: 0 }}
-          >
-            <ArrowLeftIcon width={14} height={14} aria-hidden="true" />
-          </button>
-        )}
-        <span
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            fontSize: 13,
-            fontWeight: 600,
-            fontFamily: "var(--font-mono)",
-            color: "var(--text)",
-          }}
-          title={skill?.name ?? filePath}
-        >
-          {skill?.name ?? filePath}
-        </span>
-        {skill && frontmatterLocked && <HumanCallBadge />}
-        {toggleNode && !frontmatterLocked && toggleNode}
-      </div>
+      <MainViewDetailHeader
+        title={skill?.name ?? filePath}
+        mono
+        onBack={onBack ?? null}
+        badge={skill !== null && frontmatterLocked ? <HumanCallBadge /> : null}
+        actions={toggleNode !== null && !frontmatterLocked ? toggleNode : null}
+        meta={
+          skill !== null ? (
+            <>
+              <span
+                style={{
+                  fontSize: 10,
+                  padding: "1px 5px",
+                  borderRadius: "var(--radius-xs)",
+                  flexShrink: 0,
+                  background:
+                    skillGroup(skill) === "project"
+                      ? "rgba(99,102,241,0.12)"
+                      : "rgba(120,120,120,0.12)",
+                  color:
+                    skillGroup(skill) === "project"
+                      ? "rgba(99,102,241,0.8)"
+                      : "var(--text-dim)",
+                }}
+              >
+                {t(skillGroup(skill))}
+              </span>
+              <span
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+                title={skill.filePath}
+              >
+                {shortenPath(skill.filePath)}
+              </span>
+            </>
+          ) : null
+        }
+      />
 
       <div
         data-scroll-side
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 18px" }}
       >
-        {skill && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 0 10px" }}>
-            <span
-              style={{
-                fontSize: 10,
-                padding: "1px 5px",
-                borderRadius: "var(--radius-xs)",
-                flexShrink: 0,
-                background:
-                  skillGroup(skill) === "project"
-                    ? "rgba(99,102,241,0.12)"
-                    : "rgba(120,120,120,0.12)",
-                color:
-                  skillGroup(skill) === "project"
-                    ? "rgba(99,102,241,0.8)"
-                    : "var(--text-dim)",
-              }}
-            >
-              {t(skillGroup(skill))}
-            </span>
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 11,
-                color: "var(--text-dim)",
-                flex: 1,
-                minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-              title={skill.filePath}
-            >
-              {shortenPath(skill.filePath)}
-            </span>
-          </div>
-        )}
-
         {frontmatterLocked && (
           <div
             style={{

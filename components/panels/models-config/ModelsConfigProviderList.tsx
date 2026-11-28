@@ -3,7 +3,13 @@
 import { useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui/ProviderIcon";
+import { MainViewHeader } from "@/components/main-view/MainViewHeader";
+import { MainViewList, type MainViewListGroup } from "@/components/main-view/MainViewList";
+import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewDot } from "@/components/main-view/MainViewDot";
+import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import {
+  modelsConfigPanel,
   openModelsConfigAddProvider,
   openModelsConfigCatalog,
   selectModelsConfigChangedProviderNames,
@@ -17,9 +23,12 @@ import {
   type ModelsConfigProviderRow,
 } from "@/lib/shared/models-config-filter";
 import styles from "./models-config.module.css";
-import { MainViewBackButton } from "../MainViewBackButton";
 
 const MATCH_PREVIEW_LIMIT = 2;
+
+function selectedRowId(row: ModelsConfigProviderRow): string {
+  return row.key;
+}
 
 function matchedLabel(row: ModelsConfigProviderRow): string | null {
   if (row.matchedModels.length === 0) return null;
@@ -31,7 +40,16 @@ function matchedLabel(row: ModelsConfigProviderRow): string | null {
 export function ModelsConfigProviderList() {
   const { t } = useI18n();
   const { view } = useModelsConfigPanel();
-  const { config, oauthProviders, apiKeyProviders, providerFilter, selected, providerNames } = view;
+  const {
+    config,
+    oauthProviders,
+    apiKeyProviders,
+    providerFilter,
+    selected,
+    providerNames,
+    loaded,
+    loadError,
+  } = view;
   const changedProviders = selectModelsConfigChangedProviderNames(view);
   const sections = useMemo(
     () =>
@@ -52,122 +70,99 @@ export function ModelsConfigProviderList() {
     () => sections.reduce((count, section) => count + section.rows.length, 0),
     [sections],
   );
+  const visibleCount = useMemo(
+    () => visible.reduce((count, section) => count + section.rows.length, 0),
+    [visible],
+  );
 
-  const openRow = (row: ModelsConfigProviderRow) => {
+  const rowsById = useMemo(() => {
+    const map = new Map<string, ModelsConfigProviderRow>();
+    for (const section of visible) {
+      for (const row of section.rows) map.set(selectedRowId(row), row);
+    }
+    return map;
+  }, [visible]);
+
+  const openRow = (id: string) => {
+    const row = rowsById.get(id);
+    if (row === undefined) return;
     selectModelsConfigProvider(row.id, row.kind);
   };
 
-  return (
-    <nav className={styles.navigation} aria-label={t("Providers")}>
-      <div className={styles.navigationHeader}>
-        <div className={styles.heading}>
-          <MainViewBackButton />
-          <h2 className={styles.title}>
-            {t("Providers")} <span className={styles.count}>{total}</span>
-          </h2>
-          <button
-            type="button"
-            className={styles.catalogButton}
-            aria-label={t("Model catalog")}
-            title={t("Model catalog")}
-            onClick={openModelsConfigCatalog}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={styles.addButton}
-            aria-label={t("Add provider")}
-            title={t("Add provider")}
-            onClick={openModelsConfigAddProvider}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        </div>
-        <input
-          type="search"
-          name="provider-filter"
-          autoComplete="off"
-          data-1p-ignore
-          data-lpignore="true"
-          value={providerFilter}
-          onChange={(event) => setModelsConfigProviderFilter(event.target.value)}
-          placeholder={t("Search providers and models...")}
-          aria-label={t("Search providers and models...")}
-          className={styles.search}
+  const groups: MainViewListGroup[] = visible.map((section) => ({
+    key: section.kind,
+    title: t(section.titleKey),
+    count: section.rows.length,
+    ids: section.rows.map(selectedRowId),
+    rows: section.rows.map((row) => {
+      const iconId = row.kind === "custom" ? config.providers?.[row.id]?.icon ?? row.id : row.id;
+      const preview = matchedLabel(row);
+      const meta = row.kind === "subscription" ? null : t("{n} models", { n: row.modelCount });
+      const description = [meta, preview].filter((part) => part !== null).join(" · ");
+      return (
+        <MainViewListRow
+          key={row.key}
+          id={selectedRowId(row)}
+          name={row.name}
+          leading={
+            <span className={styles.providerIcon} aria-hidden="true">
+              {iconId && hasProviderIcon(iconId) ? <ProviderIcon id={iconId} size={18} /> : <ProviderGearIcon size={18} />}
+            </span>
+          }
+          nameSuffix={
+            row.changed ? <MainViewDot tone="unsaved" label={t("Unsaved changes")} /> : null
+          }
+          description={description === "" ? null : description}
         />
-      </div>
-      <div data-scroll-side className={styles.providerScroll}>
-        {total === 0 ? (
-          <div className={styles.empty}>
+      );
+    }),
+  }));
+
+  return (
+    <div className={styles.navigation}>
+      <MainViewHeader
+        title={t("Providers")}
+        count={t("{n} providers", { n: total })}
+        actions={
+          <button type="button" className={styles.button} onClick={openModelsConfigCatalog}>
+            {t("Model catalog")}
+          </button>
+        }
+        onNew={openModelsConfigAddProvider}
+        newLabel={t("Add provider")}
+        search={{
+          value: providerFilter,
+          onChange: setModelsConfigProviderFilter,
+          placeholder: t("Search providers and models..."),
+        }}
+      />
+      <MainViewList
+        groups={groups}
+        selectedId={selected === null ? null : `${selected.kind}:${selected.name}`}
+        onSelect={openRow}
+        listState={{
+          loaded: mainViewListSettled(loaded, loadError),
+          error: loadError,
+          totalCount: total,
+          visibleCount,
+          query: providerFilter,
+        }}
+        onRetry={() => modelsConfigPanel.reload()}
+        onClearSearch={() => setModelsConfigProviderFilter("")}
+        ariaLabel={t("Providers")}
+        empty={
+          <div className={styles.listEmpty}>
             <span>{t("No providers configured")}</span>
-            <button type="button" className={styles.button} onClick={openModelsConfigAddProvider}>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.primary}`}
+              onClick={openModelsConfigAddProvider}
+            >
               {t("Add provider")}
             </button>
           </div>
-        ) : visible.length === 0 ? (
-          <div className={styles.empty}>
-            <span>{t("No matching providers or models")}</span>
-            <button type="button" className={styles.button} onClick={() => setModelsConfigProviderFilter("")}>
-              {t("Clear search")}
-            </button>
-          </div>
-        ) : (
-          visible.map((section) => (
-            <section key={section.kind} className={styles.providerSection} aria-label={t(section.titleKey)}>
-              <h3 className={styles.sectionTitle}>
-                {t(section.titleKey)} <span className={styles.count}>{section.rows.length}</span>
-              </h3>
-              {section.rows.map((row) => {
-                const iconId = row.kind === "custom" ? config.providers?.[row.id]?.icon ?? row.id : row.id;
-                const isSelected = selected?.name === row.id && selected.kind === row.kind;
-                const preview = matchedLabel(row);
-                return (
-                  <div
-                    key={row.key}
-                    role="button"
-                    tabIndex={0}
-                    className={styles.providerRow}
-                    aria-current={isSelected ? "true" : undefined}
-                    data-changed={row.changed ? "true" : undefined}
-                    onClick={() => openRow(row)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter" && event.key !== " ") return;
-                      event.preventDefault();
-                      openRow(row);
-                    }}
-                  >
-                    <span className={styles.providerIcon} aria-hidden="true">
-                      {iconId && hasProviderIcon(iconId) ? <ProviderIcon id={iconId} size={18} /> : <ProviderGearIcon size={18} />}
-                    </span>
-                    <span className={styles.providerText}>
-                      <span className={styles.providerName}>{row.name}</span>
-                      {row.kind !== "subscription" && (
-                        <span className={styles.muted}>{t("{n} models", { n: row.modelCount })}</span>
-                      )}
-                    </span>
-                    {preview && <span className={styles.matchPreview}>{preview}</span>}
-                    {row.changed && (
-                      <span
-                        className={styles.unsavedDot}
-                        role="img"
-                        aria-label={t("Unsaved changes")}
-                        title={t("Unsaved changes")}
-                      />
-                    )}
-                    <span className={styles.chevron} aria-hidden="true">›</span>
-                  </div>
-                );
-              })}
-            </section>
-          ))
-        )}
-      </div>
-    </nav>
+        }
+      />
+    </div>
   );
 }

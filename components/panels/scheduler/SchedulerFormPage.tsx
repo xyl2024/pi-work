@@ -22,13 +22,17 @@ import {
   SchedulerThinkingSelect,
   SchedulerToolsSelect,
 } from "./SchedulerFormFields";
-import { btnGhost, btnPrimary, inputMonoStyle, inputStyle, sectionTitleStyle, textareaStyle } from "@/components/scheduler/styles";
+import { inputMonoStyle, inputStyle, sectionTitleStyle, textareaStyle } from "@/components/scheduler/styles";
 import {
   listTimezones,
   parseMaxLifetimeMinutes,
   RUNNER_DEFAULT_MAX_LIFETIME_MS,
 } from "@/lib/shared/scheduler-form";
 import { resolveSchedulerFormLayout } from "@/lib/shared/scheduler-form-layout";
+import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
+import { MainViewGhostButton, MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
+import { isSchedulerFormDirty } from "@/lib/shared/scheduler-close";
 import type { SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
 
@@ -36,7 +40,7 @@ export function SchedulerFormPage() {
   const { t } = useI18n();
   const toast = useToast();
   const { view } = useSchedulerPanel();
-  const { form, formTaskId, meta, saving, saveError } = view;
+  const { form, formTaskId, formBaseline, meta, saving, saveError } = view;
 
   const { ref: containerRef, width } = useContainerWidth<HTMLDivElement>();
   const split = resolveSchedulerFormLayout(width) === "split";
@@ -225,10 +229,7 @@ export function SchedulerFormPage() {
   );
 
   return (
-    <div
-      ref={containerRef}
-      style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}
-    >
+    <MainViewContainer containerRef={containerRef}>
       {split ? (
         <div
           ref={scrollRef}
@@ -277,32 +278,26 @@ export function SchedulerFormPage() {
         </div>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "12px 20px",
-          borderTop: "1px solid var(--border)",
-          background: "var(--bg)",
-          flexShrink: 0,
+      <MainViewSaveBar
+        state={{
+          dirty: isSchedulerFormDirty(form, formBaseline),
+          saving,
+          saveError,
+          blocked: false,
         }}
-      >
-        {saveError && (
-          <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--error)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {saveError}
-          </span>
-        )}
-        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-          <button type="button" onClick={discardSchedulerForm} disabled={saving} style={btnGhost}>
-            {t("Cancel")}
-          </button>
-          <button type="button" onClick={() => void submit()} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>
-            {saving ? t("Saving...") : formTaskId ? t("Save changes") : t("Create & enable")}
-          </button>
-        </div>
-      </div>
-    </div>
+        onRetry={() => void submit()}
+        actions={
+          <>
+            <MainViewGhostButton onClick={discardSchedulerForm} disabled={saving}>
+              {t("Cancel")}
+            </MainViewGhostButton>
+            <MainViewPrimaryButton onClick={() => void submit()} disabled={saving}>
+              {saving ? t("Saving...") : formTaskId ? t("Save changes") : t("Create & enable")}
+            </MainViewPrimaryButton>
+          </>
+        }
+      />
+    </MainViewContainer>
   );
 }
 

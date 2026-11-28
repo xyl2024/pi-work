@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type * as echarts from "echarts";
 import { useI18n } from "@/hooks/useI18n";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
-import { useToast } from "../ui/Toast";
 import { EchartsChart } from "@/components/renderers/EchartsChart";
 import { useTheme } from "@/hooks/useTheme";
+import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
+import { MainViewHeader } from "@/components/main-view/MainViewHeader";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
+import { MainViewChip } from "@/components/main-view/MainViewChip";
+import { MainViewSelect } from "@/components/main-view/MainViewSelect";
+import { MainViewState } from "@/components/main-view/MainViewState";
+import { MainViewBackProvider } from "./MainViewBackButton";
 import {
   openTokens,
+  reloadTokens,
   setTokensCategoryMetric,
   setTokensCwd,
   setTokensRange,
@@ -16,7 +23,6 @@ import {
   type TokenCategoryMetric,
 } from "@/lib/client/tokens-panel";
 import type { Range, SummaryBucket } from "@/lib/shared/token-audit-types";
-import { MainViewBackButton } from "./MainViewBackButton";
 
 const RANGES: Range[] = ["today", "7d", "30d", "all"];
 
@@ -120,118 +126,92 @@ function useChartTheme() {
   }, [preset, isDark]);
 }
 
-export function TokensPanel({ onExit }: { onExit?: () => void } = {}) {
+export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; visible?: boolean } = {}) {
   const { t } = useI18n();
-  const toast = useToast();
   const { view } = useTokensPanel();
   const { range, cwdFilter, cwds, categoryMetric, time, model, heatmap, loadError } = view;
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     openTokens();
   }, []);
 
+  usePanelEscapeGuard(containerRef, () => onExit?.(), visible);
+
   useEffect(() => {
-    if (loadError === null) return;
-    toast.show({ kind: "error", message: `${t("Failed to load token audit")}: ${loadError}` });
-  }, [loadError, toast, t]);
+    if (!visible) return;
+    const element = containerRef.current;
+    if (element && !element.contains(document.activeElement)) element.focus({ preventScroll: true });
+  }, [visible]);
 
-  const totals = time?.totals;
+  const chartsReady = time !== null && model !== null && heatmap !== null;
+  const loading = !chartsReady && loadError === null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: "transparent" }}>
-      <Toolbar
-        onExit={onExit}
-        range={range}
-        cwdFilter={cwdFilter}
-        cwds={cwds}
-        onChangeRange={setTokensRange}
-        onChangeCwd={setTokensCwd}
-      />
-      <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 16px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
-        <KpiStrip totals={totals} />
+    <MainViewBackProvider onBack={onExit ?? null}>
+      <MainViewContainer containerRef={containerRef} tabIndex={-1} style={{ outline: "none" }}>
+        <MainViewHeader
+          title={t("Token audit")}
+          chips={
+            <>
+              {RANGES.map((item) => (
+                <MainViewChip
+                  key={item}
+                  active={range === item}
+                  onClick={() => setTokensRange(item)}
+                  label={rangeLabel(item, t)}
+                />
+              ))}
+              <MainViewSelect
+                label={t("Filter by cwd")}
+                value={cwdFilter ?? ""}
+                onChange={(value) => setTokensCwd(value === "" ? null : value)}
+                options={[
+                  { value: "", label: t("All cwds") },
+                  ...cwds.map((cwd) => ({ value: cwd, label: cwd })),
+                ]}
+              />
+            </>
+          }
+        />
+        <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 16px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
+          {loadError !== null && (
+            <MainViewState phase="error" errorMessage={loadError} onRetry={reloadTokens} />
+          )}
+          {loading && <MainViewState phase="loading" skeletonRows={6} />}
+          {chartsReady && (
+            <>
+              <KpiStrip totals={time.totals} />
 
-        <ChartCard>
-          <CostOverTimeChart range={range} buckets={time?.buckets ?? []} />
-        </ChartCard>
+              <ChartCard>
+                <CostOverTimeChart range={range} buckets={time.buckets} />
+              </ChartCard>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-            gap: 12,
-          }}
-        >
-          <ChartCard>
-            <TokenHeatmapChart buckets={heatmap?.buckets ?? []} />
-          </ChartCard>
-          <ChartCard headerRight={<CostMetricToggle metric={categoryMetric} onChange={setTokensCategoryMetric} />}>
-            <CostByCategoryChart
-              buckets={model?.buckets ?? []}
-              totalCost={model?.totals.costTotal ?? 0}
-              metric={categoryMetric}
-              labelKey={modelLabelKey}
-              unknownLabel={t("Unknown")}
-            />
-          </ChartCard>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: 12,
+                }}
+              >
+                <ChartCard>
+                  <TokenHeatmapChart buckets={heatmap.buckets} />
+                </ChartCard>
+                <ChartCard headerRight={<CostMetricToggle metric={categoryMetric} onChange={setTokensCategoryMetric} />}>
+                  <CostByCategoryChart
+                    buckets={model.buckets}
+                    totalCost={model.totals.costTotal}
+                    metric={categoryMetric}
+                    labelKey={modelLabelKey}
+                    unknownLabel={t("Unknown")}
+                  />
+                </ChartCard>
+              </div>
+            </>
+          )}
         </div>
-      </div>
-    </div>
-  );
-}
-
-interface ToolbarProps {
-  onExit?: () => void;
-  range: Range;
-  cwdFilter: string | null;
-  cwds: string[];
-  onChangeRange: (r: Range) => void;
-  onChangeCwd: (cwd: string | null) => void;
-}
-
-function Toolbar({ onExit, range, cwdFilter, cwds, onChangeRange, onChangeCwd }: ToolbarProps) {
-  const { t } = useI18n();
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "6px 12px",
-        flexWrap: "wrap",
-        background: "transparent",
-        flexShrink: 0,
-      }}
-    >
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginRight: 4 }}>
-        <MainViewBackButton onBack={onExit} />
-        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>
-          {t("Token audit")}
-        </span>
-      </span>
-      {RANGES.map((r) => (
-        <ChipButton key={r} active={range === r} onClick={() => onChangeRange(r)} label={rangeLabel(r, t)} />
-      ))}
-      <select
-        value={cwdFilter ?? ""}
-        onChange={(e) => onChangeCwd(e.target.value || null)}
-        aria-label={t("Filter by cwd")}
-        style={{
-          marginLeft: 4,
-          maxWidth: 280,
-          minWidth: 120,
-          padding: "2px 6px",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius-xs)",
-          background: "var(--bg)",
-          color: "var(--text-muted)",
-          fontSize: 10,
-          fontFamily: "var(--font-mono)",
-        }}
-      >
-        <option value="">{t("All cwds")}</option>
-        {cwds.map((cwd) => <option key={cwd} value={cwd}>{cwd}</option>)}
-      </select>
-    </div>
+      </MainViewContainer>
+    </MainViewBackProvider>
   );
 }
 
@@ -243,21 +223,12 @@ function rangeLabel(r: Range, t: (k: string) => string): string {
 }
 
 interface KpiStripProps {
-  totals: SummaryBucket | undefined;
+  totals: SummaryBucket;
 }
 
 function KpiStrip({ totals }: KpiStripProps) {
   const { t, locale } = useI18n();
   const { formatCost } = useFormatCurrency();
-  if (!totals) {
-    return (
-      <div style={kpiGridStyle}>
-        {[0, 1, 2, 3].map((i) => (
-          <KpiCard key={i} label={i === 0 ? t("Total cost") : i === 1 ? t("Calls") : i === 2 ? t("Total tokens") : t("Cache hit rate")} value="—" />
-        ))}
-      </div>
-    );
-  }
   const totalTokens =
     totals.inputTokens + totals.outputTokens + totals.cacheReadTokens + totals.cacheWriteTokens;
   const hitDenom = totals.inputTokens + totals.cacheReadTokens;
@@ -529,9 +500,33 @@ function CostMetricToggle({ metric, onChange }: { metric: TokenCategoryMetric; o
   const { t } = useI18n();
   return (
     <div style={{ display: "flex", gap: 4 }}>
-      <ChipButton active={metric === "cost"} onClick={() => onChange("cost")} label={t("Cost")} />
-      <ChipButton active={metric === "tokens"} onClick={() => onChange("tokens")} label={t("Token count")} />
+      <MetricChip active={metric === "cost"} onClick={() => onChange("cost")} label={t("Cost")} />
+      <MetricChip active={metric === "tokens"} onClick={() => onChange("tokens")} label={t("Token count")} />
     </div>
+  );
+}
+
+function MetricChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      style={{
+        fontSize: 10,
+        fontWeight: 600,
+        padding: "2px 8px",
+        borderRadius: "var(--radius-xs)",
+        border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
+        background: active ? "var(--bg-selected)" : "transparent",
+        color: active ? "var(--accent)" : "var(--text-muted)",
+        cursor: "pointer",
+        fontFamily: "var(--font-mono)",
+        transition: "all var(--dur-fast) var(--ease-standard)",
+      }}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -633,29 +628,6 @@ function CostByCategoryChart({
     };
   }, [buckets, totalCost, totalTokens, metric, theme, labelKey, t, unknownLabel, formatCost, locale]);
   return <EchartsChart option={option} height={260} ariaLabel={t("Cost by category")} />;
-}
-
-function ChipButton({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      style={{
-        fontSize: 10,
-        fontWeight: 600,
-        padding: "2px 8px",
-        borderRadius: "var(--radius-xs)",
-        border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
-        background: active ? "var(--bg-selected)" : "transparent",
-        color: active ? "var(--accent)" : "var(--text-muted)",
-        cursor: "pointer",
-        fontFamily: "var(--font-mono)",
-        transition: "all var(--dur-fast) var(--ease-standard)",
-      }}
-    >
-      {label}
-    </button>
-  );
 }
 
 function shortLabel(s: string, max = 32): string {

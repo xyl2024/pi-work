@@ -45,7 +45,7 @@ export function accentButtonStyle(busy: boolean): CSSProperties {
     background: "var(--accent)",
     border: "none",
     borderRadius: "var(--radius-sm)",
-    color: "white",
+    color: "var(--on-accent)",
     fontSize: 12,
     fontWeight: 600,
     cursor: busy ? "default" : "pointer",
@@ -74,26 +74,3 @@ export const codePillStyle: CSSProperties = {
   color: "var(--text)",
 };
 
-export const btnPrimary: CSSProperties = {
-  background: "var(--accent)",
-  color: "#fff",
-  border: "none",
-  borderRadius: 6,
-  padding: "7px 14px",
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: "pointer",
-  fontFamily: "inherit",
-};
-
-export const btnGhost: CSSProperties = {
-  background: "transparent",
-  color: "var(--text-muted)",
-  border: "1px solid var(--border)",
-  borderRadius: 6,
-  padding: "6px 12px",
-  fontSize: 12,
-  fontWeight: 500,
-  cursor: "pointer",
-  fontFamily: "inherit",
-};

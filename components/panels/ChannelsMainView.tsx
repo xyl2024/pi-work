@@ -32,7 +32,7 @@ export function ChannelsMainView({
   const { channels, loaded, selectedChannelId } = view;
 
   const backToBrowse = () => {
-    void requestMainViewLeave({ view: "channels", intent: "back_to_browse" }).then((left) => {
+    void requestMainViewLeave({ view: "channels", intent: "discard_page_draft" }).then((left) => {
       if (left) discardChannelForm();
     });
   };

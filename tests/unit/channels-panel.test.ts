@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const io = vi.hoisted(() => ({
-  fetchChannels: vi.fn(async () => []),
+  fetchChannels: vi.fn(async (): Promise<import("@/lib/shared/channels/types").ChannelRecord[]> => []),
   createChannel: vi.fn(),
   deleteChannel: vi.fn(async () => {}),
   patchChannel: vi.fn(),
@@ -28,9 +28,28 @@ import {
   createChannelInStore,
   openChannelDetail,
   openChannelForm,
+  saveChannelRename,
+  setChannelRenameDraft,
   setChannelsNameDraft,
   setChannelWorkspaceDraft,
 } from "@/lib/client/channels-panel";
+import { requestMainViewLeave, setMainViewLeaveConfirm } from "@/lib/client/main-view-leave";
+import type { ChannelRecord } from "@/lib/shared/channels/types";
+import type { MainViewLeaveIntent } from "@/lib/shared/main-view-leave";
+
+const CHANNEL: ChannelRecord = {
+  id: "ch1",
+  name: "Team",
+  provider: "wechat",
+  status: "connected",
+  workspaceId: null,
+  currentSessionId: null,
+  syncBuf: "",
+  accountId: null,
+  userId: null,
+  createdAt: "",
+  updatedAt: "",
+};
 
 async function openStore(): Promise<void> {
   channelsPanel.open();
@@ -38,9 +57,16 @@ async function openStore(): Promise<void> {
   await Promise.resolve();
 }
 
+async function openStoreWithChannel(): Promise<void> {
+  io.fetchChannels.mockResolvedValue([{ ...CHANNEL }]);
+  channelsPanel.release();
+  await openStore();
+}
+
 beforeEach(async () => {
   channelsPanel.release();
   vi.clearAllMocks();
+  setMainViewLeaveConfirm(null);
   await openStore();
 });
 
@@ -75,7 +101,136 @@ describe("channels page stack", () => {
   });
 });
 
+describe("channels rename draft", () => {
+  it("keeps the save bar quiet while the draft mirrors the saved name", async () => {
+    await openStoreWithChannel();
+    openChannelDetail("ch1");
+
+    expect(channelsPanel.get().renameDraft).toBeNull();
+  });
+
+  it("saves the rename from the draft and goes back to a clean field", async () => {
+    await openStoreWithChannel();
+    io.patchChannel.mockResolvedValue({ ...CHANNEL, name: "Team 2" });
+    openChannelDetail("ch1");
+    setChannelRenameDraft("Team 2");
+
+    const result = await saveChannelRename();
+
+    expect(result.ok).toBe(true);
+    expect(io.patchChannel).toHaveBeenCalledWith("ch1", { name: "Team 2" });
+    expect(channelsPanel.get().renameDraft).toBeNull();
+    expect(channelsPanel.get().renameError).toBeNull();
+    expect(channelsPanel.get().channels[0].name).toBe("Team 2");
+  });
+
+  it("keeps the draft and the error when the rename fails", async () => {
+    await openStoreWithChannel();
+    io.patchChannel.mockRejectedValue(new Error("upstream down"));
+    openChannelDetail("ch1");
+    setChannelRenameDraft("Team 2");
+
+    const result = await saveChannelRename();
+
+    expect(result.ok).toBe(false);
+    expect(channelsPanel.get().renameDraft).toBe("Team 2");
+    expect(channelsPanel.get().renameError).toBe("upstream down");
+  });
+
+  it("drops the rename draft when another channel is picked", async () => {
+    await openStoreWithChannel();
+    openChannelDetail("ch1");
+    setChannelRenameDraft("Team 2");
+
+    openChannelDetail("ch2");
+
+    expect(channelsPanel.get().renameDraft).toBeNull();
+  });
+});
+
+describe("channels draft guard", () => {
+  const INTENTS: readonly MainViewLeaveIntent[] = [
+    "leave_main_view",
+    "switch_main_view",
+    "select_object",
+    "discard_page_draft",
+  ];
+
+  it("asks under every leave intent while the rename draft is unsaved", async () => {
+    await openStoreWithChannel();
+    const confirm = vi.fn(async () => true);
+    setMainViewLeaveConfirm(confirm);
+
+    for (const intent of INTENTS) {
+      openChannelDetail("ch1");
+      setChannelRenameDraft("Team 2");
+      confirm.mockClear();
+
+      await expect(requestMainViewLeave({ view: "channels", intent }), intent).resolves.toBe(true);
+      expect(confirm, intent).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("asks under every leave intent while the create form has a draft", async () => {
+    const confirm = vi.fn(async () => true);
+    setMainViewLeaveConfirm(confirm);
+
+    for (const intent of INTENTS) {
+      openChannelForm();
+      setChannelsNameDraft("Team");
+      confirm.mockClear();
+
+      await expect(requestMainViewLeave({ view: "channels", intent }), intent).resolves.toBe(true);
+      expect(confirm, intent).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("keeps the draft when the confirmation is cancelled", async () => {
+    await openStoreWithChannel();
+    const confirm = vi.fn(async () => false);
+    setMainViewLeaveConfirm(confirm);
+
+    for (const intent of INTENTS) {
+      openChannelDetail("ch1");
+      setChannelRenameDraft("Team 2");
+
+      await expect(requestMainViewLeave({ view: "channels", intent }), intent).resolves.toBe(false);
+      expect(channelsPanel.get().renameDraft, intent).toBe("Team 2");
+    }
+  });
+
+  it("never asks when every draft is clean", async () => {
+    await openStoreWithChannel();
+    const confirm = vi.fn(async () => true);
+    setMainViewLeaveConfirm(confirm);
+    openChannelDetail("ch1");
+    setChannelRenameDraft("Team");
+
+    for (const intent of INTENTS) {
+      await expect(requestMainViewLeave({ view: "channels", intent }), intent).resolves.toBe(true);
+    }
+
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("drops every draft once the user agrees to leave", async () => {
+    await openStoreWithChannel();
+    setMainViewLeaveConfirm(vi.fn(async () => true));
+    openChannelDetail("ch1");
+    setChannelRenameDraft("Team 2");
+    setChannelsNameDraft("Team 3");
+    setChannelWorkspaceDraft("/work/team");
+
+    await requestMainViewLeave({ view: "channels", intent: "leave_main_view" });
+
+    expect(channelsPanel.get().renameDraft).toBeNull();
+    expect(channelsPanel.get().nameDraft).toBe("");
+    expect(channelsPanel.get().workspaceDraft).toBeNull();
+  });
+});
+
 describe("channels create form", () => {
+
   it("creates from the form draft and returns to browse with the new channel selected", async () => {
     io.createChannel.mockResolvedValue({
       id: "ch-new",
