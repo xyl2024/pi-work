@@ -74,6 +74,14 @@ export function activeH5InstanceCount(slug: string, now: number = Date.now()): n
   return liveInstances(readStore()[slug], now).length;
 }
 
+export function isH5InstanceActive(
+  slug: string,
+  instanceId: string,
+  now: number = Date.now(),
+): boolean {
+  return liveInstances(readStore()[slug], now).some(([id]) => id === instanceId);
+}
+
 export function clearH5Instances(slug: string): void {
   const store = readStore();
   if (!store[slug]) return;

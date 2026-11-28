@@ -4,7 +4,17 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import type {
   AgentMessage,
   SessionInfo,
+  ToolSelection,
 } from "@/lib/shared/types";
+import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
+import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
+import {
+  isStreamingBodyMessage,
+  isStreamingErrorMessage,
+  isStreamingToolCallMessage,
+  streamingToolCallBlock,
+} from "@/lib/shared/streaming-snapshot";
+import { useSessionSourceState, useSessionStreaming } from "@/hooks/useSessionSource";
 import {
   getChatBottomFrostMaskStyle,
   isChatBottomFrostMaskVisible,
@@ -25,54 +35,46 @@ import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
 import { StreamingBubble } from "./StreamingBubble";
 import { StreamingMessageViewport } from "./StreamingMessageViewport";
-import { useIsStreamingBody, useIsStreamingError, useIsStreamingThinking, useIsStreamingToolCall, useStreamingHasContent, useStreamingToolCall } from "@/hooks/useStreamingMessage";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ModelPickerModal } from "./ModelPickerModal";
 import { Tooltip } from "../ui/Tooltip";
-import { usePendingAskUserQuestions } from "@/hooks/askUserQuestionsStore";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { UsefulTips } from "./UsefulTips";
 import { MoreActionsRow } from "./chat-window/MoreActionsRow";
 import { AskUserQuestionsPanel } from "./AskUserQuestionsPanel";
 import LoadingState from "../ui/LoadingState";
-import { useAgentSession } from "@/hooks/useAgentSession";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
-import { useConfirm } from "../ui/ConfirmDialog";
+import { useOptionalConfirm } from "../ui/ConfirmDialog";
+import { PermissionDialog } from "./PermissionDialog";
 import { CompactionDivider } from "./CompactionDivider";
 import { ChangeDivider } from "./ChangeDivider";
 import { setChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import { deliverPendingUsageSend } from "@/lib/client/usage-command";
 import { setToolCallScrollCallback } from "@/hooks/toolCallScrollStore";
-import { setAgentControls } from "@/hooks/sessionUiStore";
 import { SessionSearch } from "../sessions/SessionSearch";
 import { phaseLabel, phaseLoaderVariant, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
-import { useSuggestedPrompt } from "./chat-window/hooks/useSuggestedPrompt";
-import type { SuggestedPromptPush } from "./chat-window/hooks/useSuggestedPrompt";
 import { useSessionNotifyBinding } from "./chat-window/hooks/useSessionNotifyBinding";
 import { useSessionSearch } from "./chat-window/hooks/useSessionSearch";
 import { useJumpHighlight } from "./chat-window/hooks/useJumpHighlight";
 import { useScrollFollow } from "./chat-window/hooks/useScrollFollow";
 import { useStreamingViewportHeight } from "./chat-window/hooks/useStreamingViewportHeight";
 import { useTextSelection } from "@/hooks/useTextSelection";
-import { useSettings } from "@/hooks/settingsStore";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
 
 interface Props {
+  source: SessionSource;
   tabId?: string;
   isActive?: boolean;
   foreground?: boolean;
   session: SessionInfo | null;
   newSessionCwd: string | null;
-  onAgentEnd?: () => void;
-  onSessionCreated?: (session: SessionInfo) => void;
   onFirstAssistantReady?: () => void;
-  modelsRefreshKey?: number;
   chatInputRef?: React.RefObject<ChatInputHandle | null>;
   scrollToEntryId?: string | null;
   onScrollComplete?: () => void;
@@ -100,10 +102,16 @@ interface Props {
     streaming: boolean;
     error: string | null;
   }) => void;
+  textSelectionEnabled?: boolean;
+  attachFiles?: boolean;
+  voiceInputEnabled?: boolean;
+  slashMenu?: boolean;
+  dragDrop?: boolean;
+  notifyChannels?: boolean;
+  permissionCard?: boolean;
 }
 
-function ChatWindowContent({ tabId, isActive = true, foreground = true, session, newSessionCwd, onAgentEnd, onSessionCreated, onFirstAssistantReady, modelsRefreshKey, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange }: Props) {
-  const streamingKey = tabId ?? session?.id ?? "default";
+function ChatWindowContent({ source, tabId, isActive = true, foreground = true, session, newSessionCwd, onFirstAssistantReady, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange, textSelectionEnabled = true, attachFiles = true, voiceInputEnabled = true, slashMenu = true, dragDrop = true, notifyChannels = true, permissionCard = false }: Props) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const isActiveRef = useRef(isActive);
@@ -115,53 +123,72 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
   const [isExporting, setIsExporting] = useState(false);
   const sessionInfoReportedRef = useRef<string | null>(null);
 
-  const autoNameReadyRef = useRef<() => void>(() => {});
-  const handleFirstAssistantReady = useCallback(() => {
-    autoNameReadyRef.current();
-  }, []);
-
-  const suggestedPromptPushRef = useRef<(push: SuggestedPromptPush) => void>(() => {});
-  const handleSuggestedPromptPushed = useCallback((push: SuggestedPromptPush) => {
-    suggestedPromptPushRef.current(push);
-  }, []);
-  const handleAgentEnd = useCallback(() => {
-    onAgentEnd?.();
-  }, [onAgentEnd]);
-
-  const entryNavigatedRef = useRef<() => void>(() => {});
-  const handleEntryNavigated = useCallback(() => {
-    entryNavigatedRef.current();
-  }, []);
-
+  const state = useSessionSourceState(source);
   const {
-    data, loading, error, runtimeError, messages, entryIds, entryTimestamps, compactionPoints, changeMarkers, streamState,
-    agentRunning, modelNames, modelIcons, modelList, modelThinkingLevels, modelThinkingLevelMaps,
-    toolSelection, availableTools, toolsLoading, toolsError, thinkingLevel, permissionMode,
-    isBackgroundSession,
-    retryInfo,
-    displayModel: displayModelValue,
-    agentPhase,
-    subagentRefreshKey,
-    isNew,
-    messagesEndRef, scrollContainerRef,
-    lastUserMsgRef, pendingScrollToUserRef,
-    handleSend, handleAbort, handleSteer, handleNavigate, handleModelChange,
-    handleToolSelectionChange, ensureAvailableTools, handleThinkingLevelChange,
-    handlePermissionModeChange,
-    handleCompact,
-    userMessageHistory,
-    activeLeafId, currentSessionId,
-    inFlightToolResults,
-    newSessionModel,
-  } = useAgentSession({
-    session, newSessionCwd, onAgentEnd: handleAgentEnd, onSessionCreated, onFirstAssistantReady: handleFirstAssistantReady,
-    onSuggestedPrompt: handleSuggestedPromptPushed,
-    modelsRefreshKey,
-    scrollToEntryId,
-    onEntryNavigated: handleEntryNavigated,
-    isActive,
-    controllerId: tabId,
-  });
+    sessionId: currentSessionId, sessionInfo, loading, error, runtimeError, isNew, messages, entryIds,
+    entryTimestamps, compactionPoints, changeMarkers, inFlightToolResults, activeLeafId,
+    isRunning: agentRunning, isStreaming, agentPhase, retryInfo, displayModel: displayModelValue,
+    modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
+    permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
+    userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
+    contextComposition, pendingAskUserQuestions, newSessionModel, pendingPermission, permissionTimedOut,
+  } = state;
+  const {
+    scrollContainer: scrollContainerRef,
+    messagesEnd: messagesEndRef,
+    lastUserMessage: lastUserMsgRef,
+    pendingScrollToUser: pendingScrollToUserRef,
+  } = source.handles;
+
+  const handleSend = useCallback(
+    (message: string, images?: SessionSourceImage[]) => source.send(message, images),
+    [source],
+  );
+  const handleSteer = useCallback(
+    (message: string, images?: SessionSourceImage[]) => source.sendQueued(message, images),
+    [source],
+  );
+  const handleAbort = useCallback(() => source.abort(), [source]);
+  const handleNavigate = useMemo(
+    () =>
+      source.navigate
+        ? (entryId: string) => source.navigate?.(entryId) ?? Promise.resolve()
+        : undefined,
+    [source],
+  );
+  const handleModelChange = useCallback(
+    (provider: string, modelId: string) => source.selectModel({ provider, modelId }),
+    [source],
+  );
+  const handleThinkingLevelChange = useMemo(
+    () =>
+      source.selectThinkingLevel
+        ? (level: ThinkingLevelOption) => source.selectThinkingLevel?.(level)
+        : undefined,
+    [source],
+  );
+  const handlePermissionModeChange = useMemo(
+    () =>
+      source.setPermissionMode
+        ? (mode: PermissionMode) => source.setPermissionMode?.(mode)
+        : undefined,
+    [source],
+  );
+  const handleToolSelectionChange = useMemo(
+    () =>
+      source.selectTools
+        ? (selection: ToolSelection) => source.selectTools?.(selection)
+        : undefined,
+    [source],
+  );
+  const ensureAvailableTools = useMemo(
+    () => (source.ensureTools ? async () => { await source.ensureTools?.(); } : undefined),
+    [source],
+  );
+  const handleCompact = useMemo(
+    () => (source.compact ? async () => { await source.compact?.(); } : undefined),
+    [source],
+  );
 
   const consumedUsageSendSignalRef = useRef(0);
   useEffect(() => {
@@ -189,26 +216,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     [agentRunning, handleSend, chatInputRef],
   );
 
-  const suggestedPromptBusy = agentRunning && agentPhase?.kind !== "compacting";
-  const {
-    suggestion: suggestedPromptText,
-    handleTurnStarted: handleSuggestedPromptTurnStarted,
-    handleSuggestionPushed,
-  } = useSuggestedPrompt({
-    sessionId: currentSessionId,
-    leafId: activeLeafId,
-    busy: suggestedPromptBusy,
-  });
-  useEffect(() => {
-    suggestedPromptPushRef.current = handleSuggestionPushed;
-  }, [handleSuggestionPushed]);
-
-  const suggestedPromptBusyRef = useRef(false);
-  useEffect(() => {
-    if (suggestedPromptBusy && !suggestedPromptBusyRef.current) handleSuggestedPromptTurnStarted();
-    suggestedPromptBusyRef.current = suggestedPromptBusy;
-  }, [suggestedPromptBusy, handleSuggestedPromptTurnStarted]);
-
   const { pickedChannelId, setPickedChannelId, boundChannelId, setNotifyChannel } = useSessionNotifyBinding({
     sessionId: session?.id ?? null,
     currentSessionId,
@@ -218,20 +225,30 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
   });
 
   useEffect(() => {
-    if (!data?.info || session?.id !== data.sessionId || sessionInfoReportedRef.current === data.sessionId) return;
-    sessionInfoReportedRef.current = data.sessionId;
-    onSessionInfoLoaded?.(data.info);
-  }, [data, onSessionInfoLoaded, session?.id]);
+    if (!sessionInfo || session?.id !== currentSessionId || sessionInfoReportedRef.current === currentSessionId) return;
+    sessionInfoReportedRef.current = currentSessionId;
+    onSessionInfoLoaded?.(sessionInfo);
+  }, [sessionInfo, onSessionInfoLoaded, session?.id, currentSessionId]);
 
-  const settings = useSettings();
-  const textSelectionEnabled = settings?.text_selection_toolbar.enabled !== false;
   const selection = useTextSelection(scrollContainerRef, textSelectionEnabled);
-  const streamingStoreIsThinking = useIsStreamingThinking(streamingKey);
-  const streamingStoreIsBody = useIsStreamingBody(streamingKey);
-  const streamingStoreIsToolCall = useIsStreamingToolCall(streamingKey);
-  const streamingToolCall = useStreamingToolCall(streamingKey);
-  const streamingStoreIsError = useIsStreamingError(streamingKey);
-  const streamingStoreHasContent = useStreamingHasContent(streamingKey);
+  const streamingStoreIsThinking = useSessionStreaming(source, (snapshot) => snapshot.isThinking);
+  const streamingStoreIsBody = useSessionStreaming(
+    source,
+    (snapshot) => snapshot.isStreaming && isStreamingBodyMessage(snapshot.streamingMessage),
+  );
+  const streamingStoreIsToolCall = useSessionStreaming(
+    source,
+    (snapshot) => snapshot.isStreaming && isStreamingToolCallMessage(snapshot.streamingMessage),
+  );
+  const streamingToolCall = useSessionStreaming(
+    source,
+    (snapshot) => (snapshot.isStreaming ? streamingToolCallBlock(snapshot.streamingMessage) : null),
+  );
+  const streamingStoreIsError = useSessionStreaming(
+    source,
+    (snapshot) => isStreamingErrorMessage(snapshot.streamingMessage),
+  );
+  const streamingStoreHasContent = useSessionStreaming(source, (snapshot) => snapshot.hasContent);
   const handleQuoteSelection = useCallback((text: string) => {
     chatInputRef?.current?.insertText(`> ${text}\n\n`);
   }, [chatInputRef]);
@@ -239,10 +256,10 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
   useEffect(() => {
     onAgentStatusChange?.({
       running: agentRunning,
-      streaming: streamState.isStreaming,
+      streaming: isStreaming,
       error: error ?? runtimeError,
     });
-  }, [agentRunning, streamState.isStreaming, error, runtimeError, onAgentStatusChange]);
+  }, [agentRunning, isStreaming, error, runtimeError, onAgentStatusChange]);
 
   const firstUserMessageText = useMemo(() => {
     const first = messages.find((m) => m.role === "user");
@@ -273,21 +290,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     isBackgroundSession,
   );
 
-  useEffect(() => {
-    if (!isActive) return;
-    setAgentControls({
-      abortStreaming: handleAbort,
-      isStreaming: agentRunning,
-      permissionMode,
-      ...(canSwitchPermissionMode
-        ? { setPermissionMode: (mode: PermissionMode) => handlePermissionModeChange(mode) }
-        : {}),
-    }, tabId);
-    return () => setAgentControls(null, tabId);
-  }, [isActive, agentRunning, permissionMode, canSwitchPermissionMode, tabId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const pendingAskUserQuestions = usePendingAskUserQuestions(currentSessionId);
-  const frostMaskVisible = isChatBottomFrostMaskVisible({ pendingAskUserQuestions: !!pendingAskUserQuestions });
+  const frostMaskVisible = isChatBottomFrostMaskVisible({ pendingAskUserQuestions });
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
     (filePath: string, fileName: string) => {
@@ -353,15 +356,24 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     initialScrollDoneRef,
     onScrollComplete,
   });
+  const handledScrollEntryRef = useRef<string | null>(null);
   useEffect(() => {
-    entryNavigatedRef.current = scrollFollow.handleEntryNavigated;
-  }, [scrollFollow.handleEntryNavigated]);
+    if (!scrollToEntryId) {
+      handledScrollEntryRef.current = null;
+      return;
+    }
+    if (loading || handledScrollEntryRef.current === scrollToEntryId) return;
+    if (!currentSessionId) return;
+    handledScrollEntryRef.current = scrollToEntryId;
+    void source.navigate?.(scrollToEntryId)?.then(() => scrollFollow.handleEntryNavigated());
+  }, [loading, scrollToEntryId, currentSessionId, source, scrollFollow]);
 
   const handleToBottom = scrollFollow.handleToBottom;
   const reengageScrollFollow = scrollFollow.handleExplicitScroll;
 
   const handleCompactClick = useCallback(async () => {
     if (!currentSessionId) return;
+    if (!handleCompact) return;
     if (agentRunning) {
       showToast({ kind: "error", message: t("Wait for the current turn to end before compacting.") });
       return;
@@ -382,7 +394,12 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     chatInputRef?.current?.addImages(files);
   }, [chatInputRef]);
 
-  const { isDragOver, handleDragEnter, handleDragOver, handleDragLeave, handleDrop } = useDragDrop(onDrop);
+  const dragDropState = useDragDrop(onDrop);
+  const isDragOver = dragDrop && dragDropState.isDragOver;
+  const handleDragEnter = dragDrop ? dragDropState.handleDragEnter : undefined;
+  const handleDragOver = dragDrop ? dragDropState.handleDragOver : undefined;
+  const handleDragLeave = dragDrop ? dragDropState.handleDragLeave : undefined;
+  const handleDrop = dragDrop ? dragDropState.handleDrop : undefined;
 
   const timeline = useMemo(
     () => buildChatTimeline({ messages, entryIds, entryTimestamps }),
@@ -520,11 +537,11 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     return () => setToolCallScrollCallback(null, tabId);
   }, [isActive, handleScrollToToolCall, tabId]);
 
-  const isEmptyNew = isNew && messages.length === 0 && !streamState.isStreaming && !agentRunning;
+  const isEmptyNew = isNew && messages.length === 0 && !isStreaming && !agentRunning;
   const streamingErrorAlreadyRendered = streamingStoreIsError && messages.some((message) =>
     message.role === "assistant" && message.stopReason === "error",
   );
-  const isStreamingThinking = streamState.isStreaming && streamingStoreIsThinking;
+  const isStreamingThinking = isStreaming && streamingStoreIsThinking;
   const turnActivity = isStreamingThinking ? (
     <LoadingState label={t("Thinking...")} variant="dot-pulse" elapsedSince={turnElapsedSince} />
   ) : streamingStoreIsBody ? (
@@ -562,13 +579,12 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
   useEffect(() => {
     readAloudPlayer.stop();
   }, [sessionId]);
-  const confirm = useConfirm();
+  const confirm = useOptionalConfirm();
 
   const {
     isAutoNaming,
     canAutoName,
     handleAutoName,
-    handleFirstAssistantReady: autoNameFirstAssistantReady,
   } = useAutoNaming({
     session,
     agentRunning,
@@ -580,10 +596,6 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     onRenameCompleted,
     onFirstAssistantReady,
   });
-  useEffect(() => {
-    autoNameReadyRef.current = autoNameFirstAssistantReady;
-  }, [autoNameFirstAssistantReady]);
-
   const headerActions = useMemo(() => ({
     onExport: handleExport,
     exportVisible: Boolean(session) && !agentRunning,
@@ -593,7 +605,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     canAutoName,
     isAutoNaming,
     onCompact: handleCompactClick,
-    compactVisible: Boolean(session) && !agentRunning,
+    compactVisible: Boolean(session) && !agentRunning && Boolean(handleCompact),
     isCompacting: agentPhase?.kind === "compacting",
     compactDisabled: agentRunning,
     onSetNotifyChannel: setNotifyChannel,
@@ -608,6 +620,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     canAutoName,
     isAutoNaming,
     handleCompactClick,
+    handleCompact,
     agentPhase,
     setNotifyChannel,
     boundChannelId,
@@ -632,6 +645,10 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
   );
 
   useEffect(() => {
+    if (!slashMenu) {
+      setSlashResources([]);
+      return;
+    }
     const controller = new AbortController();
     const params = sessionId
       ? `sessionId=${encodeURIComponent(sessionId)}`
@@ -658,7 +675,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
     void loadSlashResources();
 
     return () => controller.abort();
-  }, [sessionId, newSessionCwd]);
+  }, [sessionId, newSessionCwd, slashMenu]);
 
   const [username, setUsername] = useState<string | null>(null);
   useEffect(() => {
@@ -699,7 +716,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
         permissionMode={permissionMode}
-        onPermissionModeToggle={canSwitchPermissionMode && isPermissionMode(permissionMode)
+        onPermissionModeToggle={canSwitchPermissionMode && isPermissionMode(permissionMode) && handlePermissionModeChange
           ? () => {
               void handlePermissionModeChange(flippedPermissionMode(permissionMode));
             }
@@ -707,7 +724,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
         availableThinkingLevels={availableThinkingLevels}
         thinkingLevelMap={currentThinkingLevelMap}
         retryInfo={retryInfo}
-        suggestedPrompt={suggestedPromptText}
+        suggestedPrompt={suggestedPrompt}
         slashResources={slashResources}
         slashResourceKey={slashResourceKey}
         onSlashAction={(action) => {
@@ -722,9 +739,15 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
         onDraftChange={onDraftChange}
         cwd={cwd ?? null}
         onCwdChange={onCwdChange ?? (() => {})}
-        showNotifyPicker={isEmptyNew}
+        contextUsage={contextUsage}
+        sessionStats={sessionStats}
+        contextComposition={contextComposition}
+        showNotifyPicker={notifyChannels && isEmptyNew}
         notifyChannelId={pickedChannelId}
         onNotifyChannelChange={setPickedChannelId}
+        attachFiles={attachFiles}
+        voiceInputEnabled={voiceInputEnabled}
+        slashMenu={slashMenu}
       />
     </>
   );
@@ -787,6 +810,51 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
               <line x1="87.5" y1="66.5" x2="85.4" y2="68.6"/>
             </g>
           </svg>
+        </div>
+      )}
+
+      {permissionCard && pendingPermission && (
+        <PermissionDialog
+          request={{
+            toolCallId: pendingPermission.toolCallId,
+            ruleName: pendingPermission.ruleName,
+            command: pendingPermission.command,
+            sessionId: currentSessionId ?? "",
+          }}
+          decisions={["allow_once", "deny"]}
+          onDecide={(decision) => {
+            if (decision === "allow_similar") return;
+            void source.respondPermission(pendingPermission.toolCallId, decision);
+          }}
+        />
+      )}
+      {permissionCard && permissionTimedOut && !pendingPermission && (
+        <div
+          role="status"
+          style={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            top: 12,
+            zIndex: 60,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            style={{
+              background: "var(--bg-panel)",
+              border: "1px solid var(--panel-border)",
+              borderRadius: "var(--radius-sm)",
+              boxShadow: "var(--elevation-1)",
+              color: "var(--text-muted)",
+              fontSize: 12,
+              padding: "6px 10px",
+            }}
+          >
+            {t("Confirmation timed out. The command was not run. Try again.")}
+          </div>
         </div>
       )}
 
@@ -859,7 +927,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                       if (r === "user") break;
                       if (r === "assistant") { showTimestamp = false; break; }
                     }
-                    if (showTimestamp && streamState.isStreaming && idx === messages.length - 1) {
+                    if (showTimestamp && isStreaming && idx === messages.length - 1) {
                       showTimestamp = false;
                     }
                   }
@@ -1049,7 +1117,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     <>
                       {(streamingStartedThisTurn || streamingStoreHasContent || streamingRendered.length > 0 || trailingNodes.length > 0) && (
                         <StreamingMessageViewport
-                          tabId={streamingKey}
+                          streaming={source.streaming}
                           maxHeight={streamingViewportMaxHeight}
                           userScrollingUpRef={userScrolledUpRef}
                           onResumeAutoScroll={handleStreamingResumeAutoScroll}
@@ -1059,7 +1127,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                           {trailingNodes}
                           {!streamingErrorAlreadyRendered && (
                             <StreamingBubble
-                              tabId={streamingKey}
+                              streaming={source.streaming}
                               toolResults={toolResultsMap}
                               modelNames={modelNames}
                               modelIcons={modelIcons}
@@ -1084,7 +1152,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
 
             {!liveTurnActive && !streamingErrorAlreadyRendered && (
               <StreamingBubble
-                tabId={streamingKey}
+                streaming={source.streaming}
                 toolResults={toolResultsMap}
                 modelNames={modelNames}
                 modelIcons={modelIcons}

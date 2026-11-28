@@ -73,6 +73,7 @@ describe("h5 idle release", () => {
     writeH5SessionMapping(slug, "i1", {
       sessionId: "s1",
       sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
       lastActiveAt: staleAt,
     });
     const wrapper = fakeWrapper();
@@ -94,6 +95,7 @@ describe("h5 idle release", () => {
     writeH5SessionMapping(slug, "i1", {
       sessionId: "s1",
       sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
       lastActiveAt,
     });
     const wrapper = fakeWrapper();
@@ -109,6 +111,7 @@ describe("h5 idle release", () => {
     writeH5SessionMapping(slug, "i1", {
       sessionId: "s1",
       sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
       lastActiveAt,
     });
     const wrapper = fakeWrapper({
@@ -126,6 +129,7 @@ describe("h5 idle release", () => {
     writeH5SessionMapping(slug, "i1", {
       sessionId: "s1",
       sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
       lastActiveAt,
     });
     const wrapper = fakeWrapper({ isRunning: () => true });
@@ -140,6 +144,7 @@ describe("h5 idle release", () => {
     writeH5SessionMapping(slug, "i1", {
       sessionId: "s1",
       sessionFile: "/tmp/s1.jsonl",
+      source: "h5",
       lastActiveAt,
     });
     rpcMocks.getRpcSession.mockReturnValue(fakeWrapper());
@@ -292,6 +297,7 @@ describe("rpc h5 port", () => {
       isAlive: () => true,
       isRunning: () => false,
       snapshotPendingGates: () => [],
+      applyTransientPermissionMode: () => {},
       send,
     });
 

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import type { SessionInfo, Workspace, WorkspacesResponse } from "@/lib/shared/types";
+import type { SessionInfo, Workspace } from "@/lib/shared/types";
 import { FileExplorer } from "../files/FileExplorer";
 import { notifyMutated } from "@/lib/client/git-status-store";
 import { ProfileBlock } from "../settings/ProfileBlock";
@@ -13,6 +13,7 @@ import { MorphToggleIcon } from "../ui/MorphToggleIcon";
 import { RefreshIconButton } from "../ui/RefreshIconButton";
 import { CHECK, CHEVRONS_UP } from "@/lib/client/icon-paths";
 import { MultiCwdList, type CwdSessionsState } from "./MultiCwdList";
+import type { SessionMenuActions } from "./SessionItem";
 import { CwdSessionsModal } from "./CwdSessionsModal";
 import { SidebarSection } from "../ui/SidebarSection";
 import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
@@ -21,7 +22,13 @@ import { MAIN_VIEW_SPECS, MAIN_VIEW_SPEC_BY_KIND, type MainViewKind } from "@/li
 import { resolveMainViewNav } from "@/lib/shared/main-view-nav";
 import { MAIN_VIEW_NAV_ICON_BY_KIND } from "@/lib/client/main-view-icons";
 import { PopoverPortal, useDismissableLayer } from "../ui/popover";
-import { appendSessionDateRange, localSessionDay, matchesSessionDate } from "@/lib/shared/session-date-filter";
+import { localSessionDay, matchesSessionDate } from "@/lib/shared/session-date-filter";
+import { parseSessionSourceList } from "@/lib/shared/session-source-marker";
+import {
+  desktopSessionListSource,
+  type SessionListScope,
+  type SessionListSource,
+} from "@/lib/client/session-list-source";
 import {
   SESSION_PAGE_SIZE_GROUPED,
   SIDEBAR_LOAD_MORE_THRESHOLD_PX,
@@ -60,6 +67,11 @@ interface Props {
   onOpenSettings?: () => void;
   onLogout?: () => void;
   profileRefreshKey?: number;
+  sessionListSource?: SessionListSource;
+  scope?: SessionListScope;
+  sessionActions?: SessionMenuActions;
+  explorer?: boolean;
+  explorerCwd?: string;
 }
 
 const SESSIONS_CONTENT_HEIGHT_PX = 1 * 34 + 6 * SESSION_ROW_HEIGHT_PX + 5 * 6 + 4 + 12;
@@ -197,7 +209,13 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   );
 }
 
-export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey }: Props) {
+export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
+  const scopeCwd = scope?.cwd;
+  const scopeSourcesKey = scope?.sources?.join(",") ?? "";
+  const scopeSources = useMemo(
+    () => parseSessionSourceList(scopeSourcesKey) ?? null,
+    [scopeSourcesKey],
+  );
   const { byId: runningById } = useRunningSessions();
   const { t } = useI18n();
   const toast = useToast();
@@ -274,7 +292,9 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
   const [expandedCwd, setExpandedCwd] = useState<string | null>(null);
   const assistantActive = assistantActiveProp ?? false;
   const assistantCwd = assistantCwdProp ?? null;
-  const explorerCwd = assistantActive ? assistantCwd : selectedCwdProp;
+  const explorerCwd = explorer
+    ? (explorerCwdOverride ?? (assistantActive ? assistantCwd : selectedCwdProp))
+    : null;
   const activeCwd = selectedSession?.cwd ?? selectedCwdProp ?? null;
   const cwdHeaderRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const sessionsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -335,13 +355,13 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
     else setLoadingMoreWorkspaces(true);
     setWorkspaceLoadError(null);
     try {
-      const params = new URLSearchParams();
-      params.set("limit", String(limitOverride ?? WORKSPACE_PAGE_SIZE));
-      if (mode === "reset") appendSessionDateRange(params, today, "today");
-      if (cursor) params.set("cursor", cursor);
-      const res = await fetch(`/api/workspaces?${params.toString()}`, { signal: controller.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as WorkspacesResponse;
+      const data = await sessionListSource.listWorkspaces({
+        cwd: scopeCwd,
+        sources: scopeSources,
+        dateRange: mode === "reset" ? today : null,
+        limit: limitOverride ?? WORKSPACE_PAGE_SIZE,
+        cursor,
+      }, controller.signal);
       if (controller.signal.aborted) return;
       if (data.todaySessions) setTodaySessions(data.todaySessions);
       if (mode === "reset") {
@@ -367,7 +387,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
         else setLoadingMoreWorkspaces(false);
       }
     }
-  }, [toast, today]);
+  }, [toast, today, sessionListSource, scopeCwd, scopeSources]);
 
   const fetchCwdSessions = useCallback(async (
     cwd: string,
@@ -401,13 +421,12 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
     });
 
     try {
-      const params = new URLSearchParams();
-      params.set("cwd", cwd);
-      params.set("limit", String(limitOverride ?? SESSION_PAGE_SIZE_GROUPED));
-      if (cursor) params.set("cursor", cursor);
-      const res = await fetch(`/api/sessions?${params.toString()}`, { signal: controller.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { sessions: SessionInfo[]; nextCursor: string | null };
+      const data = await sessionListSource.listSessions({
+        cwd,
+        sources: scopeSources,
+        limit: limitOverride ?? SESSION_PAGE_SIZE_GROUPED,
+        cursor,
+      }, controller.signal);
       if (controller.signal.aborted) return;
       setPerCwdSessions((prev) => {
         const existing = prev[cwd];
@@ -448,7 +467,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
     } finally {
       if (cwdAbortRefs.current.get(cwd) === controller) cwdAbortRefs.current.delete(cwd);
     }
-  }, []);
+  }, [sessionListSource, scopeSources]);
 
   useEffect(() => {
     const controllers = cwdAbortRefs.current;
@@ -950,6 +969,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
         onOpenCwdSessions={openCwdSessions}
         onSessionRenamed={handleSessionRenamed}
         onSessionDeleted={handleSessionDeleted}
+        sessionActions={sessionActions}
         onNewSession={onNewSession}
       />
       </SidebarSection>

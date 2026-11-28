@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { matchesSessionDate, parseSessionDateRange } from "@/lib/shared/session-date-filter";
 import { isUserVisibleSession } from "@/lib/shared/session-visibility";
+import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/session-source-marker";
 import {
   listAllSessionsHeaderOnly,
   searchSessionsPaged,
@@ -8,29 +9,11 @@ import {
 import { getRpcSession } from "@/lib/server/rpc-manager";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 import { resolveSessionPermissions, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
+import { decodeSessionCursor, encodeSessionCursor } from "@/lib/server/session-cursor";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import type { SessionInfo } from "@/lib/shared/types";
 
 const log = createLogger("api/sessions");
-
-interface Cursor {
-  modified: string;
-  id: string;
-}
-
-function encodeCursor(c: Cursor): string {
-  return Buffer.from(JSON.stringify(c), "utf8").toString("base64url");
-}
-
-function decodeCursor(raw: string): Cursor | null {
-  try {
-    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<Cursor>;
-    if (typeof parsed.modified === "string" && typeof parsed.id === "string") {
-      return { modified: parsed.modified, id: parsed.id };
-    }
-  } catch {}
-  return null;
-}
 
 function recentCwds(sessions: SessionInfo[], topN: number): string[] {
   const latestByCwd = new Map<string, string>();
@@ -53,14 +36,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid session date range" }, { status: 400 });
   }
   const cwd = url.searchParams.get("cwd") || undefined;
+  const sources = parseSessionSourceList(url.searchParams.get("sources"));
+  if (sources === undefined) {
+    return NextResponse.json({ error: "Invalid session sources" }, { status: 400 });
+  }
   const limitRaw = url.searchParams.get("limit");
   const cursorRaw = url.searchParams.get("cursor");
   const q = url.searchParams.get("q")?.trim() || "";
   const limit = limitRaw ? Math.max(1, parseInt(limitRaw, 10) || 0) : 0;
-  const cursor = cursorRaw ? decodeCursor(cursorRaw) : null;
+  const cursor = cursorRaw ? decodeSessionCursor(cursorRaw) : null;
 
   log.debug("list sessions requested", {
     cwd,
+    sources: sources ?? undefined,
     limit: limit || undefined,
     hasCursor: !!cursor,
     q: q ? `${q.length}ch` : undefined,
@@ -74,7 +62,9 @@ export async function GET(request: Request) {
       ...row,
       ...sessionPermissionFields(permissionStates[row.id]),
     });
-    const all = allSessions.filter((session) => isUserVisibleSession(session, subagentIds));
+    const all = allSessions
+      .filter((session) => isUserVisibleSession(session, subagentIds))
+      .filter((session) => matchesSessionSources(session.source, sources));
     const recent = recentCwds(all, 5);
 
     if (q && limit > 0) {
@@ -100,7 +90,7 @@ export async function GET(request: Request) {
         durationMs: elapsedMs(startedAt),
       });
       const nextCursor = search.nextCursor
-        ? encodeCursor({ modified: "", id: search.nextCursor })
+        ? encodeSessionCursor({ modified: "", id: search.nextCursor })
         : null;
       return NextResponse.json({
         sessions: enriched,
@@ -124,7 +114,7 @@ export async function GET(request: Request) {
       page = filtered.slice(startIdx, startIdx + limit);
       const hasMore = startIdx + limit < filtered.length;
       if (hasMore && page.length > 0) {
-        nextCursor = encodeCursor({
+        nextCursor = encodeSessionCursor({
           modified: page[page.length - 1].modified,
           id: page[page.length - 1].id,
         });

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
+import { registerH5Instance, releaseH5Instance } from "@/lib/server/open-management/h5-instances";
 import {
-  registerH5Instance,
-  releaseH5Instance,
-} from "@/lib/server/open-management/h5-instances";
-import { releaseIdleH5Sessions } from "@/lib/server/open-management/h5-service";
+  releaseH5InstanceBinding,
+  releaseIdleH5Sessions,
+} from "@/lib/server/open-management/h5-service";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 
@@ -29,6 +29,7 @@ export async function POST(req: Request, { params }: RouteContext): Promise<Resp
 
   if (payload.action === "release") {
     releaseH5Instance(slug, instanceId);
+    releaseH5InstanceBinding(slug, instanceId);
     return NextResponse.json({ released: true });
   }
 

@@ -1,5 +1,6 @@
 import type { SessionPermissionMode } from "./permission-mode";
 import type { MessageOrigin } from "./message-origin";
+import type { SessionSourceKind } from "./session-source-marker";
 
 interface SessionEntryBase {
   type: string;
@@ -205,6 +206,7 @@ export interface SessionInfo {
   parentSessionId?: string;
   running: boolean;
   assistant?: boolean;
+  source?: SessionSourceKind;
   permissionMode?: SessionPermissionMode;
   background?: boolean;
 }

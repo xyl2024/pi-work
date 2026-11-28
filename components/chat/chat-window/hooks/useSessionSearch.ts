@@ -15,7 +15,7 @@ export interface UseSessionSearchOptions {
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   messageRefs: RefObject<Array<HTMLDivElement | null>>;
   onExplicitScroll: () => void;
-  onNavigate: (leafId: string) => void;
+  onNavigate?: (leafId: string) => void;
 }
 
 export interface UseSessionSearchResult {
@@ -93,7 +93,7 @@ export function useSessionSearch({
 
   const handleJumpTo = useCallback(
     (entryId: string, leafId: string) => {
-      onNavigate(leafId);
+      onNavigate?.(leafId);
       setPendingJumpEntryId(entryId);
     },
     [onNavigate],

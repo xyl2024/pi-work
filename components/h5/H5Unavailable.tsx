@@ -1,16 +1,14 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
-import styles from "./H5ChatPage.module.css";
+import { H5StateNotice } from "@/components/h5/H5StateNotice";
 
 export function H5Unavailable() {
   const { t } = useI18n();
   return (
-    <div className={styles.unavailable}>
-      <div className={styles.unavailableTitle}>{t("This link is unavailable")}</div>
-      <div className={styles.unavailableText}>
-        {t("Ask for a new link from whoever shared it.")}
-      </div>
-    </div>
+    <H5StateNotice
+      title={t("This link is unavailable")}
+      detail={t("Ask for a new link from whoever shared it.")}
+    />
   );
 }

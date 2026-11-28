@@ -4,6 +4,11 @@ import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
 import type { SessionEvent } from "../shared/session-events";
 import { buildMessageOriginEntryData, isMessageOrigin, normalizeMessageOrigin, MESSAGE_ORIGIN_ENTRY_TYPE, type MessageOrigin } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
+import {
+  SESSION_SOURCE_ENTRY_TYPE,
+  buildSessionSourceMarkerData,
+  runtimeSourceToSessionSource,
+} from "../shared/session-source-marker";
 import { ASSISTANT_SYSTEM_PROMPT } from "../shared/assistant-prompt";
 import { extractMessageText } from "../shared/message-content";
 import type { AgentMessage } from "../shared/types";
@@ -163,6 +168,15 @@ export class AgentSessionWrapper {
 
   get permissionMode(): SessionPermissionMode {
     return this._permissionMode;
+  }
+
+  applyTransientPermissionMode(mode: SessionPermissionMode): void {
+    if (this.background) return;
+    if (this._permissionMode === mode) return;
+    this._permissionMode = mode;
+    if (mode === "confirm") this.gates.clearSessionMemo();
+    this.emit({ type: "permission_mode_changed", mode });
+    log.info("permission mode applied without persisting", { sessionId: this.sessionId, mode });
   }
 
   get isBackgroundSession(): boolean {
@@ -1077,6 +1091,13 @@ export async function startRpcSession(
       inner.sessionManager.appendCustomEntry(
         ASSISTANT_SESSION_ENTRY_TYPE,
         buildAssistantSessionMarkerData(),
+      );
+    }
+
+    if (isNewSession) {
+      inner.sessionManager.appendCustomEntry(
+        SESSION_SOURCE_ENTRY_TYPE,
+        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource)),
       );
     }
 

@@ -4,7 +4,7 @@ import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { useI18n } from "@/hooks/useI18n";
-import { encodeFilePathForApi } from "@/lib/shared/file-paths";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { useToast } from "../../ui/Toast";
 import { Tooltip } from "../../ui/Tooltip";
 import { formatSize, type FileViewerProps } from "./utils";
@@ -31,6 +31,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
   const [showOutline, setShowOutline] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const esRef = useRef<EventSource | null>(null);
+  const access = useFileAccess();
   const pageInputRef = useRef<HTMLInputElement>(null);
   const outlineBtnRef = useRef<HTMLButtonElement>(null);
   const numPagesRef = useRef(0);
@@ -51,8 +52,9 @@ export function PdfViewer({ filePath }: FileViewerProps) {
       esRef.current = null;
     }
 
-    const encoded = encodeFilePathForApi(filePath);
-    const es = new EventSource(`/api/files/${encoded}?type=watch`);
+    const watchUrl = access.watchUrl(filePath);
+    if (watchUrl === null) return;
+    const es = new EventSource(watchUrl);
     esRef.current = es;
 
     es.addEventListener("connected", () => setWatching(true));
@@ -70,7 +72,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
       es.close();
       esRef.current = null;
     };
-  }, [filePath]);
+  }, [filePath, access]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -121,8 +123,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
     setShowOutline(false);
   }
 
-  const encoded = encodeFilePathForApi(filePath);
-  const src = `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
+  const src = access.readUrl(filePath, bust || undefined);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function flattenOutline(items: any[], doc: any, depth: number): Promise<Array<{ title: string; pageNumber: number; depth: number }>> {

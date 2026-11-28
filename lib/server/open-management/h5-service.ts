@@ -10,19 +10,26 @@ import { basenameOf } from "../../shared/cwd-basename";
 import { resolveH5ChannelBySlug } from "../open-api/credentials";
 import { isModelAllowed, type H5Config, type ModelRef } from "../../shared/h5-config";
 import type { MessageOrigin } from "../../shared/message-origin";
-import { registerH5Instance, clearH5Instances } from "./h5-instances";
+import type { SessionSourceKind } from "../../shared/session-source-marker";
+import { sessionSourceOf } from "../../shared/session-source-marker";
+import { registerH5Instance, clearH5Instances, isH5InstanceActive } from "./h5-instances";
 import {
   H5_IDLE_RELEASE_MS,
   H5_PERMISSION_GATE_TIMEOUT_MS,
   H5_QUEUE_LIMIT,
 } from "../../shared/h5-limits";
+import { resolveSessionPath } from "../session-reader";
+import { readSessionPermissionMode } from "../session-permission-mode";
+import { listH5Sessions } from "./h5-session-list";
 import {
+  bindH5Session,
   clearH5SessionInstances,
   h5SlugOf,
   listH5SessionInstances,
   listH5SessionMappings,
   readH5SessionMapping,
   touchH5SessionMapping,
+  unbindH5Session,
   writeH5SessionMapping,
 } from "./h5-sessions";
 
@@ -135,6 +142,30 @@ function h5RuntimeOptions(config: H5Config): StartRpcSessionOptions {
 function h5Origin(cwd: string): MessageOrigin {
   const alias = readConfig().cwd_aliases[cwd];
   return { kind: "h5", cwd, name: alias ?? basenameOf(cwd) };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function holdChannelPermissionMode(
+  wrapper: AgentSessionWrapper,
+  config: H5Config,
+): void {
+  wrapper.applyTransientPermissionMode(config.permissionMode);
+}
+
+function adoptBoundSession(sessionId: string, config: H5Config): void {
+  const live = getRpcSession(sessionId);
+  if (!live?.isAlive()) return;
+  live.gates.clearSessionMemo();
+  holdChannelPermissionMode(live, config);
+}
+
+function restoreSessionPermission(sessionId: string): void {
+  const live = getRpcSession(sessionId);
+  if (!live?.isAlive()) return;
+  live.applyTransientPermissionMode(readSessionPermissionMode(sessionId));
 }
 
 class RpcH5Session implements H5Session {
@@ -251,7 +282,10 @@ function liveSessionOf(input: H5SessionInput): H5Session | null {
   const mapping = readH5SessionMapping(input.key.slug, input.key.instanceId);
   if (!mapping) return null;
   const live = getRpcSession(mapping.sessionId);
-  if (live?.isAlive()) return new RpcH5Session(live, mapping.sessionId, input.cwd);
+  if (live?.isAlive()) {
+    holdChannelPermissionMode(live, input.config);
+    return new RpcH5Session(live, mapping.sessionId, input.cwd);
+  }
   return null;
 }
 
@@ -271,6 +305,7 @@ export const rpcH5SessionPort: H5SessionPort = {
         writeH5SessionMapping(input.key.slug, input.key.instanceId, {
           sessionId: realSessionId,
           sessionFile: session.sessionFile ?? mapping.sessionFile,
+          source: sessionSourceOf(mapping.source),
         });
       }
       return new RpcH5Session(session, realSessionId, input.cwd);
@@ -280,6 +315,7 @@ export const rpcH5SessionPort: H5SessionPort = {
     writeH5SessionMapping(input.key.slug, input.key.instanceId, {
       sessionId: realSessionId,
       sessionFile: session.sessionFile ?? "",
+      source: "h5",
     });
     return new RpcH5Session(session, realSessionId, input.cwd);
   },
@@ -309,6 +345,88 @@ async function readJsonBody(req: Request): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+export async function handleH5Bind(req: Request, slug: string): Promise<Response> {
+  const resolved = resolveH5ChannelBySlug(slug);
+  if (!resolved) return json({ error: "not_found" }, 404);
+  const payload = await readObjectBody(req);
+  if (!payload) return json({ invalid_request: "body" }, 400);
+  const instanceId = instanceFromRequest(req, payload);
+  if (!instanceId) return json({ invalid_request: "instance" }, 400);
+  const sessionId = typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
+  if (!sessionId) return json({ invalid_request: "session" }, 400);
+
+  const target = (await listH5Sessions(resolved.cwd)).find((row) => row.id === sessionId);
+  if (!target) return json({ error: "session_not_found" }, 404);
+  const sessionFile = await resolveSessionPath(target.id);
+  if (!sessionFile) return json({ error: "session_not_found" }, 404);
+
+  const previous = readH5SessionMapping(slug, instanceId);
+  const bound = bindH5Session(slug, instanceId, {
+    sessionId: target.id,
+    sessionFile,
+    source: target.source,
+  });
+  if (!bound.ok) return json({ error: bound.conflict }, 409);
+  registerH5Instance(slug, instanceId);
+  if (previous && previous.sessionId !== target.id) restoreSessionPermission(previous.sessionId);
+  adoptBoundSession(target.id, resolved.config);
+  return json({ sessionId: target.id }, 200);
+}
+
+export async function handleH5Unbind(req: Request, slug: string): Promise<Response> {
+  if (!resolveH5ChannelBySlug(slug)) return json({ error: "not_found" }, 404);
+  const payload = await readObjectBody(req);
+  if (!payload) return json({ invalid_request: "body" }, 400);
+  const instanceId = instanceFromRequest(req, payload);
+  if (!instanceId) return json({ invalid_request: "instance" }, 400);
+  return json({ unbound: releaseH5InstanceBinding(slug, instanceId) }, 200);
+}
+
+export function releaseH5InstanceBinding(slug: string, instanceId: string): string | null {
+  const previous = unbindH5Session(slug, instanceId);
+  if (!previous) return null;
+  restoreSessionPermission(previous.sessionId);
+  return previous.sessionId;
+}
+
+export async function handleH5NewSession(req: Request, slug: string): Promise<Response> {
+  const resolved = resolveH5ChannelBySlug(slug);
+  if (!resolved) return json({ error: "not_found" }, 404);
+  const payload = await readObjectBody(req);
+  if (!payload) return json({ invalid_request: "body" }, 400);
+  const instanceId = instanceFromRequest(req, payload);
+  if (!instanceId) return json({ invalid_request: "instance" }, 400);
+  const registration = registerH5Instance(slug, instanceId);
+  if (!registration.ok) return json({ error: "busy" }, 503);
+
+  const previous = readH5SessionMapping(slug, instanceId);
+  const tempKey = `__h5__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let started: Awaited<ReturnType<typeof startRpcSession>>;
+  try {
+    started = await startH5RpcSession(tempKey, "", resolved.cwd, resolved.config);
+  } catch {
+    return json({ error: "session_start_failed" }, 500);
+  }
+  const bound = bindH5Session(slug, instanceId, {
+    sessionId: started.realSessionId,
+    sessionFile: started.session.sessionFile ?? "",
+    source: "h5" satisfies SessionSourceKind,
+  });
+  if (!bound.ok) {
+    started.session.destroy();
+    return json({ error: bound.conflict }, 409);
+  }
+  if (previous && previous.sessionId !== started.realSessionId) {
+    restoreSessionPermission(previous.sessionId);
+  }
+  return json({ sessionId: started.realSessionId }, 200);
+}
+
+async function readObjectBody(req: Request): Promise<Record<string, unknown> | null> {
+  const body = await readJsonBody(req);
+  return isRecord(body) ? body : null;
 }
 
 export async function handleH5Prompt(
@@ -461,11 +579,16 @@ export function terminateH5Sessions(cwd: string): void {
 
 export function releaseIdleH5Sessions(now: number): string[] {
   const released: string[] = [];
-  for (const { mapping } of listH5SessionMappings()) {
+  for (const { slug, instanceId, mapping } of listH5SessionMappings()) {
     if (now - mapping.lastActiveAt < H5_IDLE_RELEASE_MS) continue;
+    if (isH5InstanceActive(slug, instanceId, now)) continue;
     const live = getRpcSession(mapping.sessionId);
+    if (live?.isAlive() && live.isRunning()) continue;
+    if (sessionSourceOf(mapping.source) === "web") {
+      releaseH5InstanceBinding(slug, instanceId);
+      continue;
+    }
     if (!live?.isAlive()) continue;
-    if (live.isRunning()) continue;
     if (live.snapshotPendingGates().length > 0) continue;
     if (followUpDepthOf(live) > 0) continue;
     notifyH5SessionEnded(mapping.sessionId, "released");
