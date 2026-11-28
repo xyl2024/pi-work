@@ -83,6 +83,10 @@ export function isMemoryDirty(state: MemoryViewState): boolean {
   return isMemoryContentDirty(state) || isMemoryDraftDirty(state);
 }
 
+export function countMemoryUnsavedChanges(state: MemoryViewState): number {
+  return (isMemoryContentDirty(state) ? 1 : 0) + (isMemoryDraftDirty(state) ? 1 : 0);
+}
+
 const EMPTY_DRAFT = { creating: false, draftName: "", draftContent: "", createError: null };
 
 export function discardMemoryChanges(): void {
@@ -97,7 +101,7 @@ export function discardMemoryChanges(): void {
 }
 
 export async function startMemoryCategoryDraft(): Promise<void> {
-  if (!(await requestMemoryLeave("new_task"))) return;
+  if (!(await requestMemoryLeave("new_object"))) return;
   memoryPanel.patch({
     ...EMPTY_DRAFT,
     creating: true,
@@ -154,7 +158,7 @@ export async function saveMemoryDraft(): Promise<void> {
 }
 
 async function openMemoryFile(file: string | null): Promise<boolean> {
-  if (!(await requestMemoryLeave("select_task"))) return false;
+  if (!(await requestMemoryLeave("select_object"))) return false;
   if (file === null) {
     memoryPanel.patch({
       ...EMPTY_DRAFT,
@@ -167,6 +171,11 @@ async function openMemoryFile(file: string | null): Promise<boolean> {
     });
     return true;
   }
+  await loadMemoryFileDetail(file);
+  return true;
+}
+
+async function loadMemoryFileDetail(file: string): Promise<void> {
   memoryPanel.patch({
     ...EMPTY_DRAFT,
     selectedFile: file,
@@ -180,7 +189,7 @@ async function openMemoryFile(file: string | null): Promise<boolean> {
   });
   try {
     const detail = await fetchMemoryFile(file);
-    if (memoryPanel.get().selectedFile !== file) return true;
+    if (memoryPanel.get().selectedFile !== file) return;
     memoryPanel.patch({
       detailLoading: false,
       content: detail.content,
@@ -188,10 +197,15 @@ async function openMemoryFile(file: string | null): Promise<boolean> {
       openedMtime: detail.mtime,
     });
   } catch (e) {
-    if (memoryPanel.get().selectedFile !== file) return true;
+    if (memoryPanel.get().selectedFile !== file) return;
     memoryPanel.patch({ detailLoading: false, detailError: errorMessage(e) });
   }
-  return true;
+}
+
+export function reloadMemoryFileContent(): void {
+  const state = memoryPanel.get();
+  if (state.selectedFile === null || state.detailLoading) return;
+  void loadMemoryFileDetail(state.selectedFile);
 }
 
 export function selectMemoryFile(file: string | null): void {
@@ -250,7 +264,7 @@ export async function deleteMemoryCategory(file: string): Promise<void> {
   const state = memoryPanel.get();
   if (state.deleting) return;
   if (state.selectedFile === file && isMemoryContentDirty(state)) {
-    if (!(await requestMemoryLeave("select_task"))) return;
+    if (!(await requestMemoryLeave("select_object"))) return;
   }
   memoryPanel.patch({ deleting: true, deleteError: null });
   try {

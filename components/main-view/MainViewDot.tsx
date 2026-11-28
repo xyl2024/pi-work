@@ -18,8 +18,10 @@ const TONE_CLASS: Record<MainViewDotTone, string> = {
 export function MainViewDot({ tone = "on", label }: MainViewDotProps) {
   return (
     <span
+      role={label === undefined ? undefined : "img"}
       aria-label={label}
       aria-hidden={label === undefined ? true : undefined}
+      title={label}
       className={`${styles.dot} ${TONE_CLASS[tone]}`}
     />
   );

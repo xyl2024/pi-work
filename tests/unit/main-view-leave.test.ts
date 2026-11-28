@@ -72,9 +72,14 @@ describe("the four leave intents", () => {
   it("gives every intent one of the four scopes", () => {
     expect(mainViewLeaveScope("leave_main_view")).toBe("leave_view");
     expect(mainViewLeaveScope("switch_main_view")).toBe("switch_view");
-    expect(mainViewLeaveScope("select_task")).toBe("switch_object");
-    expect(mainViewLeaveScope("new_task")).toBe("switch_object");
+    expect(mainViewLeaveScope("select_object")).toBe("switch_object");
+    expect(mainViewLeaveScope("new_object")).toBe("switch_object");
     expect(mainViewLeaveScope("back_to_browse")).toBe("back_page");
+  });
+
+  it("keeps the scheduler's own wording mapped to the generic scopes", () => {
+    expect(mainViewLeaveScope("select_task")).toBe(mainViewLeaveScope("select_object"));
+    expect(mainViewLeaveScope("new_task")).toBe(mainViewLeaveScope("new_object"));
   });
 
   it("covers every intent without a fallback", () => {
@@ -86,6 +91,8 @@ describe("the four leave intents", () => {
   it("guards leaving, switching views and switching objects inside the view", () => {
     expect(guardsMainViewLeave("leave_main_view")).toBe(true);
     expect(guardsMainViewLeave("switch_main_view")).toBe(true);
+    expect(guardsMainViewLeave("select_object")).toBe(true);
+    expect(guardsMainViewLeave("new_object")).toBe(true);
     expect(guardsMainViewLeave("select_task")).toBe(true);
     expect(guardsMainViewLeave("new_task")).toBe(true);
   });

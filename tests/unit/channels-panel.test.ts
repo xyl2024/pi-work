@@ -152,7 +152,7 @@ describe("channels draft guard", () => {
   const INTENTS: readonly MainViewLeaveIntent[] = [
     "leave_main_view",
     "switch_main_view",
-    "select_task",
+    "select_object",
     "discard_page_draft",
   ];
 

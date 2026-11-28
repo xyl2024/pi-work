@@ -1,4 +1,5 @@
 import { MEMORY_DIR_NAME, MEMORY_INDEX_FILE } from "./memory-two-tier";
+import { filterMainViewRows } from "./main-view-filter";
 
 export { MEMORY_DIR_NAME, MEMORY_INDEX_FILE };
 
@@ -51,12 +52,7 @@ export function removeMemoryIndexEntry(indexContent: string, file: string): stri
 }
 
 export function filterMemoryFiles(files: readonly MemoryFileEntry[], query: string): MemoryFileEntry[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return [...files];
-  return files.filter(
-    (entry) =>
-      entry.file.toLowerCase().includes(needle) || entry.description.toLowerCase().includes(needle),
-  );
+  return filterMainViewRows(files, query, (entry) => [entry.file, entry.description]);
 }
 
 export function orderMemoryFileNames(names: readonly string[]): string[] {

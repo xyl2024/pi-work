@@ -1,4 +1,5 @@
 import type { ScheduledTask, TaskRunStatus } from "./scheduler";
+import { filterMainViewRows } from "./main-view-filter";
 import { mainViewListSettled, type MainViewListStateInput } from "./main-view-list-state";
 import { reconcileMainViewSelection } from "./main-view-selection";
 
@@ -8,22 +9,23 @@ export function isSchedulerErrorStatus(status: TaskRunStatus | null): boolean {
   return status === "error" || status === "timeout" || status === "interrupted";
 }
 
+function matchesSchedulerFilter(task: ScheduledTask, filter: SchedulerFilter): boolean {
+  if (filter === "enabled" && !task.enabled) return false;
+  if (filter === "disabled" && task.enabled) return false;
+  if (filter === "error" && !isSchedulerErrorStatus(task.lastRunStatus)) return false;
+  return true;
+}
+
 export function filterSchedulerTasks(
   tasks: readonly ScheduledTask[],
   filter: SchedulerFilter,
   query: string,
 ): ScheduledTask[] {
-  const q = query.trim().toLowerCase();
-  return tasks.filter((task) => {
-    if (filter === "enabled" && !task.enabled) return false;
-    if (filter === "disabled" && task.enabled) return false;
-    if (filter === "error" && !isSchedulerErrorStatus(task.lastRunStatus)) return false;
-    if (q.length > 0) {
-      const haystack = `${task.name} ${task.cron} ${task.prompt}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    return true;
-  });
+  return filterMainViewRows(
+    tasks.filter((task) => matchesSchedulerFilter(task, filter)),
+    query,
+    (task) => [task.name, task.cron, task.prompt],
+  );
 }
 
 export function countSchedulerTasks(tasks: ScheduledTask[], filter: SchedulerFilter): number {

@@ -1,5 +1,6 @@
-export const OPEN_CHANNELS = ["api", "h5"] as const;
+import { filterMainViewRows } from "./main-view-filter";
 
+export const OPEN_CHANNELS = ["api", "h5"] as const;
 export type OpenChannel = (typeof OPEN_CHANNELS)[number];
 
 export const DEFAULT_OPEN_CHANNEL: OpenChannel = "api";
@@ -18,10 +19,5 @@ export function filterOpenManagementRows<T extends { cwd: string }>(
   query: string,
   nameOf: (cwd: string) => string,
 ): T[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return [...rows];
-  return rows.filter(
-    (row) =>
-      nameOf(row.cwd).toLowerCase().includes(needle) || row.cwd.toLowerCase().includes(needle),
-  );
+  return filterMainViewRows(rows, query, (row) => [nameOf(row.cwd), row.cwd]);
 }

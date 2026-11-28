@@ -276,7 +276,7 @@ registerMainViewLeaveGuard("openManagement", {
 
 export async function selectOpenManagementProject(cwd: string): Promise<boolean> {
   if (openManagementPanel.get().selectedCwd === cwd) return true;
-  if (!(await requestMainViewLeave({ view: "openManagement", intent: "select_task" }))) return false;
+  if (!(await requestMainViewLeave({ view: "openManagement", intent: "select_object" }))) return false;
   openManagementPanel.select(cwd);
   return true;
 }

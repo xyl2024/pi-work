@@ -422,26 +422,28 @@
 .dotUnsaved {
   background: var(--accent);
 }
-.dangerButton {
+.dangerIconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-sm);
   height: var(--control-sm);
-  padding: 0 var(--space-3);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--error);
-  font-family: inherit;
-  font-size: var(--fs-12);
-  white-space: nowrap;
   cursor: pointer;
 }
-.dangerButton:hover:not(:disabled) {
+.dangerIconButton:hover:not(:disabled) {
   background: var(--error-bg);
 }
-.dangerButton:disabled {
+.dangerIconButton:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.dangerButton:focus-visible {
+.dangerIconButton:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
 }
