@@ -16,7 +16,7 @@ import {
   submitWechatLoginCode,
   switchChannelWorkspace,
 } from "./channels-io";
-import { isChannelsLeaveGuarded } from "@/lib/shared/channels-close";
+import { isChannelFormDraftDirty, isChannelRenameDirty, isChannelsLeaveDirty, countChannelsDraftChanges } from "@/lib/shared/channels-close";
 import { isLoginInProgress, type LoginPhase } from "@/lib/shared/channels-login";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 import { errorMessage } from "@/lib/shared/error-message";
@@ -54,6 +54,10 @@ export interface ChannelsViewState {
   selectedChannelId: string | null;
   nameDraft: string;
   workspaceDraft: string | null;
+  renameDraft: string | null;
+  renameSaving: boolean;
+  renameError: string | null;
+  query: string;
   busy: boolean;
   login: ChannelsLoginState;
 }
@@ -66,6 +70,10 @@ const INITIAL: ChannelsViewState = {
   selectedChannelId: null,
   nameDraft: "",
   workspaceDraft: null,
+  renameDraft: null,
+  renameSaving: false,
+  renameError: null,
+  query: "",
   busy: false,
   login: IDLE_LOGIN,
 };
@@ -205,16 +213,77 @@ export function reloadChannels(): void {
   channelsPanel.reload();
 }
 
+export function setChannelsQuery(query: string): void {
+  channelsPanel.patch({ query });
+}
+
 export function openChannelDetail(channelId: string): void {
-  channelsPanel.patch({ selectedChannelId: channelId });
+  channelsPanel.patch({ selectedChannelId: channelId, renameDraft: null, renameError: null });
 }
 
 export function clearChannelSelection(): void {
-  channelsPanel.patch({ selectedChannelId: null });
+  channelsPanel.patch({ selectedChannelId: null, renameDraft: null, renameError: null });
+}
+
+export function setChannelRenameDraft(name: string): void {
+  channelsPanel.patch({ renameDraft: name, renameError: null });
+}
+
+export function discardChannelDrafts(): void {
+  stopLogin();
+  channelsPanel.patch({
+    nameDraft: "",
+    workspaceDraft: null,
+    renameDraft: null,
+    renameError: null,
+  });
+}
+
+export async function saveChannelRename(): Promise<{ ok: boolean; error?: string }> {
+  const scope = channelsPanel.scope();
+  const state = scope.get();
+  const channel = state.channels.find((item) => item.id === state.selectedChannelId);
+  if (!channel || state.renameSaving) return { ok: false };
+  const name = (state.renameDraft ?? "").trim();
+  if (!name || name === channel.name) return { ok: false };
+  scope.patch({ renameSaving: true, renameError: null });
+  try {
+    const updated = await patchChannel(channel.id, { name });
+    scope.patch({
+      channels: replaceChannel(scope.get().channels, updated),
+      renameDraft: null,
+      renameSaving: false,
+    });
+    return { ok: true };
+  } catch (e) {
+    scope.patch({ renameSaving: false, renameError: errorMessage(e) });
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+export function selectChannelsDraftState(state: ChannelsViewState): {
+  dirty: boolean;
+  changes: number;
+  formDirty: boolean;
+  renameDirty: boolean;
+} {
+  const channel = state.channels.find((item) => item.id === state.selectedChannelId);
+  const draft = {
+    nameDraft: state.nameDraft,
+    workspaceDraft: state.workspaceDraft,
+    renameDraft: state.renameDraft,
+    channelName: channel?.name ?? null,
+  };
+  return {
+    dirty: isChannelsLeaveDirty({ ...draft, loginPhase: state.login.phase }),
+    changes: countChannelsDraftChanges(draft),
+    formDirty: isChannelFormDraftDirty(draft),
+    renameDirty: isChannelRenameDirty(draft.renameDraft, draft.channelName),
+  };
 }
 
 export function openChannelForm(): void {
-  channelsPanel.patch({ nameDraft: "", workspaceDraft: null });
+  channelsPanel.patch({ nameDraft: "", workspaceDraft: null, renameDraft: null, renameError: null });
   channelsPanel.openPage({ kind: "form" });
 }
 
@@ -307,6 +376,8 @@ export async function removeChannel(channelId: string): Promise<{ ok: boolean; e
     scope.patch({
       channels: scope.get().channels.filter((channel) => channel.id !== channelId),
       selectedChannelId: null,
+      renameDraft: null,
+      renameError: null,
       busy: false,
     });
     return { ok: true };
@@ -350,8 +421,9 @@ export const channelsPanel: PanelViewStore<ChannelsViewState, ChannelsPage, void
   createPanelViewStore(channelsAdapter);
 
 registerMainViewLeaveGuard("channels", {
-  dirty: () => isChannelsLeaveGuarded(channelsPanel.get().login.phase),
-  discard: stopLogin,
+  dirty: () => selectChannelsDraftState(channelsPanel.get()).dirty,
+  changes: () => selectChannelsDraftState(channelsPanel.get()).changes,
+  discard: discardChannelDrafts,
 });
 
 export function useChannelsPanel() {

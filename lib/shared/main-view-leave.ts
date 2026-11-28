@@ -3,7 +3,8 @@ export type MainViewLeaveIntent =
   | "switch_main_view"
   | "back_to_browse"
   | "select_task"
-  | "new_task";
+  | "new_task"
+  | "discard_page_draft";
 
 export interface MainViewLeaveConfirm {
   titleKey: string;
@@ -19,6 +20,7 @@ export const MAIN_VIEW_LEAVE_SCOPE: Record<MainViewLeaveIntent, MainViewLeaveSco
   switch_main_view: "switch_view",
   select_task: "switch_object",
   new_task: "switch_object",
+  discard_page_draft: "switch_object",
   back_to_browse: "back_page",
 };
 
