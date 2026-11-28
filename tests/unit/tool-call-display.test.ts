@@ -334,7 +334,7 @@ describe("describeToolCall shell panels", () => {
     );
 
     expect(view).toMatchObject({
-      icon: "terminal",
+      icon: "square-terminal",
       label: "Run command",
       summary: "Run tests",
       summaryOverflow: "end",
@@ -362,7 +362,7 @@ describe("describeToolCall shell panels", () => {
     );
 
     expect(view).toMatchObject({
-      icon: "terminal",
+      icon: "square-terminal",
       label: "Run command",
       summary: "Get-ChildItem",
       status: "running",

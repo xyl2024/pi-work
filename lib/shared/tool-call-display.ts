@@ -154,7 +154,7 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
 export type ToolCallStatus = "running" | "success" | "error";
 
 export type ToolIconName =
-  | "terminal"
+  | "square-terminal"
   | "file-text"
   | "file-pen"
   | "file-plus"
@@ -197,8 +197,8 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   read: { icon: "file-text", label: "Read file" },
   write: { icon: "file-plus", label: "Write file" },
   edit: { icon: "file-pen", label: "Edit file" },
-  bash: { icon: "terminal", label: "Run command" },
-  powershell: { icon: "terminal", label: "Run command" },
+  bash: { icon: "square-terminal", label: "Run command" },
+  powershell: { icon: "square-terminal", label: "Run command" },
   [SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [LEGACY_SPAWN_SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },

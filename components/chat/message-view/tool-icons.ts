@@ -1,9 +1,9 @@
-import { Blocks, Globe, MessageCircleQuestion, PartyPopper, Puzzle, Search, Bot, FilePen, FilePlus, FileText, Terminal } from "lucide-react";
+import { Blocks, Globe, MessageCircleQuestion, PartyPopper, Puzzle, Search, Bot, FilePen, FilePlus, FileText, SquareTerminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ToolIconName } from "@/lib/shared/tool-call-display";
 
 export const TOOL_ICON_MAP: Record<ToolIconName, LucideIcon> = {
-  terminal: Terminal,
+  "square-terminal": SquareTerminal,
   "file-text": FileText,
   "file-pen": FilePen,
   "file-plus": FilePlus,
