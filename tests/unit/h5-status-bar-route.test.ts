@@ -20,7 +20,7 @@ vi.mock("@/lib/server/interactive-shell", () => ({
 import { GET } from "@/app/api/h5/[slug]/status-bar/route";
 import { enableH5Entry } from "@/lib/server/open-api/credentials";
 import { writeH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
-import { EMPTY_GIT_SUMMARY } from "@/lib/server/status-bar";
+import { EMPTY_GIT_SUMMARY } from "@/lib/shared/git-summary";
 
 const USAGE = {
   inputTokensWithCache: 1200,

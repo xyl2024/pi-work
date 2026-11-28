@@ -166,6 +166,19 @@ function render(state: ShellLayoutState = openState) {
   });
 }
 
+function stubCompactViewport(compact: boolean): void {
+  window.matchMedia = ((query: string) => ({
+    matches: compact,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
 function renderRegions(): string[] {
   return [...container.querySelectorAll("[data-shell-region]")].map(
     (element) => element.getAttribute("data-shell-region") ?? "",
@@ -287,6 +300,44 @@ describe("ShellLayout", () => {
     const backdrop = container.querySelector<HTMLElement>(".sidebar-overlay-backdrop");
     expect(backdrop?.style.pointerEvents).toBe("none");
     expect(backdrop?.style.opacity).toBe("0");
+  });
+
+  it("keeps the desktop right panel inline on a narrow screen", () => {
+    stubCompactViewport(true);
+
+    render();
+
+    expect(region("rightPanel").style.position).toBe("");
+    expect(region("rightPanel").style.width).toBe("32%");
+    expect(region("rightPanel").style.minWidth).toBe("32%");
+  });
+
+  it("overlays the right panel on a narrow screen where the layout asks for it", () => {
+    stubCompactViewport(true);
+
+    act(() => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(ShellLayout, {
+            layout: {
+              ...SHELL_DESKTOP_LAYOUT,
+              regions: SHELL_DESKTOP_LAYOUT.regions.map((spec) =>
+                spec.id === "rightPanel" ? { ...spec, collapse: "overlay" as const } : spec,
+              ),
+            },
+            state: openState,
+            slots: slots(),
+            onCloseSidebar: () => {},
+            onTerminalDragStart: () => {},
+          }),
+        ),
+      );
+    });
+
+    expect(region("rightPanel").style.position).toBe("fixed");
+    expect(region("rightPanel").style.width).toBe("88%");
   });
 });
 

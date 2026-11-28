@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
-import { readGitSummary, machineOsName, machineShellName } from "@/lib/server/status-bar";
+import { readGitSummary, machineOsName } from "@/lib/server/status-bar";
+import { currentInteractiveShellName } from "@/lib/server/interactive-shell";
 import { summarizeSessions } from "@/lib/server/token-audit-store";
 import { listDescendantSubagentSessionIds } from "@/lib/server/subagent-store";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { readH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
 import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
+import type { GitWorkingSummary } from "@/lib/shared/git-summary";
 
 export interface H5StatusBarPayload {
   os: string;
   shell: string;
-  git: Awaited<ReturnType<typeof readGitSummary>>;
+  git: GitWorkingSummary;
   session: SessionUsageSummary | null;
 }
 
@@ -30,7 +32,7 @@ export async function handleH5StatusBar(req: Request, slug: string): Promise<Res
   const mapping = instanceId ? readH5SessionMapping(slug, instanceId) : null;
   const payload: H5StatusBarPayload = {
     os: machineOsName(),
-    shell: machineShellName(),
+    shell: currentInteractiveShellName(),
     git: await readGitSummary(resolved.cwd),
     session: sessionUsage(mapping?.sessionId ?? null),
   };

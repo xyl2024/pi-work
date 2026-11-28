@@ -38,7 +38,9 @@ export function deriveH5ShellConfig(surface: H5Surface): H5ShellConfig {
   return {
     layout: {
       ...SHELL_DESKTOP_LAYOUT,
-      regions: SHELL_DESKTOP_LAYOUT.regions.filter((region) => regions.has(region.id)),
+      regions: SHELL_DESKTOP_LAYOUT.regions
+        .filter((region) => regions.has(region.id))
+        .map((region) => (region.id === "rightPanel" ? { ...region, collapse: "overlay" } : region)),
     },
     sidebar: { ...surface.sidebar, sources: [...surface.sidebar.sources] },
     panelKinds: [...surface.panelKinds],

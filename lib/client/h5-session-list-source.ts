@@ -2,11 +2,7 @@ import type { SessionInfo, Workspace, WorkspacesResponse } from "@/lib/shared/ty
 import { sessionInfoOf } from "@/lib/shared/session-info";
 import type { SessionSourceKind } from "@/lib/shared/session-source-marker";
 import { localSessionDay, matchesSessionDate } from "@/lib/shared/session-date-filter";
-import type {
-  SessionListQuery,
-  SessionListSource,
-  SessionPage,
-} from "./session-list-source";
+import type { SessionListSource, SessionPage } from "./session-list-source";
 
 export interface H5SessionRow {
   id: string;
