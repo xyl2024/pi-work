@@ -18,6 +18,8 @@ import {
   type ThinkingLevel,
 } from "../ThinkingPicker";
 import { MoreMenu, type CollapsedMenuEntry } from "../MoreMenu";
+import { VoiceInputButton } from "./VoiceInputButton";
+import type { VoiceInputPhase } from "@/lib/shared/voice-input";
 import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./metrics";
 import { useToolbarLayout } from "./hooks/useToolbarLayout";
 import { ICONS } from "../../ui/icons";
@@ -77,6 +79,14 @@ export interface BottomToolbarProps {
   showNotifyPicker?: boolean;
   notifyChannelId?: string | null;
   onNotifyChannelChange?: (channelId: string | null) => void;
+
+  voiceInput?: {
+    phase: VoiceInputPhase;
+    elapsedMs: number;
+    level: number;
+    disabled: boolean;
+    onToggle: () => void;
+  } | null;
 }
 
 export function BottomToolbar(props: BottomToolbarProps) {
@@ -100,6 +110,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     onToolSelectionChange, onEnsureAvailableTools,
     customExpanded, toggleCustomExpanded,
     showNotifyPicker = false, notifyChannelId = null, onNotifyChannelChange,
+    voiceInput = null,
   } = props;
 
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
@@ -457,6 +468,16 @@ export function BottomToolbar(props: BottomToolbarProps) {
           />
         )}
         <MoreMenu collapsedItems={collapsedEntries} />
+        {voiceInput && (
+          <VoiceInputButton
+            phase={voiceInput.phase}
+            elapsedMs={voiceInput.elapsedMs}
+            level={voiceInput.level}
+            disabled={voiceInput.disabled}
+            size={chatInputMetrics.toolbarButton}
+            onClick={voiceInput.onToggle}
+          />
+        )}
       </div>
     </div>
   );

@@ -16,7 +16,6 @@ import { useToolsDropdown } from "./chat-input/hooks/useToolsDropdown";
 import { useSlashMenu } from "./chat-input/hooks/useSlashMenu";
 import { useFileMentionMenu } from "./chat-input/hooks/useFileMentionMenu";
 import { BottomToolbar } from "./chat-input/BottomToolbar";
-import { VoiceInputButton } from "./chat-input/VoiceInputButton";
 import { useVoiceInput, type VoiceRecorderFactory } from "./chat-input/hooks/useVoiceInput";
 import { BUILTIN_SLASH_ACTIONS } from "./chat-input/constants";
 import { chatInputMetrics, VOICE_INPUT_ACCENT_COLOR, voiceInputMetrics } from "./chat-input/metrics";
@@ -637,18 +636,6 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             data-hide-v-scrollbar
           />
 
-          {voiceInput.supported && (
-            <VoiceInputButton
-              phase={voiceInput.phase}
-              elapsedMs={voiceInput.elapsedMs}
-              level={voiceInput.level}
-              disabled={disabled}
-              onClick={() => {
-                void voiceInput.toggle();
-              }}
-            />
-          )}
-
           {isStreaming && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, alignSelf: "flex-end" }}>
               {onSteer && (
@@ -841,6 +828,17 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             showNotifyPicker={showNotifyPicker}
             notifyChannelId={notifyChannelId}
             onNotifyChannelChange={onNotifyChannelChange}
+            voiceInput={voiceInput.supported
+              ? {
+                phase: voiceInput.phase,
+                elapsedMs: voiceInput.elapsedMs,
+                level: voiceInput.level,
+                disabled,
+                onToggle: () => {
+                  void voiceInput.toggle();
+                },
+              }
+              : null}
           />
         )}
       </div>
