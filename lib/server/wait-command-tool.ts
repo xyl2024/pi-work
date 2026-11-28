@@ -1,6 +1,10 @@
 import { Type } from "typebox";
 import { defineTool } from "@earendil-works/pi-coding-agent";
-import { getBackgroundShellJobs, type BackgroundShellJob } from "@/lib/server/background-shell-jobs";
+import {
+  getBackgroundShellJobs,
+  type BackgroundShellJob,
+  type BackgroundShellJobs,
+} from "@/lib/server/background-shell-jobs";
 import {
   WAIT_COMMAND_DEFAULT_WAIT_MS,
   WAIT_COMMAND_MAX_WAIT_MS,
@@ -35,8 +39,10 @@ function textResult(text: string) {
 }
 
 function describeStatus(job: BackgroundShellJob): string {
-  if (job.status === "running") return "is still running";
-  if (job.status === "cancelled") return "was cancelled";
+  if (!job.hasEnded) return "is still running";
+  if (job.status === "cancelled") {
+    return job.exitCode === null ? "was cancelled" : `was cancelled (exit code ${job.exitCode})`;
+  }
   return `exited with code ${job.exitCode}`;
 }
 
@@ -58,28 +64,49 @@ async function readWithWait(job: BackgroundShellJob, waitMs: number): Promise<st
   return job.takeUnreadOutput();
 }
 
-export const waitCommandTool = defineTool<typeof WaitCommandParams, WaitCommandDetails | undefined>({
-  name: WAIT_COMMAND_TOOL_NAME,
-  label: "Wait for command",
-  description:
-    "Read a background job that a handed-off bash or powershell call left running. Pass its job id to get the new output since the last read, plus the exit code once it finished. Waits for new output or for the job to exit, up to wait_ms; when it returns before the job ended, the job keeps running and you can call it again.",
-  parameters: WaitCommandParams,
-  promptSnippet: "Read a background command's new output and exit code.",
-  async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-    const sessionId = ctx?.sessionManager.getSessionId();
-    if (!sessionId) return textResult("wait_command needs an active session to find background jobs.");
+export interface WaitCommandToolOptions {
+  jobs?: BackgroundShellJobs;
+}
 
-    const jobId = params.job_id?.trim();
-    if (!jobId) return textResult("Pass job_id: the id a handed-off bash or powershell call reported.");
+export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) {
+  const jobsOf = (): BackgroundShellJobs => toolOptions.jobs ?? getBackgroundShellJobs();
 
-    const job = getBackgroundShellJobs().get(sessionId, jobId);
-    if (!job) return textResult(`No background job ${jobId} in this session.`);
+  return defineTool<typeof WaitCommandParams, WaitCommandDetails | undefined>({
+    name: WAIT_COMMAND_TOOL_NAME,
+    label: "Wait for command",
+    description:
+      "Read a background job that a handed-off bash or powershell call left running. Pass its job id to get the new output since the last read, plus the exit code once it finished. Waits for new output or for the job to exit, up to wait_ms; when it returns before the job ended, the job keeps running and you can call it again. Pass cancel: true to stop the job and its process tree instead, which returns its final output and exit code.",
+    parameters: WaitCommandParams,
+    promptSnippet: "Read or cancel a background command: new output, exit code, and whether it is still running.",
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const sessionId = ctx?.sessionManager.getSessionId();
+      if (!sessionId) return textResult("wait_command needs an active session to find background jobs.");
 
-    const output = await readWithWait(job, clampWaitMs(params.wait_ms));
-    const details: WaitCommandDetails = { jobId: job.id, status: job.status, exitCode: job.exitCode };
-    return {
-      content: [{ type: "text" as const, text: `Background job ${job.id} ${describeStatus(job)}.\n\n${output || "(no new output)"}` }],
-      details,
-    };
-  },
-});
+      const jobId = params.job_id?.trim();
+      if (!jobId) return textResult("Pass job_id: the id a handed-off bash or powershell call reported.");
+
+      const jobs = jobsOf();
+      const job = jobs.get(sessionId, jobId);
+      if (!job) return textResult(`No background job ${jobId} in this session.`);
+
+      if (params.cancel) {
+        await jobs.cancel(job);
+        const output = job.takeUnreadOutput();
+        const statusText = job.hasEnded ? describeStatus(job) : "was cancelled, but its process has not exited yet";
+        return {
+          content: [{ type: "text" as const, text: `Background job ${job.id} ${statusText}.\n\n${output || "(no new output)"}` }],
+          details: { jobId: job.id, status: job.status, exitCode: job.exitCode },
+        };
+      }
+
+      const output = await readWithWait(job, clampWaitMs(params.wait_ms));
+      const details: WaitCommandDetails = { jobId: job.id, status: job.status, exitCode: job.exitCode };
+      return {
+        content: [{ type: "text" as const, text: `Background job ${job.id} ${describeStatus(job)}.\n\n${output || "(no new output)"}` }],
+        details,
+      };
+    },
+  });
+}
+
+export const waitCommandTool = createWaitCommandTool();
