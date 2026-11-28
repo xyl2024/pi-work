@@ -721,8 +721,116 @@ describe("describeToolCall platform tools", () => {
         textResult("p1", "ok", { durationMs: 100 }),
         { t: translate },
       );
-      expect(view).toMatchObject({ icon, label, status: "success", panel: { kind: "json" } });
+      expect(view).toMatchObject({ icon, label, status: "success" });
     }
+  });
+});
+
+describe("describeToolCall ask user questions", () => {
+  const questions = [
+    {
+      header: "Storage",
+      question: "Where should the cache live?",
+      multiSelect: false,
+      required: true,
+      options: [
+        { label: "Disk", description: "Survives restarts", recommended: { reason: "Cold starts stay fast" } },
+        { label: "Memory (Recommended)", description: "Lost on exit" },
+      ],
+    },
+    {
+      header: "Checks",
+      question: "Which checks should run?",
+      multiSelect: true,
+      required: false,
+      options: [
+        { label: "Types", description: "", recommended: { reason: "Catches contract drift" } },
+        { label: "Lint", description: "" },
+      ],
+    },
+  ];
+
+  it("previews the first question instead of an object string", () => {
+    expect(getToolPreview({ toolName: "ask_user_questions", input: { questions: [questions[0]] } }))
+      .toBe("Where should the cache live?");
+    expect(getToolPreview({ toolName: "ask_user_questions", input: { questions } }))
+      .toBe("Storage · Checks");
+    expect(getToolPreview({ toolName: "ask_user_questions", input: { questions: [] } })).toBe("");
+  });
+
+  it("renders structured questions with the answers the user picked", () => {
+    const view = describeToolCall(
+      { toolName: "ask_user_questions", input: { questions } },
+      textResult("q1", "User answered:\n  Storage: Disk", {
+        details: {
+          answers: [
+            { questionIndex: 0, selectedLabels: ["Disk"], otherText: null },
+            { questionIndex: 1, selectedLabels: ["Other"], otherText: "Docs" },
+          ],
+          cancelled: false,
+        },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toEqual({
+      kind: "questions",
+      structured: true,
+      note: null,
+      result: "User answered:\n  Storage: Disk",
+      resultEmpty: false,
+      questions: [
+        {
+          header: "Storage",
+          question: "Where should the cache live?",
+          otherAnswer: null,
+          options: [
+            { label: "Disk", description: "Survives restarts", recommended: true, reason: "Cold starts stay fast", selected: true },
+            { label: "Memory", description: "Lost on exit", recommended: true, reason: null, selected: false },
+          ],
+        },
+        {
+          header: "Checks",
+          question: "Which checks should run?",
+          otherAnswer: "Docs",
+          options: [
+            { label: "Types", description: "", recommended: true, reason: "Catches contract drift", selected: false },
+            { label: "Lint", description: "", recommended: false, reason: null, selected: false },
+          ],
+        },
+      ],
+    });
+    expect(view.copyText).toBe(
+      ["Where should the cache live?", "- Disk", "Which checks should run?", "- Docs"].join("\n"),
+    );
+  });
+
+  it("keeps the result text as a fallback when details are missing", () => {
+    const view = describeToolCall(
+      { toolName: "ask_user_questions", input: { questions: [questions[0]] } },
+      textResult("q1", "User cancelled the question."),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({
+      kind: "questions",
+      structured: false,
+      result: "User cancelled the question.",
+      resultEmpty: false,
+    });
+  });
+
+  it("carries the note the user sent instead of answering", () => {
+    const view = describeToolCall(
+      { toolName: "ask_user_questions", input: { questions: [questions[0]] } },
+      textResult("q1", "User did not answer", {
+        details: { answers: [], cancelled: true, reply: "Ask me later" },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "questions", structured: true, note: "Ask me later" });
+    expect(view.copyText).toBe(`Where should the cache live?\nAsk me later`);
   });
 });
 

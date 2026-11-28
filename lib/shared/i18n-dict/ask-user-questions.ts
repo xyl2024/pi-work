@@ -4,6 +4,8 @@ export const askUserQuestions = {
   "Answers sent": "回答已发送",
   "The agent is continuing…": "智能体会继续处理你的回答…",
   "{n} questions pending": "{n} 个问题待回答",
+  "One question": "1 个问题",
+  "{n} questions": "{n} 个问题",
   "Recommended": "推荐",
   "Why recommended": "推荐理由",
   "Note sent": "附言已发送",

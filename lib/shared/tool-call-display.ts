@@ -1,6 +1,13 @@
 import { getFileName, joinFilePath, normalizeFilePathSlashes } from "./file-paths";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
-import { ASK_USER_QUESTIONS_TOOL_NAME } from "./ask-user-questions-tool-types";
+import {
+  ASK_USER_QUESTIONS_TOOL_NAME,
+  isOtherOptionLabel,
+  resolveOptionRecommendation,
+  type AskUserQuestion,
+  type AskUserQuestionAnswer,
+  type AskUserQuestionsDetails,
+} from "./ask-user-questions-tool-types";
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
 import { formatToolDuration } from "./tool-duration";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
@@ -116,6 +123,21 @@ function subagentPreviewParts(
   }
 }
 
+function askUserQuestionsPreview(input: Record<string, unknown>): string {
+  const questions = Array.isArray(input.questions) ? input.questions : [];
+  const single = questions.length === 1;
+  const parts: string[] = [];
+  for (const question of questions) {
+    if (!question || typeof question !== "object") continue;
+    const record = question as Record<string, unknown>;
+    const text = typeof record.question === "string" ? record.question.trim() : "";
+    const header = typeof record.header === "string" ? record.header.trim() : "";
+    const part = single ? text || header : header;
+    if (part !== "") parts.push(part);
+  }
+  return parts.join(" · ");
+}
+
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
   const input = block.input;
   if (!input || typeof input !== "object") return "";
@@ -146,6 +168,10 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
     }
     case SUBAGENT_TOOL_NAME: {
       parts = subagentPreviewParts(subagentActionOf(input), record, str);
+      break;
+    }
+    case ASK_USER_QUESTIONS_TOOL_NAME: {
+      parts = [askUserQuestionsPreview(record)];
       break;
     }
     case LEGACY_SPAWN_SUBAGENT_TOOL_NAME: {
@@ -186,8 +212,24 @@ export interface DiffLine {
   text: string;
 }
 
+export interface AskUserQuestionsOptionView {
+  label: string;
+  description: string;
+  recommended: boolean;
+  reason: string | null;
+  selected: boolean;
+}
+
+export interface AskUserQuestionsQuestionView {
+  header: string;
+  question: string;
+  options: AskUserQuestionsOptionView[];
+  otherAnswer: string | null;
+}
+
 export type ToolPanel =
   | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
+  | { kind: "questions"; structured: boolean; questions: AskUserQuestionsQuestionView[]; note: string | null; result: string | null; resultEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
   | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
   | { kind: "subagent"; headerLabel: string; headerSub: string | null; timeout: string | null; prompt: string | null; body: string | null; bodyEmpty: boolean }
@@ -326,8 +368,83 @@ function subagentPanelHeader(input: Record<string, unknown>): { headerLabel: str
   }
 }
 
+function askUserQuestionsCopyText(panel: Extract<ToolPanel, { kind: "questions" }>): string {
+  const lines: string[] = [];
+  for (const question of panel.questions) {
+    lines.push(question.question);
+    for (const option of question.options) {
+      if (option.selected) lines.push(`- ${option.label}`);
+    }
+    if (question.otherAnswer !== null) lines.push(`- ${question.otherAnswer}`);
+  }
+  if (panel.note !== null) lines.push(panel.note);
+  return lines.join("\n");
+}
+
+function askUserQuestionsDetailsOf(result?: ToolResultMessage): AskUserQuestionsDetails | null {
+  if (!result || !result.details || typeof result.details !== "object") return null;
+  const details = result.details as { answers?: unknown };
+  if (!Array.isArray(details.answers)) return null;
+  return details as unknown as AskUserQuestionsDetails;
+}
+
+function askUserQuestionsOptionViews(
+  question: AskUserQuestion,
+  answer: AskUserQuestionAnswer | undefined,
+): AskUserQuestionsOptionView[] {
+  const selectedLabels = answer?.selectedLabels ?? [];
+  const options = Array.isArray(question.options) ? question.options : [];
+  const views: AskUserQuestionsOptionView[] = [];
+  for (const option of options) {
+    if (!option || typeof option !== "object") continue;
+    const resolved = resolveOptionRecommendation(option);
+    views.push({
+      label: resolved.label,
+      description: typeof option.description === "string" ? option.description : "",
+      recommended: resolved.recommended,
+      reason: resolved.reason,
+      selected: selectedLabels.some((label) => label === option.label || label === resolved.label),
+    });
+  }
+  return views;
+}
+
+function askUserQuestionsPanel(
+  input: Record<string, unknown>,
+  result: ToolResultMessage | undefined,
+  body: string | null,
+): Extract<ToolPanel, { kind: "questions" }> {
+  const details = askUserQuestionsDetailsOf(result);
+  const answers = details?.answers ?? [];
+  const rawQuestions = Array.isArray(input.questions) ? input.questions : [];
+  const questions: AskUserQuestionsQuestionView[] = [];
+  rawQuestions.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object") return;
+    const question = raw as AskUserQuestion;
+    const answer = answers.find((item) => item.questionIndex === index);
+    const otherSelected = (answer?.selectedLabels ?? []).some(isOtherOptionLabel);
+    const otherText = (answer?.otherText ?? "").trim();
+    questions.push({
+      header: typeof question.header === "string" ? question.header : "",
+      question: typeof question.question === "string" ? question.question : "",
+      options: askUserQuestionsOptionViews(question, answer),
+      otherAnswer: otherSelected ? otherText : null,
+    });
+  });
+  return {
+    kind: "questions",
+    structured: details !== null,
+    questions,
+    note: details?.reply ?? null,
+    result: body,
+    resultEmpty: resultBodyEmpty(result),
+  };
+}
+
 function copyTextOfPanel(panel: ToolPanel): string {
   switch (panel.kind) {
+    case "questions":
+      return askUserQuestionsCopyText(panel);
     case "shell":
       return panel.command;
     case "diff":
@@ -362,6 +479,9 @@ function panelOf(
   }
   if (kind === "file-mutation") {
     return { kind: "diff", path: path ?? "", lines: buildDiffLines(block.toolName, block.input) };
+  }
+  if (block.toolName === ASK_USER_QUESTIONS_TOOL_NAME) {
+    return askUserQuestionsPanel((block.input ?? {}) as Record<string, unknown>, result, body);
   }
   if (block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME) {
     const record = (block.input ?? {}) as Record<string, unknown>;

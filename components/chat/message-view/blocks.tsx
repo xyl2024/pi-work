@@ -7,9 +7,9 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
-import type { DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
+import type { AskUserQuestionsQuestionView, DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
-import { Brain, LoaderCircle } from "lucide-react";
+import { Brain, Check, LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { codeTheme } from "@/lib/client/code-theme";
 import { highlightDiffLines, highlightLines } from "@/components/renderers/CodeTokens";
@@ -261,6 +261,8 @@ function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: Im
       return <TextToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "subagent":
       return <SubagentToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "questions":
+      return <AskUserQuestionsToolCallContent panel={panel} copyText={view.copyText} images={images} />;
     case "json":
       return <JsonToolCallContent label={view.label} status={view.status} panel={panel} copyText={view.copyText} images={images} />;
     default: {
@@ -590,6 +592,147 @@ function SubagentToolCallContent({ panel, status, copyText, images }: {
       }
     >
       <ToolPanelBody body={panel.body} bodyEmpty={panel.bodyEmpty} status={status} />
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type QuestionsPanel = Extract<ToolPanel, { kind: "questions" }>;
+
+const QUESTION_HEADER_CHIP_STYLE: React.CSSProperties = {
+  flexShrink: 0,
+  fontSize: 11,
+  lineHeight: 1.6,
+  color: "var(--text-dim)",
+  background: "var(--bg-panel)",
+  border: "1px solid var(--border-soft)",
+  borderRadius: "var(--radius-pill)",
+  padding: "0 7px",
+};
+
+const QUESTION_RECOMMENDED_STYLE: React.CSSProperties = {
+  flexShrink: 0,
+  fontSize: 10,
+  fontWeight: 600,
+  lineHeight: 1.6,
+  color: "var(--accent)",
+  borderRadius: "var(--radius-pill)",
+  padding: "0 6px",
+};
+
+const QUESTION_SUB_LINE_STYLE: React.CSSProperties = {
+  fontSize: 11.5,
+  lineHeight: 1.45,
+};
+
+function QuestionOptionRow({ label, description, reason, recommended, selected }: {
+  label: string;
+  description: string;
+  reason: string | null;
+  recommended: boolean;
+  selected: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
+        <span style={{ width: 12, flexShrink: 0, display: "inline-flex", color: "var(--accent)", opacity: selected ? 1 : 0 }}>
+          <Check size={12} strokeWidth={3} aria-hidden />
+        </span>
+        <span style={{ fontSize: 12.5, color: selected ? "var(--text)" : "var(--text-muted)", fontWeight: selected ? 600 : 400 }}>
+          {label}
+        </span>
+        {recommended && <span style={QUESTION_RECOMMENDED_STYLE}>{t("Recommended")}</span>}
+      </div>
+      {(description !== "" || reason !== null) && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 1, paddingLeft: 18 }}>
+          {description !== "" && (
+            <span style={{ ...QUESTION_SUB_LINE_STYLE, color: "var(--text-dim)" }}>{description}</span>
+          )}
+          {reason !== null && (
+            <span style={{ ...QUESTION_SUB_LINE_STYLE, color: "var(--text-muted)", borderLeft: "2px solid var(--accent)", paddingLeft: 6 }}>
+              {reason}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuestionRow({ question, first }: { question: AskUserQuestionsQuestionView; first: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      data-scroll-inset
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 5,
+        padding: "8px 10px",
+        borderTop: first ? "none" : "1px solid var(--border-soft)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "baseline", gap: 7, minWidth: 0 }}>
+        {question.header !== "" && <span style={QUESTION_HEADER_CHIP_STYLE}>{question.header}</span>}
+        <span style={{ minWidth: 0, fontSize: 13, lineHeight: 1.5, color: "var(--text)" }}>{question.question}</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        {question.options.map((option, index) => (
+          <QuestionOptionRow
+            key={index}
+            label={option.label}
+            description={option.description}
+            reason={option.reason}
+            recommended={option.recommended}
+            selected={option.selected}
+          />
+        ))}
+        {question.otherAnswer !== null && (
+          <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+            <span style={{ width: 12, flexShrink: 0, display: "inline-flex", color: "var(--accent)" }}>
+              <Check size={12} strokeWidth={3} aria-hidden />
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text)" }}>{t("Other")}</span>
+            <span style={{ minWidth: 0, fontSize: 12.5, color: "var(--text-muted)" }}>{question.otherAnswer}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AskUserQuestionsToolCallContent({ panel, copyText, images }: {
+  panel: QuestionsPanel;
+  copyText: string;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const count = panel.questions.length;
+  const resultStyle: React.CSSProperties = { ...PANEL_BODY_STYLE, borderTop: "1px solid var(--border-soft)" };
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={
+        <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}>
+          {count === 1 ? t("One question") : t("{n} questions", { n: count })}
+        </span>
+      }
+    >
+      {panel.questions.map((question, index) => (
+        <QuestionRow key={index} question={question} first={index === 0} />
+      ))}
+      {panel.note !== null && (
+        <div data-scroll-inset style={{ ...resultStyle, color: "var(--text-muted)" }}>
+          {panel.note}
+        </div>
+      )}
+      {!panel.structured &&
+        (panel.resultEmpty ? (
+          <div style={{ ...resultStyle, ...PANEL_EMPTY_STYLE }}>{t("No output")}</div>
+        ) : panel.result !== null ? (
+          <div data-scroll-inset style={resultStyle}>{panel.result}</div>
+        ) : null)}
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );
