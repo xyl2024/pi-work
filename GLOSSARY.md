@@ -192,7 +192,7 @@ _Avoid_: 思考级别、思考强度（历史叫法，已统一废弃）
 _Avoid_: context、上下文洞察面板（那只是它的一个面板视图）、React Context
 
 **上下文压缩（Compaction）**：
-把较早的对话换成一段摘要以腾出上下文空间的动作；`manual` 由用户点出，`threshold` / `overflow` 由 pi 自主触发（阈值 = 模型窗口 − `reserveTokens`）。Pi Work 只渲染它、并露出 pi 的三个可调项，判定不在本项目。
+把较早的对话换成一段摘要以腾出上下文空间的动作；`manual` 由用户点出，`threshold` / `overflow` 由 pi 自主触发（阈值 = 模型窗口 − `reserveTokens`）。Pi Work 只渲染它、并露出 pi 的三个可调项，判定不在本项目。压缩不是回合边界：pi 会在工具调用之间压缩后继续同一次运行，事件流里的「压缩结束」不等于会话已停。
 _Avoid_: 用「摘要」「总结」指代这次动作（那是压缩产物）；把它当作 Pi Work 自己的功能
 
 **上下文构成（Context Composition）**：

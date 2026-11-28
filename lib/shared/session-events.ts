@@ -125,6 +125,7 @@ export type SessionEventType = SessionEvent["type"];
 export type ReducedSessionEventType =
   | "agent_start"
   | "agent_end"
+  | "agent_settled"
   | "message_start"
   | "message_update"
   | "message_end"
@@ -146,7 +147,8 @@ export type IgnoredSessionEventType = Exclude<SessionEventType, ReducedSessionEv
 
 export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   agent_start: "Clears the runtime error, marks the session running, opens the streaming view.",
-  agent_end: "Closes the low-level run: running flags off, pending model error surfaced.",
+  agent_end: "Marks one low-level run finished and surfaces its model error; the turn stays open because a retry, a compaction or a queued continuation may follow.",
+  agent_settled: "Closes the turn: nothing is left to retry, compact or continue.",
   message_start: "Opens the streaming view, and refreshes the subagent panel for a new subagent call.",
   message_update: "Feeds a streamed token snapshot into the streaming view.",
   message_end: "Commits the finished message, records a model error, requests a context-usage refresh.",
@@ -159,16 +161,14 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   prompt_failed: "Closes the turn with an error and drops the event stream.",
   permission_request: "Hands the dangerous-command confirmation to the permission queue, once per tool call id, and rings.",
   ask_user_questions_request: "Opens the question card (once per tool call id) and rings.",
-  compaction_start: "Marks the session as compacting.",
-  compaction_end: "Leaves compaction, honouring the willRetry branch, and reloads the session.",
+  compaction_start: "Marks the session as compacting; the turn keeps its own running state.",
+  compaction_end: "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
   permission_mode_changed:
     "Mirrors the session's permission mode — what drives the toolbar button, the input border, the badges and the palette entry.",
 };
 
 export const IGNORED_SESSION_EVENTS: Record<IgnoredSessionEventType, string> = {
-  agent_settled:
-    "The overall run settled. The client still ends the turn on agent_end (ADR-0004 wants this revisited); listed here so the difference is a decision, not an oversight.",
   turn_start: "Low-level turn boundary; no part of the UI keys off it.",
   turn_end: "Same boundary on the other side; per-turn tool results arrive through message_end.",
   entry_appended: "A session entry was persisted; the tree arrives via session_tree_update instead.",
@@ -739,17 +739,22 @@ function reduceReducedSessionEvent(
     }
     case "agent_end": {
       const pendingError = state.pendingAssistantError;
-      const hadAssistantError = pendingError !== null;
+      let next = patchSessionRuntimeState(state, "agentPhase", { kind: "waiting_model" });
+      const effects: SessionEventEffect[] = [];
+      if (pendingError) {
+        next = patchSessionRuntimeState(next, "runtimeError", pendingError);
+        effects.push({ kind: "show_error_toast", message: pendingError });
+      }
+      return { state: next, effects };
+    }
+    case "agent_settled": {
+      const hadAssistantError = state.pendingAssistantError !== null;
       const isBody = state.lastAssistantIsBody;
       let next = closeTurn(state);
+      next = patchSessionRuntimeState(next, "pendingAssistantError", null);
       const effects: SessionEventEffect[] = [
         { kind: "settle_stream", message: null, keepForError: hadAssistantError },
       ];
-      if (pendingError) {
-        next = patchSessionRuntimeState(next, "runtimeError", pendingError);
-        next = patchSessionRuntimeState(next, "pendingAssistantError", null);
-        effects.push({ kind: "show_error_toast", message: pendingError });
-      }
       if (hadAssistantError) effects.push({ kind: "play_ui_sound", sound: "agent_failure" });
       else if (isBody) effects.push({ kind: "play_ui_sound", sound: "agent_success" });
       effects.push({ kind: "flash_bot_state", stateKey: isBody ? "happy" : "waking" });
@@ -792,27 +797,20 @@ function reduceReducedSessionEvent(
       };
     }
     case "compaction_start": {
-      let next = patchSessionRuntimeState(state, "agentRunning", true);
-      next = patchSessionRuntimeState(next, "isCompacting", true);
+      let next = patchSessionRuntimeState(state, "isCompacting", true);
       next = patchSessionRuntimeState(next, "agentPhase", { kind: "compacting" });
       return { state: next, effects: [] };
     }
     case "compaction_end": {
-      const willRetry = event.willRetry === true;
+      const running = event.willRetry === true || (event.reason !== "manual" && state.agentRunning);
       let next = patchSessionRuntimeState(state, "isCompacting", false);
+      next = patchSessionRuntimeState(next, "agentRunning", running);
+      next = patchSessionRuntimeState(next, "agentPhase", running ? { kind: "waiting_model" } : null);
       const effects: SessionEventEffect[] = [];
-      if (willRetry) {
-        next = patchSessionRuntimeState(next, "agentRunning", true);
-        next = patchSessionRuntimeState(next, "agentPhase", { kind: "waiting_model" });
-      } else {
-        next = patchSessionRuntimeState(next, "agentRunning", false);
-        next = patchSessionRuntimeState(next, "agentPhase", null);
-        effects.push({ kind: "settle_stream", message: null, keepForError: false });
-      }
       if (event.errorMessage) {
         effects.push({ kind: "show_compaction_error_toast", message: event.errorMessage });
       }
-      if (!willRetry) {
+      if (!running) {
         effects.push({ kind: "reload_session_after_compaction", aborted: event.aborted });
       }
       return { state: next, effects };

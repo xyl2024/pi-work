@@ -201,13 +201,11 @@ export class AgentSessionWrapper {
         }
         const body = extractAssistantBodyText(event.message);
         if (body) this.lastAssistantText = body;
-      } else if (event.type === "agent_end") {
+      } else if (event.type === "agent_settled") {
         void this.deliverSessionNotify();
-        if (!event.willRetry) {
-          void ensureSuggestionForCurrentLeaf(this.sessionId, {
-            onSuggestion: (publication) => this.emitSuggestion(publication),
-          });
-        }
+        void ensureSuggestionForCurrentLeaf(this.sessionId, {
+          onSuggestion: (publication) => this.emitSuggestion(publication),
+        });
       }
       if (event.type === "message_end") {
         this.emitTreeUpdate();
@@ -413,14 +411,9 @@ export class AgentSessionWrapper {
   private updateRunningState(event: SessionEvent): void {
     switch (event.type) {
       case "agent_start":
-      case "compaction_start":
         this._running = true;
         break;
-      case "agent_end":
-        if (event.willRetry !== true) this._running = false;
-        break;
       case "agent_settled":
-      case "compaction_end":
         this._running = false;
         break;
     }

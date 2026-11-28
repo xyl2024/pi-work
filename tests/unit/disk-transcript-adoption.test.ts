@@ -74,7 +74,7 @@ describe("turn end followed by an immediate send", () => {
     let state = createSessionRuntimeState({ messages: [user1, assistant1] });
     const snapshotRead = [user1, assistant1];
 
-    const turnEnd = reduceSessionInput(state, { type: "agent_end", messages: [], willRetry: false });
+    const turnEnd = reduceSessionInput(state, { type: "agent_settled" });
     state = turnEnd.state;
     expect(turnEnd.effects).toContainEqual({ kind: "reload_session_after_turn" });
     expect(state.agentRunning).toBe(false);
