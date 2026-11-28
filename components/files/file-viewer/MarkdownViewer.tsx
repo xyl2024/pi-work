@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "@/hooks/useI18n";
-import { encodeFilePathForApi, getFileName } from "@/lib/shared/file-paths";
-import { useMarkdownComponents } from "@/components/chat/message-view/utils";
+import { encodeFilePathForApi, getFileName, getParentDirPath } from "@/lib/shared/file-paths";
+import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
+import { MarkdownRuntimeProvider } from "@/components/chat/message-view/context";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { MonacoViewer, type MonacoViewerHandle } from "./MonacoViewer";
 import { formatSize, toggleBtnStyle, type FileViewerProps } from "./utils";
@@ -69,8 +70,6 @@ export function MarkdownViewer({
 		}
 		setMode("preview");
 	}, [backToPreview, mode]);
-
-	const markdownComponents = useMarkdownComponents();
 
 	const previewAvailable = size <= PREVIEW_MAX_BYTES || size === 0;
 
@@ -189,9 +188,11 @@ export function MarkdownViewer({
 							margin: "0 auto",
 						}}
 					>
-						<ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-							{content ?? ""}
-						</ReactMarkdown>
+						<MarkdownRuntimeProvider value={{ baseDir: getParentDirPath(filePath) }}>
+							<ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+								{content ?? ""}
+							</ReactMarkdown>
+						</MarkdownRuntimeProvider>
 					</div>
 				</div>
 			) : (

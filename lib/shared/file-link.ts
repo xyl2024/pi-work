@@ -1,4 +1,4 @@
-import { getFileName, normalizeFilePathSlashes } from "./file-paths";
+import { encodeFilePathForApi, getFileName, normalizeFilePathSlashes } from "./file-paths";
 
 const WINDOWS_ABSOLUTE_RE = /^[a-zA-Z]:[\\/]/;
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
@@ -58,4 +58,15 @@ export function resolveFileLink(
   if (!path) return null;
 
   return { path, name: getFileName(path) };
+}
+
+export function resolveMarkdownImageSrc(src: string | null | undefined, baseDir?: string | null): string {
+  const raw = src?.trim() ?? "";
+  if (!raw) return "";
+  if (raw.startsWith("/api/files/")) return raw;
+  const isWindowsAbsolute = WINDOWS_ABSOLUTE_RE.test(raw);
+  if (!isWindowsAbsolute && (SCHEME_RE.test(raw) || raw.startsWith("//"))) return raw;
+  const target = resolveFileLink(raw, baseDir);
+  if (!target) return raw;
+  return `/api/files/${encodeFilePathForApi(target.path)}?type=read`;
 }

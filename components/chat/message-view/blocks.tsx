@@ -18,19 +18,19 @@ import { closeOpenFence } from "@/lib/client/streaming-markdown";
 import { hardenSoftBreaks } from "@/lib/client/markdown-breaks";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
+import { MARKDOWN_COMPONENTS, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
 import { ToolCallSummary } from "./ToolCallSummary";
-import { useCollapseNonce } from "./context";
+import { MarkdownRuntimeProvider, useCollapseNonce, type MarkdownRuntime } from "./context";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
 export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
   if (block.type === "text") {
-    return <TextBlock block={block as TextContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isStreaming} onImageClick={onImageClick} />;
+    return <TextBlock block={block as TextContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isStreaming} onImageClick={onImageClick} cwd={cwd} />;
   }
   if (block.type === "thinking") {
-    return <ThinkingBlock block={block as ThinkingContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isLast && isStreaming} onImageClick={onImageClick} />;
+    return <ThinkingBlock block={block as ThinkingContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isLast && isStreaming} onImageClick={onImageClick} cwd={cwd} />;
   }
   if (block.type === "image") {
     return <ImageBlock block={block as ImageContent} onImageClick={onImageClick} />;
@@ -56,7 +56,6 @@ function ImageBlock({ block, onImageClick }: { block: ImageContent; onImageClick
         <SmartImage
           src={src}
           alt=""
-          loaderSize={96}
           style={{ maxWidth: 240, maxHeight: 240, borderRadius: "var(--radius-sm)", objectFit: "contain", display: "block", border: "1px solid var(--border)" }}
         />
       </span>
@@ -64,21 +63,27 @@ function ImageBlock({ block, onImageClick }: { block: ImageContent; onImageClick
   );
 }
 
-function TextBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick }: { block: TextContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void }) {
+function useMarkdownRuntimeValue(isStreaming?: boolean, onImageClick?: (src: string) => void, baseDir?: string | null): MarkdownRuntime {
+  return useMemo(() => ({ isStreaming, onImageClick, baseDir }), [isStreaming, onImageClick, baseDir]);
+}
+
+function TextBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick, cwd }: { block: TextContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
   const text = highlightTextAsHtml(block.text, keywords, isSearchMatch);
   const source = isStreaming ? closeOpenFence(text) : text;
-  const components = useMarkdownComponents(isStreaming, onImageClick);
+  const runtime = useMarkdownRuntimeValue(isStreaming, onImageClick, cwd);
 
   return (
-    <div className="markdown-body">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {source}
-      </ReactMarkdown>
-    </div>
+    <MarkdownRuntimeProvider value={runtime}>
+      <div className="markdown-body">
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+          {source}
+        </ReactMarkdown>
+      </div>
+    </MarkdownRuntimeProvider>
   );
 }
 
-function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick }: { block: ThinkingContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void }) {
+function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick, cwd }: { block: ThinkingContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const userExpandedRef = useRef(false);
@@ -101,7 +106,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
     });
   };
   const thinkingPreview = useMemo(() => block.thinking.replace(/\s+/g, " ").trim(), [block.thinking]);
-  const components = useMarkdownComponents(isStreaming, onImageClick);
+  const runtime = useMarkdownRuntimeValue(isStreaming, onImageClick, cwd);
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, textarea, select, [contenteditable='true']")) return;
@@ -159,11 +164,13 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
           </svg>
         </div>
         {expanded && (
-          <div className="thinking-expanded markdown-body">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {source}
-            </ReactMarkdown>
-          </div>
+          <MarkdownRuntimeProvider value={runtime}>
+            <div className="thinking-expanded markdown-body">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                {source}
+              </ReactMarkdown>
+            </div>
+          </MarkdownRuntimeProvider>
         )}
       </div>
     </div>
@@ -561,7 +568,6 @@ function SubagentToolCallContent({ panel, status, copyText, images }: {
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const components = useMarkdownComponents();
   const hasFacts = panel.headerLabel !== "" || panel.headerSub !== null || panel.timeout !== null;
   return (
     <ToolCodePanel
@@ -583,7 +589,7 @@ function SubagentToolCallContent({ panel, status, copyText, images }: {
           )}
           {panel.prompt !== null && (
             <div data-scroll-inset className="markdown-body" style={SUBAGENT_PROMPT_STYLE}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
                 {hardenSoftBreaks(panel.prompt)}
               </ReactMarkdown>
             </div>
@@ -789,7 +795,6 @@ function ToolResultImages({ images }: { images: ImageContent[] }) {
             <SmartImage
               src={item.src}
               alt=""
-              loaderSize={96}
               style={{ maxWidth: 240, maxHeight: 240, borderRadius: "var(--radius-sm)", objectFit: "contain", display: "block", border: "1px solid var(--border)" }}
             />
           </span>

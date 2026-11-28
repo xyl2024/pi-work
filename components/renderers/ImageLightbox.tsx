@@ -65,7 +65,6 @@ export function MarkdownImage({ src, alt, resolveSrc, onImageClick, maxWidth = "
       alt={alt ?? ""}
       onClick={handleClick}
       onError={() => setErrored(true)}
-      loaderSize={96}
       style={{ maxWidth, cursor: onImageClick ? "zoom-in" : "default" }}
     />
   );
@@ -259,7 +258,6 @@ export function ImageLightbox({ images, index, onClose, onIndexChange }: {
             draggable={false}
             onError={() => setLoadError(true)}
             onMouseDown={handleMouseDown}
-            loaderSize={192}
             style={{
               maxWidth: "100%",
               maxHeight: "100%",

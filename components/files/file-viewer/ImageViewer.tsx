@@ -129,7 +129,6 @@ export function ImageViewer({ filePath }: { filePath: string }) {
               setError(t("Failed to load image"));
             }}
             title={t("Click to expand")}
-            loaderSize={192}
             style={{
               maxWidth: "100%",
               maxHeight: "100%",

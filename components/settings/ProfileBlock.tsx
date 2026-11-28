@@ -183,7 +183,6 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
               src={avatarSrc}
               alt=""
               onError={() => setAvatarOk(false)}
-              loaderSize={14}
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           )}

@@ -184,7 +184,6 @@ export function ProfileSection({
                 key={`preview-${avatarAttempt}`}
                 src={`/api/profile/avatar?k=${avatarAttempt}`}
                 alt=""
-                loaderSize={28}
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 onError={() => setHasAvatar(false)}
               />

@@ -21,7 +21,7 @@ import {
   type PermissionMode,
 } from "@/lib/shared/permission-mode";
 import { MessageView, CollapseNonceProvider } from "./MessageView";
-import { MessageCallMetricsProvider } from "./message-view/context";
+import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
 import { StreamingBubble } from "./StreamingBubble";
 import { StreamingMessageViewport } from "./StreamingMessageViewport";
@@ -177,6 +177,17 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
       },
     });
   }, [usageSendSignal, tabId, newSessionCwd, newSessionModel, takePendingUsageSend, restorePendingUsageSend, handleSend]);
+
+  const sendPromptHandler = useMemo<PiWorkUiReplyHandler | undefined>(
+    () =>
+      agentRunning
+        ? undefined
+        : {
+            send: (text) => void handleSend(text),
+            fill: (text) => chatInputRef?.current?.replaceAll(text),
+          },
+    [agentRunning, handleSend, chatInputRef],
+  );
 
   const suggestedPromptBusy = agentRunning && agentPhase?.kind !== "compacting";
   const {
@@ -877,14 +888,7 @@ function ChatWindowContent({ tabId, isActive = true, foreground = true, session,
                     variant={opts.variant}
                     spacing={opts.spacing}
                     turnSummary={opts.turnSummary}
-                    onSendPrompt={
-                      agentRunning
-                        ? undefined
-                        : {
-                            send: (text) => void handleSend(text),
-                            fill: (text) => chatInputRef?.current?.replaceAll(text),
-                          }
-                    }
+                    onSendPrompt={sendPromptHandler}
                   />
                 );
                 if (currentRefIdx === -1) return view;

@@ -131,7 +131,6 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
               src={avatarSrc}
               alt=""
               onError={() => setAvatarOk(false)}
-              loaderSize={14}
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           )}
@@ -197,7 +196,6 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
                         <SmartImage
                           src={src}
                           alt=""
-                          loaderSize={96}
                           style={{ maxWidth: 240, maxHeight: 240, borderRadius: "var(--radius-sm)", objectFit: "contain", display: "block", border: "1px solid var(--border)" }}
                         />
                       </span>
