@@ -212,6 +212,7 @@ export type ToolIconName =
   | "message-circle-question"
   | "hourglass"
   | "circle-stop"
+  | "list"
   | "blocks";
 
 export interface DiffLine {
@@ -265,11 +266,13 @@ export interface ToolCallView {
   panel: ToolPanel;
 }
 
-export type ToolTranslator = (key: string) => string;
+export type ToolTranslator = (key: string, params?: Record<string, string | number>) => string;
 
 const WAIT_COMMAND_REGISTRY = { icon: "hourglass", label: "Wait for background job" } as const;
 
 const WAIT_COMMAND_CANCEL_REGISTRY = { icon: "circle-stop", label: "Stop background job" } as const;
+
+const WAIT_COMMAND_LIST_REGISTRY = { icon: "list", label: "List background jobs" } as const;
 
 const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   read: { icon: "file-text", label: "Read file" },
@@ -289,9 +292,22 @@ function toolRegistryEntry(
   block: Pick<ToolCallContent, "toolName" | "input">,
 ): { icon: ToolIconName; label: string } | null {
   if (block.toolName === WAIT_COMMAND_TOOL_NAME) {
-    return block.input?.cancel === true ? WAIT_COMMAND_CANCEL_REGISTRY : WAIT_COMMAND_REGISTRY;
+    if (block.input?.cancel === true) return WAIT_COMMAND_CANCEL_REGISTRY;
+    const jobId = block.input?.job_id;
+    const readsOneJob = typeof jobId === "string" && jobId.trim() !== "";
+    return readsOneJob ? WAIT_COMMAND_REGISTRY : WAIT_COMMAND_LIST_REGISTRY;
   }
   return TOOL_REGISTRY[block.toolName] ?? null;
+}
+
+function waitCommandSummary(
+  panel: Extract<ToolPanel, { kind: "wait-command" }>,
+  translate: ToolTranslator,
+): string {
+  if (panel.jobId !== null) return panel.jobId;
+  return panel.jobs.length === 0
+    ? translate("No background jobs")
+    : translate("{n} background jobs", { n: panel.jobs.length });
 }
 
 function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
@@ -661,9 +677,7 @@ export function describeToolCall(
   const status = toolCallStatus(result);
   const body = result ? extractToolResultContent(result).text : null;
   const panel = panelOf(block, result, path, body, cwd);
-  const summary = path ?? (panel.kind === "wait-command"
-    ? panel.jobId ?? t("List background jobs")
-    : getToolPreview(block));
+  const summary = path ?? (panel.kind === "wait-command" ? waitCommandSummary(panel, t) : getToolPreview(block));
 
   return {
     icon: entry?.icon ?? null,

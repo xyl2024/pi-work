@@ -995,7 +995,12 @@ describe("describeToolCall wait_command", () => {
       { t: translate },
     );
 
-    expect(view.summary).toBe("List background jobs");
+    expect(view).toMatchObject({
+      icon: "list",
+      label: "List background jobs",
+      summary: "{n} background jobs",
+      status: "success",
+    });
     expect(view.panel).toEqual({
       kind: "wait-command",
       jobId: null,
@@ -1020,6 +1025,7 @@ describe("describeToolCall wait_command", () => {
     );
 
     expect(view.panel).toMatchObject({ kind: "wait-command", jobId: null, jobs: [], output: null });
+    expect(view).toMatchObject({ icon: "list", label: "List background jobs", summary: "No background jobs" });
     expect(view.status).toBe("success");
   });
 
