@@ -6,6 +6,7 @@ import {
   isBackgroundPermissionMode,
   type BackgroundPermissionMode,
 } from "@/lib/shared/permission-mode";
+import type { TaskNotification } from "@/lib/shared/notifications";
 import { getAllowedRoots, isPathAllowed } from "../file-access";
 import { createLogger } from "../logger";
 import { SchedulerCapabilityError } from "./errors";
@@ -309,6 +310,46 @@ function modelLine(provider: string | null, modelId: string | null, thinkingLeve
   return thinkingLevel ? `${model}，推理档位 ${thinkingLevel}` : model;
 }
 
+const CLEAR_MODEL = "清空（跟随默认模型）";
+const CLEAR_THINKING_LEVEL = "清空（用模型默认）";
+const CLEAR_TOOL_NAMES = "清空（回到全部工具）";
+const CLEAR_MAX_LIFETIME = "清空（回到默认 2 小时）";
+const CLEAR_NOTIFICATION = "清空（运行结束不再通知）";
+
+function modelTarget(provider: string | null, modelId: string | null): string {
+  if (provider === null && modelId === null) return CLEAR_MODEL;
+  return provider && modelId ? `${provider}/${modelId}` : "未指定（跟随默认模型）";
+}
+
+function toolNamesText(names: string[] | null): string {
+  return names === null ? "全部工具" : names.join(", ") || "（空集）";
+}
+
+function toolNamesTarget(names: string[] | null): string {
+  return names === null ? CLEAR_TOOL_NAMES : toolNamesText(names);
+}
+
+function lifetimeText(ms: number | null): string {
+  if (ms === null) return "默认（2 小时）";
+  if (ms % 60_000 === 0) return `${ms / 60_000} 分钟`;
+  return `${ms} 毫秒`;
+}
+
+function lifetimeTarget(ms: number | null): string {
+  return ms === null ? CLEAR_MAX_LIFETIME : lifetimeText(ms);
+}
+
+function notificationText(notification: TaskNotification | null): string {
+  if (!notification) return "未配置";
+  const channels = notification.channels.map((channel) => `${channel.type}:${channel.recipientId}`).join(", ") || "无频道";
+  const flags = `成功 ${notification.onSuccess ? "是" : "否"} / 失败 ${notification.onError ? "是" : "否"} / 超时 ${notification.onTimeout ? "是" : "否"}`;
+  return `${channels}（${flags}）`;
+}
+
+function notificationTarget(notification: TaskNotification | null): string {
+  return notification === null ? CLEAR_NOTIFICATION : notificationText(notification);
+}
+
 function fullAccessSuffix(): string {
   return PERMISSION_MODE_TEXT.full_access;
 }
@@ -354,16 +395,17 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   if (payload.prompt !== undefined) changed.push(`任务内容：${truncate(task.prompt, 60)} → ${truncate(payload.prompt, 60)}`);
   if (payload.enabled !== undefined) changed.push(`启用：${task.enabled ? "启用" : "停用"} → ${payload.enabled ? "启用" : "停用"}`);
   if (payload.provider !== undefined || payload.modelId !== undefined) {
+    const provider = payload.provider === undefined ? task.provider : payload.provider;
+    const modelId = payload.modelId === undefined ? task.modelId : payload.modelId;
+    changed.push(`模型：${modelLine(task.provider, task.modelId, null)} → ${modelTarget(provider, modelId)}`);
+  }
+  if (payload.thinkingLevel !== undefined) {
     changed.push(
-      `模型：${modelLine(task.provider, task.modelId, task.thinkingLevel)} → ${modelLine(
-        payload.provider ?? task.provider,
-        payload.modelId ?? task.modelId,
-        payload.thinkingLevel ?? task.thinkingLevel,
-      )}`,
+      `推理档位：${task.thinkingLevel ?? "未指定"} → ${payload.thinkingLevel ?? CLEAR_THINKING_LEVEL}`,
     );
   }
   if (payload.toolNames !== undefined) {
-    changed.push(`工具集：${task.toolNames?.join(", ") ?? "全部"} → ${payload.toolNames?.join(", ") ?? "全部"}`);
+    changed.push(`工具集：${toolNamesText(task.toolNames)} → ${toolNamesTarget(payload.toolNames)}`);
   }
   if (payload.permissionMode !== undefined) {
     changed.push(
@@ -373,11 +415,15 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
     );
   }
   if (payload.maxLifetimeMs !== undefined) {
-    changed.push(`超时：${task.maxLifetimeMs ?? "默认"} → ${payload.maxLifetimeMs ?? "默认"}`);
+    changed.push(`超时：${lifetimeText(task.maxLifetimeMs)} → ${lifetimeTarget(payload.maxLifetimeMs)}`);
   }
   if (payload.timezone !== undefined) changed.push(`时区：${task.timezone} → ${timezone}`);
-  const nextRunAt = cronNextRuns(cron, 1, timezone, new Date(now))[0] ?? null;
-  const nextRunText = formatMoment(nextRunAt ?? now, timezone, now);
+  if (payload.notification !== undefined) {
+    changed.push(`通知：${notificationText(task.notification)} → ${notificationTarget(payload.notification)}`);
+  }
+  const enabled = payload.enabled ?? task.enabled;
+  const nextRunAt = enabled ? cronNextRuns(cron, 1, timezone, new Date(now))[0] ?? null : null;
+  const nextRunText = nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, timezone, now);
   const lines = [
     "【定时任务提案 · 修改】",
     `任务：${task.name}（id ${task.id}）`,
@@ -389,27 +435,35 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   return { summary: lines.join("\n"), cronText: describeCron(cron).text, nextRunAt, nextRunText };
 }
 
+function describeSetEnabled(task: ScheduledTask, enabled: boolean, now: number): Described {
+  const nextRunAt = enabled ? cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null : null;
+  const lines = [
+    enabled ? "【定时任务提案 · 恢复】" : "【定时任务提案 · 暂停】",
+    `任务：${task.name}（id ${task.id}）`,
+    enabled
+      ? "状态：停用 → 启用。恢复后按原调度自动触发。"
+      : "状态：启用 → 停用。停用后不再自动触发，已排好的唤醒会被取消。",
+    "30 分钟内有效；同一张票据只能提交一次。",
+  ];
+  return {
+    summary: lines.join("\n"),
+    cronText: describeCron(task.cron).text,
+    nextRunAt,
+    nextRunText: nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, task.timezone, now),
+  };
+}
+
 function describeExisting(kind: ProposalKind, task: ScheduledTask, now: number): Described {
   const nextRunAt = cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null;
   const nextRunText = nextRunAt === null ? "暂无下次运行时间" : formatMoment(nextRunAt, task.timezone, now);
-  const header =
-    kind === "delete"
-      ? "【定时任务提案 · 删除】"
-      : kind === "run_now"
-        ? "【定时任务提案 · 立即运行】"
-        : "【定时任务提案 · 暂停 / 恢复】";
-  const action =
-    kind === "delete"
-      ? "删除后不可恢复。"
-      : kind === "run_now"
-        ? "立即运行会消耗一次模型调用。"
-        : "";
+  const header = kind === "delete" ? "【定时任务提案 · 删除】" : "【定时任务提案 · 立即运行】";
+  const action = kind === "delete" ? "删除后不可恢复。" : "立即运行会消耗一次模型调用。";
   const lines = [
     header,
     `任务：${task.name}（id ${task.id}）`,
     `调度：${cronLine(task.cron, task.timezone)}`,
     `下次运行：${nextRunText}`,
-    ...(action ? [action] : []),
+    action,
     "30 分钟内有效；同一张票据只能提交一次。",
   ];
   return { summary: lines.join("\n"), cronText: describeCron(task.cron).text, nextRunAt, nextRunText };
@@ -469,7 +523,9 @@ export function createProposalStore(deps: ProposalDeps): ProposalStore {
           ? describeCreate(normalized as CreateTaskInput, now)
           : kind === "update"
             ? describeUpdate(normalized as UpdateTaskInput, target!, now)
-            : describeExisting(kind, target!, now);
+            : kind === "set_enabled"
+              ? describeSetEnabled(target!, (normalized as ProposalPayloads["set_enabled"]).enabled, now)
+              : describeExisting(kind, target!, now);
       const proposeId = proposalId();
       const stored: StoredProposal = {
         proposeId,
