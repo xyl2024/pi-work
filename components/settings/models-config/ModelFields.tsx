@@ -3,6 +3,7 @@
 import { useI18n } from "@/hooks/useI18n";
 import { NumberStepper } from "@/components/ui/NumberStepper";
 import { NumericField } from "@/components/ui/NumericField";
+import { MainViewChip } from "@/components/main-view/MainViewChip";
 import { API_OPTIONS } from "./constants";
 import type { ModelEntry } from "./types";
 import { Field, TextInput, Check, IconField, Select } from "./form-fields";
@@ -13,6 +14,14 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { COST_FIELDS, costTierRows, formatThousands } from "@/lib/shared/models-config-cost";
 import { formatModelPrice } from "@/lib/shared/models-config-table";
 import styles from "./ModelFields.module.css";
+
+const CONTEXT_WINDOW_PRESETS = [
+  { value: 128 * 1024, label: "128k" },
+  { value: 200 * 1024, label: "200k" },
+  { value: 256 * 1024, label: "256k" },
+  { value: 512 * 1024, label: "512k" },
+  { value: 1024 * 1024, label: "1M" },
+];
 
 export function ModelFields({
   model,
@@ -81,9 +90,19 @@ export function ModelFields({
               min={1}
               max={10_000_000}
               ariaLabel={t("Context window (tokens)")}
-              placeholder="128000"
+              placeholder="131072"
               width={120}
             />
+            <div className={styles.presets}>
+              {CONTEXT_WINDOW_PRESETS.map((preset) => (
+                <MainViewChip
+                  key={preset.value}
+                  label={preset.label}
+                  active={model.contextWindow === preset.value}
+                  onClick={() => set("contextWindow", preset.value)}
+                />
+              ))}
+            </div>
           </Field>
           <Field label={t("Max output tokens")} hint={tokensHint(model.maxTokens)}>
             <NumberStepper

@@ -7,6 +7,11 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
 .checks {
   display: flex;
   flex-wrap: wrap;
