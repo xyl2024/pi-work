@@ -5,12 +5,16 @@ import { useI18n } from "@/hooks/useI18n";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { SmartImage } from "@/components/ui/SmartImage";
-import { ArrowLeftIcon } from "@/components/ui/icons";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
+import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { fetchChannelStatus, fetchRecentCwds, type ChannelStatusDetail } from "@/lib/client/channels-io";
 import {
   refreshLoginQr,
   removeChannel,
-  renameChannel,
+  saveChannelRename,
+  selectChannelsDraftState,
+  setChannelRenameDraft,
   setChannelWorkspace,
   setLoginCode,
   startLogin,
@@ -20,7 +24,7 @@ import {
 } from "@/lib/client/channels-panel";
 import { loginPhaseLabelKey } from "@/lib/shared/channels-login";
 import { ChannelActivityFeed } from "@/components/channels/ChannelActivityFeed";
-import { channelStatusColor, channelStatusLabelKey } from "./channelStatus";
+import { channelStatusLabelKey } from "./channelStatus";
 
 function shortenPath(p: string, max = 36): string {
   if (p.length <= max) return p;
@@ -81,11 +85,11 @@ export function ChannelDetailPage({
   const toast = useToast();
   const confirm = useConfirm();
   const { view } = useChannelsPanel();
-  const { channels, busy, login: loginState } = view;
+  const { channels, busy, login: loginState, renameDraft, renameSaving, renameError } = view;
   const channel = channels.find((item) => item.id === channelId) ?? null;
   const login = loginState.channelId === channelId ? loginState : null;
+  const draft = selectChannelsDraftState(view);
 
-  const [nameDraft, setNameDraft] = useState(channel?.name ?? "");
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [recentCwds, setRecentCwds] = useState<string[]>([]);
   const [status, setStatus] = useState<ChannelStatusDetail | null>(null);
@@ -107,10 +111,6 @@ export function ChannelDetailPage({
   useEffect(() => {
     void fetchRecentCwds().then(setRecentCwds);
   }, []);
-
-  useEffect(() => {
-    setNameDraft(channel?.name ?? "");
-  }, [channel?.name]);
 
   useEffect(() => {
     if (!workspaceMenuOpen) return;
@@ -135,20 +135,8 @@ export function ChannelDetailPage({
 
   const submitRename = useCallback(async () => {
     if (!channel) return;
-    const trimmed = nameDraft.trim();
-    if (!trimmed || trimmed === channel.name) return;
-    const result = await renameChannel(channel.id, trimmed);
-    if (!result.ok) {
-      toast.show({ kind: "error", message: t("channels.renameFailed") });
-      return;
-    }
-    toast.show({ kind: "success", message: t("channels.renamed") });
-  }, [channel, nameDraft, toast, t]);
-
-  const toggleEnabled = useCallback(async () => {
-    if (!channel) return;
-    const result = await toggleChannelEnabled(channel.id, channel.status === "disabled");
-    if (!result.ok) toast.show({ kind: "error", message: t("channels.operationFailed") });
+    const result = await saveChannelRename();
+    if (result.ok) toast.show({ kind: "success", message: t("channels.renamed") });
   }, [channel, toast, t]);
 
   const switchWorkspace = useCallback(
@@ -218,25 +206,27 @@ export function ChannelDetailPage({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px 8px", flexShrink: 0 }}>
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t("Back")}
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, padding: 0, background: "none", border: "none", borderRadius: "var(--radius-sm)", color: "var(--text-muted)", cursor: "pointer", flexShrink: 0 }}
-          >
-            <ArrowLeftIcon width={14} height={14} aria-hidden="true" />
-          </button>
-        )}
-        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", background: channelStatusColor(channel.status), flexShrink: 0 }} />
-        <strong style={{ flex: 1, minWidth: 0, color: "var(--text)", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {channel.name}
-        </strong>
-        <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-          {t(channelStatusLabelKey(channel.status))}
-        </span>
-      </div>
+      <MainViewDetailHeader
+        title={channel.name}
+        onBack={onBack ?? null}
+        badge={
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)", fontSize: "var(--fs-11)", color: "var(--text-muted)" }}>
+            {t(channelStatusLabelKey(channel.status))}
+            {draft.renameDirty && <span style={{ color: "var(--accent)" }}>{t("Unsaved")}</span>}
+          </span>
+        }
+        actions={
+          channel.status === "connected" || channel.status === "disabled" ? (
+            <ToggleSwitch
+              size="sm"
+              on={channel.status !== "disabled"}
+              disabled={busy}
+              label={channel.status === "disabled" ? t("channels.enable") : t("channels.disable")}
+              onChange={(enabled) => void toggleChannelEnabled(channel.id, enabled)}
+            />
+          ) : null
+        }
+      />
 
       <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, padding: "0 16px 18px" }}>
         <section style={sectionStyle}>
@@ -250,15 +240,6 @@ export function ChannelDetailPage({
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {channel.status === "connected" ? (
-              <button type="button" onClick={() => void toggleEnabled()} disabled={busy} style={{ ...ghostButtonStyle, cursor: busy ? "not-allowed" : "pointer" }}>
-                {t("channels.disable")}
-              </button>
-            ) : channel.status === "disabled" ? (
-              <button type="button" onClick={() => void toggleEnabled()} disabled={busy} style={{ ...primaryButtonStyle, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 }}>
-                {t("channels.enable")}
-              </button>
-            ) : null}
             <button
               type="button"
               onClick={() => void deleteChannel()}
@@ -277,21 +258,13 @@ export function ChannelDetailPage({
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <input
               id="channel-rename"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") void submitRename(); }}
+              value={renameDraft ?? channel.name}
+              onChange={(e) => setChannelRenameDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && draft.renameDirty) void submitRename(); }}
               maxLength={50}
               placeholder={t("channels.channelName")}
               style={{ flex: 1, minWidth: 0, padding: "5px 8px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--bg)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" }}
             />
-            <button
-              type="button"
-              onClick={() => void submitRename()}
-              disabled={busy || !nameDraft.trim() || nameDraft.trim() === channel.name}
-              style={{ ...primaryButtonStyle, flexShrink: 0, cursor: busy || !nameDraft.trim() || nameDraft.trim() === channel.name ? "not-allowed" : "pointer", opacity: busy || !nameDraft.trim() || nameDraft.trim() === channel.name ? 0.6 : 1 }}
-            >
-              {t("channels.save")}
-            </button>
           </div>
         </section>
 
@@ -402,6 +375,19 @@ export function ChannelDetailPage({
 
         <ChannelActivityFeed channelId={channel.id} />
       </div>
+
+      <MainViewSaveBar
+        state={{
+          dirty: draft.renameDirty,
+          saving: renameSaving,
+          saveError: renameError,
+          blocked: false,
+        }}
+        onRetry={() => void submitRename()}
+        onSave={() => void submitRename()}
+        saveLabel={t("channels.save")}
+        saveDisabled={renameSaving}
+      />
     </div>
   );
 }

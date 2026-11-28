@@ -28,7 +28,6 @@ import { ModelsConfigFillModelPage } from "./models-config/ModelsConfigFillModel
 import { ModelsConfigCatalogPage } from "./models-config/ModelsConfigCatalogPage";
 import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
 import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
-import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
 import styles from "./models-config/models-config.module.css";
 
 export function ModelsConfigPanel({
@@ -41,7 +40,7 @@ export function ModelsConfigPanel({
   const { t } = useI18n();
   const { view, pages } = useModelsConfigPanel();
   useModelsConfigAutosave();
-  const { loaded, loadError, selected } = view;
+  const { selected } = view;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -59,23 +58,6 @@ export function ModelsConfigPanel({
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [page]);
-
-  if (loadError) {
-    return (
-      <div className={`${styles.stateBlock} ${styles.errorBlock}`}>
-        {t("Failed to load models")}
-        <div className={styles.errorDetail}>{loadError}</div>
-      </div>
-    );
-  }
-
-  if (!loaded) {
-    return (
-      <div className={styles.skeletonBlock}>
-        <ListSkeleton rows={6} />
-      </div>
-    );
-  }
 
   return (
     <div ref={containerRef} tabIndex={-1} className={styles.panel}>
@@ -109,7 +91,7 @@ export function ModelsConfigPanel({
           focusKey={`${page.kind}:${connectionPage?.providerId ?? selected?.name ?? ""}`}
         />
       </div>
-      {(formPage !== null || view.saving || view.saveError || view.oauthInProgress) && <ModelsConfigSaveBar />}
+      <ModelsConfigSaveBar />
     </div>
   );
 }

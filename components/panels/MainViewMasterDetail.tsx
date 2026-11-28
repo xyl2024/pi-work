@@ -74,7 +74,7 @@ export function MainViewMasterDetail({
               {titleKey !== null && (
                 <span
                   style={{
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: 600,
                     color: "var(--text)",
                     minWidth: 0,

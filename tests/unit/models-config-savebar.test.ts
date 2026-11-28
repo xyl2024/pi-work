@@ -27,10 +27,11 @@ import {
   saveModelsConfig,
   selectModelsConfigChangeCount,
   selectModelsConfigProblem,
-  selectModelsConfigSaveBarPhase,
+  selectModelsConfigSaveState,
   updateModelsConfigModel,
   updateModelsConfigProvider,
 } from "@/lib/client/models-config-panel";
+import { selectMainViewSavePhase } from "@/lib/shared/main-view-save-phase";
 import type { ModelsJson } from "@/lib/shared/models-config";
 
 const baseline: ModelsJson = {
@@ -41,6 +42,10 @@ const baseline: ModelsJson = {
 
 function seed(): void {
   modelsConfigPanel.patch({ config: baseline, baseline, providerNames: {}, rawEdit: null });
+}
+
+function savePhase(): string {
+  return selectMainViewSavePhase(selectModelsConfigSaveState(modelsConfigPanel.get()));
 }
 
 beforeEach(() => {
@@ -58,13 +63,13 @@ beforeEach(() => {
 
 describe("save bar phases", () => {
   it("is clean right after loading", () => {
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("clean");
+    expect(savePhase()).toBe("hidden");
     expect(selectModelsConfigChangeCount(modelsConfigPanel.get())).toBe(0);
   });
 
   it("is dirty with the number of changed providers", () => {
     updateModelsConfigProvider("alpha", { api: "openai-completions", models: [{ id: "a-1", name: "A" }] });
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("dirty");
+    expect(savePhase()).toBe("unsaved");
     expect(selectModelsConfigChangeCount(modelsConfigPanel.get())).toBe(1);
   });
 
@@ -81,14 +86,14 @@ describe("save bar phases", () => {
 
   it("blocks saving on a blank provider name", () => {
     renameModelsConfigProvider("alpha", " ");
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("blocked");
+    expect(savePhase()).toBe("blocked");
     expect(selectModelsConfigProblem(modelsConfigPanel.get())?.location.providerName).toBe("alpha");
   });
 
   it("blocks saving on a blank model id and locates the model", () => {
     addModelsConfigModel("alpha");
     const problem = selectModelsConfigProblem(modelsConfigPanel.get());
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("blocked");
+    expect(savePhase()).toBe("blocked");
     expect(problem?.reason).toBe("empty-model-id");
     expect(problem?.location).toEqual({ providerName: "alpha", index: 1 });
   });
@@ -100,17 +105,17 @@ describe("save bar phases", () => {
       () => new Promise((resolve) => { finish = resolve; }),
     );
     const pending = saveModelsConfig();
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("saving");
+    expect(savePhase()).toBe("saving");
     finish({ ok: true });
     await pending;
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("saved");
+    expect(savePhase()).toBe("hidden");
   });
 
   it("is failed with the draft kept when the write fails", async () => {
     updateModelsConfigProvider("alpha", { api: "openai-completions", baseUrl: "https://x" });
     vi.mocked(putModelsConfig).mockResolvedValue({ ok: false, error: "network down" });
     await saveModelsConfig();
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("failed");
+    expect(savePhase()).toBe("failed");
     expect(modelsConfigPanel.get().saveError).toBe("network down");
     expect(modelsConfigPanel.get().config.providers?.alpha).toHaveProperty("baseUrl", "https://x");
     expect(selectModelsConfigChangeCount(modelsConfigPanel.get())).toBe(1);
@@ -120,17 +125,17 @@ describe("save bar phases", () => {
     updateModelsConfigProvider("alpha", { api: "openai-completions", baseUrl: "https://x" });
     await saveModelsConfig();
     expect(selectModelsConfigChangeCount(modelsConfigPanel.get())).toBe(0);
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("saved");
+    expect(savePhase()).toBe("hidden");
   });
 
   it("leaves the saved phase as soon as the draft is edited again", async () => {
     updateModelsConfigProvider("alpha", { api: "openai-completions", baseUrl: "https://x" });
     await saveModelsConfig();
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("saved");
+    expect(savePhase()).toBe("hidden");
 
     updateModelsConfigModel("alpha", 0, { id: "a-1", name: "A renamed" });
 
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("dirty");
+    expect(savePhase()).toBe("unsaved");
     expect(selectModelsConfigChangeCount(modelsConfigPanel.get())).toBe(1);
   });
 
@@ -138,12 +143,12 @@ describe("save bar phases", () => {
     updateModelsConfigProvider("alpha", { api: "openai-completions", baseUrl: "https://x" });
     vi.mocked(putModelsConfig).mockResolvedValue({ ok: false, error: "network down" });
     await saveModelsConfig();
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("failed");
+    expect(savePhase()).toBe("failed");
 
     updateModelsConfigModel("alpha", 0, { id: "a-1", name: "A renamed" });
 
     expect(modelsConfigPanel.get().saveError).toBeNull();
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("dirty");
+    expect(savePhase()).toBe("unsaved");
   });
 });
 
@@ -184,7 +189,7 @@ describe("revert all", () => {
     expect(modelsConfigPanel.get().config).toEqual(baseline);
     expect(modelsConfigPanel.get().providerNames).toEqual({});
     expect(selectModelsConfigChangeCount(modelsConfigPanel.get())).toBe(0);
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("clean");
+    expect(savePhase()).toBe("hidden");
   });
 
   it("keeps the current page stack", () => {
@@ -201,6 +206,6 @@ describe("revert all", () => {
     await saveModelsConfig();
     revertModelsConfigDraft();
     expect(modelsConfigPanel.get().saveError).toBeNull();
-    expect(selectModelsConfigSaveBarPhase(modelsConfigPanel.get())).toBe("clean");
+    expect(savePhase()).toBe("hidden");
   });
 });

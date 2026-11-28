@@ -5,11 +5,11 @@ export function channelStatusColor(status: ChannelStatus): string {
     case "connected":
       return "var(--accent)";
     case "expired":
-      return "#ef4444";
+      return "var(--error)";
     case "disabled":
       return "var(--text-muted)";
     case "pending":
-      return "#f59e0b";
+      return "var(--warning)";
   }
 }
 

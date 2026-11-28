@@ -4,10 +4,18 @@ import type { ReactNode } from "react";
 import { useMainViewRowNav } from "./useMainViewListNav";
 import styles from "./main-view.module.css";
 
+export interface MainViewListRowDot {
+  color: string;
+  label?: string;
+}
+
 export interface MainViewListRowProps {
   id: string;
   name: string;
+  nameSuffix?: ReactNode;
   description?: ReactNode | null;
+  tag?: string | null;
+  dot?: MainViewListRowDot | null;
   leading?: ReactNode;
   trailing?: ReactNode;
   tooltip?: string | null;
@@ -17,7 +25,10 @@ export interface MainViewListRowProps {
 export function MainViewListRow({
   id,
   name,
+  nameSuffix = null,
   description = null,
+  tag = null,
+  dot = null,
   leading = null,
   trailing = null,
   tooltip = null,
@@ -38,8 +49,20 @@ export function MainViewListRow({
       className={selected ? `${styles.row} ${styles.rowSelected}` : styles.row}
     >
       {leading !== null && <span className={styles.rowLeading}>{leading}</span>}
+      {dot !== null && (
+        <span
+          role="img"
+          aria-label={dot.label}
+          className={styles.rowDot}
+          style={{ background: dot.color }}
+        />
+      )}
       <span className={styles.rowBody}>
-        <span className={mono ? `${styles.rowName} ${styles.rowMono}` : styles.rowName}>{name}</span>
+        <span className={styles.rowHead}>
+          {tag !== null && <span className={styles.rowTag}>{tag}</span>}
+          <span className={mono ? `${styles.rowName} ${styles.rowMono}` : styles.rowName}>{name}</span>
+          {nameSuffix !== null && <span className={styles.rowNameSuffix}>{nameSuffix}</span>}
+        </span>
         {description !== null && <span className={styles.rowDescription}>{description}</span>}
       </span>
       {trailing !== null && (

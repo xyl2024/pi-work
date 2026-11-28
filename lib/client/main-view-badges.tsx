@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { MAIN_VIEW_KINDS, type MainViewKind } from "@/lib/shared/mainView";
 import { schedulerPanel } from "./scheduler-panel";
-import { channelsPanel } from "./channels-panel";
+import { channelsPanel, selectChannelsDraftState } from "./channels-panel";
 import { selectModelsConfigChangeCount, useModelsConfigPanel } from "./models-config-panel";
 import { useSchedulerUnread } from "./scheduler-unread";
 import {
@@ -11,8 +11,32 @@ import {
   hasSchedulerUnread,
 } from "@/lib/shared/scheduler-unread";
 
-function ChannelsLoginBadge() {
+function ChannelsBadge() {
+  const { view } = channelsPanel.useSnapshot();
   const loggingIn = channelsPanel.useStatus() === true;
+  const unsaved = selectChannelsDraftState(view).changes;
+  if (unsaved > 0) {
+    return (
+      <span
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minWidth: 16,
+          height: 16,
+          padding: "0 4px",
+          borderRadius: 999,
+          background: "var(--accent)",
+          color: "var(--bg)",
+          fontSize: 10,
+          fontWeight: 600,
+          lineHeight: 1,
+        }}
+      >
+        {unsaved}
+      </span>
+    );
+  }
   if (!loggingIn) return null;
   return (
     <span
@@ -95,7 +119,7 @@ function SchedulerBadge() {
 
 const MAIN_VIEW_BADGE_BY_KIND: Partial<Record<MainViewKind, () => ReactNode>> = {
   scheduler: SchedulerBadge,
-  channels: ChannelsLoginBadge,
+  channels: ChannelsBadge,
   modelsConfig: ModelsConfigDirtyBadge,
 };
 

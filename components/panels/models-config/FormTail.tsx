@@ -4,8 +4,6 @@ import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/client/clipboard";
 import { ModelRawSection } from "@/components/settings/models-config/ModelRawSection";
-import { useModelsConfigDeleteConfirm } from "@/components/panels/models-config/useModelsConfigDeleteConfirm";
-import styles from "./FormTail.module.css";
 
 export function FormRawSection({
   summaryJson,
@@ -50,22 +48,5 @@ export function FormRawSection({
       onApply={onApply}
       onCopy={() => { void copyRawJson(); }}
     />
-  );
-}
-
-export function FormDangerZone({ labelKey, onDelete }: { labelKey: string; onDelete: () => void }) {
-  const { t } = useI18n();
-  const confirmDelete = useModelsConfigDeleteConfirm();
-
-  return (
-    <div className={styles.dangerZone}>
-      <button
-        type="button"
-        className={styles.dangerButton}
-        onClick={() => { void confirmDelete(onDelete); }}
-      >
-        {t(labelKey)}
-      </button>
-    </div>
   );
 }

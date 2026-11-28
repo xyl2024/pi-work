@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { LOGIN_PHASES, isLoginInProgress, type LoginPhase } from "@/lib/shared/channels-login";
 import {
   CHANNELS_GUARDED_PHASES,
+  countChannelsDraftChanges,
+  isChannelFormDraftDirty,
+  isChannelRenameDirty,
   isChannelsLeaveGuarded,
 } from "@/lib/shared/channels-close";
 
@@ -44,5 +47,52 @@ describe("isChannelsLeaveGuarded", () => {
       expect(isChannelsLeaveGuarded(phase), phase).toBe(false);
     }
     for (const phase of GUARDED) expect(isLoginInProgress(phase), phase).toBe(true);
+  });
+});
+
+describe("isChannelFormDraftDirty", () => {
+  it("treats an untouched create form as clean", () => {
+    expect(isChannelFormDraftDirty({ nameDraft: "", workspaceDraft: null })).toBe(false);
+    expect(isChannelFormDraftDirty({ nameDraft: "   ", workspaceDraft: null })).toBe(false);
+  });
+
+  it("is dirty once the name or the workspace has been filled in", () => {
+    expect(isChannelFormDraftDirty({ nameDraft: "Team", workspaceDraft: null })).toBe(true);
+    expect(isChannelFormDraftDirty({ nameDraft: "", workspaceDraft: "/work/team" })).toBe(true);
+  });
+});
+
+describe("isChannelRenameDirty", () => {
+  it("is clean while the rename field still mirrors the saved name", () => {
+    expect(isChannelRenameDirty(null, "Team")).toBe(false);
+    expect(isChannelRenameDirty("Team", "Team")).toBe(false);
+    expect(isChannelRenameDirty("  Team  ", "Team")).toBe(false);
+  });
+
+  it("is dirty as soon as the draft differs from the saved name", () => {
+    expect(isChannelRenameDirty("Team 2", "Team")).toBe(true);
+  });
+
+  it("has nothing to compare against when no channel is selected", () => {
+    expect(isChannelRenameDirty("Team", null)).toBe(false);
+  });
+});
+
+describe("countChannelsDraftChanges", () => {
+  it("counts each draft that would be thrown away", () => {
+    expect(
+      countChannelsDraftChanges({ nameDraft: "", workspaceDraft: null, renameDraft: null, channelName: "Team" }),
+    ).toBe(0);
+    expect(
+      countChannelsDraftChanges({ nameDraft: "Team", workspaceDraft: null, renameDraft: null, channelName: "Team" }),
+    ).toBe(1);
+    expect(
+      countChannelsDraftChanges({
+        nameDraft: "Team",
+        workspaceDraft: "/work/team",
+        renameDraft: "Team 2",
+        channelName: "Team",
+      }),
+    ).toBe(2);
   });
 });

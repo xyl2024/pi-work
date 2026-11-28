@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  filterMemoryFiles,
   isAllowedMemoryFileName,
+  memoryCategoryFileName,
   parseMemoryIndexDescriptions,
   removeMemoryIndexEntry,
 } from "@/lib/shared/memory-main-view";
@@ -45,6 +47,21 @@ describe("isAllowedMemoryFileName", () => {
     expect(isAllowedMemoryFileName("..")).toBe(false);
     expect(isAllowedMemoryFileName(".md")).toBe(false);
     expect(isAllowedMemoryFileName("a\\b.md")).toBe(false);
+  });
+});
+
+describe("memoryCategoryFileName", () => {
+  it("trims the typed name and appends the md suffix", () => {
+    expect(memoryCategoryFileName("  user-notes ")).toBe("user-notes.md");
+    expect(memoryCategoryFileName("user-notes.md")).toBe("user-notes.md");
+  });
+
+  it("rejects blank and disallowed names", () => {
+    expect(memoryCategoryFileName("")).toBeNull();
+    expect(memoryCategoryFileName("   ")).toBeNull();
+    expect(memoryCategoryFileName("a/b")).toBeNull();
+    expect(memoryCategoryFileName("../secret")).toBeNull();
+    expect(memoryCategoryFileName(".md")).toBeNull();
   });
 });
 
@@ -99,5 +116,26 @@ describe("removeMemoryIndexEntry", () => {
       "- agent-notes.md — 目标",
     ].join("\n");
     expect(removeMemoryIndexEntry(index, "agent-notes.md")).toBe("- notes.md — 相似名");
+  });
+});
+
+describe("filterMemoryFiles", () => {
+  const files = [
+    { file: "INDEX.md", isIndex: true, mtime: "", description: "" },
+    { file: "agent-notes.md", isIndex: false, mtime: "", description: "Agent 工作笔记" },
+    { file: "user-profile.md", isIndex: false, mtime: "", description: "用户资料与偏好" },
+  ];
+
+  it("keeps everything for an empty query", () => {
+    expect(filterMemoryFiles(files, "  ")).toEqual(files);
+  });
+
+  it("matches the file name and the registered description", () => {
+    expect(filterMemoryFiles(files, "AGENT").map((entry) => entry.file)).toEqual(["agent-notes.md"]);
+    expect(filterMemoryFiles(files, "偏好").map((entry) => entry.file)).toEqual(["user-profile.md"]);
+  });
+
+  it("returns nothing when no file matches", () => {
+    expect(filterMemoryFiles(files, "nope")).toEqual([]);
   });
 });
