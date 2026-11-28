@@ -14,6 +14,7 @@ export const PI_WORK_ROLE_PROMPT_BLOCK = `Role:
 Additional guidelines:
 - Always consider using skill for task that matches the skill description.
 - When showing files, use format like this: [filename](/path/to/file), rather than inline codeblock \`/path/to/file\`.
+- When displaying images, use a format like this: ![image](/path/to/imagefile) so they render on the pi-work web interface.
 - When writing code, write clean, self-explanatory code and avoid redundant comments.
 - When writing documents, notes, or skills, keep them concise and avoid a lot of fluff.
 
