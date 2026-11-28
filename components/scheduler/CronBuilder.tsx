@@ -4,7 +4,7 @@ import { useI18n, type Locale } from "@/hooks/useI18n";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { TimePicker, type TimeValue } from "@/components/ui/TimePicker";
 import { codePillStyle, inputStyle } from "./styles";
-import { cronHumanize, parseDowList, DAY_ORDER } from "./utils";
+import { cronNextRuns, DAY_ORDER, describeCron, parseDowList } from "@/lib/shared/cron-human";
 import { NumberStepper } from "@/components/ui/NumberStepper";
 
 const WEEKDAY_LABELS: Record<Locale, string[]> = {
@@ -250,22 +250,7 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
   };
 
   const cronValid = state.mode === "advanced" ? advancedValid : stateValid(state, nowMs);
-  const upcoming = useMemo(() => {
-    try {
-      const c = new Cron(value);
-      const out: number[] = [];
-      let cursor = new Date();
-      for (let i = 0; i < 3; i++) {
-        const n = c.nextRun(cursor);
-        if (!n) break;
-        out.push(n.getTime());
-        cursor = n;
-      }
-      return out;
-    } catch {
-      return [];
-    }
-  }, [value]);
+  const upcoming = useMemo(() => cronNextRuns(value, 3), [value]);
 
   const inlineWarning = (() => {
     if (state.mode === "advanced") return null;
@@ -462,7 +447,7 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
         {showPreview && (
           <>
             <div>
-              <span style={{ fontWeight: 600, color: "var(--text)" }}>{t("Description:")}</span> {cronHumanize(value, locale)}
+              <span style={{ fontWeight: 600, color: "var(--text)" }}>{t("Description:")}</span> {describeCron(value, locale).text}
             </div>
             {upcoming.length > 0 ? (
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontFamily: "var(--font-mono)" }}>

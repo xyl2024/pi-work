@@ -7,7 +7,8 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { StatusBadge } from "@/components/scheduler/StatusBadge";
 import { CronHumanizer } from "@/components/scheduler/CronHumanizer";
 import { useNow } from "@/components/scheduler/useNow";
-import { formatCompactRelative, isOnceDone } from "@/components/scheduler/utils";
+import { formatCompactRelative } from "@/components/scheduler/utils";
+import { isOnceTaskDone } from "@/lib/shared/cron-human";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
@@ -123,7 +124,7 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
 
   const nextLabel = !task.enabled
     ? t("Paused")
-    : isOnceDone(task)
+    : isOnceTaskDone(task)
       ? t("Executed")
       : t("Next: {time}", { time: formatCompactRelative(now, task.nextRunAt, locale) });
 
@@ -141,7 +142,7 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
       name={task.name}
       leading={
         <>
-          <StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="sm" bare />
+          <StatusBadge status={isOnceTaskDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="sm" bare />
           {showErrorBadge && (
             <AlertIcon
               width={11}

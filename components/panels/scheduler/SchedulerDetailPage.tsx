@@ -11,7 +11,8 @@ import { StatusBadge } from "@/components/scheduler/StatusBadge";
 import { CronHumanizer } from "@/components/scheduler/CronHumanizer";
 import { TaskRunsTab, type RunFilter } from "@/components/scheduler/TaskRunsTab";
 import { TaskPromptTab } from "@/components/scheduler/TaskPromptTab";
-import { isOnceDone, formatRelative } from "@/components/scheduler/utils";
+import { formatRelative } from "@/components/scheduler/utils";
+import { isOnceTaskDone } from "@/lib/shared/cron-human";
 import { useNow } from "@/components/scheduler/useNow";
 import { fetchTaskRuns, fetchWechatChannels } from "@/lib/client/scheduler-io";
 import { schedulerPollDelayMs } from "@/lib/shared/scheduler-cadence";
@@ -187,7 +188,7 @@ export function SchedulerDetailPage({
       <MainViewDetailHeader
         title={task.name}
         onBack={onBack ?? null}
-        badge={<StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="md" />}
+        badge={<StatusBadge status={isOnceTaskDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="md" />}
         actions={
           <>
             <ToggleSwitch
