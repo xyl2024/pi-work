@@ -58,6 +58,14 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "把一个聚焦的任务委派给专门的子代理，然后观察、继续或取消它。",
   },
   {
+    en: "Read a background command's new output and exit code, list this session's background jobs, or cancel one.",
+    zh: "读取后台命令的新输出与退出码，列出本会话的后台作业，或取消其中一个。",
+  },
+  {
+    en: "Long-running commands: pass `timeout` as the synchronous wait budget. Hitting it hands the command off to a background job instead of failing; call `wait_command` with the reported job id to read new output and get the exit code instead of rerunning the command.",
+    zh: "长命令：用 `timeout` 表达同步等待预算。到点会把命令移交为后台作业，而不是判为失败；用回报的作业 id 调用 `wait_command` 读新输出并取退出码，不要重跑命令。",
+  },
+  {
     en: "Search the web and return titled, sourced results with confidence fields.",
     zh: "搜索网页，返回带标题、来源和可信度字段的结果。",
   },

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { PI_CORE_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-core";
 import { PI_WORK_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-work";
+import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
+import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
 
 const SAMPLE_PROMPT = [
   "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
@@ -64,6 +66,21 @@ describe("translateSystemPrompt", () => {
       expect(entry.en.length).toBeGreaterThan(0);
       expect(entry.zh.length).toBeGreaterThan(0);
       if (!/\p{Script=Han}/u.test(entry.en)) expect(entry.zh).not.toBe(entry.en);
+    }
+  });
+
+  it("translates every tool snippet and guideline these tools put in the system prompt", () => {
+    const tools = [
+      createWaitCommandTool(),
+      createPiWorkBashTool("/tmp"),
+      createPiWorkPowerShellTool("/tmp"),
+    ];
+    const snippets = tools.map((tool) => tool.promptSnippet).filter((snippet): snippet is string => !!snippet);
+    const guidelines = tools.flatMap((tool) => tool.promptGuidelines ?? []);
+
+    expect(snippets.length).toBeGreaterThan(0);
+    for (const text of [...snippets, ...guidelines]) {
+      expect(/\p{Script=Han}/u.test(translateSystemPrompt(text, "zh")), text).toBe(true);
     }
   });
 });
