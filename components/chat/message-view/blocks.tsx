@@ -181,7 +181,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { t } = useI18n();
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => view.expandedByDefault);
   const collapseNonce = useCollapseNonce();
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
 
