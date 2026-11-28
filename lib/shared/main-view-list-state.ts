@@ -20,6 +20,16 @@ export function mainViewListSettled(loaded: boolean, error: string | null): bool
   return loaded || error !== null;
 }
 
+export type MainViewContentPhase = "loading" | "error" | "ready";
+
+export function selectMainViewContentPhase(input: {
+  loaded: boolean;
+  error: string | null;
+}): MainViewContentPhase {
+  if (input.error !== null) return "error";
+  return input.loaded ? "ready" : "loading";
+}
+
 export function mainViewListRowIds(
   groups: readonly { ids: readonly string[] }[],
   flatIds: readonly string[],
