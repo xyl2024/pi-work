@@ -26,4 +26,4 @@ H5 页面的会话数据源把失败一律塞进 `SessionState.error`，而对�
 - H5 侧新增的失败态都在 `lib/shared/h5-blockage.ts` 里可枚举，加一种状态只改这一处与两条文案；外壳不认识错误码。
 - 对话区的 `error` 全屏分支因此只服务真错误，桌面行为不变。
 - `H5ChatAdapter.permission` 由 `void` 改为返回 `resolved`，老 H5 store 忽略该返回值，行为不变。
-- 侧栏菜单按能力面过滤（`sessionActions`）：当前能力面 `canRenameSession` 与 `canDeleteSession` 都是假，H5 侧不出现菜单，也就不会打到登录墙后的 `/api/sessions/*`。改名要进 H5 需要先有 H5 自己的改名路由。
+- 侧栏菜单按能力面过滤（`sessionActions`）：`canRenameSession` 为真、`canDeleteSession` 为假，所以 H5 侧栏只有「改名」。改名走 `POST /api/h5/<slug>/rename`（只改本 cwd、`web`/`h5` 来源、用户可见的会话名，校验与桌面 `PATCH /api/sessions/<id>` 一致），不碰登录墙后的 `/api/sessions/*`。

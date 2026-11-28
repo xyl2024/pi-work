@@ -15,6 +15,18 @@ import { SessionPermissionBadge } from "../ui/SessionPermissionBadge";
 export interface SessionMenuActions {
   rename: boolean;
   delete: boolean;
+  renameSession?: (sessionId: string, name: string) => Promise<void>;
+}
+
+const DEFAULT_MENU_ACTIONS: SessionMenuActions = { rename: true, delete: true };
+
+async function renameSessionOnServer(sessionId: string, name: string): Promise<void> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
 interface SessionItemProps {
@@ -34,7 +46,7 @@ export function SessionItem({
   onRenamed,
   onDeleted,
   attention,
-  actions = { rename: true, delete: true },
+  actions = DEFAULT_MENU_ACTIONS,
 }: SessionItemProps) {
   const { t } = useI18n();
   const toast = useToast();
@@ -158,18 +170,13 @@ export function SessionItem({
     setRenaming(false);
     if (name === (session.name ?? "")) return;
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await (actions.renameSession ?? renameSessionOnServer)(session.id, name);
       onRenamed?.(session.id, name);
       toast.show({ kind: "success", message: t("Session renamed") });
     } catch (e) {
       toast.show({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Failed to rename session") });
     }
-  }, [renameValue, session.id, session.name, onRenamed, t, toast]);
+  }, [renameValue, session.id, session.name, onRenamed, actions.renameSession, t, toast]);
 
   const handleDeleteClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();

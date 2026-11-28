@@ -44,7 +44,9 @@ export function ShellLayout({
   const sizes = layout.sizes;
   const terminalResizable = state.terminalOpen && !state.terminalFullscreen;
   const overlayOpen = compact && state.sidebarOpen;
-  const rightPanelOverlaid = compact && state.rightPanelMode !== "closed";
+  const rightPanel = regionSpec(layout, "rightPanel");
+  const rightPanelOverlaid =
+    rightPanel?.collapse === "overlay" && compact && state.rightPanelMode !== "closed";
 
   const card = (id: ShellRegionId, collapsed: boolean, content: ReactNode) => (
     <div

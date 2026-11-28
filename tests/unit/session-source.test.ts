@@ -309,12 +309,12 @@ describe("createDesktopSessionSource", () => {
     const source = store.source();
 
     await source.selectModel({ provider: "anthropic", modelId: "claude" });
-    await source.selectThinkingLevel("high");
-    await source.selectTools(["bash", "read"]);
-    await source.ensureTools();
-    await source.setPermissionMode("full_access");
-    await source.compact();
-    await source.navigate("e7");
+    await source.selectThinkingLevel?.("high");
+    await source.selectTools?.(["bash", "read"]);
+    await source.ensureTools?.();
+    await source.setPermissionMode?.("full_access");
+    await source.compact?.();
+    await source.navigate?.("e7");
 
     expect(store.log).toEqual([
       "model:anthropic/claude",

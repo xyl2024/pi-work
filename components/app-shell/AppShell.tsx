@@ -99,6 +99,7 @@ import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { usePendingPermissions } from "@/hooks/usePendingPermissions";
+import { EMPTY_GIT_SUMMARY } from "@/lib/shared/git-summary";
 import {
   APP_TITLE,
   createDraftTabId,
@@ -1017,7 +1018,7 @@ export function AppShell() {
     os: "—",
     shell: "—",
     channels: 0,
-    git: { branch: null, changedFiles: 0, additions: 0, deletions: 0 },
+    git: EMPTY_GIT_SUMMARY,
     today: { tokens: 0, cost: 0 },
     session: null,
   });

@@ -22,13 +22,19 @@ export type H5SessionSummary = {
 
 export const H5_RESUMABLE_SOURCES: readonly SessionSourceKind[] = ["web", "h5"];
 
-export async function listH5Sessions(cwd: string): Promise<H5SessionSummary[]> {
+export async function listH5Sessions(
+  cwd: string,
+  requested?: readonly SessionSourceKind[] | null,
+): Promise<H5SessionSummary[]> {
+  const sources = requested?.length
+    ? H5_RESUMABLE_SOURCES.filter((kind) => requested.includes(kind))
+    : H5_RESUMABLE_SOURCES;
   const all = await listAllSessionsHeaderOnly();
   const subagentIds = new Set(listSubagentChildSessionIds());
   return all
     .filter((session) => session.cwd === cwd)
     .filter((session) => isUserVisibleSession(session, subagentIds))
-    .filter((session) => matchesSessionSources(session.source, H5_RESUMABLE_SOURCES))
+    .filter((session) => matchesSessionSources(session.source, sources))
     .map((session) => ({
       id: session.id,
       cwd: session.cwd,

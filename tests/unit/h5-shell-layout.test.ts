@@ -8,7 +8,7 @@ import {
   h5ShellHasRegion,
   h5ShellSidebarInitiallyOpen,
 } from "@/lib/shared/h5-shell-layout";
-import { SHELL_DESKTOP_LAYOUT } from "@/lib/shared/shell-layout";
+import { SHELL_DESKTOP_LAYOUT, regionSpec } from "@/lib/shared/shell-layout";
 
 function surface(overrides: Partial<H5Surface> = {}): H5Surface {
   return { ...deriveH5Surface(defaultH5Config()), ...overrides };
@@ -31,6 +31,16 @@ describe("h5 shell layout", () => {
     expect(config.layout.compactMediaQuery).toBe(SHELL_DESKTOP_LAYOUT.compactMediaQuery);
   });
 
+  it("overlays the right panel on a narrow screen without touching the desktop layout", () => {
+    const config = deriveH5ShellConfig(surface());
+
+    expect(regionSpec(config.layout, "rightPanel")?.collapse).toBe("overlay");
+    expect(regionSpec(SHELL_DESKTOP_LAYOUT, "rightPanel")?.collapse).toBe("inline");
+    for (const id of ["chat", "mainView"] as const) {
+      expect(regionSpec(config.layout, id)).toEqual(regionSpec(SHELL_DESKTOP_LAYOUT, id));
+    }
+  });
+
   it("keeps the desktop order whatever order the surface lists its regions in", () => {
     const config = deriveH5ShellConfig(
       surface({ regions: ["statusBar", "conversation", "sidebar"] }),
@@ -46,7 +56,7 @@ describe("h5 shell layout", () => {
       sessionScope: "cwd",
       sources: ["web", "h5"],
       canCreateSession: true,
-      canRenameSession: false,
+      canRenameSession: true,
       canDeleteSession: false,
     });
     expect(config.session).toEqual({ permissionMode: "confirm", allowedModels: null, thinkingLevel: null });

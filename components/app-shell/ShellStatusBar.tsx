@@ -8,12 +8,13 @@ import { useI18n } from "@/hooks/useI18n";
 import { formatTtft, formatTps } from "@/lib/shared/model-call-metrics";
 import type { ShellLayoutSizes } from "@/lib/shared/shell-layout";
 import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
+import type { GitWorkingSummary } from "@/lib/shared/git-summary";
 
 export interface ShellStatusBarData {
   os: string;
   shell: string;
   channels: number;
-  git: { branch: string | null; changedFiles: number; additions: number; deletions: number };
+  git: GitWorkingSummary;
   today: { tokens: number; cost: number };
   session: SessionUsageSummary | null;
 }

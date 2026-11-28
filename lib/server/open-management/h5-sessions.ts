@@ -1,8 +1,11 @@
 import { dataPath } from "../data-dir";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import { readH5Config } from "../open-api/credentials";
-import type { SessionSourceKind } from "../../shared/session-source-marker";
-import { activeH5InstanceCount as activeInstanceCount } from "./h5-instances";
+import { sessionSourceOf, type SessionSourceKind } from "../../shared/session-source-marker";
+import {
+  activeH5InstanceCount as activeInstanceCount,
+  isH5InstanceActive,
+} from "./h5-instances";
 
 const FILE_NAME = "open-management-h5-sessions.json";
 
@@ -66,14 +69,20 @@ export function bindH5Session(
   slug: string,
   instanceId: string,
   input: H5BindInput,
+  now: number = Date.now(),
 ): H5BindResult {
   const store = readStore();
-  for (const [otherInstanceId, mapping] of Object.entries(store[slug] ?? {})) {
+  const instances = store[slug] ?? {};
+  const takenOver: string[] = [];
+  for (const [otherInstanceId, mapping] of Object.entries(instances)) {
     if (otherInstanceId === instanceId) continue;
-    if (mapping.sessionId === input.sessionId) {
+    if (mapping.sessionId !== input.sessionId) continue;
+    if (isH5InstanceActive(slug, otherInstanceId, now)) {
       return { ok: false, conflict: "session_in_use", instanceId: otherInstanceId };
     }
+    takenOver.push(otherInstanceId);
   }
+  for (const otherInstanceId of takenOver) delete instances[otherInstanceId];
   const mapping = writeMapping(store, slug, instanceId, input);
   writeJsonSidecar(storePath(), store);
   return { ok: true, mapping };
@@ -112,7 +121,7 @@ export function writeH5SessionMapping(
   const entry = writeMapping(store, slug, instanceId, {
     sessionId: mapping.sessionId,
     sessionFile: mapping.sessionFile,
-    source: mapping.source ?? "h5",
+    source: sessionSourceOf(mapping.source),
     ...(mapping.lastActiveAt === undefined ? {} : { lastActiveAt: mapping.lastActiveAt }),
   });
   writeJsonSidecar(storePath(), store);

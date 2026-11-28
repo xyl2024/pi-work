@@ -1,4 +1,4 @@
-import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
+import type { AgentMessage } from "@/lib/shared/types";
 import {
   sessionSourceCanSend,
   type SessionPermissionDecision,
@@ -9,6 +9,7 @@ import {
 import type { SessionStreamingReader } from "@/lib/shared/streaming-snapshot";
 import {
   createSessionRuntimeState,
+  inFlightToolResultsOf,
   patchSessionRuntimeState,
   type SessionRuntimeState,
 } from "@/lib/shared/session-runtime-state";
@@ -28,6 +29,7 @@ import type { H5Surface } from "@/lib/shared/h5-surface";
 import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { THINKING_LEVEL_ORDER, type ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
+import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
   createH5ChatHttpAdapter,
   H5RequestError,
@@ -102,29 +104,11 @@ function modelNamesOf(models: readonly H5ModelOption[]): Record<string, string> 
   return names;
 }
 
-function userMessageHistoryOf(messages: readonly AgentMessage[]): string[] {
-  return messages
-    .filter((message) => message.role === "user")
-    .map((message) => {
-      const content = (message as { content: unknown }).content;
-      if (typeof content === "string") return content;
-      if (!Array.isArray(content)) return "";
-      return content
-        .flatMap((block) => {
-          const typed = block as { type?: string; text?: string };
-          return typed?.type === "text" && typeof typed.text === "string" ? [typed.text] : [];
-        })
-        .join("\n");
-    })
-    .filter((text) => text.trim().length > 0);
-}
-
-function inFlightToolResults(state: SessionRuntimeState): Map<string, ToolResultMessage> {
-  const results = new Map<string, ToolResultMessage>();
-  for (const [toolCallId, call] of state.inFlightTools) {
-    if (call.result) results.set(toolCallId, call.result);
-  }
-  return results;
+function h5OriginAsWeb(message: AgentMessage): AgentMessage {
+  if (message.role !== "user") return message;
+  const origin = (message as { origin?: { kind?: string } }).origin;
+  if (origin?.kind !== "h5") return message;
+  return { ...message, origin: { kind: "web" } };
 }
 
 function messageKey(message: AgentMessage): string {
@@ -190,7 +174,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   let state: SessionSourceState;
 
   const buildState = (): SessionSourceState => {
-    const transcript = mergeTranscript(messages, runtime.messages);
+    const transcript = mergeTranscript(messages, runtime.messages).map(h5OriginAsWeb);
     return {
       sessionId,
       loading,
@@ -205,7 +189,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       ),
       compactionPoints: [],
       changeMarkers: [],
-      inFlightToolResults: inFlightToolResults(runtime),
+      inFlightToolResults: inFlightToolResultsOf(runtime.inFlightTools),
       activeLeafId: runtime.activeLeafId,
       isStreaming: runtime.agentRunning,
       isRunning: runtime.agentRunning,
@@ -567,12 +551,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
         notify();
       }
     },
-    selectThinkingLevel: async () => {},
-    selectTools: async () => {},
-    ensureTools: async () => {},
-    setPermissionMode: async () => {},
-    navigate: async () => {},
-    compact: async () => {},
     switchSession,
     createSession,
     dispose: () => {
@@ -643,8 +621,31 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
       if (stream === source) stream = null;
       if (closed) return;
       onFrame?.({ type: H5_CONNECTION_LOST_EVENT });
-      retryTimer = setTimeout(openStream, SSE_RETRY_MS);
+      retryTimer = setTimeout(() => void reconnect(), SSE_RETRY_MS);
     };
+  };
+
+  const bindSession = async (sessionId: string): Promise<void> => {
+    const res = await fetcher(`${base}/bind`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ instance: instanceId, sessionId }),
+    });
+    if (!res.ok) throw new Error(await responseErrorCode(res));
+    const body = (await res.json()) as { sessionId?: string };
+    boundSessionId = body.sessionId ?? sessionId;
+    openStream();
+  };
+
+  const reconnect = async (): Promise<void> => {
+    if (closed) return;
+    const sessionId = boundSessionId;
+    if (sessionId === null) return;
+    try {
+      await bindSession(sessionId);
+    } catch {
+      onFrame?.({ type: H5_CONNECTION_LOST_EVENT });
+    }
   };
 
   return {
@@ -681,17 +682,7 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
           : null;
       return { modelList, current: allowed ?? catalog.current ?? null };
     },
-    async bind(sessionId) {
-      const res = await fetcher(`${base}/bind`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ instance: instanceId, sessionId }),
-      });
-      if (!res.ok) throw new Error(await responseErrorCode(res));
-      const body = (await res.json()) as { sessionId?: string };
-      boundSessionId = body.sessionId ?? sessionId;
-      openStream();
-    },
+    bind: bindSession,
     async createSession() {
       const res = await fetcher(`${base}/new`, {
         method: "POST",

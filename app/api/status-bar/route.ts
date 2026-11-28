@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { readGitSummary, machineOsName, machineShellName } from "@/lib/server/status-bar";
+import { readGitSummary, machineOsName } from "@/lib/server/status-bar";
+import { currentInteractiveShellName } from "@/lib/server/interactive-shell";
 import { summarize, summarizeSessions } from "@/lib/server/token-audit-store";
 import { listChannels } from "@/lib/server/channels";
 import { listDescendantSubagentSessionIds } from "@/lib/server/subagent-store";
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     os: machineOsName(),
-    shell: machineShellName(),
+    shell: currentInteractiveShellName(),
     channels: activeChannels,
     git: await readGitSummary(cwd),
     today: {

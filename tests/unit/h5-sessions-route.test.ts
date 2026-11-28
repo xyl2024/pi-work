@@ -97,6 +97,56 @@ describe("h5 session list route", () => {
     });
   });
 
+  it("narrows the list to the sources the sidebar asked for", async () => {
+    const slug = slugFor("/work/demo");
+    readerMocks.listAllSessionsHeaderOnly.mockResolvedValue([
+      session({ id: "web-source", cwd: "/work/demo", source: "web" }),
+      session({ id: "h5-source", cwd: "/work/demo", source: "h5" }),
+    ]);
+
+    const res = await GET(request(`/api/h5/${slug}/sessions?sources=h5`), {
+      params: Promise.resolve({ slug }),
+    });
+
+    const body = await res.json();
+    expect(body.sessions.map((row: { id: string }) => row.id)).toEqual(["h5-source"]);
+  });
+
+  it("turns away a source list it cannot read", async () => {
+    const slug = slugFor("/work/demo");
+
+    const res = await GET(request(`/api/h5/${slug}/sessions?sources=web,nope`), {
+      params: Promise.resolve({ slug }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_sources" });
+  });
+
+  it("pages the list and hands back a cursor for the rest", async () => {
+    const slug = slugFor("/work/demo");
+    readerMocks.listAllSessionsHeaderOnly.mockResolvedValue([
+      session({ id: "a", cwd: "/work/demo", modified: "2026-03-04T00:00:00.000Z" }),
+      session({ id: "b", cwd: "/work/demo", modified: "2026-03-03T00:00:00.000Z" }),
+      session({ id: "c", cwd: "/work/demo", modified: "2026-03-02T00:00:00.000Z" }),
+    ]);
+
+    const first = await GET(request(`/api/h5/${slug}/sessions?limit=2`), {
+      params: Promise.resolve({ slug }),
+    });
+    const firstBody = await first.json();
+    expect(firstBody.sessions.map((row: { id: string }) => row.id)).toEqual(["a", "b"]);
+    expect(typeof firstBody.nextCursor).toBe("string");
+
+    const second = await GET(
+      request(`/api/h5/${slug}/sessions?limit=2&cursor=${encodeURIComponent(firstBody.nextCursor)}`),
+      { params: Promise.resolve({ slug }) },
+    );
+    const secondBody = await second.json();
+    expect(secondBody.sessions.map((row: { id: string }) => row.id)).toEqual(["c"]);
+    expect(secondBody.nextCursor).toBeNull();
+  });
+
   it("keeps the sessions a visitor may resume and drops the unattended ones", async () => {
     const slug = slugFor("/work/demo");
     readerMocks.listAllSessionsHeaderOnly.mockResolvedValue([

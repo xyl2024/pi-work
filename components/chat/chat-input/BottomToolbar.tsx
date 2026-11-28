@@ -171,8 +171,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
     ? currentThinkingMapped
     : currentThinkingLevel;
 
-  const handleToolSelectionChangeLocal = onToolSelectionChange ?? (() => {});
-
   const permissionFullAccess = permissionMode === "full_access";
 
   const { containerRef, layout, width } = useToolbarLayout();
@@ -214,7 +212,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
         },
       });
     }
-    if (toolsCollapsed && !isStreaming) {
+    if (toolsCollapsed && !isStreaming && onToolSelectionChange) {
       entries.push({
         key: "tools",
         label: t("Tools"),
@@ -233,7 +231,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     return entries;
   }, [
     thinkingCollapsed, toolsCollapsed, cwdCollapsed,
-    onThinkingLevelChange, onCwdChange, isStreaming,
+    onThinkingLevelChange, onToolSelectionChange, onCwdChange, isStreaming,
     t, currentThinkingDisplay, currentThinkingLevel, availableLevels, cwd,
   ]);
 
@@ -363,7 +361,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             labelVisible={showThinkingLabel}
           />
         )}
-        {!isStreaming && !toolsCollapsed && (
+        {!isStreaming && !toolsCollapsed && onToolSelectionChange && (
           <div ref={toolDropdownRef}>
             <button
               type="button"
@@ -400,7 +398,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             </button>
           </div>
         )}
-        {!isStreaming && (
+        {!isStreaming && onToolSelectionChange && (
           <ToolsPickerModal
             open={toolsPickerOpen}
             toolSelection={toolSelection}
@@ -408,7 +406,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             toolsLoading={toolsLoading}
             toolsError={toolsError}
             customExpanded={customExpanded}
-            onToggleTool={handleToolSelectionChangeLocal}
+            onToggleTool={onToolSelectionChange}
             onRetryEnsureTools={onEnsureAvailableTools}
             onToggleCustomExpanded={toggleCustomExpanded}
             onClose={() => setToolsPickerOpen(false)}

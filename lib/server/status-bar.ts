@@ -1,20 +1,6 @@
 import { readFileSync } from "node:fs";
 import { getRepoStatus } from "./git-diff";
-import { currentInteractiveShellName } from "@/lib/server/interactive-shell";
-
-export interface GitSummary {
-  branch: string | null;
-  changedFiles: number;
-  additions: number;
-  deletions: number;
-}
-
-export const EMPTY_GIT_SUMMARY: GitSummary = {
-  branch: null,
-  changedFiles: 0,
-  additions: 0,
-  deletions: 0,
-};
+import { EMPTY_GIT_SUMMARY, type GitWorkingSummary } from "@/lib/shared/git-summary";
 
 function linuxDistributionName(): string | null {
   try {
@@ -37,11 +23,9 @@ export function machineOsName(): string {
   }
 }
 
-export function machineShellName(): string {
-  return currentInteractiveShellName();
-}
-
-export async function readGitSummary(cwd: string | null | undefined): Promise<GitSummary> {
+export async function readGitSummary(
+  cwd: string | null | undefined,
+): Promise<GitWorkingSummary> {
   if (!cwd) return EMPTY_GIT_SUMMARY;
   try {
     const status = await getRepoStatus(cwd);

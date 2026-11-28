@@ -109,12 +109,12 @@ export interface SessionSource {
   abort(): Promise<void>;
   respondPermission(toolCallId: string, decision: SessionPermissionDecision): Promise<void>;
   selectModel(model: SessionSourceModelRef): Promise<void>;
-  selectThinkingLevel(level: ThinkingLevelOption): Promise<void>;
-  selectTools(selection: ToolSelection): Promise<void>;
-  ensureTools(): Promise<void>;
-  setPermissionMode(mode: PermissionMode): Promise<void>;
-  navigate(entryId: string | null): Promise<void>;
-  compact(): Promise<void>;
+  selectThinkingLevel?(level: ThinkingLevelOption): Promise<void>;
+  selectTools?(selection: ToolSelection): Promise<void>;
+  ensureTools?(): Promise<void>;
+  setPermissionMode?(mode: PermissionMode): Promise<void>;
+  navigate?(entryId: string | null): Promise<void>;
+  compact?(): Promise<void>;
   switchSession(sessionId: string): Promise<void>;
   createSession(): Promise<void>;
 }

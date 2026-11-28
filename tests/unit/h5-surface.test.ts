@@ -28,7 +28,7 @@ describe("h5 capability surface", () => {
       sessionScope: "cwd",
       sources: ["web", "h5"],
       canCreateSession: true,
-      canRenameSession: false,
+      canRenameSession: true,
       canDeleteSession: false,
     });
   });
@@ -50,7 +50,6 @@ describe("h5 capability surface", () => {
       terminal: false,
       settings: false,
       dragDrop: false,
-      writeFiles: false,
     });
   });
 

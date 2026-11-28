@@ -149,25 +149,46 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     [source],
   );
   const handleAbort = useCallback(() => source.abort(), [source]);
-  const handleNavigate = useCallback((entryId: string) => source.navigate(entryId), [source]);
+  const handleNavigate = useMemo(
+    () =>
+      source.navigate
+        ? (entryId: string) => source.navigate?.(entryId) ?? Promise.resolve()
+        : undefined,
+    [source],
+  );
   const handleModelChange = useCallback(
     (provider: string, modelId: string) => source.selectModel({ provider, modelId }),
     [source],
   );
-  const handleThinkingLevelChange = useCallback(
-    (level: ThinkingLevelOption) => source.selectThinkingLevel(level),
+  const handleThinkingLevelChange = useMemo(
+    () =>
+      source.selectThinkingLevel
+        ? (level: ThinkingLevelOption) => source.selectThinkingLevel?.(level)
+        : undefined,
     [source],
   );
-  const handlePermissionModeChange = useCallback(
-    (mode: PermissionMode) => source.setPermissionMode(mode),
+  const handlePermissionModeChange = useMemo(
+    () =>
+      source.setPermissionMode
+        ? (mode: PermissionMode) => source.setPermissionMode?.(mode)
+        : undefined,
     [source],
   );
-  const handleToolSelectionChange = useCallback(
-    (selection: ToolSelection) => source.selectTools(selection),
+  const handleToolSelectionChange = useMemo(
+    () =>
+      source.selectTools
+        ? (selection: ToolSelection) => source.selectTools?.(selection)
+        : undefined,
     [source],
   );
-  const ensureAvailableTools = useCallback(() => source.ensureTools(), [source]);
-  const handleCompact = useCallback(() => source.compact(), [source]);
+  const ensureAvailableTools = useMemo(
+    () => (source.ensureTools ? async () => { await source.ensureTools?.(); } : undefined),
+    [source],
+  );
+  const handleCompact = useMemo(
+    () => (source.compact ? async () => { await source.compact?.(); } : undefined),
+    [source],
+  );
 
   const consumedUsageSendSignalRef = useRef(0);
   useEffect(() => {
@@ -344,7 +365,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     if (loading || handledScrollEntryRef.current === scrollToEntryId) return;
     if (!currentSessionId) return;
     handledScrollEntryRef.current = scrollToEntryId;
-    void source.navigate(scrollToEntryId).then(() => scrollFollow.handleEntryNavigated());
+    void source.navigate?.(scrollToEntryId)?.then(() => scrollFollow.handleEntryNavigated());
   }, [loading, scrollToEntryId, currentSessionId, source, scrollFollow]);
 
   const handleToBottom = scrollFollow.handleToBottom;
@@ -352,6 +373,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
 
   const handleCompactClick = useCallback(async () => {
     if (!currentSessionId) return;
+    if (!handleCompact) return;
     if (agentRunning) {
       showToast({ kind: "error", message: t("Wait for the current turn to end before compacting.") });
       return;
@@ -583,7 +605,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     canAutoName,
     isAutoNaming,
     onCompact: handleCompactClick,
-    compactVisible: Boolean(session) && !agentRunning,
+    compactVisible: Boolean(session) && !agentRunning && Boolean(handleCompact),
     isCompacting: agentPhase?.kind === "compacting",
     compactDisabled: agentRunning,
     onSetNotifyChannel: setNotifyChannel,
@@ -598,6 +620,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     canAutoName,
     isAutoNaming,
     handleCompactClick,
+    handleCompact,
     agentPhase,
     setNotifyChannel,
     boundChannelId,
@@ -693,7 +716,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
         permissionMode={permissionMode}
-        onPermissionModeToggle={canSwitchPermissionMode && isPermissionMode(permissionMode)
+        onPermissionModeToggle={canSwitchPermissionMode && isPermissionMode(permissionMode) && handlePermissionModeChange
           ? () => {
               void handlePermissionModeChange(flippedPermissionMode(permissionMode));
             }

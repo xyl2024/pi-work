@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect, useReducer, useMemo } from "react";
-import type { AgentMessage, ChangeMarker, SessionTreeNode, TextContent, UserMessage, ToolInfo, ToolSelection, CompactionPoint } from "@/lib/shared/types";
+import type { AgentMessage, ChangeMarker, SessionTreeNode, ToolInfo, ToolSelection, CompactionPoint } from "@/lib/shared/types";
 import { sendAgentCommand } from "@/lib/client/agent-client";
 import { readLastUsedModel, writeLastUsedModel } from "@/lib/client/last-used-model";
 import { useToast } from "@/components/ui/Toast";
@@ -12,6 +12,7 @@ import { setSessionPermissionMode } from "../permissionModeStore";
 import { useSettings } from "../settingsStore";
 import { getPendingAskUserQuestions } from "../askUserQuestionsStore";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
+import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
   createSessionRuntimeState,
   deriveSessionUiPublish,
@@ -213,25 +214,10 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     if (next !== runtimeState.thinkingLevel) setThinkingLevel(next);
   }, [availableThinkingLevels, runtimeState.thinkingLevel, setThinkingLevel]);
 
-  const userMessageHistory = useMemo(() => {
-    const out: string[] = [];
-    for (const m of runtimeState.messages) {
-      if (m.role !== "user") continue;
-      const userMsg = m as UserMessage;
-      let text: string;
-      if (typeof userMsg.content === "string") {
-        text = userMsg.content;
-      } else {
-        text = userMsg.content
-          .filter((b): b is TextContent => b.type === "text")
-          .map((b) => b.text)
-          .join("");
-      }
-      text = text.replace(/^\[(?:steer|followup)\]\s+/, "");
-      if (text.trim()) out.push(text);
-    }
-    return out.length > 100 ? out.slice(-100) : out;
-  }, [runtimeState.messages]);
+  const userMessageHistory = useMemo(
+    () => userMessageHistoryOf(runtimeState.messages),
+    [runtimeState.messages],
+  );
   const currentSessionId: string | null = data?.sessionId ?? sessionIdRef.current ?? null;
 
   const sessionStats = useMemo(() => {

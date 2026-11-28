@@ -49,7 +49,7 @@ describe("h5 surface route", () => {
         sessionScope: "cwd",
         sources: ["web", "h5"],
         canCreateSession: true,
-        canRenameSession: false,
+        canRenameSession: true,
         canDeleteSession: false,
       },
       panelKinds: ["file", "gitDiff"],
@@ -61,7 +61,6 @@ describe("h5 surface route", () => {
         terminal: false,
         settings: false,
         dragDrop: false,
-        writeFiles: false,
       },
       session: {
         permissionMode: "confirm",

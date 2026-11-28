@@ -12,7 +12,7 @@ function toRelative(filePath: string): string {
   return filePath.replace(/^\/+/, "");
 }
 
-export function createH5FileAccess(slug: string, readOnly: boolean): FileAccess {
+export function createH5FileAccess(slug: string): FileAccess {
   const base = `/api/h5/${encodeURIComponent(slug)}`;
   const fileUrl = (filePath: string, type: string, version?: number): string => {
     const query = `path=${encodeURIComponent(toRelative(filePath))}&type=${type}`;
@@ -25,7 +25,7 @@ export function createH5FileAccess(slug: string, readOnly: boolean): FileAccess 
   }
 
   return {
-    readOnly,
+    readOnly: true,
 
     async listDir(dirPath) {
       const res = await fetch(`${base}/files?path=${encodeURIComponent(toRelative(dirPath))}`, {
