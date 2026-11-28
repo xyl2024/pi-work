@@ -161,7 +161,7 @@ export type ToolIconName =
   | "search"
   | "globe"
   | "bot"
-  | "wrench"
+  | "puzzle"
   | "party-popper"
   | "message-circle-question"
   | "blocks";

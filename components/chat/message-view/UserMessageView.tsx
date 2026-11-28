@@ -14,7 +14,7 @@ import { type ImageItem } from "@/components/renderers/ImageLightbox";
 import { highlightKeywords, formatTime } from "./utils";
 import { extractMessageImages, extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
 import { parseSkillBlock, parseSkillCommand } from "@/lib/shared/skill-block";
-import { ToolIcon } from "../../ui/icons";
+import { PuzzleIcon } from "../../ui/icons";
 import type { ImageContent, UserMessage } from "@/lib/shared/types";
 
 const COLLAPSED_USER_MSG_HEIGHT = 240;
@@ -435,7 +435,7 @@ function SkillInvocationPill({ name, expanded, onToggle }: {
         onMouseEnter={(e) => { e.currentTarget.style.background = "color-mix(in srgb, var(--accent) 18%, transparent)"; }}
         onMouseLeave={(e) => { e.currentTarget.style.background = "color-mix(in srgb, var(--accent) 10%, transparent)"; }}
       >
-        <ToolIcon size={12} style={{ flexShrink: 0 }} />
+        <PuzzleIcon size={12} style={{ flexShrink: 0 }} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
         <svg
           width="10"

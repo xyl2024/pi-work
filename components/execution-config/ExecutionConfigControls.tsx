@@ -16,7 +16,7 @@ import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import type { BackgroundPermissionMode, PermissionMode } from "@/lib/shared/permission-mode";
 import type { ModelRef } from "@/lib/shared/h5-config";
-import { CheckIcon, LightbulbIcon, ToolIcon } from "@/components/ui/icons";
+import { CheckIcon, LightbulbIcon, PuzzleIcon } from "@/components/ui/icons";
 import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
 
 export function pillTriggerStyle(open: boolean): CSSProperties {
@@ -299,7 +299,7 @@ export function ExecutionToolsSelect({
     <ExecutionFieldShell label={t("Tool set")} error={error}>
       <div ref={rootRef} style={{ position: "relative" }}>
         <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
-          <ToolIcon size={11} style={{ flexShrink: 0 }} />
+          <PuzzleIcon size={11} style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
             {triggerLabel}
           </span>
