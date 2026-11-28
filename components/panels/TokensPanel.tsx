@@ -8,6 +8,7 @@ import { EchartsChart } from "@/components/renderers/EchartsChart";
 import { useTheme } from "@/hooks/useTheme";
 import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewChip } from "@/components/main-view/MainViewChip";
 import { MainViewSelect } from "@/components/main-view/MainViewSelect";
 import { MainViewState } from "@/components/main-view/MainViewState";
@@ -149,11 +150,7 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
 
   return (
     <MainViewBackProvider onBack={onExit ?? null}>
-      <div
-        ref={containerRef}
-        tabIndex={-1}
-        style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: "transparent", outline: "none" }}
-      >
+      <MainViewContainer containerRef={containerRef} tabIndex={-1} style={{ outline: "none" }}>
         <MainViewHeader
           title={t("Token audit")}
           chips={
@@ -217,7 +214,7 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
             />
           )}
         </div>
-      </div>
+      </MainViewContainer>
     </MainViewBackProvider>
   );
 }

@@ -2,9 +2,10 @@
 
 import { useId } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { PrimaryButton, SecondaryButton, TextArea, TextInput } from "@/components/settings/controls";
+import { TextArea, TextInput } from "@/components/settings/controls";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
+import { MainViewGhostButton, MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { memoryCategoryFileName } from "@/lib/shared/memory-main-view";
 import {
   discardMemoryDraft,
@@ -60,10 +61,10 @@ export function MemoryDraftPage({ onBack }: { onBack: () => void }) {
         onBlockedClick={() => document.getElementById(nameId)?.focus()}
         actions={
           <>
-            <SecondaryButton onClick={discardMemoryDraft}>{t("Discard")}</SecondaryButton>
-            <PrimaryButton onClick={save} disabled={fileName === null || draftSaving}>
+            <MainViewGhostButton onClick={discardMemoryDraft}>{t("Discard")}</MainViewGhostButton>
+            <MainViewPrimaryButton onClick={save} disabled={fileName === null || draftSaving}>
               {t("Save")}
-            </PrimaryButton>
+            </MainViewPrimaryButton>
           </>
         }
       />

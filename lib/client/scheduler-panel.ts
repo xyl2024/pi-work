@@ -19,7 +19,7 @@ import { isSchedulerFormDirty } from "@/lib/shared/scheduler-close";
 import type { MainViewLeaveIntent } from "@/lib/shared/main-view-leave";
 import { registerMainViewLeaveGuard, requestMainViewLeave } from "./main-view-leave";
 import { schedulerPollDelayMs } from "@/lib/shared/scheduler-cadence";
-import type { SchedulerFilter } from "@/lib/shared/scheduler-filter";
+import { schedulerSelectedAfterDelete, type SchedulerFilter } from "@/lib/shared/scheduler-filter";
 import {
   browserTimezone,
   newSchedulerForm,
@@ -310,10 +310,17 @@ export async function removeSchedulerTask(taskId: string): Promise<void> {
   beginWrite();
   try {
     await deleteScheduledTask(taskId);
+    const view = scope.get();
     scope.patch({
       ...CLEARED_FORM_STATE,
-      tasks: scope.get().tasks.filter((task) => task.id !== taskId),
-      selectedTaskId: null,
+      tasks: view.tasks.filter((task) => task.id !== taskId),
+      selectedTaskId: schedulerSelectedAfterDelete(
+        view.tasks,
+        taskId,
+        view.filter,
+        view.query,
+        view.selectedTaskId,
+      ),
       selectedRunId: null,
     });
     schedulerPanel.resetPages();

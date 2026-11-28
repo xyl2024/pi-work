@@ -85,6 +85,7 @@
   --accent: #4176e6;
   --accent-hover: #3563d4;
   --accent-soft: rgba(65, 118, 230, 0.1);
+  --on-accent: #ffffff;
   --user-bg: #eef3fe;
   --assistant-bg: #f4f5f7;
   --tool-bg: #fafbfc;
@@ -146,6 +147,7 @@
   --accent: #7aaaff;
   --accent-hover: #a3c4ff;
   --accent-soft: rgba(122, 170, 255, 0.14);
+  --on-accent: #ffffff;
   --user-bg: #2c2c30;
   --assistant-bg: #26262a;
   --tool-bg: #202024;

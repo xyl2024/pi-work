@@ -34,6 +34,7 @@ import {
 import type { TaskRun } from "@/lib/shared/scheduler";
 import { ChevronDownIcon, EditIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { SchedulerExecutionConfig } from "./SchedulerExecutionConfig";
 
 interface ChannelMeta {
@@ -182,7 +183,7 @@ export function SchedulerDetailPage({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <MainViewDetailHeader
         title={task.name}
         onBack={onBack ?? null}
@@ -280,7 +281,7 @@ export function SchedulerDetailPage({
           </div>
         </div>
       </div>
-    </div>
+    </MainViewContainer>
   );
 }
 

@@ -5,6 +5,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
+import { MainViewNameBadge } from "@/components/main-view/MainViewNameBadge";
 import { PrimaryButton } from "@/components/settings/controls";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { filterMemoryFiles } from "@/lib/shared/memory-main-view";
@@ -25,7 +27,7 @@ export function MemoryList({ onOpenSettings }: { onOpenSettings: () => void }) {
   const canCreate = loaded && loadError === null && !disabled;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <MainViewHeader
         title={t("Memory management")}
         count={files.length > 0 ? t("{n} categories", { n: files.length }) : null}
@@ -74,11 +76,11 @@ export function MemoryList({ onOpenSettings }: { onOpenSettings: () => void }) {
             id={entry.file}
             name={entry.file}
             mono
-            tag={entry.isIndex ? t("Index") : null}
+            nameSuffix={entry.isIndex ? <MainViewNameBadge>{t("Index")}</MainViewNameBadge> : null}
             description={entry.description !== "" ? entry.description : null}
           />
         ))}
       />
-    </div>
+    </MainViewContainer>
   );
 }

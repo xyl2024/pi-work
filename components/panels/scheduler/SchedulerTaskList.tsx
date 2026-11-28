@@ -11,6 +11,8 @@ import { formatCompactRelative, isOnceDone } from "@/components/scheduler/utils"
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
+import { MainViewChip } from "@/components/main-view/MainViewChip";
 import {
   openSchedulerForm,
   openSchedulerTask,
@@ -46,47 +48,26 @@ export function SchedulerTaskList({ cwd }: { cwd: string | null }) {
   const runningCount = tasks.filter((task) => task.lastRunStatus === "running").length;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <MainViewHeader
         title={t("Scheduled tasks")}
         count={tasks.length > 0 ? t("{n} tasks", { n: tasks.length }) : null}
         onNew={() => void openSchedulerForm(null, cwd)}
         newLabel={t("New task")}
+        chips={FILTERS.map((f) => (
+          <MainViewChip
+            key={f.id}
+            label={t(f.label)}
+            active={filter === f.id}
+            onClick={() => setSchedulerFilter(f.id)}
+          />
+        ))}
         search={{
           value: query,
           onChange: setSchedulerQuery,
           placeholder: t("Search name, cron, prompt..."),
         }}
       />
-
-      <div style={{ padding: "0 16px 12px", display: "flex", gap: 4, flexWrap: "wrap", flexShrink: 0 }}>
-        {FILTERS.map((f) => {
-          const active = filter === f.id;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setSchedulerFilter(f.id)}
-              style={{
-                padding: "3px 10px",
-                fontSize: 12,
-                border: "1px solid",
-                borderColor: active ? "var(--accent)" : "var(--border)",
-                background: active ? "var(--bg-selected)" : "transparent",
-                color: active ? "var(--accent)" : "var(--text-muted)",
-                borderRadius: "var(--radius-pill)",
-                cursor: "pointer",
-                fontFamily: "inherit",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              {t(f.label)}
-            </button>
-          );
-        })}
-      </div>
 
       {runningCount > 0 && (
         <div
@@ -131,7 +112,7 @@ export function SchedulerTaskList({ cwd }: { cwd: string | null }) {
           <TaskRow key={task.id} task={task} now={now} />
         ))}
       />
-    </div>
+    </MainViewContainer>
   );
 }
 
@@ -159,20 +140,14 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
       id={task.id}
       name={task.name}
       leading={
-        <StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="sm" bare />
-      }
-      description={
         <>
-          <CronHumanizer cron={task.cron} showCode={false} timezone={task.timezone} />
-          {` · ${nextLabel}`}
-        </>
-      }
-      trailing={
-        <>
+          <StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="sm" bare />
           {showErrorBadge && (
             <AlertIcon
               width={11}
               height={11}
+              role="img"
+              aria-label={t("Failed")}
               style={{
                 color:
                   task.lastRunStatus === "timeout" || task.lastRunStatus === "interrupted"
@@ -182,13 +157,21 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
               }}
             />
           )}
-          <ToggleSwitch
-            on={task.enabled}
-            onChange={(next) => void handleToggle(next)}
-            size="sm"
-            label={t("Enabled")}
-          />
         </>
+      }
+      description={
+        <>
+          <CronHumanizer cron={task.cron} showCode={false} timezone={task.timezone} />
+          {` · ${nextLabel}`}
+        </>
+      }
+      trailing={
+        <ToggleSwitch
+          on={task.enabled}
+          onChange={(next) => void handleToggle(next)}
+          size="sm"
+          label={t("Enabled")}
+        />
       }
     />
   );

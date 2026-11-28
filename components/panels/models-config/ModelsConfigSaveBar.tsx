@@ -17,7 +17,7 @@ export function ModelsConfigSaveBar() {
   const { view } = useModelsConfigPanel();
   const state = selectModelsConfigSaveState(view);
   const phase = selectMainViewSavePhase(state);
-  if (phase !== "saving" && phase !== "failed" && phase !== "blocked") return null;
+  if (phase === "hidden") return null;
 
   const problem = selectModelsConfigProblem(view);
   const problemProvider = problem?.location.providerName ?? null;

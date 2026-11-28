@@ -36,6 +36,8 @@ import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
+import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewState } from "@/components/main-view/MainViewState";
 import { MainViewDot } from "@/components/main-view/MainViewDot";
 import { MainViewDangerButton } from "@/components/main-view/MainViewDangerButton";
@@ -45,7 +47,6 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { CwdProjectIcon } from "../files/CwdProjectIcon";
 import { SegmentedControl } from "@/components/settings/controls";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
-import { accentButtonStyle } from "@/components/scheduler/styles";
 import { useCwdAliases, useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { useI18n } from "@/hooks/useI18n";
 import {
@@ -73,7 +74,7 @@ function ProjectList({ onRetry }: { onRetry: () => void }) {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <MainViewHeader
         title={t("Open management")}
         count={rows.length > 0 ? t("{n} projects", { n: rows.length }) : null}
@@ -115,7 +116,7 @@ function ProjectList({ onRetry }: { onRetry: () => void }) {
         empty={t("No projects found")}
         ariaLabel={t("Open management")}
       />
-    </div>
+    </MainViewContainer>
   );
 }
 
@@ -615,7 +616,7 @@ function ProjectDetail({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 18px" }}>
         <MainViewDetailHeader
           title={alias ?? basenameOf(selectedCwd)}
@@ -666,16 +667,16 @@ function ProjectDetail({ onBack }: { onBack?: () => void }) {
         onRetry={save}
         onBlockedClick={() => setAttempted(true)}
         actions={
-          <button type="button" disabled={state.busy || saving} onClick={save} style={accentButtonStyle(saving)}>
+          <MainViewPrimaryButton onClick={save} disabled={state.busy || saving}>
             {saving
               ? t("Saving...")
               : activeChannel === "api"
                 ? t("Save config")
                 : t("Save H5 config")}
-          </button>
+          </MainViewPrimaryButton>
         }
       />
-    </div>
+    </MainViewContainer>
   );
 }
 

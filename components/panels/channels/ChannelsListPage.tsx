@@ -6,6 +6,7 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { filterChannels } from "@/lib/shared/channels-filter";
 import {
@@ -37,7 +38,7 @@ export function ChannelsListPage() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+    <MainViewContainer>
       <MainViewHeader
         title={t("Channels")}
         count={channels.length > 0 ? t("{n} channels", { n: channels.length }) : null}
@@ -90,6 +91,6 @@ export function ChannelsListPage() {
         empty={t("channels.noChannels")}
         ariaLabel={t("Channels")}
       />
-    </div>
+    </MainViewContainer>
   );
 }
