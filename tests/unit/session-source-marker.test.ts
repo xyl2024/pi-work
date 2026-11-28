@@ -18,22 +18,26 @@ describe("session source marker", () => {
   it("builds a versioned marker for each source kind", () => {
     expect(buildSessionSourceMarkerData("web")).toEqual({ version: 1, source: "web" });
     expect(buildSessionSourceMarkerData("h5")).toEqual({ version: 1, source: "h5" });
+    expect(buildSessionSourceMarkerData("scheduled")).toEqual({ version: 1, source: "scheduled" });
+    expect(buildSessionSourceMarkerData("subagent")).toEqual({ version: 1, source: "subagent" });
   });
 
   it("accepts only version 1 markers with a known source", () => {
     expect(isSessionSourceMarkerData({ version: 1, source: "h5" })).toBe(true);
     expect(isSessionSourceMarkerData({ version: 2, source: "h5" })).toBe(false);
-    expect(isSessionSourceMarkerData({ version: 1, source: "scheduled" })).toBe(false);
+    expect(isSessionSourceMarkerData({ version: 1, source: "scheduled" })).toBe(true);
+    expect(isSessionSourceMarkerData({ version: 1, source: "subagent" })).toBe(true);
+    expect(isSessionSourceMarkerData({ version: 1, source: "telegram" })).toBe(false);
     expect(isSessionSourceMarkerData({ version: 1 })).toBe(false);
     expect(isSessionSourceMarkerData(null)).toBe(false);
     expect(isSessionSourceMarkerData("web")).toBe(false);
   });
 
-  it("persists only the two list-facing sources", () => {
+  it("persists every runtime source", () => {
     expect(runtimeSourceToSessionSource("user")).toBe("web");
     expect(runtimeSourceToSessionSource("h5")).toBe("h5");
-    expect(runtimeSourceToSessionSource("scheduled")).toBeNull();
-    expect(runtimeSourceToSessionSource("subagent")).toBeNull();
+    expect(runtimeSourceToSessionSource("scheduled")).toBe("scheduled");
+    expect(runtimeSourceToSessionSource("subagent")).toBe("subagent");
   });
 
   it("treats a missing source as the web source", () => {
@@ -49,8 +53,14 @@ describe("session source marker", () => {
     expect(parseSessionSourceList(null)).toBeNull();
     expect(parseSessionSourceList("")).toBeNull();
     expect(parseSessionSourceList(" , ")).toBeNull();
+    expect(parseSessionSourceList("web,h5,scheduled,subagent")).toEqual([
+      "web",
+      "h5",
+      "scheduled",
+      "subagent",
+    ]);
     expect(parseSessionSourceList("web,telegram")).toBeUndefined();
-    expect(parseSessionSourceList("scheduled")).toBeUndefined();
+    expect(parseSessionSourceList("cli")).toBeUndefined();
   });
 
   it("filters sessions by source, counting missing markers as web", () => {
@@ -59,6 +69,9 @@ describe("session source marker", () => {
     expect(matchesSessionSources(undefined, ["h5"])).toBe(false);
     expect(matchesSessionSources("h5", ["h5"])).toBe(true);
     expect(matchesSessionSources("h5", ["web"])).toBe(false);
+    expect(matchesSessionSources("scheduled", ["web", "h5"])).toBe(false);
+    expect(matchesSessionSources("subagent", ["web", "h5"])).toBe(false);
+    expect(matchesSessionSources("scheduled", ["scheduled"])).toBe(true);
     expect(matchesSessionSources("web", null)).toBe(true);
     expect(matchesSessionSources("web", [])).toBe(true);
   });
