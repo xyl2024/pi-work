@@ -4,7 +4,21 @@ import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { PI_CORE_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-core";
 import { PI_WORK_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-work";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
+import { PI_WORK_ROLE_PROMPT_BLOCK, webToolGuidanceBlocks } from "@/lib/server/web-tool-guidance";
+import { buildSubagentSystemPromptBlock } from "@/lib/server/subagent-tool";
+import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/ask-user-questions-tool-types";
+import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
+
+const ENGLISH_LINE = /^[-\s]*[A-Za-z][A-Za-z0-9 ,.;:'"()\-/*_`#]*$/;
+
+const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
+  ["pi-work-ui", PI_WORK_UI_SYSTEM_PROMPT_BLOCK],
+  ["ask_user_questions", ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK],
+  ["subagent", buildSubagentSystemPromptBlock()],
+  ["role", PI_WORK_ROLE_PROMPT_BLOCK],
+  ...webToolGuidanceBlocks(() => true).map((block, i): [string, string] => [`web[${i}]`, block]),
+];
 
 const SAMPLE_PROMPT = [
   "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
@@ -81,6 +95,16 @@ describe("translateSystemPrompt", () => {
     expect(snippets.length).toBeGreaterThan(0);
     for (const text of [...snippets, ...guidelines]) {
       expect(/\p{Script=Han}/u.test(translateSystemPrompt(text, "zh")), text).toBe(true);
+    }
+  });
+
+  it("translates every pi-work prompt block without leaving english lines", () => {
+    expect(PI_WORK_PROMPT_BLOCKS.length).toBeGreaterThan(4);
+    for (const [name, block] of PI_WORK_PROMPT_BLOCKS) {
+      const leftover = translateSystemPrompt(block, "zh")
+        .split("\n")
+        .filter((line) => ENGLISH_LINE.test(line.trim()) && !line.trim().startsWith("#") && /[A-Za-z]{4,}/.test(line));
+      expect(leftover, `${name}: ${leftover.join(" | ")}`).toEqual([]);
     }
   });
 });
