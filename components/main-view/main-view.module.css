@@ -153,11 +153,20 @@
   flex-direction: column;
   gap: 3px;
 }
-.rowLine {
+.rowHead {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+.rowTag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+  color: var(--text-dim);
+  font-size: var(--fs-11);
+  font-weight: 500;
 }
 .rowNameSuffix {
   display: inline-flex;
@@ -165,6 +174,7 @@
   flex-shrink: 0;
 }
 .rowName {
+  flex: 1;
   min-width: 0;
   font-size: var(--fs-13);
   font-weight: 500;

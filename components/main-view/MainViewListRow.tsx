@@ -9,6 +9,7 @@ export interface MainViewListRowProps {
   name: string;
   nameSuffix?: ReactNode;
   description?: string | null;
+  tag?: string | null;
   leading?: ReactNode;
   trailing?: ReactNode;
   tooltip?: string | null;
@@ -20,6 +21,7 @@ export function MainViewListRow({
   name,
   nameSuffix = null,
   description = null,
+  tag = null,
   leading = null,
   trailing = null,
   tooltip = null,
@@ -41,7 +43,8 @@ export function MainViewListRow({
     >
       {leading !== null && <span className={styles.rowLeading}>{leading}</span>}
       <span className={styles.rowBody}>
-        <span className={styles.rowLine}>
+        <span className={styles.rowHead}>
+          {tag !== null && <span className={styles.rowTag}>{tag}</span>}
           <span className={mono ? `${styles.rowName} ${styles.rowMono}` : styles.rowName}>{name}</span>
           {nameSuffix !== null && <span className={styles.rowNameSuffix}>{nameSuffix}</span>}
         </span>

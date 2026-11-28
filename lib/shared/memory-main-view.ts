@@ -26,6 +26,13 @@ export function isAllowedMemoryFileName(name: string): boolean {
   return name.length > ".md".length;
 }
 
+export function memoryCategoryFileName(input: string): string | null {
+  const trimmed = input.trim();
+  if (trimmed === "") return null;
+  const named = trimmed.endsWith(".md") ? trimmed : `${trimmed}.md`;
+  return isAllowedMemoryFileName(named) ? named : null;
+}
+
 export function parseMemoryIndexDescriptions(indexContent: string): Record<string, string> {
   const descriptions: Record<string, string> = {};
   for (const line of indexContent.split("\n")) {
@@ -41,6 +48,15 @@ export function removeMemoryIndexEntry(indexContent: string, file: string): stri
   const pattern = new RegExp(`^- ${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} —(?: .*)?$`);
   const kept = lines.filter((line) => !pattern.test(line.trim()));
   return kept.join("\n");
+}
+
+export function filterMemoryFiles(files: readonly MemoryFileEntry[], query: string): MemoryFileEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return [...files];
+  return files.filter(
+    (entry) =>
+      entry.file.toLowerCase().includes(needle) || entry.description.toLowerCase().includes(needle),
+  );
 }
 
 export function orderMemoryFileNames(names: readonly string[]): string[] {
