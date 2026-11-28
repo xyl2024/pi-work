@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Cron } from "croner";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useI18n } from "@/hooks/useI18n";
-import { cronHumanize, isOnceCron } from "./utils";
+import { cronNextRuns, describeCron, isOnceCron } from "@/lib/shared/cron-human";
 import { codePillStyle } from "./styles";
 
 interface Props {
@@ -17,27 +16,10 @@ function formatTs(ts: number): string {
   return d.toLocaleString();
 }
 
-function nextRuns(cron: string, count: number, timezone?: string): number[] {
-  try {
-    const c = new Cron(cron, timezone ? { timezone } : undefined);
-    const out: number[] = [];
-    let cursor = new Date();
-    for (let i = 0; i < count; i++) {
-      const n = c.nextRun(cursor);
-      if (!n) break;
-      out.push(n.getTime());
-      cursor = n;
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
 export function CronHumanizer({ cron, previewCount = 3, showCode = false, timezone }: Props) {
   const { t, locale } = useI18n();
-  const human = useMemo(() => cronHumanize(cron, locale), [cron, locale]);
-  const upcoming = useMemo(() => nextRuns(cron, previewCount, timezone), [cron, previewCount, timezone]);
+  const human = useMemo(() => describeCron(cron, locale).text, [cron, locale]);
+  const upcoming = useMemo(() => cronNextRuns(cron, previewCount, timezone), [cron, previewCount, timezone]);
   const isValid = upcoming.length > 0;
   const doneOnce = isOnceCron(cron) && !isValid;
 
