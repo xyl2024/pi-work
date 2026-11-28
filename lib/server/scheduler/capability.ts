@@ -1,4 +1,5 @@
 import { reschedule as rescheduleLoop } from "./loop";
+import { readSchedulerOptions, type SchedulerOptions, type SchedulerOptionsDeps, type SchedulerOptionsInput } from "./options";
 import { runTask } from "./runner";
 import { createProposalStore, type CommitProposalOptions, type CommitProposalResult, type ProposalKind, type ProposalPayloads, type ProposalTicket } from "./proposals";
 import {
@@ -33,6 +34,7 @@ export interface SchedulerCapability {
   runNow(id: string): { runId: string };
   setEnabled(id: string, enabled: boolean): ScheduledTask;
   adoptClientTimezone(timezone: string | null): boolean;
+  getOptions(input?: SchedulerOptionsInput): Promise<SchedulerOptions>;
   proposeChange<K extends ProposalKind>(kind: K, payload: ProposalPayloads[K]): Promise<ProposalTicket>;
   commitProposal(proposeId: string, options: CommitProposalOptions): CommitProposalResult;
 }
@@ -41,6 +43,7 @@ export interface SchedulerCapabilityHooks {
   reschedule?: () => void;
   launchRun?: (task: ScheduledTask, runId: string) => void;
   now?: () => number;
+  options?: SchedulerOptionsDeps;
 }
 
 function notFound(id: string): SchedulerCapabilityError {
@@ -131,6 +134,9 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
       const repaired = guard(() => adoptLegacyTaskTimezone(timezone));
       if (repaired) reschedule();
       return repaired;
+    },
+    getOptions(input) {
+      return readSchedulerOptions(input, hooks.options);
     },
     proposeChange: (kind, payload) => proposals.propose(kind, payload),
     commitProposal: (proposeId, options) => proposals.commit(proposeId, options),

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
-import { createPiWorkCallTool, type PiWorkCallDeps } from "@/lib/server/self-tools/pi-work-call";
+import { readSessionTurn } from "@/lib/server/self-tools/pi-work-call";
+import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { ProposalTicket } from "@/lib/server/scheduler/proposals";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
 
@@ -50,7 +52,7 @@ function fakeScheduler() {
   const proposeChange = vi.fn(async () => ticket());
   const commitProposal = vi.fn(() => ({ kind: "create" as const, task: task(), runId: null, source: "agent:session-1" }));
   return {
-    scheduler: { proposeChange, commitProposal } as unknown as PiWorkCallDeps["scheduler"],
+    scheduler: { proposeChange, commitProposal } as unknown as SchedulerCapability,
     proposeChange,
     commitProposal,
   };
@@ -73,16 +75,10 @@ function context(sessionId: string, lastUserIso: string | null): ExtensionToolCo
 
 async function run(params: Record<string, unknown>, ctx = context("session-1", null)) {
   const { scheduler, proposeChange, commitProposal } = fakeScheduler();
-  const tool = createPiWorkCallTool({ scheduler }) as unknown as {
-    execute: (
-      id: string,
-      params: Record<string, unknown>,
-      signal: undefined,
-      onUpdate: undefined,
-      ctx: ExtensionToolContext,
-    ) => Promise<{ content: { type: string; text: string }[]; details: Record<string, unknown> }>;
+  const result = (await runPiWorkCall(params as never, scheduler, readSessionTurn(ctx))) as unknown as {
+    content: { type: string; text: string }[];
+    details: Record<string, unknown>;
   };
-  const result = await tool.execute("call-1", params, undefined, undefined, ctx);
   return { result, proposeChange, commitProposal };
 }
 
@@ -159,34 +155,22 @@ describe("错误码映射成文本", () => {
       commitProposal: vi.fn(() => {
         throw Object.assign(new Error("no user message after the proposal"), { code: "proposal_user_turn_missing" });
       }),
-    } as unknown as PiWorkCallDeps["scheduler"];
-    const tool = createPiWorkCallTool({ scheduler }) as unknown as {
-      execute: (
-        id: string,
-        params: Record<string, unknown>,
-        signal: undefined,
-        onUpdate: undefined,
-        ctx: ExtensionToolContext,
-      ) => Promise<{ content: { type: string; text: string }[]; details: Record<string, unknown> }>;
-    };
+    } as unknown as SchedulerCapability;
+    const turn = readSessionTurn(context("session-1", null));
 
-    const proposed = await tool.execute(
-      "call-1",
+    const proposed = (await runPiWorkCall(
       { action: "propose_scheduled_task_change", kind: "delete", taskId: "task-1" },
-      undefined,
-      undefined,
-      context("session-1", null),
-    );
+      scheduler,
+      turn,
+    )) as unknown as { content: { type: string; text: string }[]; details: Record<string, unknown> };
     expect(proposed.content[0].text).toBe("Error [name_exists]: 已存在同名任务");
     expect(proposed.details.error).toBe("name_exists");
 
-    const committed = await tool.execute(
-      "call-2",
+    const committed = (await runPiWorkCall(
       { action: "commit_scheduled_task_change", proposeId: "proposal-1" },
-      undefined,
-      undefined,
-      context("session-1", null),
-    );
+      scheduler,
+      turn,
+    )) as unknown as { content: { type: string; text: string }[]; details: Record<string, unknown> };
     expect(committed.content[0].text).toBe("Error [proposal_user_turn_missing]: no user message after the proposal");
     expect(committed.details.error).toBe("proposal_user_turn_missing");
   });

@@ -9,6 +9,17 @@ import { describeCron, cronNextRuns } from "@/lib/shared/cron-human";
 import type { ProposalKind, ProposalPayloads } from "@/lib/server/scheduler/proposals";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
 import type { AgentMessage, AssistantMessage, SessionContext } from "@/lib/shared/types";
+import {
+  getScheduledTask,
+  getScheduledTaskOptions,
+  listScheduledTasks,
+  listTaskRuns,
+  type GetScheduledTaskDetails,
+  type GetScheduledTaskOptionsDetails,
+  type ListScheduledTasksDetails,
+  type ListTaskRunsDetails,
+} from "./scheduled-task-actions";
+import { truncate } from "./text";
 
 export const PI_WORK_CALL_TOOL = "pi_work_call";
 
@@ -16,15 +27,12 @@ export type PiWorkCallAction =
   | "list_recent_sessions"
   | "list_active_sessions"
   | "get_session_info"
+  | "list_scheduled_tasks"
+  | "get_scheduled_task"
+  | "list_task_runs"
+  | "get_scheduled_task_options"
   | "propose_scheduled_task_change"
   | "commit_scheduled_task_change";
-
-const MAX_TEXT = 2000;
-
-function truncate(text: string, max = MAX_TEXT): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max)}\n… [truncated ${text.length - max} chars]`;
-}
 
 function messageText(msg: AgentMessage): string {
   const content = (msg as { content: unknown }).content;
@@ -258,10 +266,6 @@ async function getSessionInfo(sessionId: string) {
 
 type SchedulerWriter = Pick<SchedulerCapability, "proposeChange" | "commitProposal">;
 
-export interface PiWorkCallDeps {
-  scheduler: SchedulerWriter;
-}
-
 interface SchedulerProposalParams {
   kind?: ProposalKind;
   taskId?: string;
@@ -485,12 +489,16 @@ const PiWorkCallParams = Type.Object(
         Type.Literal("list_recent_sessions"),
         Type.Literal("list_active_sessions"),
         Type.Literal("get_session_info"),
+        Type.Literal("list_scheduled_tasks"),
+        Type.Literal("get_scheduled_task"),
+        Type.Literal("list_task_runs"),
+        Type.Literal("get_scheduled_task_options"),
         Type.Literal("propose_scheduled_task_change"),
         Type.Literal("commit_scheduled_task_change"),
       ],
       {
         description:
-          "Which Pi Work platform operation to perform. 'list_recent_sessions' lists the most recently modified sessions (use `limit`). 'list_active_sessions' lists sessions currently loaded in memory. 'get_session_info' returns a detail snapshot for one session (use `sessionId`). 'propose_scheduled_task_change' validates a scheduled-task change and returns a readable proposal without writing anything (use `kind` and the task fields). 'commit_scheduled_task_change' lands that proposal after the user has replied (use `proposeId`).",
+          "Which Pi Work platform operation to perform. 'list_recent_sessions' lists the most recently modified sessions (use `limit`). 'list_active_sessions' lists sessions currently loaded in memory. 'get_session_info' returns a detail snapshot for one session (use `sessionId`). 'list_scheduled_tasks' lists every scheduled task with its cron described in plain language, enabled state and next/last run times. 'get_scheduled_task' returns the full configuration of one scheduled task (use `taskId`). 'list_task_runs' returns the most recent runs of one scheduled task with status, start time, duration, output summary and session id (use `taskId`, optional `limit`). 'get_scheduled_task_options' returns the choices available when configuring a scheduled task: models with their thinking levels, permission mode values and default, common plus server timezone, the default tool selection for `cwd`, and the allowed working directories. 'propose_scheduled_task_change' validates a scheduled-task change and returns a readable proposal without writing anything (use `kind` and the task fields). 'commit_scheduled_task_change' lands that proposal after the user has replied (use `proposeId`).",
       },
     ),
     limit: Type.Optional(
@@ -522,9 +530,6 @@ const PiWorkCallParams = Type.Object(
         },
       ),
     ),
-    taskId: Type.Optional(
-      Type.String({ minLength: 1, description: "update/delete/run_now/set_enabled: id of the scheduled task the proposal targets." }),
-    ),
     proposeId: Type.Optional(
       Type.String({ minLength: 1, description: "commit_scheduled_task_change only: the proposeId returned by the matching proposal." }),
     ),
@@ -532,7 +537,6 @@ const PiWorkCallParams = Type.Object(
     cron: Type.Optional(
       Type.String({ description: "create/update: standard 5-field cron, or 7-field cron for a one-off. Convert natural language yourself." }),
     ),
-    cwd: Type.Optional(Type.String({ description: "create/update: working directory the task runs in; it must be inside an allowed workspace." })),
     prompt: Type.Optional(Type.String({ description: "create/update: the prompt the scheduled agent run receives." })),
     provider: Type.Optional(Type.String({ description: "create/update: model provider; give it together with modelId." })),
     modelId: Type.Optional(Type.String({ description: "create/update: model id; give it together with provider." })),
@@ -550,6 +554,26 @@ const PiWorkCallParams = Type.Object(
     ),
     timezone: Type.Optional(Type.String({ description: "create/update: IANA timezone the cron is interpreted in." })),
     enabled: Type.Optional(Type.Boolean({ description: "create: start enabled (default true). set_enabled: target state." })),
+    taskId: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description:
+          "get_scheduled_task / list_task_runs: the scheduled task id (e.g. one returned by list_scheduled_tasks). update/delete/run_now/set_enabled: id of the scheduled task the proposal targets.",
+      }),
+    ),
+    cwd: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description:
+          "get_scheduled_task_options only: working directory to report the default tool selection for. Defaults to the server's working directory.",
+      }),
+    ),
+    withTools: Type.Optional(
+      Type.Boolean({
+        default: false,
+        description: "get_scheduled_task_options only: also load the tool list for `cwd`. This starts a temporary agent session, so only pass true when tool names are actually needed.",
+      }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -558,34 +582,67 @@ export type PiWorkCallDetails =
   | ListRecentSessionsDetails
   | ListActiveSessionsDetails
   | GetSessionInfoDetails
+  | ListScheduledTasksDetails
+  | GetScheduledTaskDetails
+  | ListTaskRunsDetails
+  | GetScheduledTaskOptionsDetails
   | ProposeScheduledTaskChangeDetails
   | CommitScheduledTaskChangeDetails;
 
-export function createPiWorkCallTool(deps: PiWorkCallDeps) {
-  return defineTool<typeof PiWorkCallParams, PiWorkCallDetails>({
-    name: PI_WORK_CALL_TOOL,
-    label: "Pi Work Call",
-    description:
-      "Call Pi Work platform capabilities. Actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running), 'get_session_info' (read-only detail snapshot for one session id; returns error not_found when the id doesn't exist), 'propose_scheduled_task_change' (validate a scheduled-task change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled), 'commit_scheduled_task_change' (land a proposal, using the proposeId it returned). Scheduled tasks are TWO steps and there is no single-step create: (1) ask the user about anything you are unsure of before proposing, (2) call propose_scheduled_task_change, relay its summary to the user VERBATIM (it carries the schedule in words, the next run time, the working directory, the model and the permission level in full sentences), (3) call commit_scheduled_task_change only after the user replies. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
-    parameters: PiWorkCallParams,
-    executionMode: "sequential",
-    promptSnippet:
-      "Call Pi Work platform APIs: recent/active sessions, session detail, and scheduled tasks (propose a change, relay the summary to the user, commit only after the user replies).",
-    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      switch (params.action) {
-        case "list_recent_sessions":
-          return listRecentSessions(params.limit);
-        case "list_active_sessions":
-          return listActiveSessions();
-        case "get_session_info":
-          return getSessionInfo(params.sessionId ?? "");
-        case "propose_scheduled_task_change":
-          return proposeScheduledTaskChange(deps.scheduler, params);
-        case "commit_scheduled_task_change":
-          return commitScheduledTaskChange(deps.scheduler, params, readSessionTurn(ctx ?? {}));
-      }
-    },
-  });
+export interface PiWorkCallTurn {
+  sessionId: string;
+  lastUserMessageAt: number | null;
 }
 
-export const piWorkCallTool = createPiWorkCallTool({ scheduler: schedulerCapability });
+export interface PiWorkCallParamsInput extends SchedulerProposalParams {
+  action: PiWorkCallAction;
+  limit?: number;
+  sessionId?: string;
+  taskId?: string;
+  cwd?: string;
+  withTools?: boolean;
+}
+
+export async function runPiWorkCall(
+  params: PiWorkCallParamsInput,
+  scheduler: SchedulerCapability = schedulerCapability,
+  turn: PiWorkCallTurn = { sessionId: "", lastUserMessageAt: null },
+) {
+  switch (params.action) {
+    case "list_recent_sessions":
+      return listRecentSessions(params.limit);
+    case "list_active_sessions":
+      return listActiveSessions();
+    case "get_session_info":
+      return getSessionInfo(params.sessionId ?? "");
+    case "list_scheduled_tasks":
+      return listScheduledTasks(scheduler);
+    case "get_scheduled_task":
+      return getScheduledTask(scheduler, params.taskId ?? "");
+    case "list_task_runs":
+      return listTaskRuns(scheduler, params.taskId ?? "", params.limit);
+    case "get_scheduled_task_options":
+      return getScheduledTaskOptions(scheduler, {
+        cwd: params.cwd ?? process.cwd(),
+        withTools: params.withTools === true,
+      });
+    case "propose_scheduled_task_change":
+      return proposeScheduledTaskChange(scheduler, params);
+    case "commit_scheduled_task_change":
+      return commitScheduledTaskChange(scheduler, params, turn);
+  }
+}
+
+export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDetails>({
+  name: PI_WORK_CALL_TOOL,
+  label: "Pi Work Call",
+  description:
+    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model and the permission level in full sentences, (3) call commit_scheduled_task_change only after the user replies. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
+  parameters: PiWorkCallParams,
+  executionMode: "sequential",
+  promptSnippet:
+    "Call Pi Work platform APIs: recent/active sessions, session detail, read-only scheduled task views, and scheduled task writes (propose a change, relay the summary to the user, commit only after the user replies).",
+  async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+    return runPiWorkCall(params, schedulerCapability, readSessionTurn(ctx ?? {}));
+  },
+});
