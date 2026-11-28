@@ -3,10 +3,16 @@ import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-con
 import { DEFAULT_H5_CONFIG, type H5Config } from "@/lib/shared/h5-config";
 import {
   openManagementPanel,
+  selectOpenManagementDirtyProjectCount,
+  selectOpenManagementProject,
   selectOpenManagementProjects,
   selectOpenManagementPanelDirty,
   selectOpenManagementDraftDirty,
 } from "@/lib/client/open-management-panel-store";
+import {
+  mainViewListSettled,
+  selectMainViewListPhase,
+} from "@/lib/shared/main-view-list-state";
 import {
   setMainViewLeaveConfirm,
   requestMainViewLeave,
@@ -358,5 +364,242 @@ describe("openManagementPanel H5 drafts", () => {
     openManagementPanel.markH5Saved("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
     setMainViewLeaveConfirm(null);
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
+  });
+});
+
+describe("openManagementPanel Esc layers", () => {
+  it("clears the selection instead of moving it to the first project", () => {
+    openManagementPanel.init(selectOpenManagementProjects([WS_A, WS_B], []), null);
+    openManagementPanel.select("/ws/a");
+
+    openManagementPanel.clearSelection();
+
+    expect(openManagementPanel.get().selectedCwd).toBeNull();
+  });
+
+  it("keeps the rows so the list still renders after the detail closes", () => {
+    const rows = selectOpenManagementProjects([WS_A, WS_B], []);
+
+    openManagementPanel.init(rows, null);
+    openManagementPanel.clearSelection();
+
+    expect(openManagementPanel.get().rows.map((row) => row.cwd)).toEqual(rows.map((row) => row.cwd));
+  });
+
+  it("still opens a project after the selection was cleared", () => {
+    openManagementPanel.init(selectOpenManagementProjects([WS_A, WS_B], []), null);
+    openManagementPanel.clearSelection();
+
+    openManagementPanel.select("/ws/a");
+
+    expect(openManagementPanel.get().selectedCwd).toBe("/ws/a");
+  });
+
+  it("never re-seeds a default selection once the user cleared it", () => {
+    openManagementPanel.init(selectOpenManagementProjects([WS_A, WS_B], []), "/ws/a");
+    openManagementPanel.clearSelection();
+
+    openManagementPanel.init(selectOpenManagementProjects([WS_A, WS_B], []), null);
+
+    expect(openManagementPanel.get().selectedCwd).toBe("/ws/b");
+  });
+});
+
+const GUARDED_INTENTS = ["leave_main_view", "switch_main_view", "select_task", "new_task"] as const;
+
+describe("openManagementPanel dirty drafts guard every leave intent", () => {
+  const setConfirm = (result: boolean) => {
+    let asked = false;
+    setMainViewLeaveConfirm(() => {
+      asked = true;
+      return result;
+    });
+    return () => asked;
+  };
+
+  afterEach(() => {
+    setMainViewLeaveConfirm(null);
+  });
+
+  for (const intent of GUARDED_INTENTS) {
+    it(`asks before ${intent} and keeps the draft when the user cancels`, async () => {
+      openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+      const confirmAsked = setConfirm(false);
+
+      const allowed = await requestMainViewLeave({ view: "openManagement", intent });
+
+      expect(allowed).toBe(false);
+      expect(confirmAsked()).toBe(true);
+      expect(openManagementPanel.get().drafts["/ws/a"].api?.draft.toolNames).toEqual(["read"]);
+    });
+
+    it(`discards the draft and leaves on ${intent} once confirmed`, async () => {
+      openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+      setConfirm(true);
+
+      const allowed = await requestMainViewLeave({ view: "openManagement", intent });
+
+      expect(allowed).toBe(true);
+      expect(openManagementPanel.get().drafts).toEqual({});
+    });
+  }
+
+  it("never asks when going back from the browse layer", async () => {
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    const confirmAsked = setConfirm(false);
+
+    const allowed = await requestMainViewLeave({ view: "openManagement", intent: "back_to_browse" });
+
+    expect(allowed).toBe(true);
+    expect(confirmAsked()).toBe(false);
+  });
+});
+
+describe("openManagementPanel project switch guard", () => {
+  const openTwo = () => openManagementPanel.init(selectOpenManagementProjects([WS_A, WS_B], []), null);
+
+  afterEach(() => {
+    setMainViewLeaveConfirm(null);
+  });
+
+  it("asks before switching to another project while a draft is dirty", async () => {
+    openTwo();
+    openManagementPanel.select("/ws/b");
+    openManagementPanel.setApiDraft("/ws/b", { ...CONFIG_SAVED, toolNames: ["read"] });
+    let asked = false;
+    setMainViewLeaveConfirm(() => {
+      asked = true;
+      return false;
+    });
+
+    expect(await selectOpenManagementProject("/ws/a")).toBe(false);
+    expect(asked).toBe(true);
+    expect(openManagementPanel.get().selectedCwd).toBe("/ws/b");
+    expect(openManagementPanel.get().drafts["/ws/b"].api?.draft.toolNames).toEqual(["read"]);
+  });
+
+  it("switches and drops the draft once the user confirms", async () => {
+    openTwo();
+    openManagementPanel.select("/ws/b");
+    openManagementPanel.setApiDraft("/ws/b", { ...CONFIG_SAVED, toolNames: ["read"] });
+    setMainViewLeaveConfirm(() => true);
+
+    expect(await selectOpenManagementProject("/ws/a")).toBe(true);
+    expect(openManagementPanel.get().selectedCwd).toBe("/ws/a");
+    expect(openManagementPanel.get().drafts).toEqual({});
+  });
+
+  it("switches without asking when nothing is dirty", async () => {
+    openTwo();
+    openManagementPanel.select("/ws/b");
+    let asked = false;
+    setMainViewLeaveConfirm(() => {
+      asked = true;
+      return false;
+    });
+
+    expect(await selectOpenManagementProject("/ws/a")).toBe(true);
+    expect(asked).toBe(false);
+  });
+
+  it("stays put when the project is already selected", async () => {
+    openTwo();
+    let asked = false;
+    setMainViewLeaveConfirm(() => {
+      asked = true;
+      return false;
+    });
+
+    expect(await selectOpenManagementProject("/ws/b")).toBe(true);
+    expect(asked).toBe(false);
+    expect(openManagementPanel.get().selectedCwd).toBe("/ws/b");
+  });
+});
+
+describe("openManagementPanel list load states", () => {
+  const phase = () => {
+    const state = openManagementPanel.get();
+    return selectMainViewListPhase({
+      loaded: mainViewListSettled(state.loaded, state.loadError),
+      error: state.loadError,
+      totalCount: state.rows.length,
+      visibleCount: state.rows.length,
+      query: state.query,
+    });
+  };
+
+  it("opens on the skeleton until the projects arrive", () => {
+    expect(phase()).toBe("loading");
+  });
+
+  it("reads as an error when the load failed, even with no rows", () => {
+    openManagementPanel.startLoad();
+    openManagementPanel.failLoad("/api/workspaces: 500");
+
+    expect(phase()).toBe("error");
+    expect(openManagementPanel.get().loadError).toBe("/api/workspaces: 500");
+  });
+
+  it("drops the error once the retry started", () => {
+    openManagementPanel.failLoad("/api/workspaces: 500");
+
+    openManagementPanel.startLoad();
+
+    expect(phase()).toBe("loading");
+    expect(openManagementPanel.get().loadError).toBeNull();
+  });
+
+  it("reads as ready once the projects are in", () => {
+    openManagementPanel.init(selectOpenManagementProjects([WS_A], []), null);
+
+    expect(phase()).toBe("ready");
+  });
+
+  it("reads as empty when no project exists", () => {
+    openManagementPanel.init([], null);
+
+    expect(phase()).toBe("empty");
+  });
+
+  it("reads as no-match when the search hides every project", () => {
+    openManagementPanel.init(selectOpenManagementProjects([WS_A], []), null);
+    openManagementPanel.setQuery("zzz");
+
+    expect(
+      selectMainViewListPhase({
+        loaded: true,
+        error: null,
+        totalCount: openManagementPanel.get().rows.length,
+        visibleCount: 0,
+        query: openManagementPanel.get().query,
+      }),
+    ).toBe("no-match");
+  });
+
+  it("clears the query with the list", () => {
+    openManagementPanel.setQuery("ws");
+
+    openManagementPanel.reset();
+
+    expect(openManagementPanel.get().query).toBe("");
+  });
+});
+
+describe("selectOpenManagementDirtyProjectCount", () => {
+  it("counts each project with any dirty draft once", () => {
+    expect(selectOpenManagementDirtyProjectCount(openManagementPanel.get())).toBe(0);
+
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, thinkingLevel: "high" });
+    openManagementPanel.setApiDraft("/ws/b", { ...CONFIG_SAVED, toolNames: ["edit"] });
+
+    expect(selectOpenManagementDirtyProjectCount(openManagementPanel.get())).toBe(2);
+  });
+
+  it("stops counting a project once its drafts are saved", () => {
+    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+    openManagementPanel.markApiSaved("/ws/a", { ...CONFIG_SAVED, toolNames: ["read"] });
+
+    expect(selectOpenManagementDirtyProjectCount(openManagementPanel.get())).toBe(0);
   });
 });
