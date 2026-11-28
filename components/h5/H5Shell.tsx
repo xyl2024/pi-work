@@ -5,6 +5,7 @@ import { ChatWindow } from "@/components/chat/ChatWindow";
 import { ShellLayout } from "@/components/app-shell/ShellLayout";
 import { ShellStatusBar } from "@/components/app-shell/ShellStatusBar";
 import { H5Unavailable } from "@/components/h5/H5Unavailable";
+import { H5StateNotice, type H5StateNoticeAction } from "@/components/h5/H5StateNotice";
 import { SessionSidebar } from "@/components/sessions/SessionSidebar";
 import { ICONS } from "@/components/ui/icons";
 import { useH5SessionSource } from "@/hooks/useH5SessionSource";
@@ -25,6 +26,12 @@ import {
   h5ShellSidebarInitiallyOpen,
   type H5ShellConfig,
 } from "@/lib/shared/h5-shell-layout";
+import {
+  h5BlockageCopy,
+  h5NoticeCopy,
+  type H5Blockage,
+  type H5PresenceStatus,
+} from "@/lib/shared/h5-blockage";
 import type { ShellLayoutState } from "@/lib/shared/shell-layout";
 import type { H5Surface } from "@/lib/shared/h5-surface";
 import type { SessionInfo } from "@/lib/shared/types";
@@ -79,7 +86,7 @@ function H5Workspace({
   const { t } = useI18n();
   const layout = config.layout;
   const compact = useShellCompactLayout(layout.compactMediaQuery);
-  const [presence, setPresence] = useState<"checking" | "active" | "unavailable">("checking");
+  const [presence, setPresence] = useState<H5PresenceStatus>("checking");
   const [sidebarOpen, setSidebarOpen] = useState(() => h5ShellSidebarInitiallyOpen(config, false));
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
   const source = useH5SessionSource({ slug, instanceId, surface });
@@ -91,17 +98,24 @@ function H5Workspace({
     setSidebarOpen(sidebarOpenAllowed(config, compact));
   }, [compact, config]);
 
+  const register = useCallback(() => {
+    setPresence("checking");
+    void registerH5Presence(slug, instanceId).then(setPresence);
+  }, [slug, instanceId]);
+
   useEffect(() => {
-    const release = () => releaseH5Presence(slug, instanceId);
+    const release = () => {
+      source.denyPendingPermission();
+      releaseH5Presence(slug, instanceId);
+    };
     window.addEventListener("pagehide", release);
-    void registerH5Presence(slug, instanceId).then((accepted) => {
-      setPresence(accepted ? "active" : "unavailable");
-    });
+    register();
     return () => {
       window.removeEventListener("pagehide", release);
-      release();
+      source.denyPendingPermission();
+      releaseH5Presence(slug, instanceId);
     };
-  }, [slug, instanceId]);
+  }, [slug, instanceId, register, source]);
 
   useEffect(() => {
     setSidebarRefreshKey((value) => value + 1);
@@ -129,6 +143,25 @@ function H5Workspace({
     [compact, source],
   );
 
+  const dismissBlockage = useCallback(
+    (exit: "back_to_list" | "retry") => {
+      source.dismissBlockage();
+      if (exit === "retry") {
+        void source.reload();
+        return;
+      }
+      if (compact) setSidebarOpen(true);
+    },
+    [compact, source],
+  );
+
+  const blockageActions = (value: H5Blockage): H5StateNoticeAction[] =>
+    value.exits.map((exit) =>
+      exit === "retry"
+        ? { label: "Retry", onClick: () => dismissBlockage("retry") }
+        : { label: "Back to the list", onClick: () => dismissBlockage("back_to_list") },
+    );
+
   const createSession = useCallback(() => {
     void source.createSession();
     if (compact) setSidebarOpen(false);
@@ -144,8 +177,20 @@ function H5Workspace({
     rightPanelMode: "closed",
   };
 
+  const blockage = source.blockage();
+  const noticeKind = source.notice();
+
   if (presence === "unavailable") return <H5Unavailable />;
   if (presence === "checking") return <div style={{ height: "100dvh", background: "var(--bg-app)" }} />;
+  if (presence === "busy") {
+    return (
+      <H5StateNotice
+        title={t("Too many pages are open")}
+        detail={t("This link allows a few pages at a time. Try again in a moment.")}
+        actions={[{ label: "Retry", onClick: register }]}
+      />
+    );
+  }
 
   const toggleSidebar = (
     <button
@@ -191,13 +236,17 @@ function H5Workspace({
             selectedCwd={cwd}
             sessionListSource={sessionListSource}
             scope={{ cwd, sources: config.sidebar.sources }}
+            sessionActions={{
+              rename: config.sidebar.canRenameSession,
+              delete: config.sidebar.canDeleteSession,
+            }}
             explorer={false}
           />
         ),
         chat: (
           <div style={{ position: "relative", height: "100%", minHeight: 0, display: "flex" }}>
             {!sidebarOpen && h5ShellHasRegion(config, "sidebar") && toggleSidebar}
-            <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+            <div style={{ position: "relative", flex: 1, minWidth: 0, minHeight: 0 }}>
               <ChatWindow
                 source={source}
                 session={sessionInfo}
@@ -211,6 +260,39 @@ function H5Workspace({
                 notifyChannels={false}
                 permissionCard
               />
+              {noticeKind && (
+                <button
+                  type="button"
+                  onClick={() => source.dismissNotice()}
+                  style={{
+                    position: "absolute",
+                    left: 12,
+                    right: 12,
+                    top: 12,
+                    zIndex: 60,
+                    margin: "0 auto",
+                    maxWidth: 520,
+                    padding: "6px 10px",
+                    border: "1px solid var(--panel-border)",
+                    borderRadius: "var(--radius-sm)",
+                    background: "var(--bg-panel)",
+                    boxShadow: "var(--elevation-1)",
+                    color: "var(--text-muted)",
+                    fontSize: 12,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t(h5NoticeCopy(noticeKind))}
+                </button>
+              )}
+              {blockage && (
+                <H5StateNotice
+                  overlay
+                  title={t(h5BlockageCopy(blockage.kind).title)}
+                  detail={t(h5BlockageCopy(blockage.kind).detail)}
+                  actions={blockageActions(blockage)}
+                />
+              )}
             </div>
           </div>
         ),

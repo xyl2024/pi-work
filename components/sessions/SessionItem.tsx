@@ -12,6 +12,11 @@ import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
 import { SessionPermissionBadge } from "../ui/SessionPermissionBadge";
 
+export interface SessionMenuActions {
+  rename: boolean;
+  delete: boolean;
+}
+
 interface SessionItemProps {
   session: SessionInfo;
   isSelected: boolean;
@@ -19,6 +24,7 @@ interface SessionItemProps {
   onRenamed?: (sessionId: string, name: string) => void;
   onDeleted?: (id: string) => void;
   attention?: SessionAttention;
+  actions?: SessionMenuActions;
 }
 
 export function SessionItem({
@@ -28,6 +34,7 @@ export function SessionItem({
   onRenamed,
   onDeleted,
   attention,
+  actions = { rename: true, delete: true },
 }: SessionItemProps) {
   const { t } = useI18n();
   const toast = useToast();
@@ -122,6 +129,7 @@ export function SessionItem({
   const title = sessionDisplayTitle(session);
 
   const showActions = hovered || triggerHovered || menuOpen;
+  const menuAvailable = actions.rename || actions.delete;
   const timeLabel = showActions ? sessionTimeLabel(session.modified, new Date()) : null;
   const timeText = timeLabel === null
     ? null
@@ -366,6 +374,7 @@ export function SessionItem({
                   {timeText}
                 </span>
               )}
+              {menuAvailable && (
               <button
                 ref={triggerRef}
                 aria-label={t("More actions")}
@@ -399,6 +408,7 @@ export function SessionItem({
                   <circle cx="19" cy="12" r="2" />
                 </svg>
               </button>
+              )}
             </div>
           )}
         </div>
@@ -435,19 +445,23 @@ export function SessionItem({
             pointerEvents: menuVisible ? "auto" : "none",
           }}
         >
-          <MenuRow
-            index={0}
-            icon={<PencilIcon />}
-            label={t("Rename")}
-            onClick={() => handleMenuItem(beginRename)}
-          />
-          <MenuRow
-            index={1}
-            icon={<TrashIcon />}
-            label={t("Delete")}
-            destructive
-            onClick={() => handleMenuItem(() => handleDeleteClick({ stopPropagation: () => {} } as React.MouseEvent))}
-          />
+          {actions.rename && (
+            <MenuRow
+              index={0}
+              icon={<PencilIcon />}
+              label={t("Rename")}
+              onClick={() => handleMenuItem(beginRename)}
+            />
+          )}
+          {actions.delete && (
+            <MenuRow
+              index={1}
+              icon={<TrashIcon />}
+              label={t("Delete")}
+              destructive
+              onClick={() => handleMenuItem(() => handleDeleteClick({ stopPropagation: () => {} } as React.MouseEvent))}
+            />
+          )}
         </div>,
         document.body
       )}

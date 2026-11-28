@@ -28,7 +28,7 @@ export interface H5ChatAdapter {
     instanceId: string,
     toolCallId: string,
     decision: H5PermissionDecision,
-  ): Promise<void>;
+  ): Promise<boolean>;
 }
 
 export type H5ChatErrorCode = "queue_full" | "send_failed";
@@ -275,7 +275,9 @@ export function createH5ChatHttpAdapter(slug: string): H5ChatAdapter {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ instance: instanceId, toolCallId, decision }),
       });
-      if (!res.ok) throw new Error(`permission ${res.status}`);
+      if (!res.ok) throw new H5RequestError(await responseErrorCode(res), `permission ${res.status}`);
+      const body = (await res.json().catch(() => ({}))) as { resolved?: unknown };
+      return body.resolved !== false;
     },
   };
 }

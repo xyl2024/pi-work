@@ -51,10 +51,10 @@ class FakeAdapter implements H5ChatAdapter {
     instanceId: string,
     toolCallId: string,
     decision: H5PermissionDecision,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.permissions.push({ instanceId, toolCallId, decision });
     if (this.permissionError) return Promise.reject(this.permissionError);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 }
 
