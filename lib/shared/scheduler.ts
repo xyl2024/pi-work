@@ -23,6 +23,7 @@ export interface ScheduledTask {
   maxLifetimeMs: number | null;
   timezone: string;
   notification: TaskNotification | null;
+  source: string;
   createdAt: number;
   updatedAt: number;
   lastRunAt: number | null;

@@ -31,6 +31,7 @@ const task = {
   maxLifetimeMs: null,
   timezone: "UTC",
   notification: null,
+  source: "ui",
   createdAt: 1,
   updatedAt: 2,
   lastRunAt: null,
