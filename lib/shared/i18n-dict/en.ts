@@ -240,6 +240,7 @@ export const EN_TRANSLATIONS = {
   "Spawn subagent": "Spawn subagent",
   "Continue subagent": "Continue subagent",
   "Wait for subagent": "Wait for subagent",
+  "Wait for command": "Wait for command",
   "Cancel subagent": "Cancel subagent",
   "Get subagent messages": "Get subagent messages",
   "List subagents": "List subagents",

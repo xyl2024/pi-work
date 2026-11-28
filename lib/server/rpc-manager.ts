@@ -63,6 +63,7 @@ import {
 } from "../shared/permission-mode";
 import { readSessionPermissionMode, writeSessionPermissionMode } from "./session-permission-mode";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
+import { waitCommandTool } from "./wait-command-tool";
 import { agentToolDenylist } from "./agent-tool-denylist";
 import { notify } from "./notifications";
 import { readSessionNotify } from "./session-notify";
@@ -1065,6 +1066,7 @@ export async function startRpcSession(
       customTools: [
         createPiWorkBashTool(cwd),
         createPiWorkPowerShellTool(cwd),
+        waitCommandTool,
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),
         ...buildAskUserQuestionsTool({

@@ -1,0 +1,454 @@
+import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { access } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { constants as osConstants, tmpdir } from "node:os";
+import { join, win32 } from "node:path";
+import { getPowerShellConfig, getShellConfig, type BashOperations } from "@earendil-works/pi-coding-agent";
+import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
+
+export const COMMAND_SYNC_WAIT_SECONDS = 120;
+export const HANDOVER_EXIT_CODE = 124;
+
+const MAX_SYNC_WAIT_MS = 2_147_483_647;
+const EXIT_STDIO_GRACE_MS = 100;
+const POWERSHELL_UTF8_PREFIX = "try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}\n";
+const WINDOWS_POWERSHELL_EXIT_SUFFIX =
+  '\n;\nif ($?) { exit 0 }\nif (($LASTEXITCODE -eq 0) -and ("$($Error[0].FullyQualifiedErrorId)" -like "NativeCommandError*")) { exit 0 }\nexit 1';
+
+export interface BackgroundShellTimers {
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+export type ShellSpawn = (
+  command: string,
+  args: readonly string[],
+  options: Parameters<typeof nodeSpawn>[2],
+) => ChildProcess;
+
+export class BackgroundShellJob {
+  readonly id: string;
+  readonly sessionId: string;
+  readonly command: string;
+  readonly cwd: string;
+  readonly startedAt: number;
+  readonly outputFile: string;
+  readonly pid: number | undefined;
+  status: BackgroundCommandStatus = "running";
+  exitCode: number | null = null;
+  private unreadCursor = 0;
+  private readonly outputWaiters = new Set<() => void>();
+  private readonly exitWaiters = new Set<() => void>();
+
+  constructor(input: {
+    id: string;
+    sessionId: string;
+    command: string;
+    cwd: string;
+    startedAt: number;
+    outputFile: string;
+    pid: number | undefined;
+  }) {
+    this.id = input.id;
+    this.sessionId = input.sessionId;
+    this.command = input.command;
+    this.cwd = input.cwd;
+    this.startedAt = input.startedAt;
+    this.outputFile = input.outputFile;
+    this.pid = input.pid;
+  }
+
+  append(chunk: Buffer): void {
+    if (this.status !== "running") return;
+    appendFileSync(this.outputFile, chunk);
+    this.wake(this.outputWaiters);
+  }
+
+  markExited(exitCode: number | null): void {
+    if (this.status !== "running") return;
+    this.status = "exited";
+    this.exitCode = exitCode;
+    this.wake(this.outputWaiters);
+    this.wake(this.exitWaiters);
+  }
+
+  outputArrived(): Promise<void> {
+    return new Promise((resolve) => this.outputWaiters.add(resolve));
+  }
+
+  exited(): Promise<void> {
+    if (this.status !== "running") return Promise.resolve();
+    return new Promise((resolve) => this.exitWaiters.add(resolve));
+  }
+
+  takeUnreadOutput(): string {
+    const contents = existsSync(this.outputFile) ? readFileSync(this.outputFile) : Buffer.alloc(0);
+    const unread = contents.subarray(this.unreadCursor);
+    this.unreadCursor = contents.length;
+    return unread.toString("utf8");
+  }
+
+  private wake(waiters: Set<() => void>): void {
+    for (const waiter of [...waiters]) {
+      waiters.delete(waiter);
+      waiter();
+    }
+  }
+}
+
+export class BackgroundShellJobs {
+  private readonly sessions = new Map<string, { nextIndex: number; jobs: Map<string, BackgroundShellJob> }>();
+
+  registerJob(input: { sessionId: string; command: string; cwd: string; pid?: number }): BackgroundShellJob {
+    const session = this.sessionOf(input.sessionId);
+    const id = `job-${session.nextIndex++}`;
+    const job = new BackgroundShellJob({
+      id,
+      sessionId: input.sessionId,
+      command: input.command,
+      cwd: input.cwd,
+      startedAt: Date.now(),
+      outputFile: join(tmpdir(), `pi-work-${id}-${randomBytes(8).toString("hex")}.log`),
+      pid: input.pid,
+    });
+    session.jobs.set(id, job);
+    return job;
+  }
+
+  get(sessionId: string, jobId: string): BackgroundShellJob | undefined {
+    return this.sessions.get(sessionId)?.jobs.get(jobId);
+  }
+
+  list(sessionId: string): BackgroundShellJob[] {
+    return [...(this.sessions.get(sessionId)?.jobs.values() ?? [])];
+  }
+
+  private sessionOf(sessionId: string): { nextIndex: number; jobs: Map<string, BackgroundShellJob> } {
+    const existing = this.sessions.get(sessionId);
+    if (existing) return existing;
+    const created = { nextIndex: 1, jobs: new Map<string, BackgroundShellJob>() };
+    this.sessions.set(sessionId, created);
+    return created;
+  }
+}
+
+let sharedJobs: BackgroundShellJobs | null = null;
+
+export function getBackgroundShellJobs(): BackgroundShellJobs {
+  sharedJobs ??= new BackgroundShellJobs();
+  return sharedJobs;
+}
+
+export interface BackgroundShellOperationsOptions {
+  sessionId: string;
+  onHandover?: (job: BackgroundShellJob) => void;
+  jobs?: BackgroundShellJobs;
+  spawn?: ShellSpawn;
+  timers?: BackgroundShellTimers;
+}
+
+interface ShellPlan {
+  shell: string;
+  args: string[];
+  commandTransport?: "argv" | "stdin";
+}
+
+type ShellResolver = () => { plan: ShellPlan; transformCommand: (command: string) => string };
+
+const defaultTimers: BackgroundShellTimers = {
+  setTimeout: (callback, ms) => setTimeout(callback, ms),
+  clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+const resolveBash: ShellResolver = () => ({ plan: getShellConfig(), transformCommand: (command) => command });
+
+const resolvePowerShell: ShellResolver = () => {
+  const plan = getPowerShellConfig();
+  return {
+    plan,
+    transformCommand: (command) => {
+      const suffix =
+        win32.basename(plan.shell).toLowerCase() === "powershell.exe" && !command.endsWith("`")
+          ? WINDOWS_POWERSHELL_EXIT_SUFFIX
+          : "";
+      return `${POWERSHELL_UTF8_PREFIX}${command}${suffix}`;
+    },
+  };
+};
+
+export function createBackgroundShellBashOperations(options: BackgroundShellOperationsOptions): BashOperations {
+  return shellOperations("bash", resolveBash, options);
+}
+
+export function createBackgroundShellPowerShellOperations(options: BackgroundShellOperationsOptions): BashOperations {
+  return shellOperations("PowerShell", resolvePowerShell, options);
+}
+
+function shellOperations(
+  shellName: string,
+  resolveShell: ShellResolver,
+  options: BackgroundShellOperationsOptions,
+): BashOperations {
+  return {
+    exec: (command, cwd, shellOptions) =>
+      execInShell({
+        shellName,
+        resolveShell,
+        command,
+        cwd,
+        onData: shellOptions.onData,
+        signal: shellOptions.signal,
+        timeout: shellOptions.timeout,
+        env: shellOptions.env,
+        options,
+      }),
+  };
+}
+
+async function execInShell(input: {
+  shellName: string;
+  resolveShell: ShellResolver;
+  command: string;
+  cwd: string;
+  onData: (data: Buffer) => void;
+  signal: AbortSignal | undefined;
+  timeout: number | undefined;
+  env: NodeJS.ProcessEnv | undefined;
+  options: BackgroundShellOperationsOptions;
+}): Promise<{ exitCode: number | null }> {
+  if (input.signal?.aborted) throw new Error("aborted");
+
+  const syncWaitMs = resolveSyncWaitMs(input.timeout);
+  try {
+    await access(input.cwd, fsConstants.F_OK);
+  } catch {
+    throw new Error(`Working directory does not exist: ${input.cwd}\nCannot execute ${input.shellName} commands.`);
+  }
+
+  const jobs = input.options.jobs ?? getBackgroundShellJobs();
+  const timers = input.options.timers ?? defaultTimers;
+  const spawnChild = input.options.spawn ?? (nodeSpawn as ShellSpawn);
+  const { plan, transformCommand } = input.resolveShell();
+  const commandText = transformCommand(input.command);
+  const fromStdin = plan.commandTransport === "stdin";
+  const child = spawnChild(
+    plan.shell,
+    fromStdin ? plan.args : [...plan.args, commandText],
+    {
+      cwd: input.cwd,
+      detached: process.platform !== "win32",
+      env: input.env,
+      stdio: [fromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+      windowsHide: true,
+    },
+  );
+
+  if (fromStdin) {
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(commandText);
+  }
+
+  let job: BackgroundShellJob | null = null;
+
+  const handleChildData = (data: Buffer): void => {
+    if (job) {
+      job.append(data);
+      return;
+    }
+    input.onData(data);
+  };
+  child.stdout?.on("data", handleChildData);
+  child.stderr?.on("data", handleChildData);
+
+  return new Promise<{ exitCode: number | null }>((resolve, reject) => {
+    let settled = false;
+    let deadline: unknown;
+    let onAbort: (() => void) | null = null;
+
+    const detach = (): void => {
+      if (deadline !== undefined) {
+        timers.clearTimeout(deadline);
+        deadline = undefined;
+      }
+      if (onAbort && input.signal) input.signal.removeEventListener("abort", onAbort);
+    };
+    const succeed = (exitCode: number | null): void => {
+      if (settled) return;
+      settled = true;
+      detach();
+      resolve({ exitCode });
+    };
+    const fail = (error: Error): void => {
+      if (settled) return;
+      settled = true;
+      detach();
+      reject(error);
+    };
+
+    onAbort = () => {
+      killShellProcessTree(child.pid);
+      fail(new Error("aborted"));
+    };
+
+    deadline = timers.setTimeout(() => {
+      if (settled) return;
+      job = jobs.registerJob({
+        sessionId: input.options.sessionId,
+        command: input.command,
+        cwd: input.cwd,
+        pid: child.pid,
+      });
+      input.options.onHandover?.(job);
+      succeed(HANDOVER_EXIT_CODE);
+    }, syncWaitMs);
+
+    if (input.signal) {
+      if (input.signal.aborted) onAbort();
+      else input.signal.addEventListener("abort", onAbort, { once: true });
+    }
+
+    waitForShellExit(child, timers).then(
+      (exitCode) => {
+        if (job) {
+          job.markExited(exitCode);
+          return;
+        }
+        succeed(exitCode);
+      },
+      (error: Error) => {
+        if (job) {
+          job.markExited(null);
+          return;
+        }
+        fail(error);
+      },
+    );
+  });
+}
+
+let commandSyncWaitSeconds = COMMAND_SYNC_WAIT_SECONDS;
+
+export function setCommandSyncWaitSecondsForTests(seconds: number | null): void {
+  commandSyncWaitSeconds = seconds ?? COMMAND_SYNC_WAIT_SECONDS;
+}
+
+function resolveSyncWaitMs(timeout: number | undefined): number {
+  if (timeout === undefined) return commandSyncWaitSeconds * 1000;
+  if (!Number.isFinite(timeout) || timeout <= 0) {
+    throw new Error("Invalid timeout: must be a finite number of seconds");
+  }
+  const timeoutMs = timeout * 1000;
+  if (timeoutMs > MAX_SYNC_WAIT_MS) {
+    throw new Error(`Invalid timeout: maximum is ${MAX_SYNC_WAIT_MS / 1000} seconds`);
+  }
+  return timeoutMs;
+}
+
+function waitForShellExit(child: ChildProcess, timers: BackgroundShellTimers): Promise<number | null> {
+  return new Promise((resolve, reject) => {
+    let exited = false;
+    let settled = false;
+    let exitCode: number | null = null;
+    let stdoutEnded = !child.stdout;
+    let stderrEnded = !child.stderr;
+    let grace: unknown;
+
+    const clearGrace = (): void => {
+      if (grace === undefined) return;
+      timers.clearTimeout(grace);
+      grace = undefined;
+    };
+    const cleanup = (): void => {
+      clearGrace();
+      child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+      child.removeListener("close", onClose);
+      child.stdout?.removeListener("end", onStdoutEnd);
+      child.stderr?.removeListener("end", onStderrEnd);
+      child.stdout?.removeListener("data", onData);
+      child.stderr?.removeListener("data", onData);
+    };
+    const finalize = (): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(exitCode);
+    };
+    const armGrace = (): void => {
+      clearGrace();
+      grace = timers.setTimeout(finalize, EXIT_STDIO_GRACE_MS);
+    };
+    const maybeFinalize = (): void => {
+      if (exited && stdoutEnded && stderrEnded) finalize();
+    };
+    const onData = (): void => {
+      if (exited && !settled) armGrace();
+    };
+    const onStdoutEnd = (): void => {
+      stdoutEnded = true;
+      maybeFinalize();
+    };
+    const onStderrEnd = (): void => {
+      stderrEnded = true;
+      maybeFinalize();
+    };
+    const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
+      exited = true;
+      exitCode = code ?? (signal ? 128 + (osConstants.signals[signal] ?? 0) : 1);
+      maybeFinalize();
+      if (!settled) armGrace();
+    };
+    const onClose = (code: number | null): void => {
+      if (code !== null) exitCode = code;
+      finalize();
+    };
+    const onError = (error: Error): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+
+    child.stdout?.once("end", onStdoutEnd);
+    child.stderr?.once("end", onStderrEnd);
+    child.stdout?.on("data", onData);
+    child.stderr?.on("data", onData);
+    child.once("error", onError);
+    child.once("exit", onExit);
+    child.once("close", onClose);
+  });
+}
+
+function killShellProcessTree(pid: number | undefined): void {
+  if (!pid) return;
+  if (process.platform === "win32") {
+    killOnWindows(pid);
+    return;
+  }
+  if (!signalProcess(-pid, "SIGKILL")) signalProcess(pid, "SIGKILL");
+}
+
+function killOnWindows(pid: number): void {
+  const taskkill = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
+  try {
+    const killer = nodeSpawn(taskkill, ["/F", "/T", "/PID", String(pid)], {
+      stdio: "ignore",
+      detached: true,
+      windowsHide: true,
+    });
+    killer.once("error", () => {});
+  } catch {
+    return;
+  }
+}
+
+function signalProcess(pid: number, signal: NodeJS.Signals): boolean {
+  try {
+    process.kill(pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}

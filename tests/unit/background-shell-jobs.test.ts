@@ -1,0 +1,253 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
+import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
+import { waitCommandTool } from "@/lib/server/wait-command-tool";
+import {
+  BackgroundShellJobs,
+  createBackgroundShellBashOperations,
+  setCommandSyncWaitSecondsForTests,
+} from "@/lib/server/background-shell-jobs";
+
+interface TextResult {
+  content: Array<{ type: string; text?: string }>;
+  details?: unknown;
+  isError?: boolean;
+}
+
+interface ToolContext {
+  cwd: string;
+  sessionManager: { getSessionId: () => string; getSessionFile: () => string | null };
+}
+
+const CWD = process.cwd();
+const sessions = new Map<string, string>();
+
+function session(label: string): string {
+  const existing = sessions.get(label);
+  if (existing) return existing;
+  const id = `session-${label}-${Math.random().toString(36).slice(2, 8)}`;
+  sessions.set(label, id);
+  return id;
+}
+
+function context(sessionId: string, cwd = CWD): ToolContext {
+  return { cwd, sessionManager: { getSessionId: () => sessionId, getSessionFile: () => null } };
+}
+
+function toolContext(sessionId: string, cwd = CWD): ExtensionToolContext {
+  return context(sessionId, cwd) as unknown as ExtensionToolContext;
+}
+
+function textOf(result: TextResult): string {
+  return result.content.map((part) => part.text ?? "").join("\n");
+}
+
+function jobIdOf(result: TextResult): string {
+  const match = /job-\d+/.exec(textOf(result));
+  if (!match) throw new Error(`no job id in: ${textOf(result)}`);
+  return match[0];
+}
+
+async function bash(params: Record<string, unknown>, sessionId: string, signal?: AbortSignal, cwd = CWD) {
+  return (await createPiWorkBashTool(cwd).execute!("call", params, signal, undefined, toolContext(sessionId, cwd))) as TextResult;
+}
+
+async function powershell(params: Record<string, unknown>, sessionId: string, cwd = CWD) {
+  return (await createPiWorkPowerShellTool(cwd).execute!("call", params, undefined, undefined, toolContext(sessionId, cwd))) as TextResult;
+}
+
+async function waitCommand(params: Record<string, unknown>, sessionId: string) {
+  return await waitCommandTool.execute!("call", params, undefined, undefined, toolContext(sessionId));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+describe("bash hands a slow command off to the background", () => {
+  it("hands off instead of failing when the synchronous wait elapses", async () => {
+    const result = await bash({ command: "echo started; sleep 5", timeout: 0.2, description: "slow" }, session("handoff"));
+
+    expect(result.isError).toBeFalsy();
+    const text = textOf(result);
+    expect(text).toContain("started");
+    expect(text).toContain("job-1");
+    expect(text).toContain("wait_command");
+    expect(text).not.toContain("124");
+    expect(text).not.toMatch(/timed out/i);
+  });
+
+  it("keeps the command running and collects output plus exit code through wait_command", async () => {
+    const sessionId = session("collect");
+    const handed = await bash({ command: "sleep 0.4; echo done; exit 3", timeout: 0.1, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+
+    const withOutput = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const finished = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+
+    expect(textOf(withOutput)).toContain("done");
+    expect(finished.details).toMatchObject({ jobId, status: "exited", exitCode: 3 });
+  });
+
+  it("reads new output only once, and keeps the result readable after the job exited", async () => {
+    const sessionId = session("cursor");
+    const handed = await bash({ command: "sleep 0.2; echo first", timeout: 0.05, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+
+    const first = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const second = await waitCommand({ job_id: jobId, wait_ms: 100 }, sessionId);
+
+    expect(textOf(first)).toContain("first");
+    expect(textOf(second)).not.toContain("first");
+    expect(second.details).toMatchObject({ jobId, status: "exited", exitCode: 0 });
+  });
+
+  it("returns without waiting when the job is still running and produced nothing", async () => {
+    const sessionId = session("running");
+    const handed = await bash({ command: "sleep 1.5", timeout: 0.05, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+
+    const started = Date.now();
+    const waited = await waitCommand({ job_id: jobId, wait_ms: 0 }, sessionId);
+
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(waited.details).toMatchObject({ jobId, status: "running", exitCode: null });
+  });
+
+  it("does not hand off a command that ends inside the synchronous wait", async () => {
+    const result = await bash({ command: "echo hi", timeout: 5, description: "fast" }, session("inline"));
+
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)).toContain("hi");
+    expect(textOf(result)).not.toContain("job-");
+  });
+
+  it("hands off after the default synchronous wait when no timeout is given", async () => {
+    setCommandSyncWaitSecondsForTests(0.05);
+    try {
+      const result = await bash({ command: "sleep 1", description: "slow" }, session("default"));
+
+      expect(result.isError).toBeFalsy();
+      expect(textOf(result)).toContain("job-1");
+      expect(textOf(result)).toMatch(/still running/);
+    } finally {
+      setCommandSyncWaitSecondsForTests(null);
+    }
+  });
+});
+
+describe("bash keeps abort and spawn failures immediate", () => {
+  it("kills the command on abort without leaving a job behind", async () => {
+    const sessionId = session("abort");
+    const controller = new AbortController();
+    const running = bash({ command: "sleep 5", timeout: 30, description: "slow" }, sessionId, controller.signal);
+    const settled = running.catch((error: Error) => error);
+
+    await sleep(100);
+    controller.abort();
+    const failure = await settled;
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toMatch(/abort/i);
+
+    const handed = await bash({ command: "sleep 5", timeout: 0.05, description: "slow" }, sessionId);
+    expect(textOf(handed)).toContain("job-1");
+  });
+
+  it("reports a missing working directory immediately instead of creating a job", async () => {
+    const missing = `${CWD}/does-not-exist-${Date.now()}`;
+
+    await expect(
+      bash({ command: "echo hi", timeout: 0.05, description: "x" }, session("spawn"), undefined, missing),
+    ).rejects.toThrow(/Working directory does not exist/);
+  });
+
+  it("applies the same spawn failure rule to powershell", async () => {
+    const missing = `${CWD}/does-not-exist-${Date.now()}`;
+
+    await expect(powershell({ command: "echo hi", timeout: 0.05, description: "x" }, session("pwsh"), missing)).rejects.toThrow(
+      /Working directory does not exist/,
+    );
+  });
+});
+
+describe("wait_command", () => {
+  it("reports an unknown job id instead of failing the turn", async () => {
+    const result = await waitCommand({ job_id: "job-99", wait_ms: 10 }, session("unknown"));
+
+    expect(textOf(result)).toContain("job-99");
+    expect(result.isError).toBeFalsy();
+  });
+
+  it("does not see jobs from another session", async () => {
+    const handed = await bash({ command: "sleep 1", timeout: 0.05, description: "slow" }, session("owner"));
+    const jobId = jobIdOf(handed);
+
+    const other = await waitCommand({ job_id: jobId, wait_ms: 10 }, session("intruder"));
+
+    expect(other.details).toBeUndefined();
+    expect(textOf(other)).not.toContain("running");
+  });
+});
+
+describe("background shell jobs module", () => {
+  it("scopes job ids per session and counts up inside one session", () => {
+    const jobs = new BackgroundShellJobs();
+    const first = jobs.registerJob({ sessionId: "a", command: "sleep 1", cwd: CWD });
+    const second = jobs.registerJob({ sessionId: "a", command: "sleep 1", cwd: CWD });
+    const other = jobs.registerJob({ sessionId: "b", command: "sleep 1", cwd: CWD });
+
+    expect([first.id, second.id, other.id]).toEqual(["job-1", "job-2", "job-1"]);
+    expect(jobs.get("b", "job-2")).toBeUndefined();
+    expect(jobs.list("a").map((job) => job.id)).toEqual(["job-1", "job-2"]);
+  });
+
+  it("hands off through an injected spawn and clock", async () => {
+    const jobs = new BackgroundShellJobs();
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    let handedOffId: string | null = null;
+    const stream = { on() {}, once() {}, removeListener() {}, destroy() {} };
+    const child = {
+      pid: 4242,
+      stdout: stream,
+      stderr: stream,
+      stdin: null,
+      on() {},
+      once() {},
+      removeListener() {},
+      kill() {},
+    };
+
+    const operations = createBackgroundShellBashOperations({
+      sessionId: "injected",
+      jobs,
+      spawn: (() => child) as never,
+      timers: {
+        setTimeout: (callback) => {
+          const handle = nextTimer++;
+          timers.set(handle, callback);
+          return handle;
+        },
+        clearTimeout: (handle) => {
+          timers.delete(handle as number);
+        },
+      },
+      onHandover: (job) => {
+        handedOffId = job.id;
+      },
+    });
+
+    const pending = operations.exec("sleep 1", CWD, { onData: () => {}, timeout: 30 });
+
+    await vi.waitFor(() => expect(timers.size).toBe(1));
+    for (const [handle, callback] of [...timers]) {
+      timers.delete(handle);
+      callback();
+    }
+
+    await expect(pending).resolves.toEqual({ exitCode: 124 });
+    expect(handedOffId).toBe("job-1");
+    expect(jobs.get("injected", "job-1")?.status).toBe("running");
+  });
+});

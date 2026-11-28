@@ -270,7 +270,7 @@ export const chat = {
   "Go to file {n}": "第 {n} 个文件",
   "{n}× {tool}": "{n} 次 {tool}",
   "No output": "无输出",
-  "(timeout: {seconds})": "（超时：{seconds}）",
+  "(timeout: {seconds})": "（同步等待：{seconds}）",
   "Empty": "无内容",
   "No messages yet": "暂无消息",
 
@@ -354,6 +354,7 @@ export const chat = {
   "Spawn subagent": "指派子代理",
   "Continue subagent": "继续与子代理对话",
   "Wait for subagent": "等待子代理",
+  "Wait for command": "等待命令",
   "Cancel subagent": "取消子代理",
   "Get subagent messages": "获取子代理消息",
   "List subagents": "查询子代理",
