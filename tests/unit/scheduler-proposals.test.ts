@@ -26,19 +26,23 @@ function useDatabase(name: string): void {
 interface Harness {
   capability: SchedulerCapability;
   reschedules: () => number;
+  launches: () => Array<{ taskId: string; runId: string }>;
 }
 
 async function makeCapability(now?: () => number): Promise<Harness> {
   const { createSchedulerCapability } = await import("@/lib/server/scheduler/capability");
   let count = 0;
+  const launches: Array<{ taskId: string; runId: string }> = [];
   const capability = createSchedulerCapability({
     ...(now ? { now } : {}),
     reschedule: () => {
       count += 1;
     },
-    launchRun: () => {},
+    launchRun: (task, runId) => {
+      launches.push({ taskId: task.id, runId });
+    },
   });
-  return { capability, reschedules: () => count };
+  return { capability, reschedules: () => count, launches: () => launches };
 }
 
 function baseCreate(overrides: Partial<CreateTaskInput> = {}): CreateTaskInput {
@@ -328,4 +332,206 @@ describe("非 create 提案的骨架", () => {
     expect(after.enabled).toBe(false);
     expect(after.nextRunAt).toBeNull();
   });
+});
+
+describe("对话内删除", () => {
+  it("摘要里有任务名、cron 的人话节奏与不可恢复的提示", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate({ cron: "30 7 * * 1-5" }));
+    const before = capability.listTasks().length;
+
+    const ticket = await capability.proposeChange("delete", { id: task.id });
+
+    expect(ticket.kind).toBe("delete");
+    expect(ticket.targetId).toBe(task.id);
+    expect(ticket.summary).toContain(task.name);
+    expect(ticket.summary).toContain("每个工作日 07:30");
+    expect(ticket.summary).toContain("不可恢复");
+    expect(ticket.cronText).toBe("每个工作日 07:30");
+    expect(capability.listTasks()).toHaveLength(before);
+  });
+
+  it("回绝后任务与它的运行历史都还在", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    capability.runNow(task.id);
+    const runsBefore = capability.listRuns(task.id);
+    expect(runsBefore).toHaveLength(1);
+
+    await capability.proposeChange("delete", { id: task.id });
+
+    expect(capability.listTasks()).toHaveLength(1);
+    expect(capability.getTask(task.id)?.name).toBe("喝水提醒");
+    expect(capability.listRuns(task.id)).toEqual(runsBefore);
+  });
+
+  it("提交后任务与运行历史一起消失，列表里立刻看不到", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    capability.runNow(task.id);
+    const ticket = await capability.proposeChange("delete", { id: task.id });
+
+    const result = capability.commitProposal(ticket.proposeId, {
+      sessionId: "s1",
+      lastUserMessageAt: ticket.proposedAt + 1,
+    });
+
+    expect(result.kind).toBe("delete");
+    expect(result.task).toBeNull();
+    expect(capability.listTasks()).toHaveLength(0);
+    expect(capability.getTask(task.id)).toBeNull();
+    expect(await codeOf(() => capability.listRuns(task.id))).toBe("not_found");
+
+    const { listRuns: listRunsInStore } = await import("@/lib/server/scheduler/store");
+    expect(listRunsInStore(task.id)).toHaveLength(0);
+  });
+});
+
+describe("对话内立即运行", () => {
+  it("摘要指明是哪个任务将立刻执行，并说明代价", async () => {
+    const { capability } = await makeCapability();
+    const task = capability.createTask(baseCreate({ name: "新闻摘要", cron: "0 */2 * * *" }));
+    const other = capability.createTask(baseCreate({ name: "周报", cron: "0 18 * * 5" }));
+
+    const ticket = await capability.proposeChange("run_now", { id: task.id });
+
+    expect(ticket.kind).toBe("run_now");
+    expect(ticket.targetId).toBe(task.id);
+    expect(ticket.summary).toContain("新闻摘要");
+    expect(ticket.summary).not.toContain(other.name);
+    expect(ticket.summary).toContain("每 2 小时");
+    expect(ticket.summary).toMatch(/将立刻执行[^\n]*消耗/);
+  });
+
+  it("回绝后没有运行记录产生，也没有真正起跑", async () => {
+    const { capability, launches } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    const before = launches().length;
+
+    await capability.proposeChange("run_now", { id: task.id });
+
+    expect(capability.listRuns(task.id)).toHaveLength(0);
+    expect(launches()).toHaveLength(before);
+    expect(capability.getTask(task.id)?.nextRunAt).not.toBeNull();
+  });
+
+  it("提交后产生一条运行记录，形状与界面上手动运行一致", async () => {
+    const { capability, launches } = await makeCapability();
+    const manualTask = capability.createTask(baseCreate({ name: "手动跑的" }));
+    const proposedTask = capability.createTask(baseCreate({ name: "对话跑的" }));
+
+    const manual = capability.runNow(manualTask.id);
+    const manualRun = capability.listRuns(manualTask.id)[0];
+    expect(manualRun.id).toBe(manual.runId);
+
+    const before = capability.getTask(proposedTask.id)!;
+    const ticket = await capability.proposeChange("run_now", { id: proposedTask.id });
+    const result = capability.commitProposal(ticket.proposeId, {
+      sessionId: "s1",
+      lastUserMessageAt: ticket.proposedAt + 1,
+    });
+
+    const runs = capability.listRuns(proposedTask.id);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].id).toBe(result.runId);
+    expect(runs[0].taskId).toBe(proposedTask.id);
+    expect(launches().at(-1)).toEqual({ taskId: proposedTask.id, runId: result.runId });
+
+    const shape = (run: typeof manualRun) => ({ ...run, id: "<id>", taskId: "<task>", startedAt: 0 });
+    expect(shape(runs[0])).toEqual(shape(manualRun));
+    expect(runs[0].status).toBe("running");
+    expect(runs[0].endedAt).toBeNull();
+
+    const after = capability.getTask(proposedTask.id)!;
+    expect(after.nextRunAt).toBe(before.nextRunAt);
+    expect(after.cron).toBe(before.cron);
+    expect(after.enabled).toBe(before.enabled);
+  });
+});
+
+describe("删除与立即运行受同一套判定约束", () => {
+  it("每种 kind 的五条拒绝路径各自拿到不同错误码", async () => {
+    let now = Date.parse("2026-03-01T04:00:00.000Z");
+    const { capability } = await makeCapability(() => now);
+    let seq = 0;
+    const fresh = () => ({ id: capability.createTask(baseCreate({ name: `任务-${++seq}` })).id });
+    const auth = (ticket: { proposedAt: number }) => ({ sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+
+    for (const kind of ["delete", "run_now"] as const) {
+      const codes = new Set<string>();
+
+      const unknown = await capability.proposeChange(kind, fresh());
+      codes.add(await codeOf(() => capability.commitProposal("ticket-unknown", auth(unknown))));
+
+      const consumedTarget = fresh();
+      const consumed = await capability.proposeChange(kind, consumedTarget);
+      capability.commitProposal(consumed.proposeId, auth(consumed));
+      codes.add(await codeOf(() => capability.commitProposal(consumed.proposeId, auth(consumed))));
+
+      const missingTurn = await capability.proposeChange(kind, fresh());
+      codes.add(
+        await codeOf(() => capability.commitProposal(missingTurn.proposeId, { sessionId: "s1", lastUserMessageAt: null })),
+      );
+
+      const mismatch = await capability.proposeChange(kind, fresh());
+      codes.add(
+        await codeOf(() =>
+          capability.commitProposal(mismatch.proposeId, { ...auth(mismatch), payload: { id: "some-other-task" } }),
+        ),
+      );
+
+      const expiring = await capability.proposeChange(kind, fresh());
+      now += 31 * 60 * 1000;
+      codes.add(await codeOf(() => capability.commitProposal(expiring.proposeId, auth(expiring))));
+
+      expect([...codes].sort()).toEqual([
+        "proposal_consumed",
+        "proposal_expired",
+        "proposal_not_found",
+        "proposal_payload_mismatch",
+        "proposal_user_turn_missing",
+      ]);
+    }
+  });
+
+  it("被拒绝的提交不留下副作用", async () => {
+    const { capability, launches } = await makeCapability();
+    const task = capability.createTask(baseCreate());
+    const before = capability.listTasks();
+
+    const deleteTicket = await capability.proposeChange("delete", { id: task.id });
+    await codeOf(() => capability.commitProposal(deleteTicket.proposeId, { sessionId: "s1", lastUserMessageAt: null }));
+    expect(capability.listTasks()).toEqual(before);
+
+    const runTicket = await capability.proposeChange("run_now", { id: task.id });
+    await codeOf(() => capability.commitProposal(runTicket.proposeId, { sessionId: "s1", lastUserMessageAt: null }));
+    expect(capability.listRuns(task.id)).toHaveLength(0);
+    expect(launches()).toHaveLength(0);
+  });
+});
+
+describe("目标不存在时不产生票据副作用", () => {
+  for (const kind of ["delete", "run_now"] as const) {
+    it(`${kind}: 报稳定的 not_found，且不落库、不产票据`, async () => {
+      const { capability, launches } = await makeCapability();
+      const task = capability.createTask(baseCreate());
+
+      let code = "";
+      let message = "";
+      try {
+        await capability.proposeChange(kind, { id: "no-such-task" });
+      } catch (error) {
+        code = (error as { code?: string }).code ?? "";
+        message = (error as Error).message;
+      }
+      expect(code).toBe("not_found");
+      expect(message).toContain("no-such-task");
+      expect(capability.listTasks()).toHaveLength(1);
+      expect(capability.listRuns(task.id)).toHaveLength(0);
+      expect(launches()).toHaveLength(0);
+
+      const real = await capability.proposeChange(kind, { id: task.id });
+      expect(real.targetId).toBe(task.id);
+    });
+  }
 });

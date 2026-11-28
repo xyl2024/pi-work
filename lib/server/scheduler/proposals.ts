@@ -402,7 +402,7 @@ function describeExisting(kind: ProposalKind, task: ScheduledTask, now: number):
     kind === "delete"
       ? "删除后不可恢复。"
       : kind === "run_now"
-        ? "立即运行会消耗一次模型调用。"
+        ? "将立刻执行一次：会立刻消耗一次模型调用，且不会改变下次运行时间。"
         : "";
   const lines = [
     header,

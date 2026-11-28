@@ -3,20 +3,21 @@ import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { readSessionTurn } from "@/lib/server/self-tools/pi-work-call";
 import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
-import type { ProposalTicket } from "@/lib/server/scheduler/proposals";
+import type { ProposalKind, ProposalTicket } from "@/lib/server/scheduler/proposals";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
 
 const PROPOSED_AT = Date.parse("2026-03-01T04:00:00.000Z");
 
-function ticket(): ProposalTicket {
+function ticket(kind: ProposalKind = "create", payload: ProposalTicket["payload"] = {} as ProposalTicket["payload"]): ProposalTicket {
   return {
     proposeId: "proposal-1",
-    kind: "create",
-    targetId: null,
+    kind,
+    targetId: kind === "create" ? null : (payload as { id: string }).id,
     proposedAt: PROPOSED_AT,
     expiresAt: PROPOSED_AT + 30 * 60 * 1000,
-    payload: { name: "喝水提醒", cron: "0 9 * * *", cwd: "/repo", prompt: "提醒我喝水" },
-    summary: "【定时任务提案 · 新建】\n名称：喝水提醒",
+    payload,
+    summary:
+      kind === "create" ? "【定时任务提案 · 新建】\n名称：喝水提醒" : "【定时任务提案】\n任务：喝水提醒（id task-1）",
     cronText: "每天 09:00",
     nextRunAt: Date.parse("2026-03-02T01:00:00.000Z"),
     nextRunText: "明天 09:00（2026-03-02 09:00 UTC）",
@@ -49,7 +50,7 @@ function task(): ScheduledTask {
 }
 
 function fakeScheduler() {
-  const proposeChange = vi.fn(async () => ticket());
+  const proposeChange = vi.fn(async (kind: ProposalKind, payload: ProposalTicket["payload"]) => ticket(kind, payload));
   const commitProposal = vi.fn(() => ({ kind: "create" as const, task: task(), runId: null, source: "agent:session-1" }));
   return {
     scheduler: { proposeChange, commitProposal } as unknown as SchedulerCapability,
@@ -173,5 +174,80 @@ describe("错误码映射成文本", () => {
     )) as unknown as { content: { type: string; text: string }[]; details: Record<string, unknown> };
     expect(committed.content[0].text).toBe("Error [proposal_user_turn_missing]: no user message after the proposal");
     expect(committed.details.error).toBe("proposal_user_turn_missing");
+  });
+});
+
+describe("删除与立即运行的提案与提交", () => {
+  it("delete 只带 id，摘要与 proposeId 一起交给模型", async () => {
+    const { result, proposeChange } = await run({ action: "propose_scheduled_task_change", kind: "delete", taskId: "task-1" });
+    expect(proposeChange.mock.calls[0]).toEqual(["delete", { id: "task-1" }]);
+    expect(result.details.kind).toBe("delete");
+    expect(result.details.proposeId).toBe("proposal-1");
+    expect(result.content[0].text).toContain("喝水提醒");
+  });
+
+  it("run_now 只带 id", async () => {
+    const { proposeChange, result } = await run({
+      action: "propose_scheduled_task_change",
+      kind: "run_now",
+      taskId: "task-1",
+    });
+    expect(proposeChange.mock.calls[0]).toEqual(["run_now", { id: "task-1" }]);
+    expect(result.details.kind).toBe("run_now");
+  });
+
+  it("删掉的提交回一句话，不带任务详情", async () => {
+    const scheduler = {
+      commitProposal: vi.fn(() => ({ kind: "delete" as const, task: null, runId: null, source: "agent:session-1" })),
+    } as unknown as SchedulerCapability;
+    const result = (await runPiWorkCall(
+      { action: "commit_scheduled_task_change", proposeId: "proposal-1" },
+      scheduler,
+      readSessionTurn(context("session-1", "2026-03-01T04:05:00.000Z")),
+    )) as unknown as { content: { text: string }[]; details: Record<string, unknown> };
+
+    expect(result.content[0].text).toContain("已删除");
+    expect(result.content[0].text).not.toContain("下次运行");
+    expect(result.details.taskId).toBeNull();
+    expect(result.details.runId).toBeNull();
+  });
+
+  it("立即运行的提交把任务名与 run id 回给模型", async () => {
+    const scheduler = {
+      commitProposal: vi.fn(() => ({
+        kind: "run_now" as const,
+        task: task(),
+        runId: "run-9",
+        source: "agent:session-1",
+      })),
+    } as unknown as SchedulerCapability;
+    const result = (await runPiWorkCall(
+      { action: "commit_scheduled_task_change", proposeId: "proposal-1" },
+      scheduler,
+      readSessionTurn(context("session-1", "2026-03-01T04:05:00.000Z")),
+    )) as unknown as { content: { text: string }[]; details: Record<string, unknown> };
+
+    expect(result.content[0].text).toContain("已立即运行");
+    expect(result.content[0].text).toContain("喝水提醒");
+    expect(result.content[0].text).toContain("run-9");
+    expect(result.details.runId).toBe("run-9");
+    expect(result.details.taskId).toBe("task-1");
+  });
+
+  it("任务不存在时把 not_found 原样传给模型", async () => {
+    const scheduler = {
+      proposeChange: vi.fn(async () => {
+        throw Object.assign(new Error("Scheduled task not found: ghost"), { code: "not_found" });
+      }),
+    } as unknown as SchedulerCapability;
+    const result = (await runPiWorkCall(
+      { action: "propose_scheduled_task_change", kind: "run_now", taskId: "ghost" },
+      scheduler,
+      readSessionTurn(context("session-1", null)),
+    )) as unknown as { content: { text: string }[]; details: Record<string, unknown> };
+
+    expect(result.content[0].text).toBe("Error [not_found]: Scheduled task not found: ghost");
+    expect(result.details.error).toBe("not_found");
+    expect(result.details.proposeId).toBe("");
   });
 });
