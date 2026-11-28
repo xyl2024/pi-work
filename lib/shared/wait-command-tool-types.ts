@@ -1,7 +1,7 @@
 export const WAIT_COMMAND_TOOL_NAME = "wait_command";
 
-export const WAIT_COMMAND_DEFAULT_WAIT_MS = 900_000;
-export const WAIT_COMMAND_MAX_WAIT_MS = 3_600_000;
+export const WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS = 600;
+export const WAIT_COMMAND_MAX_TIMEOUT_SECONDS = 3_600;
 
 export type BackgroundCommandStatus = "running" | "exited" | "cancelled";
 

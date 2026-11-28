@@ -66,7 +66,6 @@ export class BackgroundShellJob {
   private cancelRequested = false;
   private released = false;
   private unreadCursor = 0;
-  private readonly outputWaiters = new Set<() => void>();
   private readonly exitWaiters = new Set<() => void>();
 
   constructor(input: {
@@ -102,7 +101,6 @@ export class BackgroundShellJob {
   append(chunk: Buffer): void {
     if (this.ended || this.released) return;
     appendFileSync(this.outputFile, chunk);
-    this.wake(this.outputWaiters);
   }
 
   adopt(captured: readonly Buffer[]): void {
@@ -116,7 +114,6 @@ export class BackgroundShellJob {
     this.ended = true;
     this.exitCode = exitCode;
     if (!this.cancelRequested) this.status = "exited";
-    this.wake(this.outputWaiters);
     this.wake(this.exitWaiters);
   }
 
@@ -124,15 +121,7 @@ export class BackgroundShellJob {
     if (this.ended || this.cancelRequested) return false;
     this.cancelRequested = true;
     this.status = "cancelled";
-    this.wake(this.outputWaiters);
     return true;
-  }
-
-  onOutput(listener: () => void): () => void {
-    this.outputWaiters.add(listener);
-    return () => {
-      this.outputWaiters.delete(listener);
-    };
   }
 
   onExit(listener: () => void): () => void {

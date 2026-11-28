@@ -6,7 +6,10 @@ import { join } from "node:path";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
 import { createWaitCommandTool, waitCommandTool } from "@/lib/server/wait-command-tool";
-import { WAIT_COMMAND_DEFAULT_WAIT_MS, WAIT_COMMAND_MAX_WAIT_MS } from "@/lib/shared/wait-command-tool-types";
+import {
+  WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS,
+  WAIT_COMMAND_MAX_TIMEOUT_SECONDS,
+} from "@/lib/shared/wait-command-tool-types";
 import {
   BackgroundShellJobs,
   JOB_RETENTION_MS,
@@ -80,8 +83,8 @@ async function powershell(params: Record<string, unknown>, sessionId: string, cw
   return (await createPiWorkPowerShellTool(cwd).execute!("call", params, undefined, undefined, toolContext(sessionId, cwd))) as TextResult;
 }
 
-async function waitCommand(params: Record<string, unknown>, sessionId: string) {
-  return await waitCommandTool.execute!("call", params, undefined, undefined, toolContext(sessionId));
+async function waitCommand(params: Record<string, unknown>, sessionId: string, signal?: AbortSignal) {
+  return await waitCommandTool.execute!("call", params, signal, undefined, toolContext(sessionId));
 }
 
 function sleep(ms: number): Promise<void> {
@@ -106,11 +109,44 @@ describe("bash hands a slow command off to the background", () => {
     const handed = await bash({ command: "sleep 0.4; echo done; exit 3", timeout: 0.1, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
 
-    const withOutput = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
-    const finished = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const finished = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
+    const again = await waitCommand({ job_id: jobId, timeout: 0.1 }, sessionId);
 
-    expect(textOf(withOutput)).toContain("done");
+    expect(textOf(finished)).toContain("done");
     expect(finished.details).toMatchObject({ jobId, status: "exited", exitCode: 3 });
+    expect(textOf(again)).toMatch(/no new output/i);
+    expect(again.details).toMatchObject({ jobId, status: "exited", exitCode: 3 });
+  });
+
+  it("waits for the job to exit instead of returning as soon as output arrives", async () => {
+    const sessionId = session("wait-exit");
+    const handed = await bash(
+      { command: "sleep 0.1; printf early; sleep 0.5; exit 4", timeout: 0.05, description: "slow" },
+      sessionId,
+    );
+    const jobId = jobIdOf(handed);
+
+    const started = Date.now();
+    const waited = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
+
+    expect(Date.now() - started).toBeGreaterThanOrEqual(450);
+    expect(textOf(waited)).toContain("early");
+    expect(waited.details).toMatchObject({ jobId, status: "exited", exitCode: 4 });
+  });
+
+  it("stops waiting when the call is aborted and keeps what it already has", async () => {
+    const sessionId = session("wait-abort");
+    const handed = await bash({ command: "sleep 0.15; printf first; sleep 30", timeout: 0.05, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+    const controller = new AbortController();
+
+    const pending = waitCommand({ job_id: jobId, timeout: 600 }, sessionId, controller.signal);
+    setTimeout(() => controller.abort(), 300);
+    const waited = await pending;
+
+    expect(textOf(waited)).toContain("first");
+    expect(waited.details).toMatchObject({ jobId, status: "running" });
+    await waitCommand({ job_id: jobId, cancel: true }, sessionId);
   });
 
   it("reads new output only once, and keeps the result readable after the job exited", async () => {
@@ -118,21 +154,21 @@ describe("bash hands a slow command off to the background", () => {
     const handed = await bash({ command: "sleep 0.2; echo first", timeout: 0.05, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
 
-    const first = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
-    const second = await waitCommand({ job_id: jobId, wait_ms: 100 }, sessionId);
+    const first = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
+    const second = await waitCommand({ job_id: jobId, timeout: 0.1 }, sessionId);
 
     expect(textOf(first)).toContain("first");
     expect(textOf(second)).not.toContain("first");
     expect(second.details).toMatchObject({ jobId, status: "exited", exitCode: 0 });
   });
 
-  it("returns without waiting when the job is still running and produced nothing", async () => {
+  it("returns at once when the timeout is zero", async () => {
     const sessionId = session("running");
     const handed = await bash({ command: "sleep 1.5", timeout: 0.05, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
 
     const started = Date.now();
-    const waited = await waitCommand({ job_id: jobId, wait_ms: 0 }, sessionId);
+    const waited = await waitCommand({ job_id: jobId, timeout: 0 }, sessionId);
 
     expect(Date.now() - started).toBeLessThan(1000);
     expect(waited.details).toMatchObject({ jobId, status: "running", exitCode: null });
@@ -170,7 +206,7 @@ describe("bash hands a slow command off to the background", () => {
     expect(textOf(handed)).toContain("early");
     expect(readFileSync(job.outputFile, "utf8")).toContain("early");
 
-    const polled = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const polled = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
 
     expect(textOf(polled)).toContain("late");
     expect(textOf(polled)).not.toContain("early");
@@ -245,7 +281,7 @@ describe("bash keeps abort and spawn failures immediate", () => {
 
 describe("wait_command", () => {
   it("reports an unknown job id instead of failing the turn", async () => {
-    const result = await waitCommand({ job_id: "job-99", wait_ms: 10 }, session("unknown"));
+    const result = await waitCommand({ job_id: "job-99", timeout: 0.01 }, session("unknown"));
 
     expect(textOf(result)).toContain("job-99");
     expect(result.isError).toBeFalsy();
@@ -283,8 +319,8 @@ describe("wait_command", () => {
     );
     const jobId = jobIdOf(handed);
 
-    const first = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
-    const second = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const first = await waitCommand({ job_id: jobId, timeout: 0.25 }, sessionId);
+    const second = await waitCommand({ job_id: jobId, timeout: 0.6 }, sessionId);
 
     expect(textOf(first)).toContain("first");
     expect(textOf(first)).not.toContain("second");
@@ -292,13 +328,13 @@ describe("wait_command", () => {
     expect(textOf(second)).not.toContain("first");
   });
 
-  it("waits the whole wait_ms and reports the job still running when nothing arrived", async () => {
+  it("waits the whole timeout and reports the job still running when nothing arrived", async () => {
     const sessionId = session("wait-full");
     const handed = await bash({ command: "sleep 3", timeout: 0.05, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
 
     const started = Date.now();
-    const waited = await waitCommand({ job_id: jobId, wait_ms: 300 }, sessionId);
+    const waited = await waitCommand({ job_id: jobId, timeout: 0.3 }, sessionId);
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(280);
     expect(textOf(waited)).toMatch(/still running/i);
@@ -314,13 +350,13 @@ describe("wait_command", () => {
     const jobId = jobIdOf(handed);
     await sleep(600);
 
-    const polled = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const polled = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
 
     expect(textOf(polled)).toContain("tail-output");
     expect(polled.details).toMatchObject({ jobId, status: "exited", exitCode: 7 });
   });
 
-  it("waits the default wait_ms when the parameter is omitted", async () => {
+  it("waits the default timeout when the parameter is omitted", async () => {
     const sessionId = session("wait-default");
     const handed = await bash({ command: "sleep 30", timeout: 0.05, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
@@ -333,7 +369,7 @@ describe("wait_command", () => {
         return result;
       });
 
-      await vi.advanceTimersByTimeAsync(WAIT_COMMAND_DEFAULT_WAIT_MS - 1);
+      await vi.advanceTimersByTimeAsync(WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS * 1000 - 1);
       expect(settled).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);
@@ -343,7 +379,7 @@ describe("wait_command", () => {
     }
   });
 
-  it("treats a wait_ms above the cap as the cap", async () => {
+  it("treats a timeout above the cap as the cap", async () => {
     const sessionId = session("wait-cap");
     const handed = await bash({ command: "sleep 30", timeout: 0.05, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
@@ -351,12 +387,12 @@ describe("wait_command", () => {
     vi.useFakeTimers();
     try {
       let settled = false;
-      const pending = waitCommand({ job_id: jobId, wait_ms: WAIT_COMMAND_MAX_WAIT_MS * 10 }, sessionId).then((result) => {
+      const pending = waitCommand({ job_id: jobId, timeout: WAIT_COMMAND_MAX_TIMEOUT_SECONDS * 10 }, sessionId).then((result) => {
         settled = true;
         return result;
       });
 
-      await vi.advanceTimersByTimeAsync(WAIT_COMMAND_MAX_WAIT_MS - 1);
+      await vi.advanceTimersByTimeAsync(WAIT_COMMAND_MAX_TIMEOUT_SECONDS * 1000 - 1);
       expect(settled).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);
@@ -369,21 +405,22 @@ describe("wait_command", () => {
   it("truncates a large increment and names the full output file", async () => {
     const sessionId = session("truncate");
     const handed = await bash(
-      { command: "sleep 0.15; head -c 40000 /dev/zero | tr '\\0' x; sleep 5", timeout: 0.05, description: "slow" },
+      { command: "sleep 0.15; head -c 40000 /dev/zero | tr '\\0' x; sleep 0.3", timeout: 0.05, description: "slow" },
       sessionId,
     );
     const jobId = jobIdOf(handed);
 
-    const first = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const first = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
     const firstText = textOf(first);
     const outputFile = /\/\S+\.log/.exec(firstText)?.[0];
 
     expect(firstText).toMatch(/truncated/i);
     expect(outputFile).toBeDefined();
     expect(statSync(outputFile!).size).toBe(40000);
-    expect(firstText.match(/x/g)?.length).toBe(MAX_INCREMENT_BYTES);
+    const body = firstText.split("\n").find((line) => /x{10}/.test(line)) ?? "";
+    expect(body.trimEnd().length).toBe(MAX_INCREMENT_BYTES);
 
-    const second = await waitCommand({ job_id: jobId, wait_ms: 100 }, sessionId);
+    const second = await waitCommand({ job_id: jobId, timeout: 0.1 }, sessionId);
 
     expect(textOf(second)).not.toMatch(/x{4}/);
     expect(textOf(second)).toMatch(/no new output/i);
@@ -393,7 +430,7 @@ describe("wait_command", () => {
     const handed = await bash({ command: "sleep 1", timeout: 0.05, description: "slow" }, session("owner"));
     const jobId = jobIdOf(handed);
 
-    const other = await waitCommand({ job_id: jobId, wait_ms: 10 }, session("intruder"));
+    const other = await waitCommand({ job_id: jobId, timeout: 0.01 }, session("intruder"));
 
     expect(other.details).toBeUndefined();
     expect(textOf(other)).not.toContain("running");
@@ -501,7 +538,7 @@ describe("wait_command cancel", () => {
     const jobId = jobIdOf(handed);
 
     await waitCommand({ job_id: jobId, cancel: true }, sessionId);
-    const again = await waitCommand({ job_id: jobId, wait_ms: 0 }, sessionId);
+    const again = await waitCommand({ job_id: jobId, timeout: 0 }, sessionId);
     const cancelAgain = await waitCommand({ job_id: jobId, cancel: true }, sessionId);
 
     expect(again.details).toMatchObject({ jobId, status: "cancelled", exitCode: 143 });
@@ -513,7 +550,7 @@ describe("wait_command cancel", () => {
     const handed = await bash({ command: "sleep 0.1; echo done; exit 4", timeout: 0.02, description: "slow" }, sessionId);
     const jobId = jobIdOf(handed);
     await vi.waitFor(async () => {
-      const polled = await waitCommand({ job_id: jobId, wait_ms: 0 }, sessionId);
+      const polled = await waitCommand({ job_id: jobId, timeout: 0 }, sessionId);
       expect(polled.details).toMatchObject({ jobId, status: "exited", exitCode: 4 });
     });
 
@@ -771,19 +808,19 @@ describe("retention of finished jobs", () => {
     const poll = async (params: Record<string, unknown>) =>
       (await tool.execute!("call", params, undefined, undefined, toolContext("retention"))) as TextResult;
 
-    const finished = await poll({ job_id: job.id, wait_ms: 0 });
+    const finished = await poll({ job_id: job.id, timeout: 0 });
 
     expect(textOf(finished)).toContain("tail-output");
     expect(finished.details).toMatchObject({ jobId: job.id, status: "exited", exitCode: 0 });
 
     clock.advance(JOB_RETENTION_MS - 1000);
-    const stillKept = await poll({ job_id: job.id, wait_ms: 0 });
+    const stillKept = await poll({ job_id: job.id, timeout: 0 });
 
     expect(stillKept.details).toMatchObject({ jobId: job.id, status: "exited", exitCode: 0 });
     expect(existsSync(job.outputFile)).toBe(true);
 
     clock.advance(2000);
-    const forgotten = await poll({ job_id: job.id, wait_ms: 0 });
+    const forgotten = await poll({ job_id: job.id, timeout: 0 });
 
     expect(textOf(forgotten)).toMatch(/No background job/);
     expect(forgotten.details).toBeUndefined();
@@ -854,7 +891,7 @@ describe("deleting a session through the session API", () => {  it("kills that s
       expect(result).not.toBeNull();
       await vi.waitFor(() => expect(isAlive(doomedPid)).toBe(false));
       expect(isAlive(keptPid)).toBe(true);
-      expect(textOf(await waitCommand({ job_id: doomedId, wait_ms: 0 }, sessionId))).toMatch(/No background job/);
+      expect(textOf(await waitCommand({ job_id: doomedId, timeout: 0 }, sessionId))).toMatch(/No background job/);
     } finally {
       await waitCommand({ job_id: keptId, cancel: true }, otherSessionId);
     }

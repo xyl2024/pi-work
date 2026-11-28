@@ -7,8 +7,8 @@ import {
   type BackgroundShellJobs,
 } from "@/lib/server/background-shell-jobs";
 import {
-  WAIT_COMMAND_DEFAULT_WAIT_MS,
-  WAIT_COMMAND_MAX_WAIT_MS,
+  WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS,
+  WAIT_COMMAND_MAX_TIMEOUT_SECONDS,
   WAIT_COMMAND_TOOL_NAME,
   waitCommandStatusText,
   type WaitCommandDetails,
@@ -22,10 +22,10 @@ const WaitCommandParams = Type.Object(
           "Background job id reported by a handed-off bash or powershell call, such as 'job-3'. Omit it to list this session's background jobs with their ids, status and elapsed time.",
       }),
     ),
-    wait_ms: Type.Optional(
+    timeout: Type.Optional(
       Type.Number({
         minimum: 0,
-        description: `How long to wait for new output before returning, in milliseconds. Defaults to ${WAIT_COMMAND_DEFAULT_WAIT_MS}, capped at ${WAIT_COMMAND_MAX_WAIT_MS}.`,
+        description: `Maximum seconds to wait for the job to exit before returning (default ${WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS}, capped at ${WAIT_COMMAND_MAX_TIMEOUT_SECONDS}). It is the synchronous wait budget, not the job's lifetime: when it elapses the job keeps running and you can call this again. Fractional seconds are allowed.`,
       }),
     ),
     cancel: Type.Optional(
@@ -57,9 +57,12 @@ function detailsOf(job: BackgroundShellJob): WaitCommandDetails {
   };
 }
 
-function clampWaitMs(waitMs: number | undefined): number {
-  if (typeof waitMs !== "number" || !Number.isFinite(waitMs)) return WAIT_COMMAND_DEFAULT_WAIT_MS;
-  return Math.min(Math.max(waitMs, 0), WAIT_COMMAND_MAX_WAIT_MS);
+function clampTimeoutMs(timeout: number | undefined): number {
+  if (typeof timeout !== "number" || !Number.isFinite(timeout)) {
+    return WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS * 1000;
+  }
+  const seconds = Math.min(Math.max(timeout, 0), WAIT_COMMAND_MAX_TIMEOUT_SECONDS);
+  return Math.round(seconds * 1000);
 }
 
 function formatElapsed(ms: number): string {
@@ -87,8 +90,8 @@ function describeJobList(jobs: BackgroundShellJob[]): string {
   return [`Background jobs in this session (${jobs.length}):`, ...lines].join("\n");
 }
 
-function waitForActivity(job: BackgroundShellJob, waitMs: number): Promise<void> {
-  if (job.status !== "running") return Promise.resolve();
+function waitForExit(job: BackgroundShellJob, waitMs: number, signal: AbortSignal | undefined): Promise<void> {
+  if (job.status !== "running" || waitMs <= 0) return Promise.resolve();
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let release: Array<() => void> = [];
@@ -99,16 +102,23 @@ function waitForActivity(job: BackgroundShellJob, waitMs: number): Promise<void>
       release = [];
       resolve();
     };
-    release = [job.onOutput(finish), job.onExit(finish)];
+    const onAbort = (): void => finish();
+    release = [job.onExit(finish)];
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+      release.push(() => signal.removeEventListener("abort", onAbort));
+    }
     timer = setTimeout(finish, waitMs);
     timer.unref();
   });
 }
 
-async function readIncrement(job: BackgroundShellJob, waitMs: number): Promise<{ text: string; truncated: boolean }> {
-  const unread = job.takeUnreadIncrement();
-  if (unread.text || job.status !== "running") return unread;
-  await waitForActivity(job, waitMs);
+async function readIncrement(
+  job: BackgroundShellJob,
+  waitMs: number,
+  signal: AbortSignal | undefined,
+): Promise<{ text: string; truncated: boolean }> {
+  await waitForExit(job, waitMs, signal);
   return job.takeUnreadIncrement();
 }
 
@@ -129,11 +139,11 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
     name: WAIT_COMMAND_TOOL_NAME,
     label: "Wait for command",
     description:
-      "Read a background job that a handed-off bash or powershell call left running. Pass its job id to get the output produced since the last read, plus the exit code once it finished; omit job_id to list this session's background jobs. Waits for new output or for the job to exit, up to wait_ms; when it returns before the job ended, the job keeps running and you can call it again. One read returns at most 32KB and names the full output file when it truncates. Pass cancel: true to stop the job and its process tree instead, which returns its final output and exit code.",
+      "Wait for a background job that a handed-off bash or powershell call left running, then read what it produced. Waits until the job exits or until timeout seconds elapse (default 600); when it returns before the job ended, the job keeps running and you can call it again. Returns the output produced since the last read plus the exit code once it finished, at most 32KB per read, naming the full output file when it truncates. Omit job_id to list this session's background jobs. Pass cancel: true to stop the job and its process tree instead, which returns its final output and exit code.",
     parameters: WaitCommandParams,
     promptSnippet:
-      "Read a background command's new output and exit code, list this session's background jobs, or cancel one.",
-    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      "Wait for a background command to finish, read its new output and exit code, list this session's background jobs, or cancel one.",
+    async execute(_toolCallId, params, signal, _onUpdate, ctx) {
       const sessionId = ctx?.sessionManager.getSessionId();
       if (!sessionId) return textResult("wait_command needs an active session to find background jobs.");
 
@@ -157,7 +167,7 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
         };
       }
 
-      const output = await readIncrement(job, clampWaitMs(params.wait_ms));
+      const output = await readIncrement(job, clampTimeoutMs(params.timeout), signal);
       return {
         content: [
           { type: "text" as const, text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}` },
