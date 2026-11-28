@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
 import { constants as osConstants, tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
@@ -12,6 +12,7 @@ import {
   JOB_RETENTION_MS,
   MAX_CONCURRENT_JOBS,
   createBackgroundShellBashOperations,
+  getBackgroundShellJobs,
   setCommandSyncWaitSecondsForTests,
   type BackgroundShellJob,
 } from "@/lib/server/background-shell-jobs";
@@ -39,6 +40,8 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  const jobs = getBackgroundShellJobs();
+  for (const sessionId of sessions.values()) jobs.killSessionJobs(sessionId);
   delete process.env.PI_WORK_DATA_DIR;
   rmSync(dataDir, { recursive: true, force: true });
 });
@@ -143,6 +146,37 @@ describe("bash hands a slow command off to the background", () => {
     expect(textOf(result)).not.toContain("job-");
   });
 
+  it("keeps output that looks like the SDK status line intact", async () => {
+    const result = await bash(
+      { command: "printf 'log\\n\\nCommand exited with code 124'; sleep 5", timeout: 0.2, description: "slow" },
+      session("statusline"),
+    );
+    const text = textOf(result);
+
+    expect(result.isError).toBeFalsy();
+    expect(text).toContain("Command exited with code 124");
+    expect(text).toMatch(/handed off to background job job-\d+/);
+  });
+
+  it("hands the output produced before the handover over to the job file", async () => {
+    const sessionId = session("captured");
+    const handed = await bash(
+      { command: "printf early; sleep 0.3; printf late; sleep 5", timeout: 0.15, description: "slow" },
+      sessionId,
+    );
+    const jobId = jobIdOf(handed);
+    const job = getBackgroundShellJobs().get(sessionId, jobId)!;
+
+    expect(textOf(handed)).toContain("early");
+    expect(readFileSync(job.outputFile, "utf8")).toContain("early");
+
+    const polled = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+
+    expect(textOf(polled)).toContain("late");
+    expect(textOf(polled)).not.toContain("early");
+    expect(readFileSync(job.outputFile, "utf8")).toContain("late");
+  });
+
   it("hands off after the default synchronous wait when no timeout is given", async () => {
     setCommandSyncWaitSecondsForTests(0.05);
     try {
@@ -150,7 +184,7 @@ describe("bash hands a slow command off to the background", () => {
 
       expect(result.isError).toBeFalsy();
       expect(textOf(result)).toContain("job-1");
-      expect(textOf(result)).toMatch(/still running/);
+      expect(textOf(result)).toMatch(/still running/i);
     } finally {
       setCommandSyncWaitSecondsForTests(null);
     }
@@ -181,6 +215,23 @@ describe("bash keeps abort and spawn failures immediate", () => {
     await expect(
       bash({ command: "echo hi", timeout: 0.05, description: "x" }, session("spawn"), undefined, missing),
     ).rejects.toThrow(/Working directory does not exist/);
+  });
+
+  it("kills the command instead of handing it off when the call has no session", async () => {
+    const failure = await createPiWorkBashTool(CWD)
+      .execute!(
+        "call",
+        { command: "sleep 5", timeout: 0.05, description: "slow" },
+        undefined,
+        undefined,
+        undefined as unknown as ExtensionToolContext,
+      )
+      .catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toMatch(/timed out after/i);
+    expect((failure as Error).message).not.toContain("wait_command");
+    expect(getBackgroundShellJobs().list("")).toEqual([]);
   });
 
   it("applies the same spawn failure rule to powershell", async () => {
@@ -250,7 +301,7 @@ describe("wait_command", () => {
     const waited = await waitCommand({ job_id: jobId, wait_ms: 300 }, sessionId);
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(280);
-    expect(textOf(waited)).toMatch(/still running/);
+    expect(textOf(waited)).toMatch(/still running/i);
     expect(waited.details).toMatchObject({ jobId, status: "running", exitCode: null });
   });
 
@@ -286,7 +337,7 @@ describe("wait_command", () => {
       expect(settled).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);
-      expect(textOf(await pending)).toMatch(/still running/);
+      expect(textOf(await pending)).toMatch(/still running/i);
     } finally {
       vi.useRealTimers();
     }
@@ -309,7 +360,7 @@ describe("wait_command", () => {
       expect(settled).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);
-      expect(textOf(await pending)).toMatch(/still running/);
+      expect(textOf(await pending)).toMatch(/still running/i);
     } finally {
       vi.useRealTimers();
     }
@@ -351,6 +402,15 @@ describe("wait_command", () => {
 
 function spawnDetachedTree(command: string): ChildProcess {
   return nodeSpawn("sh", ["-c", command], { detached: true, stdio: ["ignore", "ignore", "ignore"] });
+}
+
+function killTree(child: ChildProcess): void {
+  if (!child.pid) return;
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
 }
 
 function spawnTreeWithChild(): Promise<{ child: ChildProcess; grandchildPid: number }> {
@@ -415,6 +475,13 @@ async function waitForPendingTimer(clock: ReturnType<typeof fakeClock>): Promise
   await vi.waitFor(() => expect(clock.pending.size).toBeGreaterThan(0));
 }
 
+function fireEveryTimer(pending: Map<object, () => void>): void {
+  for (const [handle, callback] of [...pending]) {
+    pending.delete(handle);
+    callback();
+  }
+}
+
 describe("wait_command cancel", () => {
   it("kills a running background command and returns its exit code without another poll", async () => {
     const sessionId = session("cancel");
@@ -425,7 +492,7 @@ describe("wait_command cancel", () => {
 
     expect(cancelled.isError).toBeFalsy();
     expect(cancelled.details).toMatchObject({ jobId, status: "cancelled", exitCode: 143 });
-    expect(textOf(cancelled)).toContain("cancelled");
+    expect(textOf(cancelled)).toMatch(/cancelled/i);
   });
 
   it("keeps reporting the cancelled status after the job is gone", async () => {
@@ -454,7 +521,7 @@ describe("wait_command cancel", () => {
 
     expect(cancelled.isError).toBeFalsy();
     expect(cancelled.details).toMatchObject({ jobId, status: "exited", exitCode: 4 });
-    expect(textOf(cancelled)).toContain("exited with code 4");
+    expect(textOf(cancelled)).toMatch(/exited with code 4/i);
   });
 });
 
@@ -515,7 +582,40 @@ describe("cancel kills the whole process tree through the job table", () => {
 
     expect(result.details).toMatchObject({ jobId: job.id, status: "cancelled", exitCode: null });
     expect(textOf(result)).toMatch(/has not exited yet/);
-    child.kill("SIGKILL");
+    expect(textOf(result)).toMatch(/cancelled/i);
+    expect(textOf(result)).not.toMatch(/still running/i);
+    killTree(child);
+  });
+
+  it("unrefs the cancel waits and stops listening once they elapse", async () => {
+    const unrefCalls: string[] = [];
+    const pending = new Map<object, () => void>();
+    const jobs = new BackgroundShellJobs({
+      timers: {
+        setTimeout: (callback) => {
+          const handle = { unref: () => unrefCalls.push("unref") };
+          pending.set(handle, callback);
+          return handle;
+        },
+        clearTimeout: (handle) => {
+          pending.delete(handle as object);
+        },
+      },
+      signals: { terminate: () => {}, kill: () => {} },
+    });
+    const job = jobs.registerJob({ sessionId: "cancel-unref", command: "sleep 30", cwd: CWD });
+
+    const cancelled = jobs.cancel(job);
+    await vi.waitFor(() => expect(pending.size).toBe(1));
+    expect(unrefCalls).toEqual(["unref"]);
+
+    fireEveryTimer(pending);
+    await vi.waitFor(() => expect(pending.size).toBe(1));
+    expect(unrefCalls).toEqual(["unref", "unref"]);
+
+    fireEveryTimer(pending);
+    await cancelled;
+    expect(pending.size).toBe(0);
   });
 });
 
@@ -726,16 +826,18 @@ describe("deleting a session kills its background jobs", () => {
     expect(jobs.list("deleted")).toEqual([]);
     expect(jobs.list("kept").map((job) => job.id)).toEqual([keptJob.id]);
 
-    kept.kill("SIGKILL");
+    const reused = jobs.registerJob({ sessionId: "deleted", command: "sleep 1", cwd: CWD });
+    expect(reused.id).toBe("job-1");
+    jobs.killSessionJobs("deleted");
+
+    jobs.killSessionJobs("kept");
     await keptJob.exited();
   });
 });
 
-describe("deleting a session through the session API", () => {
-  it("kills that session's running jobs and leaves other sessions alone", async () => {
+describe("deleting a session through the session API", () => {  it("kills that session's running jobs and leaves other sessions alone", async () => {
     const { deleteSession } = await import("@/lib/server/sessions/mutations");
     const { cacheSessionPath } = await import("@/lib/server/sessions/reader");
-    const { getBackgroundShellJobs } = await import("@/lib/server/background-shell-jobs");
     const sessionId = session("deleted-session");
     const otherSessionId = session("surviving-session");
     const doomedId = jobIdOf(await bash({ command: "sleep 30 # doomed", timeout: 0.05, description: "slow" }, sessionId));

@@ -253,6 +253,7 @@ export const EN_TRANSLATIONS = {
   "Still running": "Still running",
   "Exited": "Exited",
   "Exited with code {code}": "Exited with code {code}",
+  "Cancelled (exit code {code})": "Cancelled (exit code {code})",
   "Background job {jobId}": "Background job {jobId}",
   "Full output: {path}": "Full output: {path}",
 

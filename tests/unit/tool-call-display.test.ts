@@ -925,8 +925,8 @@ describe("describeToolCall wait_command", () => {
   it("gives wait_command its own icon, label and job id summary", () => {
     const view = describeToolCall(
       { toolName: "wait_command", input: { job_id: "job-3", wait_ms: 30000 } },
-      textResult("w1", "Background job job-3 is still running.\n\ncompiling the renderer", {
-        details: { jobId: "job-3", status: "running", exitCode: null },
+      textResult("w1", "Background job job-3: Still running.\n\ncompiling the renderer", {
+        details: { jobId: "job-3", status: "running", exitCode: null, elapsedMs: 12300 },
       }),
       { t: translate },
     );
@@ -945,6 +945,7 @@ describe("describeToolCall wait_command", () => {
       jobId: "job-3",
       state: "running",
       exitCode: null,
+      elapsed: "12s",
       output: "compiling the renderer",
       outputEmpty: false,
       fullOutputPath: null,
@@ -956,13 +957,13 @@ describe("describeToolCall wait_command", () => {
   it("reports an exit code and marks a read with no new output as empty", () => {
     const view = describeToolCall(
       { toolName: "wait_command", input: { job_id: "job-3" } },
-      textResult("w1", "Background job job-3 exited with code 2.\n\n(no new output)", {
-        details: { jobId: "job-3", status: "exited", exitCode: 2 },
+      textResult("w1", "Background job job-3: Exited with code 2.\n\n(no new output)", {
+        details: { jobId: "job-3", status: "exited", exitCode: 2, elapsedMs: 3000 },
       }),
       { t: translate },
     );
 
-    expect(view.panel).toMatchObject({ kind: "wait-command", state: "exited", exitCode: 2, outputEmpty: true });
+    expect(view.panel).toMatchObject({ kind: "wait-command", state: "exited", exitCode: 2, elapsed: "3.0s", outputEmpty: true });
   });
 
   it("keeps the full output path when the increment was truncated", () => {
@@ -970,8 +971,8 @@ describe("describeToolCall wait_command", () => {
       { toolName: "wait_command", input: { job_id: "job-3" } },
       textResult(
         "w1",
-        "Background job job-3 is still running.\n\nchunk\n\n(The new output was truncated to the first 32KB. Full output: /tmp/pi-work-job-job-3-a1b2.log)",
-        { details: { jobId: "job-3", status: "running", exitCode: null } },
+        "Background job job-3: Still running.\n\nchunk\n\n(The new output was truncated to the first 32KB. Full output: /tmp/pi-work-job-job-3-a1b2.log)",
+        { details: { jobId: "job-3", status: "running", exitCode: null, elapsedMs: 900 } },
       ),
       { t: translate },
     );
@@ -1000,6 +1001,7 @@ describe("describeToolCall wait_command", () => {
       jobId: null,
       state: null,
       exitCode: null,
+      elapsed: null,
       output: null,
       outputEmpty: false,
       fullOutputPath: null,

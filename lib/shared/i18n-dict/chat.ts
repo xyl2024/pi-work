@@ -367,6 +367,7 @@ export const chat = {
   "Still running": "仍在运行",
   "Exited": "已退出",
   "Exited with code {code}": "退出码 {code}",
+  "Cancelled (exit code {code})": "已取消（退出码 {code}）",
   "Background job {jobId}": "后台作业 {jobId}",
   "Full output: {path}": "完整输出：{path}",
 

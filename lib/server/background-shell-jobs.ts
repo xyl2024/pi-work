@@ -105,6 +105,12 @@ export class BackgroundShellJob {
     this.wake(this.outputWaiters);
   }
 
+  adopt(captured: readonly Buffer[]): void {
+    if (this.ended || this.released || captured.length === 0) return;
+    appendFileSync(this.outputFile, Buffer.concat(captured));
+    this.unreadCursor = captured.reduce((total, chunk) => total + chunk.length, 0);
+  }
+
   markExited(exitCode: number | null): void {
     if (this.ended) return;
     this.ended = true;
@@ -120,10 +126,6 @@ export class BackgroundShellJob {
     this.status = "cancelled";
     this.wake(this.outputWaiters);
     return true;
-  }
-
-  outputArrived(): Promise<void> {
-    return new Promise((resolve) => this.outputWaiters.add(resolve));
   }
 
   onOutput(listener: () => void): () => void {
@@ -143,10 +145,6 @@ export class BackgroundShellJob {
   exited(): Promise<void> {
     if (this.ended) return Promise.resolve();
     return new Promise((resolve) => this.exitWaiters.add(resolve));
-  }
-
-  takeUnreadOutput(): string {
-    return this.readUnread().toString("utf8");
   }
 
   takeUnreadIncrement(): { text: string; truncated: boolean } {
@@ -190,7 +188,13 @@ export class BackgroundShellJobs {
     this.signals = options.signals ?? defaultSignals;
   }
 
-  registerJob(input: { sessionId: string; command: string; cwd: string; pid?: number }): BackgroundShellJob {
+  registerJob(input: {
+    sessionId: string;
+    command: string;
+    cwd: string;
+    pid?: number;
+    captured?: readonly Buffer[];
+  }): BackgroundShellJob {
     const session = this.sessionOf(input.sessionId);
     if (this.activeCount(session) >= MAX_CONCURRENT_JOBS) throw new BackgroundJobLimitError(MAX_CONCURRENT_JOBS);
     const id = `job-${session.nextIndex++}`;
@@ -204,6 +208,7 @@ export class BackgroundShellJobs {
       pid: input.pid,
     });
     session.jobs.set(id, job);
+    job.adopt(input.captured ?? []);
     job.onExit(() => this.scheduleRetention(job));
     return job;
   }
@@ -234,6 +239,7 @@ export class BackgroundShellJobs {
       }
       this.forget(job);
     }
+    this.sessions.delete(sessionId);
   }
 
   private activeCount(session: { jobs: Map<string, BackgroundShellJob> }): number {
@@ -261,9 +267,14 @@ export class BackgroundShellJobs {
   }
 
   private waitForExit(job: BackgroundShellJob, ms: number): Promise<boolean> {
+    if (job.hasEnded) return Promise.resolve(true);
     return new Promise((resolve) => {
-      const handle = this.timers.setTimeout(() => resolve(false), ms);
-      void job.exited().then(() => {
+      let stopListening = (): void => {};
+      const handle = armTimer(this.timers, () => {
+        stopListening();
+        resolve(false);
+      }, ms);
+      stopListening = job.onExit(() => {
         this.timers.clearTimeout(handle);
         resolve(true);
       });
@@ -297,7 +308,7 @@ function armTimer(timers: BackgroundShellTimers, callback: () => void, ms: numbe
 }
 
 export interface BackgroundShellOperationsOptions {
-  sessionId: string;
+  sessionId: string | null;
   onHandover?: (job: BackgroundShellJob) => void;
   jobs?: BackgroundShellJobs;
   spawn?: ShellSpawn;
@@ -406,12 +417,14 @@ async function execInShell(input: {
   }
 
   let job: BackgroundShellJob | null = null;
+  const captured: Buffer[] = [];
 
   const handleChildData = (data: Buffer): void => {
     if (job) {
       job.append(data);
       return;
     }
+    captured.push(data);
     input.onData(data);
   };
   child.stdout?.on("data", handleChildData);
@@ -443,21 +456,28 @@ async function execInShell(input: {
     };
 
     onAbort = () => {
-      killShellProcessTree(child.pid);
+      killShellProcessTree(child.pid, "SIGKILL");
       fail(new Error("aborted"));
     };
 
     deadline = timers.setTimeout(() => {
       if (settled) return;
+      const sessionId = input.options.sessionId;
+      if (sessionId === null) {
+        killShellProcessTree(child.pid, "SIGKILL");
+        fail(new Error(`timeout:${syncWaitMs / 1000}`));
+        return;
+      }
       try {
         job = jobs.registerJob({
-          sessionId: input.options.sessionId,
+          sessionId,
           command: input.command,
           cwd: input.cwd,
           pid: child.pid,
+          captured,
         });
       } catch (error) {
-        killShellProcessTree(child.pid);
+        killShellProcessTree(child.pid, "SIGKILL");
         fail(error instanceof Error ? error : new Error(String(error)));
         return;
       }
@@ -582,28 +602,19 @@ function waitForShellExit(child: ChildProcess, timers: BackgroundShellTimers): P
   });
 }
 
-function terminateShellProcessTree(pid: number | undefined): void {
+function killShellProcessTree(pid: number | undefined, signal: NodeJS.Signals): void {
   if (!pid) return;
   if (process.platform === "win32") {
     killOnWindows(pid);
     return;
   }
-  if (!signalProcess(-pid, "SIGTERM")) signalProcess(pid, "SIGTERM");
+  if (!signalProcess(-pid, signal)) signalProcess(pid, signal);
 }
 
 const defaultSignals: BackgroundShellSignals = {
-  terminate: terminateShellProcessTree,
-  kill: killShellProcessTree,
+  terminate: (pid) => killShellProcessTree(pid, "SIGTERM"),
+  kill: (pid) => killShellProcessTree(pid, "SIGKILL"),
 };
-
-function killShellProcessTree(pid: number | undefined): void {
-  if (!pid) return;
-  if (process.platform === "win32") {
-    killOnWindows(pid);
-    return;
-  }
-  if (!signalProcess(-pid, "SIGKILL")) signalProcess(pid, "SIGKILL");
-}
 
 function killOnWindows(pid: number): void {
   const taskkill = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");

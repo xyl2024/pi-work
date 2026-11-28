@@ -9,7 +9,7 @@ import {
   type AskUserQuestionsDetails,
 } from "./ask-user-questions-tool-types";
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
-import { WAIT_COMMAND_TOOL_NAME, type WaitCommandDetails } from "./wait-command-tool-types";
+import { WAIT_COMMAND_TOOL_NAME, type BackgroundCommandStatus, type WaitCommandDetails } from "./wait-command-tool-types";
 import { formatToolDuration } from "./tool-duration";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
@@ -233,11 +233,9 @@ export interface AskUserQuestionsQuestionView {
   otherAnswer: string | null;
 }
 
-export type WaitCommandJobState = "running" | "exited" | "cancelled";
-
 export interface WaitCommandJobView {
   jobId: string;
-  state: WaitCommandJobState;
+  state: BackgroundCommandStatus;
   exitCode: number | null;
   elapsed: string;
   command: string;
@@ -245,7 +243,7 @@ export interface WaitCommandJobView {
 
 export type ToolPanel =
   | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean; jobId: string | null }
-  | { kind: "wait-command"; jobId: string | null; state: WaitCommandJobState | null; exitCode: number | null; output: string | null; outputEmpty: boolean; fullOutputPath: string | null; jobs: WaitCommandJobView[] }
+  | { kind: "wait-command"; jobId: string | null; state: BackgroundCommandStatus | null; exitCode: number | null; elapsed: string | null; output: string | null; outputEmpty: boolean; fullOutputPath: string | null; jobs: WaitCommandJobView[] }
   | { kind: "questions"; structured: boolean; questions: AskUserQuestionsQuestionView[]; note: string | null; result: string | null; resultEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
   | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
@@ -495,7 +493,7 @@ const WAIT_COMMAND_TRUNCATION_PATTERN = /\n*\(The new output was truncated to th
 const WAIT_COMMAND_EXITED_PATTERN = /^exited \(code (\d+)\)$/;
 const WAIT_COMMAND_LIST_ROW_PATTERN = /^- (\S+) {2}(.+?) {2}(\S+) {2}(.*)$/;
 
-function waitCommandStateOf(raw: string): { state: WaitCommandJobState; exitCode: number | null } {
+function waitCommandStateOf(raw: string): { state: BackgroundCommandStatus; exitCode: number | null } {
   const exited = raw.match(WAIT_COMMAND_EXITED_PATTERN);
   if (exited) return { state: "exited", exitCode: Number(exited[1]) };
   if (raw.startsWith("cancelled")) return { state: "cancelled", exitCode: null };
@@ -510,6 +508,7 @@ function waitCommandDetailsOf(result?: ToolResultMessage): WaitCommandDetails | 
     jobId: details.jobId,
     status: details.status,
     exitCode: typeof details.exitCode === "number" ? details.exitCode : null,
+    elapsedMs: typeof details.elapsedMs === "number" ? details.elapsedMs : 0,
   };
 }
 
@@ -549,6 +548,7 @@ function waitCommandPanel(
     jobId: null,
     state: null,
     exitCode: null,
+    elapsed: null,
     output: null,
     outputEmpty: false,
     fullOutputPath: null,
@@ -563,6 +563,7 @@ function waitCommandPanel(
       jobId: details.jobId,
       state: details.status,
       exitCode: details.exitCode,
+      elapsed: formatToolDuration(details.elapsedMs),
       output,
       outputEmpty: output === null || output === WAIT_COMMAND_NO_NEW_OUTPUT,
       fullOutputPath,
@@ -646,8 +647,9 @@ export function describeToolCall(
   const status = toolCallStatus(result);
   const body = result ? extractToolResultContent(result).text : null;
   const panel = panelOf(block, result, path, body, cwd);
-  const preview = getToolPreview(block);
-  const summary = path ?? (block.toolName === WAIT_COMMAND_TOOL_NAME && preview === "" ? t("List background jobs") : preview);
+  const summary = path ?? (panel.kind === "wait-command"
+    ? panel.jobId ?? t("List background jobs")
+    : getToolPreview(block));
 
   return {
     icon: entry?.icon ?? null,

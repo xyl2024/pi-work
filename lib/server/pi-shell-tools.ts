@@ -1,6 +1,7 @@
 import {
   createBashToolDefinition,
   createPowerShellToolDefinition,
+  truncateHead,
   type AgentToolResult,
   type BashOperations,
   type BashSpawnContext,
@@ -46,7 +47,7 @@ const SHELL_PROMPT_GUIDELINES = [
 ];
 
 type ShellOperationsFactory = (input: {
-  sessionId: string;
+  sessionId: string | null;
   onHandover: (job: BackgroundShellJob) => void;
 }) => BashOperations;
 
@@ -63,7 +64,7 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
       let handedOff: BackgroundShellJob | null = null;
       const definition = builder(
         createOperations({
-          sessionId: ctx?.sessionManager.getSessionId() ?? "",
+          sessionId: ctx?.sessionManager.getSessionId() ?? null,
           onHandover: (job) => {
             handedOff = job;
           },
@@ -76,17 +77,32 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
   };
 }
 
+interface HandedOffShellOutput {
+  exit_code?: number;
+  output?: string;
+  truncated?: boolean;
+}
+
+function handedOffOutputOf(result: ShellToolResult): HandedOffShellOutput | null {
+  const structured = result.structuredContent;
+  if (!structured || typeof structured !== "object") return null;
+  const output = structured as HandedOffShellOutput;
+  return output.exit_code === HANDOVER_EXIT_CODE ? output : null;
+}
+
 function describeHandover(result: ShellToolResult, job: BackgroundShellJob, timeoutSeconds: number | undefined): ShellToolResult {
-  const body = result.content
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("\n")
-    .replace(new RegExp(`\\n\\nCommand exited with code ${HANDOVER_EXIT_CODE}\\s*$`), "");
+  const handed = handedOffOutputOf(result);
+  if (!handed) return result;
+  const captured = truncateHead((handed.output ?? "").replace(/\s+$/, ""));
+  const truncated = handed.truncated || captured.truncated
+    ? `\n\n(Output truncated. Full output: ${job.outputFile})`
+    : "";
   const seconds = typeof timeoutSeconds === "number" ? timeoutSeconds : COMMAND_SYNC_WAIT_SECONDS;
   const note = `Command still running after ${seconds} seconds of synchronous waiting; handed off to background job ${job.id}. Use ${WAIT_COMMAND_TOOL_NAME} with job_id "${job.id}" to read new output and get the exit code.`;
   return {
     ...result,
     isError: false,
-    content: [{ type: "text", text: body ? `${body}\n\n${note}` : note }],
+    content: [{ type: "text", text: captured.content ? `${captured.content}${truncated}\n\n${note}` : note }],
   };
 }
 

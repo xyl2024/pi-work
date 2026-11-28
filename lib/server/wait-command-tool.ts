@@ -10,6 +10,7 @@ import {
   WAIT_COMMAND_DEFAULT_WAIT_MS,
   WAIT_COMMAND_MAX_WAIT_MS,
   WAIT_COMMAND_TOOL_NAME,
+  waitCommandStatusText,
   type WaitCommandDetails,
 } from "@/lib/shared/wait-command-tool-types";
 
@@ -41,11 +42,19 @@ function textResult(text: string) {
 }
 
 function describeStatus(job: BackgroundShellJob): string {
-  if (!job.hasEnded) return "is still running";
-  if (job.status === "cancelled") {
-    return job.exitCode === null ? "was cancelled" : `was cancelled (exit code ${job.exitCode})`;
+  if (job.status === "cancelled" && !job.hasEnded) {
+    return `${waitCommandStatusText(job.status, job.exitCode)}; its process has not exited yet`;
   }
-  return `exited with code ${job.exitCode}`;
+  return waitCommandStatusText(job.status, job.exitCode);
+}
+
+function detailsOf(job: BackgroundShellJob): WaitCommandDetails {
+  return {
+    jobId: job.id,
+    status: job.status,
+    exitCode: job.exitCode,
+    elapsedMs: Math.max(0, Date.now() - job.startedAt),
+  };
 }
 
 function clampWaitMs(waitMs: number | undefined): number {
@@ -137,25 +146,23 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
 
       if (params.cancel) {
         await jobs.cancel(job);
-        const statusText = job.hasEnded ? describeStatus(job) : "was cancelled, but its process has not exited yet";
         return {
           content: [
             {
               type: "text" as const,
-              text: `Background job ${job.id} ${statusText}.\n\n${describeIncrement(job, job.takeUnreadIncrement())}`,
+              text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, job.takeUnreadIncrement())}`,
             },
           ],
-          details: { jobId: job.id, status: job.status, exitCode: job.exitCode },
+          details: detailsOf(job),
         };
       }
 
       const output = await readIncrement(job, clampWaitMs(params.wait_ms));
-      const details: WaitCommandDetails = { jobId: job.id, status: job.status, exitCode: job.exitCode };
       return {
         content: [
-          { type: "text" as const, text: `Background job ${job.id} ${describeStatus(job)}.\n\n${describeIncrement(job, output)}` },
+          { type: "text" as const, text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}` },
         ],
-        details,
+        details: detailsOf(job),
       };
     },
   });
