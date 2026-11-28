@@ -1,0 +1,60 @@
+export const SESSION_SOURCE_ENTRY_TYPE = "pi_work_session_source";
+
+export type SessionSourceKind = "web" | "h5";
+
+export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5";
+
+export const DEFAULT_SESSION_SOURCE: SessionSourceKind = "web";
+
+export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = ["web", "h5"];
+
+export interface SessionSourceMarkerData {
+  version: 1;
+  source: SessionSourceKind;
+}
+
+export function isSessionSourceKind(value: unknown): value is SessionSourceKind {
+  return value === "web" || value === "h5";
+}
+
+export function isSessionSourceMarkerData(value: unknown): value is SessionSourceMarkerData {
+  if (typeof value !== "object" || value === null) return false;
+  const data = value as Record<string, unknown>;
+  return data.version === 1 && isSessionSourceKind(data.source);
+}
+
+export function buildSessionSourceMarkerData(source: SessionSourceKind): SessionSourceMarkerData {
+  return { version: 1, source };
+}
+
+export function runtimeSourceToSessionSource(source: RuntimeSessionSource): SessionSourceKind | null {
+  if (source === "h5") return "h5";
+  if (source === "user") return "web";
+  return null;
+}
+
+export function sessionSourceOf(source: SessionSourceKind | undefined): SessionSourceKind {
+  return source ?? DEFAULT_SESSION_SOURCE;
+}
+
+export function parseSessionSourceList(
+  raw: string | null | undefined,
+): SessionSourceKind[] | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  const parts = raw.split(",").map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  const kinds: SessionSourceKind[] = [];
+  for (const part of parts) {
+    if (!isSessionSourceKind(part)) return undefined;
+    if (!kinds.includes(part)) kinds.push(part);
+  }
+  return kinds;
+}
+
+export function matchesSessionSources(
+  source: SessionSourceKind | undefined,
+  sources: readonly SessionSourceKind[] | null | undefined,
+): boolean {
+  if (!sources || sources.length === 0) return true;
+  return sources.includes(sessionSourceOf(source));
+}

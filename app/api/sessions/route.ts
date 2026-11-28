@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { matchesSessionDate, parseSessionDateRange } from "@/lib/shared/session-date-filter";
 import { isUserVisibleSession } from "@/lib/shared/session-visibility";
+import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/session-source-marker";
 import {
   listAllSessionsHeaderOnly,
   searchSessionsPaged,
@@ -53,6 +54,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid session date range" }, { status: 400 });
   }
   const cwd = url.searchParams.get("cwd") || undefined;
+  const sources = parseSessionSourceList(url.searchParams.get("sources"));
+  if (sources === undefined) {
+    return NextResponse.json({ error: "Invalid session sources" }, { status: 400 });
+  }
   const limitRaw = url.searchParams.get("limit");
   const cursorRaw = url.searchParams.get("cursor");
   const q = url.searchParams.get("q")?.trim() || "";
@@ -61,6 +66,7 @@ export async function GET(request: Request) {
 
   log.debug("list sessions requested", {
     cwd,
+    sources: sources ?? undefined,
     limit: limit || undefined,
     hasCursor: !!cursor,
     q: q ? `${q.length}ch` : undefined,
@@ -74,7 +80,9 @@ export async function GET(request: Request) {
       ...row,
       ...sessionPermissionFields(permissionStates[row.id]),
     });
-    const all = allSessions.filter((session) => isUserVisibleSession(session, subagentIds));
+    const all = allSessions
+      .filter((session) => isUserVisibleSession(session, subagentIds))
+      .filter((session) => matchesSessionSources(session.source, sources));
     const recent = recentCwds(all, 5);
 
     if (q && limit > 0) {

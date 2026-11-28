@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { matchesSessionDate, parseSessionDateRange } from "@/lib/shared/session-date-filter";
 import { isUserVisibleSession } from "@/lib/shared/session-visibility";
+import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/session-source-marker";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { listRunningRpcSessions } from "@/lib/server/rpc-manager";
 import { resolveSessionPermissions, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
@@ -40,6 +41,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid session date range" }, { status: 400 });
   }
   const limitRaw = url.searchParams.get("limit");
+  const cwd = url.searchParams.get("cwd") || undefined;
+  const sources = parseSessionSourceList(url.searchParams.get("sources"));
+  if (sources === undefined) {
+    return NextResponse.json({ error: "Invalid session sources" }, { status: 400 });
+  }
   const cursorRaw = url.searchParams.get("cursor");
   const limit = limitRaw === "all"
     ? Number.POSITIVE_INFINITY
@@ -48,12 +54,14 @@ export async function GET(request: Request) {
       : 5;
   const cursor = cursorRaw ? decodeCursor(cursorRaw) : null;
 
-  log.debug("list workspaces requested", { limit, hasCursor: !!cursor });
+  log.debug("list workspaces requested", { limit, cwd, sources: sources ?? undefined, hasCursor: !!cursor });
   try {
     const allSessions = await listAllSessionsHeaderOnly();
     const subagentIds = new Set(listSubagentChildSessionIds());
     const all = allSessions.filter((session) =>
       !!session.cwd &&
+      (!cwd || session.cwd === cwd) &&
+      matchesSessionSources(session.source, sources) &&
       isUserVisibleSession(session, subagentIds) &&
       matchesSessionDate(session.modified, dateRange));
 
