@@ -1,13 +1,16 @@
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { constants as osConstants } from "node:os";
-import { describe, expect, it, vi } from "vitest";
-import { statSync } from "node:fs";
+import { constants as osConstants, tmpdir } from "node:os";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
 import { createWaitCommandTool, waitCommandTool } from "@/lib/server/wait-command-tool";
 import { WAIT_COMMAND_DEFAULT_WAIT_MS, WAIT_COMMAND_MAX_WAIT_MS } from "@/lib/shared/wait-command-tool-types";
 import {
   BackgroundShellJobs,
+  JOB_RETENTION_MS,
+  MAX_CONCURRENT_JOBS,
   createBackgroundShellBashOperations,
   setCommandSyncWaitSecondsForTests,
   type BackgroundShellJob,
@@ -28,6 +31,17 @@ interface ToolContext {
 
 const CWD = process.cwd();
 const sessions = new Map<string, string>();
+let dataDir: string;
+
+beforeAll(() => {
+  dataDir = mkdtempSync(join(tmpdir(), "pi-work-background-jobs-"));
+  process.env.PI_WORK_DATA_DIR = dataDir;
+});
+
+afterAll(() => {
+  delete process.env.PI_WORK_DATA_DIR;
+  rmSync(dataDir, { recursive: true, force: true });
+});
 
 function session(label: string): string {
   const existing = sessions.get(label);
@@ -564,5 +578,183 @@ describe("background shell jobs module", () => {
     await expect(pending).resolves.toEqual({ exitCode: 124 });
     expect(handedOffId).toBe("job-1");
     expect(jobs.get("injected", "job-1")?.status).toBe("running");
+  });
+});
+
+async function cancelEveryJob(sessionId: string): Promise<void> {
+  const list = await waitCommand({}, sessionId);
+  for (const jobId of textOf(list).match(/job-\d+/g) ?? []) {
+    await waitCommand({ job_id: jobId, cancel: true }, sessionId);
+  }
+}
+
+async function fillSessionWithJobs(sessionId: string): Promise<void> {
+  for (let index = 0; index < MAX_CONCURRENT_JOBS; index += 1) {
+    await bash({ command: `sleep 30 # filler-${index}`, timeout: 0.05, description: "slow" }, sessionId);
+  }
+}
+
+describe("per-session job limit", () => {
+  it("rejects the ninth concurrent job and says how to free a slot", async () => {
+    const sessionId = session("limit");
+    await fillSessionWithJobs(sessionId);
+
+    try {
+      const rejection = await bash({ command: "sleep 30 # ninth", timeout: 0.05, description: "slow" }, sessionId).catch(
+        (error: Error) => error,
+      );
+
+      expect(rejection).toBeInstanceOf(Error);
+      expect((rejection as Error).message).toContain(`${MAX_CONCURRENT_JOBS} background jobs`);
+      expect((rejection as Error).message).toContain("wait_command");
+
+      const list = await waitCommand({}, sessionId);
+      expect(textOf(list).match(/- job-\d+/g)).toHaveLength(MAX_CONCURRENT_JOBS);
+    } finally {
+      await cancelEveryJob(sessionId);
+    }
+  });
+
+  it("frees the slot as soon as a job is cancelled", async () => {
+    const sessionId = session("limit-release");
+    await fillSessionWithJobs(sessionId);
+
+    try {
+      const cancelled = await waitCommand({ job_id: "job-1", cancel: true }, sessionId);
+      expect(cancelled.details).toMatchObject({ jobId: "job-1", status: "cancelled" });
+
+      const accepted = await bash({ command: "sleep 30 # ninth", timeout: 0.05, description: "slow" }, sessionId);
+
+      expect(accepted.isError).toBeFalsy();
+      expect(textOf(accepted)).toContain("job-9");
+      expect(textOf(accepted)).toContain("wait_command");
+    } finally {
+      await cancelEveryJob(sessionId);
+    }
+  });
+});
+
+function timedClock() {
+  const pending = new Map<number, { dueAt: number; callback: () => void }>();
+  let handle = 1;
+  let now = 0;
+  return {
+    timers: {
+      setTimeout: (callback: () => void, ms: number) => {
+        const id = handle++;
+        pending.set(id, { dueAt: now + ms, callback });
+        return id;
+      },
+      clearTimeout: (id: unknown) => {
+        pending.delete(id as number);
+      },
+    },
+    advance(ms: number): void {
+      now += ms;
+      for (const [id, timer] of [...pending]) {
+        if (timer.dueAt > now) continue;
+        pending.delete(id);
+        timer.callback();
+      }
+    },
+  };
+}
+
+describe("retention of finished jobs", () => {
+  it("keeps a finished job readable for ten minutes, then forgets it and deletes its file", async () => {
+    const clock = timedClock();
+    const jobs = new BackgroundShellJobs({ timers: clock.timers });
+    const job = jobs.registerJob({ sessionId: "retention", command: "sleep 1", cwd: CWD });
+    job.append(Buffer.from("tail-output"));
+    job.markExited(0);
+    const tool = createWaitCommandTool({ jobs });
+    const poll = async (params: Record<string, unknown>) =>
+      (await tool.execute!("call", params, undefined, undefined, toolContext("retention"))) as TextResult;
+
+    const finished = await poll({ job_id: job.id, wait_ms: 0 });
+
+    expect(textOf(finished)).toContain("tail-output");
+    expect(finished.details).toMatchObject({ jobId: job.id, status: "exited", exitCode: 0 });
+
+    clock.advance(JOB_RETENTION_MS - 1000);
+    const stillKept = await poll({ job_id: job.id, wait_ms: 0 });
+
+    expect(stillKept.details).toMatchObject({ jobId: job.id, status: "exited", exitCode: 0 });
+    expect(existsSync(job.outputFile)).toBe(true);
+
+    clock.advance(2000);
+    const forgotten = await poll({ job_id: job.id, wait_ms: 0 });
+
+    expect(textOf(forgotten)).toMatch(/No background job/);
+    expect(forgotten.details).toBeUndefined();
+    expect(existsSync(job.outputFile)).toBe(false);
+    expect(jobs.list("retention")).toEqual([]);
+    expect(jobs.get("retention", job.id)).toBeUndefined();
+  });
+
+  it("does not hold the process open while waiting to clean a finished job", () => {
+    const unrefCalls: string[] = [];
+    const jobs = new BackgroundShellJobs({
+      timers: {
+        setTimeout: () => ({ unref: () => unrefCalls.push("unref") }),
+        clearTimeout: () => {},
+      },
+    });
+    const job = jobs.registerJob({ sessionId: "retention-unref", command: "sleep 1", cwd: CWD });
+
+    job.markExited(0);
+
+    expect(unrefCalls).toEqual(["unref"]);
+  });
+});
+
+describe("deleting a session kills its background jobs", () => {
+  it("kills that session's jobs and leaves other sessions running", async () => {
+    const { child: doomed, grandchildPid } = await spawnTreeWithChild();
+    const { child: kept } = await spawnTreeWithChild();
+    const jobs = new BackgroundShellJobs();
+    const doomedJob = jobs.registerJob({ sessionId: "deleted", command: "sleep 30", cwd: CWD, pid: doomed.pid });
+    const keptJob = jobs.registerJob({ sessionId: "kept", command: "sleep 30", cwd: CWD, pid: kept.pid });
+    trackExit(doomed, doomedJob);
+    trackExit(kept, keptJob);
+
+    jobs.killSessionJobs("deleted");
+
+    await vi.waitFor(() => expect(isAlive(doomed.pid!)).toBe(false));
+    await vi.waitFor(() => expect(isAlive(grandchildPid)).toBe(false));
+    expect(isAlive(kept.pid!)).toBe(true);
+    expect(jobs.list("deleted")).toEqual([]);
+    expect(jobs.list("kept").map((job) => job.id)).toEqual([keptJob.id]);
+
+    kept.kill("SIGKILL");
+    await keptJob.exited();
+  });
+});
+
+describe("deleting a session through the session API", () => {
+  it("kills that session's running jobs and leaves other sessions alone", async () => {
+    const { deleteSession } = await import("@/lib/server/sessions/mutations");
+    const { cacheSessionPath } = await import("@/lib/server/sessions/reader");
+    const { getBackgroundShellJobs } = await import("@/lib/server/background-shell-jobs");
+    const sessionId = session("deleted-session");
+    const otherSessionId = session("surviving-session");
+    const doomedId = jobIdOf(await bash({ command: "sleep 30 # doomed", timeout: 0.05, description: "slow" }, sessionId));
+    const keptId = jobIdOf(await bash({ command: "sleep 30 # kept", timeout: 0.05, description: "slow" }, otherSessionId));
+    const doomedPid = getBackgroundShellJobs().get(sessionId, doomedId)!.pid!;
+    const keptPid = getBackgroundShellJobs().get(otherSessionId, keptId)!.pid!;
+    const filePath = join(dataDir, `${sessionId}.jsonl`);
+    writeFileSync(filePath, `${JSON.stringify({ type: "session", id: sessionId, cwd: CWD })}\n`, "utf8");
+    cacheSessionPath(sessionId, filePath);
+
+    try {
+      const result = await deleteSession(sessionId, () => {});
+
+      expect(result).not.toBeNull();
+      await vi.waitFor(() => expect(isAlive(doomedPid)).toBe(false));
+      expect(isAlive(keptPid)).toBe(true);
+      expect(textOf(await waitCommand({ job_id: doomedId, wait_ms: 0 }, sessionId))).toMatch(/No background job/);
+    } finally {
+      await waitCommand({ job_id: keptId, cancel: true }, otherSessionId);
+    }
   });
 });
