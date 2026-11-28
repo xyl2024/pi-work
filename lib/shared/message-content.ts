@@ -31,6 +31,20 @@ export function extractMessageText(message: AgentMessage): string {
   return "";
 }
 
+const USER_MESSAGE_HISTORY_LIMIT = 100;
+
+export function userMessageHistoryOf(messages: readonly AgentMessage[]): string[] {
+  const out: string[] = [];
+  for (const message of messages) {
+    if (message.role !== "user") continue;
+    const text = extractMessageText(message).replace(/^\[(?:steer|followup)\]\s+/, "");
+    if (text.trim()) out.push(text);
+  }
+  return out.length > USER_MESSAGE_HISTORY_LIMIT
+    ? out.slice(-USER_MESSAGE_HISTORY_LIMIT)
+    : out;
+}
+
 export function extractMessageImages(message: AgentMessage): ImageContent[] {
   if (message.role === "user" || message.role === "custom") {
     const content = message.content;

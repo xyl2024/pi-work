@@ -23,7 +23,6 @@ export const commands = {
   "Open models config": "打开模型配置",
   "Open settings": "打开设置",
   "Open channels": "打开频道",
-  "Open API settings": "开放接口设置",
   "Open skills": "打开技能",
   "Language: English": "语言：English",
   "Language: Chinese": "语言：中文",

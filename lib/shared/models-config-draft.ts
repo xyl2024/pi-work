@@ -223,6 +223,50 @@ export function withModelFromCatalog(
   return withModel(config, providerName, index, cloneModelFromCatalog(source));
 }
 
+function nonNullHeaders(headers: Record<string, string | null> | undefined): Record<string, string> | undefined {
+  if (!headers) return undefined;
+  const entries = Object.entries(headers).filter((entry): entry is [string, string] => entry[1] !== null);
+  if (entries.length === 0) return undefined;
+  return Object.fromEntries(entries);
+}
+
+export function convertedProviderName(takenNames: readonly string[], providerId: string): string {
+  const taken = new Set(takenNames);
+  let name = `${providerId}-custom`;
+  let n = 2;
+  while (taken.has(name)) name = `${providerId}-custom-${n++}`;
+  return name;
+}
+
+export interface ConvertedProviderSource {
+  providerId: string;
+  baseUrl: string | undefined;
+  headers: Record<string, string | null> | undefined;
+  apiKey: string;
+  models: ModelEntry[];
+}
+
+export function withConvertedProvider(
+  config: ModelsJson,
+  reservedNames: readonly string[],
+  source: ConvertedProviderSource,
+): { config: ModelsJson; name: string } {
+  if (source.models.length === 0) throw new Error("No models selected for conversion");
+  const name = convertedProviderName([...Object.keys(config.providers ?? {}), ...reservedNames], source.providerId);
+  const modelBaseUrls = new Set(source.models.map((model) => model.baseUrl).filter(Boolean));
+  const modelApis = new Set(source.models.map((model) => model.api).filter(Boolean));
+  return {
+    name,
+    config: withProvider(config, name, {
+      baseUrl: source.baseUrl ?? (modelBaseUrls.size === 1 ? [...modelBaseUrls][0] : undefined),
+      api: modelApis.size === 1 ? [...modelApis][0] : undefined,
+      apiKey: source.apiKey,
+      headers: nonNullHeaders(source.headers),
+      models: source.models,
+    }),
+  };
+}
+
 export function cloneModelFromCatalog(source: RuntimeModelInfo): ModelEntry {
   return {
     id: source.id,

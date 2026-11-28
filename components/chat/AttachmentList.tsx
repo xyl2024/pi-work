@@ -15,7 +15,6 @@ export function AttachmentList({ images, onRemove }: {
           <SmartImage
             src={img.previewUrl}
             alt=""
-            loaderSize={24}
             style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", display: "block" }}
           />
           <button

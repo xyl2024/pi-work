@@ -8,6 +8,7 @@ import {
 import { UI_SOUND_EVENT_IDS } from "@/lib/shared/config-types";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { isSettingsOwnedKey } from "@/lib/shared/settings-keys";
+import { tipsValidationError } from "@/lib/shared/useful-tips";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
@@ -101,6 +102,18 @@ function validateSuggestedPrompt(
   return { ok: true };
 }
 
+function validateAgentLanguage(raw: unknown): { ok: true } | { ok: false; error: string } {
+  if (raw === undefined) return { ok: true };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "agent_language must be an object" };
+  }
+  const language = (raw as Record<string, unknown>).language;
+  if (language !== undefined && language !== "en" && language !== "zh") {
+    return { ok: false, error: 'agent_language.language must be "en" or "zh"' };
+  }
+  return { ok: true };
+}
+
 function validateMemory(
   raw: unknown,
 ): { ok: true } | { ok: false; error: string } {
@@ -127,6 +140,11 @@ function validateAssistant(
     return { ok: false, error: "assistant.sidebar_entry must be a boolean" };
   }
   return { ok: true };
+}
+
+function validateTips(raw: unknown): { ok: true } | { ok: false; error: string } {
+  const error = tipsValidationError(raw);
+  return error ? { ok: false, error } : { ok: true };
 }
 
 function validateTextSelectionToolbar(
@@ -258,6 +276,17 @@ export async function PUT(req: Request) {
       }
     }
 
+    if (body.agent_language !== undefined) {
+      const agentLanguageCheck = validateAgentLanguage(body.agent_language);
+      if (!agentLanguageCheck.ok) {
+        log.warn("settings rejected: invalid agent_language", {
+          error: agentLanguageCheck.error,
+          durationMs: elapsedMs(startedAt),
+        });
+        return NextResponse.json({ error: agentLanguageCheck.error }, { status: 400 });
+      }
+    }
+
     if (body.memory !== undefined) {
       const memoryCheck = validateMemory(body.memory);
       if (!memoryCheck.ok) {
@@ -266,6 +295,17 @@ export async function PUT(req: Request) {
           durationMs: elapsedMs(startedAt),
         });
         return NextResponse.json({ error: memoryCheck.error }, { status: 400 });
+      }
+    }
+
+    if (body.tips !== undefined) {
+      const tipsCheck = validateTips(body.tips);
+      if (!tipsCheck.ok) {
+        log.warn("settings rejected: invalid tips", {
+          error: tipsCheck.error,
+          durationMs: elapsedMs(startedAt),
+        });
+        return NextResponse.json({ error: tipsCheck.error }, { status: 400 });
       }
     }
 
@@ -287,6 +327,9 @@ export async function PUT(req: Request) {
 
     const next: PiWorkConfig = {
       ...onDisk,
+      ...(isObject(body.agent_language)
+        ? { agent_language: body.agent_language as unknown as PiWorkConfig["agent_language"] }
+        : {}),
       ...(isObject(body.right_side_bar)
         ? {
             right_side_bar: mergeRightSideBar(
@@ -313,9 +356,15 @@ export async function PUT(req: Request) {
         ? { suggested_prompt: body.suggested_prompt as unknown as PiWorkConfig["suggested_prompt"] }
         : {}),
       ...(isObject(body.memory) ? { memory: body.memory as unknown as PiWorkConfig["memory"] } : {}),
+      ...(isObject(body.visual_replies)
+        ? { visual_replies: body.visual_replies as unknown as PiWorkConfig["visual_replies"] }
+        : {}),
       ...(isObject(body.assistant)
         ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] }
         : {}),
+      ...(body.tips === undefined
+        ? {}
+        : { tips: body.tips as unknown as PiWorkConfig["tips"] }),
     };
 
     writeConfig(next);

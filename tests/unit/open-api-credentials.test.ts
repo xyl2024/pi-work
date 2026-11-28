@@ -6,11 +6,16 @@ import {
   dataPath,
 } from "@/lib/server/data-dir";
 import {
+  disableH5Entry,
   disableOpenApiToken,
+  disableOpenManagementGate,
+  enableH5Entry,
   enableOpenApiEntry,
+  enableOpenManagementGate,
   readOpenApiEntry,
   resetOpenApiToken,
   resolveBearerCwd,
+  resolveH5ChannelBySlug,
 } from "@/lib/server/open-api/credentials";
 
 let dataDir: string;
@@ -78,11 +83,26 @@ describe("token store", () => {
     expect(resolveBearerCwd(bearerRequest(token))).toBe("/home/me/project");
   });
 
+  it("the total gate closes the API token too", () => {
+    const token = tokenFor("/home/me/project");
+    disableOpenManagementGate("/home/me/project");
+
+    expect(resolveBearerCwd(bearerRequest(token))).toBeNull();
+
+    enableOpenManagementGate("/home/me/project");
+    expect(resolveBearerCwd(bearerRequest(token))).toBe("/home/me/project");
+  });
+
   it("tokens survive a restart because they are persisted under the data dir", () => {
     const token = tokenFor("/home/me/project");
     const entry = readOpenApiEntry("/home/me/project");
 
-    expect(entry).toEqual({ token, enabled: true });
+    expect(entry).toMatchObject({
+      token,
+      enabled: true,
+      api: { enabled: true },
+      h5: { enabled: false, slug: null },
+    });
     expect(resolveBearerCwd(bearerRequest(token))).toBe("/home/me/project");
   });
 
@@ -96,5 +116,32 @@ describe("token store", () => {
     tokenFor("/home/me/project");
 
     expect(statSync(dataPath("open-api-tokens.json")).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe("h5 channel lookup", () => {
+  it("resolves a slug while the gate and the H5 switch are open", () => {
+    const slug = enableH5Entry("/home/me/project").h5.slug ?? "";
+
+    expect(resolveH5ChannelBySlug(slug)?.cwd).toBe("/home/me/project");
+  });
+
+  it("fails when the H5 switch is off", () => {
+    const slug = enableH5Entry("/home/me/project").h5.slug ?? "";
+    disableH5Entry("/home/me/project");
+
+    expect(resolveH5ChannelBySlug(slug)).toBeNull();
+  });
+
+  it("fails when the total gate is off", () => {
+    const slug = enableH5Entry("/home/me/project").h5.slug ?? "";
+    disableOpenManagementGate("/home/me/project");
+
+    expect(resolveH5ChannelBySlug(slug)).toBeNull();
+  });
+
+  it("fails for an unknown slug", () => {
+    expect(resolveH5ChannelBySlug("nope")).toBeNull();
+    expect(resolveH5ChannelBySlug("")).toBeNull();
   });
 });

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
-import { encodeFilePathForApi, getFileName } from "@/lib/shared/file-paths";
+import { getFileName } from "@/lib/shared/file-paths";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { SmartImage } from "../../ui/SmartImage";
 import { useToast } from "../../ui/Toast";
 import { Tooltip } from "../../ui/Tooltip";
@@ -18,11 +19,11 @@ export function ImageViewer({ filePath }: { filePath: string }) {
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
+  const access = useFileAccess();
 
   const ext = getFileName(filePath).toLowerCase().split(".").pop() ?? "";
 
-  const encoded = encodeFilePathForApi(filePath);
-  const src = `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
+  const src = access.readUrl(filePath, bust || undefined);
   const lightbox = useImageLightbox([{ src, alt: filePath }]);
 
   useEffect(() => {
@@ -38,8 +39,9 @@ export function ImageViewer({ filePath }: { filePath: string }) {
       esRef.current = null;
     }
 
-    const encoded = encodeFilePathForApi(filePath);
-    const es = new EventSource(`/api/files/${encoded}?type=watch`);
+    const watchUrl = access.watchUrl(filePath);
+    if (watchUrl === null) return;
+    const es = new EventSource(watchUrl);
     esRef.current = es;
 
     es.addEventListener("connected", () => setWatching(true));
@@ -58,7 +60,7 @@ export function ImageViewer({ filePath }: { filePath: string }) {
       esRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filePath, lightbox.close]);
+  }, [filePath, lightbox.close, access]);
 
   const formatSizeStr = size != null ? formatSize(size) : null;
 
@@ -129,7 +131,6 @@ export function ImageViewer({ filePath }: { filePath: string }) {
               setError(t("Failed to load image"));
             }}
             title={t("Click to expand")}
-            loaderSize={192}
             style={{
               maxWidth: "100%",
               maxHeight: "100%",

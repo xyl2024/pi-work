@@ -4,6 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
+import { resolveMarkdownImageSrc } from "@/lib/shared/file-link";
 import { useToast } from "../../ui/Toast";
 import { exportMessageAsPng, MESSAGE_ACTION_ROW_CLASS } from "@/lib/client/export-message-card";
 import { copyText } from "@/lib/client/clipboard";
@@ -11,8 +12,6 @@ import { downloadMessageRequestBody } from "@/lib/client/request-body-download";
 import { Tooltip } from "../../ui/Tooltip";
 import { MorphToggleIcon } from "../../ui/MorphToggleIcon";
 import { extractImageGallery, type ImageItem } from "@/components/renderers/ImageLightbox";
-import type { ToolDiffStats } from "@/lib/shared/tool-diff-stats";
-import { ReadFileChips } from "../ReadFileChips";
 import { COPY, CHECK } from "@/lib/client/icon-paths";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "../../ui/ProviderIcon";
 import { VolumeIcon } from "../../ui/icons";
@@ -27,7 +26,7 @@ import {
   readAloudTextFromMessage,
 } from "@/lib/shared/read-aloud";
 import { modelDisplayName } from "@/lib/shared/model-display";
-import type { AssistantMessage, ToolResultMessage, ReadFileInfo } from "@/lib/shared/types";
+import type { AssistantMessage, ToolResultMessage } from "@/lib/shared/types";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface AssistantMessageViewProps {
@@ -40,14 +39,12 @@ interface AssistantMessageViewProps {
   keywords?: string[];
   isSearchMatch?: boolean;
   afterContent?: React.ReactNode;
-  readFiles?: ReadFileInfo[];
-  turnDiffStats?: ToolDiffStats | null;
-  onOpenFile?: (filePath: string, fileName: string) => void;
   cwd?: string | null;
   sessionId?: string | null;
   entryId?: string;
   readAloud?: boolean;
   variant?: "answer" | "process";
+  spacing?: number;
   turnSummary?: TurnCallSummary | null;
 }
 
@@ -61,14 +58,12 @@ function AssistantMessageViewInner({
   keywords,
   isSearchMatch,
   afterContent,
-  readFiles,
-  turnDiffStats,
-  onOpenFile,
   cwd,
   sessionId,
   entryId,
   readAloud,
   variant = "answer",
+  spacing,
   turnSummary,
 }: AssistantMessageViewProps) {
   const { t } = useI18n();
@@ -91,13 +86,13 @@ function AssistantMessageViewInner({
       }
       if (block.type === "text" || block.type === "thinking") {
         const markdown = block.type === "text" ? block.text : block.thinking;
-        for (const item of extractImageGallery(markdown)) {
+        for (const item of extractImageGallery(markdown, (raw) => resolveMarkdownImageSrc(raw, cwd))) {
           if (!out.some((entry) => entry.src === item.src)) out.push(item);
         }
       }
     }
     return out;
-  }, [blocks]);
+  }, [blocks, cwd]);
   const lightbox = useImageLightbox(gallery);
   const [copied, flashCopied] = useTransientFlag();
   const [downloading, setDownloading] = useState(false);
@@ -190,7 +185,7 @@ function AssistantMessageViewInner({
   return (
     <div
       ref={messageRef}
-      style={{ marginBottom: 16 }}
+      style={{ marginBottom: spacing ?? 16 }}
     >
       <div
         style={{
@@ -379,9 +374,6 @@ function AssistantMessageViewInner({
               )}
             </button>
           </Tooltip>
-        )}
-        {((readFiles && readFiles.length > 0) || turnDiffStats) && onOpenFile && (
-          <ReadFileChips files={readFiles ?? []} diffStats={turnDiffStats} onOpenFile={onOpenFile} />
         )}
         {!isStreaming && (usage || time) && (
           <span style={{

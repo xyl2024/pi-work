@@ -63,6 +63,29 @@ export function ModelsConfigProviderList() {
           <h2 className={styles.title}>
             {t("Providers")} <span className={styles.count}>{total}</span>
           </h2>
+          <button
+            type="button"
+            className={styles.catalogButton}
+            aria-label={t("Model catalog")}
+            title={t("Model catalog")}
+            onClick={openModelsConfigCatalog}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={styles.addButton}
+            aria-label={t("Add provider")}
+            title={t("Add provider")}
+            onClick={openModelsConfigAddProvider}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
         </div>
         <input
           type="search"
@@ -103,13 +126,19 @@ export function ModelsConfigProviderList() {
                 const isSelected = selected?.name === row.id && selected.kind === row.kind;
                 const preview = matchedLabel(row);
                 return (
-                  <button
+                  <div
                     key={row.key}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     className={styles.providerRow}
                     aria-current={isSelected ? "true" : undefined}
                     data-changed={row.changed ? "true" : undefined}
                     onClick={() => openRow(row)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      openRow(row);
+                    }}
                   >
                     <span className={styles.providerIcon} aria-hidden="true">
                       {iconId && hasProviderIcon(iconId) ? <ProviderIcon id={iconId} size={18} /> : <ProviderGearIcon size={18} />}
@@ -129,22 +158,13 @@ export function ModelsConfigProviderList() {
                         title={t("Unsaved changes")}
                       />
                     )}
-                    <span className={styles.muted} aria-hidden="true">›</span>
-                  </button>
+                    <span className={styles.chevron} aria-hidden="true">›</span>
+                  </div>
                 );
               })}
             </section>
           ))
         )}
-      </div>
-      <div className={styles.navigationFooter}>
-        <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openModelsConfigAddProvider}>
-          <span aria-hidden="true">+</span> {t("Add provider")}
-        </button>
-        <button type="button" className={styles.catalog} onClick={openModelsConfigCatalog}>
-          <span>{t("Model catalog")}</span>
-          <span aria-hidden="true">↗</span>
-        </button>
       </div>
     </nav>
   );

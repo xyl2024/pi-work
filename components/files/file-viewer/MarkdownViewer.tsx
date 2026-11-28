@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "@/hooks/useI18n";
-import { encodeFilePathForApi, getFileName } from "@/lib/shared/file-paths";
-import { useMarkdownComponents } from "@/components/chat/message-view/utils";
+import { getFileName, getParentDirPath } from "@/lib/shared/file-paths";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
+import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
+import { MarkdownRuntimeProvider } from "@/components/chat/message-view/context";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { MonacoViewer, type MonacoViewerHandle } from "./MonacoViewer";
 import { formatSize, toggleBtnStyle, type FileViewerProps } from "./utils";
@@ -25,6 +27,7 @@ export function MarkdownViewer({
 	rightPanelState = "normal",
 }: FileViewerProps) {
 	const { t } = useI18n();
+	const access = useFileAccess();
 	const fileName = getFileName(filePath);
 
 	const [content, setContent] = useState<string | null>(null);
@@ -40,21 +43,19 @@ export function MarkdownViewer({
 		setLoading(true);
 		setError(null);
 		setMode("preview");
-		const encoded = encodeFilePathForApi(filePath);
-		fetch(`/api/files/${encoded}?type=read`)
-			.then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-			.then((d: FileContent & { error?: string }) => {
-				if (d.error) throw new Error(d.error);
+		access
+			.readText(filePath)
+			.then((d: FileContent) => {
 				setContent(d.content);
 				setSize(d.size);
 				setLoading(false);
-				if (d.size > PREVIEW_MAX_BYTES) setMode("edit");
+				if (d.size > PREVIEW_MAX_BYTES && !access.readOnly) setMode("edit");
 			})
 			.catch((e: unknown) => {
 				setError(e instanceof Error ? e.message : String(e));
 				setLoading(false);
 			});
-	}, [filePath, reloadKey]);
+	}, [filePath, reloadKey, access]);
 
 	const backToPreview = useCallback(async () => {
 		const saved = await editorRef.current?.save();
@@ -69,8 +70,6 @@ export function MarkdownViewer({
 		}
 		setMode("preview");
 	}, [backToPreview, mode]);
-
-	const markdownComponents = useMarkdownComponents();
 
 	const previewAvailable = size <= PREVIEW_MAX_BYTES || size === 0;
 
@@ -164,12 +163,14 @@ export function MarkdownViewer({
 						</button>
 					</Tooltip>
 				)}
-				<button
-					onClick={() => setMode("edit")}
-					style={toggleBtnStyle(mode === "edit")}
-				>
-					{t("Edit")}
-				</button>
+				{!access.readOnly && (
+					<button
+						onClick={() => setMode("edit")}
+						style={toggleBtnStyle(mode === "edit")}
+					>
+						{t("Edit")}
+					</button>
+				)}
 			</div>
 
 			{mode === "preview" ? (
@@ -189,9 +190,11 @@ export function MarkdownViewer({
 							margin: "0 auto",
 						}}
 					>
-						<ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-							{content ?? ""}
-						</ReactMarkdown>
+						<MarkdownRuntimeProvider value={{ baseDir: getParentDirPath(filePath) }}>
+							<ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+								{content ?? ""}
+							</ReactMarkdown>
+						</MarkdownRuntimeProvider>
 					</div>
 				</div>
 			) : (

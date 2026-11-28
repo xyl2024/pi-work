@@ -99,7 +99,16 @@ describe("shellDisplayName", () => {
 });
 
 describe("interactive shell decision has one implementation", () => {
-  const consumers = ["app/api/status-bar/route.ts", "lib/server/terminal/server.ts"];
+  const consumers = ["lib/server/terminal/server.ts"];
+
+  it.each(["app/api/status-bar/route.ts", "lib/server/open-management/h5-status-bar.ts"])(
+    "%s reads the status bar helper",
+    (file) => {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+
+      expect(source).toContain("@/lib/server/status-bar");
+    },
+  );
 
   it.each(consumers)("%s reads the shared module", (file) => {
     const source = readFileSync(join(process.cwd(), file), "utf8");
@@ -107,7 +116,7 @@ describe("interactive shell decision has one implementation", () => {
     expect(source).toContain("@/lib/server/interactive-shell");
   });
 
-  it.each(consumers)("%s keeps no local copy of the shell fallback", (file) => {
+  it.each([...consumers, "lib/server/status-bar.ts"])("%s keeps no local copy of the shell fallback", (file) => {
     const source = readFileSync(join(process.cwd(), file), "utf8");
 
     expect(source).not.toContain("COMSPEC");

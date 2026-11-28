@@ -4,6 +4,11 @@ import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
 import type { SessionEvent } from "../shared/session-events";
 import { buildMessageOriginEntryData, isMessageOrigin, normalizeMessageOrigin, MESSAGE_ORIGIN_ENTRY_TYPE, type MessageOrigin } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
+import {
+  SESSION_SOURCE_ENTRY_TYPE,
+  buildSessionSourceMarkerData,
+  runtimeSourceToSessionSource,
+} from "../shared/session-source-marker";
 import { ASSISTANT_SYSTEM_PROMPT } from "../shared/assistant-prompt";
 import { extractMessageText } from "../shared/message-content";
 import type { AgentMessage } from "../shared/types";
@@ -16,6 +21,7 @@ import {
 } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
+import { translateSystemPrompt } from "./system-prompt-i18n";
 import { loadPiWorkSkillsSafety } from "./pi-work-skills";
 import path from "node:path";
 
@@ -35,6 +41,7 @@ import { celebrateTool } from "./celebrate-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
 import { subagentWebTools } from "./web-tools";
+import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "../shared/pi-work-ui";
 import {
   composeAppendSystemPrompt,
   composeOverrideSystemPrompt,
@@ -51,11 +58,12 @@ import {
   DEFAULT_PERMISSION_MODE,
   isBackgroundSessionSource,
   isPermissionMode,
-  resolveBackgroundPermissionMode,
+  resolveRequestedPermissionMode,
   type SessionPermissionMode,
 } from "../shared/permission-mode";
 import { readSessionPermissionMode, writeSessionPermissionMode } from "./session-permission-mode";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
+import { waitCommandTool } from "./wait-command-tool";
 import { agentToolDenylist } from "./agent-tool-denylist";
 import { notify } from "./notifications";
 import { readSessionNotify } from "./session-notify";
@@ -163,6 +171,15 @@ export class AgentSessionWrapper {
     return this._permissionMode;
   }
 
+  applyTransientPermissionMode(mode: SessionPermissionMode): void {
+    if (this.background) return;
+    if (this._permissionMode === mode) return;
+    this._permissionMode = mode;
+    if (mode === "confirm") this.gates.clearSessionMemo();
+    this.emit({ type: "permission_mode_changed", mode });
+    log.info("permission mode applied without persisting", { sessionId: this.sessionId, mode });
+  }
+
   get isBackgroundSession(): boolean {
     return this.background;
   }
@@ -199,13 +216,11 @@ export class AgentSessionWrapper {
         }
         const body = extractAssistantBodyText(event.message);
         if (body) this.lastAssistantText = body;
-      } else if (event.type === "agent_end") {
+      } else if (event.type === "agent_settled") {
         void this.deliverSessionNotify();
-        if (!event.willRetry) {
-          void ensureSuggestionForCurrentLeaf(this.sessionId, {
-            onSuggestion: (publication) => this.emitSuggestion(publication),
-          });
-        }
+        void ensureSuggestionForCurrentLeaf(this.sessionId, {
+          onSuggestion: (publication) => this.emitSuggestion(publication),
+        });
       }
       if (event.type === "message_end") {
         this.emitTreeUpdate();
@@ -257,6 +272,15 @@ export class AgentSessionWrapper {
     const prompt = this.inner.systemPrompt ?? "";
     if (!this.piDocsManaged || !prompt || piDocsEnabled()) return prompt;
     return stripPiDocumentationSection(prompt);
+  }
+
+  displaySystemPrompt(): string {
+    let language: "en" | "zh" = "en";
+    try {
+      language = readConfig().agent_language.language;
+    } catch {
+    }
+    return translateSystemPrompt(this.effectiveSystemPrompt(), language);
   }
 
   private scheduleContextCompositionRefresh(): void {
@@ -402,14 +426,9 @@ export class AgentSessionWrapper {
   private updateRunningState(event: SessionEvent): void {
     switch (event.type) {
       case "agent_start":
-      case "compaction_start":
         this._running = true;
         break;
-      case "agent_end":
-        if (event.willRetry !== true) this._running = false;
-        break;
       case "agent_settled":
-      case "compaction_end":
         this._running = false;
         break;
     }
@@ -563,7 +582,7 @@ export class AgentSessionWrapper {
             ? { percent: contextUsage.percent, contextWindow: contextUsage.contextWindow, tokens: contextUsage.tokens }
             : null,
           contextComposition: this.contextComposition,
-          systemPrompt: this.effectiveSystemPrompt(),
+          systemPrompt: this.displaySystemPrompt(),
           thinkingLevel: this.inner.agent.state?.thinkingLevel ?? "off",
           permissionMode: this.permissionMode,
           background: this.isBackgroundSession,
@@ -755,6 +774,7 @@ export interface StartRpcSessionOptions {
   persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: SessionPermissionMode;
+  permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
 
@@ -763,7 +783,7 @@ export async function startRpcSession(
   sessionFile: string,
   cwd: string,
   toolNames?: ToolSelection,
-  source: "user" | "scheduled" | "subagent" = "user",
+  source: "user" | "scheduled" | "subagent" | "h5" = "user",
   options: StartRpcSessionOptions = {},
 ): Promise<{ session: AgentSessionWrapper; realSessionId: string }> {
   const effectiveToolNames: ToolSelection =
@@ -838,12 +858,16 @@ export async function startRpcSession(
     const requestUserInputRef: { current: AgentSessionWrapper | null } = { current: null };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
+    let visualRepliesPromptBlock: string | null = null;
     let disabledSkillPaths = new Set<string>();
+    let agentLanguage: "en" | "zh" = "en";
     try {
       const cfg = readConfig();
+      agentLanguage = cfg.agent_language.language;
       disabledSkillPaths = new Set(cfg.disabled_skills[cwd] ?? []);
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
+      visualRepliesPromptBlock = cfg.visual_replies.enabled === true ? PI_WORK_UI_SYSTEM_PROMPT_BLOCK : null;
       if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
         appendSystemPromptLoaderOption = [];
       }
@@ -881,6 +905,7 @@ export async function startRpcSession(
           sessionBlocks,
           webBlocks: webPromptBlocks,
           memoryBlock: memoryPromptBlock,
+          uiBlock: visualRepliesPromptBlock,
         });
       },
       noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
@@ -909,7 +934,12 @@ export async function startRpcSession(
         ...(systemPromptOverride
           ? [(pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
               pi.on("before_agent_start", () => ({
-                systemPrompt: composeOverrideSystemPrompt(systemPromptOverride!, webPromptBlocks, memoryPromptBlock),
+                systemPrompt: composeOverrideSystemPrompt(
+                  systemPromptOverride!,
+                  webPromptBlocks,
+                  memoryPromptBlock,
+                  visualRepliesPromptBlock,
+                ),
               }));
             }]
           : []),
@@ -923,6 +953,11 @@ export async function startRpcSession(
               },
             ]
           : []),
+        (pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
+          pi.on("before_agent_start", (event) => ({
+            systemPrompt: translateSystemPrompt(event.systemPrompt, agentLanguage),
+          }));
+        },
         (pi) => {
           pi.on("tool_call", async (event) => {
             const isShellCall =
@@ -948,7 +983,7 @@ export async function startRpcSession(
               rule: verdict.ruleName,
               command,
               what: `the dangerous-command rule "${verdict.ruleName}"`,
-              timeoutMs: getDangerousPatternTimeoutMs(),
+              timeoutMs: options.permissionGateTimeoutMs ?? getDangerousPatternTimeoutMs(),
             });
             if (outcome.decision === "deny") {
               return { block: true, reason: outcome.reason };
@@ -1031,6 +1066,7 @@ export async function startRpcSession(
       customTools: [
         createPiWorkBashTool(cwd),
         createPiWorkPowerShellTool(cwd),
+        waitCommandTool,
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),
         ...buildAskUserQuestionsTool({
@@ -1061,6 +1097,13 @@ export async function startRpcSession(
     }
 
     if (isNewSession) {
+      inner.sessionManager.appendCustomEntry(
+        SESSION_SOURCE_ENTRY_TYPE,
+        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource)),
+      );
+    }
+
+    if (isNewSession) {
       invalidateSessionListCache();
     }
 
@@ -1081,13 +1124,12 @@ export async function startRpcSession(
     }
 
     const background = isBackgroundSessionSource(source);
+    const requestedPermissionMode = resolveRequestedPermissionMode(source, options.permissionMode);
     const wrapper = new AgentSessionWrapper(
       inner,
       source,
       cwd,
-      background
-        ? resolveBackgroundPermissionMode(options.permissionMode)
-        : readSessionPermissionMode(inner.sessionId),
+      requestedPermissionMode ?? readSessionPermissionMode(inner.sessionId),
       { piDocsManaged, background },
     );
     wrapper.setToolSelection(effectiveToolNames);

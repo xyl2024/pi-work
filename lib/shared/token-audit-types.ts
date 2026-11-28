@@ -5,6 +5,7 @@ export type CallSource =
   | "user"
   | "scheduled"
   | "subagent"
+  | "h5"
   | "direct"
   | "btw"
   | "unknown";

@@ -1,19 +1,23 @@
 import { getFileName, joinFilePath, normalizeFilePathSlashes } from "./file-paths";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
-import { ASK_USER_QUESTIONS_TOOL_NAME } from "./ask-user-questions-tool-types";
+import {
+  ASK_USER_QUESTIONS_TOOL_NAME,
+  isOtherOptionLabel,
+  resolveOptionRecommendation,
+  type AskUserQuestion,
+  type AskUserQuestionAnswer,
+  type AskUserQuestionsDetails,
+} from "./ask-user-questions-tool-types";
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
+import { WAIT_COMMAND_TOOL_NAME, type BackgroundCommandStatus, type WaitCommandDetails } from "./wait-command-tool-types";
 import { formatToolDuration } from "./tool-duration";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
   extractEditDiffStats,
   extractWriteDiffStats,
-  sumDiffStats,
   type ToolDiffStats,
 } from "./tool-diff-stats";
 import type {
-  AgentMessage,
-  AssistantMessage,
-  ReadFileInfo,
   TextContent,
   ToolCallContent,
   ToolResultMessage,
@@ -62,58 +66,6 @@ export function isToolResultEmpty(result?: ToolResultMessage): boolean {
   return text === "" || text === "(no output)";
 }
 
-export type ToolPathResolver = (raw: string, cwd?: string | null) => string | null;
-
-export interface TurnSummary {
-  readFiles: ReadFileInfo[];
-  diffStats: ToolDiffStats | null;
-}
-
-export function summarizeTurn(
-  messages: readonly AgentMessage[],
-  resultsById: ReadonlyMap<string, ToolResultMessage>,
-  cwd: string | null,
-  resolvePath: ToolPathResolver,
-): TurnSummary {
-  const byPath = new Map<string, ReadFileInfo>();
-  const readFiles: ReadFileInfo[] = [];
-  const parts: Array<ToolDiffStats | null> = [];
-
-  for (const message of messages) {
-    if (message.role !== "assistant") continue;
-    for (const block of (message as AssistantMessage).content ?? []) {
-      if (block.type !== "toolCall") continue;
-      const toolCall = block as ToolCallContent;
-
-      const kind = classifyToolCall(toolCall.toolName);
-      if (kind !== "read" && kind !== "file-mutation") continue;
-
-      const result = resultsById.get(toolCall.toolCallId);
-      if (result?.isError) continue;
-
-      const diffStats = kind === "file-mutation" ? toolCallDiffStats(toolCall, result) : null;
-      if (kind === "file-mutation") parts.push(diffStats);
-
-      const raw = toolCall.input?.path;
-      if (typeof raw !== "string" || !raw.trim()) continue;
-      const resolved = resolvePath(raw.trim(), cwd);
-      if (!resolved) continue;
-
-      const existing = byPath.get(resolved);
-      if (existing) {
-        if (diffStats && !existing.diffStats) existing.diffStats = diffStats;
-        continue;
-      }
-
-      const entry: ReadFileInfo = { path: resolved, name: getFileName(resolved), diffStats };
-      byPath.set(resolved, entry);
-      readFiles.push(entry);
-    }
-  }
-
-  return { readFiles, diffStats: sumDiffStats(parts) };
-}
-
 const PREVIEW_PART_LIMIT = 80;
 const PREVIEW_TOTAL_LIMIT = 160;
 
@@ -126,6 +78,21 @@ function firstLine(value: string): string {
 }
 
 type SubagentAction = "spawn" | "continue" | "wait" | "cancel" | "list" | "get";
+
+const SUBAGENT_ACTION_LABEL_KEYS: Record<SubagentAction, string> = {
+  spawn: "Spawn subagent",
+  continue: "Continue subagent",
+  wait: "Wait for subagent",
+  cancel: "Cancel subagent",
+  get: "Get subagent messages",
+  list: "List subagents",
+};
+
+function subagentLabelKey(toolName: string, input: unknown): string {
+  const action = subagentActionOf(input);
+  if (action) return SUBAGENT_ACTION_LABEL_KEYS[action];
+  return toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME ? SUBAGENT_ACTION_LABEL_KEYS.spawn : "Subagent";
+}
 
 function subagentActionOf(input: unknown): SubagentAction | null {
   if (!input || typeof input !== "object") return null;
@@ -155,6 +122,21 @@ function subagentPreviewParts(
     default:
       return [str(record.subagent_name) || str(record.subagentType), str(record.description)];
   }
+}
+
+function askUserQuestionsPreview(input: Record<string, unknown>): string {
+  const questions = Array.isArray(input.questions) ? input.questions : [];
+  const single = questions.length === 1;
+  const parts: string[] = [];
+  for (const question of questions) {
+    if (!question || typeof question !== "object") continue;
+    const record = question as Record<string, unknown>;
+    const text = typeof record.question === "string" ? record.question.trim() : "";
+    const header = typeof record.header === "string" ? record.header.trim() : "";
+    const part = single ? text || header : header;
+    if (part !== "") parts.push(part);
+  }
+  return parts.join(" · ");
 }
 
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
@@ -189,6 +171,14 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = subagentPreviewParts(subagentActionOf(input), record, str);
       break;
     }
+    case ASK_USER_QUESTIONS_TOOL_NAME: {
+      parts = [askUserQuestionsPreview(record)];
+      break;
+    }
+    case WAIT_COMMAND_TOOL_NAME: {
+      parts = [str(record.job_id)];
+      break;
+    }
     case LEGACY_SPAWN_SUBAGENT_TOOL_NAME: {
       parts = [subagentNameOf(record), str(record.description)];
       break;
@@ -210,16 +200,19 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
 export type ToolCallStatus = "running" | "success" | "error";
 
 export type ToolIconName =
-  | "terminal"
+  | "square-terminal"
   | "file-text"
   | "file-pen"
   | "file-plus"
   | "search"
   | "globe"
   | "bot"
-  | "wrench"
+  | "puzzle"
   | "party-popper"
   | "message-circle-question"
+  | "hourglass"
+  | "circle-stop"
+  | "list"
   | "blocks";
 
 export interface DiffLine {
@@ -227,42 +220,107 @@ export interface DiffLine {
   text: string;
 }
 
+export interface AskUserQuestionsOptionView {
+  label: string;
+  description: string;
+  recommended: boolean;
+  reason: string | null;
+  selected: boolean;
+}
+
+export interface AskUserQuestionsQuestionView {
+  header: string;
+  question: string;
+  options: AskUserQuestionsOptionView[];
+  otherAnswer: string | null;
+}
+
+export interface WaitCommandJobView {
+  jobId: string;
+  state: BackgroundCommandStatus;
+  exitCode: number | null;
+  elapsed: string;
+  command: string;
+}
+
 export type ToolPanel =
-  | { kind: "shell"; cwdName: string; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
+  | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean; jobId: string | null }
+  | { kind: "wait-command"; jobId: string | null; state: BackgroundCommandStatus | null; exitCode: number | null; elapsed: string | null; output: string | null; outputEmpty: boolean; fullOutputPath: string | null; jobs: WaitCommandJobView[] }
+  | { kind: "questions"; structured: boolean; questions: AskUserQuestionsQuestionView[]; note: string | null; result: string | null; resultEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
   | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
+  | { kind: "subagent"; headerLabel: string; headerSub: string | null; timeout: string | null; prompt: string | null; body: string | null; bodyEmpty: boolean }
   | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
 
 export interface ToolCallView {
   icon: ToolIconName | null;
   label: string;
   summary: string;
+  summaryOverflow: "start" | "end";
   summaryTitle: string | null;
   status: ToolCallStatus;
+  expandedByDefault: boolean;
   diffStats: ToolDiffStats | null;
   duration: string | null;
   copyText: string;
   panel: ToolPanel;
 }
 
-export type ToolTranslator = (key: string) => string;
+export type ToolTranslator = (key: string, params?: Record<string, string | number>) => string;
+
+const WAIT_COMMAND_REGISTRY = { icon: "hourglass", label: "Wait for background job" } as const;
+
+const WAIT_COMMAND_CANCEL_REGISTRY = { icon: "circle-stop", label: "Stop background job" } as const;
+
+const WAIT_COMMAND_LIST_REGISTRY = { icon: "list", label: "List background jobs" } as const;
 
 const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   read: { icon: "file-text", label: "Read file" },
   write: { icon: "file-plus", label: "Write file" },
   edit: { icon: "file-pen", label: "Edit file" },
-  bash: { icon: "terminal", label: "Run command" },
-  powershell: { icon: "terminal", label: "Run command" },
+  bash: { icon: "square-terminal", label: "Run command" },
+  powershell: { icon: "square-terminal", label: "Run command" },
   [SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [LEGACY_SPAWN_SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },
   [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
+  [WAIT_COMMAND_TOOL_NAME]: WAIT_COMMAND_REGISTRY,
   pi_work_call: { icon: "blocks", label: "Call platform capability" },
 };
 
+function toolRegistryEntry(
+  block: Pick<ToolCallContent, "toolName" | "input">,
+): { icon: ToolIconName; label: string } | null {
+  if (block.toolName === WAIT_COMMAND_TOOL_NAME) {
+    if (block.input?.cancel === true) return WAIT_COMMAND_CANCEL_REGISTRY;
+    const jobId = block.input?.job_id;
+    const readsOneJob = typeof jobId === "string" && jobId.trim() !== "";
+    return readsOneJob ? WAIT_COMMAND_REGISTRY : WAIT_COMMAND_LIST_REGISTRY;
+  }
+  return TOOL_REGISTRY[block.toolName] ?? null;
+}
+
+function waitCommandSummary(
+  panel: Extract<ToolPanel, { kind: "wait-command" }>,
+  translate: ToolTranslator,
+): string {
+  if (panel.jobId !== null) return panel.jobId;
+  return panel.jobs.length === 0
+    ? translate("No background jobs")
+    : translate("{n} background jobs", { n: panel.jobs.length });
+}
+
 function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
-  if (!result) return "running";
+  if (!result || result.partial) return "running";
   return result.isError ? "error" : "success";
+}
+
+function resultBodyEmpty(result?: ToolResultMessage): boolean {
+  return result?.partial ? false : isToolResultEmpty(result);
+}
+
+function expandsByDefault(toolName: string): boolean {
+  return classifyToolCall(toolName) === "file-mutation";
 }
 
 function subagentNameOf(record: Record<string, unknown>): string {
@@ -276,6 +334,12 @@ function subagentNameOf(record: Record<string, unknown>): string {
 function cwdNameOf(cwd?: string | null): string {
   const normalized = normalizeFilePathSlashes(cwd ?? "").replace(/\/+$/, "");
   return normalized.split("/").pop() ?? "";
+}
+
+function timeoutOf(raw: unknown): string | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === "string" && raw.trim() !== "") return raw.trim();
+  return null;
 }
 
 function resolveToolPath(raw: unknown, cwd?: string | null): string | null {
@@ -307,6 +371,27 @@ export function buildDiffLines(toolName: string, input: Record<string, unknown>)
   return lines;
 }
 
+const SUBAGENT_PROMPT_ACTIONS: readonly string[] = ["spawn", "continue"];
+
+const SUBAGENT_WAIT_ACTIONS: readonly string[] = ["spawn", "continue", "wait"];
+
+function subagentPromptOf(record: Record<string, unknown>): string | null {
+  const action = subagentActionOf(record);
+  if (action !== null && !SUBAGENT_PROMPT_ACTIONS.includes(action)) return null;
+  const prompt = typeof record.prompt === "string" ? record.prompt : "";
+  return prompt.trim() === "" ? null : prompt.trimEnd();
+}
+
+function subagentTimeoutOf(record: Record<string, unknown>): string | null {
+  const action = subagentActionOf(record);
+  if (action !== null && !SUBAGENT_WAIT_ACTIONS.includes(action)) return null;
+  const raw = record.wait_ms;
+  const ms = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const seconds = ms / 1000;
+  return Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(1);
+}
+
 function subagentPanelHeader(input: Record<string, unknown>): { headerLabel: string; headerSub: string | null } {
   const text = (value: unknown): string => (typeof value === "string" ? value : "");
   const action = subagentActionOf(input);
@@ -329,17 +414,196 @@ function subagentPanelHeader(input: Record<string, unknown>): { headerLabel: str
   }
 }
 
+function askUserQuestionsCopyText(panel: Extract<ToolPanel, { kind: "questions" }>): string {
+  const lines: string[] = [];
+  for (const question of panel.questions) {
+    lines.push(question.question);
+    for (const option of question.options) {
+      if (option.selected) lines.push(`- ${option.label}`);
+    }
+    if (question.otherAnswer !== null) lines.push(`- ${question.otherAnswer}`);
+  }
+  if (panel.note !== null) lines.push(panel.note);
+  return lines.join("\n");
+}
+
+function askUserQuestionsDetailsOf(result?: ToolResultMessage): AskUserQuestionsDetails | null {
+  if (!result || !result.details || typeof result.details !== "object") return null;
+  const details = result.details as { answers?: unknown };
+  if (!Array.isArray(details.answers)) return null;
+  return details as unknown as AskUserQuestionsDetails;
+}
+
+function askUserQuestionsOptionViews(
+  question: AskUserQuestion,
+  answer: AskUserQuestionAnswer | undefined,
+): AskUserQuestionsOptionView[] {
+  const selectedLabels = answer?.selectedLabels ?? [];
+  const options = Array.isArray(question.options) ? question.options : [];
+  const views: AskUserQuestionsOptionView[] = [];
+  for (const option of options) {
+    if (!option || typeof option !== "object") continue;
+    const resolved = resolveOptionRecommendation(option);
+    views.push({
+      label: resolved.label,
+      description: typeof option.description === "string" ? option.description : "",
+      recommended: resolved.recommended,
+      reason: resolved.reason,
+      selected: selectedLabels.some((label) => label === option.label || label === resolved.label),
+    });
+  }
+  return views;
+}
+
+function askUserQuestionsPanel(
+  input: Record<string, unknown>,
+  result: ToolResultMessage | undefined,
+  body: string | null,
+): Extract<ToolPanel, { kind: "questions" }> {
+  const details = askUserQuestionsDetailsOf(result);
+  const answers = details?.answers ?? [];
+  const rawQuestions = Array.isArray(input.questions) ? input.questions : [];
+  const questions: AskUserQuestionsQuestionView[] = [];
+  rawQuestions.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object") return;
+    const question = raw as AskUserQuestion;
+    const answer = answers.find((item) => item.questionIndex === index);
+    const otherSelected = (answer?.selectedLabels ?? []).some(isOtherOptionLabel);
+    const otherText = (answer?.otherText ?? "").trim();
+    questions.push({
+      header: typeof question.header === "string" ? question.header : "",
+      question: typeof question.question === "string" ? question.question : "",
+      options: askUserQuestionsOptionViews(question, answer),
+      otherAnswer: otherSelected ? otherText : null,
+    });
+  });
+  return {
+    kind: "questions",
+    structured: details !== null,
+    questions,
+    note: details?.reply ?? null,
+    result: body,
+    resultEmpty: resultBodyEmpty(result),
+  };
+}
+
 function copyTextOfPanel(panel: ToolPanel): string {
   switch (panel.kind) {
+    case "questions":
+      return askUserQuestionsCopyText(panel);
     case "shell":
       return panel.command;
+    case "wait-command":
+      return panel.jobId === null
+        ? panel.jobs.map((job) => `${job.jobId} ${job.state} ${job.elapsed} ${job.command}`).join("\n")
+        : panel.output ?? "";
     case "diff":
       return panel.lines.map((line) => `${line.kind === "added" ? "+" : "-"}${line.text}`).join("\n");
     case "text":
       return panel.body ?? "";
+    case "subagent":
+      return panel.body ?? "";
     case "json":
       return panel.body;
   }
+}
+
+const HANDED_OFF_JOB_PATTERN = /handed off to background job (\S+?)\./;
+
+function handedOffJobId(body: string | null): string | null {
+  if (body === null) return null;
+  return body.match(HANDED_OFF_JOB_PATTERN)?.[1] ?? null;
+}
+
+const WAIT_COMMAND_HEAD_PREFIX = "Background job ";
+const WAIT_COMMAND_LIST_HEADER = "Background jobs in this session";
+const WAIT_COMMAND_EMPTY_LIST = "No background jobs in this session.";
+const WAIT_COMMAND_NO_NEW_OUTPUT = "(no new output)";
+const WAIT_COMMAND_TRUNCATION_PATTERN = /\n*\(The new output was truncated to the first [\d.]+KB\. Full output: (.+?)\)\s*$/;
+const WAIT_COMMAND_EXITED_PATTERN = /^exited \(code (\d+)\)$/;
+const WAIT_COMMAND_LIST_ROW_PATTERN = /^- (\S+) {2}(.+?) {2}(\S+) {2}(.*)$/;
+
+function waitCommandStateOf(raw: string): { state: BackgroundCommandStatus; exitCode: number | null } {
+  const exited = raw.match(WAIT_COMMAND_EXITED_PATTERN);
+  if (exited) return { state: "exited", exitCode: Number(exited[1]) };
+  if (raw.startsWith("cancelled")) return { state: "cancelled", exitCode: null };
+  return { state: "running", exitCode: null };
+}
+
+function waitCommandDetailsOf(result?: ToolResultMessage): WaitCommandDetails | null {
+  if (!result || !result.details || typeof result.details !== "object") return null;
+  const details = result.details as Partial<WaitCommandDetails>;
+  if (typeof details.jobId !== "string" || typeof details.status !== "string") return null;
+  return {
+    jobId: details.jobId,
+    status: details.status,
+    exitCode: typeof details.exitCode === "number" ? details.exitCode : null,
+    elapsedMs: typeof details.elapsedMs === "number" ? details.elapsedMs : 0,
+  };
+}
+
+function waitCommandBodyOf(text: string): { output: string | null; fullOutputPath: string | null } {
+  const truncation = text.match(WAIT_COMMAND_TRUNCATION_PATTERN);
+  const withoutHint = truncation ? text.slice(0, truncation.index) : text;
+  const newline = withoutHint.indexOf("\n");
+  const body = withoutHint.startsWith(WAIT_COMMAND_HEAD_PREFIX) && newline >= 0
+    ? withoutHint.slice(newline + 1)
+    : withoutHint;
+  const output = body.trim() === "" ? null : body.trim();
+  return { output, fullOutputPath: truncation?.[1] ?? null };
+}
+
+function waitCommandJobsOf(text: string): WaitCommandJobView[] {
+  const jobs: WaitCommandJobView[] = [];
+  for (const line of text.split("\n")) {
+    const row = line.match(WAIT_COMMAND_LIST_ROW_PATTERN);
+    if (!row) continue;
+    jobs.push({
+      jobId: row[1],
+      ...waitCommandStateOf(row[2]),
+      elapsed: row[3],
+      command: row[4],
+    });
+  }
+  return jobs;
+}
+
+function waitCommandPanel(
+  input: Record<string, unknown>,
+  result: ToolResultMessage | undefined,
+  body: string | null,
+): Extract<ToolPanel, { kind: "wait-command" }> {
+  const empty = {
+    kind: "wait-command" as const,
+    jobId: null,
+    state: null,
+    exitCode: null,
+    elapsed: null,
+    output: null,
+    outputEmpty: false,
+    fullOutputPath: null,
+    jobs: [] as WaitCommandJobView[],
+  };
+  const text = body ?? "";
+  const details = waitCommandDetailsOf(result);
+  if (details) {
+    const { output, fullOutputPath } = waitCommandBodyOf(text);
+    return {
+      kind: "wait-command",
+      jobId: details.jobId,
+      state: details.status,
+      exitCode: details.exitCode,
+      elapsed: formatToolDuration(details.elapsedMs),
+      output,
+      outputEmpty: output === null || output === WAIT_COMMAND_NO_NEW_OUTPUT,
+      fullOutputPath,
+      jobs: [],
+    };
+  }
+  if (text === WAIT_COMMAND_EMPTY_LIST) return empty;
+  if (text.startsWith(WAIT_COMMAND_LIST_HEADER)) return { ...empty, jobs: waitCommandJobsOf(text) };
+  const jobId = typeof input.job_id === "string" && input.job_id.trim() !== "" ? input.job_id.trim() : null;
+  return { ...empty, jobId, output: body, outputEmpty: resultBodyEmpty(result) };
 }
 
 function panelOf(
@@ -354,31 +618,40 @@ function panelOf(
     return {
       kind: "shell",
       cwdName: cwdNameOf(cwd),
+      timeout: timeoutOf(block.input?.timeout),
       command: typeof block.input?.command === "string" ? block.input.command : "",
       language: block.toolName === "powershell" ? "powershell" : "bash",
       output: body,
-      outputEmpty: isToolResultEmpty(result),
+      outputEmpty: resultBodyEmpty(result),
+      jobId: handedOffJobId(body),
     };
   }
   if (kind === "file-mutation") {
     return { kind: "diff", path: path ?? "", lines: buildDiffLines(block.toolName, block.input) };
   }
+  if (block.toolName === ASK_USER_QUESTIONS_TOOL_NAME) {
+    return askUserQuestionsPanel((block.input ?? {}) as Record<string, unknown>, result, body);
+  }
   if (block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME) {
     const record = (block.input ?? {}) as Record<string, unknown>;
     return {
-      kind: "text",
+      kind: "subagent",
       ...subagentPanelHeader(record),
-      headerTitle: null,
+      timeout: subagentTimeoutOf(record),
+      prompt: subagentPromptOf(record),
       body,
-      bodyEmpty: isToolResultEmpty(result),
+      bodyEmpty: resultBodyEmpty(result),
     };
+  }
+  if (block.toolName === WAIT_COMMAND_TOOL_NAME) {
+    return waitCommandPanel((block.input ?? {}) as Record<string, unknown>, result, body);
   }
   if (kind === "other") {
     return {
       kind: "json",
       body: JSON.stringify(block.input ?? {}, null, 2),
       result: body,
-      resultEmpty: isToolResultEmpty(result),
+      resultEmpty: resultBodyEmpty(result),
     };
   }
   return {
@@ -387,7 +660,7 @@ function panelOf(
     headerTitle: path,
     headerSub: null,
     body,
-    bodyEmpty: isToolResultEmpty(result),
+    bodyEmpty: resultBodyEmpty(result),
   };
 }
 
@@ -396,18 +669,24 @@ export function describeToolCall(
   result: ToolResultMessage | undefined,
   { cwd, t }: { cwd?: string | null; t: ToolTranslator },
 ): ToolCallView {
-  const entry = TOOL_REGISTRY[block.toolName] ?? null;
+  const entry = toolRegistryEntry(block);
+  const labelKey = block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME
+    ? subagentLabelKey(block.toolName, block.input)
+    : entry?.label ?? null;
   const path = resolveToolPath(block.input?.path, cwd);
   const status = toolCallStatus(result);
   const body = result ? extractToolResultContent(result).text : null;
   const panel = panelOf(block, result, path, body, cwd);
+  const summary = path ?? (panel.kind === "wait-command" ? waitCommandSummary(panel, t) : getToolPreview(block));
 
   return {
     icon: entry?.icon ?? null,
-    label: entry ? t(entry.label) : block.toolName,
-    summary: path ? getFileName(path) : getToolPreview(block),
+    label: labelKey ? t(labelKey) : block.toolName,
+    summary,
+    summaryOverflow: path ? "start" : "end",
     summaryTitle: path,
     status,
+    expandedByDefault: expandsByDefault(block.toolName),
     diffStats: toolCallDiffStats(block, result),
     duration: formatToolDuration(result?.durationMs),
     copyText: copyTextOfPanel(panel),

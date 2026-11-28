@@ -1,11 +1,10 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import type { AgentMessage, ToolResultMessage, ReadFileInfo } from "@/lib/shared/types";
-import type { ToolDiffStats } from "@/lib/shared/tool-diff-stats";
+import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
-import { CollapseNonceProvider, FileLinkProvider } from "./message-view/context";
+import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface Props {
@@ -23,17 +22,17 @@ interface Props {
   highlightEntryId?: string | null;
   isSearchMatch?: boolean;
   afterContent?: React.ReactNode;
-  readFiles?: ReadFileInfo[];
-  turnDiffStats?: ToolDiffStats | null;
   onOpenFile?: (filePath: string, fileName: string) => void;
   cwd?: string | null;
   sessionId?: string | null;
   readAloud?: boolean;
   variant?: "answer" | "process";
+  spacing?: number;
   turnSummary?: TurnCallSummary | null;
+  onSendPrompt?: PiWorkUiReplyHandler;
 }
 
-function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, readFiles, turnDiffStats, onOpenFile, cwd, sessionId, readAloud, variant, turnSummary }: Props) {
+function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, onSendPrompt }: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
   const fileLinkHandler = useMemo(
     () => (onOpenFile ? { openFile: onOpenFile, cwd } : null),
@@ -51,7 +50,9 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
     return (
       <div className={isFocused ? "search-flash" : undefined}>
         <FileLinkProvider value={fileLinkHandler}>
-          <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} readFiles={readFiles} turnDiffStats={turnDiffStats} onOpenFile={onOpenFile} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} turnSummary={turnSummary} />
+          <PiWorkUiReplyProvider value={onSendPrompt ?? null}>
+            <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} spacing={spacing} turnSummary={turnSummary} />
+          </PiWorkUiReplyProvider>
         </FileLinkProvider>
       </div>
     );

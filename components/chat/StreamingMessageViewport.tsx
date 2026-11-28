@@ -1,13 +1,15 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { useStreamingMessage } from "@/hooks/useStreamingMessage";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { STREAMING_VIEWPORT_MARGIN_BOTTOM_PX } from "@/lib/shared/streamingViewportHeight";
+import { EMPTY_STREAMING_SNAPSHOT, type SessionStreamingReader } from "@/lib/shared/streaming-snapshot";
+import { tabStreamingReader } from "@/lib/client/tab-streaming-reader";
 
 const BOTTOM_THRESHOLD_PX = 100;
 
 interface Props {
-  tabId: string;
+  tabId?: string;
+  streaming?: SessionStreamingReader;
   maxHeight: number;
   children: ReactNode;
   userScrollingUpRef: React.RefObject<boolean>;
@@ -15,11 +17,12 @@ interface Props {
   onHeightIncrease?: (heightDelta: number) => void;
 }
 
-export function StreamingMessageViewport({ tabId, maxHeight, children, userScrollingUpRef, onResumeAutoScroll, onHeightIncrease }: Props) {
+export function StreamingMessageViewport({ tabId, streaming, maxHeight, children, userScrollingUpRef, onResumeAutoScroll, onHeightIncrease }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousViewportHeightRef = useRef<number | null>(null);
-  const { streamingMessage } = useStreamingMessage(tabId);
+  const reader = useMemo(() => streaming ?? tabStreamingReader(tabId), [streaming, tabId]);
+  const { streamingMessage } = useSyncExternalStore(reader.subscribe, reader.getSnapshot, () => EMPTY_STREAMING_SNAPSHOT);
   const scrollbarDragRef = useRef(false);
 
   const handleScroll = useCallback(() => {
@@ -151,10 +154,6 @@ export function StreamingMessageViewport({ tabId, maxHeight, children, userScrol
         overflowX: "hidden",
         overflowY: "auto",
         marginBottom: STREAMING_VIEWPORT_MARGIN_BOTTOM_PX,
-        padding: 12,
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius-sm)",
-        background: "transparent",
       }}
     >
       <div ref={contentRef} className="streaming-message-viewport-content">{children}</div>

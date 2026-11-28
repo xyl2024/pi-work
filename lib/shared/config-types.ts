@@ -13,11 +13,21 @@ export interface DangerousPatternsConfig {
   full_access_by_default: boolean;
 }
 
+export type AgentLanguage = "en" | "zh";
+
+export interface AgentLanguageConfig {
+  language: AgentLanguage;
+}
+
 export interface AppendSystemConfig {
   enabled: boolean;
 }
 
 export interface MemoryConfig {
+  enabled: boolean;
+}
+
+export interface VisualRepliesConfig {
   enabled: boolean;
 }
 
@@ -48,6 +58,7 @@ export interface SuggestedPromptConfig {
 }
 
 export interface PiWorkConfig {
+  agent_language: AgentLanguageConfig;
   dangerous_patterns: DangerousPatternsConfig;
   right_side_bar: RightSideBarConfig;
   append_system: AppendSystemConfig;
@@ -61,7 +72,9 @@ export interface PiWorkConfig {
   network_proxy: NetworkProxyConfig;
   suggested_prompt: SuggestedPromptConfig;
   memory: MemoryConfig;
+  visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
+  tips: string[] | null;
 }
 
 export const UI_SOUND_EVENT_IDS = [

@@ -5,7 +5,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "@/hooks/useI18n";
 import { ArrowLeftIcon } from "@/components/ui/icons";
-import { useMarkdownComponents } from "@/components/chat/message-view/utils";
+import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
+import { MarkdownRuntimeProvider } from "@/components/chat/message-view/context";
+import { getParentDirPath } from "@/lib/shared/file-paths";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { shortenPath } from "@/lib/client/paths";
 import { groupSkillFiles, stripFrontmatter } from "@/lib/shared/skill-files";
@@ -55,7 +57,6 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
   );
   const totalFiles = detail?.files.filter((file) => !file.isDirectory).length ?? 0;
   const skillBody = detail ? stripFrontmatter(detail.content) : null;
-  const markdownComponents = useMarkdownComponents(false);
 
   const toggleFile = useCallback((relativePath: string) => {
     setExpandedFiles((previous) => {
@@ -206,9 +207,11 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
                 className="markdown-body"
                 style={{ fontSize: 13, lineHeight: 1.7, color: "var(--text)" }}
               >
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                  {skillBody}
-                </ReactMarkdown>
+                <MarkdownRuntimeProvider value={{ baseDir: getParentDirPath(filePath) }}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                    {skillBody}
+                  </ReactMarkdown>
+                </MarkdownRuntimeProvider>
               </div>
             )}
 

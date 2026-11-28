@@ -2,21 +2,21 @@
 
 import React, { useRef, useState, useCallback, useEffect, useImperativeHandle, useMemo, forwardRef, KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { ChatInputAttachments, type PendingFollowUp } from "./ChatInputAttachments";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { FileMentionMenu } from "./FileMentionMenu";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
-import { Tooltip } from "../ui/Tooltip";
+import { SendModeActions } from "./SendModeActions";
 import { findDirectSlashResource, formatSlashContent, type SlashResource } from "@/lib/shared/slash-commands";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
+import type { ContextUsage, SessionStats } from "@/lib/shared/session-runtime-state";
+import type { ContextComposition } from "@/lib/shared/context-composition";
 import { useImageAttachments } from "./chat-input/hooks/useImageAttachments";
 import { useInputHistory } from "./chat-input/hooks/useInputHistory";
 import { useToolsDropdown } from "./chat-input/hooks/useToolsDropdown";
 import { useSlashMenu } from "./chat-input/hooks/useSlashMenu";
 import { useFileMentionMenu } from "./chat-input/hooks/useFileMentionMenu";
 import { BottomToolbar } from "./chat-input/BottomToolbar";
-import { VoiceInputButton } from "./chat-input/VoiceInputButton";
 import { useVoiceInput, type VoiceRecorderFactory } from "./chat-input/hooks/useVoiceInput";
 import { BUILTIN_SLASH_ACTIONS } from "./chat-input/constants";
 import { chatInputMetrics, VOICE_INPUT_ACCENT_COLOR, voiceInputMetrics } from "./chat-input/metrics";
@@ -79,13 +79,20 @@ interface Props {
   showNotifyPicker?: boolean;
   notifyChannelId?: string | null;
   onNotifyChannelChange?: (channelId: string | null) => void;
+  attachFiles?: boolean;
+  voiceInputEnabled?: boolean;
+  slashMenu?: boolean;
   voiceRecorderFactory?: VoiceRecorderFactory;
   voiceInputShortcutActive?: boolean;
+  contextUsage?: ContextUsage | null;
+  sessionStats?: SessionStats;
+  contextComposition?: ContextComposition | null;
 }
 
 export interface ChatInputHandle {
   insertText: (text: string) => void;
   insertIfEmpty: (text: string) => void;
+  replaceAll: (text: string) => void;
   addImages: (files: File[]) => void;
   focus: () => void;
 }
@@ -106,6 +113,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   sessionId,
   userMessageHistory,
   onDraftChange,
+  attachFiles = true,
+  voiceInputEnabled = true,
+  slashMenu = true,
   enterToSend = false,
   hideToolbar = false,
   disabled = false,
@@ -114,9 +124,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   onNotifyChannelChange,
   voiceRecorderFactory,
   voiceInputShortcutActive = true,
+  contextUsage = null,
+  sessionStats = null,
+  contextComposition = null,
 }: Props, ref) {
   const { t } = useI18n();
-  const { contextUsage, sessionStats, contextComposition } = useSessionUiState();
 
   const [value, setValue] = useState("");
   const [cursorPosition, setCursorPosition] = useState(0);
@@ -172,11 +184,12 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   } = useFileMentionMenu({ cwd, value, cursorPosition, setValue, setCursorPosition, textareaRef });
 
   const syncInputMenus = useCallback((nextValue: string, cursor: number) => {
+    if (!slashMenu) return;
     const mentionActive = Boolean(cwd && nextValue.slice(0, cursor).match(/(^|\s)@[^\s]*$/));
     if (mentionActive) setSlashMenuOpen(false);
     else syncSlashMenuForEdit(nextValue, cursor);
     syncFileMentionMenuForEdit(nextValue, cursor);
-  }, [cwd, setSlashMenuOpen, syncSlashMenuForEdit, syncFileMentionMenuForEdit]);
+  }, [cwd, slashMenu, setSlashMenuOpen, syncSlashMenuForEdit, syncFileMentionMenuForEdit]);
 
   const {
     toolDropdownOpen,
@@ -236,7 +249,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     recorderFactory: voiceRecorderFactory,
   });
 
-  const voiceInputSupported = voiceInput.supported;
+  const voiceInputSupported = voiceInputEnabled && voiceInput.supported;
   const voiceInputPhase = voiceInput.phase;
   const toggleVoiceInput = voiceInput.toggle;
   const cancelVoiceInput = voiceInput.cancel;
@@ -364,8 +377,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
 
   const handleEnterAndBuiltin = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-      if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return false;
-      if (!(e.ctrlKey || e.metaKey) && !enterToSend) return false;
+      if (e.key !== "Enter" || e.nativeEvent.isComposing) return false;
+      const primary = e.ctrlKey || e.metaKey;
+      if (!primary && (e.shiftKey || !enterToSend)) return false;
       const trimmed = value.trim();
       const builtinAction = BUILTIN_SLASH_ACTIONS.find((item) => trimmed === `/${item.command}`);
       if (builtinAction) {
@@ -379,7 +393,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       }
       e.preventDefault();
       if (isStreaming) {
-        sendQueued(onSteer ? "steer" : "followup");
+        sendQueued(primary && e.shiftKey ? "followup" : onSteer ? "steer" : "followup");
       } else {
         handleSend();
       }
@@ -456,17 +470,27 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       if (handleShiftBackspaceClear(e)) return;
       if (handleThinkingTab(e)) return;
       if (handleSuggestedPromptArrow(e)) return;
-      if (handleFileMentionKeyDown(e)) return;
-      if (handleSlashKeyDown(e)) return;
+      if (slashMenu && handleFileMentionKeyDown(e)) return;
+      if (slashMenu && handleSlashKeyDown(e)) return;
       if (handleSlashEscape(e)) return;
       if (handleVoiceEscape(e)) return;
       if (handleHistoryKeyDown(e)) return;
       handleEnterAndBuiltin(e);
     },
-    [handleShiftBackspaceClear, handleThinkingTab, handleSuggestedPromptArrow, handleFileMentionKeyDown, handleSlashKeyDown, handleSlashEscape, handleVoiceEscape, handleHistoryKeyDown, handleEnterAndBuiltin],
+    [slashMenu, handleShiftBackspaceClear, handleThinkingTab, handleSuggestedPromptArrow, handleFileMentionKeyDown, handleSlashKeyDown, handleSlashEscape, handleVoiceEscape, handleHistoryKeyDown, handleEnterAndBuiltin],
   );
 
   useImperativeHandle(ref, () => ({
+    replaceAll(text: string) {
+      const ta = textareaRef.current;
+      setValue(text);
+      requestAnimationFrame(() => {
+        if (!ta) return;
+        ta.focus();
+        ta.style.height = "auto";
+        ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
+      });
+    },
     insertIfEmpty(text: string) {
       const ta = textareaRef.current;
       const current = ta ? ta.value : value;
@@ -494,7 +518,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     },
   }));
 
-  const canSend = !disabled && !sessionBusy && (!!value.trim() || attachedImages.length > 0 || !!selectedSlashResource);
+  const canQueue = !disabled && (!!value.trim() || attachedImages.length > 0 || !!selectedSlashResource);
+  const canSend = canQueue && !sessionBusy;
 
   return (
     <div
@@ -504,7 +529,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
         padding: chatInputMetrics.containerPadding,
       }}
     >
-      {!hideToolbar && (
+      {!hideToolbar && attachFiles && (
         <input
           ref={fileInputRef}
           type="file"
@@ -548,7 +573,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             {t(voiceInputErrorMessageKey(voiceInput.error))}
           </div>
         )}
-        {!hideToolbar && (
+        {!hideToolbar && attachFiles && (
           <ChatInputAttachments
             images={attachedImages}
             selectedSlashResource={selectedSlashResource}
@@ -590,7 +615,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             }}
             onKeyDown={handleKeyDown}
             onInput={handleInput}
-            onPaste={hideToolbar ? undefined : handlePaste}
+            onPaste={hideToolbar || !attachFiles ? undefined : handlePaste}
             onSelect={(e) => {
               const pos = e.currentTarget.selectionStart ?? value.length;
               setCursorPosition(pos);
@@ -606,8 +631,10 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               suggestion: suggestedPrompt,
               inputText: value,
               fallback: isStreaming
-                ? t("Steer immediately / queue follow-up...")
-                : t("Type / to select a skill, @ to select a file · Tab to switch thinking level"),
+                ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
+                : slashMenu
+                  ? t("Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level")
+                  : t("⌘/Ctrl+Enter to send"),
             })}
             disabled={disabled}
             style={{
@@ -626,74 +653,12 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             data-hide-v-scrollbar
           />
 
-          {voiceInput.supported && (
-            <VoiceInputButton
-              phase={voiceInput.phase}
-              elapsedMs={voiceInput.elapsedMs}
-              level={voiceInput.level}
-              disabled={disabled}
-              onClick={() => {
-                void voiceInput.toggle();
-              }}
-            />
-          )}
-
           {isStreaming && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, alignSelf: "flex-end" }}>
-              {onSteer && (
-                <Tooltip content={t("Interrupt the running agent and inject this message")}>
-                  <button
-                    type="button"
-                    onClick={() => sendQueued("steer")}
-                    disabled={disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 10px",
-                      background: "none",
-                      border: "1px solid color-mix(in srgb, var(--warning) 35%, transparent)",
-                      borderRadius: chatInputMetrics.boxBorderRadius,
-                      color: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)
-                        ? "var(--text-dim)"
-                        : "var(--warning)",
-                      cursor: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource) ? "not-allowed" : "pointer",
-                      fontSize: chatInputMetrics.font, fontWeight: 600,
-                    }}
-                  >
-                    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 1 L9 5 L5 9" /><line x1="1" y1="5" x2="9" y2="5" />
-                    </svg>
-                    {t("Steer")}
-                  </button>
-                </Tooltip>
-              )}
-              {(
-                <Tooltip content={t("Queue this message after the agent finishes")}>
-                  <button
-                    type="button"
-                    onClick={() => sendQueued("followup")}
-                    disabled={disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 10px",
-                      background: "none",
-                      border: "1px solid color-mix(in srgb, var(--accent) 35%, transparent)",
-                      borderRadius: chatInputMetrics.boxBorderRadius,
-                      color: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource)
-                        ? "var(--text-dim)"
-                        : "var(--accent)",
-                      cursor: disabled || (!value.trim() && !attachedImages.length && !selectedSlashResource) ? "not-allowed" : "pointer",
-                      fontSize: chatInputMetrics.font, fontWeight: 600,
-                    }}
-                  >
-                    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="5" y1="1" x2="5" y2="6" /><polyline points="2.5 3.5 5 1 7.5 3.5" />
-                      <line x1="2" y1="9" x2="8" y2="9" />
-                    </svg>
-                    {t("Follow-up")}
-                  </button>
-                </Tooltip>
-              )}
-            </div>
+            <SendModeActions
+              enabled={canQueue}
+              onSteer={onSteer ? () => sendQueued("steer") : undefined}
+              onQueue={() => sendQueued("followup")}
+            />
           )}
           {isStreaming ? (
             <button
@@ -750,7 +715,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           )}
         </div>
         </CollapsiblePanel>
-        {(slashMenuOpen && slashQuery || mentionMenuOpen && mentionQuery) && !hideToolbar && (
+        {slashMenu && (slashMenuOpen && slashQuery || mentionMenuOpen && mentionQuery) && !hideToolbar && (
           <div style={{ position: "relative" }}>
             {slashMenuOpen && slashQuery && (
               <div style={{
@@ -794,6 +759,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           <BottomToolbar
             t={t}
             isStreaming={isStreaming}
+            attachFiles={attachFiles}
             composerPicker={composerPicker}
             onPickComposerImage={() => fileInputRef.current?.click()}
             onSelectComposerSkill={selectSlashResource}
@@ -830,6 +796,17 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             showNotifyPicker={showNotifyPicker}
             notifyChannelId={notifyChannelId}
             onNotifyChannelChange={onNotifyChannelChange}
+            voiceInput={voiceInputSupported
+              ? {
+                phase: voiceInput.phase,
+                elapsedMs: voiceInput.elapsedMs,
+                level: voiceInput.level,
+                disabled,
+                onToggle: () => {
+                  void voiceInput.toggle();
+                },
+              }
+              : null}
           />
         )}
       </div>

@@ -345,7 +345,7 @@ export function ChannelDetailPage({
             <>
               {login.qrDataUrl && (
                 <div style={{ padding: 10, background: "#fff", borderRadius: 8, border: "1px solid var(--border)", maxWidth: "100%", boxSizing: "border-box" }}>
-                  <SmartImage src={login.qrDataUrl} alt="" loaderSize={96} width={224} height={224} style={{ display: "block", width: 224, maxWidth: "100%", height: "auto" }} />
+                  <SmartImage src={login.qrDataUrl} alt="" width={224} height={224} style={{ display: "block", width: 224, maxWidth: "100%", height: "auto" }} />
                 </div>
               )}
               <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.5, textAlign: "center" }}>

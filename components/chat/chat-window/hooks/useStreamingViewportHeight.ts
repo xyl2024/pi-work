@@ -34,34 +34,33 @@ export function useStreamingViewportHeight({
 
   const measure = useCallback(() => {
     const transcript = transcriptRef.current;
-    if (!transcript || userScrollingUpRef.current) return;
+    if (!transcript || userScrollingUpRef.current || transcript.clientHeight === 0) return;
     const viewport = transcript.querySelector<HTMLElement>(STREAMING_VIEWPORT_SELECTOR);
     const userMessage = userMessageRef.current;
-    if (viewport && userMessage) {
-      const viewportConstrained = viewport.scrollHeight > viewport.clientHeight + 1;
-      if (viewportConstrained) {
-        const transcriptRect = transcript.getBoundingClientRect();
-        const userMessageTopInContent =
-          userMessage.getBoundingClientRect().top - transcriptRect.top + transcript.scrollTop;
-        setMaxHeight(
-          resolveStreamingViewportHeightFromGeometry({
-            currentViewportHeight: viewport.offsetHeight,
-            transcriptClientHeight: transcript.clientHeight,
-            transcriptPaddingTop: Number.parseFloat(window.getComputedStyle(transcript).paddingTop) || 0,
-            transcriptScrollHeight: transcript.scrollHeight,
-            userMessageTopInContent,
-            windowHeight: window.innerHeight,
-          }),
-        );
-        return;
-      }
+    const transcriptOverflows = transcript.scrollHeight > transcript.clientHeight + 1;
+    if (viewport && userMessage && transcriptOverflows && viewport.scrollHeight > viewport.clientHeight + 1) {
+      const transcriptRect = transcript.getBoundingClientRect();
+      const userMessageTopInContent =
+        userMessage.getBoundingClientRect().top - transcriptRect.top + transcript.scrollTop;
+      setMaxHeight(
+        resolveStreamingViewportHeightFromGeometry({
+          currentViewportHeight: viewport.offsetHeight,
+          transcriptClientHeight: transcript.clientHeight,
+          transcriptPaddingTop: Number.parseFloat(window.getComputedStyle(transcript).paddingTop) || 0,
+          transcriptScrollHeight: transcript.scrollHeight,
+          userMessageTopInContent,
+          windowHeight: window.innerHeight,
+        }),
+      );
+      return;
     }
-    const budget = resolveStreamingViewportHeight({
-      transcriptClientHeight: transcript.clientHeight,
-      userMessageBlockHeight: userMessage?.offsetHeight ?? 0,
-      windowHeight: window.innerHeight,
-    });
-    setMaxHeight(viewport ? Math.max(budget, viewport.scrollHeight) : budget);
+    setMaxHeight(
+      resolveStreamingViewportHeight({
+        transcriptClientHeight: transcript.clientHeight,
+        userMessageBlockHeight: userMessage?.offsetHeight ?? 0,
+        windowHeight: window.innerHeight,
+      }),
+    );
   }, [transcriptRef, userMessageRef, userScrollingUpRef]);
 
   const schedule = useCallback(() => {

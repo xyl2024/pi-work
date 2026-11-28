@@ -7,7 +7,6 @@ import {
   MODELS_CONFIG_ROOT_PAGE,
   clearModelsConfigProvider,
   modelsConfigPanel,
-  selectModelsConfigDirty,
   useModelsConfigPanel,
 } from "@/lib/client/models-config-panel";
 import {
@@ -22,11 +21,13 @@ import { ModelsConfigProviderFormPage } from "./models-config/ModelsConfigProvid
 import { ModelsConfigModelPage } from "./models-config/ModelsConfigModelPage";
 import { ModelsConfigOAuthPage } from "./models-config/ModelsConfigOAuthPage";
 import { ModelsConfigApiKeyPage } from "./models-config/ModelsConfigApiKeyPage";
+import { ModelsConfigConvertPage } from "./models-config/ModelsConfigConvertPage";
 import { ModelsConfigAddProviderPage } from "./models-config/ModelsConfigAddProviderPage";
 import { ModelsConfigAddModelNamePage } from "./models-config/ModelsConfigAddModelNamePage";
 import { ModelsConfigFillModelPage } from "./models-config/ModelsConfigFillModelPage";
 import { ModelsConfigCatalogPage } from "./models-config/ModelsConfigCatalogPage";
 import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
+import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
 import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
 import styles from "./models-config/models-config.module.css";
 
@@ -39,6 +40,7 @@ export function ModelsConfigPanel({
 }) {
   const { t } = useI18n();
   const { view, pages } = useModelsConfigPanel();
+  useModelsConfigAutosave();
   const { loaded, loadError, selected } = view;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -53,7 +55,6 @@ export function ModelsConfigPanel({
   const backToBrowse = useCallback(() => {
     modelsConfigPanel.back();
   }, []);
-  const dirty = selectModelsConfigDirty(view) || view.oauthInProgress;
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -108,7 +109,7 @@ export function ModelsConfigPanel({
           focusKey={`${page.kind}:${connectionPage?.providerId ?? selected?.name ?? ""}`}
         />
       </div>
-      {(formPage !== null || dirty || view.savedOk || view.saveError) && <ModelsConfigSaveBar />}
+      {(formPage !== null || view.saving || view.saveError || view.oauthInProgress) && <ModelsConfigSaveBar />}
     </div>
   );
 }
@@ -123,6 +124,8 @@ function renderForm(page: ModelsConfigFormPage) {
       return <ModelsConfigOAuthPage key={page.providerId} providerId={page.providerId} />;
     case "apikey":
       return <ModelsConfigApiKeyPage key={page.providerId} providerId={page.providerId} />;
+    case "convert":
+      return <ModelsConfigConvertPage key={page.providerId} providerId={page.providerId} />;
     case "addProvider":
       return <ModelsConfigAddProviderPage />;
     case "catalog":

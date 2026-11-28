@@ -86,7 +86,7 @@ export function ProcessDetailsGroup({
       : (contentHeight ?? "auto");
 
   return (
-    <div ref={rootRef} style={{ marginBottom: 14 }}>
+    <div ref={rootRef} style={{ marginBottom: 0 }}>
       <div
         role="button"
         tabIndex={0}

@@ -19,6 +19,8 @@ import { MorphToggleIcon } from "../ui/MorphToggleIcon";
 import { COPY, CHECK } from "@/lib/client/icon-paths";
 import { copyText } from "@/lib/client/clipboard";
 import { CodeBlock } from "./CodeBlock";
+import { highlightDiffLines } from "./CodeTokens";
+import { fileLanguage } from "@/lib/shared/skill-files";
 
 interface Props {
   code: string;
@@ -26,13 +28,14 @@ interface Props {
 }
 
 const LINE_STYLE: Record<string, React.CSSProperties> = {
-  add: { background: "var(--diff-add-bg)", color: "var(--diff-add-text)" },
-  del: { background: "var(--diff-del-bg)", color: "var(--diff-del-text)" },
+  add: { background: "var(--diff-add-bg)" },
+  del: { background: "var(--diff-del-bg)" },
   context: {},
 };
 
 interface FilePlan {
   rows: DiffLine[];
+  highlighted: React.ReactNode[][];
   segments: DiffFoldSegment[];
   truncated: boolean;
   total: number;
@@ -76,7 +79,7 @@ function FoldButton({ count, onClick }: { count: number; onClick: () => void }) 
   );
 }
 
-function LineRow({ line, hasHunks }: { line: DiffLine; hasHunks: boolean }) {
+function LineRow({ line, hasHunks, nodes }: { line: DiffLine; hasHunks: boolean; nodes?: React.ReactNode[] }) {
   return (
     <div
       style={{
@@ -114,7 +117,7 @@ function LineRow({ line, hasHunks }: { line: DiffLine; hasHunks: boolean }) {
           </span>
         </>
       )}
-      <span style={{ flex: 1, whiteSpace: "pre" }}>{line.text}</span>
+      <span style={{ flex: 1, whiteSpace: "pre" }}>{nodes?.length ? nodes : line.text}</span>
     </div>
   );
 }
@@ -134,7 +137,7 @@ function VisibleRange({
   for (let i = start; i <= end; i++) {
     const line = plan.rows[i];
     if (line.type !== "hunk") {
-      nodes.push(<LineRow key={`l-${i}`} line={line} hasHunks={hasHunks} />);
+      nodes.push(<LineRow key={`l-${i}`} line={line} hasHunks={hasHunks} nodes={plan.highlighted[i]} />);
     }
   }
   return <>{nodes}</>;
@@ -168,11 +171,16 @@ export function DiffBlock({ code, isStreaming }: Props) {
     if (!result.renderable) return [];
     return result.files.map((file) => {
       const { rows, truncated, total } = truncateDiffRows(diffRows(file), DIFF_TRUNCATE_LIMIT);
+      const highlighted = highlightDiffLines(
+        rows.map((row) => row.text),
+        rows.map((row) => (row.type === "add" ? "add" : row.type === "del" ? "del" : "context")),
+        fileLanguage(file.newPath ?? file.oldPath ?? ""),
+      );
       const fold = isDiffFoldable(rows.length, Boolean(isStreaming));
       const segments: DiffFoldSegment[] = fold
         ? foldDiffRows(rows)
         : [{ kind: "visible", start: 0, end: rows.length - 1 }];
-      return { rows, segments, truncated, total };
+      return { rows, highlighted, segments, truncated, total };
     });
   }, [result, isStreaming]);
 
@@ -181,7 +189,7 @@ export function DiffBlock({ code, isStreaming }: Props) {
   };
 
   if (!result.renderable) {
-    return <CodeBlock code={code} lang="diff" />;
+    return <CodeBlock code={code} lang="diff" isStreaming={isStreaming} />;
   }
 
   const copy = () => {

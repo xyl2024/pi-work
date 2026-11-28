@@ -3,6 +3,7 @@ import {
   composeAppendSystemPrompt,
   composeOverrideSystemPrompt,
   webToolGuidanceBlocks,
+  PI_WORK_ROLE_PROMPT_BLOCK,
 } from "@/lib/server/web-tool-guidance";
 import {
   WEB_FETCH_SYSTEM_PROMPT_BLOCK,
@@ -37,7 +38,7 @@ describe("web tool prompt guidance", () => {
         sessionBlocks: ["session"],
         webBlocks: blocks,
       }),
-    ).toEqual(["base", "session", WEB_SEARCH_SYSTEM_PROMPT_BLOCK, WEB_FETCH_SYSTEM_PROMPT_BLOCK]);
+    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "session", WEB_SEARCH_SYSTEM_PROMPT_BLOCK, WEB_FETCH_SYSTEM_PROMPT_BLOCK]);
   });
 
   it("appends only the web guidance in prefix mode, leaving the existing blocks untouched", () => {
@@ -50,7 +51,7 @@ describe("web tool prompt guidance", () => {
         sessionBlocks: ["session"],
         webBlocks: blocks,
       }),
-    ).toEqual([WEB_SEARCH_SYSTEM_PROMPT_BLOCK]);
+    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, WEB_SEARCH_SYSTEM_PROMPT_BLOCK]);
   });
 
   it("does not change the append prompt in override mode", () => {
@@ -61,13 +62,13 @@ describe("web tool prompt guidance", () => {
         sessionBlocks: ["session"],
         webBlocks: [WEB_SEARCH_SYSTEM_PROMPT_BLOCK],
       }),
-    ).toEqual(["base"]);
+    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base"]);
   });
 
   it("appends the web guidance to the full override prompt", () => {
     expect(composeOverrideSystemPrompt("profile prompt", [WEB_FETCH_SYSTEM_PROMPT_BLOCK])).toBe(
-      `profile prompt\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
     );
-    expect(composeOverrideSystemPrompt("profile prompt", [])).toBe("profile prompt");
+    expect(composeOverrideSystemPrompt("profile prompt", [])).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt`);
   });
 });

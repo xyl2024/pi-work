@@ -5,7 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "../../ui/Tooltip";
 import { AnimatedPopover } from "../../ui/AnimatedPopover";
 import { useChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
-import { useConfirm } from "../../ui/ConfirmDialog";
+import { useOptionalConfirm } from "../../ui/ConfirmDialog";
 import {
   CompressIcon,
   DownloadIcon,
@@ -28,7 +28,7 @@ function launcherStyle(enabled: boolean): React.CSSProperties {
 
 export function MoreActionsRow() {
   const { t } = useI18n();
-  const confirm = useConfirm();
+  const confirm = useOptionalConfirm();
   const headerActions = useChatHeaderActions();
   const [channels, setChannels] = useState<ChannelRecord[]>([]);
   const [openMenu, setOpenMenu] = useState<"notify" | "export" | null>(null);

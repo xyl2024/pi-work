@@ -1,22 +1,38 @@
 import {
   createBashToolDefinition,
   createPowerShellToolDefinition,
+  truncateHead,
+  type AgentToolResult,
+  type BashOperations,
+  type BashSpawnContext,
+  type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import type { BashSpawnContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { sanitizeChildEnv } from "@/lib/server/env-sanitize";
+import {
+  COMMAND_SYNC_WAIT_SECONDS,
+  HANDOVER_EXIT_CODE,
+  createBackgroundShellBashOperations,
+  createBackgroundShellPowerShellOperations,
+  type BackgroundShellJob,
+} from "@/lib/server/background-shell-jobs";
+import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ShellToolDefinition = ToolDefinition<any, any, any>;
+
+type ShellToolResult = AgentToolResult<unknown>;
 
 function privateEnv(context: BashSpawnContext): BashSpawnContext {
   return { ...context, env: sanitizeChildEnv(context.env) };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type ShellToolDefinition = ToolDefinition<any, any, any>;
-
 const SHELL_PARAMETERS = Type.Object({
   command: Type.String({ description: "Shell command to execute" }),
   timeout: Type.Optional(
-    Type.Number({ description: "Timeout in seconds (optional, no default timeout)" }),
+    Type.Number({
+      description: `Maximum seconds to wait for the command before handing it off to a background job (default ${COMMAND_SYNC_WAIT_SECONDS}). It is the synchronous wait budget, not the command's lifetime: when it elapses the command keeps running in the background and ${WAIT_COMMAND_TOOL_NAME} collects it.`,
+    }),
   ),
   description: Type.String({
     description:
@@ -24,14 +40,82 @@ const SHELL_PARAMETERS = Type.Object({
   }),
 });
 
-function withDescription(definition: ShellToolDefinition): ShellToolDefinition {
-  return { ...definition, parameters: SHELL_PARAMETERS };
+const SHELL_DESCRIPTION_SUFFIX = ` A \`timeout\` caps how long this call waits synchronously; when it elapses the command is not killed — it keeps running as a background job that \`${WAIT_COMMAND_TOOL_NAME}\` reads.`;
+
+const SHELL_PROMPT_GUIDELINES = [
+  `Long-running commands: pass \`timeout\` as the synchronous wait budget. Hitting it hands the command off to a background job instead of failing; call \`${WAIT_COMMAND_TOOL_NAME}\` with the reported job id to read new output and get the exit code instead of rerunning the command.`,
+];
+
+type ShellOperationsFactory = (input: {
+  sessionId: string | null;
+  onHandover: (job: BackgroundShellJob) => void;
+}) => BashOperations;
+
+type ShellDefinitionBuilder = (operations?: BashOperations) => ShellToolDefinition;
+
+function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOperationsFactory): ShellToolDefinition {
+  const blueprint = builder();
+  return {
+    ...blueprint,
+    parameters: SHELL_PARAMETERS,
+    description: `${blueprint.description}${SHELL_DESCRIPTION_SUFFIX}`,
+    promptGuidelines: [...(blueprint.promptGuidelines ?? []), ...SHELL_PROMPT_GUIDELINES],
+    async execute(toolCallId, params, signal, onUpdate, ctx) {
+      let handedOff: BackgroundShellJob | null = null;
+      const definition = builder(
+        createOperations({
+          sessionId: ctx?.sessionManager.getSessionId() ?? null,
+          onHandover: (job) => {
+            handedOff = job;
+          },
+        }),
+      );
+      const result = (await definition.execute(toolCallId, params, signal, onUpdate, ctx)) as ShellToolResult;
+      const timeoutSeconds = (params as { timeout?: number }).timeout;
+      return handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
+    },
+  };
+}
+
+interface HandedOffShellOutput {
+  exit_code?: number;
+  output?: string;
+  truncated?: boolean;
+}
+
+function handedOffOutputOf(result: ShellToolResult): HandedOffShellOutput | null {
+  const structured = result.structuredContent;
+  if (!structured || typeof structured !== "object") return null;
+  const output = structured as HandedOffShellOutput;
+  return output.exit_code === HANDOVER_EXIT_CODE ? output : null;
+}
+
+function describeHandover(result: ShellToolResult, job: BackgroundShellJob, timeoutSeconds: number | undefined): ShellToolResult {
+  const handed = handedOffOutputOf(result);
+  if (!handed) return result;
+  const captured = truncateHead((handed.output ?? "").replace(/\s+$/, ""));
+  const truncated = handed.truncated || captured.truncated
+    ? `\n\n(Output truncated. Full output: ${job.outputFile})`
+    : "";
+  const seconds = typeof timeoutSeconds === "number" ? timeoutSeconds : COMMAND_SYNC_WAIT_SECONDS;
+  const note = `Command still running after ${seconds} seconds of synchronous waiting; handed off to background job ${job.id}. Use ${WAIT_COMMAND_TOOL_NAME} with job_id "${job.id}" to read new output and get the exit code.`;
+  return {
+    ...result,
+    isError: false,
+    content: [{ type: "text", text: captured.content ? `${captured.content}${truncated}\n\n${note}` : note }],
+  };
 }
 
 export function createPiWorkBashTool(cwd: string): ShellToolDefinition {
-  return withDescription(createBashToolDefinition(cwd, { spawnHook: privateEnv }));
+  return withHandover(
+    (operations) => createBashToolDefinition(cwd, { spawnHook: privateEnv, operations }),
+    ({ sessionId, onHandover }) => createBackgroundShellBashOperations({ sessionId, onHandover }),
+  );
 }
 
 export function createPiWorkPowerShellTool(cwd: string): ShellToolDefinition {
-  return withDescription(createPowerShellToolDefinition(cwd, { spawnHook: privateEnv }));
+  return withHandover(
+    (operations) => createPowerShellToolDefinition(cwd, { spawnHook: privateEnv, operations }),
+    ({ sessionId, onHandover }) => createBackgroundShellPowerShellOperations({ sessionId, onHandover }),
+  );
 }

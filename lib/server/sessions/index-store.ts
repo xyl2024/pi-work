@@ -32,7 +32,7 @@ declare global {
 const STAT_CONCURRENCY = 32;
 const READ_CONCURRENCY = 16;
 const PERSIST_DELAY_MS = 500;
-const DISK_VERSION = 1;
+const DISK_VERSION = 3;
 
 const log = createLogger("sessions/index");
 
@@ -214,6 +214,7 @@ function buildSnapshot(state: IndexState, names: Map<string, { name: string }>):
     const name = names.get(header.id)?.name ?? header.name;
     if (name) info.name = name;
     if (header.assistant) info.assistant = true;
+    if (header.source) info.source = header.source;
     out.push(info);
   }
   out.sort((a, b) => b.modified.localeCompare(a.modified));

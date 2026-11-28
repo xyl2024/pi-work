@@ -118,6 +118,13 @@
   --diff-del-bg: rgba(220, 38, 38, 0.1);
   --diff-del-text: #b91c1c;
   --diff-hunk-bg: rgba(38, 49, 72, 0.04);
+  --code-keyword: #cf222e;
+  --code-string: #0a3069;
+  --code-number: #0550ae;
+  --code-constant: #953800;
+  --code-function: #8250df;
+  --code-comment: #6e7781;
+  --code-tag: #116329;
   --danger: var(--error);
   --danger-bg: var(--error-bg);
 }
@@ -172,6 +179,13 @@
   --diff-del-bg: rgba(242, 90, 90, 0.15);
   --diff-del-text: #f25a5a;
   --diff-hunk-bg: rgba(255, 255, 255, 0.05);
+  --code-keyword: #ff7b72;
+  --code-string: #a5d6ff;
+  --code-number: #79c0ff;
+  --code-constant: #ffa657;
+  --code-function: #d2a8ff;
+  --code-comment: #8b949e;
+  --code-tag: #7ee787;
   --danger: var(--error);
   --danger-bg: var(--error-bg);
 }
@@ -322,7 +336,7 @@ body {
 :root {
   --font-ui-stack: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono-stack: var(--font-noto-mono), "JetBrains Mono", "Cascadia Code", Consolas,
+  --font-mono-stack: Consolas, var(--font-noto-mono), "Cascadia Code", "JetBrains Mono",
     ui-monospace, "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei", monospace;
   --font-display-stack: var(--font-ui-stack);
   --font-sans: var(--font-ui-stack);
@@ -437,7 +451,7 @@ pre, code {
 }
 
 .thinking-collapsed {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   position: relative;
   white-space: nowrap;
@@ -527,7 +541,6 @@ pre, code {
   display: block;
   flex: 0 0 auto;
   width: max-content;
-  min-width: 100%;
   overflow: visible;
   text-overflow: clip;
   user-select: none;
@@ -699,6 +712,30 @@ span.linenumber {
 .search-flash {
   animation: search-flash 1.5s ease-out;
   border-radius: 8px;
+}
+
+.useful-tip {
+  opacity: 1;
+  transition: opacity 160ms var(--ease-standard);
+  animation: useful-tip-in 160ms var(--ease-standard);
+}
+.useful-tip[data-visible="false"] {
+  opacity: 0;
+}
+.useful-tip:hover {
+  color: var(--text);
+}
+
+@keyframes useful-tip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .useful-tip {
+    transition: none;
+    animation: none;
+  }
 }
 
 @keyframes drop-ripple {

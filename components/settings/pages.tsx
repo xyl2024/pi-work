@@ -9,6 +9,8 @@ import type { DirtyReporter } from "./use-unsaved-changes";
 import { ProfileSection } from "./sections/ProfileSection";
 import { AppendSystemSection } from "./sections/AppendSystemSection";
 import { MemorySection } from "./sections/MemorySection";
+import { VisualRepliesSection } from "./sections/VisualRepliesSection";
+import { TipsSection } from "./sections/TipsSection";
 import { CompactionSection } from "./sections/CompactionSection";
 import { DangerousCommandsSection } from "./sections/DangerousCommandsSection";
 import { AppearanceSection } from "./sections/AppearanceSection";
@@ -39,7 +41,7 @@ export const SETTINGS_PAGES = {
   profile: ({ onProfileSaved, reportDirty }) => (
     <ProfileSection onProfileSaved={onProfileSaved} onDirtyChange={reportDirty} />
   ),
-  appearance: () => <AppearanceSection />,
+  appearance: ({ config, apply }) => <AppearanceSection config={config} apply={apply} />,
   "right-bar": ({ config, apply }) => <RightBarSection config={config} apply={apply} />,
   assistant: ({ config, apply }) => <AssistantSection config={config} apply={apply} />,
   "text-selection-toolbar": ({ config, apply }) => (
@@ -56,6 +58,8 @@ export const SETTINGS_PAGES = {
     />
   ),
   memory: ({ config, apply }) => <MemorySection config={config} apply={apply} />,
+  "visual-replies": ({ config, apply }) => <VisualRepliesSection config={config} apply={apply} />,
+  "useful-tips": ({ config, apply }) => <TipsSection config={config} apply={apply} />,
   "dangerous-commands": ({ config, pageCache, reportDirty }) => (
     <DangerousCommandsSection
       config={config}

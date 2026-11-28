@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { encodeFilePathForApi, getFileName } from "@/lib/shared/file-paths";
+import { getFileName } from "@/lib/shared/file-paths";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { useToast } from "../../ui/Toast";
 import { Tooltip } from "../../ui/Tooltip";
 import { formatDuration, formatSize } from "./utils";
@@ -16,6 +17,7 @@ export function AudioViewer({ filePath }: { filePath: string }) {
   const [duration, setDuration] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
+  const access = useFileAccess();
 
   const ext = getFileName(filePath).toLowerCase().split(".").pop() ?? "";
 
@@ -31,8 +33,9 @@ export function AudioViewer({ filePath }: { filePath: string }) {
       esRef.current = null;
     }
 
-    const encoded = encodeFilePathForApi(filePath);
-    const es = new EventSource(`/api/files/${encoded}?type=watch`);
+    const watchUrl = access.watchUrl(filePath);
+    if (watchUrl === null) return;
+    const es = new EventSource(watchUrl);
     esRef.current = es;
 
     es.addEventListener("connected", () => setWatching(true));
@@ -52,10 +55,9 @@ export function AudioViewer({ filePath }: { filePath: string }) {
       es.close();
       esRef.current = null;
     };
-  }, [filePath]);
+  }, [filePath, access]);
 
-  const encoded = encodeFilePathForApi(filePath);
-  const src = `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
+  const src = access.readUrl(filePath, bust || undefined);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>

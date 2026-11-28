@@ -1,6 +1,5 @@
 import type { AgentMessage } from "@/lib/shared/types";
 import type { AgentPhase } from "@/hooks/useAgentSession";
-import { joinFilePath } from "@/lib/shared/file-paths";
 import { splitFinalAssistantBlocks } from "@/lib/shared/message-display";
 
 const FILE_PATH_ARG_KEYS = ["path", "file_path", "filePath", "notebook_path", "notebookPath"] as const;
@@ -55,13 +54,6 @@ export function phaseLoaderVariant(phase: AgentPhase) {
   if (phase?.kind === "running_tools") return "rotor" as const;
   if (phase?.kind === "compacting") return "domino" as const;
   return "spark" as const;
-}
-
-export function resolveReadPath(raw: string, cwd?: string | null): string | null {
-  const p = raw.startsWith("@") ? raw.slice(1) : raw;
-  if (p.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith("\\\\")) return p;
-  if (!cwd) return null;
-  return joinFilePath(cwd, p);
 }
 
 export function isGroupAnchor(msg: AgentMessage): boolean {

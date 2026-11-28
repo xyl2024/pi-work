@@ -15,6 +15,7 @@ export interface VoiceInputButtonProps {
   level: number;
   onClick: () => void;
   disabled?: boolean;
+  size?: number;
 }
 
 const PHASE_TEXT: Record<VoiceInputPhase, { label: string; title: string }> = {
@@ -52,7 +53,7 @@ function SpinnerIcon() {
   );
 }
 
-export function VoiceInputButton({ phase, elapsedMs, level, onClick, disabled = false }: VoiceInputButtonProps) {
+export function VoiceInputButton({ phase, elapsedMs, level, onClick, disabled = false, size = chatInputMetrics.sendButton }: VoiceInputButtonProps) {
   const { t } = useI18n();
   const label = t(PHASE_TEXT[phase].label);
   const title = t(PHASE_TEXT[phase].title);
@@ -75,8 +76,8 @@ export function VoiceInputButton({ phase, elapsedMs, level, onClick, disabled = 
         alignItems: "center",
         justifyContent: "center",
         position: "relative",
-        width: chatInputMetrics.sendButton,
-        height: chatInputMetrics.sendButton,
+        width: size,
+        height: size,
         padding: 0,
         background: active ? voiceInputMetrics.activeBackground : "var(--bg-panel)",
         border: "none",

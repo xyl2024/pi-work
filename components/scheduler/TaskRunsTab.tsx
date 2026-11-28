@@ -18,7 +18,7 @@ import {
   type SchedulerRunFilter,
 } from "@/lib/shared/scheduler-runs";
 import { AlertIcon, ChevronDownIcon, ExternalLinkIcon } from "@/components/ui/icons";
-import { useMarkdownComponents } from "@/components/chat/message-view/utils";
+import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
 
 export type RunFilter = SchedulerRunFilter;
 
@@ -279,7 +279,6 @@ function RunRow({
 
 function RunOutput({ run }: { run: TaskRun }) {
   const { t } = useI18n();
-  const markdownComponents = useMarkdownComponents(false);
 
   return (
     <div
@@ -307,7 +306,7 @@ function RunOutput({ run }: { run: TaskRun }) {
         </div>
       )}
       {run.replyText?.trim() ? (
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
           {run.replyText}
         </ReactMarkdown>
       ) : (

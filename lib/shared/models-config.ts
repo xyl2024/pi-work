@@ -4,6 +4,7 @@ export type ModelsConfigPage =
   | { kind: "model"; providerName: string; index: number }
   | { kind: "oauth"; providerId: string }
   | { kind: "apikey"; providerId: string }
+  | { kind: "convert"; providerId: string }
   | { kind: "catalog" }
   | { kind: "addProvider" }
   | { kind: "addModelName"; providerName: string }
@@ -25,6 +26,8 @@ export function modelsConfigPageTitleKey(page: ModelsConfigFormPage): string {
       return "Sign in";
     case "apikey":
       return "API Key";
+    case "convert":
+      return "Convert to custom models";
     case "catalog":
       return "All model data";
     case "addProvider":
@@ -66,6 +69,7 @@ export interface ModelEntry {
   id: string;
   name?: string;
   api?: string;
+  baseUrl?: string;
   reasoning?: boolean;
   thinkingLevelMap?: Record<string, string | null>;
   input?: string[];

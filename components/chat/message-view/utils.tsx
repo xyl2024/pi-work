@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { Tooltip } from "../../ui/Tooltip";
 import { MermaidBlock } from "@/components/renderers/MermaidBlock";
@@ -8,13 +7,14 @@ import { EchartsBlock } from "@/components/renderers/EchartsBlock";
 import { SvgBlock } from "@/components/renderers/SvgBlock";
 import { CodeBlock } from "@/components/renderers/CodeBlock";
 import { DiffBlock } from "@/components/renderers/DiffBlock";
+import { PiWorkUiBlock } from "@/components/renderers/PiWorkUiBlock";
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
 import { ExternalLinkIcon } from "@/components/ui/icons";
-import { resolveFileLink } from "@/lib/shared/file-link";
+import { resolveFileLink, resolveMarkdownImageSrc } from "@/lib/shared/file-link";
 import { resolveNewTabUrl } from "@/lib/shared/external-link";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
 import { formatTtft, formatTps, type CallMetricsAggregate } from "@/lib/shared/model-call-metrics";
-import { useFileLinkHandler } from "./context";
+import { useFileLinkHandler, useMarkdownRuntime, usePiWorkUiReply } from "./context";
 
 export function formatTime(ts?: number): string | null {
   if (!ts) return null;
@@ -74,62 +74,60 @@ export function highlightTextAsHtml(text: string, keywords?: string[], isSearchM
   return text.replace(regex, (match) => `<mark class="search-highlight">${match}</mark>`);
 }
 
-export function useMarkdownComponents(
-  isStreaming?: boolean,
-  onImageClick?: (src: string) => void,
-) {
-  return useMemo(
-    () => ({
-      code({ className, children, ...props }: { className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
-        const lang = className?.replace("language-", "") ?? "";
-        const raw = String(children ?? "");
-        const isBlock = className?.includes("language-") || raw.includes("\n");
-        if (isBlock) {
-          if (lang === "mermaid") {
-            return <MermaidBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
-          }
-          if (lang === "svg") {
-            return <SvgBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
-          }
-          if (lang === "echarts") {
-            return <EchartsBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
-          }
-          if (lang === "diff") {
-            return <DiffBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
-          }
-          return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} />;
-        }
-        return (
-          <code
-            style={{
-              background: "var(--bg-subtle)",
-              padding: "1px 4px",
-              borderRadius: "var(--radius-xs)",
-              fontFamily: "var(--font-mono)",
-              fontSize: "0.9em",
-              color: "var(--accent-hover)",
-            }}
-            {...props}
-          >
-            {children}
-          </code>
-        );
-      },
-      pre({ children }: { children?: React.ReactNode }) {
-        return <>{children}</>;
-      },
-      img: onImageClick
-        ? (props: { src?: string | Blob; alt?: string }) => (
-            <MarkdownImage
-              {...props}
-              resolveSrc={(s) => (typeof s === "string" ? s : "")}
-              onImageClick={onImageClick}
-            />
-          )
-        : undefined,
-      a: MarkdownLink,
-    }),
-    [isStreaming, onImageClick],
+function MarkdownCode({ className, children, ...props }: { className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+  const { isStreaming } = useMarkdownRuntime();
+  const piWorkUiReply = usePiWorkUiReply();
+  const lang = className?.replace("language-", "") ?? "";
+  const raw = String(children ?? "");
+  const isBlock = className?.includes("language-") || raw.includes("\n");
+  if (isBlock) {
+    if (lang === "mermaid") {
+      return <MermaidBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
+    }
+    if (lang === "svg") {
+      return <SvgBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
+    }
+    if (lang === "echarts") {
+      return <EchartsBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
+    }
+    if (lang === "diff") {
+      return <DiffBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
+    }
+    if (lang === "pi-work-ui") {
+      return <PiWorkUiBlock key={raw} source={raw.replace(/\n$/, "")} isStreaming={isStreaming} onReply={piWorkUiReply ?? undefined} />;
+    }
+    return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} isStreaming={isStreaming} />;
+  }
+  return (
+    <code
+      style={{
+        background: "var(--bg-subtle)",
+        padding: "1px 4px",
+        borderRadius: "var(--radius-xs)",
+        fontFamily: "var(--font-mono)",
+        fontSize: "0.9em",
+        color: "var(--accent-hover)",
+      }}
+      {...props}
+    >
+      {children}
+    </code>
+  );
+}
+
+function MarkdownPre({ children }: { children?: React.ReactNode }) {
+  return <>{children}</>;
+}
+
+function MarkdownInlineImage({ src, alt }: { src?: string | Blob; alt?: string }) {
+  const { onImageClick, baseDir } = useMarkdownRuntime();
+  return (
+    <MarkdownImage
+      src={src}
+      alt={alt}
+      resolveSrc={(s) => resolveMarkdownImageSrc(s, baseDir)}
+      onImageClick={onImageClick}
+    />
   );
 }
 
@@ -177,6 +175,13 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
     </Tooltip>
   );
 }
+
+export const MARKDOWN_COMPONENTS = {
+  code: MarkdownCode,
+  pre: MarkdownPre,
+  img: MarkdownInlineImage,
+  a: MarkdownLink,
+};
 
 export interface UsageIconsProps {
   usage?: { input: number; output: number; cacheRead: number; cacheWrite: number; cost: { total: number } } | null;

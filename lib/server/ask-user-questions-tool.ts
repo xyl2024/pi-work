@@ -130,7 +130,7 @@ function errorEnvelope(message: string): { content: [{ type: "text"; text: strin
 
 interface BuildToolOptions {
   requestUserInput?: RequestUserInputFn;
-  source: "user" | "scheduled" | "subagent";
+  source: "user" | "scheduled" | "subagent" | "h5";
 }
 
 function makeTool({ requestUserInput, source }: BuildToolOptions) {

@@ -12,4 +12,6 @@ export const usefulTips = {
   "You can switch the current conversation branch in the conversation tree on the right.": "你可以在右侧对话树中切换当前的对话分支。",
   "Use Git to manage your projects.": "使用 Git 管理你的项目。",
   "Press ↑/↓ in the input box to cycle through sent messages.": "在输入框中可以通过 ↑/↓ 键切换历史发送消息。",
+  "Press Tab in the input box to switch the thinking level.": "在输入框按下 Tab 键可切换模型思考强度。",
+  "Press → in the input box to accept a suggested prompt.": "在输入框按下 → 键可以采纳建议输入。",
 } as const;

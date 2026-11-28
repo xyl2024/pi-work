@@ -28,7 +28,7 @@ export function ModelRawSection({
   const { t } = useI18n();
 
   return (
-    <details className={styles.section}>
+    <details className={styles.section} open>
       <summary className={styles.summary}>
         <span className={styles.title}>{t("Raw JSON")}</span>
         {!editing && (

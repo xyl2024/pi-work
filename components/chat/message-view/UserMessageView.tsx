@@ -6,7 +6,7 @@ import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { Tooltip } from "../../ui/Tooltip";
-import { MessageCircle, CalendarClock, Bot, Webhook } from "lucide-react";
+import { MessageCircle, CalendarClock, Bot, Webhook, MonitorSmartphone } from "lucide-react";
 import { messageOriginDisplay } from "@/lib/shared/message-origin";
 import { copyText } from "@/lib/client/clipboard";
 import { SmartImage } from "../../ui/SmartImage";
@@ -14,7 +14,7 @@ import { type ImageItem } from "@/components/renderers/ImageLightbox";
 import { highlightKeywords, formatTime } from "./utils";
 import { extractMessageImages, extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
 import { parseSkillBlock, parseSkillCommand } from "@/lib/shared/skill-block";
-import { ToolIcon } from "../../ui/icons";
+import { PuzzleIcon } from "../../ui/icons";
 import type { ImageContent, UserMessage } from "@/lib/shared/types";
 
 const COLLAPSED_USER_MSG_HEIGHT = 240;
@@ -32,6 +32,7 @@ const ORIGIN_ICON_COMPONENTS = {
   CalendarClock,
   Bot,
   Webhook,
+  MonitorSmartphone,
 } as const;
 const BUBBLE_VERTICAL_EXTRA = 20;
 
@@ -130,7 +131,6 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
               src={avatarSrc}
               alt=""
               onError={() => setAvatarOk(false)}
-              loaderSize={14}
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           )}
@@ -196,7 +196,6 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
                         <SmartImage
                           src={src}
                           alt=""
-                          loaderSize={96}
                           style={{ maxWidth: 240, maxHeight: 240, borderRadius: "var(--radius-sm)", objectFit: "contain", display: "block", border: "1px solid var(--border)" }}
                         />
                       </span>
@@ -434,7 +433,7 @@ function SkillInvocationPill({ name, expanded, onToggle }: {
         onMouseEnter={(e) => { e.currentTarget.style.background = "color-mix(in srgb, var(--accent) 18%, transparent)"; }}
         onMouseLeave={(e) => { e.currentTarget.style.background = "color-mix(in srgb, var(--accent) 10%, transparent)"; }}
       >
-        <ToolIcon size={12} style={{ flexShrink: 0 }} />
+        <PuzzleIcon size={12} style={{ flexShrink: 0 }} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
         <svg
           width="10"

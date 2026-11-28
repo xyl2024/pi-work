@@ -154,6 +154,17 @@ export class InteractionGates {
     return [...this.pending.values()].map((gate) => ({ ...gate.event }));
   }
 
+  invalidatePermissions(): void {
+    for (const [toolCallId, gate] of [...this.pending]) {
+      if (gate.kind !== "permission") continue;
+      const taken = this.takeGate(toolCallId, "permission");
+      if (!taken) continue;
+      taken.settle("deny");
+      log.info("pending permission denied on disconnect", { toolCallId });
+    }
+    this.allowedRules.clear();
+  }
+
   invalidateAll(): void {
     for (const gate of this.pending.values()) {
       if (gate.deadline) clearTimeout(gate.deadline);

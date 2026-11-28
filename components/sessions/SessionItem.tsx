@@ -12,6 +12,23 @@ import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
 import { SessionPermissionBadge } from "../ui/SessionPermissionBadge";
 
+export interface SessionMenuActions {
+  rename: boolean;
+  delete: boolean;
+  renameSession?: (sessionId: string, name: string) => Promise<void>;
+}
+
+const DEFAULT_MENU_ACTIONS: SessionMenuActions = { rename: true, delete: true };
+
+async function renameSessionOnServer(sessionId: string, name: string): Promise<void> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
 interface SessionItemProps {
   session: SessionInfo;
   isSelected: boolean;
@@ -19,6 +36,7 @@ interface SessionItemProps {
   onRenamed?: (sessionId: string, name: string) => void;
   onDeleted?: (id: string) => void;
   attention?: SessionAttention;
+  actions?: SessionMenuActions;
 }
 
 export function SessionItem({
@@ -28,6 +46,7 @@ export function SessionItem({
   onRenamed,
   onDeleted,
   attention,
+  actions = DEFAULT_MENU_ACTIONS,
 }: SessionItemProps) {
   const { t } = useI18n();
   const toast = useToast();
@@ -122,6 +141,7 @@ export function SessionItem({
   const title = sessionDisplayTitle(session);
 
   const showActions = hovered || triggerHovered || menuOpen;
+  const menuAvailable = actions.rename || actions.delete;
   const timeLabel = showActions ? sessionTimeLabel(session.modified, new Date()) : null;
   const timeText = timeLabel === null
     ? null
@@ -150,18 +170,13 @@ export function SessionItem({
     setRenaming(false);
     if (name === (session.name ?? "")) return;
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await (actions.renameSession ?? renameSessionOnServer)(session.id, name);
       onRenamed?.(session.id, name);
       toast.show({ kind: "success", message: t("Session renamed") });
     } catch (e) {
       toast.show({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Failed to rename session") });
     }
-  }, [renameValue, session.id, session.name, onRenamed, t, toast]);
+  }, [renameValue, session.id, session.name, onRenamed, actions.renameSession, t, toast]);
 
   const handleDeleteClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -366,6 +381,7 @@ export function SessionItem({
                   {timeText}
                 </span>
               )}
+              {menuAvailable && (
               <button
                 ref={triggerRef}
                 aria-label={t("More actions")}
@@ -399,6 +415,7 @@ export function SessionItem({
                   <circle cx="19" cy="12" r="2" />
                 </svg>
               </button>
+              )}
             </div>
           )}
         </div>
@@ -435,19 +452,23 @@ export function SessionItem({
             pointerEvents: menuVisible ? "auto" : "none",
           }}
         >
-          <MenuRow
-            index={0}
-            icon={<PencilIcon />}
-            label={t("Rename")}
-            onClick={() => handleMenuItem(beginRename)}
-          />
-          <MenuRow
-            index={1}
-            icon={<TrashIcon />}
-            label={t("Delete")}
-            destructive
-            onClick={() => handleMenuItem(() => handleDeleteClick({ stopPropagation: () => {} } as React.MouseEvent))}
-          />
+          {actions.rename && (
+            <MenuRow
+              index={0}
+              icon={<PencilIcon />}
+              label={t("Rename")}
+              onClick={() => handleMenuItem(beginRename)}
+            />
+          )}
+          {actions.delete && (
+            <MenuRow
+              index={1}
+              icon={<TrashIcon />}
+              label={t("Delete")}
+              destructive
+              onClick={() => handleMenuItem(() => handleDeleteClick({ stopPropagation: () => {} } as React.MouseEvent))}
+            />
+          )}
         </div>,
         document.body
       )}

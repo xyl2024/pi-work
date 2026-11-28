@@ -4,30 +4,34 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
-import type { DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
+import type { AskUserQuestionsQuestionView, DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel, WaitCommandJobView } from "@/lib/shared/tool-call-display";
+import { waitCommandStatusText, type BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
-import { Brain, LoaderCircle } from "lucide-react";
+import { Brain, Check, LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
+import { codeTheme } from "@/lib/client/code-theme";
+import { highlightDiffLines, highlightLines } from "@/components/renderers/CodeTokens";
+import { fileLanguage } from "@/lib/shared/skill-files";
+import { closeOpenFence } from "@/lib/client/streaming-markdown";
+import { hardenSoftBreaks } from "@/lib/client/markdown-breaks";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { useMarkdownComponents, highlightTextAsHtml } from "./utils";
+import { MARKDOWN_COMPONENTS, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
-import { useCollapseNonce } from "./context";
+import { ToolCallSummary } from "./ToolCallSummary";
+import { MarkdownRuntimeProvider, useCollapseNonce, type MarkdownRuntime } from "./context";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
 export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
   if (block.type === "text") {
-    return <TextBlock block={block as TextContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isStreaming} onImageClick={onImageClick} />;
+    return <TextBlock block={block as TextContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isStreaming} onImageClick={onImageClick} cwd={cwd} />;
   }
   if (block.type === "thinking") {
-    return <ThinkingBlock block={block as ThinkingContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isLast && isStreaming} onImageClick={onImageClick} />;
+    return <ThinkingBlock block={block as ThinkingContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isLast && isStreaming} onImageClick={onImageClick} cwd={cwd} />;
   }
   if (block.type === "image") {
     return <ImageBlock block={block as ImageContent} onImageClick={onImageClick} />;
@@ -53,7 +57,6 @@ function ImageBlock({ block, onImageClick }: { block: ImageContent; onImageClick
         <SmartImage
           src={src}
           alt=""
-          loaderSize={96}
           style={{ maxWidth: 240, maxHeight: 240, borderRadius: "var(--radius-sm)", objectFit: "contain", display: "block", border: "1px solid var(--border)" }}
         />
       </span>
@@ -61,20 +64,27 @@ function ImageBlock({ block, onImageClick }: { block: ImageContent; onImageClick
   );
 }
 
-function TextBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick }: { block: TextContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void }) {
+function useMarkdownRuntimeValue(isStreaming?: boolean, onImageClick?: (src: string) => void, baseDir?: string | null): MarkdownRuntime {
+  return useMemo(() => ({ isStreaming, onImageClick, baseDir }), [isStreaming, onImageClick, baseDir]);
+}
+
+function TextBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick, cwd }: { block: TextContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
   const text = highlightTextAsHtml(block.text, keywords, isSearchMatch);
-  const components = useMarkdownComponents(isStreaming, onImageClick);
+  const source = isStreaming ? closeOpenFence(text) : text;
+  const runtime = useMarkdownRuntimeValue(isStreaming, onImageClick, cwd);
 
   return (
-    <div className="markdown-body">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {text}
-      </ReactMarkdown>
-    </div>
+    <MarkdownRuntimeProvider value={runtime}>
+      <div className="markdown-body">
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+          {source}
+        </ReactMarkdown>
+      </div>
+    </MarkdownRuntimeProvider>
   );
 }
 
-function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick }: { block: ThinkingContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void }) {
+function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageClick, cwd }: { block: ThinkingContent; keywords?: string[]; isSearchMatch?: boolean; isStreaming?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const userExpandedRef = useRef(false);
@@ -97,7 +107,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
     });
   };
   const thinkingPreview = useMemo(() => block.thinking.replace(/\s+/g, " ").trim(), [block.thinking]);
-  const components = useMarkdownComponents(isStreaming, onImageClick);
+  const runtime = useMarkdownRuntimeValue(isStreaming, onImageClick, cwd);
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, textarea, select, [contenteditable='true']")) return;
@@ -107,6 +117,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
   };
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
   const text = highlightTextAsHtml(block.thinking, keywords, isSearchMatch);
+  const source = isStreaming ? closeOpenFence(text) : text;
 
   const flowing = Boolean(isStreaming) && !expanded;
   const streamingLine = useMemo(() => {
@@ -154,11 +165,13 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
           </svg>
         </div>
         {expanded && (
-          <div className="thinking-expanded markdown-body">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {text}
-            </ReactMarkdown>
-          </div>
+          <MarkdownRuntimeProvider value={runtime}>
+            <div className="thinking-expanded markdown-body">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                {source}
+              </ReactMarkdown>
+            </div>
+          </MarkdownRuntimeProvider>
         )}
       </div>
     </div>
@@ -167,11 +180,10 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { t } = useI18n();
-  const { isDark } = useTheme();
-  const [expanded, setExpanded] = useState(false);
+  const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
+  const [expanded, setExpanded] = useState(() => view.expandedByDefault);
   const collapseNonce = useCollapseNonce();
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
-  const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
 
   const resultImages = extractToolResultContent(result).images;
   const imageCount = resultImages.length;
@@ -221,9 +233,7 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
         <span style={{ flexShrink: 0, fontWeight: 500, color: view.status === "error" ? "var(--error)" : "inherit" }}>
           {view.label}
         </span>
-        <span title={view.summaryTitle ?? undefined} style={{ flex: "0 1 auto", minWidth: 0, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {view.summary}
-        </span>
+        <ToolCallSummary text={view.summary} overflow={view.summaryOverflow} title={view.summaryTitle ?? undefined} />
         {view.diffStats && (
           <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
             <span>+{view.diffStats.additions}</span>
@@ -241,22 +251,28 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
       </div>
       <div style={{ height: contentHeight ?? "auto", overflow: "hidden", transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none" }}>
         <div ref={contentRef} style={{ overflow: "hidden" }}>
-          {expanded && <ToolCallPanelContent view={view} images={resultImages} isDark={isDark} />}
+          {expanded && <ToolCallPanelContent view={view} images={resultImages} />}
         </div>
       </div>
     </div>
   );
 }
 
-function ToolCallPanelContent({ view, images, isDark }: { view: ToolCallView; images: ImageContent[]; isDark: boolean }) {
+function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: ImageContent[] }) {
   const { panel } = view;
   switch (panel.kind) {
     case "shell":
-      return <ShellToolCallContent panel={panel} copyText={view.copyText} status={view.status} images={images} isDark={isDark} />;
+      return <ShellToolCallContent panel={panel} copyText={view.copyText} status={view.status} images={images} />;
     case "diff":
       return <DiffToolCallContent panel={panel} copyText={view.copyText} images={images} />;
     case "text":
       return <TextToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "subagent":
+      return <SubagentToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "questions":
+      return <AskUserQuestionsToolCallContent panel={panel} copyText={view.copyText} images={images} />;
+    case "wait-command":
+      return <WaitCommandToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "json":
       return <JsonToolCallContent label={view.label} status={view.status} panel={panel} copyText={view.copyText} images={images} />;
     default: {
@@ -295,8 +311,13 @@ const DIFF_LINE_SIGN: Record<DiffLine["kind"], string> = {
 };
 
 const DIFF_LINE_STYLE: Record<DiffLine["kind"], React.CSSProperties> = {
-  added: { background: "var(--diff-add-bg)", color: "var(--diff-add-text)" },
-  removed: { background: "var(--diff-del-bg)", color: "var(--diff-del-text)" },
+  added: { background: "var(--diff-add-bg)" },
+  removed: { background: "var(--diff-del-bg)" },
+};
+
+const DIFF_SIGN_STYLE: Record<DiffLine["kind"], React.CSSProperties> = {
+  added: { color: "var(--diff-add-text)" },
+  removed: { color: "var(--diff-del-text)" },
 };
 
 function DiffToolCallContent({ panel, copyText, images }: {
@@ -305,6 +326,14 @@ function DiffToolCallContent({ panel, copyText, images }: {
   images: ImageContent[];
 }) {
   const { t } = useI18n();
+  const highlighted = useMemo(
+    () => highlightDiffLines(
+      panel.lines.map((line) => line.text),
+      panel.lines.map((line) => (line.kind === "added" ? "add" : "del")),
+      fileLanguage(panel.path),
+    ),
+    [panel.lines, panel.path],
+  );
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -325,8 +354,8 @@ function DiffToolCallContent({ panel, copyText, images }: {
                 key={`${line.kind}-${index}`}
                 style={{ display: "flex", width: "100%", padding: "1px 10px", whiteSpace: "pre", ...DIFF_LINE_STYLE[line.kind] }}
               >
-                <span style={{ width: 16, flexShrink: 0, userSelect: "none" }}>{DIFF_LINE_SIGN[line.kind]}</span>
-                <span>{line.text || " "}</span>
+                <span style={{ width: 16, flexShrink: 0, userSelect: "none", ...DIFF_SIGN_STYLE[line.kind] }}>{DIFF_LINE_SIGN[line.kind]}</span>
+                <span>{highlighted[index]?.length ? highlighted[index] : line.text || " "}</span>
               </div>
             ))}
           </div>
@@ -349,14 +378,25 @@ const SHELL_STATUS_COLOR: Record<ToolCallStatus, string> = {
   success: "var(--success)",
 };
 
-function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
+const STATUS_DOT_STYLE: React.CSSProperties = {
+  width: 6,
+  height: 6,
+  marginTop: 6,
+  borderRadius: "var(--radius-pill)",
+  flexShrink: 0,
+};
+
+function ShellToolCallContent({ panel, copyText, status, images }: {
   panel: ShellPanel;
   copyText: string;
   status: ToolCallStatus;
   images: ImageContent[];
-  isDark: boolean;
 }) {
   const { t } = useI18n();
+  const commandLines = useMemo(
+    () => highlightLines(panel.command.split("\n"), panel.language),
+    [panel.command, panel.language],
+  );
   const bodyStyle: React.CSSProperties = {
     margin: 0,
     padding: "8px 10px",
@@ -382,15 +422,31 @@ function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
         <>
           <span
             aria-hidden
-            style={{ width: 6, height: 6, marginTop: 6, borderRadius: "var(--radius-pill)", background: SHELL_STATUS_COLOR[status], flexShrink: 0 }}
+            style={{ ...STATUS_DOT_STYLE, background: SHELL_STATUS_COLOR[status] }}
           />
-          {panel.cwdName && (
-            <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0, color: "var(--text-dim)" }}>
-              {panel.cwdName}
+          {(panel.cwdName !== "" || panel.timeout !== null || panel.jobId !== null) && (
+            <span style={{ display: "flex", flexDirection: "column", flexShrink: 0, minWidth: 0, color: "var(--text-dim)" }}>
+              {panel.cwdName && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>{panel.cwdName}</span>
+              )}
+              {panel.timeout !== null && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>
+                  {t("(timeout: {seconds})", { seconds: panel.timeout })}
+                </span>
+              )}
+              {panel.jobId !== null && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>
+                  {t("Background job {jobId}", { jobId: panel.jobId })}
+                </span>
+              )}
             </span>
           )}
           <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-            {panel.command}
+            {commandLines.map((nodes, index) => (
+              <span key={index} style={{ display: "block" }}>
+                {nodes.length > 0 ? nodes : "\u00a0"}
+              </span>
+            ))}
           </span>
         </>
       }
@@ -407,7 +463,7 @@ function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
         <div data-scroll-inset style={{ overflowX: "auto" }}>
           <SyntaxHighlighter
             language={panel.language}
-            style={isDark ? vscDarkPlus : vs}
+            style={codeTheme}
             PreTag="pre"
             customStyle={bodyStyle}
             codeTagProps={{ style: codeTagStyle }}
@@ -416,6 +472,99 @@ function ShellToolCallContent({ panel, copyText, status, images, isDark }: {
           </SyntaxHighlighter>
         </div>
       ))}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type WaitCommandPanel = Extract<ToolPanel, { kind: "wait-command" }>;
+
+const WAIT_COMMAND_JOB_ROW_STYLE: React.CSSProperties = {
+  display: "flex",
+  alignItems: "baseline",
+  gap: 8,
+  padding: "2px 0",
+  fontFamily: "var(--font-mono)",
+  fontSize: 12,
+  lineHeight: 1.5,
+};
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+function waitCommandStateColor(state: BackgroundCommandStatus | null, exitCode: number | null): string {
+  if (state === "running") return "var(--warning)";
+  if (state === "exited") return exitCode === 0 ? "var(--success)" : "var(--error)";
+  if (state === "cancelled") return "var(--error)";
+  return "var(--text-dim)";
+}
+
+function waitCommandStateLabel(state: BackgroundCommandStatus | null, exitCode: number | null, t: Translate): string {
+  return state === null ? "" : waitCommandStatusText(state, exitCode, t);
+}
+
+function waitCommandHeaderStatus(
+  panel: { state: BackgroundCommandStatus | null; exitCode: number | null; elapsed: string | null },
+  t: Translate,
+): string {
+  const state = waitCommandStateLabel(panel.state, panel.exitCode, t);
+  if (panel.elapsed === null) return state;
+  return `${state} · ${t("ran {duration}", { duration: panel.elapsed })}`;
+}
+
+function WaitCommandJobRow({ job }: { job: WaitCommandJobView }) {
+  const { t } = useI18n();
+  return (
+    <div style={WAIT_COMMAND_JOB_ROW_STYLE}>
+      <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: waitCommandStateColor(job.state, job.exitCode) }} />
+      <span style={{ flexShrink: 0 }}>{job.jobId}</span>
+      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{waitCommandStateLabel(job.state, job.exitCode, t)}</span>
+      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{job.elapsed}</span>
+      <span style={{ flex: 1, minWidth: 0, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {job.command}
+      </span>
+    </div>
+  );
+}
+
+function WaitCommandToolCallContent({ panel, status, copyText, images }: {
+  panel: WaitCommandPanel;
+  status: ToolCallStatus;
+  copyText: string;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const listLabel = panel.jobs.length === 0
+    ? t("No background jobs")
+    : t("{n} background jobs", { n: panel.jobs.length });
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={panel.jobId === null ? (
+        <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>{listLabel}</span>
+      ) : (
+        <>
+          <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: waitCommandStateColor(panel.state, panel.exitCode) }} />
+          <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0 }}>{panel.jobId}</span>
+          <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>
+            {waitCommandHeaderStatus(panel, t)}
+          </span>
+        </>
+      )}
+    >
+      {panel.jobs.length > 0 && (
+        <div data-scroll-inset style={{ padding: "6px 10px" }}>
+          {panel.jobs.map((job) => <WaitCommandJobRow key={job.jobId} job={job} />)}
+        </div>
+      )}
+      <ToolPanelBody body={panel.output} bodyEmpty={panel.outputEmpty} status={status} />
+      {panel.fullOutputPath !== null && (
+        <div
+          data-scroll-inset
+          style={{ padding: "0 10px 8px", fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.5, color: "var(--text-dim)", wordBreak: "break-all" }}
+        >
+          {t("Full output: {path}", { path: panel.fullOutputPath })}
+        </div>
+      )}
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );
@@ -454,13 +603,27 @@ const PANEL_EMPTY_STYLE: React.CSSProperties = {
 
 type TextPanel = Extract<ToolPanel, { kind: "text" }>;
 
+function ToolPanelBody({ body, bodyEmpty, status }: {
+  body: string | null;
+  bodyEmpty: boolean;
+  status: ToolCallStatus;
+}) {
+  const { t } = useI18n();
+  if (bodyEmpty) return <div style={PANEL_EMPTY_STYLE}>{t("No output")}</div>;
+  if (!body) return null;
+  return (
+    <div data-scroll-inset style={{ ...PANEL_BODY_STYLE, ...(status === "error" ? { color: "var(--error)" } : null) }}>
+      {body}
+    </div>
+  );
+}
+
 function TextToolCallContent({ panel, status, copyText, images }: {
   panel: TextPanel;
   status: ToolCallStatus;
   copyText: string;
   images: ImageContent[];
 }) {
-  const { t } = useI18n();
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -480,13 +643,211 @@ function TextToolCallContent({ panel, status, copyText, images }: {
         </>
       }
     >
-      {panel.bodyEmpty ? (
-        <div style={PANEL_EMPTY_STYLE}>{t("No output")}</div>
-      ) : panel.body ? (
-        <div data-scroll-inset style={{ ...PANEL_BODY_STYLE, ...(status === "error" ? { color: "var(--error)" } : null) }}>
-          {panel.body}
+      <ToolPanelBody body={panel.body} bodyEmpty={panel.bodyEmpty} status={status} />
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type SubagentPanel = Extract<ToolPanel, { kind: "subagent" }>;
+
+const SUBAGENT_PROMPT_STYLE: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  maxHeight: 320,
+  overflowY: "auto",
+  overflowX: "hidden",
+  fontSize: 12,
+  lineHeight: 1.5,
+};
+
+const SUBAGENT_FACT_COLUMN_STYLE: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  flexShrink: 0,
+  maxWidth: "50%",
+  minWidth: 0,
+  color: "var(--text-dim)",
+};
+
+function SubagentToolCallContent({ panel, status, copyText, images }: {
+  panel: SubagentPanel;
+  status: ToolCallStatus;
+  copyText: string;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const hasFacts = panel.headerLabel !== "" || panel.headerSub !== null || panel.timeout !== null;
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={
+        <>
+          {hasFacts && (
+            <span style={SUBAGENT_FACT_COLUMN_STYLE}>
+              {panel.headerLabel !== "" && (
+                <span title={panel.headerLabel} style={PANEL_HEADER_TEXT_STYLE}>{panel.headerLabel}</span>
+              )}
+              {panel.headerSub !== null && (
+                <span title={panel.headerSub} style={PANEL_HEADER_TEXT_STYLE}>{panel.headerSub}</span>
+              )}
+              {panel.timeout !== null && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>{t("(timeout: {seconds})", { seconds: panel.timeout })}</span>
+              )}
+            </span>
+          )}
+          {panel.prompt !== null && (
+            <div data-scroll-inset className="markdown-body" style={SUBAGENT_PROMPT_STYLE}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                {hardenSoftBreaks(panel.prompt)}
+              </ReactMarkdown>
+            </div>
+          )}
+        </>
+      }
+    >
+      <ToolPanelBody body={panel.body} bodyEmpty={panel.bodyEmpty} status={status} />
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type QuestionsPanel = Extract<ToolPanel, { kind: "questions" }>;
+
+const QUESTION_HEADER_CHIP_STYLE: React.CSSProperties = {
+  flexShrink: 0,
+  fontSize: 11,
+  lineHeight: 1.6,
+  color: "var(--text-dim)",
+  background: "var(--bg-panel)",
+  border: "1px solid var(--border-soft)",
+  borderRadius: "var(--radius-pill)",
+  padding: "0 7px",
+};
+
+const QUESTION_RECOMMENDED_STYLE: React.CSSProperties = {
+  flexShrink: 0,
+  fontSize: 10,
+  fontWeight: 600,
+  lineHeight: 1.6,
+  color: "var(--accent)",
+  borderRadius: "var(--radius-pill)",
+  padding: "0 6px",
+};
+
+const QUESTION_SUB_LINE_STYLE: React.CSSProperties = {
+  fontSize: 11.5,
+  lineHeight: 1.45,
+};
+
+function QuestionOptionRow({ label, description, reason, recommended, selected }: {
+  label: string;
+  description: string;
+  reason: string | null;
+  recommended: boolean;
+  selected: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
+        <span style={{ width: 12, flexShrink: 0, display: "inline-flex", color: "var(--accent)", opacity: selected ? 1 : 0 }}>
+          <Check size={12} strokeWidth={3} aria-hidden />
+        </span>
+        <span style={{ fontSize: 12.5, color: selected ? "var(--text)" : "var(--text-muted)", fontWeight: selected ? 600 : 400 }}>
+          {label}
+        </span>
+        {recommended && <span style={QUESTION_RECOMMENDED_STYLE}>{t("Recommended")}</span>}
+      </div>
+      {(description !== "" || reason !== null) && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 1, paddingLeft: 18 }}>
+          {description !== "" && (
+            <span style={{ ...QUESTION_SUB_LINE_STYLE, color: "var(--text-dim)" }}>{description}</span>
+          )}
+          {reason !== null && (
+            <span style={{ ...QUESTION_SUB_LINE_STYLE, color: "var(--text-muted)", borderLeft: "2px solid var(--accent)", paddingLeft: 6 }}>
+              {reason}
+            </span>
+          )}
         </div>
-      ) : null}
+      )}
+    </div>
+  );
+}
+
+function QuestionRow({ question, first }: { question: AskUserQuestionsQuestionView; first: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      data-scroll-inset
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 5,
+        padding: "8px 10px",
+        borderTop: first ? "none" : "1px solid var(--border-soft)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "baseline", gap: 7, minWidth: 0 }}>
+        {question.header !== "" && <span style={QUESTION_HEADER_CHIP_STYLE}>{question.header}</span>}
+        <span style={{ minWidth: 0, fontSize: 13, lineHeight: 1.5, color: "var(--text)" }}>{question.question}</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        {question.options.map((option, index) => (
+          <QuestionOptionRow
+            key={index}
+            label={option.label}
+            description={option.description}
+            reason={option.reason}
+            recommended={option.recommended}
+            selected={option.selected}
+          />
+        ))}
+        {question.otherAnswer !== null && (
+          <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+            <span style={{ width: 12, flexShrink: 0, display: "inline-flex", color: "var(--accent)" }}>
+              <Check size={12} strokeWidth={3} aria-hidden />
+            </span>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text)" }}>{t("Other")}</span>
+            <span style={{ minWidth: 0, fontSize: 12.5, color: "var(--text-muted)" }}>{question.otherAnswer}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AskUserQuestionsToolCallContent({ panel, copyText, images }: {
+  panel: QuestionsPanel;
+  copyText: string;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const count = panel.questions.length;
+  const resultStyle: React.CSSProperties = { ...PANEL_BODY_STYLE, borderTop: "1px solid var(--border-soft)" };
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={
+        <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}>
+          {count === 1 ? t("One question") : t("{n} questions", { n: count })}
+        </span>
+      }
+    >
+      {panel.questions.map((question, index) => (
+        <QuestionRow key={index} question={question} first={index === 0} />
+      ))}
+      {panel.note !== null && (
+        <div data-scroll-inset style={{ ...resultStyle, color: "var(--text-muted)" }}>
+          {panel.note}
+        </div>
+      )}
+      {!panel.structured &&
+        (panel.resultEmpty ? (
+          <div style={{ ...resultStyle, ...PANEL_EMPTY_STYLE }}>{t("No output")}</div>
+        ) : panel.result !== null ? (
+          <div data-scroll-inset style={resultStyle}>{panel.result}</div>
+        ) : null)}
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );
@@ -543,7 +904,6 @@ function ToolResultImages({ images }: { images: ImageContent[] }) {
             <SmartImage
               src={item.src}
               alt=""
-              loaderSize={96}
               style={{ maxWidth: 240, maxHeight: 240, borderRadius: "var(--radius-sm)", objectFit: "contain", display: "block", border: "1px solid var(--border)" }}
             />
           </span>

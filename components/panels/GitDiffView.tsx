@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { GitDiffFile, GitStatusResponse } from "@/lib/shared/git-diff-types";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { GitDiffViewer } from "./GitDiffViewer";
 
 interface Props {
@@ -27,6 +28,7 @@ export const GIT_STATUS_COLOR: Record<GitDiffFile["status"], string> = {
 
 export function GitDiffView({ cwd, status }: Props) {
   const { t } = useI18n();
+  const access = useFileAccess();
 
   const [staged, setStaged] = useState(false);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -43,11 +45,7 @@ export function GitDiffView({ cwd, status }: Props) {
     setDiffLoading(true);
     setDiffError(null);
     try {
-      const res = await fetch(
-        `/api/git/diff?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(path)}&staged=${stagedSide ? "1" : "0"}`,
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { diff: string | null; truncated: boolean };
+      const data = await access.loadFileDiff(cwd, path, stagedSide);
       setDiffText(data.diff);
       setDiffTruncated(data.truncated);
     } catch (e) {
@@ -56,7 +54,7 @@ export function GitDiffView({ cwd, status }: Props) {
     } finally {
       setDiffLoading(false);
     }
-  }, [cwd]);
+  }, [cwd, access]);
 
   useEffect(() => {
     if (!selectedPath) {

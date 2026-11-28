@@ -5,6 +5,7 @@ export const common = {
   "Provider name": "提供商名称",
 
   "Cancel": "取消",
+  "Confirm": "确认",
   "Leave while work is in progress?": "工作尚未完成，确认离开？",
   "Unsaved changes will be lost. Work in progress will either stop or keep running in the background.":
     "未保存的更改将会丢失；进行中的工作可能会停止，也可能在后台继续。",

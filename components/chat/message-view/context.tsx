@@ -25,6 +25,35 @@ export function useFileLinkHandler(): FileLinkHandler | null {
   return useContext(FileLinkContext);
 }
 
+export interface PiWorkUiReplyHandler {
+  send: (text: string) => void;
+  fill: (text: string) => void;
+}
+
+const PiWorkUiReplyContext = createContext<PiWorkUiReplyHandler | null>(null);
+
+export const PiWorkUiReplyProvider = PiWorkUiReplyContext.Provider;
+
+export function usePiWorkUiReply(): PiWorkUiReplyHandler | null {
+  return useContext(PiWorkUiReplyContext);
+}
+
+export interface MarkdownRuntime {
+  isStreaming?: boolean;
+  onImageClick?: (src: string) => void;
+  baseDir?: string | null;
+}
+
+const EMPTY_MARKDOWN_RUNTIME: MarkdownRuntime = {};
+
+const MarkdownRuntimeContext = createContext<MarkdownRuntime>(EMPTY_MARKDOWN_RUNTIME);
+
+export const MarkdownRuntimeProvider = MarkdownRuntimeContext.Provider;
+
+export function useMarkdownRuntime(): MarkdownRuntime {
+  return useContext(MarkdownRuntimeContext);
+}
+
 const MessageCallMetricsContext = createContext<ReadonlyMap<string, readonly MessageCallMetrics[]> | null>(null);
 
 export const MessageCallMetricsProvider = MessageCallMetricsContext.Provider;

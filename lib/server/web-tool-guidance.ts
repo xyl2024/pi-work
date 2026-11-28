@@ -7,6 +7,22 @@ import {
 
 export type SystemPromptAppendMode = "default" | "prefix" | "override";
 
+export const PI_WORK_ROLE_PROMPT_BLOCK = `Role:
+- Your name is Pi.
+- The current product name is Pi Work.
+
+Additional guidelines:
+- Always consider using skill for task that matches the skill description.
+- When showing files, use format like this: [filename](/path/to/file), rather than inline codeblock \`/path/to/file\`.
+- When displaying images, use a format like this: ![image](/path/to/imagefile) so they render on the pi-work web interface.
+- When writing code, write clean, self-explanatory code and avoid redundant comments.
+- When writing documents, notes, or skills, keep them concise and avoid a lot of fluff.
+
+Response style:
+- Always response the user in authentic and colloquial Chinese.
+- Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
+- When you need to show "changes", you could use a diff code block.`;
+
 export function webToolGuidanceBlocks(sessionHasTool: (name: string) => boolean): string[] {
   const blocks: string[] = [];
   if (sessionHasTool(WEB_SEARCH_TOOL_NAME)) blocks.push(WEB_SEARCH_SYSTEM_PROMPT_BLOCK);
@@ -20,19 +36,30 @@ export function composeAppendSystemPrompt(input: {
   sessionBlocks: string[];
   webBlocks: string[];
   memoryBlock?: string | null;
+  uiBlock?: string | null;
 }): string[] {
-  if (input.mode === "override") return input.baseAppend;
+  const uiBlocks = input.uiBlock ? [input.uiBlock] : [];
+  if (input.mode === "override") return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...uiBlocks];
   const memoryBlocks = input.memoryBlock ? [input.memoryBlock] : [];
-  if (input.mode === "prefix") return [...input.baseAppend, ...input.webBlocks, ...memoryBlocks];
-  return [...input.baseAppend, ...input.sessionBlocks, ...input.webBlocks, ...memoryBlocks];
+  if (input.mode === "prefix")
+    return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...input.webBlocks, ...memoryBlocks, ...uiBlocks];
+  return [
+    PI_WORK_ROLE_PROMPT_BLOCK,
+    ...input.baseAppend,
+    ...input.sessionBlocks,
+    ...input.webBlocks,
+    ...memoryBlocks,
+    ...uiBlocks,
+  ];
 }
 
 export function composeOverrideSystemPrompt(
   overrideText: string,
   webBlocks: string[],
   memoryBlock?: string | null,
+  uiBlock?: string | null,
 ): string {
-  const blocks = memoryBlock ? [...webBlocks, memoryBlock] : webBlocks;
-  if (blocks.length === 0) return overrideText;
-  return `${overrideText}\n\n${blocks.join("\n\n")}`;
+  const blocks = [...webBlocks, ...(memoryBlock ? [memoryBlock] : []), ...(uiBlock ? [uiBlock] : [])];
+  if (blocks.length === 0) return `${PI_WORK_ROLE_PROMPT_BLOCK}\n\n${overrideText}`;
+  return `${PI_WORK_ROLE_PROMPT_BLOCK}\n\n${overrideText}\n\n${blocks.join("\n\n")}`;
 }

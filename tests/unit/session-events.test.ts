@@ -765,6 +765,8 @@ function agentEnd(): AgentEndEvent {
   return { type: "agent_end", messages: [], willRetry: false };
 }
 
+const agentSettled: SessionEvent = { type: "agent_settled" };
+
 function compactionEnd(overrides: Partial<CompactionEndEvent> = {}): CompactionEndEvent {
   return { type: "compaction_end", reason: "threshold", result: undefined, aborted: false, willRetry: false, ...overrides };
 }
@@ -809,8 +811,17 @@ describe("session event reducer: turn and phase", () => {
     expect(reduction.state.pendingAssistantError).toBe("boom");
   });
 
-  it("closes a clean body turn with the success sound and a happy bot", () => {
+  it("keeps the turn open while the run may still retry or continue", () => {
     const reduction = reduceSessionEvent(midTurn({ lastAssistantIsBody: true }), agentEnd());
+
+    expect(reduction.state.agentRunning).toBe(true);
+    expect(reduction.state.agentPhase).toEqual({ kind: "waiting_model" });
+    expect(reduction.state.retryInfo).not.toBeNull();
+    expect(reduction.effects).toEqual([]);
+  });
+
+  it("closes a clean body turn with the success sound and a happy bot", () => {
+    const reduction = reduceSessionEvent(midTurn({ lastAssistantIsBody: true }), agentSettled);
 
     expect(reduction.state.agentRunning).toBe(false);
     expect(reduction.state.isCompacting).toBe(false);
@@ -827,15 +838,17 @@ describe("session event reducer: turn and phase", () => {
   });
 
   it("surfaces a pending model error at the end of the turn", () => {
-    const state = midTurn({ pendingAssistantError: "boom" });
+    const ended = reduceSessionEvent(midTurn({ pendingAssistantError: "boom" }), agentEnd());
 
-    const reduction = reduceSessionEvent(state, agentEnd());
+    expect(ended.state.runtimeError).toBe("boom");
+    expect(ended.state.pendingAssistantError).toBe("boom");
+    expect(ended.effects).toEqual([{ kind: "show_error_toast", message: "boom" }]);
 
-    expect(reduction.state.runtimeError).toBe("boom");
-    expect(reduction.state.pendingAssistantError).toBeNull();
-    expect(reduction.effects).toEqual([
+    const settled = reduceSessionEvent(ended.state, agentSettled);
+
+    expect(settled.state.pendingAssistantError).toBeNull();
+    expect(settled.effects).toEqual([
       { kind: "settle_stream", message: null, keepForError: true },
-      { kind: "show_error_toast", message: "boom" },
       { kind: "play_ui_sound", sound: "agent_failure" },
       { kind: "flash_bot_state", stateKey: "waking" },
       { kind: "reload_session_after_turn" },
@@ -844,22 +857,24 @@ describe("session event reducer: turn and phase", () => {
   });
 
   it("stays silent when a tool-only turn ends without an error", () => {
-    const reduction = reduceSessionEvent(midTurn({ lastAssistantIsBody: false }), agentEnd());
+    const reduction = reduceSessionEvent(midTurn({ lastAssistantIsBody: false }), agentSettled);
 
     expect(kindsOf(reduction.effects)).not.toContain("play_ui_sound");
     expect(reduction.effects).toContainEqual({ kind: "flash_bot_state", stateKey: "waking" });
   });
 
   it("counts an empty pending error as a failed turn but shows no toast", () => {
-    const state = midTurn({ pendingAssistantError: "", lastAssistantIsBody: true });
+    const ended = reduceSessionEvent(midTurn({ pendingAssistantError: "", lastAssistantIsBody: true }), agentEnd());
 
-    const reduction = reduceSessionEvent(state, agentEnd());
+    expect(ended.state.runtimeError).toBeNull();
+    expect(ended.effects).toEqual([]);
 
-    expect(reduction.state.runtimeError).toBeNull();
-    expect(reduction.state.pendingAssistantError).toBe("");
-    expect(reduction.effects).toContainEqual({ kind: "settle_stream", message: null, keepForError: true });
-    expect(kindsOf(reduction.effects)).not.toContain("show_error_toast");
-    expect(kindsOf(reduction.effects)).toContain("play_ui_sound");
+    const settled = reduceSessionEvent(ended.state, agentSettled);
+
+    expect(settled.state.pendingAssistantError).toBeNull();
+    expect(settled.effects).toContainEqual({ kind: "settle_stream", message: null, keepForError: true });
+    expect(kindsOf(settled.effects)).not.toContain("show_error_toast");
+    expect(kindsOf(settled.effects)).toContain("play_ui_sound");
   });
 
   it("shows the auto-retry counter while a retry is pending", () => {
@@ -931,7 +946,7 @@ describe("session event reducer: turn and phase", () => {
       { type: "compaction_start", reason: "threshold" },
     );
 
-    expect(reduction.state.agentRunning).toBe(true);
+    expect(reduction.state.agentRunning).toBe(false);
     expect(reduction.state.isCompacting).toBe(true);
     expect(reduction.state.agentPhase).toEqual({ kind: "compacting" });
     expect(reduction.effects).toEqual([]);
@@ -948,27 +963,49 @@ describe("session event reducer: turn and phase", () => {
     expect(reduction.effects).toEqual([]);
   });
 
-  it("closes the turn and resyncs from disk when compaction finishes", () => {
+  it("keeps a mid-run compaction's run going instead of closing the turn", () => {
     const state = midTurn({ isCompacting: true, agentPhase: { kind: "compacting" } });
+
+    const reduction = reduceSessionEvent(state, compactionEnd());
+
+    expect(reduction.state.isCompacting).toBe(false);
+    expect(reduction.state.agentRunning).toBe(true);
+    expect(reduction.state.agentPhase).toEqual({ kind: "waiting_model" });
+    expect(reduction.effects).toEqual([]);
+  });
+
+  it("resyncs from disk once a compaction ends outside a run", () => {
+    const state = createSessionRuntimeState({ isCompacting: true, agentPhase: { kind: "compacting" } });
 
     const reduction = reduceSessionEvent(state, compactionEnd());
 
     expect(reduction.state.isCompacting).toBe(false);
     expect(reduction.state.agentRunning).toBe(false);
     expect(reduction.state.agentPhase).toBeNull();
-    expect(reduction.effects).toEqual([
-      { kind: "settle_stream", message: null, keepForError: false },
-      { kind: "reload_session_after_compaction", aborted: false },
-    ]);
+    expect(reduction.effects).toEqual([{ kind: "reload_session_after_compaction", aborted: false }]);
+  });
+
+  it("ends the manual compaction's turn even though the client marked it running", () => {
+    const state = midTurn({ isCompacting: true, agentPhase: { kind: "compacting" } });
+
+    const reduction = reduceSessionEvent(state, compactionEnd({ reason: "manual" }));
+
+    expect(reduction.state.isCompacting).toBe(false);
+    expect(reduction.state.agentRunning).toBe(false);
+    expect(reduction.state.agentPhase).toBeNull();
+    expect(reduction.effects).toEqual([{ kind: "reload_session_after_compaction", aborted: false }]);
   });
 
   it("does not re-read an aborted compaction", () => {
-    const reduction = reduceSessionEvent(midTurn({ isCompacting: true }), compactionEnd({ aborted: true }));
+    const reduction = reduceSessionEvent(
+      createSessionRuntimeState({ isCompacting: true }),
+      compactionEnd({ aborted: true }),
+    );
 
     expect(reduction.effects).toContainEqual({ kind: "reload_session_after_compaction", aborted: true });
   });
 
-  it("reports a compaction error without tearing the retry down", () => {
+  it("reports a compaction error without tearing the run down", () => {
     const retrying = reduceSessionEvent(
       midTurn({ isCompacting: true }),
       compactionEnd({ willRetry: true, errorMessage: "summary failed" }),
@@ -981,11 +1018,8 @@ describe("session event reducer: turn and phase", () => {
       midTurn({ isCompacting: true }),
       compactionEnd({ errorMessage: "summary failed" }),
     );
-    expect(kindsOf(done.effects)).toEqual([
-      "settle_stream",
-      "show_compaction_error_toast",
-      "reload_session_after_compaction",
-    ]);
+    expect(done.state.agentRunning).toBe(true);
+    expect(kindsOf(done.effects)).toEqual(["show_compaction_error_toast"]);
   });
 
   it("mirrors the model's thinking level", () => {
@@ -1037,6 +1071,7 @@ describe("session event reducer: turn and phase", () => {
   it("counts the turn and phase events among the reduced events", () => {
     expect(isReducedSessionEvent(agentStart)).toBe(true);
     expect(isReducedSessionEvent(agentEnd())).toBe(true);
+    expect(isReducedSessionEvent(agentSettled)).toBe(true);
     expect(isReducedSessionEvent(compactionEnd())).toBe(true);
     expect(isReducedSessionEvent({ type: "thinking_level_changed", level: "off" })).toBe(true);
     expect(isReducedSessionEvent({ type: "permission_mode_changed", mode: "confirm" })).toBe(true);
@@ -1044,7 +1079,6 @@ describe("session event reducer: turn and phase", () => {
 });
 
 const IGNORED_EVENT_SAMPLES: SessionEvent[] = [
-  { type: "agent_settled" },
   { type: "turn_start" },
   { type: "turn_end", message: { role: "assistant" }, toolResults: [] },
   { type: "entry_appended", entry: { id: "e1" } },
@@ -1117,6 +1151,7 @@ describe("session event reducer: replay idempotency", () => {
       },
       { name: "agent_start", state: midTurn(), event: agentStart },
       { name: "agent_end", state: midTurn({ lastAssistantIsBody: true }), event: agentEnd() },
+      { name: "agent_settled", state: midTurn({ lastAssistantIsBody: true }), event: agentSettled },
       {
         name: "auto_retry_start",
         state: midTurn(),
@@ -1202,6 +1237,10 @@ describe("session event reducer: a turn from start to close", () => {
     expect(state.agentRunning).toBe(true);
 
     state = reduceSessionEvent(state, agentEnd()).state;
+    expect(state.agentRunning).toBe(true);
+    expect(state.agentPhase).toEqual({ kind: "waiting_model" });
+
+    state = reduceSessionEvent(state, agentSettled).state;
     expect(state.agentRunning).toBe(false);
     expect(state.isCompacting).toBe(false);
     expect(state.agentPhase).toBeNull();

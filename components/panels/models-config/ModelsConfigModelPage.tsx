@@ -1,15 +1,13 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
-import { ModelConnectionTest } from "@/components/settings/models-config/ModelConnectionTest";
 import { ModelFields } from "@/components/settings/models-config/ModelFields";
-import { FormDangerZone, FormRawSection } from "@/components/panels/models-config/FormTail";
+import { FormRawSection } from "@/components/panels/models-config/FormTail";
 import {
   applyModelsConfigRawEdit,
   beginModelsConfigRawEdit,
   cancelModelsConfigRawEdit,
   openModelsConfigFillModel,
-  requestModelsConfigModelDelete,
   selectModelsConfigProblem,
   updateModelsConfigModel,
   updateModelsConfigRawEdit,
@@ -64,19 +62,7 @@ export function ModelsConfigModelPage({ providerName, index }: { providerName: s
           onCancel={cancelModelsConfigRawEdit}
           onApply={applyModelsConfigRawEdit}
         />
-
-        <FormDangerZone
-          labelKey="Delete model"
-          onDelete={() => requestModelsConfigModelDelete(providerName, index)}
-        />
       </div>
-
-      <ModelConnectionTest
-        provider={providerName}
-        modelId={model.id}
-        disabled={state.saving}
-        sticky
-      />
     </div>
   );
 }

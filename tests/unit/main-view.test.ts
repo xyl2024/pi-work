@@ -12,6 +12,7 @@ import {
   type MainViewAction,
   type MainViewState,
 } from "@/lib/shared/mainView";
+import { OPEN_CHANNEL_LABEL_KEYS } from "@/lib/shared/open-management";
 
 function reduce(state: MainViewState, ...actions: MainViewAction[]): MainViewState {
   return actions.reduce(mainViewReducer, state);
@@ -145,7 +146,7 @@ describe("mainView registry", () => {
       "channels",
       "tokens",
       "memory",
-      "openApi",
+      "openManagement",
     ]);
     expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
@@ -232,19 +233,33 @@ describe("mainView registry", () => {
     );
   });
 
-  it("registers open API management as the last main view", () => {
-    expect(MAIN_VIEW_KINDS.indexOf("openApi")).toBe(MAIN_VIEW_KINDS.length - 1);
-    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.navPriority).toBe(7);
-    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.labelKey).toBe("Open API management");
-    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.backLabelKey).toBe("Back to chat");
-    expect(ZH_TRANSLATIONS["Open API management"]).toBe("开放接口管理");
+  it("names the two open channels in both languages", () => {
+    expect(OPEN_CHANNEL_LABEL_KEYS).toEqual({ api: "API channel", h5: "H5 channel" });
+    expect(ZH_TRANSLATIONS["API channel"]).toBe("接口");
+    expect(ZH_TRANSLATIONS["H5 channel"]).toBe("H5");
+    expect(EN_TRANSLATIONS["API channel"]).toBe("API channel");
+    expect(EN_TRANSLATIONS["H5 channel"]).toBe("H5 channel");
+  });
+
+  it("registers open management as the last main view", () => {
+    expect(MAIN_VIEW_KINDS.indexOf("openManagement")).toBe(MAIN_VIEW_KINDS.length - 1);
+    expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.navPriority).toBe(7);
+    expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.labelKey).toBe("Open management");
+    expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.backLabelKey).toBe("Back to chat");
+    expect(ZH_TRANSLATIONS["Open management"]).toBe("开放管理");
     expect(ZH_TRANSLATIONS["Back to chat"]).toBe("会话");
-    expect(EN_TRANSLATIONS["Open API management"]).toBe("Open API management");
-    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.commands?.[0]?.labelKey).toBe("Open API settings");
-    expect(MAIN_VIEW_SPEC_BY_KIND.openApi.commands?.[0]?.keywords).toEqual(
-      expect.arrayContaining(["open api", "api", "token", "curl", "接口", "开放接口"]),
+    expect(EN_TRANSLATIONS["Open management"]).toBe("Open management");
+    expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.commands?.[0]?.labelKey).toBe("Open management");
+    expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.commands?.[0]?.keywords).toEqual(
+      expect.arrayContaining(["open management", "open api", "api", "token", "curl", "h5", "开放", "接口"]),
     );
-    expect(ZH_TRANSLATIONS["Open API settings"]).toBe("开放接口设置");
+  });
+
+  it("keeps the retired open API wording out of the dictionaries", () => {
+    expect(ZH_TRANSLATIONS).not.toHaveProperty("Open API management");
+    expect(ZH_TRANSLATIONS).not.toHaveProperty("Open API settings");
+    expect(EN_TRANSLATIONS).not.toHaveProperty("Open API management");
+    expect(EN_TRANSLATIONS).not.toHaveProperty("Open API settings");
   });
 
   it("reaches scheduled tasks through english and chinese keywords", () => {

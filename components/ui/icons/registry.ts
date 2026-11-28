@@ -27,6 +27,7 @@ import {
   JsonIcon,
   KeyIcon,
   LanguageIcon,
+  LightbulbIcon,
   LlmAuditGlyphIcon,
   MinusIcon,
   MinimizeIcon,
@@ -36,6 +37,7 @@ import {
   PaletteIcon,
   PanelRightIcon,
   PlusIcon,
+  PuzzleIcon,
   RefreshIcon,
   SearchIcon,
   ShieldIcon,
@@ -46,7 +48,6 @@ import {
   SunIcon,
   TerminalGlyphIcon,
   TokensChartIcon,
-  ToolIcon,
   TrashIcon,
   UserIcon,
   VolumeIcon,
@@ -60,7 +61,6 @@ import {
   TerminalIcon,
   TokensIcon,
   TranslateIcon,
-  WrenchIcon,
 } from "./animated";
 
 export const ICONS = {
@@ -91,6 +91,7 @@ export const ICONS = {
   json: JsonIcon,
   key: KeyIcon,
   language: LanguageIcon,
+  lightbulb: LightbulbIcon,
   llmAudit: LlmAuditGlyphIcon,
   minus: MinusIcon,
   maximize: MaximizeIcon,
@@ -100,6 +101,7 @@ export const ICONS = {
   palette: PaletteIcon,
   panelRight: PanelRightIcon,
   plus: PlusIcon,
+  puzzle: PuzzleIcon,
   refresh: RefreshIcon,
   search: SearchIcon,
   shield: ShieldIcon,
@@ -112,7 +114,7 @@ export const ICONS = {
   terminal: TerminalGlyphIcon,
   terminalBox: TerminalBoxIcon,
   gitBranch: GitBranchIcon,
-  tool: ToolIcon,
+  tool: PuzzleIcon,
   trash: TrashIcon,
   user: UserIcon,
   volume: VolumeIcon,
@@ -126,7 +128,6 @@ export const ANIMATED_ICONS = {
   terminal: TerminalIcon,
   tokens: TokensIcon,
   translate: TranslateIcon,
-  wrench: WrenchIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

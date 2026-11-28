@@ -6,5 +6,4 @@ export {
   TerminalIcon,
   TokensIcon,
   TranslateIcon,
-  WrenchIcon,
 } from "@/components/ui/animated-icons";

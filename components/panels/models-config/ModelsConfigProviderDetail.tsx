@@ -5,6 +5,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui/ProviderIcon";
 import { ModelTable } from "@/components/settings/models-config/ModelTable";
+import { useModelsConfigDeleteConfirm } from "./useModelsConfigDeleteConfirm";
+import { ConnectionTestDialog, type ConnectionTestTarget } from "./ConnectionTestDialog";
 import { modelsConfigProviderKindLabel } from "@/lib/shared/models-config-filter";
 import {
   openModelsConfigAddModelName,
@@ -13,6 +15,8 @@ import {
   openModelsConfigModel,
   openModelsConfigOAuth,
   openModelsConfigProviderForm,
+  requestModelsConfigModelDelete,
+  requestModelsConfigProviderDelete,
   useModelsConfigPanel,
 } from "@/lib/client/models-config-panel";
 import styles from "./models-config.module.css";
@@ -20,6 +24,8 @@ import styles from "./models-config.module.css";
 export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
   const { view: state } = useModelsConfigPanel();
+  const confirmDelete = useModelsConfigDeleteConfirm();
+  const [testTarget, setTestTarget] = useState<ConnectionTestTarget | null>(null);
   const { config, providerNames, selected, oauthProviders, apiKeyProviders } = state;
   const [search, setSearch] = useState({ key: "", query: "" });
 
@@ -99,9 +105,26 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
             </button>
           )}
           {kind === "custom" && (
-            <button type="button" className={styles.button} onClick={() => openModelsConfigProviderForm(selectedProvider)}>
-              {t("Settings")}
-            </button>
+            <>
+              <button type="button" className={styles.button} onClick={() => openModelsConfigProviderForm(selectedProvider)}>
+                {t("Settings")}
+              </button>
+              <button
+                type="button"
+                className={styles.dangerIconButton}
+                aria-label={t("Delete provider")}
+                title={t("Delete provider")}
+                onClick={() => {
+                  void confirmDelete(() => requestModelsConfigProviderDelete(selectedProvider));
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                  <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
+                </svg>
+              </button>
+            </>
           )}
         </section>
       </div>
@@ -150,12 +173,21 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                   key: `${selectedProvider}:${index}:${model.id}`,
                   model,
                   onOpen: () => openModelsConfigModel(selectedProvider, index),
+                  onTest: model.id ? () => setTestTarget({
+                    provider: selectedProvider,
+                    displayName: title,
+                    modelIds: [model.id],
+                  }) : undefined,
+                  onRemove: () => {
+                    void confirmDelete(() => requestModelsConfigModelDelete(selectedProvider, index));
+                  },
                 }))}
               />
             </div>
           )}
         </div>
       )}
+      {testTarget && <ConnectionTestDialog target={testTarget} onClose={() => setTestTarget(null)} />}
     </div>
   );
 }

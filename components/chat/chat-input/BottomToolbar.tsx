@@ -18,6 +18,8 @@ import {
   type ThinkingLevel,
 } from "../ThinkingPicker";
 import { MoreMenu, type CollapsedMenuEntry } from "../MoreMenu";
+import { VoiceInputButton } from "./VoiceInputButton";
+import type { VoiceInputPhase } from "@/lib/shared/voice-input";
 import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./metrics";
 import { useToolbarLayout } from "./hooks/useToolbarLayout";
 import { ICONS } from "../../ui/icons";
@@ -36,6 +38,7 @@ export interface BottomToolbarProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   isStreaming: boolean;
 
+  attachFiles?: boolean;
   composerPicker: ComposerPickerStore;
   onPickComposerImage: () => void;
   onSelectComposerSkill: (resource: SlashResource) => void;
@@ -77,12 +80,21 @@ export interface BottomToolbarProps {
   showNotifyPicker?: boolean;
   notifyChannelId?: string | null;
   onNotifyChannelChange?: (channelId: string | null) => void;
+
+  voiceInput?: {
+    phase: VoiceInputPhase;
+    elapsedMs: number;
+    level: number;
+    disabled: boolean;
+    onToggle: () => void;
+  } | null;
 }
 
 export function BottomToolbar(props: BottomToolbarProps) {
   const {
     t,
     isStreaming,
+    attachFiles,
     composerPicker,
     onPickComposerImage,
     onSelectComposerSkill,
@@ -100,6 +112,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     onToolSelectionChange, onEnsureAvailableTools,
     customExpanded, toggleCustomExpanded,
     showNotifyPicker = false, notifyChannelId = null, onNotifyChannelChange,
+    voiceInput = null,
   } = props;
 
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
@@ -158,8 +171,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
     ? currentThinkingMapped
     : currentThinkingLevel;
 
-  const handleToolSelectionChangeLocal = onToolSelectionChange ?? (() => {});
-
   const permissionFullAccess = permissionMode === "full_access";
 
   const { containerRef, layout, width } = useToolbarLayout();
@@ -201,7 +212,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
         },
       });
     }
-    if (toolsCollapsed && !isStreaming) {
+    if (toolsCollapsed && !isStreaming && onToolSelectionChange) {
       entries.push({
         key: "tools",
         label: t("Tools"),
@@ -220,7 +231,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     return entries;
   }, [
     thinkingCollapsed, toolsCollapsed, cwdCollapsed,
-    onThinkingLevelChange, onCwdChange, isStreaming,
+    onThinkingLevelChange, onToolSelectionChange, onCwdChange, isStreaming,
     t, currentThinkingDisplay, currentThinkingLevel, availableLevels, cwd,
   ]);
 
@@ -230,7 +241,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
       style={{ marginTop: chatInputMetrics.toolbarGap, display: "flex", alignItems: "center", gap: layout.buttonGap }}
     >
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: chatInputMetrics.groupGap }}>
-        <ComposerPicker
+        {attachFiles !== false && <ComposerPicker
           picker={composerPicker}
           onPickImage={onPickComposerImage}
           cwd={cwd}
@@ -238,7 +249,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           onSelectSkill={onSelectComposerSkill}
           onInsertText={onInsertComposerText}
           onOpenSkillsPanel={onOpenSkillsPanel}
-        />
+        />}
         {!modelOptionsEmpty && (
           <Tooltip
             content={modelMetaTooltip}
@@ -350,7 +361,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             labelVisible={showThinkingLabel}
           />
         )}
-        {!isStreaming && !toolsCollapsed && (
+        {!isStreaming && !toolsCollapsed && onToolSelectionChange && (
           <div ref={toolDropdownRef}>
             <button
               type="button"
@@ -387,7 +398,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             </button>
           </div>
         )}
-        {!isStreaming && (
+        {!isStreaming && onToolSelectionChange && (
           <ToolsPickerModal
             open={toolsPickerOpen}
             toolSelection={toolSelection}
@@ -395,7 +406,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             toolsLoading={toolsLoading}
             toolsError={toolsError}
             customExpanded={customExpanded}
-            onToggleTool={handleToolSelectionChangeLocal}
+            onToggleTool={onToolSelectionChange}
             onRetryEnsureTools={onEnsureAvailableTools}
             onToggleCustomExpanded={toggleCustomExpanded}
             onClose={() => setToolsPickerOpen(false)}
@@ -457,6 +468,16 @@ export function BottomToolbar(props: BottomToolbarProps) {
           />
         )}
         <MoreMenu collapsedItems={collapsedEntries} />
+        {voiceInput && (
+          <VoiceInputButton
+            phase={voiceInput.phase}
+            elapsedMs={voiceInput.elapsedMs}
+            level={voiceInput.level}
+            disabled={voiceInput.disabled}
+            size={chatInputMetrics.toolbarButton}
+            onClick={voiceInput.onToggle}
+          />
+        )}
       </div>
     </div>
   );

@@ -6,20 +6,14 @@ import { useI18n } from "@/hooks/useI18n";
 import { useTheme } from "@/hooks/useTheme";
 import { useMonacoLoader } from "@/hooks/useMonacoLoader";
 import { PI_WORK_DARK_THEME_NAME } from "@/lib/client/monaco-theme";
-import { encodeFilePathForApi, getFileName } from "@/lib/shared/file-paths";
+import { getFileName } from "@/lib/shared/file-paths";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { getFileLanguage } from "@/lib/shared/monaco-language-map";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { formatSize, toggleBtnStyle, type FileViewerProps } from "./utils";
 
 const FILE_SIZE_WARN_BYTES = 5 * 1024 * 1024;
 const FILE_SIZE_DEGRADE_BYTES = 50 * 1024 * 1024;
-
-interface FileContent {
-	content: string;
-	language: string;
-	size: number;
-	mtime?: string | null;
-}
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -34,6 +28,8 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 }, ref) {
 	const { isDark } = useTheme();
 	const { t } = useI18n();
+	const access = useFileAccess();
+	const locked = access.readOnly;
 	const fileName = getFileName(filePath);
 	const langInfo = useMemo(() => getFileLanguage(filePath), [filePath]);
 
@@ -46,7 +42,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	const [error, setError] = useState<string | null>(null);
 	const [reloadKey, setReloadKey] = useState(0);
 
-	const [editMode, setEditMode] = useState(initialEditMode);
+	const [editMode, setEditMode] = useState(!access.readOnly && initialEditMode);
 	const [wrapLines, setWrapLines] = useState(false);
 	const [dirty, setDirty] = useState(false);
 	const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -79,7 +75,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		setContent(null);
 		setSize(0);
 		setLineCount(0);
-		setEditMode(initialEditMode);
+		setEditMode(!locked && initialEditMode);
 		setWrapLines(false);
 		setDirty(false);
 		setSaveState("idle");
@@ -92,13 +88,11 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 
 	useEffect(() => {
 		if (loading === false && error === null && content !== null) return;
-		const encoded = encodeFilePathForApi(filePath);
 		setLoading(true);
 		setError(null);
-		fetch(`/api/files/${encoded}?type=read`)
-			.then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-			.then((d: FileContent & { error?: string }) => {
-				if (d.error) throw new Error(d.error);
+		access
+			.readText(filePath)
+			.then((d) => {
 				setContent(d.content);
 				setSize(d.size);
 				setLoading(false);
@@ -116,7 +110,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 				setLoading(false);
 			});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [filePath, reloadKey]);
+	}, [filePath, reloadKey, access]);
 
 	useEffect(() => {
 	if (!monaco || !containerRef.current) return;
@@ -139,7 +133,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	const container = containerRef.current;
 	const editor = monaco.editor.create(container, {
 			theme: isDark ? PI_WORK_DARK_THEME_NAME : "vs",
-			readOnly: !editMode || degraded,
+			readOnly: !editMode || degraded || locked,
 			minimap: { enabled: minimapEnabled, scale: 1 },
 			wordWrap: wrapLines ? "on" : "off",
 			fontSize: 13,
@@ -165,17 +159,18 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	wrapLines,
 	degraded,
 	minimapEnabled,
+	locked,
 ]);
 
 useEffect(() => {
 	if (!sourceEditorRef.current) return;
 	sourceEditorRef.current.updateOptions({
 		theme: isDark ? PI_WORK_DARK_THEME_NAME : "vs",
-		readOnly: !editMode || degraded,
+		readOnly: !editMode || degraded || locked,
 		minimap: { enabled: minimapEnabled, scale: 1 },
 		wordWrap: wrapLines ? "on" : "off",
 	});
-}, [editMode, isDark, wrapLines, degraded, minimapEnabled]);
+}, [editMode, isDark, wrapLines, degraded, minimapEnabled, locked]);
 
 	useEffect(() => {
 		return () => {
@@ -194,7 +189,7 @@ useEffect(() => {
 			void save();
 		});
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE, () => {
-			if (degraded) return;
+			if (degraded || locked) return;
 			setEditMode((v) => !v);
 		});
 		editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => {
@@ -216,16 +211,7 @@ useEffect(() => {
 		setSaveState("saving");
 		setSaveErrorMsg(null);
 		try {
-			const encoded = encodeFilePathForApi(filePath);
-			const r = await fetch(`/api/files/${encoded}?type=write`, {
-				method: "PUT",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ content: value }),
-			});
-			if (!r.ok) {
-				const err = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-				throw new Error(err.error || `HTTP ${r.status}`);
-			}
+			await access.writeText(filePath, value);
 			setSaveState("saved");
 			baselineRef.current = value;
 			setDirty(false);
@@ -239,7 +225,7 @@ useEffect(() => {
 			setSaveErrorMsg(e instanceof Error ? e.message : String(e));
 			return false;
 		}
-	}, [monaco, filePath]);
+	}, [monaco, filePath, access]);
 
 	useImperativeHandle(ref, () => ({ save }), [save]);
 
@@ -361,7 +347,7 @@ useEffect(() => {
 					</Tooltip>
 				)}
 
-				{!degraded && (
+				{!degraded && !locked && (
 					<Tooltip content={`${t("Edit file")} (Ctrl+E)`}>
 						<button
 							onClick={() => setEditMode((v) => !v)}
@@ -372,7 +358,7 @@ useEffect(() => {
 					</Tooltip>
 				)}
 
-				{showSave && editMode && (
+				{showSave && editMode && !locked && (
 					<SaveButton
 						state={saveState}
 						error={saveErrorMsg}
@@ -391,9 +377,11 @@ useEffect(() => {
 					</button>
 				</Tooltip>
 
-				{degraded && (
+				{(degraded || locked) && (
 					<span style={{ color: "var(--warning)", fontSize: 10 }}>
-						{t("File opened read-only because it is very large")}
+						{degraded
+							? t("File opened read-only because it is very large")
+							: t("Read-only")}
 					</span>
 				)}
 			</div>

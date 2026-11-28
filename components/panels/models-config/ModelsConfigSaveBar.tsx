@@ -3,9 +3,7 @@
 import { useI18n } from "@/hooks/useI18n";
 import {
   focusModelsConfigProblem,
-  revertModelsConfigDraft,
   saveModelsConfig,
-  selectModelsConfigChangeCount,
   selectModelsConfigProblem,
   selectModelsConfigSaveBarPhase,
   useModelsConfigPanel,
@@ -17,6 +15,8 @@ export function ModelsConfigSaveBar() {
   const { t } = useI18n();
   const { view } = useModelsConfigPanel();
   const phase = selectModelsConfigSaveBarPhase(view);
+  if (phase !== "saving" && phase !== "failed" && phase !== "blocked") return null;
+
   const problem = selectModelsConfigProblem(view);
   const problemProvider = problem?.location.providerName ?? null;
   const problemText = modelsConfigProblemText(
@@ -24,15 +24,13 @@ export function ModelsConfigSaveBar() {
     t,
     problemProvider === null ? undefined : view.providerNames[problemProvider] ?? problemProvider,
   );
-  const count = selectModelsConfigChangeCount(view);
-  const saveDisabled = phase !== "dirty" && phase !== "failed";
 
   return (
     <div className={styles.saveBar}>
       <span
         className={styles.saveBarStatus}
-        data-tone={phase === "failed" ? "error" : undefined}
-        role={phase === "failed" ? "alert" : "status"}
+        data-tone={phase === "failed" || phase === "blocked" ? "error" : undefined}
+        role={phase === "failed" || phase === "blocked" ? "alert" : "status"}
       >
         {phase === "failed" ? view.saveError
           : phase === "blocked" && problem && problemText ? (
@@ -40,29 +38,13 @@ export function ModelsConfigSaveBar() {
               {problemText}
             </button>
           )
-          : phase === "saving" ? t("Saving...")
-          : phase === "saved" ? t("Saved")
-          : phase === "dirty" ? t("{n} unsaved changes", { n: count })
-          : null}
+          : t("Saving...")}
       </span>
-      {count > 0 && phase !== "saving" && (
-        <button type="button" className={styles.button} onClick={revertModelsConfigDraft}>
-          {t("Discard all")}
+      {phase === "failed" && (
+        <button type="button" className={styles.button} onClick={() => { void saveModelsConfig(); }}>
+          {t("Retry")}
         </button>
       )}
-      <button
-        type="button"
-        className={`${styles.button} ${styles.primary} ${phase === "saved" ? styles.saveBarSaved : ""}`}
-        onClick={() => { void saveModelsConfig(); }}
-        disabled={saveDisabled}
-      >
-        {phase === "saved" && (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={styles.saveBarCheck}>
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        )}
-        <span>{phase === "saved" ? t("Saved") : phase === "saving" ? t("Saving...") : t("Save")}</span>
-      </button>
     </div>
   );
 }

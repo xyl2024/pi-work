@@ -2,6 +2,11 @@ import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { StringDecoder } from "node:string_decoder";
 import { ASSISTANT_SESSION_ENTRY_TYPE, isAssistantSessionMarkerData } from "@/lib/shared/assistant-marker";
+import {
+  SESSION_SOURCE_ENTRY_TYPE,
+  isSessionSourceMarkerData,
+  type SessionSourceKind,
+} from "@/lib/shared/session-source-marker";
 
 export interface SessionHeaderScan {
   id: string;
@@ -11,6 +16,7 @@ export interface SessionHeaderScan {
   name?: string;
   firstMessage?: string;
   assistant?: boolean;
+  source?: SessionSourceKind;
 }
 
 const HEAD_CHUNK_BYTES = 16 * 1024;
@@ -46,6 +52,7 @@ class HeaderParser {
   private name: string | undefined;
   private firstMessage: string | undefined;
   private assistant = false;
+  private source: SessionSourceKind | undefined;
 
   feed(buffer: Buffer): void {
     this.consume(this.decoder.write(buffer));
@@ -80,6 +87,7 @@ class HeaderParser {
     if (this.name !== undefined) result.name = this.name;
     if (this.firstMessage !== undefined) result.firstMessage = this.firstMessage;
     if (this.assistant) result.assistant = true;
+    if (this.source !== undefined) result.source = this.source;
     return result;
   }
 
@@ -119,6 +127,14 @@ class HeaderParser {
       isAssistantSessionMarkerData((entry as { data?: unknown }).data)
     ) {
       this.assistant = true;
+      return;
+    }
+    if (
+      entryType === "custom" &&
+      (entry as { customType?: unknown }).customType === SESSION_SOURCE_ENTRY_TYPE
+    ) {
+      const data = (entry as { data?: unknown }).data;
+      if (isSessionSourceMarkerData(data)) this.source = data.source;
       return;
     }
     if (entryType === "session_info" && typeof (entry as { name?: unknown }).name === "string") {

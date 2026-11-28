@@ -5,6 +5,7 @@ import { createLogger } from "./logger";
 import { dataPath } from "./data-dir";
 import {
   UI_SOUND_EVENT_IDS,
+  type AgentLanguageConfig,
   type AppendSystemConfig,
   type DangerousPatternRule,
   type DangerousPatternsConfig,
@@ -12,6 +13,7 @@ import {
   type TextSelectionToolbarConfig,
   type AssistantConfig,
   type MemoryConfig,
+  type VisualRepliesConfig,
   type SuggestedPromptConfig,
   type UiSoundEventId,
   type UiSoundsConfig,
@@ -34,6 +36,7 @@ declare global {
 
 import type { RightBarButtonId, RightSideBarConfig } from "../shared/right-bar";
 import { resolveSessionBoundAlignment } from "../shared/right-bar";
+import { parseTips } from "../shared/useful-tips";
 import { PANEL_TAB_SPEC_BY_KIND } from "../shared/panelTabs";
 
 const DEFAULT_DANGEROUS_PATTERNS: DangerousPatternsConfig = {
@@ -90,6 +93,7 @@ function parseAssistant(raw: unknown): AssistantConfig {
 }
 
 const DEFAULT_CONFIG: PiWorkConfig = {
+  agent_language: { language: "en" },
   dangerous_patterns: DEFAULT_DANGEROUS_PATTERNS,
   right_side_bar: { ...DEFAULT_RIGHT_SIDE_BAR },
   append_system: { enabled: true },
@@ -109,7 +113,9 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   network_proxy: { enabled: false, url: "", no_proxy: "" },
   suggested_prompt: { ...DEFAULT_SUGGESTED_PROMPT },
   memory: { enabled: false },
+  visual_replies: { enabled: true },
   assistant: { ...DEFAULT_ASSISTANT },
+  tips: null,
 };
 
 function parseDangerousPatterns(raw: unknown): DangerousPatternsConfig {
@@ -195,6 +201,18 @@ function parseAppendSystem(raw: unknown): AppendSystemConfig {
 function parseMemory(raw: unknown): MemoryConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { enabled: false };
   return { enabled: (raw as Record<string, unknown>).enabled === true };
+}
+
+function parseAgentLanguage(raw: unknown): AgentLanguageConfig {
+  const language = (raw as Record<string, unknown> | null)?.language;
+  return { language: language === "zh" ? "zh" : "en" };
+}
+
+function parseVisualReplies(raw: unknown): VisualRepliesConfig {
+  const fallback = { ...DEFAULT_CONFIG.visual_replies };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
+  const enabled = (raw as Record<string, unknown>).enabled;
+  return { enabled: typeof enabled === "boolean" ? enabled : fallback.enabled };
 }
 
 function parseFileViewerMaxSizeMb(raw: unknown): FileViewerMaxSizeMb {
@@ -356,6 +374,7 @@ export function readConfig(): PiWorkConfig {
       {
         dangerous_patterns: parseDangerousPatterns(cfg.dangerous_patterns),
         right_side_bar: parseRightSideBar(cfg.right_side_bar),
+        agent_language: parseAgentLanguage(cfg.agent_language),
         append_system: parseAppendSystem(cfg.append_system),
         load_pi_docs: typeof cfg.load_pi_docs === "boolean" ? cfg.load_pi_docs : true,
         text_selection_toolbar: parseTextSelectionToolbar(cfg.text_selection_toolbar),
@@ -367,7 +386,9 @@ export function readConfig(): PiWorkConfig {
         network_proxy: parseNetworkProxy(cfg.network_proxy),
         suggested_prompt: parseSuggestedPrompt(cfg.suggested_prompt),
         memory: parseMemory(cfg.memory),
+        visual_replies: parseVisualReplies(cfg.visual_replies),
         assistant: parseAssistant(cfg.assistant),
+        tips: parseTips(cfg.tips),
       },
       statConfig(),
     );

@@ -5,14 +5,17 @@ import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import type { PendingPermissionRequest, Decision } from "@/hooks/usePendingPermissions";
 
+const DEFAULT_DECISIONS: Decision[] = ["allow_once", "allow_similar", "deny"];
+
 interface Props {
   request: PendingPermissionRequest;
+  decisions?: Decision[];
   onDecide: (decision: Decision) => void;
 }
 
 const COMMAND_PREVIEW_MAX = 600;
 
-export function PermissionDialog({ request, onDecide }: Props) {
+export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDecide }: Props) {
   const { t } = useI18n();
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
@@ -103,6 +106,7 @@ export function PermissionDialog({ request, onDecide }: Props) {
           {commandText}
         </pre>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
+          {decisions.includes("deny") && (
           <button
             onClick={() => onDecide("deny")}
             style={{
@@ -117,6 +121,8 @@ export function PermissionDialog({ request, onDecide }: Props) {
           >
             {t("Deny")}
           </button>
+          )}
+          {decisions.includes("allow_similar") && (
           <button
             onClick={() => onDecide("allow_similar")}
             style={{
@@ -131,6 +137,8 @@ export function PermissionDialog({ request, onDecide }: Props) {
           >
             {t("Allow similar for this session")}
           </button>
+          )}
+          {decisions.includes("allow_once") && (
           <button
             autoFocus
             onClick={() => onDecide("allow_once")}
@@ -147,6 +155,7 @@ export function PermissionDialog({ request, onDecide }: Props) {
           >
             {t("Allow once")}
           </button>
+          )}
         </div>
       </div>
     </div>,

@@ -97,6 +97,22 @@ export const settings = {
   "Failed to save append system prompt": "保存追加系统提示词失败",
 
   "Memory": "记忆",
+  "Visual replies": "可视化回复",
+  "Charts, compare cards and tappable options in answers; applies to new sessions.":
+    "回答里可以用图表、对比卡和可点的选项；对新会话生效。",
+  "This view did not finish generating": "视图没有生成完",
+  "This view is malformed": "这个视图格式有误",
+  "This view is empty": "视图是空的",
+  "This block is too large to display": "这块内容过大，无法显示",
+  "Unknown view type {type}": "未知的视图类型 {type}",
+  "Invalid value at {path}": "{path} 的值无效",
+  "Ask it to resend": "让它重发",
+  "Truncated: showing the first {n}": "已截断：只显示前 {n} 个",
+  "This part cannot be displayed": "这部分无法显示",
+  "Other": "其他",
+  "Choice: {value}": "选择：{value}",
+  "The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.":
+    "上一个 pi-work-ui 视图无法显示：{error}。请修正后重发。",
   "Memory on": "已启用记忆",
   "Memory off": "已停用记忆",
 
@@ -224,7 +240,10 @@ export const settings = {
 
   "Events": "事件",
   "API key": "API 密钥",
+  "Interface language": "界面语言",
+  "Agent language": "Agent语言",
   "Language of the interface.": "界面语言。",
+  "Language of the agent's system prompt. New sessions apply it; running sessions are not affected.": "控制 Agent 系统提示词的语言。新会话生效，运行中的会话不受影响。",
   "Show the assistant entry in the sidebar.": "在侧栏显示助手入口。",
   "Show quick actions next to selected text.": "选中文本时显示快捷操作。",
   "Offer follow-up questions after each reply.": "每次回复后给出可追问的问题建议。",
@@ -243,4 +262,10 @@ export const settings = {
   "Retry failed agent runs with exponential backoff.": "用指数退避重试失败的 agent 运行。",
   "SDK default": "SDK 默认值",
   "no retries": "不重试",
+  "Useful tips": "使用提示",
+  "Short guides shown in the center of an empty session.": "空会话中央展示的简短使用指南。",
+  "Built-in tips are shown. Customizing replaces them with your own list.": "当前展示内置提示，自定义后将替换为你自己的列表。",
+  "Customize": "自定义",
+  "Tip text": "提示文案",
+  "Add tip": "添加提示",
 } as const;

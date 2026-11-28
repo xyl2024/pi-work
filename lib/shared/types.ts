@@ -1,6 +1,6 @@
-import type { ToolDiffStats } from "./tool-diff-stats";
 import type { SessionPermissionMode } from "./permission-mode";
 import type { MessageOrigin } from "./message-origin";
+import type { SessionSourceKind } from "./session-source-marker";
 
 interface SessionEntryBase {
   type: string;
@@ -34,12 +34,6 @@ export interface ToolCallContent {
   toolCallId: string;
   toolName: string;
   input: Record<string, unknown>;
-}
-
-export interface ReadFileInfo {
-  path: string;
-  name: string;
-  diffStats?: ToolDiffStats | null;
 }
 
 export type AssistantContentBlock = TextContent | ImageContent | ThinkingContent | ToolCallContent;
@@ -82,6 +76,7 @@ export interface ToolResultMessage {
   content: (TextContent | ImageContent)[];
   details?: unknown;
   isError?: boolean;
+  partial?: boolean;
   timestamp?: number;
   durationMs?: number;
 }
@@ -211,6 +206,7 @@ export interface SessionInfo {
   parentSessionId?: string;
   running: boolean;
   assistant?: boolean;
+  source?: SessionSourceKind;
   permissionMode?: SessionPermissionMode;
   background?: boolean;
 }

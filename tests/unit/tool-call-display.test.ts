@@ -5,32 +5,10 @@ import {
   describeToolCall,
   getToolPreview,
   isToolResultEmpty,
-  summarizeTurn,
   toolCallDiffStats,
   type ToolCallKind,
-  type ToolPathResolver,
 } from "@/lib/shared/tool-call-display";
-import type {
-  AgentMessage,
-  AssistantMessage,
-  ToolResultMessage,
-} from "@/lib/shared/types";
-
-function assistantWithCalls(
-  calls: Array<{ id: string; toolName: string; input: Record<string, unknown> }>,
-): AssistantMessage {
-  return {
-    role: "assistant",
-    model: "test-model",
-    provider: "test-provider",
-    content: calls.map((c) => ({
-      type: "toolCall" as const,
-      toolCallId: c.id,
-      toolName: c.toolName,
-      input: c.input,
-    })),
-  };
-}
+import type { ToolResultMessage } from "@/lib/shared/types";
 
 function imageBlock(data: string) {
   return {
@@ -51,9 +29,6 @@ function textResult(
     ...extra,
   };
 }
-
-const resolvePath: ToolPathResolver = (raw, cwd) =>
-  raw.startsWith("/") ? raw : cwd ? `${cwd}/${raw}` : null;
 
 const PATCH_ONE_ONE = ["@@ -1,2 +1,2 @@", "-old", "+new", " context"].join("\n");
 
@@ -161,128 +136,6 @@ describe("isToolResultEmpty", () => {
   });
 });
 
-describe("summarizeTurn", () => {
-  it("merges a file that was read then edited into a single read-first chip", () => {
-    const messages: AgentMessage[] = [
-      assistantWithCalls([
-        { id: "r1", toolName: "read", input: { path: "src/a.ts" } },
-        { id: "e1", toolName: "edit", input: { path: "src/a.ts" } },
-      ]),
-    ];
-    const resultsById = new Map<string, ToolResultMessage>([
-      ["r1", textResult("r1", "file body")],
-      ["e1", textResult("e1", "edited", { details: { patch: PATCH_ONE_ONE } })],
-    ]);
-
-    const summary = summarizeTurn(messages, resultsById, "/repo", resolvePath);
-
-    expect(summary.readFiles).toHaveLength(1);
-    expect(summary.readFiles[0]).toEqual({
-      path: "/repo/src/a.ts",
-      name: "a.ts",
-      diffStats: { additions: 1, deletions: 1 },
-    });
-    expect(summary.diffStats).toEqual({ additions: 1, deletions: 1 });
-  });
-
-  it("keeps the mutation's stats when the file is edited before it is read", () => {
-    const messages: AgentMessage[] = [
-      assistantWithCalls([
-        { id: "e1", toolName: "edit", input: { path: "src/a.ts" } },
-        { id: "r1", toolName: "read", input: { path: "src/a.ts" } },
-      ]),
-    ];
-    const resultsById = new Map<string, ToolResultMessage>([
-      ["e1", textResult("e1", "edited", { details: { patch: PATCH_ONE_ONE } })],
-      ["r1", textResult("r1", "file body")],
-    ]);
-
-    const summary = summarizeTurn(messages, resultsById, "/repo", resolvePath);
-
-    expect(summary.readFiles).toHaveLength(1);
-    expect(summary.readFiles[0].diffStats).toEqual({ additions: 1, deletions: 1 });
-    expect(summary.diffStats).toEqual({ additions: 1, deletions: 1 });
-  });
-
-  it("keeps a read-only file's chip free of stats and dedupes repeat reads", () => {
-    const messages: AgentMessage[] = [
-      assistantWithCalls([
-        { id: "r1", toolName: "read", input: { path: "src/a.ts" } },
-        { id: "r2", toolName: "read", input: { path: "src/a.ts" } },
-        { id: "r3", toolName: "read", input: { path: "src/b.ts" } },
-      ]),
-    ];
-    const resultsById = new Map<string, ToolResultMessage>([
-      ["r1", textResult("r1", "a")],
-      ["r2", textResult("r2", "a")],
-      ["r3", textResult("r3", "b")],
-    ]);
-
-    const summary = summarizeTurn(messages, resultsById, "/repo", resolvePath);
-
-    expect(summary.readFiles.map((f) => f.path)).toEqual(["/repo/src/a.ts", "/repo/src/b.ts"]);
-    expect(summary.readFiles[0].diffStats).toBeNull();
-    expect(summary.diffStats).toBeNull();
-  });
-
-  it("skips errored read / edit / write calls from both chips and totals", () => {
-    const messages: AgentMessage[] = [
-      assistantWithCalls([
-        { id: "r1", toolName: "read", input: { path: "src/missing.ts" } },
-        { id: "e1", toolName: "edit", input: { path: "src/a.ts" } },
-        { id: "w1", toolName: "write", input: { path: "src/b.ts", content: "x\ny\n" } },
-      ]),
-    ];
-    const resultsById = new Map<string, ToolResultMessage>([
-      ["r1", textResult("r1", "ENOENT", { isError: true })],
-      ["e1", textResult("e1", "boom", { isError: true, details: { patch: PATCH_ONE_ONE } })],
-      ["w1", textResult("w1", "boom", { isError: true })],
-    ]);
-
-    const summary = summarizeTurn(messages, resultsById, "/repo", resolvePath);
-
-    expect(summary.readFiles).toEqual([]);
-    expect(summary.diffStats).toBeNull();
-  });
-
-  it("sums write counts from input and edit counts from details across the turn", () => {
-    const messages: AgentMessage[] = [
-      assistantWithCalls([
-        { id: "w1", toolName: "write", input: { path: "src/b.ts", content: "one\ntwo\nthree\n" } },
-      ]),
-      assistantWithCalls([
-        { id: "e1", toolName: "edit", input: { path: "src/a.ts" } },
-      ]),
-    ];
-    const resultsById = new Map<string, ToolResultMessage>([
-      ["w1", textResult("w1", "written")],
-      ["e1", textResult("e1", "edited", { details: { patch: PATCH_ONE_ONE } })],
-    ]);
-
-    const summary = summarizeTurn(messages, resultsById, "/repo", resolvePath);
-
-    expect(summary.readFiles.map((f) => f.path)).toEqual(["/repo/src/b.ts", "/repo/src/a.ts"]);
-    expect(summary.readFiles[0].diffStats).toEqual({ additions: 3, deletions: 0 });
-    expect(summary.readFiles[1].diffStats).toEqual({ additions: 1, deletions: 1 });
-    expect(summary.diffStats).toEqual({ additions: 4, deletions: 1 });
-  });
-
-  it("counts a mutation without a resolvable path in the total but not as a chip", () => {
-    const messages: AgentMessage[] = [
-      assistantWithCalls([
-        { id: "w1", toolName: "write", input: { content: "solo\n" } },
-        { id: "r1", toolName: "read", input: { path: "src/relative.ts" } },
-      ]),
-    ];
-    const resultsById = new Map<string, ToolResultMessage>([["w1", textResult("w1", "written")]]);
-
-    const summary = summarizeTurn(messages, resultsById, null, resolvePath);
-
-    expect(summary.readFiles).toEqual([]);
-    expect(summary.diffStats).toEqual({ additions: 1, deletions: 0 });
-  });
-});
-
 describe("getToolPreview for subagent actions", () => {
   it("previews each action from the input it actually reads", () => {
     expect(getToolPreview({ toolName: "subagent", input: { action: "continue", description: "Next turn" } })).toBe("Next turn");
@@ -314,7 +167,8 @@ describe("describeToolCall", () => {
     expect(view).toMatchObject({
       icon: "file-text",
       label: "Read file",
-      summary: "a.ts",
+      summary: "/repo/src/a.ts",
+      summaryOverflow: "start",
       summaryTitle: "/repo/src/a.ts",
       status: "success",
       diffStats: null,
@@ -357,6 +211,19 @@ describe("describeToolCall", () => {
   });
 });
 
+describe("describeToolCall default expansion", () => {
+  it("expands only the file-mutation tools on first render", () => {
+    const expandOf = (toolName: string, input: Record<string, unknown>) =>
+      describeToolCall({ toolName, input }, undefined, { t: translate }).expandedByDefault;
+
+    expect(expandOf("edit", { path: "/repo/a.ts" })).toBe(true);
+    expect(expandOf("write", { path: "/repo/a.ts" })).toBe(true);
+    expect(expandOf("read", { path: "/repo/a.ts" })).toBe(false);
+    expect(expandOf("bash", { command: "ls" })).toBe(false);
+    expect(expandOf("grep", { pattern: "x" })).toBe(false);
+  });
+});
+
 describe("describeToolCall diff panels", () => {
   it("describes a write as added lines with counts from its input", () => {
     const view = describeToolCall(
@@ -368,7 +235,8 @@ describe("describeToolCall diff panels", () => {
     expect(view).toMatchObject({
       icon: "file-plus",
       label: "Write file",
-      summary: "b.ts",
+      summary: "/repo/src/b.ts",
+      summaryOverflow: "start",
       summaryTitle: "/repo/src/b.ts",
       status: "success",
       diffStats: { additions: 2, deletions: 0 },
@@ -395,7 +263,8 @@ describe("describeToolCall diff panels", () => {
     expect(view).toMatchObject({
       icon: "file-pen",
       label: "Edit file",
-      summary: "a.ts",
+      summary: "/repo/a.ts",
+      summaryOverflow: "start",
       summaryTitle: "/repo/a.ts",
       status: "success",
       diffStats: { additions: 1, deletions: 1 },
@@ -465,9 +334,10 @@ describe("describeToolCall shell panels", () => {
     );
 
     expect(view).toMatchObject({
-      icon: "terminal",
+      icon: "square-terminal",
       label: "Run command",
       summary: "Run tests",
+      summaryOverflow: "end",
       summaryTitle: null,
       status: "success",
       diffStats: null,
@@ -477,11 +347,23 @@ describe("describeToolCall shell panels", () => {
     expect(view.panel).toEqual({
       kind: "shell",
       cwdName: "repo",
+      timeout: null,
       command: "pnpm test\n  --watch",
       language: "bash",
       output: "ok\n",
       outputEmpty: false,
+      jobId: null,
     });
+  });
+
+  it("carries the bash timeout into the shell panel", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm test", timeout: 300 } },
+      undefined,
+      { cwd: "/work/repo", t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "shell", timeout: "300" });
   });
 
   it("falls back to the command's first line and marks powershell language", () => {
@@ -492,7 +374,7 @@ describe("describeToolCall shell panels", () => {
     );
 
     expect(view).toMatchObject({
-      icon: "terminal",
+      icon: "square-terminal",
       label: "Run command",
       summary: "Get-ChildItem",
       status: "running",
@@ -501,10 +383,12 @@ describe("describeToolCall shell panels", () => {
     expect(view.panel).toEqual({
       kind: "shell",
       cwdName: "",
+      timeout: null,
       command: "Get-ChildItem\n  -Recurse",
       language: "powershell",
       output: null,
       outputEmpty: false,
+      jobId: null,
     });
   });
 
@@ -527,7 +411,46 @@ describe("describeToolCall shell panels", () => {
 });
 
 describe("describeToolCall subagent and unknown tools", () => {
-  it("labels a subagent call and shows its task in a text panel", () => {
+  it("keeps a running tool in the loading state while its result is only a partial update", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      { role: "toolResult", toolCallId: "s1", content: [], partial: true },
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view.status).toBe("running");
+    expect(view.duration).toBeNull();
+    expect(view.panel).toMatchObject({ kind: "subagent", body: "", bodyEmpty: false });
+  });
+
+  it("shows a running subagent partial body instead of calling it empty", () => {
+    const partial = describeToolCall(
+      { toolName: "subagent", input: { action: "wait", task_id: "t1" } },
+      textResult("s1", "still working", { partial: true }),
+      { t: translate },
+    );
+
+    expect(partial.status).toBe("running");
+    expect(partial.panel).toMatchObject({ kind: "subagent", body: "still working", bodyEmpty: false });
+  });
+
+  it("settles on success or error once the result is final", () => {
+    const ok = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    const failed = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
+      textResult("s1", "boom", { isError: true }),
+      { t: translate },
+    );
+
+    expect(ok.status).toBe("success");
+    expect(failed.status).toBe("error");
+  });
+
+  it("labels a subagent call and shows its task in a subagent panel", () => {
     const view = describeToolCall(
       { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore" } },
       textResult("s1", "report"),
@@ -536,31 +459,125 @@ describe("describeToolCall subagent and unknown tools", () => {
 
     expect(view).toMatchObject({
       icon: "bot",
-      label: "Subagent",
+      label: "Spawn subagent",
       summary: "explorer · Explore",
       summaryTitle: null,
       status: "success",
       copyText: "report",
     });
     expect(view.panel).toEqual({
-      kind: "text",
+      kind: "subagent",
       headerLabel: "explorer",
-      headerTitle: null,
       headerSub: "Explore",
+      timeout: null,
+      prompt: null,
       body: "report",
       bodyEmpty: false,
     });
   });
 
-  it("labels the legacy spawn tool like the subagent tool", () => {
+  it("reports the wait timeout in seconds for the actions that accept wait_ms", () => {
+    const spawn = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", wait_ms: 900000 } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    const wait = describeToolCall(
+      { toolName: "subagent", input: { action: "wait", task_id: "t1", wait_ms: 1500 } },
+      textResult("s2", "report"),
+      { t: translate },
+    );
+    const cancel = describeToolCall(
+      { toolName: "subagent", input: { action: "cancel", task_id: "t1", wait_ms: 1500 } },
+      textResult("s3", "report"),
+      { t: translate },
+    );
+
+    expect(spawn.panel).toMatchObject({ kind: "subagent", timeout: "900" });
+    expect(wait.panel).toMatchObject({ kind: "subagent", timeout: "1.5" });
+    expect(cancel.panel).toMatchObject({ kind: "subagent", timeout: null });
+  });
+
+  it("carries the prompt of spawn and continue but not of the observing actions", () => {
+    const spawn = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "Map it\n\n- a\n- b" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    const legacy = describeToolCall(
+      { toolName: "spawn_subagent", input: { subagent_type: "explorer", description: "Explore", prompt: "Legacy prompt" } },
+      textResult("s2", "report"),
+      { t: translate },
+    );
+    const continued = describeToolCall(
+      { toolName: "subagent", input: { action: "continue", session_id: "c1", prompt: "Next turn" } },
+      textResult("s3", "report"),
+      { t: translate },
+    );
+
+    expect(spawn.panel).toMatchObject({ kind: "subagent", prompt: "Map it\n\n- a\n- b" });
+    expect(legacy.panel).toMatchObject({ kind: "subagent", prompt: "Legacy prompt" });
+    expect(continued.panel).toMatchObject({ kind: "subagent", prompt: "Next turn" });
+
+    for (const input of [
+      { action: "wait", task_id: "t1" },
+      { action: "cancel", task_id: "t1" },
+      { action: "get", task_id: "t1" },
+      { action: "list" },
+      { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "   " },
+    ]) {
+      const view = describeToolCall({ toolName: "subagent", input }, textResult("s1", "r"), { t: translate });
+      expect(view.panel).toMatchObject({ kind: "subagent", prompt: null });
+    }
+  });
+
+  it("keeps the prompt out of the copied text", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "do the thing" } },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+
+    expect(view.copyText).toBe("report");
+  });
+
+  it("labels the legacy spawn tool as a spawn", () => {
     const view = describeToolCall(
       { toolName: "spawn_subagent", input: { subagent_type: "explorer", description: "Explore" } },
       textResult("s1", "report"),
       { t: translate },
     );
 
-    expect(view).toMatchObject({ icon: "bot", label: "Subagent", summary: "explorer · Explore" });
-    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "explorer" });
+    expect(view).toMatchObject({ icon: "bot", label: "Spawn subagent", summary: "explorer · Explore" });
+    expect(view.panel).toMatchObject({ kind: "subagent", headerLabel: "explorer" });
+  });
+
+  it("labels each subagent action with its own verb", () => {
+    const cases: Array<[string, string]> = [
+      ["spawn", "Spawn subagent"],
+      ["continue", "Continue subagent"],
+      ["wait", "Wait for subagent"],
+      ["cancel", "Cancel subagent"],
+      ["get", "Get subagent messages"],
+      ["list", "List subagents"],
+    ];
+    for (const [action, label] of cases) {
+      const view = describeToolCall(
+        { toolName: "subagent", input: { action } },
+        textResult("s1", "report"),
+        { t: translate },
+      );
+      expect(view.label).toBe(label);
+    }
+  });
+
+  it("falls back to the plain subagent label when the action is unknown", () => {
+    const view = describeToolCall(
+      { toolName: "subagent", input: {} },
+      textResult("s1", "report"),
+      { t: translate },
+    );
+    expect(view.label).toBe("Subagent");
   });
 
   it("falls back to the raw tool name, no icon and a json panel for unknown tools", () => {
@@ -659,10 +676,11 @@ describe("describeToolCall text panels", () => {
     );
 
     expect(view.panel).toEqual({
-      kind: "text",
+      kind: "subagent",
       headerLabel: "explorer",
-      headerTitle: null,
       headerSub: "Map the panel code",
+      timeout: null,
+      prompt: null,
       body: "# Findings\n- panels live here",
       bodyEmpty: false,
     });
@@ -670,14 +688,14 @@ describe("describeToolCall text panels", () => {
     expect(view.copyText).not.toContain("Map the panel code");
   });
 
-  it("leaves the subagent header without a task description when there is none", () => {
+  it("shows only the observed task id for the observing actions", () => {
     const view = describeToolCall(
       { toolName: "subagent", input: { action: "wait", task_id: "t1" } },
       textResult("s1", "done"),
       { t: translate },
     );
 
-    expect(view.panel).toMatchObject({ kind: "text", headerLabel: "t1", headerSub: null, body: "done" });
+    expect(view.panel).toMatchObject({ kind: "subagent", headerLabel: "t1", headerSub: null, body: "done" });
   });
 
   it("marks an empty text body without dropping the copied text", () => {
@@ -705,8 +723,116 @@ describe("describeToolCall platform tools", () => {
         textResult("p1", "ok", { durationMs: 100 }),
         { t: translate },
       );
-      expect(view).toMatchObject({ icon, label, status: "success", panel: { kind: "json" } });
+      expect(view).toMatchObject({ icon, label, status: "success" });
     }
+  });
+});
+
+describe("describeToolCall ask user questions", () => {
+  const questions = [
+    {
+      header: "Storage",
+      question: "Where should the cache live?",
+      multiSelect: false,
+      required: true,
+      options: [
+        { label: "Disk", description: "Survives restarts", recommended: { reason: "Cold starts stay fast" } },
+        { label: "Memory (Recommended)", description: "Lost on exit" },
+      ],
+    },
+    {
+      header: "Checks",
+      question: "Which checks should run?",
+      multiSelect: true,
+      required: false,
+      options: [
+        { label: "Types", description: "", recommended: { reason: "Catches contract drift" } },
+        { label: "Lint", description: "" },
+      ],
+    },
+  ];
+
+  it("previews the first question instead of an object string", () => {
+    expect(getToolPreview({ toolName: "ask_user_questions", input: { questions: [questions[0]] } }))
+      .toBe("Where should the cache live?");
+    expect(getToolPreview({ toolName: "ask_user_questions", input: { questions } }))
+      .toBe("Storage · Checks");
+    expect(getToolPreview({ toolName: "ask_user_questions", input: { questions: [] } })).toBe("");
+  });
+
+  it("renders structured questions with the answers the user picked", () => {
+    const view = describeToolCall(
+      { toolName: "ask_user_questions", input: { questions } },
+      textResult("q1", "User answered:\n  Storage: Disk", {
+        details: {
+          answers: [
+            { questionIndex: 0, selectedLabels: ["Disk"], otherText: null },
+            { questionIndex: 1, selectedLabels: ["Other"], otherText: "Docs" },
+          ],
+          cancelled: false,
+        },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toEqual({
+      kind: "questions",
+      structured: true,
+      note: null,
+      result: "User answered:\n  Storage: Disk",
+      resultEmpty: false,
+      questions: [
+        {
+          header: "Storage",
+          question: "Where should the cache live?",
+          otherAnswer: null,
+          options: [
+            { label: "Disk", description: "Survives restarts", recommended: true, reason: "Cold starts stay fast", selected: true },
+            { label: "Memory", description: "Lost on exit", recommended: true, reason: null, selected: false },
+          ],
+        },
+        {
+          header: "Checks",
+          question: "Which checks should run?",
+          otherAnswer: "Docs",
+          options: [
+            { label: "Types", description: "", recommended: true, reason: "Catches contract drift", selected: false },
+            { label: "Lint", description: "", recommended: false, reason: null, selected: false },
+          ],
+        },
+      ],
+    });
+    expect(view.copyText).toBe(
+      ["Where should the cache live?", "- Disk", "Which checks should run?", "- Docs"].join("\n"),
+    );
+  });
+
+  it("keeps the result text as a fallback when details are missing", () => {
+    const view = describeToolCall(
+      { toolName: "ask_user_questions", input: { questions: [questions[0]] } },
+      textResult("q1", "User cancelled the question."),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({
+      kind: "questions",
+      structured: false,
+      result: "User cancelled the question.",
+      resultEmpty: false,
+    });
+  });
+
+  it("carries the note the user sent instead of answering", () => {
+    const view = describeToolCall(
+      { toolName: "ask_user_questions", input: { questions: [questions[0]] } },
+      textResult("q1", "User did not answer", {
+        details: { answers: [], cancelled: true, reply: "Ask me later" },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "questions", structured: true, note: "Ask me later" });
+    expect(view.copyText).toBe(`Where should the cache live?\nAsk me later`);
   });
 });
 
@@ -757,5 +883,167 @@ describe("describeToolCall json panels", () => {
       result: null,
       resultEmpty: false,
     });
+  });
+});
+
+const HANDOVER_NOTE = `Command still running after 120 seconds of synchronous waiting; handed off to background job job-3. Use wait_command with job_id "job-3" to read new output and get the exit code.`;
+
+describe("describeToolCall handed-off shell cards", () => {
+  it("keeps a handed-off command on the success path and surfaces its job id", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm build", description: "Build the app", timeout: 120 } },
+      textResult("b1", `vite building...\n\n${HANDOVER_NOTE}`, { isError: false, durationMs: 120000 }),
+      { cwd: "/work/repo", t: translate },
+    );
+
+    expect(view.status).toBe("success");
+    expect(view.label).toBe("Run command");
+    expect(view.panel).toEqual({
+      kind: "shell",
+      cwdName: "repo",
+      timeout: "120",
+      command: "pnpm build",
+      language: "bash",
+      output: `vite building...\n\n${HANDOVER_NOTE}`,
+      outputEmpty: false,
+      jobId: "job-3",
+    });
+  });
+
+  it("leaves the job id empty for a command that finished inside its budget", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm lint" } },
+      textResult("b1", "clean"),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "shell", jobId: null });
+  });
+});
+
+describe("describeToolCall wait_command", () => {
+  it("gives wait_command its own icon, label and job id summary", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3", wait_ms: 30000 } },
+      textResult("w1", "Background job job-3: Still running.\n\ncompiling the renderer", {
+        details: { jobId: "job-3", status: "running", exitCode: null, elapsedMs: 12300 },
+      }),
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "hourglass",
+      label: "Wait for background job",
+      summary: "job-3",
+      summaryOverflow: "end",
+      summaryTitle: null,
+      status: "success",
+      expandedByDefault: false,
+    });
+    expect(view.panel).toEqual({
+      kind: "wait-command",
+      jobId: "job-3",
+      state: "running",
+      exitCode: null,
+      elapsed: "12s",
+      output: "compiling the renderer",
+      outputEmpty: false,
+      fullOutputPath: null,
+      jobs: [],
+    });
+    expect(view.copyText).toBe("compiling the renderer");
+  });
+
+  it("reports an exit code and marks a read with no new output as empty", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3" } },
+      textResult("w1", "Background job job-3: Exited with code 2.\n\n(no new output)", {
+        details: { jobId: "job-3", status: "exited", exitCode: 2, elapsedMs: 3000 },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "wait-command", state: "exited", exitCode: 2, elapsed: "3.0s", outputEmpty: true });
+  });
+
+  it("keeps the full output path when the increment was truncated", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3" } },
+      textResult(
+        "w1",
+        "Background job job-3: Still running.\n\nchunk\n\n(The new output was truncated to the first 32KB. Full output: /tmp/pi-work-job-job-3-a1b2.log)",
+        { details: { jobId: "job-3", status: "running", exitCode: null, elapsedMs: 900 } },
+      ),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({
+      kind: "wait-command",
+      output: "chunk",
+      fullOutputPath: "/tmp/pi-work-job-job-3-a1b2.log",
+    });
+  });
+
+  it("reads the job list when no job id is passed", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: {} },
+      textResult("w1", [
+        "Background jobs in this session (2):",
+        "- job-1  running  12s  npm test",
+        "- job-2  exited (code 0)  3m2s  pnpm build",
+      ].join("\n")),
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "list",
+      label: "List background jobs",
+      summary: "{n} background jobs",
+      status: "success",
+    });
+    expect(view.panel).toEqual({
+      kind: "wait-command",
+      jobId: null,
+      state: null,
+      exitCode: null,
+      elapsed: null,
+      output: null,
+      outputEmpty: false,
+      fullOutputPath: null,
+      jobs: [
+        { jobId: "job-1", state: "running", exitCode: null, elapsed: "12s", command: "npm test" },
+        { jobId: "job-2", state: "exited", exitCode: 0, elapsed: "3m2s", command: "pnpm build" },
+      ],
+    });
+  });
+
+  it("reads an empty job list as an empty panel", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: {} },
+      textResult("w1", "No background jobs in this session."),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "wait-command", jobId: null, jobs: [], output: null });
+    expect(view).toMatchObject({ icon: "list", label: "List background jobs", summary: "No background jobs" });
+    expect(view.status).toBe("success");
+  });
+
+  it("turns into a stop card when the call cancels the job", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3", cancel: true } },
+      textResult("w1", "Background job job-3: Cancelled (exit code 143).\n\n(no new output)", {
+        details: { jobId: "job-3", status: "cancelled", exitCode: 143, elapsedMs: 5500 },
+      }),
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "circle-stop",
+      label: "Stop background job",
+      summary: "job-3",
+      status: "success",
+    });
+    expect(view.panel).toMatchObject({ kind: "wait-command", state: "cancelled", exitCode: 143, elapsed: "5.5s" });
   });
 });
