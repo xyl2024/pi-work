@@ -8,28 +8,16 @@ import { configFromDraft, draftFromConfig } from "@/lib/client/open-api-executio
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 import type { ToolInfo } from "@/lib/shared/types";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
-import {
-  ExecutionModelSelect,
-  ExecutionPermissionModeSelect,
-  ExecutionThinkingSelect,
-  ExecutionToolsSelect,
-} from "@/components/execution-config/ExecutionConfigControls";
-import { accentButtonStyle } from "@/components/scheduler/styles";
+import { ExecutionModelSelect, ExecutionPermissionModeSelect, ExecutionThinkingSelect, ExecutionToolsSelect } from "@/components/execution-config/ExecutionConfigControls";
 
 export function ExecutionConfigSection({
   cwd,
   config,
-  busy,
-  configError,
   onChange,
-  onSave,
 }: {
   cwd: string;
   config: OpenApiExecutionConfig;
-  busy: boolean;
-  configError: string | null;
   onChange: (config: OpenApiExecutionConfig) => void;
-  onSave: (config: OpenApiExecutionConfig) => void;
 }) {
   const { t } = useI18n();
   const [meta, setMeta] = useState<SchedulerModelMeta | null>(null);
@@ -114,17 +102,6 @@ export function ExecutionConfigSection({
         value={draft.permissionMode}
         onChange={(mode) => update({ permissionMode: mode })}
       />
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onSave(config)}
-          style={accentButtonStyle(busy)}
-        >
-          {busy ? t("Saving...") : t("Save config")}
-        </button>
-        {configError && <span style={{ color: "var(--error)", fontSize: 12 }}>{t(configError)}</span>}
-      </div>
     </div>
   );
 }
