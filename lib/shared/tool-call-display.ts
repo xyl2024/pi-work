@@ -9,6 +9,7 @@ import {
   type AskUserQuestionsDetails,
 } from "./ask-user-questions-tool-types";
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
+import { WAIT_COMMAND_TOOL_NAME, type WaitCommandDetails } from "./wait-command-tool-types";
 import { formatToolDuration } from "./tool-duration";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
@@ -174,6 +175,10 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = [askUserQuestionsPreview(record)];
       break;
     }
+    case WAIT_COMMAND_TOOL_NAME: {
+      parts = [str(record.job_id)];
+      break;
+    }
     case LEGACY_SPAWN_SUBAGENT_TOOL_NAME: {
       parts = [subagentNameOf(record), str(record.description)];
       break;
@@ -205,6 +210,7 @@ export type ToolIconName =
   | "puzzle"
   | "party-popper"
   | "message-circle-question"
+  | "hourglass"
   | "blocks";
 
 export interface DiffLine {
@@ -227,8 +233,19 @@ export interface AskUserQuestionsQuestionView {
   otherAnswer: string | null;
 }
 
+export type WaitCommandJobState = "running" | "exited" | "cancelled";
+
+export interface WaitCommandJobView {
+  jobId: string;
+  state: WaitCommandJobState;
+  exitCode: number | null;
+  elapsed: string;
+  command: string;
+}
+
 export type ToolPanel =
-  | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean }
+  | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean; jobId: string | null }
+  | { kind: "wait-command"; jobId: string | null; state: WaitCommandJobState | null; exitCode: number | null; output: string | null; outputEmpty: boolean; fullOutputPath: string | null; jobs: WaitCommandJobView[] }
   | { kind: "questions"; structured: boolean; questions: AskUserQuestionsQuestionView[]; note: string | null; result: string | null; resultEmpty: boolean }
   | { kind: "diff"; path: string; lines: DiffLine[] }
   | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
@@ -261,6 +278,7 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   [LEGACY_SPAWN_SUBAGENT_TOOL_NAME]: { icon: "bot", label: "Subagent" },
   [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },
   [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
+  [WAIT_COMMAND_TOOL_NAME]: { icon: "hourglass", label: "Wait for command" },
   pi_work_call: { icon: "blocks", label: "Call platform capability" },
 };
 
@@ -447,6 +465,10 @@ function copyTextOfPanel(panel: ToolPanel): string {
       return askUserQuestionsCopyText(panel);
     case "shell":
       return panel.command;
+    case "wait-command":
+      return panel.jobId === null
+        ? panel.jobs.map((job) => `${job.jobId} ${job.state} ${job.elapsed} ${job.command}`).join("\n")
+        : panel.output ?? "";
     case "diff":
       return panel.lines.map((line) => `${line.kind === "added" ? "+" : "-"}${line.text}`).join("\n");
     case "text":
@@ -456,6 +478,101 @@ function copyTextOfPanel(panel: ToolPanel): string {
     case "json":
       return panel.body;
   }
+}
+
+const HANDED_OFF_JOB_PATTERN = /handed off to background job (\S+?)\./;
+
+function handedOffJobId(body: string | null): string | null {
+  if (body === null) return null;
+  return body.match(HANDED_OFF_JOB_PATTERN)?.[1] ?? null;
+}
+
+const WAIT_COMMAND_HEAD_PREFIX = "Background job ";
+const WAIT_COMMAND_LIST_HEADER = "Background jobs in this session";
+const WAIT_COMMAND_EMPTY_LIST = "No background jobs in this session.";
+const WAIT_COMMAND_NO_NEW_OUTPUT = "(no new output)";
+const WAIT_COMMAND_TRUNCATION_PATTERN = /\n*\(The new output was truncated to the first [\d.]+KB\. Full output: (.+?)\)\s*$/;
+const WAIT_COMMAND_EXITED_PATTERN = /^exited \(code (\d+)\)$/;
+const WAIT_COMMAND_LIST_ROW_PATTERN = /^- (\S+) {2}(.+?) {2}(\S+) {2}(.*)$/;
+
+function waitCommandStateOf(raw: string): { state: WaitCommandJobState; exitCode: number | null } {
+  const exited = raw.match(WAIT_COMMAND_EXITED_PATTERN);
+  if (exited) return { state: "exited", exitCode: Number(exited[1]) };
+  if (raw.startsWith("cancelled")) return { state: "cancelled", exitCode: null };
+  return { state: "running", exitCode: null };
+}
+
+function waitCommandDetailsOf(result?: ToolResultMessage): WaitCommandDetails | null {
+  if (!result || !result.details || typeof result.details !== "object") return null;
+  const details = result.details as Partial<WaitCommandDetails>;
+  if (typeof details.jobId !== "string" || typeof details.status !== "string") return null;
+  return {
+    jobId: details.jobId,
+    status: details.status,
+    exitCode: typeof details.exitCode === "number" ? details.exitCode : null,
+  };
+}
+
+function waitCommandBodyOf(text: string): { output: string | null; fullOutputPath: string | null } {
+  const truncation = text.match(WAIT_COMMAND_TRUNCATION_PATTERN);
+  const withoutHint = truncation ? text.slice(0, truncation.index) : text;
+  const newline = withoutHint.indexOf("\n");
+  const body = withoutHint.startsWith(WAIT_COMMAND_HEAD_PREFIX) && newline >= 0
+    ? withoutHint.slice(newline + 1)
+    : withoutHint;
+  const output = body.trim() === "" ? null : body.trim();
+  return { output, fullOutputPath: truncation?.[1] ?? null };
+}
+
+function waitCommandJobsOf(text: string): WaitCommandJobView[] {
+  const jobs: WaitCommandJobView[] = [];
+  for (const line of text.split("\n")) {
+    const row = line.match(WAIT_COMMAND_LIST_ROW_PATTERN);
+    if (!row) continue;
+    jobs.push({
+      jobId: row[1],
+      ...waitCommandStateOf(row[2]),
+      elapsed: row[3],
+      command: row[4],
+    });
+  }
+  return jobs;
+}
+
+function waitCommandPanel(
+  input: Record<string, unknown>,
+  result: ToolResultMessage | undefined,
+  body: string | null,
+): Extract<ToolPanel, { kind: "wait-command" }> {
+  const empty = {
+    kind: "wait-command" as const,
+    jobId: null,
+    state: null,
+    exitCode: null,
+    output: null,
+    outputEmpty: false,
+    fullOutputPath: null,
+    jobs: [] as WaitCommandJobView[],
+  };
+  const text = body ?? "";
+  const details = waitCommandDetailsOf(result);
+  if (details) {
+    const { output, fullOutputPath } = waitCommandBodyOf(text);
+    return {
+      kind: "wait-command",
+      jobId: details.jobId,
+      state: details.status,
+      exitCode: details.exitCode,
+      output,
+      outputEmpty: output === null || output === WAIT_COMMAND_NO_NEW_OUTPUT,
+      fullOutputPath,
+      jobs: [],
+    };
+  }
+  if (text === WAIT_COMMAND_EMPTY_LIST) return empty;
+  if (text.startsWith(WAIT_COMMAND_LIST_HEADER)) return { ...empty, jobs: waitCommandJobsOf(text) };
+  const jobId = typeof input.job_id === "string" && input.job_id.trim() !== "" ? input.job_id.trim() : null;
+  return { ...empty, jobId, output: body, outputEmpty: resultBodyEmpty(result) };
 }
 
 function panelOf(
@@ -475,6 +592,7 @@ function panelOf(
       language: block.toolName === "powershell" ? "powershell" : "bash",
       output: body,
       outputEmpty: resultBodyEmpty(result),
+      jobId: handedOffJobId(body),
     };
   }
   if (kind === "file-mutation") {
@@ -493,6 +611,9 @@ function panelOf(
       body,
       bodyEmpty: resultBodyEmpty(result),
     };
+  }
+  if (block.toolName === WAIT_COMMAND_TOOL_NAME) {
+    return waitCommandPanel((block.input ?? {}) as Record<string, unknown>, result, body);
   }
   if (kind === "other") {
     return {
@@ -525,11 +646,13 @@ export function describeToolCall(
   const status = toolCallStatus(result);
   const body = result ? extractToolResultContent(result).text : null;
   const panel = panelOf(block, result, path, body, cwd);
+  const preview = getToolPreview(block);
+  const summary = path ?? (block.toolName === WAIT_COMMAND_TOOL_NAME && preview === "" ? t("List background jobs") : preview);
 
   return {
     icon: entry?.icon ?? null,
     label: labelKey ? t(labelKey) : block.toolName,
-    summary: path ?? getToolPreview(block),
+    summary,
     summaryOverflow: path ? "start" : "end",
     summaryTitle: path,
     status,

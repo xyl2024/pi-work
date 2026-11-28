@@ -352,6 +352,7 @@ describe("describeToolCall shell panels", () => {
       language: "bash",
       output: "ok\n",
       outputEmpty: false,
+      jobId: null,
     });
   });
 
@@ -387,6 +388,7 @@ describe("describeToolCall shell panels", () => {
       language: "powershell",
       output: null,
       outputEmpty: false,
+      jobId: null,
     });
   });
 
@@ -881,5 +883,141 @@ describe("describeToolCall json panels", () => {
       result: null,
       resultEmpty: false,
     });
+  });
+});
+
+const HANDOVER_NOTE = `Command still running after 120 seconds of synchronous waiting; handed off to background job job-3. Use wait_command with job_id "job-3" to read new output and get the exit code.`;
+
+describe("describeToolCall handed-off shell cards", () => {
+  it("keeps a handed-off command on the success path and surfaces its job id", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm build", description: "Build the app", timeout: 120 } },
+      textResult("b1", `vite building...\n\n${HANDOVER_NOTE}`, { isError: false, durationMs: 120000 }),
+      { cwd: "/work/repo", t: translate },
+    );
+
+    expect(view.status).toBe("success");
+    expect(view.label).toBe("Run command");
+    expect(view.panel).toEqual({
+      kind: "shell",
+      cwdName: "repo",
+      timeout: "120",
+      command: "pnpm build",
+      language: "bash",
+      output: `vite building...\n\n${HANDOVER_NOTE}`,
+      outputEmpty: false,
+      jobId: "job-3",
+    });
+  });
+
+  it("leaves the job id empty for a command that finished inside its budget", () => {
+    const view = describeToolCall(
+      { toolName: "bash", input: { command: "pnpm lint" } },
+      textResult("b1", "clean"),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "shell", jobId: null });
+  });
+});
+
+describe("describeToolCall wait_command", () => {
+  it("gives wait_command its own icon, label and job id summary", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3", wait_ms: 30000 } },
+      textResult("w1", "Background job job-3 is still running.\n\ncompiling the renderer", {
+        details: { jobId: "job-3", status: "running", exitCode: null },
+      }),
+      { t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "hourglass",
+      label: "Wait for command",
+      summary: "job-3",
+      summaryOverflow: "end",
+      summaryTitle: null,
+      status: "success",
+      expandedByDefault: false,
+    });
+    expect(view.panel).toEqual({
+      kind: "wait-command",
+      jobId: "job-3",
+      state: "running",
+      exitCode: null,
+      output: "compiling the renderer",
+      outputEmpty: false,
+      fullOutputPath: null,
+      jobs: [],
+    });
+    expect(view.copyText).toBe("compiling the renderer");
+  });
+
+  it("reports an exit code and marks a read with no new output as empty", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3" } },
+      textResult("w1", "Background job job-3 exited with code 2.\n\n(no new output)", {
+        details: { jobId: "job-3", status: "exited", exitCode: 2 },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "wait-command", state: "exited", exitCode: 2, outputEmpty: true });
+  });
+
+  it("keeps the full output path when the increment was truncated", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: { job_id: "job-3" } },
+      textResult(
+        "w1",
+        "Background job job-3 is still running.\n\nchunk\n\n(The new output was truncated to the first 32KB. Full output: /tmp/pi-work-job-job-3-a1b2.log)",
+        { details: { jobId: "job-3", status: "running", exitCode: null } },
+      ),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({
+      kind: "wait-command",
+      output: "chunk",
+      fullOutputPath: "/tmp/pi-work-job-job-3-a1b2.log",
+    });
+  });
+
+  it("reads the job list when no job id is passed", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: {} },
+      textResult("w1", [
+        "Background jobs in this session (2):",
+        "- job-1  running  12s  npm test",
+        "- job-2  exited (code 0)  3m2s  pnpm build",
+      ].join("\n")),
+      { t: translate },
+    );
+
+    expect(view.summary).toBe("List background jobs");
+    expect(view.panel).toEqual({
+      kind: "wait-command",
+      jobId: null,
+      state: null,
+      exitCode: null,
+      output: null,
+      outputEmpty: false,
+      fullOutputPath: null,
+      jobs: [
+        { jobId: "job-1", state: "running", exitCode: null, elapsed: "12s", command: "npm test" },
+        { jobId: "job-2", state: "exited", exitCode: 0, elapsed: "3m2s", command: "pnpm build" },
+      ],
+    });
+  });
+
+  it("reads an empty job list as an empty panel", () => {
+    const view = describeToolCall(
+      { toolName: "wait_command", input: {} },
+      textResult("w1", "No background jobs in this session."),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({ kind: "wait-command", jobId: null, jobs: [], output: null });
+    expect(view.status).toBe("success");
   });
 });

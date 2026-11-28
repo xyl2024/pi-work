@@ -7,7 +7,7 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
-import type { AskUserQuestionsQuestionView, DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel } from "@/lib/shared/tool-call-display";
+import type { AskUserQuestionsQuestionView, DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel, WaitCommandJobState, WaitCommandJobView } from "@/lib/shared/tool-call-display";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
 import { Brain, Check, LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
@@ -270,6 +270,8 @@ function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: Im
       return <SubagentToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "questions":
       return <AskUserQuestionsToolCallContent panel={panel} copyText={view.copyText} images={images} />;
+    case "wait-command":
+      return <WaitCommandToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "json":
       return <JsonToolCallContent label={view.label} status={view.status} panel={panel} copyText={view.copyText} images={images} />;
     default: {
@@ -413,7 +415,7 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
             aria-hidden
             style={{ width: 6, height: 6, marginTop: 6, borderRadius: "var(--radius-pill)", background: SHELL_STATUS_COLOR[status], flexShrink: 0 }}
           />
-          {(panel.cwdName !== "" || panel.timeout !== null) && (
+          {(panel.cwdName !== "" || panel.timeout !== null || panel.jobId !== null) && (
             <span style={{ display: "flex", flexDirection: "column", flexShrink: 0, minWidth: 0, color: "var(--text-dim)" }}>
               {panel.cwdName && (
                 <span style={PANEL_HEADER_TEXT_STYLE}>{panel.cwdName}</span>
@@ -421,6 +423,11 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
               {panel.timeout !== null && (
                 <span style={PANEL_HEADER_TEXT_STYLE}>
                   {t("(timeout: {seconds})", { seconds: panel.timeout })}
+                </span>
+              )}
+              {panel.jobId !== null && (
+                <span style={PANEL_HEADER_TEXT_STYLE}>
+                  {t("Background job {jobId}", { jobId: panel.jobId })}
                 </span>
               )}
             </span>
@@ -456,6 +463,101 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
           </SyntaxHighlighter>
         </div>
       ))}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type WaitCommandPanel = Extract<ToolPanel, { kind: "wait-command" }>;
+
+const WAIT_COMMAND_STATE_DOT_STYLE: React.CSSProperties = {
+  width: 6,
+  height: 6,
+  marginTop: 6,
+  borderRadius: "var(--radius-pill)",
+  flexShrink: 0,
+};
+
+const WAIT_COMMAND_JOB_ROW_STYLE: React.CSSProperties = {
+  display: "flex",
+  alignItems: "baseline",
+  gap: 8,
+  padding: "2px 0",
+  fontFamily: "var(--font-mono)",
+  fontSize: 12,
+  lineHeight: 1.5,
+};
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+function waitCommandStateColor(state: WaitCommandJobState | null, exitCode: number | null): string {
+  if (state === "running") return "var(--warning)";
+  if (state === "exited") return exitCode === 0 ? "var(--success)" : "var(--error)";
+  if (state === "cancelled") return "var(--error)";
+  return "var(--text-dim)";
+}
+
+function waitCommandStateLabel(state: WaitCommandJobState | null, exitCode: number | null, t: Translate): string {
+  if (state === "running") return t("Still running");
+  if (state === "cancelled") return t("Cancelled");
+  if (state === "exited") return exitCode === null ? t("Exited") : t("Exited with code {code}", { code: exitCode });
+  return "";
+}
+
+function WaitCommandJobRow({ job }: { job: WaitCommandJobView }) {
+  const { t } = useI18n();
+  return (
+    <div style={WAIT_COMMAND_JOB_ROW_STYLE}>
+      <span aria-hidden style={{ ...WAIT_COMMAND_STATE_DOT_STYLE, background: waitCommandStateColor(job.state, job.exitCode) }} />
+      <span style={{ flexShrink: 0 }}>{job.jobId}</span>
+      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{waitCommandStateLabel(job.state, job.exitCode, t)}</span>
+      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{job.elapsed}</span>
+      <span style={{ flex: 1, minWidth: 0, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {job.command}
+      </span>
+    </div>
+  );
+}
+
+function WaitCommandToolCallContent({ panel, status, copyText, images }: {
+  panel: WaitCommandPanel;
+  status: ToolCallStatus;
+  copyText: string;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const listLabel = panel.jobs.length === 0
+    ? t("No background jobs")
+    : t("{n} background jobs", { n: panel.jobs.length });
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={panel.jobId === null ? (
+        <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>{listLabel}</span>
+      ) : (
+        <>
+          <span aria-hidden style={{ ...WAIT_COMMAND_STATE_DOT_STYLE, background: waitCommandStateColor(panel.state, panel.exitCode) }} />
+          <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0 }}>{panel.jobId}</span>
+          <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>
+            {waitCommandStateLabel(panel.state, panel.exitCode, t)}
+          </span>
+        </>
+      )}
+    >
+      {panel.jobs.length > 0 && (
+        <div data-scroll-inset style={{ padding: "6px 10px" }}>
+          {panel.jobs.map((job) => <WaitCommandJobRow key={job.jobId} job={job} />)}
+        </div>
+      )}
+      <ToolPanelBody body={panel.output} bodyEmpty={panel.outputEmpty} status={status} />
+      {panel.fullOutputPath !== null && (
+        <div
+          data-scroll-inset
+          style={{ padding: "0 10px 8px", fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.5, color: "var(--text-dim)", wordBreak: "break-all" }}
+        >
+          {t("Full output: {path}", { path: panel.fullOutputPath })}
+        </div>
+      )}
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );
