@@ -10,12 +10,18 @@ vi.mock("@/lib/client/memory-io", () => ({
 }));
 
 import { setMainViewLeaveConfirm } from "@/lib/client/main-view-leave";
-import { createMemoryFile, deleteMemoryFile, fetchMemoryFiles } from "@/lib/client/memory-io";
+import { createMemoryFile, deleteMemoryFile, fetchMemoryFiles, saveMemoryFile } from "@/lib/client/memory-io";
 import {
   createMemoryCategory,
   deleteMemoryCategory,
+  discardMemoryDraft,
+  isMemoryDirty,
   memoryPanel,
+  saveMemoryDraft,
   selectMemoryFile,
+  setMemoryDraftContent,
+  setMemoryDraftName,
+  startMemoryCategoryDraft,
 } from "@/lib/client/memory-panel";
 
 const created: { file: string }[] = [
@@ -32,6 +38,8 @@ function seedFiles(files: { file: string }[]): void {
 beforeEach(() => {
   vi.mocked(createMemoryFile).mockReset();
   vi.mocked(deleteMemoryFile).mockReset();
+  vi.mocked(saveMemoryFile).mockReset();
+  vi.mocked(saveMemoryFile).mockResolvedValue({ mtime: "" });
   seedFiles(created);
   memoryPanel.patch({
     loading: false,
@@ -47,6 +55,10 @@ beforeEach(() => {
     saving: false,
     saveError: null,
     createError: null,
+    creating: false,
+    draftName: "",
+    draftContent: "",
+    draftSaving: false,
     deleting: false,
     deleteError: null,
   });
@@ -145,5 +157,105 @@ describe("deleting a category file", () => {
     const state = memoryPanel.get();
     expect(state.deleteError).toBe("boom");
     expect(state.selectedFile).toBe("agent-notes.md");
+  });
+});
+
+describe("drafting a new category in an empty detail page", () => {
+  it("enters the draft page with nothing selected and nothing typed", async () => {
+    await startMemoryCategoryDraft();
+
+    const state = memoryPanel.get();
+    expect(state.creating).toBe(true);
+    expect(state.selectedFile).toBeNull();
+    expect(state.draftName).toBe("");
+    expect(state.draftContent).toBe("");
+    expect(state.createError).toBeNull();
+  });
+
+  it("asks to leave a dirty file before opening the draft page", async () => {
+    memoryPanel.patch({ content: "我的修改", baseline: "" });
+    const confirm = vi.fn(async () => false);
+    setMainViewLeaveConfirm(confirm);
+
+    await startMemoryCategoryDraft();
+
+    expect(confirm).toHaveBeenCalled();
+    expect(memoryPanel.get().creating).toBe(false);
+    expect(memoryPanel.get().selectedFile).toBe("agent-notes.md");
+    setMainViewLeaveConfirm(null);
+  });
+
+  it("creates the file, writes the draft content and selects it", async () => {
+    seedFiles([...created, { file: "user-notes.md" }]);
+    setMemoryDraftName("  user-notes ");
+    setMemoryDraftContent("# 用户笔记\n");
+    memoryPanel.patch({ creating: true, selectedFile: null });
+
+    await saveMemoryDraft();
+
+    expect(createMemoryFile).toHaveBeenCalledWith("user-notes.md");
+    expect(saveMemoryFile).toHaveBeenCalledWith("user-notes.md", "# 用户笔记\n", { force: true });
+    const state = memoryPanel.get();
+    expect(state.creating).toBe(false);
+    expect(state.selectedFile).toBe("user-notes.md");
+    expect(state.content).toBe("# 用户笔记\n");
+    expect(state.baseline).toBe("# 用户笔记\n");
+    expect(state.draftName).toBe("");
+    expect(state.draftContent).toBe("");
+    expect(state.files.map((file) => file.file)).toContain("user-notes.md");
+  });
+
+  it("does nothing while the typed name is not a plain md file name", async () => {
+    memoryPanel.patch({ creating: true, selectedFile: null });
+    setMemoryDraftName("a/b");
+
+    await saveMemoryDraft();
+
+    expect(createMemoryFile).not.toHaveBeenCalled();
+    expect(memoryPanel.get().creating).toBe(true);
+    expect(memoryPanel.get().selectedFile).toBeNull();
+  });
+
+  it("keeps the draft and reports the failure when creating it fails", async () => {
+    vi.mocked(createMemoryFile).mockRejectedValue(new Error("Memory file already exists"));
+    memoryPanel.patch({ creating: true, selectedFile: null });
+    setMemoryDraftName("agent-notes");
+    setMemoryDraftContent("内容");
+
+    await saveMemoryDraft();
+
+    const state = memoryPanel.get();
+    expect(state.createError).toBe("Memory file already exists");
+    expect(state.creating).toBe(true);
+    expect(state.draftName).toBe("agent-notes");
+    expect(state.draftContent).toBe("内容");
+  });
+
+  it("discards the draft without touching the list", () => {
+    memoryPanel.patch({ creating: true, selectedFile: null });
+    setMemoryDraftName("user-notes");
+    setMemoryDraftContent("内容");
+
+    discardMemoryDraft();
+
+    const state = memoryPanel.get();
+    expect(state.creating).toBe(false);
+    expect(state.draftName).toBe("");
+    expect(state.draftContent).toBe("");
+    expect(state.selectedFile).toBeNull();
+    expect(state.files.map((file) => file.file)).toEqual(created.map((file) => file.file));
+  });
+
+  it("counts a filled draft as unsaved work that leaving must confirm", async () => {
+    memoryPanel.patch({ creating: true, selectedFile: null });
+    setMemoryDraftContent("草稿内容");
+    expect(isMemoryDirty(memoryPanel.get())).toBe(true);
+
+    const confirm = vi.fn(async () => false);
+    setMainViewLeaveConfirm(confirm);
+    selectMemoryFile("INDEX.md");
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(memoryPanel.get().selectedFile).toBeNull();
+    setMainViewLeaveConfirm(null);
   });
 });
