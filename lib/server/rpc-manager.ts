@@ -170,6 +170,15 @@ export class AgentSessionWrapper {
     return this._permissionMode;
   }
 
+  applyTransientPermissionMode(mode: SessionPermissionMode): void {
+    if (this.background) return;
+    if (this._permissionMode === mode) return;
+    this._permissionMode = mode;
+    if (mode === "confirm") this.gates.clearSessionMemo();
+    this.emit({ type: "permission_mode_changed", mode });
+    log.info("permission mode applied without persisting", { sessionId: this.sessionId, mode });
+  }
+
   get isBackgroundSession(): boolean {
     return this.background;
   }

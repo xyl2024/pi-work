@@ -1,8 +1,8 @@
 import { dataPath } from "../data-dir";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import { readH5Config } from "../open-api/credentials";
-import { activeH5InstanceCount } from "./h5-instances";
-
+import type { SessionSourceKind } from "../../shared/session-source-marker";
+import { activeH5InstanceCount as activeInstanceCount } from "./h5-instances";
 
 const FILE_NAME = "open-management-h5-sessions.json";
 
@@ -10,9 +10,27 @@ export type H5SessionMapping = {
   sessionId: string;
   sessionFile: string;
   lastActiveAt: number;
+  source?: SessionSourceKind;
+};
+
+export type H5SessionBinding = {
+  slug: string;
+  instanceId: string;
+  mapping: H5SessionMapping;
 };
 
 type H5SessionStore = Record<string, Record<string, H5SessionMapping>>;
+
+export type H5BindInput = {
+  sessionId: string;
+  sessionFile: string;
+  source: SessionSourceKind;
+  lastActiveAt?: number;
+};
+
+export type H5BindResult =
+  | { ok: true; mapping: H5SessionMapping }
+  | { ok: false; conflict: "session_in_use"; instanceId: string };
 
 function storePath(): string {
   return dataPath(FILE_NAME);
@@ -24,6 +42,58 @@ function readStore(): H5SessionStore {
 
 function slugOf(cwd: string): string | null {
   return readH5Config(cwd).slug;
+}
+
+function writeMapping(
+  store: H5SessionStore,
+  slug: string,
+  instanceId: string,
+  input: H5BindInput,
+): H5SessionMapping {
+  const instances = store[slug] ?? {};
+  const mapping: H5SessionMapping = {
+    sessionId: input.sessionId,
+    sessionFile: input.sessionFile,
+    lastActiveAt: input.lastActiveAt ?? Date.now(),
+    source: input.source,
+  };
+  instances[instanceId] = mapping;
+  store[slug] = instances;
+  return mapping;
+}
+
+export function bindH5Session(
+  slug: string,
+  instanceId: string,
+  input: H5BindInput,
+): H5BindResult {
+  const store = readStore();
+  for (const [otherInstanceId, mapping] of Object.entries(store[slug] ?? {})) {
+    if (otherInstanceId === instanceId) continue;
+    if (mapping.sessionId === input.sessionId) {
+      return { ok: false, conflict: "session_in_use", instanceId: otherInstanceId };
+    }
+  }
+  const mapping = writeMapping(store, slug, instanceId, input);
+  writeJsonSidecar(storePath(), store);
+  return { ok: true, mapping };
+}
+
+export function unbindH5Session(slug: string, instanceId: string): H5SessionMapping | null {
+  const store = readStore();
+  const mapping = store[slug]?.[instanceId];
+  if (!mapping) return null;
+  delete store[slug][instanceId];
+  if (Object.keys(store[slug]).length === 0) delete store[slug];
+  writeJsonSidecar(storePath(), store);
+  return mapping;
+}
+
+export function boundInstanceOf(slug: string, sessionId: string): string | null {
+  for (const [instanceId, mapping] of Object.entries(readStore()[slug] ?? {})) {
+    if (mapping.sessionId === sessionId) return instanceId;
+  }
+  return null;
 }
 
 export function readH5SessionMapping(
@@ -39,14 +109,12 @@ export function writeH5SessionMapping(
   mapping: Omit<H5SessionMapping, "lastActiveAt"> & { lastActiveAt?: number },
 ): H5SessionMapping {
   const store = readStore();
-  const instances = store[slug] ?? {};
-  const entry: H5SessionMapping = {
+  const entry = writeMapping(store, slug, instanceId, {
     sessionId: mapping.sessionId,
     sessionFile: mapping.sessionFile,
-    lastActiveAt: mapping.lastActiveAt ?? Date.now(),
-  };
-  instances[instanceId] = entry;
-  store[slug] = instances;
+    source: mapping.source ?? "h5",
+    ...(mapping.lastActiveAt === undefined ? {} : { lastActiveAt: mapping.lastActiveAt }),
+  });
   writeJsonSidecar(storePath(), store);
   return entry;
 }
@@ -55,15 +123,9 @@ export function listH5SessionInstances(slug: string): [string, H5SessionMapping]
   return Object.entries(readStore()[slug] ?? {});
 }
 
-export type H5SessionMappingEntry = {
-  slug: string;
-  instanceId: string;
-  mapping: H5SessionMapping;
-};
-
-export function listH5SessionMappings(): H5SessionMappingEntry[] {
+export function listH5SessionMappings(): H5SessionBinding[] {
   const store = readStore();
-  const entries: H5SessionMappingEntry[] = [];
+  const entries: H5SessionBinding[] = [];
   for (const [slug, instances] of Object.entries(store)) {
     for (const [instanceId, mapping] of Object.entries(instances)) {
       entries.push({ slug, instanceId, mapping });
@@ -87,7 +149,7 @@ export function touchH5SessionMapping(
 export function activeH5SessionCount(cwd: string): number {
   const slug = slugOf(cwd);
   if (!slug) return 0;
-  return activeH5InstanceCount(slug);
+  return activeInstanceCount(slug);
 }
 
 export function clearH5SessionInstances(slug: string): void {
