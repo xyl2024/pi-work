@@ -47,7 +47,8 @@ import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
-import { useConfirm } from "../ui/ConfirmDialog";
+import { useOptionalConfirm } from "../ui/ConfirmDialog";
+import { PermissionDialog } from "./PermissionDialog";
 import { CompactionDivider } from "./CompactionDivider";
 import { ChangeDivider } from "./ChangeDivider";
 import { setChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
@@ -102,9 +103,15 @@ interface Props {
     error: string | null;
   }) => void;
   textSelectionEnabled?: boolean;
+  attachFiles?: boolean;
+  voiceInputEnabled?: boolean;
+  slashMenu?: boolean;
+  dragDrop?: boolean;
+  notifyChannels?: boolean;
+  permissionCard?: boolean;
 }
 
-function ChatWindowContent({ source, tabId, isActive = true, foreground = true, session, newSessionCwd, onFirstAssistantReady, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange, textSelectionEnabled = true }: Props) {
+function ChatWindowContent({ source, tabId, isActive = true, foreground = true, session, newSessionCwd, onFirstAssistantReady, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange, textSelectionEnabled = true, attachFiles = true, voiceInputEnabled = true, slashMenu = true, dragDrop = true, notifyChannels = true, permissionCard = false }: Props) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const isActiveRef = useRef(isActive);
@@ -124,7 +131,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
     permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
-    contextComposition, pendingAskUserQuestions, newSessionModel,
+    contextComposition, pendingAskUserQuestions, newSessionModel, pendingPermission, permissionTimedOut,
   } = state;
   const {
     scrollContainer: scrollContainerRef,
@@ -365,7 +372,12 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     chatInputRef?.current?.addImages(files);
   }, [chatInputRef]);
 
-  const { isDragOver, handleDragEnter, handleDragOver, handleDragLeave, handleDrop } = useDragDrop(onDrop);
+  const dragDropState = useDragDrop(onDrop);
+  const isDragOver = dragDrop && dragDropState.isDragOver;
+  const handleDragEnter = dragDrop ? dragDropState.handleDragEnter : undefined;
+  const handleDragOver = dragDrop ? dragDropState.handleDragOver : undefined;
+  const handleDragLeave = dragDrop ? dragDropState.handleDragLeave : undefined;
+  const handleDrop = dragDrop ? dragDropState.handleDrop : undefined;
 
   const timeline = useMemo(
     () => buildChatTimeline({ messages, entryIds, entryTimestamps }),
@@ -545,7 +557,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   useEffect(() => {
     readAloudPlayer.stop();
   }, [sessionId]);
-  const confirm = useConfirm();
+  const confirm = useOptionalConfirm();
 
   const {
     isAutoNaming,
@@ -610,6 +622,10 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   );
 
   useEffect(() => {
+    if (!slashMenu) {
+      setSlashResources([]);
+      return;
+    }
     const controller = new AbortController();
     const params = sessionId
       ? `sessionId=${encodeURIComponent(sessionId)}`
@@ -636,7 +652,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     void loadSlashResources();
 
     return () => controller.abort();
-  }, [sessionId, newSessionCwd]);
+  }, [sessionId, newSessionCwd, slashMenu]);
 
   const [username, setUsername] = useState<string | null>(null);
   useEffect(() => {
@@ -703,9 +719,12 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         contextUsage={contextUsage}
         sessionStats={sessionStats}
         contextComposition={contextComposition}
-        showNotifyPicker={isEmptyNew}
+        showNotifyPicker={notifyChannels && isEmptyNew}
         notifyChannelId={pickedChannelId}
         onNotifyChannelChange={setPickedChannelId}
+        attachFiles={attachFiles}
+        voiceInputEnabled={voiceInputEnabled}
+        slashMenu={slashMenu}
       />
     </>
   );
@@ -768,6 +787,51 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
               <line x1="87.5" y1="66.5" x2="85.4" y2="68.6"/>
             </g>
           </svg>
+        </div>
+      )}
+
+      {permissionCard && pendingPermission && (
+        <PermissionDialog
+          request={{
+            toolCallId: pendingPermission.toolCallId,
+            ruleName: pendingPermission.ruleName,
+            command: pendingPermission.command,
+            sessionId: currentSessionId ?? "",
+          }}
+          decisions={["allow_once", "deny"]}
+          onDecide={(decision) => {
+            if (decision === "allow_similar") return;
+            void source.respondPermission(pendingPermission.toolCallId, decision);
+          }}
+        />
+      )}
+      {permissionCard && permissionTimedOut && !pendingPermission && (
+        <div
+          role="status"
+          style={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            top: 12,
+            zIndex: 60,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            style={{
+              background: "var(--bg-panel)",
+              border: "1px solid var(--panel-border)",
+              borderRadius: "var(--radius-sm)",
+              boxShadow: "var(--elevation-1)",
+              color: "var(--text-muted)",
+              fontSize: 12,
+              padding: "6px 10px",
+            }}
+          >
+            {t("Confirmation timed out. The command was not run. Try again.")}
+          </div>
         </div>
       )}
 

@@ -74,6 +74,12 @@ export function useConfirm(): (options: ConfirmOptions) => Promise<boolean> {
   return ctx.confirm;
 }
 
+const decline = async (): Promise<boolean> => false;
+
+export function useOptionalConfirm(): (options: ConfirmOptions) => Promise<boolean> {
+  return useContext(ConfirmContext)?.confirm ?? decline;
+}
+
 function ConfirmDialogView({
   options,
   onResolve,

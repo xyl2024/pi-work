@@ -99,7 +99,16 @@ describe("shellDisplayName", () => {
 });
 
 describe("interactive shell decision has one implementation", () => {
-  const consumers = ["app/api/status-bar/route.ts", "lib/server/terminal/server.ts"];
+  const consumers = ["lib/server/status-bar.ts", "lib/server/terminal/server.ts"];
+
+  it.each(["app/api/status-bar/route.ts", "lib/server/open-management/h5-status-bar.ts"])(
+    "%s reads the status bar helper",
+    (file) => {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+
+      expect(source).toContain("@/lib/server/status-bar");
+    },
+  );
 
   it.each(consumers)("%s reads the shared module", (file) => {
     const source = readFileSync(join(process.cwd(), file), "utf8");

@@ -68,6 +68,7 @@ interface Props {
   profileRefreshKey?: number;
   sessionListSource?: SessionListSource;
   scope?: SessionListScope;
+  explorer?: boolean;
 }
 
 const SESSIONS_CONTENT_HEIGHT_PX = 1 * 34 + 6 * SESSION_ROW_HEIGHT_PX + 5 * 6 + 4 + 12;
@@ -205,7 +206,7 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   );
 }
 
-export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope }: Props) {
+export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, explorer = true }: Props) {
   const scopeCwd = scope?.cwd;
   const scopeSourcesKey = scope?.sources?.join(",") ?? "";
   const scopeSources = useMemo(
@@ -288,7 +289,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
   const [expandedCwd, setExpandedCwd] = useState<string | null>(null);
   const assistantActive = assistantActiveProp ?? false;
   const assistantCwd = assistantCwdProp ?? null;
-  const explorerCwd = assistantActive ? assistantCwd : selectedCwdProp;
+  const explorerCwd = explorer ? (assistantActive ? assistantCwd : selectedCwdProp) : null;
   const activeCwd = selectedSession?.cwd ?? selectedCwdProp ?? null;
   const cwdHeaderRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const sessionsScrollRef = useRef<HTMLDivElement | null>(null);

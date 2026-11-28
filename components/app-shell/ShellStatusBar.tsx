@@ -18,12 +18,30 @@ export interface ShellStatusBarData {
   session: SessionUsageSummary | null;
 }
 
+export type ShellStatusBarItem =
+  | "machine"
+  | "git"
+  | "activeSessions"
+  | "channels"
+  | "usage"
+  | "today";
+
+export const SHELL_STATUS_BAR_ITEMS: readonly ShellStatusBarItem[] = [
+  "machine",
+  "git",
+  "activeSessions",
+  "channels",
+  "usage",
+  "today",
+];
+
 export interface ShellStatusBarProps {
   sizes: ShellLayoutSizes;
   statusBar: ShellStatusBarData;
+  items?: readonly ShellStatusBarItem[];
   runningSessionCount: number;
   terminalOpen: boolean;
-  onToggleTerminal: () => void;
+  onToggleTerminal?: () => void;
   onOpenGitDiff: () => void;
 }
 
@@ -37,6 +55,7 @@ function formatTokenCount(tokens: number): string {
 export function ShellStatusBar({
   sizes,
   statusBar,
+  items = SHELL_STATUS_BAR_ITEMS,
   runningSessionCount,
   terminalOpen,
   onToggleTerminal,
@@ -44,6 +63,7 @@ export function ShellStatusBar({
 }: ShellStatusBarProps) {
   const { t } = useI18n();
   const { formatCost } = useFormatCurrency();
+  const shown = (item: ShellStatusBarItem): boolean => items.includes(item);
 
   const usageItems = (usage: SessionUsageSummary): ReactNode => {
     if (
@@ -106,7 +126,7 @@ export function ShellStatusBar({
         overflow: "hidden",
       }}
     >
-      <button
+      {shown("machine") && (onToggleTerminal ? <button
         type="button"
         onClick={onToggleTerminal}
         aria-label={t("Toggle terminal")}
@@ -135,8 +155,13 @@ export function ShellStatusBar({
       >
         <ICONS.terminalBox size={12} />
         {statusBar.os} : {statusBar.shell}
-      </button>
-      {statusBar.git.branch != null && (
+      </button> : (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 0", whiteSpace: "nowrap" }}>
+          <ICONS.terminalBox size={12} />
+          {statusBar.os} : {statusBar.shell}
+        </span>
+      ))}
+      {shown("git") && statusBar.git.branch != null && (
         <button
           type="button"
           onClick={onOpenGitDiff}
@@ -175,20 +200,26 @@ export function ShellStatusBar({
           </span>
         </button>
       )}
-      <span style={{ marginLeft: 8 }}>
-        Active:{" "}
-        <span style={{ color: runningSessionCount > 0 ? "var(--accent)" : "inherit" }}>
-          {runningSessionCount}
+      {shown("activeSessions") && (
+        <span style={{ marginLeft: 8 }}>
+          Active:{" "}
+          <span style={{ color: runningSessionCount > 0 ? "var(--accent)" : "inherit" }}>
+            {runningSessionCount}
+          </span>
         </span>
-      </span>
-      <span style={{ marginLeft: 8 }}>
-        {t("Channels")}: {statusBar.channels}
-      </span>
-      {statusBar.session && usageItems(statusBar.session)}
-      <span style={{ marginLeft: "auto" }}>
-        Today: {statusBar.today.tokens.toString().replace(/\B(?=(\d{4})+(?!\d))/g, ",")} tokens $
-        {statusBar.today.cost.toFixed(4)}
-      </span>
+      )}
+      {shown("channels") && (
+        <span style={{ marginLeft: 8 }}>
+          {t("Channels")}: {statusBar.channels}
+        </span>
+      )}
+      {shown("usage") && statusBar.session && usageItems(statusBar.session)}
+      {shown("today") && (
+        <span style={{ marginLeft: "auto" }}>
+          Today: {statusBar.today.tokens.toString().replace(/\B(?=(\d{4})+(?!\d))/g, ",")} tokens $
+          {statusBar.today.cost.toFixed(4)}
+        </span>
+      )}
     </div>
   );
 }
