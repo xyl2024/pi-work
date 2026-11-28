@@ -211,19 +211,6 @@ describe("describeToolCall", () => {
   });
 });
 
-describe("describeToolCall default expansion", () => {
-  it("expands only the file-mutation tools on first render", () => {
-    const expandOf = (toolName: string, input: Record<string, unknown>) =>
-      describeToolCall({ toolName, input }, undefined, { t: translate }).expandedByDefault;
-
-    expect(expandOf("edit", { path: "/repo/a.ts" })).toBe(true);
-    expect(expandOf("write", { path: "/repo/a.ts" })).toBe(true);
-    expect(expandOf("read", { path: "/repo/a.ts" })).toBe(false);
-    expect(expandOf("bash", { command: "ls" })).toBe(false);
-    expect(expandOf("grep", { pattern: "x" })).toBe(false);
-  });
-});
-
 describe("describeToolCall diff panels", () => {
   it("describes a write as added lines with counts from its input", () => {
     const view = describeToolCall(
@@ -938,7 +925,6 @@ describe("describeToolCall wait_command", () => {
       summaryOverflow: "end",
       summaryTitle: null,
       status: "success",
-      expandedByDefault: false,
     });
     expect(view.panel).toEqual({
       kind: "wait-command",

@@ -181,7 +181,7 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { t } = useI18n();
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
-  const [expanded, setExpanded] = useState(() => view.expandedByDefault);
+  const [expanded, setExpanded] = useState(true);
   const collapseNonce = useCollapseNonce();
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
 
@@ -386,6 +386,8 @@ const STATUS_DOT_STYLE: React.CSSProperties = {
   flexShrink: 0,
 };
 
+const SHELL_OUTPUT_PREVIEW_HEIGHT = 300;
+
 function ShellToolCallContent({ panel, copyText, status, images }: {
   panel: ShellPanel;
   copyText: string;
@@ -393,6 +395,14 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
   images: ImageContent[];
 }) {
   const { t } = useI18n();
+  const [outputExpanded, setOutputExpanded] = useState(false);
+  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
+  const outputClipped = contentHeight !== null && contentHeight > SHELL_OUTPUT_PREVIEW_HEIGHT;
+  const outputHeight = contentHeight === null
+    ? "auto"
+    : outputExpanded
+      ? contentHeight
+      : Math.min(contentHeight, SHELL_OUTPUT_PREVIEW_HEIGHT);
   const commandLines = useMemo(
     () => highlightLines(panel.command.split("\n"), panel.language),
     [panel.command, panel.language],
@@ -451,27 +461,53 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
         </>
       }
     >
-      {panel.output !== null && (panel.outputEmpty ? (
-        <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
-          {t("No output")}
-        </div>
-      ) : status === "error" ? (
-        <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
-          {panel.output}
-        </div>
-      ) : (
-        <div data-scroll-inset style={{ overflowX: "auto" }}>
-          <SyntaxHighlighter
-            language={panel.language}
-            style={codeTheme}
-            PreTag="pre"
-            customStyle={bodyStyle}
-            codeTagProps={{ style: codeTagStyle }}
+      {panel.output !== null && (
+        <div className="shell-output">
+          <div
+            className="shell-output__clip"
+            style={{
+              height: outputHeight,
+              transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
+            }}
           >
-            {panel.output}
-          </SyntaxHighlighter>
+            <div ref={contentRef}>
+              {panel.outputEmpty ? (
+                <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
+                  {t("No output")}
+                </div>
+              ) : status === "error" ? (
+                <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
+                  {panel.output}
+                </div>
+              ) : (
+                <div data-scroll-inset style={{ overflowX: "auto" }}>
+                  <SyntaxHighlighter
+                    language={panel.language}
+                    style={codeTheme}
+                    PreTag="pre"
+                    customStyle={bodyStyle}
+                    codeTagProps={{ style: codeTagStyle }}
+                  >
+                    {panel.output}
+                  </SyntaxHighlighter>
+                </div>
+              )}
+            </div>
+          </div>
+          {outputClipped && !outputExpanded && (
+            <button
+              type="button"
+              className="shell-output__mask"
+              aria-label={t("Expand")}
+              onClick={() => setOutputExpanded(true)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+          )}
         </div>
-      ))}
+      )}
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );

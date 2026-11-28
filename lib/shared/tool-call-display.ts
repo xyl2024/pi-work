@@ -259,7 +259,6 @@ export interface ToolCallView {
   summaryOverflow: "start" | "end";
   summaryTitle: string | null;
   status: ToolCallStatus;
-  expandedByDefault: boolean;
   diffStats: ToolDiffStats | null;
   duration: string | null;
   copyText: string;
@@ -317,10 +316,6 @@ function toolCallStatus(result?: ToolResultMessage): ToolCallStatus {
 
 function resultBodyEmpty(result?: ToolResultMessage): boolean {
   return result?.partial ? false : isToolResultEmpty(result);
-}
-
-function expandsByDefault(toolName: string): boolean {
-  return classifyToolCall(toolName) === "file-mutation";
 }
 
 function subagentNameOf(record: Record<string, unknown>): string {
@@ -686,7 +681,6 @@ export function describeToolCall(
     summaryOverflow: path ? "start" : "end",
     summaryTitle: path,
     status,
-    expandedByDefault: expandsByDefault(block.toolName),
     diffStats: toolCallDiffStats(block, result),
     duration: formatToolDuration(result?.durationMs),
     copyText: copyTextOfPanel(panel),
