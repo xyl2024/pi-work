@@ -1,5 +1,6 @@
 import type { ScheduledTask, TaskRunStatus } from "./scheduler";
 import { mainViewListSettled, type MainViewListStateInput } from "./main-view-list-state";
+import { reconcileMainViewSelection } from "./main-view-selection";
 
 export type SchedulerFilter = "all" | "enabled" | "disabled" | "error";
 
@@ -8,7 +9,7 @@ export function isSchedulerErrorStatus(status: TaskRunStatus | null): boolean {
 }
 
 export function filterSchedulerTasks(
-  tasks: ScheduledTask[],
+  tasks: readonly ScheduledTask[],
   filter: SchedulerFilter,
   query: string,
 ): ScheduledTask[] {
@@ -38,6 +39,30 @@ export function countSchedulerTasks(tasks: ScheduledTask[], filter: SchedulerFil
   }
 }
 
+export function schedulerVisibleIds(
+  tasks: readonly ScheduledTask[],
+  filter: SchedulerFilter,
+  query: string,
+): string[] {
+  return filterSchedulerTasks(tasks, filter, query).map((task) => task.id);
+}
+
+export function schedulerSelectedAfterDelete(
+  tasks: readonly ScheduledTask[],
+  deletedTaskId: string,
+  filter: SchedulerFilter,
+  query: string,
+  selectedTaskId: string | null,
+): string | null {
+  const remaining = tasks.filter((task) => task.id !== deletedTaskId);
+  const selection = reconcileMainViewSelection(
+    schedulerVisibleIds(remaining, filter, query),
+    selectedTaskId,
+    schedulerVisibleIds(tasks, filter, query),
+  );
+  return selection.action === "clear" ? null : selection.id;
+}
+
 export function schedulerListState(input: {
   loaded: boolean;
   loadError: string | null;
@@ -52,18 +77,4 @@ export function schedulerListState(input: {
     visibleCount: input.visibleCount,
     query: input.query,
   };
-}
-
-export type SchedulerSelectionStep = "next" | "previous";
-
-export function stepSchedulerSelection(
-  ids: readonly string[],
-  currentId: string | null,
-  step: SchedulerSelectionStep,
-): string | null {
-  if (ids.length === 0) return null;
-  const index = currentId === null ? -1 : ids.indexOf(currentId);
-  if (index === -1) return step === "next" ? ids[0] : ids[ids.length - 1];
-  const delta = step === "next" ? 1 : -1;
-  return ids[Math.min(ids.length - 1, Math.max(0, index + delta))];
 }

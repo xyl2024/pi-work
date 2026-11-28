@@ -4,7 +4,8 @@ import {
   filterSchedulerTasks,
   isSchedulerErrorStatus,
   schedulerListState,
-  stepSchedulerSelection,
+  schedulerSelectedAfterDelete,
+  schedulerVisibleIds,
 } from "@/lib/shared/scheduler-filter";
 import { selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
 import type { ScheduledTask, TaskRunStatus } from "@/lib/shared/scheduler";
@@ -135,31 +136,31 @@ describe("schedulerListState", () => {
   });
 });
 
-describe("stepSchedulerSelection", () => {
-  const order = ["a", "b", "c"];
+describe("schedulerVisibleIds", () => {
+  it("keeps the order the list renders in", () => {
+    expect(schedulerVisibleIds(tasks, "all", "")).toHaveLength(tasks.length);
+    expect(schedulerVisibleIds(tasks, "error", "")).toEqual(["flaky-check", "slow-check"]);
+  });
+});
 
-  it("enters the list from either end when nothing is selected", () => {
-    expect(stepSchedulerSelection(order, null, "next")).toBe("a");
-    expect(stepSchedulerSelection(order, null, "previous")).toBe("c");
+describe("schedulerSelectedAfterDelete", () => {
+  const order = [makeTask({ id: "a" }), makeTask({ id: "b" }), makeTask({ id: "c" })];
+
+  it("selects the neighbour of a deleted task instead of clearing the selection", () => {
+    expect(schedulerSelectedAfterDelete(order, "b", "all", "", "b")).toBe("c");
+    expect(schedulerSelectedAfterDelete(order, "c", "all", "", "c")).toBe("b");
   });
 
-  it("moves one row in the requested direction", () => {
-    expect(stepSchedulerSelection(order, "a", "next")).toBe("b");
-    expect(stepSchedulerSelection(order, "c", "previous")).toBe("b");
+  it("keeps the selection when a task other than the selected one is deleted", () => {
+    expect(schedulerSelectedAfterDelete(order, "a", "all", "", "c")).toBe("c");
   });
 
-  it("stops at the ends instead of wrapping around", () => {
-    expect(stepSchedulerSelection(order, "c", "next")).toBe("c");
-    expect(stepSchedulerSelection(order, "a", "previous")).toBe("a");
+  it("clears the selection when the list runs out", () => {
+    expect(schedulerSelectedAfterDelete([makeTask({ id: "a" })], "a", "all", "", "a")).toBeNull();
   });
 
-  it("re-enters from an end when the selection fell out of the filtered list", () => {
-    expect(stepSchedulerSelection(order, "gone", "next")).toBe("a");
-    expect(stepSchedulerSelection(order, "gone", "previous")).toBe("c");
-  });
-
-  it("has nothing to move to in an empty list", () => {
-    expect(stepSchedulerSelection([], null, "next")).toBeNull();
-    expect(stepSchedulerSelection([], "a", "previous")).toBeNull();
+  it("picks a neighbour from the filtered list the user is looking at", () => {
+    const paused = [makeTask({ id: "a", enabled: false }), makeTask({ id: "b" }), makeTask({ id: "c", enabled: false })];
+    expect(schedulerSelectedAfterDelete(paused, "a", "disabled", "", "a")).toBe("c");
   });
 });
