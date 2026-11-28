@@ -1,5 +1,6 @@
 import { reschedule as rescheduleLoop } from "./loop";
 import { runTask } from "./runner";
+import { createProposalStore, type CommitProposalOptions, type CommitProposalResult, type ProposalKind, type ProposalPayloads, type ProposalTicket } from "./proposals";
 import {
   adoptLegacyTaskTimezone,
   createTask as createTaskInStore,
@@ -17,21 +18,10 @@ import {
   type UpdateTaskInput,
 } from "./store";
 
-export const SCHEDULER_ERROR_CODES = ["validation", "not_found", "name_exists"] as const;
+export { SCHEDULER_ERROR_CODES, SchedulerCapabilityError, type SchedulerErrorCode } from "./errors";
+export { PROPOSAL_KINDS, PROPOSAL_TTL_MS, type ProposalKind, type ProposalTicket } from "./proposals";
 
-export type SchedulerErrorCode = (typeof SCHEDULER_ERROR_CODES)[number];
-
-export class SchedulerCapabilityError extends Error {
-  readonly code: SchedulerErrorCode;
-  readonly field?: string;
-
-  constructor(code: SchedulerErrorCode, message: string, field?: string) {
-    super(message);
-    this.name = "SchedulerCapabilityError";
-    this.code = code;
-    this.field = field;
-  }
-}
+import { SchedulerCapabilityError } from "./errors";
 
 export interface SchedulerCapability {
   listTasks(): ScheduledTask[];
@@ -43,11 +33,14 @@ export interface SchedulerCapability {
   runNow(id: string): { runId: string };
   setEnabled(id: string, enabled: boolean): ScheduledTask;
   adoptClientTimezone(timezone: string | null): boolean;
+  proposeChange<K extends ProposalKind>(kind: K, payload: ProposalPayloads[K]): Promise<ProposalTicket>;
+  commitProposal(proposeId: string, options: CommitProposalOptions): CommitProposalResult;
 }
 
 export interface SchedulerCapabilityHooks {
   reschedule?: () => void;
   launchRun?: (task: ScheduledTask, runId: string) => void;
+  now?: () => number;
 }
 
 function notFound(id: string): SchedulerCapabilityError {
@@ -75,6 +68,7 @@ function guard<T>(run: () => T): T {
 export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}): SchedulerCapability {
   const reschedule = hooks.reschedule ?? rescheduleLoop;
   const launchRun = hooks.launchRun ?? ((task: ScheduledTask, runId: string) => void runTask(task, runId));
+  const now = hooks.now ?? (() => Date.now());
 
   const createTask: SchedulerCapability["createTask"] = (input) => {
     const task = guard(() => createTaskInStore(input));
@@ -91,6 +85,32 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
     return task;
   };
 
+  const deleteTask: SchedulerCapability["deleteTask"] = (id) => {
+    guard(() => deleteTaskInStore(id));
+    reschedule();
+  };
+
+  const runNow: SchedulerCapability["runNow"] = (id) => {
+    const task = guard(() => getTaskInStore(id));
+    if (!task) throw notFound(id);
+    const run = guard(() => recordRunStart(task.id));
+    launchRun(task, run.id);
+    return { runId: run.id };
+  };
+
+  const setEnabled: SchedulerCapability["setEnabled"] = (id, enabled) => updateTask({ id, enabled });
+
+  const proposals = createProposalStore({
+    getTask: (id) => guard(() => getTaskInStore(id)),
+    listTasks: () => guard(() => listTasksInStore()),
+    createTask,
+    updateTask,
+    deleteTask,
+    runNow,
+    setEnabled,
+    now,
+  });
+
   return {
     listTasks() {
       return guard(() => listTasksInStore());
@@ -104,23 +124,16 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
     },
     createTask,
     updateTask,
-    deleteTask(id) {
-      guard(() => deleteTaskInStore(id));
-      reschedule();
-    },
-    runNow(id) {
-      const task = guard(() => getTaskInStore(id));
-      if (!task) throw notFound(id);
-      const run = guard(() => recordRunStart(task.id));
-      launchRun(task, run.id);
-      return { runId: run.id };
-    },
-    setEnabled: (id, enabled) => updateTask({ id, enabled }),
+    deleteTask,
+    runNow,
+    setEnabled,
     adoptClientTimezone(timezone) {
       const repaired = guard(() => adoptLegacyTaskTimezone(timezone));
       if (repaired) reschedule();
       return repaired;
     },
+    proposeChange: (kind, payload) => proposals.propose(kind, payload),
+    commitProposal: (proposeId, options) => proposals.commit(proposeId, options),
   };
 }
 

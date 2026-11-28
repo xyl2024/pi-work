@@ -5,6 +5,12 @@ const STATUS_BY_CODE = {
   validation: 400,
   not_found: 404,
   name_exists: 409,
+  proposal_missing: 400,
+  proposal_not_found: 404,
+  proposal_consumed: 409,
+  proposal_expired: 409,
+  proposal_payload_mismatch: 409,
+  proposal_user_turn_missing: 409,
 } as const;
 
 export function schedulerErrorResponse(error: unknown): NextResponse {
