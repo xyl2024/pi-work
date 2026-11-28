@@ -135,6 +135,10 @@ export async function deleteSession(
   }
 
   await destroyRunningSession(sessionId);
+  const { killBackgroundJobsForSession } = await import(
+    "@/lib/server/background-shell-jobs"
+  );
+  killBackgroundJobsForSession(sessionId);
   const { stopAllSubagentTasksForParent, SUBAGENT_PARENT_DELETED } = await import(
     "@/lib/server/subagent-tasks"
   );

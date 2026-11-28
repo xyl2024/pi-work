@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, unlinkSync } from "node:fs";
 import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { constants as osConstants, tmpdir } from "node:os";
@@ -13,6 +13,8 @@ export const HANDOVER_EXIT_CODE = 124;
 export const MAX_INCREMENT_BYTES = 32 * 1024;
 export const CANCEL_GRACE_MS = 5000;
 export const CANCEL_SETTLE_MS = 2000;
+export const MAX_CONCURRENT_JOBS = 8;
+export const JOB_RETENTION_MS = 10 * 60 * 1000;
 
 const MAX_SYNC_WAIT_MS = 2_147_483_647;
 const EXIT_STDIO_GRACE_MS = 100;
@@ -41,6 +43,15 @@ export interface BackgroundShellJobsOptions {
   signals?: BackgroundShellSignals;
 }
 
+export class BackgroundJobLimitError extends Error {
+  constructor(limit: number) {
+    super(
+      `Background job limit reached: this session already has ${limit} background jobs running, so the command was stopped instead of being handed off. Poll or cancel those jobs with wait_command, then run this command again.`,
+    );
+    this.name = "BackgroundJobLimitError";
+  }
+}
+
 export class BackgroundShellJob {
   readonly id: string;
   readonly sessionId: string;
@@ -53,6 +64,7 @@ export class BackgroundShellJob {
   exitCode: number | null = null;
   private ended = false;
   private cancelRequested = false;
+  private released = false;
   private unreadCursor = 0;
   private readonly outputWaiters = new Set<() => void>();
   private readonly exitWaiters = new Set<() => void>();
@@ -79,8 +91,16 @@ export class BackgroundShellJob {
     return this.ended;
   }
 
+  get isActive(): boolean {
+    return !this.ended && this.status !== "cancelled";
+  }
+
+  release(): void {
+    this.released = true;
+  }
+
   append(chunk: Buffer): void {
-    if (this.ended) return;
+    if (this.ended || this.released) return;
     appendFileSync(this.outputFile, chunk);
     this.wake(this.outputWaiters);
   }
@@ -161,6 +181,7 @@ function trimPartialUtf8(buffer: Buffer): Buffer {
 
 export class BackgroundShellJobs {
   private readonly sessions = new Map<string, { nextIndex: number; jobs: Map<string, BackgroundShellJob> }>();
+  private readonly retentionTimers = new Map<BackgroundShellJob, unknown>();
   private readonly timers: BackgroundShellTimers;
   private readonly signals: BackgroundShellSignals;
 
@@ -171,6 +192,7 @@ export class BackgroundShellJobs {
 
   registerJob(input: { sessionId: string; command: string; cwd: string; pid?: number }): BackgroundShellJob {
     const session = this.sessionOf(input.sessionId);
+    if (this.activeCount(session) >= MAX_CONCURRENT_JOBS) throw new BackgroundJobLimitError(MAX_CONCURRENT_JOBS);
     const id = `job-${session.nextIndex++}`;
     const job = new BackgroundShellJob({
       id,
@@ -182,6 +204,7 @@ export class BackgroundShellJobs {
       pid: input.pid,
     });
     session.jobs.set(id, job);
+    job.onExit(() => this.scheduleRetention(job));
     return job;
   }
 
@@ -199,6 +222,42 @@ export class BackgroundShellJobs {
     if (await this.waitForExit(job, CANCEL_GRACE_MS)) return;
     this.signals.kill(job.pid);
     await this.waitForExit(job, CANCEL_SETTLE_MS);
+  }
+
+  killSessionJobs(sessionId: string): void {
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
+    for (const job of [...session.jobs.values()]) {
+      if (!job.hasEnded) {
+        job.requestCancel();
+        this.signals.kill(job.pid);
+      }
+      this.forget(job);
+    }
+  }
+
+  private activeCount(session: { jobs: Map<string, BackgroundShellJob> }): number {
+    let active = 0;
+    for (const job of session.jobs.values()) if (job.isActive) active += 1;
+    return active;
+  }
+
+  private scheduleRetention(job: BackgroundShellJob): void {
+    this.retentionTimers.set(job, armTimer(this.timers, () => this.forget(job), JOB_RETENTION_MS));
+  }
+
+  private forget(job: BackgroundShellJob): void {
+    const handle = this.retentionTimers.get(job);
+    if (handle !== undefined) {
+      this.timers.clearTimeout(handle);
+      this.retentionTimers.delete(job);
+    }
+    job.release();
+    try {
+      unlinkSync(job.outputFile);
+    } catch {
+    }
+    this.sessions.get(job.sessionId)?.jobs.delete(job.id);
   }
 
   private waitForExit(job: BackgroundShellJob, ms: number): Promise<boolean> {
@@ -225,6 +284,16 @@ let sharedJobs: BackgroundShellJobs | null = null;
 export function getBackgroundShellJobs(): BackgroundShellJobs {
   sharedJobs ??= new BackgroundShellJobs();
   return sharedJobs;
+}
+
+export function killBackgroundJobsForSession(sessionId: string): void {
+  getBackgroundShellJobs().killSessionJobs(sessionId);
+}
+
+function armTimer(timers: BackgroundShellTimers, callback: () => void, ms: number): unknown {
+  const handle = timers.setTimeout(callback, ms) as { unref?: () => void } | undefined;
+  handle?.unref?.();
+  return handle;
 }
 
 export interface BackgroundShellOperationsOptions {
@@ -380,12 +449,18 @@ async function execInShell(input: {
 
     deadline = timers.setTimeout(() => {
       if (settled) return;
-      job = jobs.registerJob({
-        sessionId: input.options.sessionId,
-        command: input.command,
-        cwd: input.cwd,
-        pid: child.pid,
-      });
+      try {
+        job = jobs.registerJob({
+          sessionId: input.options.sessionId,
+          command: input.command,
+          cwd: input.cwd,
+          pid: child.pid,
+        });
+      } catch (error) {
+        killShellProcessTree(child.pid);
+        fail(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
       input.options.onHandover?.(job);
       succeed(HANDOVER_EXIT_CODE);
     }, syncWaitMs);
