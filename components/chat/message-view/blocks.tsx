@@ -370,8 +370,8 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const commandNodes = useMemo(
-    () => highlightLines([panel.command], panel.language)[0],
+  const commandLines = useMemo(
+    () => highlightLines(panel.command.split("\n"), panel.language),
     [panel.command, panel.language],
   );
   const bodyStyle: React.CSSProperties = {
@@ -407,7 +407,11 @@ function ShellToolCallContent({ panel, copyText, status, images }: {
             </span>
           )}
           <span style={{ flex: 1, minWidth: 0, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-            {commandNodes?.length ? commandNodes : panel.command}
+            {commandLines.map((nodes, index) => (
+              <span key={index} style={{ display: "block" }}>
+                {nodes.length > 0 ? nodes : "\u00a0"}
+              </span>
+            ))}
           </span>
         </>
       }

@@ -60,7 +60,7 @@ export function highlightLines(lines: string[], language: string | null): ReactN
     const parts = value.split("\n");
     parts.forEach((part, index) => {
       if (index > 0) cursor += 1;
-      const row = rows[cursor];
+      const row = rows[cursor] ?? rows[rows.length - 1];
       if (!part || !row) return;
       if (!style) {
         row.push(part);

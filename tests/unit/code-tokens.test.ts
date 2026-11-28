@@ -11,6 +11,14 @@ function colorsOf(nodes: ReactNode[] | undefined): (string | undefined)[] {
   return (nodes ?? []).map((node) => colorOf(node));
 }
 
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map((child) => textOf(child)).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return "";
+}
+
 describe("highlightLines", () => {
   it("returns plain text for unregistered languages", () => {
     expect(highlightLines(["const a = 1;"], "text")).toEqual([["const a = 1;"]]);
@@ -26,6 +34,12 @@ describe("highlightLines", () => {
   it("colors keywords with the shared token variable", () => {
     const rows = highlightLines(["const a = 1;"], "typescript");
     expect(colorsOf(rows[0])).toContain("var(--code-keyword)");
+  });
+
+  it("keeps trailing lines when one row carries a newline", () => {
+    const rows = highlightLines(["const a = 1;\nconst b = 2;"], "typescript");
+    expect(rows).toHaveLength(1);
+    expect(textOf(rows[0])).toContain("const b = 2;");
   });
 
   it("splits a multi-line comment across rows without losing its color", () => {
