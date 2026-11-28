@@ -933,7 +933,7 @@ describe("describeToolCall wait_command", () => {
 
     expect(view).toMatchObject({
       icon: "hourglass",
-      label: "Wait for command",
+      label: "Wait for background job",
       summary: "job-3",
       summaryOverflow: "end",
       summaryTitle: null,
@@ -1034,7 +1034,7 @@ describe("describeToolCall wait_command", () => {
 
     expect(view).toMatchObject({
       icon: "circle-stop",
-      label: "Stop background command",
+      label: "Stop background job",
       summary: "job-3",
       status: "success",
     });

@@ -267,9 +267,9 @@ export interface ToolCallView {
 
 export type ToolTranslator = (key: string) => string;
 
-const WAIT_COMMAND_REGISTRY = { icon: "hourglass", label: "Wait for command" } as const;
+const WAIT_COMMAND_REGISTRY = { icon: "hourglass", label: "Wait for background job" } as const;
 
-const WAIT_COMMAND_CANCEL_REGISTRY = { icon: "circle-stop", label: "Stop background command" } as const;
+const WAIT_COMMAND_CANCEL_REGISTRY = { icon: "circle-stop", label: "Stop background job" } as const;
 
 const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   read: { icon: "file-text", label: "Read file" },

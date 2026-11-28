@@ -137,7 +137,7 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
 
   return defineTool<typeof WaitCommandParams, WaitCommandDetails | undefined>({
     name: WAIT_COMMAND_TOOL_NAME,
-    label: "Wait for command",
+    label: "Wait for background job",
     description:
       "Wait for a background job that a handed-off bash or powershell call left running, then read what it produced. Waits until the job exits or until timeout seconds elapse (default 600); when it returns before the job ended, the job keeps running and you can call it again. Returns the output produced since the last read plus the exit code once it finished, at most 32KB per read, naming the full output file when it truncates. Omit job_id to list this session's background jobs. Pass cancel: true to stop the job and its process tree instead, which returns its final output and exit code.",
     parameters: WaitCommandParams,
