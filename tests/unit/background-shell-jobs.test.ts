@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
+import { statSync } from "node:fs";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
 import { waitCommandTool } from "@/lib/server/wait-command-tool";
+import { WAIT_COMMAND_DEFAULT_WAIT_MS, WAIT_COMMAND_MAX_WAIT_MS } from "@/lib/shared/wait-command-tool-types";
 import {
   BackgroundShellJobs,
   createBackgroundShellBashOperations,
   setCommandSyncWaitSecondsForTests,
 } from "@/lib/server/background-shell-jobs";
+
+const MAX_INCREMENT_BYTES = 32 * 1024;
 
 interface TextResult {
   content: Array<{ type: string; text?: string }>;
@@ -177,6 +181,144 @@ describe("wait_command", () => {
 
     expect(textOf(result)).toContain("job-99");
     expect(result.isError).toBeFalsy();
+  });
+
+  it("lists the session's background jobs when no job id is given", async () => {
+    const owner = session("list-owner");
+    const other = session("list-other");
+    const first = jobIdOf(await bash({ command: "sleep 5 # alpha-job", timeout: 0.05, description: "slow" }, owner));
+    await bash({ command: "sleep 5 # beta-job", timeout: 0.05, description: "slow" }, other);
+
+    const list = await waitCommand({}, owner);
+    const text = textOf(list);
+
+    expect(text).toContain(first);
+    expect(text).toContain("alpha-job");
+    expect(text.match(/- job-\d+/g)).toEqual([`- ${first}`]);
+    expect(text).not.toContain("beta-job");
+    expect(text).toMatch(/running/);
+    expect(text).toMatch(/\d+s/);
+    expect(list.details).toBeUndefined();
+  });
+
+  it("says so when the session has no background jobs", async () => {
+    const list = await waitCommand({}, session("list-empty"));
+
+    expect(textOf(list)).toMatch(/no background jobs/i);
+  });
+
+  it("hands back only the output produced since the previous poll", async () => {
+    const sessionId = session("increments");
+    const handed = await bash(
+      { command: "sleep 0.15; printf first; sleep 0.4; printf second; sleep 5", timeout: 0.05, description: "slow" },
+      sessionId,
+    );
+    const jobId = jobIdOf(handed);
+
+    const first = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const second = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+
+    expect(textOf(first)).toContain("first");
+    expect(textOf(first)).not.toContain("second");
+    expect(textOf(second)).toContain("second");
+    expect(textOf(second)).not.toContain("first");
+  });
+
+  it("waits the whole wait_ms and reports the job still running when nothing arrived", async () => {
+    const sessionId = session("wait-full");
+    const handed = await bash({ command: "sleep 3", timeout: 0.05, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+
+    const started = Date.now();
+    const waited = await waitCommand({ job_id: jobId, wait_ms: 300 }, sessionId);
+
+    expect(Date.now() - started).toBeGreaterThanOrEqual(280);
+    expect(textOf(waited)).toMatch(/still running/);
+    expect(waited.details).toMatchObject({ jobId, status: "running", exitCode: null });
+  });
+
+  it("returns the remaining output and the exit code on the first poll after the job finished", async () => {
+    const sessionId = session("after-exit");
+    const handed = await bash(
+      { command: "sleep 0.2; printf tail-output; exit 7", timeout: 0.05, description: "slow" },
+      sessionId,
+    );
+    const jobId = jobIdOf(handed);
+    await sleep(600);
+
+    const polled = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+
+    expect(textOf(polled)).toContain("tail-output");
+    expect(polled.details).toMatchObject({ jobId, status: "exited", exitCode: 7 });
+  });
+
+  it("waits the default wait_ms when the parameter is omitted", async () => {
+    const sessionId = session("wait-default");
+    const handed = await bash({ command: "sleep 30", timeout: 0.05, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      const pending = waitCommand({ job_id: jobId }, sessionId).then((result) => {
+        settled = true;
+        return result;
+      });
+
+      await vi.advanceTimersByTimeAsync(WAIT_COMMAND_DEFAULT_WAIT_MS - 1);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(textOf(await pending)).toMatch(/still running/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("treats a wait_ms above the cap as the cap", async () => {
+    const sessionId = session("wait-cap");
+    const handed = await bash({ command: "sleep 30", timeout: 0.05, description: "slow" }, sessionId);
+    const jobId = jobIdOf(handed);
+
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      const pending = waitCommand({ job_id: jobId, wait_ms: WAIT_COMMAND_MAX_WAIT_MS * 10 }, sessionId).then((result) => {
+        settled = true;
+        return result;
+      });
+
+      await vi.advanceTimersByTimeAsync(WAIT_COMMAND_MAX_WAIT_MS - 1);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(textOf(await pending)).toMatch(/still running/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("truncates a large increment and names the full output file", async () => {
+    const sessionId = session("truncate");
+    const handed = await bash(
+      { command: "sleep 0.15; head -c 40000 /dev/zero | tr '\\0' x; sleep 5", timeout: 0.05, description: "slow" },
+      sessionId,
+    );
+    const jobId = jobIdOf(handed);
+
+    const first = await waitCommand({ job_id: jobId, wait_ms: 5000 }, sessionId);
+    const firstText = textOf(first);
+    const outputFile = /\/\S+\.log/.exec(firstText)?.[0];
+
+    expect(firstText).toMatch(/truncated/i);
+    expect(outputFile).toBeDefined();
+    expect(statSync(outputFile!).size).toBe(40000);
+    expect(firstText.match(/x/g)?.length).toBe(MAX_INCREMENT_BYTES);
+
+    const second = await waitCommand({ job_id: jobId, wait_ms: 100 }, sessionId);
+
+    expect(textOf(second)).not.toMatch(/x{4}/);
+    expect(textOf(second)).toMatch(/no new output/i);
   });
 
   it("does not see jobs from another session", async () => {

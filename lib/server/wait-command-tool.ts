@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { defineTool } from "@earendil-works/pi-coding-agent";
-import { getBackgroundShellJobs, type BackgroundShellJob } from "@/lib/server/background-shell-jobs";
+import { getBackgroundShellJobs, MAX_INCREMENT_BYTES, type BackgroundShellJob } from "@/lib/server/background-shell-jobs";
 import {
   WAIT_COMMAND_DEFAULT_WAIT_MS,
   WAIT_COMMAND_MAX_WAIT_MS,
@@ -12,7 +12,8 @@ const WaitCommandParams = Type.Object(
   {
     job_id: Type.Optional(
       Type.String({
-        description: "Background job id reported by a handed-off bash or powershell call, such as 'job-3'.",
+        description:
+          "Background job id reported by a handed-off bash or powershell call, such as 'job-3'. Omit it to list this session's background jobs with their ids, status and elapsed time.",
       }),
     ),
     wait_ms: Type.Optional(
@@ -45,40 +46,86 @@ function clampWaitMs(waitMs: number | undefined): number {
   return Math.min(Math.max(waitMs, 0), WAIT_COMMAND_MAX_WAIT_MS);
 }
 
-function delay(ms: number): Promise<void> {
+function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m${seconds % 60}s`;
+  return `${Math.floor(minutes / 60)}h${minutes % 60}m`;
+}
+
+function summarizeCommand(command: string): string {
+  const oneLine = command.replace(/\s+/g, " ").trim();
+  return oneLine.length > 80 ? `${oneLine.slice(0, 79)}…` : oneLine;
+}
+
+function describeJobLine(job: BackgroundShellJob, now: number): string {
+  const status = job.status === "exited" ? `exited (code ${job.exitCode})` : job.status;
+  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}  ${summarizeCommand(job.command)}`;
+}
+
+function describeJobList(jobs: BackgroundShellJob[]): string {
+  if (jobs.length === 0) return "No background jobs in this session.";
+  const now = Date.now();
+  const lines = jobs.map((job) => describeJobLine(job, now));
+  return [`Background jobs in this session (${jobs.length}):`, ...lines].join("\n");
+}
+
+function waitForActivity(job: BackgroundShellJob, waitMs: number): Promise<void> {
+  if (job.status !== "running") return Promise.resolve();
   return new Promise((resolve) => {
-    setTimeout(resolve, ms).unref();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let release: Array<() => void> = [];
+    const finish = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      for (const off of release) off();
+      release = [];
+      resolve();
+    };
+    release = [job.onOutput(finish), job.onExit(finish)];
+    timer = setTimeout(finish, waitMs);
+    timer.unref();
   });
 }
 
-async function readWithWait(job: BackgroundShellJob, waitMs: number): Promise<string> {
-  const unread = job.takeUnreadOutput();
-  if (unread || job.status !== "running") return unread;
-  await Promise.race([job.outputArrived(), job.exited(), delay(waitMs)]);
-  return job.takeUnreadOutput();
+async function readIncrement(job: BackgroundShellJob, waitMs: number): Promise<{ text: string; truncated: boolean }> {
+  const unread = job.takeUnreadIncrement();
+  if (unread.text || job.status !== "running") return unread;
+  await waitForActivity(job, waitMs);
+  return job.takeUnreadIncrement();
+}
+
+function describeIncrement(job: BackgroundShellJob, unread: { text: string; truncated: boolean }): string {
+  const body = unread.text || "(no new output)";
+  if (!unread.truncated) return body;
+  return `${body}\n\n(The new output was truncated to the first ${MAX_INCREMENT_BYTES / 1024}KB. Full output: ${job.outputFile})`;
 }
 
 export const waitCommandTool = defineTool<typeof WaitCommandParams, WaitCommandDetails | undefined>({
   name: WAIT_COMMAND_TOOL_NAME,
   label: "Wait for command",
   description:
-    "Read a background job that a handed-off bash or powershell call left running. Pass its job id to get the new output since the last read, plus the exit code once it finished. Waits for new output or for the job to exit, up to wait_ms; when it returns before the job ended, the job keeps running and you can call it again.",
+    "Read a background job that a handed-off bash or powershell call left running. Pass its job id to get the output produced since the last read, plus the exit code once it finished; omit job_id to list this session's background jobs. Waits for new output or for the job to exit, up to wait_ms; when it returns before the job ended, the job keeps running and you can call it again. One read returns at most 32KB and names the full output file when it truncates.",
   parameters: WaitCommandParams,
-  promptSnippet: "Read a background command's new output and exit code.",
+  promptSnippet: "Read a background command's new output and exit code, or list this session's background jobs.",
   async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
     const sessionId = ctx?.sessionManager.getSessionId();
     if (!sessionId) return textResult("wait_command needs an active session to find background jobs.");
 
+    const jobs = getBackgroundShellJobs();
     const jobId = params.job_id?.trim();
-    if (!jobId) return textResult("Pass job_id: the id a handed-off bash or powershell call reported.");
+    if (!jobId) return textResult(describeJobList(jobs.list(sessionId)));
 
-    const job = getBackgroundShellJobs().get(sessionId, jobId);
+    const job = jobs.get(sessionId, jobId);
     if (!job) return textResult(`No background job ${jobId} in this session.`);
 
-    const output = await readWithWait(job, clampWaitMs(params.wait_ms));
+    const output = await readIncrement(job, clampWaitMs(params.wait_ms));
     const details: WaitCommandDetails = { jobId: job.id, status: job.status, exitCode: job.exitCode };
     return {
-      content: [{ type: "text" as const, text: `Background job ${job.id} ${describeStatus(job)}.\n\n${output || "(no new output)"}` }],
+      content: [
+        { type: "text" as const, text: `Background job ${job.id} ${describeStatus(job)}.\n\n${describeIncrement(job, output)}` },
+      ],
       details,
     };
   },

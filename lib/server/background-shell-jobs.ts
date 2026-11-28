@@ -10,6 +10,7 @@ import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-typ
 
 export const COMMAND_SYNC_WAIT_SECONDS = 120;
 export const HANDOVER_EXIT_CODE = 124;
+export const MAX_INCREMENT_BYTES = 32 * 1024;
 
 const MAX_SYNC_WAIT_MS = 2_147_483_647;
 const EXIT_STDIO_GRACE_MS = 100;
@@ -78,16 +79,40 @@ export class BackgroundShellJob {
     return new Promise((resolve) => this.outputWaiters.add(resolve));
   }
 
+  onOutput(listener: () => void): () => void {
+    this.outputWaiters.add(listener);
+    return () => {
+      this.outputWaiters.delete(listener);
+    };
+  }
+
+  onExit(listener: () => void): () => void {
+    this.exitWaiters.add(listener);
+    return () => {
+      this.exitWaiters.delete(listener);
+    };
+  }
+
   exited(): Promise<void> {
     if (this.status !== "running") return Promise.resolve();
     return new Promise((resolve) => this.exitWaiters.add(resolve));
   }
 
   takeUnreadOutput(): string {
+    return this.readUnread().toString("utf8");
+  }
+
+  takeUnreadIncrement(): { text: string; truncated: boolean } {
+    const unread = this.readUnread();
+    if (unread.length <= MAX_INCREMENT_BYTES) return { text: unread.toString("utf8"), truncated: false };
+    return { text: trimPartialUtf8(unread.subarray(0, MAX_INCREMENT_BYTES)).toString("utf8"), truncated: true };
+  }
+
+  private readUnread(): Buffer {
     const contents = existsSync(this.outputFile) ? readFileSync(this.outputFile) : Buffer.alloc(0);
     const unread = contents.subarray(this.unreadCursor);
     this.unreadCursor = contents.length;
-    return unread.toString("utf8");
+    return unread;
   }
 
   private wake(waiters: Set<() => void>): void {
@@ -96,6 +121,15 @@ export class BackgroundShellJob {
       waiter();
     }
   }
+}
+
+function trimPartialUtf8(buffer: Buffer): Buffer {
+  let leadIndex = buffer.length - 1;
+  while (leadIndex >= 0 && buffer.length - leadIndex <= 4 && (buffer[leadIndex] & 0xc0) === 0x80) leadIndex -= 1;
+  if (leadIndex < 0) return buffer;
+  const lead = buffer[leadIndex];
+  const expected = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+  return buffer.length - leadIndex >= expected ? buffer : buffer.subarray(0, leadIndex);
 }
 
 export class BackgroundShellJobs {
