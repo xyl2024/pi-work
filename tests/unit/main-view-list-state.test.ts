@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { mainViewListRowIds, mainViewListSettled, selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
+import {
+  mainViewListRowIds,
+  mainViewListSettled,
+  selectMainViewContentPhase,
+  selectMainViewListPhase,
+} from "@/lib/shared/main-view-list-state";
 
 const loaded = { loaded: true, error: null as string | null, totalCount: 0, visibleCount: 0, query: "" };
 
@@ -45,6 +50,21 @@ describe("mainViewListSettled", () => {
 
   it("leaves a running load unsettled", () => {
     expect(mainViewListSettled(false, null)).toBe(false);
+  });
+});
+
+describe("selectMainViewContentPhase", () => {
+  it("is loading before the content has arrived", () => {
+    expect(selectMainViewContentPhase({ loaded: false, error: null })).toBe("loading");
+  });
+
+  it("is ready once the content has loaded", () => {
+    expect(selectMainViewContentPhase({ loaded: true, error: null })).toBe("ready");
+  });
+
+  it("puts an error ahead of stale content", () => {
+    expect(selectMainViewContentPhase({ loaded: false, error: "boom" })).toBe("error");
+    expect(selectMainViewContentPhase({ loaded: true, error: "boom" })).toBe("error");
   });
 });
 
