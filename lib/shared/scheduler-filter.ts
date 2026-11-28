@@ -1,4 +1,5 @@
 import type { ScheduledTask, TaskRunStatus } from "./scheduler";
+import { mainViewListSettled, type MainViewListStateInput } from "./main-view-list-state";
 
 export type SchedulerFilter = "all" | "enabled" | "disabled" | "error";
 
@@ -35,6 +36,22 @@ export function countSchedulerTasks(tasks: ScheduledTask[], filter: SchedulerFil
     case "error":
       return tasks.filter((task) => isSchedulerErrorStatus(task.lastRunStatus)).length;
   }
+}
+
+export function schedulerListState(input: {
+  loaded: boolean;
+  loadError: string | null;
+  taskCount: number;
+  visibleCount: number;
+  query: string;
+}): MainViewListStateInput {
+  return {
+    loaded: mainViewListSettled(input.loaded, input.loadError),
+    error: input.loadError,
+    totalCount: input.taskCount,
+    visibleCount: input.visibleCount,
+    query: input.query,
+  };
 }
 
 export type SchedulerSelectionStep = "next" | "previous";

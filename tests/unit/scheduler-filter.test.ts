@@ -3,8 +3,10 @@ import {
   countSchedulerTasks,
   filterSchedulerTasks,
   isSchedulerErrorStatus,
+  schedulerListState,
   stepSchedulerSelection,
 } from "@/lib/shared/scheduler-filter";
+import { selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
 import type { ScheduledTask, TaskRunStatus } from "@/lib/shared/scheduler";
 
 function makeTask(overrides: Partial<ScheduledTask> & { id: string }): ScheduledTask {
@@ -105,6 +107,31 @@ describe("countSchedulerTasks", () => {
 
   it("counts an empty list as zero", () => {
     expect(countSchedulerTasks([], "all")).toBe(0);
+  });
+});
+
+describe("schedulerListState", () => {
+  const phase = (input: { loaded: boolean; loadError: string | null; taskCount: number; visibleCount: number; query: string }) =>
+    selectMainViewListPhase(schedulerListState(input));
+
+  it("reads a failed load as an error instead of a never-ending skeleton", () => {
+    expect(phase({ loaded: false, loadError: "boom", taskCount: 0, visibleCount: 0, query: "" })).toBe("error");
+  });
+
+  it("reads an unfinished load as loading", () => {
+    expect(phase({ loaded: false, loadError: null, taskCount: 0, visibleCount: 0, query: "" })).toBe("loading");
+  });
+
+  it("tells an empty task list apart from a filter that matched nothing", () => {
+    expect(phase({ loaded: true, loadError: null, taskCount: 0, visibleCount: 0, query: "" })).toBe("empty");
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "absent" })).toBe(
+      "no-match",
+    );
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "" })).toBe("no-match");
+  });
+
+  it("is ready once something is visible", () => {
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 2, query: "nightly" })).toBe("ready");
   });
 });
 

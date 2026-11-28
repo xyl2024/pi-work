@@ -29,6 +29,7 @@ import {
   RUNNER_DEFAULT_MAX_LIFETIME_MS,
 } from "@/lib/shared/scheduler-form";
 import { resolveSchedulerFormLayout } from "@/lib/shared/scheduler-form-layout";
+import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import type { SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
 
@@ -277,31 +278,25 @@ export function SchedulerFormPage() {
         </div>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "12px 20px",
-          borderTop: "1px solid var(--border)",
-          background: "var(--bg)",
-          flexShrink: 0,
-        }}
-      >
-        {saveError && (
-          <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--error)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {saveError}
-          </span>
-        )}
-        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-          <button type="button" onClick={discardSchedulerForm} disabled={saving} style={btnGhost}>
-            {t("Cancel")}
-          </button>
-          <button type="button" onClick={() => void submit()} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>
-            {saving ? t("Saving...") : formTaskId ? t("Save changes") : t("Create & enable")}
-          </button>
-        </div>
-      </div>
+      <MainViewSaveBar
+        state={{ dirty: false, saving: false, saveError, blocked: false }}
+        onRetry={() => void submit()}
+        actions={
+          <>
+            <button type="button" onClick={discardSchedulerForm} disabled={saving} style={btnGhost}>
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={saving}
+              style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}
+            >
+              {saving ? t("Saving...") : formTaskId ? t("Save changes") : t("Create & enable")}
+            </button>
+          </>
+        }
+      />
     </div>
   );
 }

@@ -182,6 +182,10 @@ export function setSchedulerFilter(filter: SchedulerFilter): void {
   schedulerPanel.patch({ filter });
 }
 
+export function reloadSchedulerTasks(): void {
+  schedulerPanel.reload();
+}
+
 export function setSchedulerQuery(query: string): void {
   schedulerPanel.patch({ query });
 }

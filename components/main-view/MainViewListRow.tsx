@@ -7,7 +7,7 @@ import styles from "./main-view.module.css";
 export interface MainViewListRowProps {
   id: string;
   name: string;
-  description?: string | null;
+  description?: ReactNode | null;
   leading?: ReactNode;
   trailing?: ReactNode;
   tooltip?: string | null;

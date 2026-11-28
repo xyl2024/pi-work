@@ -4,7 +4,7 @@ import { useEffect, type ReactNode, type RefObject } from "react";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
 import { useI18n } from "@/hooks/useI18n";
-import { resolveSchedulerLayout, SCHEDULER_LIST_WIDTH } from "@/lib/shared/scheduler-layout";
+import { resolveMainViewLayout, MAIN_VIEW_LIST_WIDTH } from "@/lib/shared/main-view-layout";
 import { MainViewBackButton, MainViewBackProvider } from "./MainViewBackButton";
 
 export interface MainViewMasterDetailProps {
@@ -36,7 +36,7 @@ export function MainViewMasterDetail({
 }: MainViewMasterDetailProps) {
   const { t } = useI18n();
   const { ref, width } = useContainerWidth<HTMLDivElement>(containerRef);
-  const layout = resolveSchedulerLayout(width);
+  const layout = resolveMainViewLayout(width);
 
   useEffect(() => {
     if (!visible) return;
@@ -93,7 +93,7 @@ export function MainViewMasterDetail({
           <div style={{ flex: 1, display: "flex", minHeight: 0, minWidth: 0 }}>
             <div
               style={{
-                width: SCHEDULER_LIST_WIDTH,
+                width: MAIN_VIEW_LIST_WIDTH,
                 flexShrink: 0,
                 minHeight: 0,
                 minWidth: 0,

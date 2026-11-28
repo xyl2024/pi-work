@@ -32,7 +32,8 @@ import {
   type SchedulerDetailSection,
 } from "@/lib/shared/scheduler-detail";
 import type { TaskRun } from "@/lib/shared/scheduler";
-import { ChevronDownIcon, ChevronLeftIcon, EditIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
+import { ChevronDownIcon, EditIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
+import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { SchedulerExecutionConfig } from "./SchedulerExecutionConfig";
 
 interface ChannelMeta {
@@ -182,18 +183,18 @@ export function SchedulerDetailPage({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={summaryStyle}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          {onBack && (
-            <button type="button" onClick={onBack} style={backButtonStyle}>
-              <ChevronLeftIcon width={12} height={12} aria-hidden="true" />
-              {t("Back")}
-            </button>
-          )}
-          <h2 style={titleStyle}>{task.name}</h2>
-          <StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="md" />
-          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            <ToggleSwitch on={task.enabled} onChange={(next) => void handleToggle(next)} size="sm" label={t("Enabled")} />
+      <MainViewDetailHeader
+        title={task.name}
+        onBack={onBack ?? null}
+        badge={<StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="md" />}
+        actions={
+          <>
+            <ToggleSwitch
+              on={task.enabled}
+              onChange={(next) => void handleToggle(next)}
+              size="sm"
+              label={t("Enabled")}
+            />
             <button type="button" onClick={() => void openSchedulerForm(task, null)} style={actionButtonStyle}>
               <EditIcon width={11} height={11} />
               {t("Edit")}
@@ -217,30 +218,31 @@ export function SchedulerDetailPage({
                 <TrashIcon width={12} height={12} />
               </button>
             </Tooltip>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 20, rowGap: 6, flexWrap: "wrap", minWidth: 0 }}>
-          <CronHumanizer cron={task.cron} previewCount={5} showCode timezone={task.timezone} />
-          <SummaryMeta label={t("Next run")}>
-            {task.enabled
-              ? task.nextRunAt
-                ? formatRelative(now, task.nextRunAt, locale)
-                : "—"
-              : t("Paused, will not trigger")}
-          </SummaryMeta>
-          <SummaryMeta label={t("Last run")}>
-            {task.lastRunAt ? (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                {formatRelative(now, task.lastRunAt, locale)}
-                {task.lastRunStatus && <StatusBadge status={task.lastRunStatus} size="sm" />}
-              </span>
-            ) : (
-              t("Never run")
-            )}
-          </SummaryMeta>
-        </div>
-      </div>
+          </>
+        }
+        meta={
+          <>
+            <CronHumanizer cron={task.cron} previewCount={5} showCode timezone={task.timezone} />
+            <SummaryMeta label={t("Next run")}>
+              {task.enabled
+                ? task.nextRunAt
+                  ? formatRelative(now, task.nextRunAt, locale)
+                  : "—"
+                : t("Paused, will not trigger")}
+            </SummaryMeta>
+            <SummaryMeta label={t("Last run")}>
+              {task.lastRunAt ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  {formatRelative(now, task.lastRunAt, locale)}
+                  {task.lastRunStatus && <StatusBadge status={task.lastRunStatus} size="sm" />}
+                </span>
+              ) : (
+                t("Never run")
+              )}
+            </SummaryMeta>
+          </>
+        }
+      />
 
       <div style={detailBodyStyle}>
         <div style={disclosureRegionStyle}>
@@ -320,26 +322,6 @@ function Disclosure({
   );
 }
 
-const summaryStyle: CSSProperties = {
-  flexShrink: 0,
-  display: "flex",
-  flexDirection: "column",
-  gap: 8,
-  padding: "16px 20px",
-  borderBottom: "1px solid var(--border)",
-};
-
-const titleStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 15,
-  fontWeight: 700,
-  color: "var(--text)",
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
 const detailBodyStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
@@ -385,21 +367,6 @@ const disclosureButtonStyle: CSSProperties = {
   fontFamily: "inherit",
   textAlign: "left",
 };
-
-const backButtonStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 3,
-  padding: "3px 8px 3px 5px",
-  background: "transparent",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius-sm)",
-  color: "var(--text-muted)",
-  fontSize: 12,
-  cursor: "pointer",
-  fontFamily: "inherit",
-  flexShrink: 0,
-} as const;
 
 const actionButtonStyle = {
   display: "inline-flex",
