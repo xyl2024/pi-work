@@ -61,6 +61,7 @@ describe("h5 surface route", () => {
         terminal: false,
         settings: false,
         dragDrop: false,
+        writeFiles: false,
       },
       session: {
         permissionMode: "confirm",

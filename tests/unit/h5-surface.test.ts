@@ -50,6 +50,7 @@ describe("h5 capability surface", () => {
       terminal: false,
       settings: false,
       dragDrop: false,
+      writeFiles: false,
     });
   });
 
