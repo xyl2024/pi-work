@@ -123,6 +123,25 @@ docker buildx build --network host \
 python3/make/g++），那几个阶段的 `apt-get install python3 make g++` 会因为依赖已满足直接跳过
 （实测 21 秒 vs 裸镜像的几分钟）；额外提供的 git/curl/rg/vim 也方便在容器里直接排查问题。
 
+zsh 不由基础镜像提供：根目录 `Dockerfile` 的 runtime 阶段自行检测包管理器（apt/apk/dnf/microdnf/yum）
+安装 zsh，并把 `SHELL` 固定为 `/bin/zsh`，所以终端面板在任何 `BASE_IMAGE` 下都是 zsh。
+
+同一个 RUN 里还会从网络（GitHub tarball，不依赖 `git`）取 oh-my-zsh 与两个插件：
+
+| 内容 | 落盘位置 |
+| --- | --- |
+| oh-my-zsh（含 `mgutz` 主题） | `/opt/oh-my-zsh` |
+| `zsh-autosuggestions` / `zsh-syntax-highlighting` | `/opt/oh-my-zsh/custom/plugins/` |
+| 默认配置（`ZSH_THEME="mgutz"` + plugins） | `/etc/pi-work-zshrc` |
+| 触发点 | `/etc/zsh/zshrc`（无 `/etc/zsh` 时为 `/etc/zshrc`）末尾 source 上一行 |
+
+放 `/opt` 而不是 `/root/.oh-my-zsh` 的原因同 dws skills：运行容器把宿主机目录挂到 `/root`，镜像里
+`/root` 下的东西会被挂载点盖掉。用户 `$HOME` 里自带 `.zshrc` 时照常叠加，自定义主题仍然生效。
+
+可调参数：`--build-arg OMZ_REF=<分支或 tag>`（默认 `master`）、`--build-arg OMZ_MIRROR=<镜像站>`（默认
+`https://github.com`）。想在这种基础镜像里也直接手敲带主题的 zsh，需要自己在 `node24-dev/Dockerfile`
+的 apt 列表里加 `zsh`（主题配置同样不进基础镜像，避免开发容器被动改 shell）。
+
 已验证（本机制成的实物）：最新基础镜像及使用它的 `pi-work:base` 全量构建通过
 （包括 better-sqlite3 / node-pty 源码编译、Next.js 编译和 TypeScript 检查）。
 此前版本已验证容器内 `next start` 能启动并返回 307 → `/login`；

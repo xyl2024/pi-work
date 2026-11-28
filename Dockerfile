@@ -2,7 +2,9 @@
 # Build + run pi-work on a minimal Debian base. Override the base if needed:
 #   docker build --build-arg BASE_IMAGE=xxx .
 # Any base must provide Node >= 22 + corepack, and python3/make/g++ for the
-# better-sqlite3 and node-pty native builds.
+# better-sqlite3 and node-pty native builds. The runtime stage installs zsh,
+# oh-my-zsh and its theme/plugins itself (apt/apk/dnf/microdnf/yum), so no base
+# image has to ship any of it.
 
 # Must precede FROM to be usable in FROM lines.
 ARG BASE_IMAGE=node:24-bookworm-slim
@@ -96,7 +98,65 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=30141 \
     HOME=/root \
+    SHELL=/bin/zsh \
     NEXT_TELEMETRY_DISABLED=1
+
+# zsh + oh-my-zsh are part of the runtime contract, not a base-image assumption:
+# the terminal panel spawns $SHELL, so it must be a configured interactive shell.
+# Everything comes from the network at build time, and the config lands outside
+# /root because a host directory is usually mounted over HOME at run time.
+# Installed before the build artifacts are copied so source changes don't
+# invalidate this layer. Detection instead of a fixed package manager keeps
+# base images on any distro family working.
+ARG OMZ_REF=master
+ARG OMZ_MIRROR=https://github.com
+RUN set -eux; \
+    pkg_install() { \
+        if command -v apt-get >/dev/null 2>&1; then \
+            apt-get update; \
+            apt-get install -y --no-install-recommends "$@"; \
+            rm -rf /var/lib/apt/lists/*; \
+        elif command -v apk >/dev/null 2>&1; then \
+            apk add --no-cache "$@"; \
+        elif command -v dnf >/dev/null 2>&1; then \
+            dnf install -y "$@"; \
+            dnf clean all; \
+            rm -rf /var/cache/dnf; \
+        elif command -v microdnf >/dev/null 2>&1; then \
+            microdnf install -y "$@"; \
+            microdnf clean all; \
+        elif command -v yum >/dev/null 2>&1; then \
+            yum install -y "$@"; \
+            yum clean all; \
+        else \
+            echo "pi-work needs zsh, but BASE_IMAGE has no supported package manager" >&2; \
+            exit 1; \
+        fi; \
+    }; \
+    fetch_tarball() { \
+        mkdir -p "$2"; \
+        curl -fsSL --retry 3 --retry-delay 2 "$1" | tar -xz -C "$2" --strip-components=1; \
+    }; \
+    pkg_install zsh curl ca-certificates; \
+    if [ ! -x /bin/zsh ]; then ln -sf "$(command -v zsh)" /bin/zsh; fi; \
+    fetch_tarball "${OMZ_MIRROR}/ohmyzsh/ohmyzsh/archive/refs/heads/${OMZ_REF}.tar.gz" /opt/oh-my-zsh; \
+    fetch_tarball "${OMZ_MIRROR}/zsh-users/zsh-autosuggestions/archive/refs/heads/${OMZ_REF}.tar.gz" /opt/oh-my-zsh/custom/plugins/zsh-autosuggestions; \
+    fetch_tarball "${OMZ_MIRROR}/zsh-users/zsh-syntax-highlighting/archive/refs/heads/${OMZ_REF}.tar.gz" /opt/oh-my-zsh/custom/plugins/zsh-syntax-highlighting; \
+    rm -rf /opt/oh-my-zsh/.github /opt/oh-my-zsh/log/*; \
+    printf '%s\n' \
+        'export ZSH="/opt/oh-my-zsh"' \
+        'ZSH_THEME="mgutz"' \
+        'plugins=(git zsh-autosuggestions zsh-syntax-highlighting)' \
+        'source "$ZSH/oh-my-zsh.sh"' \
+        > /etc/pi-work-zshrc; \
+    if [ -d /etc/zsh ]; then global_rc=/etc/zsh/zshrc; else global_rc=/etc/zshrc; fi; \
+    mkdir -p "$(dirname "$global_rc")"; \
+    touch "$global_rc"; \
+    printf '\n[ -r /etc/pi-work-zshrc ] && source /etc/pi-work-zshrc\n' >> "$global_rc"; \
+    /bin/zsh --version; \
+    mkdir -p /tmp/zsh-verify; \
+    HOME=/tmp/zsh-verify /bin/zsh -ic 'echo "theme=$ZSH_THEME plugins=$plugins"' </dev/null; \
+    rm -rf /tmp/zsh-verify
 
 COPY --from=builder   /app/.next    ./.next
 COPY --from=builder   /app/public   ./public
