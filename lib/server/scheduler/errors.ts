@@ -8,6 +8,7 @@ export const SCHEDULER_ERROR_CODES = [
   "proposal_expired",
   "proposal_payload_mismatch",
   "proposal_user_turn_missing",
+  "proposal_user_turn_stale",
 ] as const;
 
 export type SchedulerErrorCode = (typeof SCHEDULER_ERROR_CODES)[number];

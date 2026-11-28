@@ -178,25 +178,129 @@ describe("提案只产票不写库", () => {
   });
 });
 
+describe("摘要标出模型替用户选的默认值", () => {
+  it("只给必填项时，每一项默认值都带标记，并写清工具集与超时", async () => {
+    const { capability } = await makeCapability();
+    const ticket = await capability.proposeChange("create", {
+      name: "喝水提醒",
+      cron: "0 9 * * *",
+      cwd: allowedCwd,
+      prompt: "提醒我喝水",
+    });
+
+    expect(ticket.summary).toContain("工具集【默认】：全部工具");
+    expect(ticket.summary).toContain("超时【默认】：2 小时");
+    expect(ticket.summary).toMatch(/权限档位【默认】：auto_deny/);
+    expect(ticket.summary).toContain("模型【默认】");
+    expect(ticket.summary).toContain("通知【默认】");
+    expect(ticket.summary).toContain("标【默认】的项");
+  });
+
+  it("用户指定过的项不带默认标记", async () => {
+    const { capability } = await makeCapability();
+    const ticket = await capability.proposeChange("create", richCreate());
+
+    expect(ticket.summary).toContain("工具集：read, bash");
+    expect(ticket.summary).not.toContain("工具集【默认】");
+    expect(ticket.summary).toContain("超时：10 分钟");
+    expect(ticket.summary).not.toContain("超时【默认】");
+    expect(ticket.summary).toContain("权限档位：完整权限");
+    expect(ticket.summary).toContain("anthropic/claude-sonnet-4");
+    expect(ticket.summary).not.toContain("模型【默认】");
+    expect(ticket.summary).toContain("test-channel:user-1");
+  });
+
+  it("时区没指定时按默认标注，指定过就不标", async () => {
+    const { capability } = await makeCapability();
+    const plain = await capability.proposeChange("create", {
+      name: "默认时区",
+      cron: "0 9 * * *",
+      cwd: allowedCwd,
+      prompt: "提醒我喝水",
+    });
+    const explicit = await capability.proposeChange("create", baseCreate({ name: "指定时区", timezone: "Asia/Shanghai" }));
+
+    expect(plain.summary).toContain("时区【默认】：UTC");
+    expect(explicit.summary).toContain("时区：Asia/Shanghai");
+    expect(explicit.summary).not.toContain("时区【默认】");
+  });
+});
+
+describe("提案只对紧接着的那条用户回复有效", () => {
+  it("提案之后又来了第二条用户消息，票据作废", async () => {
+    const { capability } = await makeCapability();
+    const ticket = await capability.proposeChange("create", baseCreate());
+    const reply = ticket.proposedAt + 1;
+
+    expect(
+      await codeOf(() =>
+        capability.commitProposal(ticket.proposeId, {
+          sessionId: "s1",
+          userMessageTimestamps: [ticket.proposedAt - 5000, reply, reply + 1000],
+        }),
+      ),
+    ).toBe("proposal_user_turn_stale");
+    expect(capability.listTasks()).toHaveLength(0);
+
+    expect(
+      await codeOf(() =>
+        capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [reply] }),
+      ),
+    ).toBe("(resolved)");
+    expect(capability.listTasks()).toHaveLength(1);
+  });
+
+  it("否决之后只要再说一句话，同一张票就再也提交不了", async () => {
+    const { capability } = await makeCapability();
+    const ticket = await capability.proposeChange("create", baseCreate());
+    const rejection = ticket.proposedAt + 1;
+    const followUp = rejection + 1000;
+
+    expect(
+      await codeOf(() =>
+        capability.commitProposal(ticket.proposeId, {
+          sessionId: "s1",
+          userMessageTimestamps: [rejection, followUp],
+        }),
+      ),
+    ).toBe("proposal_user_turn_stale");
+    expect(capability.listTasks()).toHaveLength(0);
+  });
+
+  it("提案发生之前的用户消息不算回复", async () => {
+    const { capability } = await makeCapability();
+    const ticket = await capability.proposeChange("create", baseCreate());
+
+    expect(
+      await codeOf(() =>
+        capability.commitProposal(ticket.proposeId, {
+          sessionId: "s1",
+          userMessageTimestamps: [ticket.proposedAt - 2000, ticket.proposedAt],
+        }),
+      ),
+    ).toBe("proposal_user_turn_missing");
+  });
+});
+
 describe("提交的四条硬校验", () => {
   it("未提案直接提交被拒绝", async () => {
     const { capability } = await makeCapability();
     expect(
-      await codeOf(() => capability.commitProposal("", { sessionId: "s1", lastUserMessageAt: Date.now() })),
+      await codeOf(() => capability.commitProposal("", { sessionId: "s1", userMessageTimestamps: [Date.now()] })),
     ).toBe("proposal_missing");
   });
 
   it("票据未知被拒绝", async () => {
     const { capability } = await makeCapability();
     expect(
-      await codeOf(() => capability.commitProposal("ticket-does-not-exist", { sessionId: "s1", lastUserMessageAt: Date.now() })),
+      await codeOf(() => capability.commitProposal("ticket-does-not-exist", { sessionId: "s1", userMessageTimestamps: [Date.now()] })),
     ).toBe("proposal_not_found");
   });
 
   it("票据已被用过被拒绝，且只建出一个任务", async () => {
     const { capability } = await makeCapability();
     const ticket = await capability.proposeChange("create", baseCreate());
-    const auth = { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 };
+    const auth = { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] };
 
     capability.commitProposal(ticket.proposeId, auth);
     expect(await codeOf(() => capability.commitProposal(ticket.proposeId, auth))).toBe("proposal_consumed");
@@ -211,7 +315,7 @@ describe("提交的四条硬校验", () => {
 
     expect(
       await codeOf(() =>
-        capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 }),
+        capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] }),
       ),
     ).toBe("proposal_expired");
     expect(capability.listTasks()).toHaveLength(0);
@@ -222,18 +326,18 @@ describe("提交的四条硬校验", () => {
     const ticket = await capability.proposeChange("create", baseCreate());
 
     expect(
-      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: null })),
+      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [] })),
     ).toBe("proposal_user_turn_missing");
     expect(
       await codeOf(() =>
-        capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt }),
+        capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt] }),
       ),
     ).toBe("proposal_user_turn_missing");
     expect(capability.listTasks()).toHaveLength(0);
 
     const result = capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
     });
     expect(result.task?.name).toBe("喝水提醒");
     expect(capability.listTasks()).toHaveLength(1);
@@ -243,21 +347,21 @@ describe("提交的四条硬校验", () => {
     const { capability } = await makeCapability();
     const ticket = await capability.proposeChange("create", baseCreate());
     const codes = new Set<string>([
-      await codeOf(() => capability.commitProposal("", { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 })),
-      await codeOf(() => capability.commitProposal("nope", { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 })),
-      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: null })),
+      await codeOf(() => capability.commitProposal("", { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] })),
+      await codeOf(() => capability.commitProposal("nope", { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] })),
+      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [] })),
     ]);
 
     const second = await capability.proposeChange("create", baseCreate({ name: "第二个" }));
-    capability.commitProposal(second.proposeId, { sessionId: "s1", lastUserMessageAt: second.proposedAt + 1 });
-    codes.add(await codeOf(() => capability.commitProposal(second.proposeId, { sessionId: "s1", lastUserMessageAt: second.proposedAt + 2 })));
+    capability.commitProposal(second.proposeId, { sessionId: "s1", userMessageTimestamps: [second.proposedAt + 1] });
+    codes.add(await codeOf(() => capability.commitProposal(second.proposeId, { sessionId: "s1", userMessageTimestamps: [second.proposedAt + 2] })));
 
     const third = await capability.proposeChange("create", baseCreate({ name: "第三个" }));
     codes.add(
       await codeOf(() =>
         capability.commitProposal(third.proposeId, {
           sessionId: "s1",
-          lastUserMessageAt: third.proposedAt + 1,
+          userMessageTimestamps: [third.proposedAt + 1],
           payload: baseCreate({ name: "第三个", permissionMode: "full_access" }),
         }),
       ),
@@ -277,7 +381,7 @@ describe("提案与提交内容必须一致", () => {
       await codeOf(() =>
         capability.commitProposal(ticket.proposeId, {
           sessionId: "s1",
-          lastUserMessageAt: ticket.proposedAt + 1,
+          userMessageTimestamps: [ticket.proposedAt + 1],
           payload: { ...proposed, permissionMode: "full_access" },
         }),
       ),
@@ -292,7 +396,7 @@ describe("提案与提交内容必须一致", () => {
 
     const result = capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
       payload: { ...proposed },
     });
     expect(result.task?.permissionMode).toBe("auto_deny");
@@ -307,7 +411,7 @@ describe("落库与调度", () => {
 
     const result = capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
     });
 
     const tasks = capability.listTasks();
@@ -321,7 +425,7 @@ describe("落库与调度", () => {
   it("来源字段区分对话创建与界面创建", async () => {
     const { capability } = await makeCapability();
     const fromChat = await capability.proposeChange("create", baseCreate({ name: "对话建的" }));
-    capability.commitProposal(fromChat.proposeId, { sessionId: "session-42", lastUserMessageAt: fromChat.proposedAt + 1 });
+    capability.commitProposal(fromChat.proposeId, { sessionId: "session-42", userMessageTimestamps: [fromChat.proposedAt + 1] });
     capability.createTask(baseCreate({ name: "界面建的" }));
 
     const sources = Object.fromEntries(capability.listTasks().map((task) => [task.name, task.source]));
@@ -347,7 +451,7 @@ describe("非 create 提案的骨架", () => {
 
     expect(ticket.summary).toContain("喝水提醒");
     expect(ticket.summary).toContain("每天 09:00");
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     expect(capability.listTasks()).toHaveLength(0);
   });
 
@@ -356,7 +460,7 @@ describe("非 create 提案的骨架", () => {
     const task = capability.createTask(baseCreate());
     const ticket = await capability.proposeChange("set_enabled", { id: task.id, enabled: false });
 
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     const after = capability.listTasks()[0];
     expect(after.enabled).toBe(false);
     expect(after.nextRunAt).toBeNull();
@@ -402,7 +506,7 @@ describe("对话内删除", () => {
 
     const result = capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
     });
 
     expect(result.kind).toBe("delete");
@@ -457,7 +561,7 @@ describe("对话内立即运行", () => {
     const ticket = await capability.proposeChange("run_now", { id: proposedTask.id });
     const result = capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
     });
 
     const runs = capability.listRuns(proposedTask.id);
@@ -484,7 +588,7 @@ describe("删除与立即运行受同一套判定约束", () => {
     const { capability } = await makeCapability(() => now);
     let seq = 0;
     const fresh = () => ({ id: capability.createTask(baseCreate({ name: `任务-${++seq}` })).id });
-    const auth = (ticket: { proposedAt: number }) => ({ sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    const auth = (ticket: { proposedAt: number }) => ({ sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
 
     for (const kind of ["delete", "run_now"] as const) {
       const codes = new Set<string>();
@@ -499,7 +603,7 @@ describe("删除与立即运行受同一套判定约束", () => {
 
       const missingTurn = await capability.proposeChange(kind, fresh());
       codes.add(
-        await codeOf(() => capability.commitProposal(missingTurn.proposeId, { sessionId: "s1", lastUserMessageAt: null })),
+        await codeOf(() => capability.commitProposal(missingTurn.proposeId, { sessionId: "s1", userMessageTimestamps: [] })),
       );
 
       const mismatch = await capability.proposeChange(kind, fresh());
@@ -529,11 +633,11 @@ describe("删除与立即运行受同一套判定约束", () => {
     const before = capability.listTasks();
 
     const deleteTicket = await capability.proposeChange("delete", { id: task.id });
-    await codeOf(() => capability.commitProposal(deleteTicket.proposeId, { sessionId: "s1", lastUserMessageAt: null }));
+    await codeOf(() => capability.commitProposal(deleteTicket.proposeId, { sessionId: "s1", userMessageTimestamps: [] }));
     expect(capability.listTasks()).toEqual(before);
 
     const runTicket = await capability.proposeChange("run_now", { id: task.id });
-    await codeOf(() => capability.commitProposal(runTicket.proposeId, { sessionId: "s1", lastUserMessageAt: null }));
+    await codeOf(() => capability.commitProposal(runTicket.proposeId, { sessionId: "s1", userMessageTimestamps: [] }));
     expect(capability.listRuns(task.id)).toHaveLength(0);
     expect(launches()).toHaveLength(0);
   });
@@ -582,7 +686,7 @@ describe("改任务：严格部分更新", () => {
 
     const result = capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
     });
 
     const after = capability.listTasks()[0];
@@ -602,7 +706,7 @@ describe("改任务：严格部分更新", () => {
     expect(ticket.summary).toContain("跑一遍受影响的测试");
     expect(ticket.summary).toContain("换成新的活");
 
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     const after = capability.listTasks()[0];
     expect(after.prompt).toBe("换成新的活");
     expect({ ...withoutVolatile(after), prompt: task.prompt }).toEqual(withoutVolatile(task));
@@ -631,7 +735,7 @@ describe("改任务：显式清空", () => {
     expect(ticket.summary).toMatch(/通知：[^\n]*→ 清空/);
     expect(ticket.summary).not.toMatch(/→ 默认[^2]/);
 
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     const after = capability.listTasks()[0];
     expect(after.provider).toBeNull();
     expect(after.modelId).toBeNull();
@@ -655,7 +759,7 @@ describe("改任务：显式清空", () => {
     const task = capability.createTask(richCreate());
 
     const ticket = await capability.proposeChange("update", { id: task.id, toolNames: null });
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
 
     const after = capability.listTasks()[0];
     expect(after.toolNames).toBeNull();
@@ -680,7 +784,7 @@ describe("暂停与恢复", () => {
     expect(ticket.nextRunAt).toBeNull();
     expect(capability.listTasks()[0]).toEqual(task);
 
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     const paused = capability.listTasks()[0];
     expect(paused.enabled).toBe(false);
     expect(paused.nextRunAt).toBeNull();
@@ -699,7 +803,7 @@ describe("暂停与恢复", () => {
     expect(ticket.summary).not.toContain("下次运行");
     expect(ticket.nextRunAt).not.toBeNull();
 
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     const resumed = capability.listTasks()[0];
     expect(resumed.enabled).toBe(true);
     expect(resumed.nextRunAt).toBe(ticket.nextRunAt);
@@ -736,7 +840,7 @@ describe("改任务的提交判定与创建同源", () => {
       await codeOf(() =>
         capability.commitProposal(ticket.proposeId, {
           sessionId: "s1",
-          lastUserMessageAt: ticket.proposedAt + 1,
+          userMessageTimestamps: [ticket.proposedAt + 1],
           payload: { id: task.id, prompt: "偷换成别的活" },
         }),
       ),
@@ -750,11 +854,11 @@ describe("改任务的提交判定与创建同源", () => {
     const ticket = await capability.proposeChange("update", { id: task.id, cron: "0 10 * * *" });
 
     expect(
-      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: null })),
+      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [] })),
     ).toBe("proposal_user_turn_missing");
     expect(capability.listTasks()[0]).toEqual(task);
 
-    capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: ticket.proposedAt + 1 });
+    capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [ticket.proposedAt + 1] });
     expect(capability.listTasks()[0].cron).toBe("0 10 * * *");
   });
 
@@ -764,13 +868,13 @@ describe("改任务的提交判定与创建同源", () => {
     const ticket = await capability.proposeChange("set_enabled", { id: task.id, enabled: false });
 
     expect(
-      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", lastUserMessageAt: null })),
+      await codeOf(() => capability.commitProposal(ticket.proposeId, { sessionId: "s1", userMessageTimestamps: [] })),
     ).toBe("proposal_user_turn_missing");
     expect(
       await codeOf(() =>
         capability.commitProposal(ticket.proposeId, {
           sessionId: "s1",
-          lastUserMessageAt: ticket.proposedAt + 1,
+          userMessageTimestamps: [ticket.proposedAt + 1],
           payload: { id: task.id, enabled: true },
         }),
       ),
@@ -779,7 +883,7 @@ describe("改任务的提交判定与创建同源", () => {
 
     capability.commitProposal(ticket.proposeId, {
       sessionId: "s1",
-      lastUserMessageAt: ticket.proposedAt + 1,
+      userMessageTimestamps: [ticket.proposedAt + 1],
       payload: { id: task.id, enabled: false },
     });
     expect(capability.listTasks()[0].enabled).toBe(false);

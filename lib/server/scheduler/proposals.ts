@@ -43,7 +43,7 @@ export interface ProposalTicket {
 
 export interface CommitProposalOptions {
   sessionId: string;
-  lastUserMessageAt: number | null;
+  userMessageTimestamps: readonly number[];
   payload?: unknown;
 }
 
@@ -137,8 +137,8 @@ function permissionModeOrNull(raw: unknown): BackgroundPermissionMode | null {
   return raw as BackgroundPermissionMode;
 }
 
-function timezoneOrUtc(raw: unknown): string {
-  if (raw === undefined || raw === null || raw === "") return "UTC";
+function timezoneOrUndefined(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null || raw === "") return undefined;
   if (typeof raw !== "string") validation("timezone", "timezone must be a string");
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone: raw as string }).resolvedOptions().timeZone;
@@ -174,7 +174,7 @@ function normalizeCreate(payload: unknown): CreateTaskInput {
     toolNames: optionalToolNames(raw.toolNames),
     permissionMode: permissionModeOrNull(raw.permissionMode) ?? undefined,
     maxLifetimeMs: optionalInteger(raw.maxLifetimeMs, "maxLifetimeMs"),
-    timezone: timezoneOrUtc(raw.timezone),
+    timezone: timezoneOrUndefined(raw.timezone),
     notification: (raw.notification ?? null) as CreateTaskInput["notification"],
   };
 }
@@ -193,7 +193,7 @@ function normalizeUpdate(payload: unknown): UpdateTaskInput {
   if (raw.toolNames !== undefined) patch.toolNames = optionalToolNames(raw.toolNames);
   if (raw.permissionMode !== undefined) patch.permissionMode = permissionModeOrNull(raw.permissionMode) ?? undefined;
   if (raw.maxLifetimeMs !== undefined) patch.maxLifetimeMs = optionalInteger(raw.maxLifetimeMs, "maxLifetimeMs");
-  if (raw.timezone !== undefined) patch.timezone = timezoneOrUtc(raw.timezone);
+  if (raw.timezone !== undefined) patch.timezone = timezoneOrUndefined(raw.timezone);
   if (raw.notification !== undefined) patch.notification = (raw.notification ?? null) as UpdateTaskInput["notification"];
   return patch;
 }
@@ -299,10 +299,10 @@ export function formatRunMoment(at: number, timezone: string, now = Date.now()):
   return formatMoment(at, timezone, now);
 }
 
-function cronLine(cron: string, timezone: string): string {
+function cronLine(cron: string): string {
   const described = describeCron(cron);
   const human = described.readable ? described.text : cron;
-  return `${human}（cron: ${cron}，时区 ${timezone}）`;
+  return `${human}（cron: ${cron}）`;
 }
 
 function modelLine(provider: string | null, modelId: string | null, thinkingLevel: string | null): string {
@@ -366,22 +366,44 @@ interface Described {
   nextRunText: string | null;
 }
 
+const DEFAULT_MARK = "【默认】";
+
+function factLabel(name: string, isDefault: boolean): string {
+  return isDefault ? `${name}${DEFAULT_MARK}` : name;
+}
+
 function describeCreate(payload: CreateTaskInput, now: number): Described {
   const timezone = payload.timezone ?? "UTC";
   const nextRunAt = payload.enabled === false ? null : cronNextRuns(payload.cron, 1, timezone, new Date(now))[0] ?? null;
   const nextRunText = nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, timezone, now);
   const permissionMode = payload.permissionMode ?? DEFAULT_BACKGROUND_PERMISSION_MODE;
+  const defaults = {
+    timezone: payload.timezone === undefined,
+    model: payload.provider == null && payload.modelId == null,
+    thinkingLevel: payload.thinkingLevel == null,
+    toolNames: payload.toolNames == null,
+    permissionMode: payload.permissionMode === undefined,
+    maxLifetimeMs: payload.maxLifetimeMs == null,
+    notification: payload.notification == null,
+  };
   const lines = [
     "【定时任务提案 · 新建】",
     `名称：${payload.name}`,
-    `调度：${cronLine(payload.cron, timezone)}`,
+    `调度：${cronLine(payload.cron)}`,
+    `${factLabel("时区", defaults.timezone)}：${timezone}`,
     `下次运行：${nextRunText}（时间戳 ${nextRunAt ?? "-"}）`,
     `工作目录：${payload.cwd}`,
-    `模型：${modelLine(payload.provider ?? null, payload.modelId ?? null, payload.thinkingLevel ?? null)}`,
-    `权限档位：${PERMISSION_MODE_TEXT[permissionMode]}`,
+    `${factLabel("模型", defaults.model)}：${modelLine(payload.provider ?? null, payload.modelId ?? null, payload.thinkingLevel ?? null)}`,
+    `${factLabel("工具集", defaults.toolNames)}：${toolNamesText(payload.toolNames ?? null)}`,
+    `${factLabel("权限档位", defaults.permissionMode)}：${PERMISSION_MODE_TEXT[permissionMode]}`,
+    `${factLabel("超时", defaults.maxLifetimeMs)}：${payload.maxLifetimeMs == null ? "2 小时" : lifetimeText(payload.maxLifetimeMs)}`,
+    `${factLabel("通知", defaults.notification)}：${notificationText(payload.notification ?? null)}`,
     `任务内容：${truncate(payload.prompt)}`,
-    "30 分钟内有效；同一张票据只能提交一次。",
   ];
+  if (Object.values(defaults).some(Boolean)) {
+    lines.push(`标${DEFAULT_MARK}的项是你没有指定、我按默认值选的；要改哪一项直接说。`);
+  }
+  lines.push("30 分钟内有效；同一张票据只能提交一次。");
   return { summary: lines.join("\n"), cronText: describeCron(payload.cron).text, nextRunAt, nextRunText };
 }
 
@@ -390,7 +412,7 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   const cron = payload.cron ?? task.cron;
   const changed: string[] = [];
   if (payload.name !== undefined) changed.push(`名称：${task.name} → ${payload.name}`);
-  if (payload.cron !== undefined) changed.push(`调度：${cronLine(task.cron, task.timezone)} → ${cronLine(payload.cron, timezone)}`);
+  if (payload.cron !== undefined) changed.push(`调度：${cronLine(task.cron)} → ${cronLine(payload.cron)}`);
   if (payload.cwd !== undefined) changed.push(`工作目录：${task.cwd} → ${payload.cwd}`);
   if (payload.prompt !== undefined) changed.push(`任务内容：${truncate(task.prompt, 60)} → ${truncate(payload.prompt, 60)}`);
   if (payload.enabled !== undefined) changed.push(`启用：${task.enabled ? "启用" : "停用"} → ${payload.enabled ? "启用" : "停用"}`);
@@ -428,7 +450,7 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
     "【定时任务提案 · 修改】",
     `任务：${task.name}（id ${task.id}）`,
     ...changed.map((line) => `变更：${line}`),
-    `调度：${cronLine(cron, timezone)}`,
+    `调度：${cronLine(cron)}`,
     `下次运行：${nextRunText}`,
     "未列出的字段保持原值。30 分钟内有效；同一张票据只能提交一次。",
   ];
@@ -462,7 +484,7 @@ function describeExisting(kind: ProposalKind, task: ScheduledTask, now: number):
   const lines = [
     header,
     `任务：${task.name}（id ${task.id}）`,
-    `调度：${cronLine(task.cron, task.timezone)}`,
+    `调度：${cronLine(task.cron)}`,
     `下次运行：${nextRunText}`,
     action,
     "30 分钟内有效；同一张票据只能提交一次。",
@@ -584,11 +606,19 @@ export function createProposalStore(deps: ProposalDeps): ProposalStore {
           );
         }
       }
-      const lastUserMessageAt = options.lastUserMessageAt;
-      if (typeof lastUserMessageAt !== "number" || !Number.isFinite(lastUserMessageAt) || lastUserMessageAt <= stored.proposedAt) {
+      const replies = options.userMessageTimestamps
+        .filter((at) => typeof at === "number" && Number.isFinite(at) && at > stored.proposedAt)
+        .sort((a, b) => a - b);
+      if (replies.length === 0) {
         throw new SchedulerCapabilityError(
           "proposal_user_turn_missing",
           "no user message after the proposal: ask the user to confirm, then commit in the next turn",
+        );
+      }
+      if (replies.length > 1) {
+        throw new SchedulerCapabilityError(
+          "proposal_user_turn_stale",
+          "more than one user message arrived after this proposal: what the user agreed to may have moved on, so propose the change again",
         );
       }
 
