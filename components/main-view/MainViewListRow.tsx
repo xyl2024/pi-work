@@ -4,12 +4,18 @@ import type { ReactNode } from "react";
 import { useMainViewRowNav } from "./useMainViewListNav";
 import styles from "./main-view.module.css";
 
+export interface MainViewListRowDot {
+  color: string;
+  label?: string;
+}
+
 export interface MainViewListRowProps {
   id: string;
   name: string;
   nameSuffix?: ReactNode;
   description?: string | null;
   tag?: string | null;
+  dot?: MainViewListRowDot | null;
   leading?: ReactNode;
   trailing?: ReactNode;
   tooltip?: string | null;
@@ -22,6 +28,7 @@ export function MainViewListRow({
   nameSuffix = null,
   description = null,
   tag = null,
+  dot = null,
   leading = null,
   trailing = null,
   tooltip = null,
@@ -42,6 +49,14 @@ export function MainViewListRow({
       className={selected ? `${styles.row} ${styles.rowSelected}` : styles.row}
     >
       {leading !== null && <span className={styles.rowLeading}>{leading}</span>}
+      {dot !== null && (
+        <span
+          role="img"
+          aria-label={dot.label}
+          className={styles.rowDot}
+          style={{ background: dot.color }}
+        />
+      )}
       <span className={styles.rowBody}>
         <span className={styles.rowHead}>
           {tag !== null && <span className={styles.rowTag}>{tag}</span>}

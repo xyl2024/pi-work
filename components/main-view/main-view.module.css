@@ -146,6 +146,12 @@
   align-items: center;
   flex-shrink: 0;
 }
+.rowDot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+}
 .rowBody {
   flex: 1;
   min-width: 0;
@@ -361,4 +367,28 @@
   gap: var(--space-2);
   margin-left: auto;
   flex-shrink: 0;
+}
+.saveBarPrimary {
+  flex-shrink: 0;
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  cursor: pointer;
+}
+.saveBarPrimary:hover {
+  background: var(--accent-hover);
+}
+.saveBarPrimary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.saveBarPrimary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
 }
