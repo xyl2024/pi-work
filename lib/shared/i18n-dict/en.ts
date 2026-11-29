@@ -305,6 +305,7 @@ export const EN_TRANSLATIONS = {
   "Search servers...": "Search servers...",
   "No MCP servers yet": "No MCP servers yet",
   "{n} servers": "{n} servers",
+  "{n} tools": "{n} tools",
   "Remote": "Remote",
   "Local": "Local",
   "Type": "Type",

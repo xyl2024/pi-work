@@ -1,12 +1,8 @@
-import type { McpServerInput } from "./mcp";
+import { isRecord, type McpServerInput } from "./mcp";
 
 export type McpImportResult =
   | { ok: true; servers: McpServerInput[] }
   | { ok: false; error: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function normalizeEntry(
   name: string,

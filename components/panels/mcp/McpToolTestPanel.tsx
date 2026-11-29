@@ -17,6 +17,16 @@ import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 
 const EDITOR_HEIGHT = 160;
 
+const errorTextStyle = {
+  fontSize: 12,
+  color: "var(--error)",
+} as const;
+
+const mutedTextStyle = {
+  fontSize: 12,
+  color: "var(--text-muted)",
+} as const;
+
 export function McpToolTestPanel({ serverId, tool }: { serverId: string; tool: McpToolInfo }) {
   const { t } = useI18n();
   const { isDark } = useTheme();
@@ -76,9 +86,9 @@ export function McpToolTestPanel({ serverId, tool }: { serverId: string; tool: M
           background: "var(--bg)",
         }}
       />
-      {loading && <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("Loading editor...")}</span>}
+      {loading && <span style={mutedTextStyle}>{t("Loading editor...")}</span>}
       {error !== null && (
-        <span style={{ fontSize: 12, color: "var(--error)" }}>{t("Editor failed to load")}</span>
+        <span style={errorTextStyle}>{t("Editor failed to load")}</span>
       )}
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
         <MainViewPrimaryButton onClick={runTool} disabled={run?.running === true}>
@@ -86,7 +96,7 @@ export function McpToolTestPanel({ serverId, tool }: { serverId: string; tool: M
         </MainViewPrimaryButton>
       </div>
       {run?.error != null && (
-        <span role="alert" style={{ fontSize: 12, color: "var(--error)", whiteSpace: "pre-wrap" }}>
+        <span role="alert" style={{ ...errorTextStyle, whiteSpace: "pre-wrap" }}>
           {run.error}
         </span>
       )}

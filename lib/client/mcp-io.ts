@@ -1,4 +1,11 @@
-import type { McpServerConfig, McpServerInput } from "@/lib/shared/mcp";
+import type {
+  McpConnectionState,
+  McpServerConfig,
+  McpServerInput,
+  McpToolInfo,
+} from "@/lib/shared/mcp";
+
+export type { McpConnectionState, McpToolInfo };
 
 async function requestJson<T>(res: Promise<Response>): Promise<T> {
   const response = await res;
@@ -30,18 +37,6 @@ export function updateMcpServer(
 
 export function deleteMcpServer(id: string): Promise<void> {
   return requestJson(fetch(`/api/mcp/servers/${id}`, { method: "DELETE" })).then(() => undefined);
-}
-
-export interface McpConnectionState {
-  id: string;
-  connected: boolean;
-  error: string | null;
-}
-
-export interface McpToolInfo {
-  name: string;
-  description: string | null;
-  inputSchema: unknown;
 }
 
 export function fetchMcpConnections(): Promise<{ connections: McpConnectionState[] }> {

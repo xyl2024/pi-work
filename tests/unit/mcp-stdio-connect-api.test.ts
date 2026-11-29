@@ -199,4 +199,31 @@ describe("mcp stdio connect api", () => {
       rmSync(markerDir, { recursive: true, force: true });
     }
   });
+
+  it("disconnects a connected server when it is deleted", async () => {
+    const markerDir = mkdtempSync(join(tmpdir(), "pi-work-stdio-test-"));
+    const marker = join(markerDir, "exited");
+    try {
+      const id = await createConnected(
+        fixtureInput({ FIXTURE_EXIT_MARKER: marker }),
+      );
+
+      const deleted = await api(`/api/mcp/servers/${id}`, { method: "DELETE" });
+      expect(deleted.status).toBe(200);
+
+      const connections = await api("/api/mcp/connections");
+      const entry = (connections.body.connections as ConnectionBody[]).find(
+        (c) => c.id === id,
+      );
+      expect(entry?.connected).toBe(false);
+
+      const deadline = Date.now() + 10_000;
+      while (!existsSync(marker) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      expect(existsSync(marker)).toBe(true);
+    } finally {
+      rmSync(markerDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -9,6 +9,7 @@ export const mcp = {
   "Search servers...": "搜索服务器...",
   "No MCP servers yet": "还没有 MCP 服务器",
   "{n} servers": "{n} 台服务器",
+  "{n} tools": "{n} 个工具",
   "Remote": "远程",
   "Local": "本地",
   "Type": "类型",

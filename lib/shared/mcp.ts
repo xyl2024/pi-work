@@ -29,7 +29,20 @@ export type McpServerValidation =
   | { ok: true; value: McpServerInput }
   | { ok: false; error: string };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export interface McpConnectionState {
+  id: string;
+  connected: boolean;
+  error: string | null;
+  toolCount: number | null;
+}
+
+export interface McpToolInfo {
+  name: string;
+  description: string | null;
+  inputSchema: unknown;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

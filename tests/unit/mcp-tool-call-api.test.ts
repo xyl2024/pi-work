@@ -19,6 +19,7 @@ interface ConnectionBody {
   id?: string;
   connected?: boolean;
   error?: string | null;
+  toolCount?: number | null;
 }
 
 interface ToolBody {
@@ -134,7 +135,11 @@ interface CallOutcome {
   body: Json;
 }
 
-async function callTool(id: string, name: string, args: Json): Promise<CallOutcome> {
+async function callTool(
+  id: string,
+  name: string,
+  args: Json | string[] | string,
+): Promise<CallOutcome> {
   const response = await api(`/api/mcp/servers/${id}/tools/call`, {
     method: "POST",
     body: JSON.stringify({ name, args }),
@@ -179,6 +184,37 @@ describe("mcp tool call api", () => {
     const run = await callTool(id, "ping", {});
     expect(run.status).toBe(200);
     expect(resultText(run)).toBe("pong");
+  });
+
+  it("reports the tool count for connected servers and clears it on disconnect", async () => {
+    const id = await createConnected(stdioInput());
+
+    const connections = await api("/api/mcp/connections");
+    const entry = (connections.body.connections as ConnectionBody[]).find(
+      (c) => c.id === id,
+    );
+    expect(entry?.connected).toBe(true);
+    expect(entry?.toolCount).toBe(2);
+
+    await api(`/api/mcp/servers/${id}/disconnect`, { method: "POST" });
+    const after = await api("/api/mcp/connections");
+    const afterEntry = (after.body.connections as ConnectionBody[]).find(
+      (c) => c.id === id,
+    );
+    expect(afterEntry?.connected).toBe(false);
+    expect(afterEntry?.toolCount).toBeNull();
+  });
+
+  it("rejects non-object tool arguments as an error instead of calling the tool", async () => {
+    const id = await createConnected(stdioInput());
+
+    const withArray = await callTool(id, "echo", ["hello"]);
+    expect(withArray.status).toBeGreaterThanOrEqual(400);
+    expect(typeof withArray.body.error).toBe("string");
+
+    const withScalar = await callTool(id, "echo", "hello");
+    expect(withScalar.status).toBeGreaterThanOrEqual(400);
+    expect(typeof withScalar.body.error).toBe("string");
   });
 
   it("surfaces a tool failure as an error and still allows a later run", async () => {

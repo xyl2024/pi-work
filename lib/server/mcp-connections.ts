@@ -1,19 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { McpServerConfig } from "@/lib/shared/mcp";
-
-export interface McpConnectionState {
-  id: string;
-  connected: boolean;
-  error: string | null;
-}
-
-export interface McpToolInfo {
-  name: string;
-  description: string | null;
-  inputSchema: unknown;
-}
+import { isRecord, type McpConnectionState, type McpServerConfig, type McpToolInfo } from "@/lib/shared/mcp";
 
 interface McpConnection {
   client: Client;
@@ -53,10 +41,6 @@ const DEFAULT_IDLE_TIMEOUT_MS = 5 * 60_000;
 function idleTimeoutMs(): number {
   const raw = Number(process.env.PI_WORK_MCP_IDLE_TIMEOUT_MS);
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_IDLE_TIMEOUT_MS;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function scheduleIdleReap(id: string): void {
@@ -105,12 +89,17 @@ export async function connectMcpServer(config: McpServerConfig): Promise<void> {
       })),
       idleTimer: null,
     });
-    store().states.set(config.id, { id: config.id, connected: true, error: null });
+    store().states.set(config.id, {
+      id: config.id,
+      connected: true,
+      error: null,
+      toolCount: store().connections.get(config.id)?.tools.length ?? null,
+    });
     if (config.type === "local") scheduleIdleReap(config.id);
   } catch (error) {
     void closeClient(client);
     const message = error instanceof Error ? error.message : String(error);
-    store().states.set(config.id, { id: config.id, connected: false, error: message });
+    store().states.set(config.id, { id: config.id, connected: false, error: message, toolCount: null });
     throw new McpConnectError(message);
   }
 }
@@ -118,7 +107,7 @@ export async function connectMcpServer(config: McpServerConfig): Promise<void> {
 export async function disconnectMcpServer(id: string): Promise<void> {
   const connection = store().connections.get(id);
   store().connections.delete(id);
-  store().states.set(id, { id, connected: false, error: null });
+  store().states.set(id, { id, connected: false, error: null, toolCount: null });
   if (connection === undefined) return;
   if (connection.idleTimer !== null) clearTimeout(connection.idleTimer);
   await closeClient(connection.client);
@@ -140,10 +129,11 @@ export async function callMcpTool(id: string, name: string, args: unknown): Prom
   touchConnection(id);
   const connection = store().connections.get(id);
   if (connection === undefined) throw new McpToolCallError("server is not connected");
+  if (!isRecord(args)) throw new McpToolCallError("tool arguments must be an object");
   try {
     const result = await connection.client.callTool({
       name,
-      arguments: isRecord(args) ? args : {},
+      arguments: args,
     });
     if (result.isError === true) {
       const text = Array.isArray(result.content)

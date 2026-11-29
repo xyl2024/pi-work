@@ -49,6 +49,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: "server not found" }, { status: 404 });
     }
     writeMcpServers(replaceServer(servers, id, null));
+    await disconnectMcpServer(id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

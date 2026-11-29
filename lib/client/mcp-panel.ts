@@ -179,7 +179,7 @@ export async function saveMcpForm(): Promise<void> {
     const connections = { ...current.connections };
     if (state.editingId !== null) {
       delete tools[server.id];
-      connections[server.id] = { id: server.id, connected: false, error: null };
+      connections[server.id] = { id: server.id, connected: false, error: null, toolCount: null };
     }
     mcpPanel.patch({
       saving: false,
@@ -299,7 +299,7 @@ export async function connectServer(id: string): Promise<void> {
   if (state.connectingIds.includes(id)) return;
   mcpPanel.patch({
     connectingIds: [...state.connectingIds, id],
-    connections: { ...state.connections, [id]: { id, connected: false, error: null } },
+    connections: { ...state.connections, [id]: { id, connected: false, error: null, toolCount: null } },
   });
   try {
     await connectMcpServer(id);
@@ -307,7 +307,10 @@ export async function connectServer(id: string): Promise<void> {
     const current = mcpPanel.get();
     mcpPanel.patch({
       connectingIds: current.connectingIds.filter((entry) => entry !== id),
-      connections: { ...current.connections, [id]: { id, connected: true, error: null } },
+      connections: {
+        ...current.connections,
+        [id]: { id, connected: true, error: null, toolCount: tools.length },
+      },
       tools: { ...current.tools, [id]: tools },
     });
   } catch (e) {
@@ -316,7 +319,7 @@ export async function connectServer(id: string): Promise<void> {
       connectingIds: current.connectingIds.filter((entry) => entry !== id),
       connections: {
         ...current.connections,
-        [id]: { id, connected: false, error: errorMessage(e) },
+        [id]: { id, connected: false, error: errorMessage(e), toolCount: null },
       },
     });
   }
@@ -379,7 +382,10 @@ export async function disconnectServer(id: string): Promise<void> {
     Object.entries(current.toolRuns).filter(([key]) => !key.startsWith(`${id}:`)),
   );
   mcpPanel.patch({
-    connections: { ...current.connections, [id]: { id, connected: false, error: null } },
+    connections: {
+      ...current.connections,
+      [id]: { id, connected: false, error: null, toolCount: null },
+    },
     tools,
     toolRuns,
     activeTool: { ...current.activeTool, [id]: null },

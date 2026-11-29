@@ -20,6 +20,19 @@ import type { McpServerConfig } from "@/lib/shared/mcp";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { filterMcpServers } from "@/lib/shared/mcp-filter";
 
+const textButtonStyle = {
+  fontSize: 12,
+  color: "var(--text-muted)",
+  background: "none",
+  border: "none",
+  cursor: "pointer",
+} as const;
+
+const mutedTextStyle = {
+  fontSize: 12,
+  color: "var(--text-muted)",
+} as const;
+
 export function McpList() {
   const { t } = useI18n();
   const { view } = useMcpPanel();
@@ -49,7 +62,7 @@ export function McpList() {
           <button
             type="button"
             onClick={startMcpImport}
-            style={{ fontSize: 12, color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer" }}
+            style={textButtonStyle}
           >
             {t("Import JSON")}
           </button>
@@ -79,6 +92,11 @@ export function McpList() {
                 name={server.name}
                 nameSuffix={
                   <>
+                    {connections[server.id]?.connected === true && (
+                      <span style={mutedTextStyle}>
+                        {t("{n} tools", { n: connections[server.id]?.toolCount ?? 0 })}
+                      </span>
+                    )}
                     <TypeBadge label={server.type === "local" ? t("Local") : t("Remote")} />
                     <StatusDot state={connections[server.id]?.connected === true ? "on" : "off"} />
                   </>

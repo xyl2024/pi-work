@@ -22,6 +22,24 @@ import {
 } from "@/lib/client/mcp-panel";
 import { McpToolTestPanel } from "./McpToolTestPanel";
 
+const textButtonStyle = {
+  fontSize: 12,
+  color: "var(--text-muted)",
+  background: "none",
+  border: "none",
+  cursor: "pointer",
+} as const;
+
+const errorTextStyle = {
+  fontSize: 12,
+  color: "var(--error)",
+} as const;
+
+const mutedTextStyle = {
+  fontSize: 12,
+  color: "var(--text-muted)",
+} as const;
+
 export function McpFormPage({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
   const confirm = useConfirm();
@@ -61,13 +79,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                 <button
                   type="button"
                   onClick={() => server && void disconnectServer(server.id)}
-                  style={{
-                    fontSize: 12,
-                    color: "var(--text-muted)",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
+                  style={textButtonStyle}
                 >
                   {t("Disconnect")}
                 </button>
@@ -98,13 +110,11 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                 type="button"
                 onClick={() => updateMcpForm({ serverType: type })}
                 style={{
-                  fontSize: 12,
+                  ...textButtonStyle,
+                  color: form.serverType === type ? "var(--accent)" : "var(--text-muted)",
                   padding: "4px 10px",
                   borderRadius: 6,
-                  cursor: "pointer",
                   border: "1px solid " + (form.serverType === type ? "var(--accent)" : "var(--border)"),
-                  color: form.serverType === type ? "var(--accent)" : "var(--text-muted)",
-                  background: "none",
                 }}
               >
                 {type === "local" ? t("Local") : t("Remote")}
@@ -116,7 +126,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
           <TextInput value={form.name} onChange={(name) => updateMcpForm({ name })} placeholder="deepwiki" />
         </Field>
         {connection?.error != null && (
-          <span role="alert" style={{ fontSize: 12, color: "var(--error)" }}>
+          <span role="alert" style={errorTextStyle}>
             {connection.error}
           </span>
         )}
@@ -185,7 +195,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
           <Field label={t("Tools")}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {tools.length === 0 ? (
-                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("No tools")}</span>
+                <span style={mutedTextStyle}>{t("No tools")}</span>
               ) : (
                 tools.map((tool) => {
                   const open = view.activeTool[editingId] === tool.name;
@@ -210,7 +220,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                         {tool.name}
                       </button>
                       {tool.description !== null && (
-                        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{tool.description}</span>
+                        <span style={mutedTextStyle}>{tool.description}</span>
                       )}
                       {open && <McpToolTestPanel serverId={editingId} tool={tool} />}
                     </div>
