@@ -100,7 +100,7 @@ export function McpToolTestPanel({ serverId, tool }: { serverId: string; tool: M
           {run.error}
         </span>
       )}
-      {run?.result !== null && (
+      {run?.result != null && (
         <pre
           style={{
             margin: 0,
