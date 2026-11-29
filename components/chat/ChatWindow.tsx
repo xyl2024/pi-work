@@ -38,6 +38,7 @@ import { StreamingMessageViewport } from "./StreamingMessageViewport";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ModelPickerModal } from "./ModelPickerModal";
 import { Tooltip } from "../ui/Tooltip";
+import { BackgroundJobsButton } from "./BackgroundJobsButton";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { UsefulTips } from "./UsefulTips";
 import { MoreActionsRow } from "./chat-window/MoreActionsRow";
@@ -1180,6 +1181,10 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           {pendingAskUserQuestions ? null : (
             <div className="flex items-center gap-2">
               <MoreActionsRow />
+              <BackgroundJobsButton
+                sessionId={session?.id ?? currentSessionId}
+                busy={agentRunning}
+              />
               <SubagentSessionsButton
                 parentSessionId={session?.id ?? currentSessionId}
                 refreshKey={subagentRefreshKey}

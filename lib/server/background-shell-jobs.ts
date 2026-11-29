@@ -62,6 +62,7 @@ export class BackgroundShellJob {
   readonly pid: number | undefined;
   status: BackgroundCommandStatus = "running";
   exitCode: number | null = null;
+  endedAt: number | null = null;
   private ended = false;
   private cancelRequested = false;
   private released = false;
@@ -113,6 +114,7 @@ export class BackgroundShellJob {
     if (this.ended) return;
     this.ended = true;
     this.exitCode = exitCode;
+    this.endedAt = Date.now();
     if (!this.cancelRequested) this.status = "exited";
     this.wake(this.exitWaiters);
   }
@@ -142,6 +144,16 @@ export class BackgroundShellJob {
     return { text: trimPartialUtf8(unread.subarray(0, MAX_INCREMENT_BYTES)).toString("utf8"), truncated: true };
   }
 
+  readOutputTail(maxBytes: number): { text: string; truncated: boolean } {
+    if (!existsSync(this.outputFile)) return { text: "", truncated: false };
+    const contents = readFileSync(this.outputFile);
+    if (contents.length <= maxBytes) return { text: contents.toString("utf8"), truncated: false };
+    return {
+      text: trimLeadingPartialUtf8(contents.subarray(contents.length - maxBytes)).toString("utf8"),
+      truncated: true,
+    };
+  }
+
   private readUnread(): Buffer {
     const contents = existsSync(this.outputFile) ? readFileSync(this.outputFile) : Buffer.alloc(0);
     const unread = contents.subarray(this.unreadCursor);
@@ -164,6 +176,12 @@ function trimPartialUtf8(buffer: Buffer): Buffer {
   const lead = buffer[leadIndex];
   const expected = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
   return buffer.length - leadIndex >= expected ? buffer : buffer.subarray(0, leadIndex);
+}
+
+function trimLeadingPartialUtf8(buffer: Buffer): Buffer {
+  let index = 0;
+  while (index < buffer.length && index < 3 && (buffer[index] & 0xc0) === 0x80) index += 1;
+  return index === 0 ? buffer : buffer.subarray(index);
 }
 
 export class BackgroundShellJobs {

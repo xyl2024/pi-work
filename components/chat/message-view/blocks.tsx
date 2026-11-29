@@ -8,7 +8,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
 import type { AskUserQuestionsQuestionView, DiffLine, ToolCallStatus, ToolCallView, ToolIconName, ToolPanel, WaitCommandJobView } from "@/lib/shared/tool-call-display";
-import { waitCommandStatusText, type BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
+import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
+import { backgroundJobStateColor, backgroundJobStatusLabel } from "@/lib/shared/background-jobs";
 import { extractToolResultContent, imageContentSrc } from "@/lib/shared/message-content";
 import { Brain, Check, LoaderCircle } from "lucide-react";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
@@ -527,22 +528,11 @@ const WAIT_COMMAND_JOB_ROW_STYLE: React.CSSProperties = {
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-function waitCommandStateColor(state: BackgroundCommandStatus | null, exitCode: number | null): string {
-  if (state === "running") return "var(--warning)";
-  if (state === "exited") return exitCode === 0 ? "var(--success)" : "var(--error)";
-  if (state === "cancelled") return "var(--error)";
-  return "var(--text-dim)";
-}
-
-function waitCommandStateLabel(state: BackgroundCommandStatus | null, exitCode: number | null, t: Translate): string {
-  return state === null ? "" : waitCommandStatusText(state, exitCode, t);
-}
-
 function waitCommandHeaderStatus(
   panel: { state: BackgroundCommandStatus | null; exitCode: number | null; elapsed: string | null },
   t: Translate,
 ): string {
-  const state = waitCommandStateLabel(panel.state, panel.exitCode, t);
+  const state = backgroundJobStatusLabel(panel.state, panel.exitCode, t);
   if (panel.elapsed === null) return state;
   return `${state} · ${t("ran {duration}", { duration: panel.elapsed })}`;
 }
@@ -551,9 +541,9 @@ function WaitCommandJobRow({ job }: { job: WaitCommandJobView }) {
   const { t } = useI18n();
   return (
     <div style={WAIT_COMMAND_JOB_ROW_STYLE}>
-      <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: waitCommandStateColor(job.state, job.exitCode) }} />
+      <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: backgroundJobStateColor(job.state, job.exitCode) }} />
       <span style={{ flexShrink: 0 }}>{job.jobId}</span>
-      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{waitCommandStateLabel(job.state, job.exitCode, t)}</span>
+      <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{backgroundJobStatusLabel(job.state, job.exitCode, t)}</span>
       <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{job.elapsed}</span>
       <span style={{ flex: 1, minWidth: 0, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {job.command}
@@ -579,7 +569,7 @@ function WaitCommandToolCallContent({ panel, status, copyText, images }: {
         <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>{listLabel}</span>
       ) : (
         <>
-          <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: waitCommandStateColor(panel.state, panel.exitCode) }} />
+          <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: backgroundJobStateColor(panel.state, panel.exitCode) }} />
           <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0 }}>{panel.jobId}</span>
           <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>
             {waitCommandHeaderStatus(panel, t)}

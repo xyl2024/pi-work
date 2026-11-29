@@ -159,7 +159,7 @@ export function SubagentSessionsButton({
         aria-label={label}
         aria-expanded={open}
         aria-haspopup="dialog"
-        data-subagent-running-pulse={running ? "" : undefined}
+        data-attention-pulse={running ? "" : undefined}
         className="flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
         style={{
           background: "var(--bg-panel)",
