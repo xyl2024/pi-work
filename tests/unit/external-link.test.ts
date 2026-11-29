@@ -52,21 +52,19 @@ describe("resolveLinkAction", () => {
     expect(decide({ ctrlKey: true }).url).toBe("https://example.com/docs");
   });
 
-  it("does not let Shift or Alt change the default behavior", () => {
-    expect(decide({ shiftKey: true }).action).toBe("panel");
-    expect(decide({ altKey: true }).action).toBe("panel");
-    expect(decide({ shiftKey: true, altKey: true }).action).toBe("panel");
+  it("does not intercept Shift or Alt+Click", () => {
+    expect(decide({ shiftKey: true })).toEqual({ action: "default", url: null });
+    expect(decide({ altKey: true })).toEqual({ action: "default", url: null });
+    expect(decide({ shiftKey: true, altKey: true })).toEqual({ action: "default", url: null });
+  });
+
+  it("hands Ctrl+Shift and Cmd+Alt to the system browser", () => {
+    expect(decide({ ctrlKey: true, shiftKey: true }).action).toBe("external");
+    expect(decide({ metaKey: true, altKey: true }).action).toBe("external");
   });
 
   it("falls back to window.open when the panel is unavailable", () => {
     expect(decide({ panelAvailable: false }).action).toBe("external");
-  });
-
-  it("no longer exempts target=_blank or named targets", () => {
-    expect(decide({ target: "_blank" }).action).toBe("panel");
-    expect(decide({ target: "preview" }).action).toBe("panel");
-    expect(decide({ target: "_top" }).action).toBe("panel");
-    expect(decide({ target: "_self" }).action).toBe("panel");
   });
 
   it("tolerates surrounding whitespace", () => {

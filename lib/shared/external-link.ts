@@ -8,7 +8,6 @@ export type LinkDecision =
 
 export interface LinkClickInput {
   href?: string | null;
-  target?: string | null;
   download?: boolean;
   baseUrl: string;
   panelAvailable: boolean;
@@ -42,6 +41,7 @@ export function resolveLinkAction(input: LinkClickInput): LinkDecision {
   const url = resolveCrossOriginWebUrl(input);
   if (url === null) return { action: "default", url: null };
   if (input.ctrlKey || input.metaKey) return { action: "external", url };
+  if (input.shiftKey || input.altKey) return { action: "default", url: null };
   if (!input.panelAvailable) return { action: "external", url };
   return { action: "panel", url };
 }
