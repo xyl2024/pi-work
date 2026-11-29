@@ -13,6 +13,7 @@ import {
   fetchMcpConnections,
   fetchMcpServers,
   fetchMcpTools,
+  callMcpToolById,
   updateMcpServer,
   type McpConnectionState,
   type McpToolInfo,
@@ -45,6 +46,14 @@ export interface McpViewState {
   connections: Record<string, McpConnectionState>;
   connectingIds: string[];
   tools: Record<string, McpToolInfo[]>;
+  activeTool: Record<string, string | null>;
+  toolRuns: Record<string, McpToolRun>;
+}
+
+export interface McpToolRun {
+  running: boolean;
+  result: string | null;
+  error: string | null;
 }
 
 const INITIAL: McpViewState = {
@@ -67,6 +76,8 @@ const INITIAL: McpViewState = {
   connections: {},
   connectingIds: [],
   tools: {},
+  activeTool: {},
+  toolRuns: {},
 };
 
 const ROOT_PAGE = { kind: "browse" } as const;
@@ -277,7 +288,10 @@ export async function refreshMcpConnections(): Promise<void> {
   const tools = Object.fromEntries(
     Object.entries(state.tools).filter(([id]) => map[id]?.connected),
   );
-  mcpPanel.patch({ connections: map, tools });
+  const activeTool = Object.fromEntries(
+    Object.entries(state.activeTool).filter(([id]) => map[id]?.connected),
+  );
+  mcpPanel.patch({ connections: map, tools, activeTool });
 }
 
 export async function connectServer(id: string): Promise<void> {
@@ -308,13 +322,66 @@ export async function connectServer(id: string): Promise<void> {
   }
 }
 
+export function toggleMcpTool(serverId: string, toolName: string): void {
+  const current = mcpPanel.get();
+  const next = current.activeTool[serverId] === toolName ? null : toolName;
+  mcpPanel.patch({ activeTool: { ...current.activeTool, [serverId]: next } });
+}
+
+export function toolRunKey(serverId: string, toolName: string): string {
+  return `${serverId}:${toolName}`;
+}
+
+export async function runMcpTool(
+  serverId: string,
+  toolName: string,
+  argsText: string,
+): Promise<void> {
+  const key = toolRunKey(serverId, toolName);
+  const current = mcpPanel.get();
+  if (current.toolRuns[key]?.running) return;
+  let parsed: unknown;
+  try {
+    parsed = argsText.trim() === "" ? {} : JSON.parse(argsText);
+  } catch {
+    mcpPanel.patch({
+      toolRuns: { ...current.toolRuns, [key]: { running: false, result: null, error: "Invalid JSON" } },
+    });
+    return;
+  }
+  mcpPanel.patch({ toolRuns: { ...mcpPanel.get().toolRuns, [key]: { running: true, result: null, error: null } } });
+  try {
+    const { result } = await callMcpToolById(serverId, toolName, parsed);
+    const state = mcpPanel.get();
+    mcpPanel.patch({
+      toolRuns: {
+        ...state.toolRuns,
+        [key]: { running: false, result: JSON.stringify(result, null, 2), error: null },
+      },
+    });
+  } catch (e) {
+    const state = mcpPanel.get();
+    mcpPanel.patch({
+      toolRuns: {
+        ...state.toolRuns,
+        [key]: { running: false, result: null, error: errorMessage(e) },
+      },
+    });
+  }
+}
+
 export async function disconnectServer(id: string): Promise<void> {
   await disconnectMcpServerById(id);
   const current = mcpPanel.get();
   const tools = { ...current.tools };
   delete tools[id];
+  const toolRuns = Object.fromEntries(
+    Object.entries(current.toolRuns).filter(([key]) => !key.startsWith(`${id}:`)),
+  );
   mcpPanel.patch({
     connections: { ...current.connections, [id]: { id, connected: false, error: null } },
     tools,
+    toolRuns,
+    activeTool: { ...current.activeTool, [id]: null },
   });
 }

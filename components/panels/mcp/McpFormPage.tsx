@@ -16,9 +16,11 @@ import {
   disconnectServer,
   saveMcpForm,
   startMcpEdit,
+  toggleMcpTool,
   updateMcpForm,
   useMcpPanel,
 } from "@/lib/client/mcp-panel";
+import { McpToolTestPanel } from "./McpToolTestPanel";
 
 export function McpFormPage({ onBack }: { onBack?: () => void }) {
   const { t } = useI18n();
@@ -179,20 +181,41 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
             </Field>
           </>
         )}
-        {connected && tools !== undefined && (
+        {connected && editingId !== null && tools !== undefined && (
           <Field label={t("Tools")}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {tools.length === 0 ? (
                 <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("No tools")}</span>
               ) : (
-                tools.map((tool) => (
-                  <div key={tool.name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span style={{ fontSize: 12, fontFamily: "var(--mono)" }}>{tool.name}</span>
-                    {tool.description !== null && (
-                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{tool.description}</span>
-                    )}
-                  </div>
-                ))
+                tools.map((tool) => {
+                  const open = view.activeTool[editingId] === tool.name;
+                  return (
+                    <div key={tool.name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      <button
+                        type="button"
+                        onClick={() => toggleMcpTool(editingId, tool.name)}
+                        style={{
+                          display: "block",
+                          textAlign: "left",
+                          fontSize: 12,
+                          fontFamily: "var(--mono)",
+                          background: open ? "var(--bg-hover)" : "none",
+                          border: "none",
+                          borderRadius: "var(--radius-xs)",
+                          cursor: "pointer",
+                          color: "var(--text)",
+                          padding: "2px 4px",
+                        }}
+                      >
+                        {tool.name}
+                      </button>
+                      {tool.description !== null && (
+                        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{tool.description}</span>
+                      )}
+                      {open && <McpToolTestPanel serverId={editingId} tool={tool} />}
+                    </div>
+                  );
+                })
               )}
             </div>
           </Field>

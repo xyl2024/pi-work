@@ -12,6 +12,7 @@ export interface McpConnectionState {
 export interface McpToolInfo {
   name: string;
   description: string | null;
+  inputSchema: unknown;
 }
 
 interface McpConnection {
@@ -54,6 +55,10 @@ function idleTimeoutMs(): number {
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_IDLE_TIMEOUT_MS;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function scheduleIdleReap(id: string): void {
   const connection = store().connections.get(id);
   if (connection === undefined || connection.idleTimer !== null) return;
@@ -93,7 +98,11 @@ export async function connectMcpServer(config: McpServerConfig): Promise<void> {
     const { tools } = await client.listTools();
     store().connections.set(config.id, {
       client,
-      tools: tools.map((tool) => ({ name: tool.name, description: tool.description ?? null })),
+      tools: tools.map((tool) => ({
+        name: tool.name,
+        description: tool.description ?? null,
+        inputSchema: tool.inputSchema,
+      })),
       idleTimer: null,
     });
     store().states.set(config.id, { id: config.id, connected: true, error: null });
@@ -124,6 +133,33 @@ async function closeClient(client: Client): Promise<void> {
 }
 
 export class McpConnectError extends Error {}
+
+export class McpToolCallError extends Error {}
+
+export async function callMcpTool(id: string, name: string, args: unknown): Promise<unknown> {
+  touchConnection(id);
+  const connection = store().connections.get(id);
+  if (connection === undefined) throw new McpToolCallError("server is not connected");
+  try {
+    const result = await connection.client.callTool({
+      name,
+      arguments: isRecord(args) ? args : {},
+    });
+    if (result.isError === true) {
+      const text = Array.isArray(result.content)
+        ? result.content
+            .filter((block): block is { type: "text"; text: string } => block.type === "text")
+            .map((block) => block.text)
+            .join("\n")
+        : "";
+      throw new McpToolCallError(text || "tool returned an error");
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof McpToolCallError) throw error;
+    throw new McpToolCallError(error instanceof Error ? error.message : String(error));
+  }
+}
 
 export function mcpTools(id: string): McpToolInfo[] | null {
   touchConnection(id);
