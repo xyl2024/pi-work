@@ -10,8 +10,10 @@ import { MainViewDangerIconButton } from "@/components/main-view/MainViewDangerI
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { MainViewGhostButton, MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import {
+  connectServer,
   deleteMcpServerEntry,
   discardMcpForm,
+  disconnectServer,
   saveMcpForm,
   startMcpEdit,
   updateMcpForm,
@@ -26,6 +28,10 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
   if (form === null) return null;
 
   const server = editingId !== null ? view.servers.find((entry) => entry.id === editingId) : undefined;
+  const connection = editingId !== null ? view.connections[editingId] : undefined;
+  const connected = connection?.connected === true;
+  const connecting = editingId !== null && view.connectingIds.includes(editingId);
+  const tools = editingId !== null ? view.tools[editingId] : undefined;
   const dirty = form !== view.formBaseline;
   const title = creating ? t("New server") : server !== undefined ? server.name : "";
 
@@ -48,12 +54,33 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
         onBack={onBack}
         actions={
           creating ? null : (
-            <MainViewDangerIconButton
-              label={t("Delete")}
-              icon={<TrashIcon width={12} height={12} />}
-              disabled={saving}
-              onClick={() => void remove()}
-            />
+            <>
+              {connected ? (
+                <button
+                  type="button"
+                  onClick={() => server && void disconnectServer(server.id)}
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text-muted)",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  {t("Disconnect")}
+                </button>
+              ) : (
+                <MainViewGhostButton onClick={() => server && void connectServer(server.id)} disabled={connecting || !server}>
+                  {connecting ? t("Connecting...") : t("Connect")}
+                </MainViewGhostButton>
+              )}
+              <MainViewDangerIconButton
+                label={t("Delete")}
+                icon={<TrashIcon width={12} height={12} />}
+                disabled={saving}
+                onClick={() => void remove()}
+              />
+            </>
           )
         }
       />
@@ -80,6 +107,29 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
             placeholder={"X-API-Key: secret"}
           />
         </Field>
+        {connection?.error != null && (
+          <span role="alert" style={{ fontSize: 12, color: "var(--error)" }}>
+            {connection.error}
+          </span>
+        )}
+        {connected && tools !== undefined && (
+          <Field label={t("Tools")}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {tools.length === 0 ? (
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("No tools")}</span>
+              ) : (
+                tools.map((tool) => (
+                  <div key={tool.name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <span style={{ fontSize: 12, fontFamily: "var(--mono)" }}>{tool.name}</span>
+                    {tool.description !== null && (
+                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{tool.description}</span>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </Field>
+        )}
       </div>
       <MainViewSaveBar
         state={{ dirty, saving, saveError, blocked: false }}

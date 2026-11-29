@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
@@ -8,6 +8,7 @@ import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
 import {
   discardMcpImport,
+  refreshMcpConnections,
   reloadMcpServers,
   setMcpQuery,
   startMcpCreate,
@@ -21,7 +22,11 @@ import { filterMcpServers } from "@/lib/shared/mcp-filter";
 export function McpList() {
   const { t } = useI18n();
   const { view } = useMcpPanel();
-  const { servers, loaded, loadError, query, selectedId, importing } = view;
+  const { servers, loaded, loadError, query, selectedId, importing, connections } = view;
+
+  useEffect(() => {
+    void refreshMcpConnections();
+  }, []);
 
   const visible = useMemo(() => filterMcpServers(servers, query), [servers, query]);
 
@@ -64,7 +69,12 @@ export function McpList() {
                 key={server.id}
                 id={server.id}
                 name={server.name}
-                nameSuffix={<TypeBadge label={t("Remote")} />}
+                nameSuffix={
+                  <>
+                    <StatusDot state={connections[server.id]?.connected === true ? "on" : "off"} />
+                    <TypeBadge label={t("Remote")} />
+                  </>
+                }
                 description={server.url}
                 mono
               />
@@ -83,6 +93,21 @@ export function McpList() {
         empty={t("No MCP servers yet")}
       />
     </MainViewContainer>
+  );
+}
+
+function StatusDot({ state }: { state: "on" | "off" }) {
+  return (
+    <span
+      aria-label={state === "on" ? "connected" : "disconnected"}
+      style={{
+        width: 7,
+        height: 7,
+        borderRadius: 999,
+        flexShrink: 0,
+        background: state === "on" ? "var(--success)" : "var(--border)",
+      }}
+    />
   );
 }
 
