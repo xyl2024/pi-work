@@ -147,8 +147,9 @@ describe("mainView registry", () => {
       "tokens",
       "memory",
       "openManagement",
+      "mcp",
     ]);
-    expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
   it("registers memory right after token audit in the navigation", () => {
@@ -236,8 +237,16 @@ describe("mainView registry", () => {
     expect(EN_TRANSLATIONS["H5 channel"]).toBe("H5 channel");
   });
 
-  it("registers open management as the last main view", () => {
-    expect(MAIN_VIEW_KINDS.indexOf("openManagement")).toBe(MAIN_VIEW_KINDS.length - 1);
+  it("registers MCP services as the last main view", () => {
+    expect(MAIN_VIEW_KINDS.indexOf("mcp")).toBe(MAIN_VIEW_KINDS.length - 1);
+    expect(MAIN_VIEW_SPEC_BY_KIND.mcp.navPriority).toBe(8);
+    expect(MAIN_VIEW_SPEC_BY_KIND.mcp.labelKey).toBe("MCP services");
+    expect(ZH_TRANSLATIONS["MCP services"]).toBe("MCP 服务");
+    expect(EN_TRANSLATIONS["MCP services"]).toBe("MCP services");
+  });
+
+  it("registers open management as the second-to-last main view", () => {
+    expect(MAIN_VIEW_KINDS.indexOf("openManagement")).toBe(MAIN_VIEW_KINDS.length - 2);
     expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.navPriority).toBe(7);
     expect(MAIN_VIEW_SPEC_BY_KIND.openManagement.labelKey).toBe("Open management");
     expect(ZH_TRANSLATIONS["Open management"]).toBe("开放管理");
