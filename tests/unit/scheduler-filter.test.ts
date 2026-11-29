@@ -25,6 +25,7 @@ function makeTask(overrides: Partial<ScheduledTask> & { id: string }): Scheduled
     maxLifetimeMs: null,
     timezone: "UTC",
     notification: null,
+    source: "ui",
     createdAt: 0,
     updatedAt: 0,
     lastRunAt: null,

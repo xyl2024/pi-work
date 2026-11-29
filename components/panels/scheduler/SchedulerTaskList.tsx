@@ -7,12 +7,14 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { StatusBadge } from "@/components/scheduler/StatusBadge";
 import { CronHumanizer } from "@/components/scheduler/CronHumanizer";
 import { useNow } from "@/components/scheduler/useNow";
-import { formatCompactRelative, isOnceDone } from "@/components/scheduler/utils";
+import { formatCompactRelative } from "@/components/scheduler/utils";
+import { isOnceTaskDone } from "@/lib/shared/cron-human";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewChip } from "@/components/main-view/MainViewChip";
+import { MainViewNameBadge } from "@/components/main-view/MainViewNameBadge";
 import {
   openSchedulerForm,
   openSchedulerTask,
@@ -29,6 +31,7 @@ import {
   type SchedulerFilter,
 } from "@/lib/shared/scheduler-filter";
 import type { ScheduledTask } from "@/lib/shared/scheduler";
+import { taskOrigin } from "@/lib/shared/scheduler-origin";
 import { AlertIcon } from "@/components/ui/icons";
 
 const FILTERS: { id: SchedulerFilter; label: string }[] = [
@@ -123,7 +126,7 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
 
   const nextLabel = !task.enabled
     ? t("Paused")
-    : isOnceDone(task)
+    : isOnceTaskDone(task)
       ? t("Executed")
       : t("Next: {time}", { time: formatCompactRelative(now, task.nextRunAt, locale) });
 
@@ -135,13 +138,18 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
     }
   };
 
+  const origin = taskOrigin(task.source);
+
   return (
     <MainViewListRow
       id={task.id}
       name={task.name}
+      nameSuffix={
+        origin.kind === "agent" ? <MainViewNameBadge>{t("Created in conversation")}</MainViewNameBadge> : null
+      }
       leading={
         <>
-          <StatusBadge status={isOnceDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="sm" bare />
+          <StatusBadge status={isOnceTaskDone(task) ? "done" : task.enabled ? "enabled" : "paused"} size="sm" bare />
           {showErrorBadge && (
             <AlertIcon
               width={11}

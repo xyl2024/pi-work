@@ -59,6 +59,7 @@ interface TaskRow {
   max_lifetime_ms: number | null;
   timezone: string | null;
   notification: string | null;
+  source: string | null;
   created_at: number;
   updated_at: number;
   last_run_at: number | null;
@@ -103,6 +104,7 @@ function rowToTask(row: TaskRow): ScheduledTask {
     maxLifetimeMs: row.max_lifetime_ms,
     timezone: row.timezone ?? "UTC",
     notification: parseNotification(row.notification),
+    source: row.source ?? "ui",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastRunAt: row.last_run_at,
@@ -115,7 +117,7 @@ function loadDueTasks(now: number): ScheduledTask[] {
   const rows = getSchedulerDb()
     .prepare(
       `SELECT id, name, cron, cwd, prompt, enabled, provider, model_id,
-              thinking_level, tool_names, permission_mode, max_lifetime_ms, timezone, notification, created_at, updated_at,
+              thinking_level, tool_names, permission_mode, max_lifetime_ms, timezone, notification, source, created_at, updated_at,
               last_run_at, next_run_at
          FROM scheduled_tasks
         WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?

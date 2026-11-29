@@ -33,6 +33,7 @@ const SCHEMA = `
     max_lifetime_ms INTEGER,
     timezone        TEXT,
     notification    TEXT,
+    source          TEXT,
     created_at      INTEGER NOT NULL,
     updated_at      INTEGER NOT NULL,
     last_run_at     INTEGER,
@@ -80,6 +81,11 @@ function runMigrations(db: Database.Database): void {
   if (!hasPermissionMode) {
     db.exec("ALTER TABLE scheduled_tasks ADD COLUMN permission_mode TEXT");
     log.info("migration: added scheduled_tasks.permission_mode column");
+  }
+  const hasSource = taskColumns.some((c) => c.name === "source");
+  if (!hasSource) {
+    db.exec("ALTER TABLE scheduled_tasks ADD COLUMN source TEXT");
+    log.info("migration: added scheduled_tasks.source column");
   }
   const runColumns = db.prepare("PRAGMA table_info(task_runs)").all() as Array<{ name: string }>;
   const hasRunPermissionMode = runColumns.some((c) => c.name === "permission_mode");

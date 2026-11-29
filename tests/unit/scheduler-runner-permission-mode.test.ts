@@ -32,6 +32,7 @@ function task(permissionMode: ScheduledTask["permissionMode"]): ScheduledTask {
     maxLifetimeMs: null,
     timezone: "UTC",
     notification: null,
+    source: "ui",
     createdAt: 1,
     updatedAt: 1,
     lastRunAt: null,

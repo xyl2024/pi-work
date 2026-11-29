@@ -28,6 +28,7 @@ function buildTask(patch: Partial<ScheduledTask> = {}): ScheduledTask {
       onTimeout: true,
       channels: [{ type: "wechat", channelId: "chan-1", recipientId: "user-1" }],
     },
+    source: "ui",
     createdAt: 0,
     updatedAt: 0,
     lastRunAt: null,
