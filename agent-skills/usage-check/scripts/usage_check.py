@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""查询 OpenCode Go 与 MiniMax Token Plan 订阅额度。
+"""查询 OpenCode Go、MiniMax Token Plan 订阅额度与 DeepSeek 账户余额。
 
   usage_check.py [show] [--json]
   usage_check.py opencode [--json]
   usage_check.py minimax [--json]
-  usage_check.py set-key {opencode,minimax-cn,minimax-global} KEY
-  usage_check.py unset-key {opencode,minimax-cn,minimax-global}
+  usage_check.py deepseek [--json]
+  usage_check.py set-key {deepseek,opencode,minimax-cn,minimax-global} KEY
+  usage_check.py unset-key {deepseek,opencode,minimax-cn,minimax-global}
 
 Key 来源：环境变量 > ~/.config/pi-work-usage-check/keys.json（0600）。
 """
@@ -30,6 +31,12 @@ TIMEOUT = float(os.environ.get("USAGE_CHECK_TIMEOUT", "20"))
 MAX_BYTES = 1024 * 1024
 
 TARGETS = {
+    "deepseek": {
+        "label": "DeepSeek 开放平台",
+        "env": "DEEPSEEK_API_KEY",
+        "hint": "set-key deepseek",
+        "urls": ("https://api.deepseek.com/user/balance",),
+    },
     "opencode": {
         "label": "OpenCode Go",
         "env": "OPENCODE_GO_API_KEY",
@@ -366,6 +373,40 @@ def query_minimax(name: str, key: str) -> dict:
     raise QuotaError("无法连接 MiniMax：" + "；".join(failures))
 
 
+def normalize_deepseek(body: object, url: str) -> dict:
+    if not isinstance(body, dict) or not isinstance(body.get("balance_infos"), list):
+        raise QuotaError("响应缺少 balance_infos")
+    balances: list[dict] = []
+    for row in body["balance_infos"]:
+        if isinstance(row, dict) and string(row.get("currency")):
+            amount = number(row.get("total_balance"))
+            balances.append({
+                "currency": row["currency"],
+                "totalBalance": amount,
+                "grantedBalance": number(row.get("granted_balance")),
+                "toppedUpBalance": number(row.get("topped_up_balance")),
+            })
+    if not balances:
+        raise QuotaError("响应没有有效的余额条目")
+    return {"status": "ok", "url": url, "isAvailable": body.get("is_available") is True, "balances": balances}
+
+
+def query_deepseek(key: str) -> dict:
+    url = TARGETS["deepseek"]["urls"][0]
+    try:
+        body = read_json(url, {
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json",
+        })
+    except HttpFailure as error:
+        hint = "。请检查 DeepSeek API key" if error.status in (401, 403) else ""
+        raise QuotaError(f"HTTP {error.status}{hint}") from error
+    except TransportFailure as error:
+        hint = "；可检查代理 HTTPS_PROXY" if "proxy" in str(error).lower() else ""
+        raise QuotaError(f"网络错误：{error}{hint}") from error
+    return normalize_deepseek(body, url)
+
+
 def collect(names: list[str]) -> list[dict]:
     keys = load_keys()
     results: list[dict] = []
@@ -382,7 +423,12 @@ def collect(names: list[str]) -> list[dict]:
             })
             continue
         try:
-            result = query_opencode(key) if name == "opencode" else query_minimax(name, key)
+            if name == "opencode":
+                result = query_opencode(key)
+            elif name == "deepseek":
+                result = query_deepseek(key)
+            else:
+                result = query_minimax(name, key)
             results.append({"name": name, "label": target["label"], "keySource": origin, **result})
         except QuotaError as error:
             results.append({
@@ -423,6 +469,18 @@ def print_human(results: list[dict]) -> None:
         if result["status"] == "error":
             print(f"{result['label']}：查询失败 — {result['error']}")
             continue
+        if result["name"] == "deepseek":
+            availability = "可用" if result.get("isAvailable") else "不可用"
+            print(f"{result['label']}（{result['url']}）余额状态：{availability}")
+            for balance in result["balances"]:
+                symbol = {"CNY": "¥", "USD": "$"}.get(balance["currency"], "")
+                parts = [f"总额 {symbol}{balance['totalBalance']:g}"]
+                if balance.get("grantedBalance") is not None:
+                    parts.append(f"赠金 {symbol}{balance['grantedBalance']:g}")
+                if balance.get("toppedUpBalance") is not None:
+                    parts.append(f"充值 {symbol}{balance['toppedUpBalance']:g}")
+                print(f"  {balance['currency']}：" + "，".join(parts))
+            continue
         if result["name"] == "opencode":
             print(f"{result['label']}（{result['url']}）")
             for name in ("rolling", "weekly", "monthly"):
@@ -444,7 +502,7 @@ def print_human(results: list[dict]) -> None:
 
 
 def command_show(args: argparse.Namespace) -> int:
-    names = ["opencode", "minimax-cn", "minimax-global"]
+    names = ["deepseek", "opencode", "minimax-cn", "minimax-global"]
     return run(names, args.json)
 
 
@@ -454,6 +512,10 @@ def command_opencode(args: argparse.Namespace) -> int:
 
 def command_minimax(args: argparse.Namespace) -> int:
     return run(["minimax-cn", "minimax-global"], args.json)
+
+
+def command_deepseek(args: argparse.Namespace) -> int:
+    return run(["deepseek"], args.json)
 
 
 def run(names: list[str], as_json: bool) -> int:
@@ -505,6 +567,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     minimax = subcommands.add_parser("minimax", help="查询 MiniMax")
     minimax.set_defaults(handler=command_minimax)
+
+    deepseek = subcommands.add_parser("deepseek", help="查询 DeepSeek 账户余额")
+    deepseek.set_defaults(handler=command_deepseek)
 
     set_key = subcommands.add_parser("set-key", help="保存 key")
     set_key.add_argument("name", choices=sorted(TARGETS))

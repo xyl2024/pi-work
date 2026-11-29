@@ -164,6 +164,11 @@ COPY --from=builder   /app/next.config.ts  ./
 COPY --from=prod-deps /app/node_modules    ./node_modules
 COPY --from=prod-deps /app/package.json    ./
 
+# The distributed skills land where the runtime loads them, so an image without a
+# HOME volume has them out of the box. A host directory mounted over HOME hides
+# them: that user's own ~/.pi-work/skills wins.
+COPY agent-skills/ /root/.pi-work/skills/
+
 EXPOSE 30141
 
 CMD ["node_modules/.bin/next", "start", "-p", "30141"]
