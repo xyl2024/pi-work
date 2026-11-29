@@ -29,4 +29,6 @@ export const mcp = {
   "Paste a Claude Desktop / Claude Code mcpServers snippet":
     "粘贴 Claude Desktop / Claude Code 的 mcpServers 片段",
   "Failed to load MCP servers": "MCP 服务器加载失败",
+  "Run": "运行",
+  "Running...": "运行中...",
 } as const;

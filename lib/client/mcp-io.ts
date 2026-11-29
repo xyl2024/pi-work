@@ -41,6 +41,7 @@ export interface McpConnectionState {
 export interface McpToolInfo {
   name: string;
   description: string | null;
+  inputSchema: unknown;
 }
 
 export function fetchMcpConnections(): Promise<{ connections: McpConnectionState[] }> {
@@ -57,4 +58,17 @@ export function disconnectMcpServerById(id: string): Promise<{ connected: boolea
 
 export function fetchMcpTools(id: string): Promise<{ tools: McpToolInfo[] }> {
   return requestJson(fetch(`/api/mcp/servers/${id}/tools`));
+}
+
+export function callMcpToolById(
+  id: string,
+  name: string,
+  args: unknown,
+): Promise<{ result: unknown }> {
+  return requestJson(
+    fetch(`/api/mcp/servers/${id}/tools/call`, {
+      method: "POST",
+      body: JSON.stringify({ name, args }),
+    }),
+  );
 }

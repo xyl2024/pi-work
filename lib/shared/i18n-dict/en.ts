@@ -324,4 +324,6 @@ export const EN_TRANSLATIONS = {
   "The server entry will be removed from mcp.json.": "The server entry will be removed from mcp.json.",
   "Paste a Claude Desktop / Claude Code mcpServers snippet": "Paste a Claude Desktop / Claude Code mcpServers snippet",
   "Failed to load MCP servers": "Failed to load MCP servers",
+  "Run": "Run",
+  "Running...": "Running...",
 } as const;
