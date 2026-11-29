@@ -321,7 +321,7 @@ function resultBodyEmpty(result?: ToolResultMessage): boolean {
 
 function expandsByDefault(toolName: string): boolean {
   const kind = classifyToolCall(toolName);
-  return kind === "file-mutation" || kind === "shell";
+  return kind === "file-mutation";
 }
 
 function subagentNameOf(record: Record<string, unknown>): string {
