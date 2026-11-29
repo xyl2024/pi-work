@@ -19,6 +19,16 @@ import {
   type ListScheduledTasksDetails,
   type ListTaskRunsDetails,
 } from "./scheduled-task-actions";
+import {
+  channelActionDeps,
+  listChannelSummaries,
+  sendWechatMessage,
+  MAX_WECHAT_TEXT,
+  WECHAT_USER_SUFFIX,
+  type ChannelActionDeps,
+  type ListChannelsDetails,
+  type SendWechatMessageDetails,
+} from "./channel-actions";
 import { truncate } from "./text";
 
 export const PI_WORK_CALL_TOOL = "pi_work_call";
@@ -32,7 +42,9 @@ export type PiWorkCallAction =
   | "list_task_runs"
   | "get_scheduled_task_options"
   | "propose_scheduled_task_change"
-  | "commit_scheduled_task_change";
+  | "commit_scheduled_task_change"
+  | "list_channels"
+  | "send_wechat_message";
 
 function messageText(msg: AgentMessage): string {
   const content = (msg as { content: unknown }).content;
@@ -567,10 +579,12 @@ const PiWorkCallParams = Type.Object(
         Type.Literal("get_scheduled_task_options"),
         Type.Literal("propose_scheduled_task_change"),
         Type.Literal("commit_scheduled_task_change"),
+        Type.Literal("list_channels"),
+        Type.Literal("send_wechat_message"),
       ],
       {
         description:
-          "Which Pi Work platform operation to perform. 'list_recent_sessions' lists the most recently modified sessions (use `limit`). 'list_active_sessions' lists sessions currently loaded in memory. 'get_session_info' returns a detail snapshot for one session (use `sessionId`). 'list_scheduled_tasks' lists every scheduled task with its cron described in plain language, enabled state and next/last run times. 'get_scheduled_task' returns the full configuration of one scheduled task (use `taskId`). 'list_task_runs' returns the most recent runs of one scheduled task with status, start time, duration, output summary and session id (use `taskId`, optional `limit`). 'get_scheduled_task_options' returns the choices available when configuring a scheduled task: models with their thinking levels, permission mode values and default, common plus server timezone, the default tool selection for `cwd`, and the allowed working directories. 'propose_scheduled_task_change' validates a scheduled-task change and returns a readable proposal without writing anything (use `kind` and the task fields). 'commit_scheduled_task_change' lands that proposal after the user has replied (use `proposeId`).",
+          "Which Pi Work platform operation to perform. 'list_recent_sessions' lists the most recently modified sessions (use `limit`). 'list_active_sessions' lists sessions currently loaded in memory. 'get_session_info' returns a detail snapshot for one session (use `sessionId`). 'list_scheduled_tasks' lists every scheduled task with its cron described in plain language, enabled state and next/last run times. 'get_scheduled_task' returns the full configuration of one scheduled task (use `taskId`). 'list_task_runs' returns the most recent runs of one scheduled task with status, start time, duration, output summary and session id (use `taskId`, optional `limit`). 'get_scheduled_task_options' returns the choices available when configuring a scheduled task: models with their thinking levels, permission mode values and default, common plus server timezone, the default tool selection for `cwd`, and the allowed working directories. 'propose_scheduled_task_change' validates a scheduled-task change and returns a readable proposal without writing anything (use `kind` and the task fields). 'commit_scheduled_task_change' lands that proposal after the user has replied (use `proposeId`). 'list_channels' returns every configured channel with its connection status, working directory, the WeChat user who bound it and the user ids that have messaged it. 'send_wechat_message' delivers one text message to one of those user ids through a connected channel (use `channelId`, `recipientId` and `text`).",
       },
     ),
     limit: Type.Optional(
@@ -585,6 +599,23 @@ const PiWorkCallParams = Type.Object(
       Type.String({
         minLength: 1,
         description: "get_session_info only: the Pi Work session id to inspect (e.g. one returned by list_active_sessions or list_recent_sessions).",
+      }),
+    ),
+    channelId: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: "send_wechat_message only: the id of the channel to send through, taken from list_channels.",
+      }),
+    ),
+    recipientId: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description: `send_wechat_message only: the WeChat user id to deliver to, ending with ${WECHAT_USER_SUFFIX}, taken from list_channels.`,
+      }),
+    ),
+    text: Type.Optional(
+      Type.String({
+        description: `send_wechat_message only: the message body, sent verbatim, at most ${MAX_WECHAT_TEXT} chars.`,
       }),
     ),
     kind: Type.Optional(
@@ -692,7 +723,9 @@ export type PiWorkCallDetails =
   | ListTaskRunsDetails
   | GetScheduledTaskOptionsDetails
   | ProposeScheduledTaskChangeDetails
-  | CommitScheduledTaskChangeDetails;
+  | CommitScheduledTaskChangeDetails
+  | ListChannelsDetails
+  | SendWechatMessageDetails;
 
 export interface PiWorkCallTurn {
   sessionId: string;
@@ -704,12 +737,16 @@ export interface PiWorkCallParamsInput extends SchedulerProposalParams {
   limit?: number;
   sessionId?: string;
   withTools?: boolean;
+  channelId?: string;
+  recipientId?: string;
+  text?: string;
 }
 
 export async function runPiWorkCall(
   params: PiWorkCallParamsInput,
   scheduler: SchedulerCapability = schedulerCapability,
   turn: PiWorkCallTurn = { sessionId: "", userMessageTimestamps: [] },
+  channels: ChannelActionDeps = channelActionDeps,
 ) {
   switch (params.action) {
     case "list_recent_sessions":
@@ -733,6 +770,13 @@ export async function runPiWorkCall(
       return proposeScheduledTaskChange(scheduler, params);
     case "commit_scheduled_task_change":
       return commitScheduledTaskChange(scheduler, params, turn);
+    case "list_channels":
+      return listChannelSummaries(channels);
+    case "send_wechat_message":
+      return sendWechatMessage(
+        { channelId: params.channelId, recipientId: params.recipientId, text: params.text },
+        channels,
+      );
   }
 }
 
@@ -740,11 +784,11 @@ export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDeta
   name: PI_WORK_CALL_TOOL,
   label: "Pi Work Call",
   description:
-    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the notification channels this instance can deliver to, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). 'update' is a strict patch — only the fields you pass change, everything else keeps its value; to EMPTY a field list it in `clearFields` instead of passing a default-like value, and pause/resume goes through kind 'set_enabled' rather than an update. There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model, the tool set and the permission level in full sentences, with every value you picked for the user marked as a default, (3) call commit_scheduled_task_change only after the user replies, and in that same turn: a second user message invalidates the proposal (error proposal_user_turn_stale) and the change has to be proposed again. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected.",
+    "Call Pi Work platform capabilities. Session actions: 'list_recent_sessions' (most recently modified sessions, newest first, with id/name/first user message; use `limit` 1-50, default 10), 'list_active_sessions' (ids of sessions currently loaded in Pi Work's memory, plus which are running; a session not in memory won't be listed), 'get_session_info' (read-only disk-backed detail snapshot for one session id: sessionName, cwd, created/modified timestamps, messageCount, current model + thinking level, first user message, last assistant message text + stop reason/error, aggregated token usage (input/output/cache + cost), compaction history (count, last tokens-before + summary), parent session, and whether the session is alive/running; returns error not_found when the id doesn't exist). Get a session id first via list_active_sessions or list_recent_sessions, then pass it to get_session_info. Scheduled task actions (read-only): 'list_scheduled_tasks' (every scheduled task with id, name, cron plus its plain-language schedule, enabled state, next and last run times; returns a clear 'no scheduled tasks' line when there are none), 'get_scheduled_task' (full configuration of one task: cron + plain-language schedule, timezone, cwd, prompt, model, thinking level, tool set, permission mode, max lifetime, notification channels, timestamps, next/last run; use `taskId`; returns error not_found when the id doesn't exist), 'list_task_runs' (recent runs of one task, newest first, each with status, startedAt, endedAt, durationMs, output summary, error and sessionId; use `taskId` and optional `limit` 1-50, default 10), 'get_scheduled_task_options' (what can be chosen when configuring a task: models with the thinking levels each supports, permission mode values plus their default, common timezones plus the server timezone, the notification channels this instance can deliver to, the default tool selection for `cwd`, and the allowed working directories; pass `cwd` for the tool selection, and `withTools: true` only when tool names are really needed because that starts a temporary session). All text is truncated when long, and errors come back as stable codes (not_found, validation, name_exists) so you can correct yourself. Scheduled task writes: 'propose_scheduled_task_change' (validate a change and return a proposal summary WITHOUT writing anything; kinds: create / update / delete / run_now / set_enabled) and 'commit_scheduled_task_change' (land that proposal, using the proposeId it returned). 'update' is a strict patch — only the fields you pass change, everything else keeps its value; to EMPTY a field list it in `clearFields` instead of passing a default-like value, and pause/resume goes through kind 'set_enabled' rather than an update. There is no single-step create: (1) use the read actions above (and ask the user about anything you are unsure of) before proposing, (2) call propose_scheduled_task_change and relay its summary to the user VERBATIM — it carries the schedule in words, the next run time, the working directory, the model, the tool set and the permission level in full sentences, with every value you picked for the user marked as a default, (3) call commit_scheduled_task_change only after the user replies, and in that same turn: a second user message invalidates the proposal (error proposal_user_turn_stale) and the change has to be proposed again. A proposal expires after 30 minutes and can be committed once; committing without a user reply is rejected. WeChat delivery: 'list_channels' (every configured channel with id, name, connection status, working directory, the WeChat user who bound the channel as its owner, and the user ids that have messaged it, newest first) and 'send_wechat_message' (deliver one text message to one of those user ids through a connected channel; use `channelId`, `recipientId` ending with @im.wechat and `text`; it writes no channel config, marks the channel expired when WeChat rejects the token, and reports stable error codes validation/not_found/channel_not_connected/no_credentials/send_failed). Sending is a real side effect on someone's phone: list_channels first, name the recipient from its output, and let the user agree before you send.",
   parameters: PiWorkCallParams,
   executionMode: "sequential",
   promptSnippet:
-    "Call Pi Work platform APIs: recent/active sessions, session detail, read-only scheduled task views, and scheduled task writes (propose a change, relay the summary to the user, commit only after the user replies). Updates are strict patches; emptying a field takes `clearFields`, pausing/resuming takes kind 'set_enabled'.",
+    "Call Pi Work platform APIs: recent/active sessions, session detail, read-only scheduled task views, scheduled task writes (propose a change, relay the summary to the user, commit only after the user replies), and out-of-band WeChat delivery (list_channels, then send_wechat_message to a recipient the user named). Updates are strict patches; emptying a field takes `clearFields`, pausing/resuming takes kind 'set_enabled'.",
   promptGuidelines: [
     "Before asking the user anything about a scheduled task, call get_scheduled_task_options and quote the relevant choices in the question — never dump every timezone or the whole tool catalog into the conversation.",
     "When a scheduled-task request is missing something you cannot infer (schedule, working directory, prompt, name), ask the user instead of filling it in yourself.",
@@ -755,6 +799,9 @@ export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDeta
     "When the user declines a scheduled-task proposal, do not commit it and do not propose the same task again in that turn: nothing leaves on a declined proposal, so there is nothing to clean up.",
     "Never raise a scheduled task to full_access on your own: full_access has to come from the user's words, and you must repeat the summary's full-access sentence in your reply.",
     "Offer notifications only when get_scheduled_task_options listed a delivery channel, and pass the agreed target as `notification` so the task actually sends there.",
+    "Call list_channels before any WeChat send: its channel ids, its owner and its contacts are the only values send_wechat_message accepts, and a user id it does not list cannot be invented.",
+    "Ask the user to name who receives a WeChat message and repeat the channel, the recipient and the text once before sending — the message lands on a real phone and cannot be unsent.",
+    "Do not relay a turn's own reply through send_wechat_message: a WeChat-originated session already answers its user, and the tool is for messages the user asked you to deliver out of band.",
   ],
   async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
     return runPiWorkCall(params, schedulerCapability, readSessionTurn(ctx ?? {}));

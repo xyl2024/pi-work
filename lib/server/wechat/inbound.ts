@@ -15,6 +15,7 @@ import {
   markProcessed,
 } from "@/lib/server/channels/messages";
 import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
+import { rememberRecipient } from "@/lib/server/channels/recipients";
 import type { WeChatAccount } from "@/lib/shared/wechat/types";
 
 const log = createLogger("wechat/inbound");
@@ -67,6 +68,7 @@ async function handleInboundImpl(msg: InboundMessage, messageKey: string): Promi
   }
 
   pushActivity(channelId, { kind: "message_received", fromUserId: msg.fromUserId, text: msg.text });
+  rememberRecipient(channelId, msg.fromUserId);
 
   try {
     await processMessage(channelId, account, msg, startedAt);

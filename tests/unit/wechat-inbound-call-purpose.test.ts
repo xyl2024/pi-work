@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getChannel: vi.fn(),
   updateChannel: vi.fn(),
   pushActivity: vi.fn(),
+  rememberRecipient: vi.fn(),
   loadChannelAccount: vi.fn(),
   claimMessage: vi.fn(),
   buildMessageKey: vi.fn(() => "message-key"),
@@ -27,6 +28,7 @@ vi.mock("@/lib/server/channels", () => ({
   updateChannel: mocks.updateChannel,
 }));
 vi.mock("@/lib/server/channels/activity", () => ({ pushActivity: mocks.pushActivity }));
+vi.mock("@/lib/server/channels/recipients", () => ({ rememberRecipient: mocks.rememberRecipient }));
 vi.mock("@/lib/server/channels/credentials", () => ({ loadChannelAccount: mocks.loadChannelAccount }));
 vi.mock("@/lib/server/channels/messages", () => ({
   buildMessageKey: mocks.buildMessageKey,
@@ -105,6 +107,7 @@ describe("wechat inbound call attribution", () => {
     expect(mocks.sendTextMessage).toHaveBeenCalledWith(
       expect.objectContaining({ text: "channel reply", to: "u-1" }),
     );
+    expect(mocks.rememberRecipient).toHaveBeenCalledWith("ch-1", "u-1");
   });
 
   it("keeps user source and channel purpose when continuing the channel's session", async () => {

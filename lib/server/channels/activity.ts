@@ -86,6 +86,27 @@ export function listActivity(channelId: string, limit = 50): ChannelActivity[] {
   }
 }
 
+export interface ActivitySender {
+  userId: string;
+  lastSeenAt: string;
+}
+
+export function listActivitySenders(channelId: string, limit = 10): ActivitySender[] {
+  try {
+    ensureTable();
+    const rows = db()
+      .prepare(
+        `SELECT from_user_id AS user_id, MAX(ts) AS last_seen_at FROM channel_activity
+         WHERE channel_id = ? AND from_user_id IS NOT NULL AND from_user_id <> ''
+         GROUP BY from_user_id ORDER BY last_seen_at DESC LIMIT ?`,
+      )
+      .all(channelId, limit) as Array<{ user_id: string; last_seen_at: string }>;
+    return rows.map((row) => ({ userId: row.user_id, lastSeenAt: row.last_seen_at }));
+  } catch {
+    return [];
+  }
+}
+
 export function prune(olderThanMs: number): number {
   const cutoff = new Date(Date.now() - olderThanMs).toISOString();
   const result = db()
