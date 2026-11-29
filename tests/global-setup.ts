@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   ISOLATED_AGENT_DIR,
   ISOLATED_DATA_DIR,
+  MCP_IDLE_TIMEOUT_MS,
   SERVER_BOOT_TIMEOUT_MS,
   TEST_BASE_URL,
   TEST_PORT,
@@ -38,6 +39,7 @@ function isolatedEnv(): NodeJS.ProcessEnv {
     PI_WORK_TERMINAL_PORT: String(TEST_TERM_PORT),
     PI_WORK_PUBLIC_BASE_URL: TEST_BASE_URL,
     NEXT_DIST_DIR: ".next-test",
+    PI_WORK_MCP_IDLE_TIMEOUT_MS: String(MCP_IDLE_TIMEOUT_MS),
   };
 }
 

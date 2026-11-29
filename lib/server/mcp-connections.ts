@@ -1,4 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { McpServerConfig } from "@/lib/shared/mcp";
 
@@ -16,6 +17,7 @@ export interface McpToolInfo {
 interface McpConnection {
   client: Client;
   tools: McpToolInfo[];
+  idleTimer: NodeJS.Timeout | null;
 }
 
 interface McpConnectionStore {
@@ -45,23 +47,57 @@ function authHeaders(config: McpServerConfig): Record<string, string> {
   return headers;
 }
 
+const DEFAULT_IDLE_TIMEOUT_MS = 5 * 60_000;
+
+function idleTimeoutMs(): number {
+  const raw = Number(process.env.PI_WORK_MCP_IDLE_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_IDLE_TIMEOUT_MS;
+}
+
+function scheduleIdleReap(id: string): void {
+  const connection = store().connections.get(id);
+  if (connection === undefined || connection.idleTimer !== null) return;
+  connection.idleTimer = setTimeout(() => {
+    void disconnectMcpServer(id);
+  }, idleTimeoutMs());
+}
+
+function touchConnection(id: string): void {
+  const connection = store().connections.get(id);
+  if (connection === undefined || connection.idleTimer === null) return;
+  clearTimeout(connection.idleTimer);
+  connection.idleTimer = null;
+  scheduleIdleReap(id);
+}
+
+function stdioTransport(config: Extract<McpServerConfig, { type: "local" }>): StdioClientTransport {
+  return new StdioClientTransport({
+    command: config.command,
+    args: config.args,
+    env: { ...getDefaultEnvironment(), ...config.env },
+    cwd: config.cwd ?? undefined,
+  });
+}
+
 export async function connectMcpServer(config: McpServerConfig): Promise<void> {
-  if (config.type !== "remote") {
-    throw new McpConnectError("local server connection is not supported yet");
-  }
   await disconnectMcpServer(config.id);
   const client = new Client({ name: "pi-work", version: "1.0.0" });
   try {
-    const transport = new StreamableHTTPClientTransport(new URL(config.url), {
-      requestInit: { headers: authHeaders(config) },
-    });
+    const transport =
+      config.type === "remote"
+        ? new StreamableHTTPClientTransport(new URL(config.url), {
+            requestInit: { headers: authHeaders(config) },
+          })
+        : stdioTransport(config);
     await client.connect(transport);
     const { tools } = await client.listTools();
     store().connections.set(config.id, {
       client,
       tools: tools.map((tool) => ({ name: tool.name, description: tool.description ?? null })),
+      idleTimer: null,
     });
     store().states.set(config.id, { id: config.id, connected: true, error: null });
+    if (config.type === "local") scheduleIdleReap(config.id);
   } catch (error) {
     void closeClient(client);
     const message = error instanceof Error ? error.message : String(error);
@@ -74,7 +110,9 @@ export async function disconnectMcpServer(id: string): Promise<void> {
   const connection = store().connections.get(id);
   store().connections.delete(id);
   store().states.set(id, { id, connected: false, error: null });
-  if (connection !== undefined) await closeClient(connection.client);
+  if (connection === undefined) return;
+  if (connection.idleTimer !== null) clearTimeout(connection.idleTimer);
+  await closeClient(connection.client);
 }
 
 async function closeClient(client: Client): Promise<void> {
@@ -88,5 +126,6 @@ async function closeClient(client: Client): Promise<void> {
 export class McpConnectError extends Error {}
 
 export function mcpTools(id: string): McpToolInfo[] | null {
+  touchConnection(id);
   return store().connections.get(id)?.tools ?? null;
 }
