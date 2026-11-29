@@ -142,6 +142,22 @@ function validateAssistant(
   return { ok: true };
 }
 
+function validateExperimental(
+  raw: unknown,
+): { ok: true } | { ok: false; error: string } {
+  if (raw === undefined) return { ok: true };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "experimental must be an object" };
+  }
+  const obj = raw as Record<string, unknown>;
+  for (const key of ["open_management", "mcp_services"] as const) {
+    if (obj[key] !== undefined && typeof obj[key] !== "boolean") {
+      return { ok: false, error: `experimental.${key} must be a boolean` };
+    }
+  }
+  return { ok: true };
+}
+
 function validateTips(raw: unknown): { ok: true } | { ok: false; error: string } {
   const error = tipsValidationError(raw);
   return error ? { ok: false, error } : { ok: true };
@@ -320,6 +336,17 @@ export async function PUT(req: Request) {
       }
     }
 
+    if (body.experimental !== undefined) {
+      const experimentalCheck = validateExperimental(body.experimental);
+      if (!experimentalCheck.ok) {
+        log.warn("settings rejected: invalid experimental", {
+          error: experimentalCheck.error,
+          durationMs: elapsedMs(startedAt),
+        });
+        return NextResponse.json({ error: experimentalCheck.error }, { status: 400 });
+      }
+    }
+
     const onDisk = readConfig();
 
     const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -361,6 +388,9 @@ export async function PUT(req: Request) {
         : {}),
       ...(isObject(body.assistant)
         ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] }
+        : {}),
+      ...(isObject(body.experimental)
+        ? { experimental: body.experimental as unknown as PiWorkConfig["experimental"] }
         : {}),
       ...(body.tips === undefined
         ? {}

@@ -18,7 +18,8 @@ import { CwdSessionsModal } from "./CwdSessionsModal";
 import { SidebarSection } from "../ui/SidebarSection";
 import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
-import { MAIN_VIEW_SPECS, MAIN_VIEW_SPEC_BY_KIND, type MainViewKind } from "@/lib/shared/mainView";
+import { MAIN_VIEW_SPEC_BY_KIND, type MainViewKind } from "@/lib/shared/mainView";
+import { visibleMainViewKinds } from "@/lib/shared/main-view-visibility";
 import { resolveMainViewNav } from "@/lib/shared/main-view-nav";
 import { MAIN_VIEW_NAV_ICON_BY_KIND } from "@/lib/client/main-view-icons";
 import { PopoverPortal, useDismissableLayer } from "../ui/popover";
@@ -54,6 +55,7 @@ interface Props {
   onOpenAssistant?: () => void;
   onOpenMainView?: (kind: MainViewKind) => void;
   activeMainView?: MainViewKind | null;
+  hiddenMainViews?: readonly MainViewKind[];
   mainViewBadges?: Partial<Record<MainViewKind, ReactNode>>;
   assistantActive?: boolean;
   assistantCwd?: string | null;
@@ -209,7 +211,7 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   );
 }
 
-export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
+export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, hiddenMainViews = [], mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
   const scopeCwd = scope?.cwd;
   const scopeSourcesKey = scope?.sources?.join(",") ?? "";
   const scopeSources = useMemo(
@@ -232,7 +234,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
     onDismiss: closeMore,
   });
   const navLayout = resolveMainViewNav({
-    kinds: MAIN_VIEW_SPECS.map((spec) => spec.kind),
+    kinds: visibleMainViewKinds(hiddenMainViews),
     active: activeMainView,
     availableRows: MAIN_VIEW_NAV_ROWS,
   });

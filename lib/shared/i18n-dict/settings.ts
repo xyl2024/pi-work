@@ -268,4 +268,7 @@ export const settings = {
   "Customize": "自定义",
   "Tip text": "提示文案",
   "Add tip": "添加提示",
+  "Experimental features": "实验性功能",
+  "Show the Open management entry in the main view list.": "在主视图列表里显示「开放管理」入口。",
+  "Show the MCP services entry in the main view list.": "在主视图列表里显示「MCP 服务」入口。",
 } as const;

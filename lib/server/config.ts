@@ -12,6 +12,7 @@ import {
   type PiWorkConfig,
   type TextSelectionToolbarConfig,
   type AssistantConfig,
+  type ExperimentalConfig,
   type MemoryConfig,
   type VisualRepliesConfig,
   type SuggestedPromptConfig,
@@ -92,6 +93,26 @@ function parseAssistant(raw: unknown): AssistantConfig {
   return { sidebar_entry: (raw as Record<string, unknown>).sidebar_entry === true };
 }
 
+const DEFAULT_EXPERIMENTAL: ExperimentalConfig = {
+  open_management: true,
+  mcp_services: true,
+};
+
+function parseExperimental(raw: unknown): ExperimentalConfig {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_EXPERIMENTAL };
+  const obj = raw as Record<string, unknown>;
+  return {
+    open_management:
+      typeof obj.open_management === "boolean"
+        ? obj.open_management
+        : DEFAULT_EXPERIMENTAL.open_management,
+    mcp_services:
+      typeof obj.mcp_services === "boolean"
+        ? obj.mcp_services
+        : DEFAULT_EXPERIMENTAL.mcp_services,
+  };
+}
+
 const DEFAULT_CONFIG: PiWorkConfig = {
   agent_language: { language: "en" },
   dangerous_patterns: DEFAULT_DANGEROUS_PATTERNS,
@@ -115,6 +136,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   memory: { enabled: false },
   visual_replies: { enabled: true },
   assistant: { ...DEFAULT_ASSISTANT },
+  experimental: { ...DEFAULT_EXPERIMENTAL },
   tips: null,
 };
 
@@ -388,6 +410,7 @@ export function readConfig(): PiWorkConfig {
         memory: parseMemory(cfg.memory),
         visual_replies: parseVisualReplies(cfg.visual_replies),
         assistant: parseAssistant(cfg.assistant),
+        experimental: parseExperimental(cfg.experimental),
         tips: parseTips(cfg.tips),
       },
       statConfig(),

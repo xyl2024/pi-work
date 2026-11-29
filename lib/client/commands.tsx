@@ -107,8 +107,10 @@ function buildMainViewCommands(
   ctx: CommandContext,
   t: (key: string) => string,
   icons: Partial<Record<MainViewKind, ReactNode>>,
+  hidden: readonly MainViewKind[],
 ): Command[] {
-  return MAIN_VIEW_SPECS.flatMap((spec): Command[] =>
+  const hiddenSet = new Set(hidden);
+  return MAIN_VIEW_SPECS.filter((spec) => !hiddenSet.has(spec.kind)).flatMap((spec): Command[] =>
     (spec.commands ?? []).map((entry) => ({
       id: entry.id ? `mainView.${spec.kind}.${entry.id}` : `mainView.${spec.kind}`,
       title: t(entry.labelKey),
@@ -125,6 +127,7 @@ export function buildCommands(
   t: (key: string) => string,
   panelIcons: Partial<Record<PanelViewKind, ReactNode>> = {},
   mainViewIcons: Partial<Record<MainViewKind, ReactNode>> = {},
+  hiddenMainViews: readonly MainViewKind[] = [],
 ): Command[] {
   const cmds: Command[] = [];
 
@@ -215,7 +218,7 @@ export function buildCommands(
     shortcut: "⌘⌥B",
     run: () => ctx.toggleRightPanel(),
   });
-  cmds.push(...buildMainViewCommands(ctx, t, mainViewIcons));
+  cmds.push(...buildMainViewCommands(ctx, t, mainViewIcons, hiddenMainViews));
   cmds.push(...buildPanelCommands(ctx, t, panelIcons));
   cmds.push({
     id: "modal.settings",

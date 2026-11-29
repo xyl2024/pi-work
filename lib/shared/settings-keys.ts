@@ -2,6 +2,7 @@ import type {
   AgentLanguageConfig,
   AppendSystemConfig,
   AssistantConfig,
+  ExperimentalConfig,
   MemoryConfig,
   VisualRepliesConfig,
   NetworkProxyConfig,
@@ -26,6 +27,7 @@ export const SETTINGS_OWNED_KEYS = [
   "memory",
   "visual_replies",
   "assistant",
+  "experimental",
   "tips",
 ] as const satisfies readonly (keyof PiWorkConfig)[];
 
@@ -44,6 +46,7 @@ export type SettingsPatch = Partial<{
   memory: MemoryConfig;
   visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
+  experimental: ExperimentalConfig;
   tips: string[] | null;
 }>;
 

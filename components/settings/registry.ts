@@ -27,6 +27,7 @@ export type SettingsSectionId =
   | "suggested-prompt"
   | "network-proxy"
   | "deepseek-key"
+  | "experimental"
   | "toast-test"
   | "about";
 
@@ -75,6 +76,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   { id: "network-proxy", labelKey: "Network proxy", group: "integrations", icon: "globe" },
   { id: "deepseek-key", labelKey: "DeepSeek API Key", group: "integrations", icon: "key" },
 
+  { id: "experimental", labelKey: "Experimental features", group: "developer", icon: "puzzle" },
   { id: "toast-test", labelKey: "Toast Test", group: "developer", icon: "notification" },
   { id: "about", labelKey: "About Pi Work", group: "developer", icon: "gear" },
 ];

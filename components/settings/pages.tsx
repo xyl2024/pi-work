@@ -22,6 +22,7 @@ import { RetrySection } from "./sections/RetrySection";
 import { SuggestedPromptSection } from "./sections/SuggestedPromptSection";
 import { NetworkProxySection } from "./sections/NetworkProxySection";
 import { DeepSeekKeySection } from "./sections/DeepSeekKeySection";
+import { ExperimentalSection } from "./sections/ExperimentalSection";
 import { SubagentSection } from "./sections/SubagentSection";
 import { SoundSettingsSection } from "./sections/SoundSettingsSection";
 import { ToastTestSection } from "./sections/ToastTestSection";
@@ -79,6 +80,7 @@ export const SETTINGS_PAGES = {
   "deepseek-key": ({ reportDirty }) => (
     <DeepSeekKeySection onDirtyChange={reportDirty} />
   ),
+  experimental: ({ config, apply }) => <ExperimentalSection config={config} apply={apply} />,
   "toast-test": () => <ToastTestSection />,
   about: () => <AboutSection />,
 } satisfies Record<SettingsSectionId, SettingsPageRenderer>;

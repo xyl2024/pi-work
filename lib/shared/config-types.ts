@@ -35,6 +35,11 @@ export interface AssistantConfig {
   sidebar_entry: boolean;
 }
 
+export interface ExperimentalConfig {
+  open_management: boolean;
+  mcp_services: boolean;
+}
+
 export interface TextSelectionToolbarConfig {
   enabled: boolean;
 }
@@ -74,6 +79,7 @@ export interface PiWorkConfig {
   memory: MemoryConfig;
   visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
+  experimental: ExperimentalConfig;
   tips: string[] | null;
 }
 

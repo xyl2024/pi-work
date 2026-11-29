@@ -71,6 +71,7 @@ import {
   selectToggleExits,
   type MainViewKind,
 } from "@/lib/shared/mainView";
+import { hiddenMainViewKinds } from "@/lib/shared/main-view-visibility";
 import type { ChatInputHandle } from "../chat/ChatInput";
 import { buildCommands, type Command, type CommandContext } from "@/lib/client/commands";
 import { setPanelViewOpener } from "@/lib/client/panel-view-opener";
@@ -350,6 +351,10 @@ export function AppShell() {
   const textSelectionEnabled = settings?.text_selection_toolbar.enabled !== false;
   const rightSideBarConfig = settings?.right_side_bar ?? null;
   const assistantSidebarEntryEnabled = settings?.assistant.sidebar_entry === true;
+  const hiddenMainViews = useMemo(
+    () => hiddenMainViewKinds(settings?.experimental),
+    [settings?.experimental],
+  );
   const [panelTabsState, dispatchPanelTabs] = useReducer(
     panelTabsReducer,
     undefined,
@@ -1161,8 +1166,8 @@ export function AppShell() {
   ]);
 
   const commands = useMemo<Command[]>(
-    () => buildCommands(commandContext, t, PANEL_COMMAND_ICON_BY_KIND, MAIN_VIEW_COMMAND_ICON_BY_KIND),
-    [commandContext, t],
+    () => buildCommands(commandContext, t, PANEL_COMMAND_ICON_BY_KIND, MAIN_VIEW_COMMAND_ICON_BY_KIND, hiddenMainViews),
+    [commandContext, t, hiddenMainViews],
   );
 
   const sidebarToggleLeading = (
@@ -1383,6 +1388,7 @@ export function AppShell() {
       onOpenAssistant={assistantSidebarEntryEnabled ? handleOpenAssistant : undefined}
       onOpenMainView={setMainView}
       activeMainView={activeMainViewKind}
+      hiddenMainViews={hiddenMainViews}
       mainViewBadges={mainViewBadges}
       assistantActive={assistantActive}
       assistantCwd={assistantCwd}
