@@ -148,7 +148,14 @@ RUN set -eux; \
         'ZSH_THEME="mgutz"' \
         'plugins=(git zsh-autosuggestions zsh-syntax-highlighting)' \
         'source "$ZSH/oh-my-zsh.sh"' \
+        'if [ -t 1 ] && [ -z "$PI_WORK_BANNER" ]; then export PI_WORK_BANNER=1; cat /etc/pi-work-banner; fi' \
         > /etc/pi-work-zshrc; \
+    printf '%b\n' \
+        '\n\033[38;2;122;162;247m░█▀█░▀█▀░░░█░█░█▀█░█▀▄░█░█\033[0m' \
+        '\033[38;2;157;124;216m░█▀▀░░█░░░░█▄█░█░█░█▀▄░█▀▄\033[0m' \
+        '\033[38;2;187;154;247m░▀░░░▀▀▀░░░▀░▀░▀▀▀░▀░▀░▀░▀\033[0m' \
+        '' \
+        > /etc/pi-work-banner; \
     if [ -d /etc/zsh ]; then global_rc=/etc/zsh/zshrc; else global_rc=/etc/zshrc; fi; \
     mkdir -p "$(dirname "$global_rc")"; \
     touch "$global_rc"; \
