@@ -31,3 +31,30 @@ export function updateMcpServer(
 export function deleteMcpServer(id: string): Promise<void> {
   return requestJson(fetch(`/api/mcp/servers/${id}`, { method: "DELETE" })).then(() => undefined);
 }
+
+export interface McpConnectionState {
+  id: string;
+  connected: boolean;
+  error: string | null;
+}
+
+export interface McpToolInfo {
+  name: string;
+  description: string | null;
+}
+
+export function fetchMcpConnections(): Promise<{ connections: McpConnectionState[] }> {
+  return requestJson(fetch("/api/mcp/connections"));
+}
+
+export function connectMcpServer(id: string): Promise<{ connected: boolean }> {
+  return requestJson(fetch(`/api/mcp/servers/${id}/connect`, { method: "POST" }));
+}
+
+export function disconnectMcpServerById(id: string): Promise<{ connected: boolean }> {
+  return requestJson(fetch(`/api/mcp/servers/${id}/disconnect`, { method: "POST" }));
+}
+
+export function fetchMcpTools(id: string): Promise<{ tools: McpToolInfo[] }> {
+  return requestJson(fetch(`/api/mcp/servers/${id}/tools`));
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
@@ -8,6 +8,7 @@ import { MainViewList } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
 import {
   discardMcpImport,
+  refreshMcpConnections,
   reloadMcpServers,
   setMcpQuery,
   startMcpCreate,
@@ -22,7 +23,11 @@ import { filterMcpServers } from "@/lib/shared/mcp-filter";
 export function McpList() {
   const { t } = useI18n();
   const { view } = useMcpPanel();
-  const { servers, loaded, loadError, query, selectedId, importing } = view;
+  const { servers, loaded, loadError, query, selectedId, importing, connections } = view;
+
+  useEffect(() => {
+    void refreshMcpConnections();
+  }, []);
 
   const visible = useMemo(
     () =>
@@ -73,9 +78,10 @@ export function McpList() {
                 id={server.id}
                 name={server.name}
                 nameSuffix={
-                  <TypeBadge
-                    label={server.type === "local" ? t("Local") : t("Remote")}
-                  />
+                  <>
+                    <TypeBadge label={server.type === "local" ? t("Local") : t("Remote")} />
+                    <StatusDot state={connections[server.id]?.connected === true ? "on" : "off"} />
+                  </>
                 }
                 description={mcpServerDescription(server)}
                 mono
@@ -103,6 +109,21 @@ function mcpServerDescription(server: McpServerConfig): string {
     return [server.command, ...server.args].join(" ");
   }
   return server.url;
+}
+
+function StatusDot({ state }: { state: "on" | "off" }) {
+  return (
+    <span
+      aria-label={state === "on" ? "connected" : "disconnected"}
+      style={{
+        width: 7,
+        height: 7,
+        borderRadius: 999,
+        flexShrink: 0,
+        background: state === "on" ? "var(--success)" : "var(--border)",
+      }}
+    />
+  );
 }
 
 function TypeBadge({ label }: { label: string }) {

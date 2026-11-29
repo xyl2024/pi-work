@@ -5,7 +5,18 @@ import {
   type PanelViewAdapter,
   type PanelViewStore,
 } from "./panel-view-store";
-import { createMcpServer, deleteMcpServer, fetchMcpServers, updateMcpServer } from "./mcp-io";
+import {
+  connectMcpServer,
+  createMcpServer,
+  deleteMcpServer,
+  disconnectMcpServerById,
+  fetchMcpConnections,
+  fetchMcpServers,
+  fetchMcpTools,
+  updateMcpServer,
+  type McpConnectionState,
+  type McpToolInfo,
+} from "./mcp-io";
 import { errorMessage } from "@/lib/shared/error-message";
 import {
   type McpServerConfig,
@@ -31,6 +42,9 @@ export interface McpViewState {
   importText: string;
   importError: string | null;
   importRunning: boolean;
+  connections: Record<string, McpConnectionState>;
+  connectingIds: string[];
+  tools: Record<string, McpToolInfo[]>;
 }
 
 const INITIAL: McpViewState = {
@@ -50,6 +64,9 @@ const INITIAL: McpViewState = {
   importText: "",
   importError: null,
   importRunning: false,
+  connections: {},
+  connectingIds: [],
+  tools: {},
 };
 
 const ROOT_PAGE = { kind: "browse" } as const;
@@ -146,6 +163,13 @@ export async function saveMcpForm(): Promise<void> {
         : await createMcpServer(input);
     const servers = await fetchMcpServers().then((r) => r.servers);
     const savedForm = mcpFormFromServer(server);
+    const current = mcpPanel.get();
+    const tools = { ...current.tools };
+    const connections = { ...current.connections };
+    if (state.editingId !== null) {
+      delete tools[server.id];
+      connections[server.id] = { id: server.id, connected: false, error: null };
+    }
     mcpPanel.patch({
       saving: false,
       servers,
@@ -156,6 +180,8 @@ export async function saveMcpForm(): Promise<void> {
       formBaseline: savedForm,
       loaded: true,
       loadError: null,
+      tools,
+      connections,
     });
   } catch (e) {
     mcpPanel.patch({ saving: false, saveError: errorMessage(e) });
@@ -242,4 +268,53 @@ export function useMcpPanel() {
 
 export function reloadMcpServers(): void {
   mcpPanel.reload();
+}
+
+export async function refreshMcpConnections(): Promise<void> {
+  const { connections } = await fetchMcpConnections();
+  const map = Object.fromEntries(connections.map((entry) => [entry.id, entry]));
+  const state = mcpPanel.get();
+  const tools = Object.fromEntries(
+    Object.entries(state.tools).filter(([id]) => map[id]?.connected),
+  );
+  mcpPanel.patch({ connections: map, tools });
+}
+
+export async function connectServer(id: string): Promise<void> {
+  const state = mcpPanel.get();
+  if (state.connectingIds.includes(id)) return;
+  mcpPanel.patch({
+    connectingIds: [...state.connectingIds, id],
+    connections: { ...state.connections, [id]: { id, connected: false, error: null } },
+  });
+  try {
+    await connectMcpServer(id);
+    const { tools } = await fetchMcpTools(id);
+    const current = mcpPanel.get();
+    mcpPanel.patch({
+      connectingIds: current.connectingIds.filter((entry) => entry !== id),
+      connections: { ...current.connections, [id]: { id, connected: true, error: null } },
+      tools: { ...current.tools, [id]: tools },
+    });
+  } catch (e) {
+    const current = mcpPanel.get();
+    mcpPanel.patch({
+      connectingIds: current.connectingIds.filter((entry) => entry !== id),
+      connections: {
+        ...current.connections,
+        [id]: { id, connected: false, error: errorMessage(e) },
+      },
+    });
+  }
+}
+
+export async function disconnectServer(id: string): Promise<void> {
+  await disconnectMcpServerById(id);
+  const current = mcpPanel.get();
+  const tools = { ...current.tools };
+  delete tools[id];
+  mcpPanel.patch({
+    connections: { ...current.connections, [id]: { id, connected: false, error: null } },
+    tools,
+  });
 }

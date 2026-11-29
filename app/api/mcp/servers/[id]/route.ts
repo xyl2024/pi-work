@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { validateMcpServerInput, type McpServerConfig } from "@/lib/shared/mcp";
 import { readMcpServers, writeMcpServers } from "@/lib/server/mcp-store";
+import { disconnectMcpServer } from "@/lib/server/mcp-connections";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
     const next: McpServerConfig = { id, ...validated.value };
     writeMcpServers(replaceServer(servers, id, next));
+    await disconnectMcpServer(id);
     return NextResponse.json({ server: next });
   } catch (error) {
     return NextResponse.json(
