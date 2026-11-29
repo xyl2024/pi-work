@@ -1,4 +1,12 @@
 export const rightPanels = {
+  "Browser": "浏览器",
+  "Open browser": "打开浏览器",
+  "Reload page": "重新加载",
+  "Open in system browser": "在系统浏览器打开",
+  "Enter an address": "请输入地址",
+  "Unsupported address protocol": "不支持这个协议",
+  "Invalid address": "地址无效",
+  "Pi Work cannot be opened here": "不能在面板里打开 Pi Work 自己",
   "Git Diff": "Git 变更",
   "Open git diff": "打开 Git 变更",
   "Staged": "已暂存",

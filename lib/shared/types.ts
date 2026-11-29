@@ -374,6 +374,7 @@ export interface WorkspacesResponse {
   nextCursor: string | null;
 }
 
+export const BROWSER_TAB_ID = "browser:global";
 export const TRANSLATE_TAB_ID = "translate:global";
 export const GIT_DIFF_TAB_ID = "gitDiff:global";
 export const CONVERSATION_TREE_TAB_ID = "conversationTree:global";

@@ -1,5 +1,6 @@
 import type { MainViewKind } from "./mainView";
 import {
+  BROWSER_TAB_ID,
   CONTEXT_TAB_ID,
   CONVERSATION_TREE_TAB_ID,
   GIT_DIFF_TAB_ID,
@@ -8,6 +9,7 @@ import {
 } from "./types";
 
 export interface PanelTabParams {
+  browser: undefined;
   translate: undefined;
   gitDiff: undefined;
   conversationTree: undefined;
@@ -74,6 +76,19 @@ export interface PanelTabSpec<K extends PanelViewKind = PanelViewKind> {
 }
 
 export const PANEL_TAB_SPEC_BY_KIND = {
+  browser: {
+    kind: "browser",
+    tabId: BROWSER_TAB_ID,
+    labelKey: "Browser",
+    defaultMode: "normal",
+    sessionBound: false,
+    commands: [
+      {
+        labelKey: "Open browser",
+        keywords: ["browser", "web", "url", "浏览器", "网页", "地址"],
+      },
+    ],
+  },
   context: {
     kind: "context",
     tabId: CONTEXT_TAB_ID,

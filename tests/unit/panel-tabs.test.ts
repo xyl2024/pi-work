@@ -372,6 +372,7 @@ describe("panelTabs registry", () => {
   it("covers exactly the panel views the shell knows about", () => {
     expect([...PANEL_TAB_KINDS].sort()).toEqual(
       [
+        "browser",
         "context",
         "conversationTree",
         "gitDiff",
@@ -395,6 +396,7 @@ describe("panelTabs registry", () => {
     expect([...sessionBound].sort()).toEqual(
       ["context", "conversationTree", "gitDiff", "llmAudit"].sort(),
     );
+    expect(sessionBound).not.toContain("browser");
 
     const expanded = PANEL_TAB_SPECS.filter((spec) => spec.defaultMode === "expanded").map((spec) => spec.kind);
     expect(expanded).toEqual([]);
@@ -579,6 +581,7 @@ describe("panelTabs registry → command palette", () => {
         .sort(),
     ).toEqual(
       [
+        "panel.browser",
         "panel.gitDiff",
         "panel.llmAudit",
         "panel.translate",

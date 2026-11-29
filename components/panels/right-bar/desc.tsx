@@ -12,6 +12,7 @@ import {
 import {
   Eye,
   GitGraph,
+  Globe,
   Languages,
   PanelRight,
 } from "lucide-react";
@@ -82,6 +83,10 @@ function panelButton(
 }
 
 const PANEL_DESCRIPTOR_BY_KIND: Record<PanelViewKind, RightBarDescriptor> = {
+  browser: panelButton("browser", {
+    labelKey: "Browser",
+    icon: ({ size }) => <Globe size={size} />,
+  }),
   context: panelButton("context", {
     labelKey: "Context insight",
     icon: ({ size }) => <Eye size={size} />,

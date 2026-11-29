@@ -1,4 +1,12 @@
 export const EN_TRANSLATIONS = {
+  "Browser": "Browser",
+  "Open browser": "Open browser",
+  "Reload page": "Reload",
+  "Open in system browser": "Open in system browser",
+  "Enter an address": "Enter an address",
+  "Unsupported address protocol": "Unsupported address protocol",
+  "Invalid address": "Invalid address",
+  "Pi Work cannot be opened here": "Pi Work cannot be opened here",
   "Context insight": "Context",
   "Memory": "Memory",
   "Visual replies": "Visual replies",

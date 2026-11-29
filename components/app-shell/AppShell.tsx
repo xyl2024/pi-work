@@ -15,6 +15,7 @@ import { useTextSelection } from "@/hooks/useTextSelection";
 import { SessionTabBar } from "../sessions/SessionTabBar";
 import { FileViewer } from "../files/FileViewer";
 import { TabBar } from "../ui/TabBar";
+import { BrowserPanel } from "../panels/BrowserPanel";
 import { TranslatePanel } from "../panels/TranslatePanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
 import { TokensPanel } from "../panels/TokensPanel";
@@ -128,6 +129,7 @@ interface PanelBodyCtx {
 }
 
 const PANEL_BODY_BY_KIND: Record<PanelViewKind, (ctx: PanelBodyCtx) => ReactNode> = {
+  browser: () => <BrowserPanel />,
   translate: () => <TranslatePanel />,
   llmAudit: (ctx) => <LlmAuditPanel currentSessionId={ctx.selectedSessionId} />,
   context: (ctx) => (
