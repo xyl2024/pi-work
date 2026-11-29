@@ -253,6 +253,8 @@ export const EN_TRANSLATIONS = {
   "Edit model": "Edit model",
   "Sign in": "Sign in",
   "Select a provider": "Select a provider",
+  "Default model": "Default model",
+  "Set as default": "Set as default",
   "channels.healthWorker": "Worker",
   "channels.healthFailures": "{n} consecutive failures",
   "channels.healthNextRetry": "Next retry {s}",

@@ -140,6 +140,29 @@ async function writeRawSettingsAtomic(next: Record<string, unknown>): Promise<vo
   }
 }
 
+export interface AgentDefaultModel {
+  provider: string;
+  modelId: string;
+}
+
+export async function readAgentDefaultModel(): Promise<AgentDefaultModel | null> {
+  const raw = await readRawSettings();
+  const provider = typeof raw.defaultProvider === "string" ? raw.defaultProvider.trim() : "";
+  const modelId = typeof raw.defaultModel === "string" ? raw.defaultModel.trim() : "";
+  if (!provider || !modelId) return null;
+  return { provider, modelId };
+}
+
+export async function writeAgentDefaultModel(next: AgentDefaultModel | null): Promise<Record<string, unknown>> {
+  const current = await readRawSettings();
+  const { defaultProvider: _provider, defaultModel: _model, ...rest } = current;
+  void _provider;
+  void _model;
+  const merged = next ? { ...rest, defaultProvider: next.provider, defaultModel: next.modelId } : rest;
+  await writeRawSettingsAtomic(merged);
+  return merged;
+}
+
 export async function readAgentRetry(): Promise<AgentRetryConfig> {
   const raw = await readRawSettings();
   return parseRetry(raw.retry);

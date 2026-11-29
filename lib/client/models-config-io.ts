@@ -11,6 +11,11 @@ export function subscribeModelsConfigSaved(listener: () => void): () => void {
   };
 }
 
+export interface AgentDefaultModel {
+  provider: string;
+  modelId: string;
+}
+
 function notifyModelsConfigSaved(): void {
   for (const listener of savedListeners) listener();
 }
@@ -32,6 +37,26 @@ export async function putModelsConfig(config: ModelsJson): Promise<{ ok: boolean
     return { ok: false, error: body.error ?? `HTTP ${res.status}` };
   }
   notifyModelsConfigSaved();
+  return { ok: true };
+}
+
+export async function fetchAgentDefaultModel(): Promise<AgentDefaultModel | null> {
+  const res = await fetch("/api/agent-settings/default-model");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { defaultModel?: AgentDefaultModel | null };
+  return body.defaultModel ?? null;
+}
+
+export async function putAgentDefaultModel(next: AgentDefaultModel): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch("/api/agent-settings/default-model", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(next),
+  });
+  const body = (await res.json()) as { success?: boolean; error?: string };
+  if (!res.ok || body.error) {
+    return { ok: false, error: body.error ?? `HTTP ${res.status}` };
+  }
   return { ok: true };
 }
 

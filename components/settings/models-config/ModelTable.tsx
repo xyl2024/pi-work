@@ -15,6 +15,8 @@ export interface ModelTableItem {
   onOpen?: () => void;
   onTest?: () => void;
   onRemove?: () => void;
+  onSetDefault?: () => void;
+  isDefault?: boolean;
   badge?: string;
 }
 
@@ -27,6 +29,8 @@ export function ModelTableRow({
   onOpen,
   onTest,
   onRemove,
+  onSetDefault,
+  isDefault = false,
   badge,
   active = false,
   onHover,
@@ -36,6 +40,8 @@ export function ModelTableRow({
   onOpen?: () => void;
   onTest?: () => void;
   onRemove?: () => void;
+  onSetDefault?: () => void;
+  isDefault?: boolean;
   badge?: string;
   active?: boolean;
   onHover?: () => void;
@@ -79,6 +85,34 @@ export function ModelTableRow({
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.inputPrice)}`}>{row.inputPrice}</td>
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.outputPrice)}`}>{row.outputPrice}</td>
       <td className={`${styles.cell} ${styles.actionCell}`}>
+        {onSetDefault && (isDefault ? (
+          <span
+            className={`${styles.defaultMark}`}
+            role="img"
+            aria-label={t("Default model")}
+            title={t("Default model")}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
+            </svg>
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={styles.defaultButton}
+            aria-label={t("Set as default")}
+            title={t("Set as default")}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSetDefault();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
+            </svg>
+          </button>
+        ))}
         {onTest && (
           <button
             type="button"
@@ -164,6 +198,8 @@ export function ModelTable({ items, onSelect, label, activeKey = null, onHoverIt
             onHover={onHoverItem ? () => onHoverItem(item) : undefined}
             onTest={item.onTest}
             onRemove={item.onRemove}
+            onSetDefault={item.onSetDefault}
+            isDefault={item.isDefault}
             onOpen={item.onOpen ?? (onSelect ? () => onSelect(item) : undefined)}
           />
         ))}

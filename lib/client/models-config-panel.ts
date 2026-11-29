@@ -8,10 +8,13 @@ import {
 } from "./panel-view-store";
 import { isContentEqual } from "./shallowEqual";
 import {
+  fetchAgentDefaultModel,
   fetchApiKeyProviders,
   fetchModelsConfigPayload,
   fetchOAuthProviders,
+  putAgentDefaultModel,
   putModelsConfig,
+  type AgentDefaultModel,
 } from "./models-config-io";
 import {
   isModelsConfigDirty,
@@ -96,6 +99,7 @@ export interface ModelsConfigViewState {
   selected: ModelsConfigProviderSelection | null;
   providerFilter: string;
   pendingDelete: ModelsConfigPendingDelete | null;
+  defaultModel: AgentDefaultModel | null;
 }
 
 const EMPTY_CONFIG: ModelsJson = { providers: {} };
@@ -120,6 +124,7 @@ const INITIAL: ModelsConfigViewState = {
   selected: null,
   providerFilter: "",
   pendingDelete: null,
+  defaultModel: null,
 };
 
 export function selectModelsConfigDirty(state: ModelsConfigViewState): boolean {
@@ -329,6 +334,9 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
     void fetchApiKeyProviders()
       .then((apiKeyProviders) => patch({ apiKeyProviders }))
       .catch(() => {});
+    void fetchAgentDefaultModel()
+      .then((defaultModel) => patch({ defaultModel }))
+      .catch(() => {});
     try {
       const raw = await fetchModelsConfigPayload();
       if (signal.aborted) return;
@@ -444,6 +452,16 @@ export async function saveModelsConfig(): Promise<{ ok: boolean; error?: string 
     for (const [name, text] of Object.entries(pendingNames)) {
       if (text.trim() === name && providerNames[name] === text) delete providerNames[name];
     }
+    const renamedDefault = renames.find(([name]) => latest.defaultModel?.provider === name);
+    if (renamedDefault && latest.defaultModel) {
+      const nextDefault = {
+        provider: pendingNames[renamedDefault[0]]!.trim(),
+        modelId: latest.defaultModel.modelId,
+      };
+      void putAgentDefaultModel(nextDefault).then((r) => {
+        if (r.ok) modelsConfigPanel.patch({ defaultModel: nextDefault });
+      });
+    }
     scope.patch({ config, rawEdit, providerRawEdit, providerNames, selected, saving: false, savedOk: true, saveError: null, baseline: payload });
     replacePages(pages);
     setTimeout(() => modelsConfigPanel.patch({ savedOk: false }), 2000);
@@ -501,6 +519,17 @@ export function openModelsConfigApiKey(providerId: string): void {
   modelsConfigPanel.patch({ selected: { name: providerId, kind: "apiKey" } });
   openPanelPage({ kind: "apikey", providerId });
   modelsConfigPanel.patch({ rawEdit: null });
+}
+
+export async function requestModelsConfigSetDefault(providerName: string, modelId: string): Promise<void> {
+  const scope = modelsConfigPanel.scope();
+  const result = await putAgentDefaultModel({ provider: providerName, modelId });
+  if (result.ok) {
+    scope.patch({ defaultModel: { provider: providerName, modelId }, savedOk: true, saveError: null });
+    setTimeout(() => modelsConfigPanel.patch({ savedOk: false }), 2000);
+  } else {
+    scope.patch({ saveError: result.error ?? "unknown" });
+  }
 }
 
 export function openModelsConfigConvert(providerId: string): void {

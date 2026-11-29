@@ -119,6 +119,7 @@ export const models = {
   "Select a provider": "选择一个提供商",
   "Model": "模型",
   "Default model": "默认模型",
+  "Set as default": "设为默认模型",
   "Thinking level map": "推理强度映射",
   "Subscription": "订阅",
   "Subscriptions": "订阅",

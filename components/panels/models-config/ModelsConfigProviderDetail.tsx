@@ -18,6 +18,7 @@ import {
   openModelsConfigProviderForm,
   requestModelsConfigModelDelete,
   requestModelsConfigProviderDelete,
+  requestModelsConfigSetDefault,
   selectModelsConfigChangedProviderNames,
   useModelsConfigPanel,
 } from "@/lib/client/models-config-panel";
@@ -182,6 +183,10 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                   key: `${selectedProvider}:${index}:${model.id}`,
                   model,
                   onOpen: () => openModelsConfigModel(selectedProvider, index),
+                  isDefault: state.defaultModel?.provider === selectedProvider && state.defaultModel.modelId === model.id,
+                  onSetDefault: model.id
+                    ? () => { void requestModelsConfigSetDefault(selectedProvider, model.id!); }
+                    : undefined,
                   onTest: model.id ? () => setTestTarget({
                     provider: selectedProvider,
                     displayName: title,

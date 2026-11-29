@@ -102,7 +102,7 @@
   text-align: right;
   white-space: nowrap;
 }
-.removeButton, .testButton {
+.removeButton, .testButton, .defaultButton, .defaultMark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -113,6 +113,19 @@
   border-radius: var(--radius-xs);
   background: none;
   cursor: pointer;
+}
+.defaultButton {
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+.defaultButton:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.defaultMark {
+  color: var(--accent);
+  margin-right: 4px;
+  cursor: default;
 }
 .testButton {
   color: var(--text-muted);
@@ -125,7 +138,7 @@
   background: var(--error-bg);
   color: var(--error);
 }
-.removeButton:focus-visible, .testButton:focus-visible {
+.removeButton:focus-visible, .testButton:focus-visible, .defaultButton:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 1px;
 }
