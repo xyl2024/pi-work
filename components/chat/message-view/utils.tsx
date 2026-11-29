@@ -10,7 +10,9 @@ import { DiffBlock } from "@/components/renderers/DiffBlock";
 import { PiWorkUiBlock } from "@/components/renderers/PiWorkUiBlock";
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
 import { ExternalLinkIcon } from "@/components/ui/icons";
+import { FileKindIcon } from "@/components/files/FileKindIcon";
 import { resolveFileLink, resolveMarkdownImageSrc } from "@/lib/shared/file-link";
+import { fileKindOf } from "@/lib/shared/file-kind";
 import { resolveExternalHref } from "@/lib/shared/external-link";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
 import { formatTtft, formatTps, type CallMetricsAggregate } from "@/lib/shared/model-call-metrics";
@@ -147,7 +149,8 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
             handler.openFile(target.path, target.name);
           }}
         >
-          {children}
+          <FileKindIcon kind={fileKindOf(target.name)} className="markdown-file-link-icon" />
+          <span className="markdown-file-link-label">{children}</span>
         </a>
       </Tooltip>
     );

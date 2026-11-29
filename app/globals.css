@@ -396,12 +396,40 @@ pre, code {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .markdown-body a.markdown-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 6px 1px 4px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
   color: var(--text);
-  text-decoration-color: color-mix(in srgb, var(--text-muted) 55%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  text-decoration: none;
+  transition: background-color 0.12s, color 0.12s;
 }
 .markdown-body a.markdown-file-link:hover {
+  background: var(--bg-selected);
   color: var(--accent-hover);
-  text-decoration-color: currentColor;
+}
+.markdown-body a.markdown-file-link:focus-visible {
+  border-radius: var(--radius-xs);
+}
+.markdown-body .markdown-file-link-icon {
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  color: var(--accent);
+}
+.markdown-body a.markdown-file-link:hover .markdown-file-link-icon {
+  color: var(--accent-hover);
+}
+.markdown-body .markdown-file-link-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .markdown-body .markdown-link-icon {
   display: inline-block;
