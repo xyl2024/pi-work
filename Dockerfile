@@ -99,7 +99,8 @@ ENV NODE_ENV=production \
     PORT=30141 \
     HOME=/root \
     SHELL=/bin/zsh \
-    NEXT_TELEMETRY_DISABLED=1
+    NEXT_TELEMETRY_DISABLED=1 \
+    PI_WORK_SKILLS_HOME=/opt/pi-work-skills
 
 # zsh + oh-my-zsh are part of the runtime contract, not a base-image assumption:
 # the terminal panel spawns $SHELL, so it must be a configured interactive shell.
@@ -171,11 +172,19 @@ COPY --from=builder   /app/next.config.ts  ./
 COPY --from=prod-deps /app/node_modules    ./node_modules
 COPY --from=prod-deps /app/package.json    ./
 
-# The distributed skills land where the runtime loads them, so an image without a
-# HOME volume has them out of the box. A host directory mounted over HOME hides
-# them: that user's own ~/.pi-work/skills wins.
-COPY agent-skills/ /root/.pi-work/skills/
+# Skills live outside /root because a host directory is usually mounted over HOME
+# at run time: anything under /root gets covered. The entrypoint seeds them into
+# $HOME/.pi-work/skills, skipping names that already exist there, so a host
+# volume's own skills keep winning and the image still ships them.
+COPY agent-skills/ /opt/pi-work-skills/
+COPY scripts/docker-entrypoint.sh /usr/local/bin/pi-work-entrypoint.sh
+
+RUN chmod +x /usr/local/bin/pi-work-entrypoint.sh \
+ && count="$(find /opt/pi-work-skills -maxdepth 2 -name SKILL.md | wc -l)" \
+ && echo "pi-work skills: ${count}" \
+ && [ "${count}" -gt 0 ]
 
 EXPOSE 30141
 
+ENTRYPOINT ["/usr/local/bin/pi-work-entrypoint.sh"]
 CMD ["node_modules/.bin/next", "start", "-p", "30141"]
