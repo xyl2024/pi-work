@@ -1,28 +1,36 @@
 "use client";
 
 import { useEffect } from "react";
-import { resolveNewTabUrl } from "@/lib/shared/external-link";
+import { resolveLinkAction } from "@/lib/shared/external-link";
+import { browserPanelAvailable, openInBrowserPanel } from "@/lib/client/browser-panel-opener";
 
 export function useExternalLinks(): void {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0) return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
       const target = event.target;
       const anchor = target instanceof Element ? target.closest("a[href]") : null;
       if (!anchor) return;
 
-      const url = resolveNewTabUrl({
+      const decision = resolveLinkAction({
         href: anchor.getAttribute("href"),
-        target: anchor.getAttribute("target"),
         download: anchor.hasAttribute("download"),
         baseUrl: window.location.href,
+        panelAvailable: browserPanelAvailable(),
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
       });
-      if (!url) return;
+      if (decision.action === "default") return;
 
       event.preventDefault();
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (decision.action === "external") {
+        window.open(decision.url, "_blank", "noopener,noreferrer");
+      } else {
+        openInBrowserPanel(decision.url);
+      }
     };
 
     document.addEventListener("click", onClick);

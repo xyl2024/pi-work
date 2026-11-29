@@ -73,6 +73,8 @@ import {
 import type { ChatInputHandle } from "../chat/ChatInput";
 import { buildCommands, type Command, type CommandContext } from "@/lib/client/commands";
 import { setPanelViewOpener } from "@/lib/client/panel-view-opener";
+import { setBrowserPanelLoader } from "@/lib/client/browser-panel-opener";
+import { loadBrowserUrl } from "@/components/panels/BrowserPanel";
 import { useAgentControls } from "@/hooks/sessionUiStore";
 import { RightBarColumn } from "../panels/right-bar/RightBarColumn";
 import { PANEL_COMMAND_ICON_BY_KIND, type RightBarCtx } from "../panels/right-bar/desc";
@@ -831,6 +833,14 @@ export function AppShell() {
   useEffect(() => {
     setPanelViewOpener((kind) => dispatchPanelTabs({ type: "open", kind }));
     return () => setPanelViewOpener(null);
+  }, []);
+
+  useEffect(() => {
+    setBrowserPanelLoader((url) => {
+      loadBrowserUrl(url);
+      dispatchPanelTabs({ type: "open", kind: "browser" });
+    });
+    return () => setBrowserPanelLoader(null);
   }, []);
 
   const handleOpenSkillsPanel = useCallback(() => {

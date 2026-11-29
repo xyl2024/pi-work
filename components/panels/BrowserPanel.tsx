@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "../ui/Tooltip";
 import { ExternalLink, RotateCw } from "lucide-react";
@@ -27,12 +27,35 @@ function load(url: string): void {
   memory.errorKey = null;
 }
 
+const listeners = new Set<() => void>();
+
+export function loadBrowserUrl(url: string): void {
+  load(url);
+  for (const listener of listeners) listener();
+}
+
+export function subscribeBrowserPanel(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function BrowserPanel() {
   const { t } = useI18n();
   const [draft, setDraft] = useState(memory.draft);
   const [errorKey, setErrorKey] = useState(memory.errorKey);
   const [loadedUrl, setLoadedUrl] = useState(memory.loadedUrl);
   const [loadSeq, setLoadSeq] = useState(memory.loadSeq);
+
+  useEffect(
+    () =>
+      subscribeBrowserPanel(() => {
+        setDraft(memory.draft);
+        setErrorKey(memory.errorKey);
+        setLoadedUrl(memory.loadedUrl);
+        setLoadSeq(memory.loadSeq);
+      }),
+    [],
+  );
 
   function submit(): void {
     const result = normalizeBrowserUrl(draft, window.location.origin);

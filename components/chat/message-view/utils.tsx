@@ -11,7 +11,7 @@ import { PiWorkUiBlock } from "@/components/renderers/PiWorkUiBlock";
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { resolveFileLink, resolveMarkdownImageSrc } from "@/lib/shared/file-link";
-import { resolveNewTabUrl } from "@/lib/shared/external-link";
+import { resolveExternalHref } from "@/lib/shared/external-link";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
 import { formatTtft, formatTps, type CallMetricsAggregate } from "@/lib/shared/model-call-metrics";
 import { useFileLinkHandler, useMarkdownRuntime, usePiWorkUiReply } from "./context";
@@ -153,7 +153,7 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
     );
   }
   const external = href
-    ? resolveNewTabUrl({
+    ? resolveExternalHref({
         href,
         baseUrl: typeof window === "undefined" ? "" : window.location.href,
       }) !== null
