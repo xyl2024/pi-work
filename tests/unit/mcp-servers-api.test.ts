@@ -13,6 +13,10 @@ interface ServerBody {
   url?: string;
   bearerToken?: string | null;
   headers?: Record<string, string>;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  cwd?: string | null;
 }
 
 function storedServers(): Json[] {
@@ -91,6 +95,65 @@ describe("mcp servers api", () => {
       body: JSON.stringify({ name: "x", type: "remote", url: "https://x.example.com" }),
     });
     expect(res.status).toBe(404);
+  });
+
+  it("creates a local server with normalized args/env and persists it", async () => {
+    const name = uniqueId("local");
+    const created = await createServer({
+      name,
+      type: "local",
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+      env: { API_KEY: "abc" },
+      cwd: "/tmp/work",
+    });
+    expectOk(created.status, created.body);
+    const server = created.body.server as ServerBody;
+    expect(server.type).toBe("local");
+    expect(server.command).toBe("npx");
+    expect(server.args).toEqual(["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]);
+    expect(server.env).toEqual({ API_KEY: "abc" });
+    expect(server.cwd).toBe("/tmp/work");
+
+    const persisted = storedServers().find((s) => s.name === name) as ServerBody | undefined;
+    expect(persisted?.args).toEqual(["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]);
+    expect(persisted?.env).toEqual({ API_KEY: "abc" });
+  });
+
+  it("defaults args, env and cwd when creating a local server", async () => {
+    const created = await createServer({
+      name: uniqueId("minimal"),
+      type: "local",
+      command: "node",
+    });
+    expectOk(created.status, created.body);
+    const server = created.body.server as ServerBody;
+    expect(server.args).toEqual([]);
+    expect(server.env).toEqual({});
+    expect(server.cwd).toBe(null);
+  });
+
+  it("rejects a local server without a command", async () => {
+    const created = await createServer({ name: uniqueId("nocommand"), type: "local" });
+    expect(created.status).toBe(400);
+    expect(created.body.error).toMatch(/command/i);
+  });
+
+  it("edits a local server and persists the change", async () => {
+    const name = uniqueId("edit-local");
+    const created = await createServer({ name, type: "local", command: "node", args: ["a"] });
+    expectOk(created.status, created.body);
+    const id = (created.body.server as ServerBody).id as string;
+
+    const updated = await api(`/api/mcp/servers/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ name, type: "local", command: "uvx", args: [], env: { K: "v" }, cwd: null }),
+    });
+    expectOk(updated.status, updated.body);
+    const persisted = storedServers().find((s) => s.id === id) as ServerBody | undefined;
+    expect(persisted?.command).toBe("uvx");
+    expect(persisted?.env).toEqual({ K: "v" });
+    expect(persisted?.cwd).toBe(null);
   });
 
   it("deletes a server and removes it from the file", async () => {

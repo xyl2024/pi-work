@@ -15,6 +15,7 @@ import {
   startMcpImport,
   useMcpPanel,
 } from "@/lib/client/mcp-panel";
+import type { McpServerConfig } from "@/lib/shared/mcp";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { filterMcpServers } from "@/lib/shared/mcp-filter";
 
@@ -23,7 +24,14 @@ export function McpList() {
   const { view } = useMcpPanel();
   const { servers, loaded, loadError, query, selectedId, importing } = view;
 
-  const visible = useMemo(() => filterMcpServers(servers, query), [servers, query]);
+  const visible = useMemo(
+    () =>
+      filterMcpServers(
+        servers.map((server) => ({ ...server, description: mcpServerDescription(server) })),
+        query,
+      ),
+    [servers, query],
+  );
 
   return (
     <MainViewContainer>
@@ -64,8 +72,12 @@ export function McpList() {
                 key={server.id}
                 id={server.id}
                 name={server.name}
-                nameSuffix={<TypeBadge label={t("Remote")} />}
-                description={server.url}
+                nameSuffix={
+                  <TypeBadge
+                    label={server.type === "local" ? t("Local") : t("Remote")}
+                  />
+                }
+                description={mcpServerDescription(server)}
                 mono
               />
             )),
@@ -84,6 +96,13 @@ export function McpList() {
       />
     </MainViewContainer>
   );
+}
+
+function mcpServerDescription(server: McpServerConfig): string {
+  if (server.type === "local") {
+    return [server.command, ...server.args].join(" ");
+  }
+  return server.url;
 }
 
 function TypeBadge({ label }: { label: string }) {
