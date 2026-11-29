@@ -59,17 +59,6 @@ describe("importMcpServersJson", () => {
     expect(result.error).toMatch(/url/i);
   });
 
-  it("rejects a stdio entry with an understandable message", () => {
-    const result = importMcpServersJson(
-      JSON.stringify({
-        mcpServers: { local: { command: "npx", args: ["-y", "some-server"] } },
-      }),
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toContain("local");
-  });
-
   it("rejects a deprecated sse entry", () => {
     const result = importMcpServersJson(
       JSON.stringify({ mcpServers: { old: { type: "sse", url: "https://example.com/sse" } } }),

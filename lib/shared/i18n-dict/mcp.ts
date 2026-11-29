@@ -10,7 +10,15 @@ export const mcp = {
   "No MCP servers yet": "还没有 MCP 服务器",
   "{n} servers": "{n} 台服务器",
   "Remote": "远程",
+  "Local": "本地",
   "Type": "类型",
+  "Command": "启动命令",
+  "Arguments": "参数",
+  "Environment variables": "环境变量",
+  "Working directory": "工作目录",
+  "One per line": "每行一条",
+  'One per line, "KEY=VALUE"': "每行一条，「KEY=VALUE」",
+  "Optional, defaults to the pi-work process environment": "可选，默认继承 pi-work 进程环境",
   "Bearer token": "Bearer token",
   "Headers": "自定义 header",
   "Streamable HTTP endpoint of the MCP server": "MCP 服务器的 Streamable HTTP 地址",
@@ -18,7 +26,7 @@ export const mcp = {
   'One per line, "Key: value"': "每行一条，「Key: value」",
   'Delete "{name}"': "删除「{name}」",
   "The server entry will be removed from mcp.json.": "该服务器条目将从 mcp.json 中移除。",
-  "Paste a Claude Desktop / Claude Code mcpServers snippet; remote servers are imported":
-    "粘贴 Claude Desktop / Claude Code 的 mcpServers 片段，仅导入远程服务器",
+  "Paste a Claude Desktop / Claude Code mcpServers snippet":
+    "粘贴 Claude Desktop / Claude Code 的 mcpServers 片段",
   "Failed to load MCP servers": "MCP 服务器加载失败",
 } as const;

@@ -14,9 +14,28 @@ function normalizeEntry(
 ): { ok: true; value: McpServerInput } | { ok: false; error: string } {
   if (!isRecord(entry)) return { ok: false, error: `"${name}" is not an object` };
   if (typeof entry.command === "string") {
+    if (entry.command.trim() === "") {
+      return { ok: false, error: `"${name}" has an empty command` };
+    }
+    if (entry.args !== undefined && (!Array.isArray(entry.args) || entry.args.some((arg) => typeof arg !== "string"))) {
+      return { ok: false, error: `"${name}" args must be an array of strings` };
+    }
+    if (entry.env !== undefined && entry.env !== null) {
+      if (!isRecord(entry.env) || Object.values(entry.env).some((v) => typeof v !== "string")) {
+        return { ok: false, error: `"${name}" env must be an object of string values` };
+      }
+    }
+    const cwd = typeof entry.cwd === "string" && entry.cwd.trim() !== "" ? entry.cwd.trim() : null;
     return {
-      ok: false,
-      error: `"${name}" is a local (stdio) server; importing local servers is not supported yet`,
+      ok: true,
+      value: {
+        name,
+        type: "local",
+        command: entry.command.trim(),
+        args: entry.args === undefined ? [] : (entry.args as string[]),
+        env: entry.env === undefined || entry.env === null ? {} : (entry.env as Record<string, string>),
+        cwd,
+      },
     };
   }
   if (entry.type === "sse") {

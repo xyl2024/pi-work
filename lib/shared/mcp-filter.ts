@@ -1,7 +1,7 @@
 export interface McpServerRow {
   id: string;
   name: string;
-  url: string;
+  description: string;
 }
 
 export function filterMcpServers<T extends McpServerRow>(servers: readonly T[], query: string): T[] {
@@ -9,6 +9,7 @@ export function filterMcpServers<T extends McpServerRow>(servers: readonly T[], 
   if (needle === "") return [...servers];
   return servers.filter(
     (server) =>
-      server.name.toLowerCase().includes(needle) || server.url.toLowerCase().includes(needle),
+      server.name.toLowerCase().includes(needle) ||
+        server.description.toLowerCase().includes(needle),
   );
 }

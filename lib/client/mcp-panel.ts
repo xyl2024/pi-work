@@ -59,7 +59,17 @@ export function setMcpQuery(query: string): void {
 }
 
 export function startMcpCreate(): void {
-  const form = { name: "", url: "", bearerToken: "", headersText: "" };
+  const form: McpFormValues = {
+    serverType: "remote",
+    name: "",
+    url: "",
+    bearerToken: "",
+    headersText: "",
+    command: "",
+    argsText: "",
+    envText: "",
+    cwd: "",
+  };
   mcpPanel.patch({ creating: true, selectedId: null, form, formBaseline: form, saveError: null });
 }
 
@@ -88,13 +98,33 @@ export function updateMcpForm(partial: Partial<McpFormValues>): void {
 }
 
 function mcpFormFromServer(server: McpServerConfig): McpFormValues {
+  if (server.type === "local") {
+    return {
+      serverType: "local",
+      name: server.name,
+      url: "",
+      bearerToken: "",
+      headersText: "",
+      command: server.command,
+      argsText: server.args.join("\n"),
+      envText: Object.entries(server.env)
+        .map(([key, value]) => `${key}=${value}`)
+        .join("\n"),
+      cwd: server.cwd ?? "",
+    };
+  }
   return {
+    serverType: "remote",
     name: server.name,
     url: server.url,
     bearerToken: server.bearerToken ?? "",
     headersText: Object.entries(server.headers)
       .map(([key, value]) => `${key}: ${value}`)
       .join("\n"),
+    command: "",
+    argsText: "",
+    envText: "",
+    cwd: "",
   };
 }
 
