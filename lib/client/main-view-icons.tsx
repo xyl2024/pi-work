@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Brain, ChartSpline, Clock, Puzzle, SlidersHorizontal } from "lucide-react";
+import { Brain, ChartSpline, Clock, Plug, Puzzle, SlidersHorizontal } from "lucide-react";
 import { GlobeIcon } from "@/components/ui/icons";
 import type { MainViewKind } from "@/lib/shared/mainView";
 
@@ -13,6 +13,7 @@ const MAIN_VIEW_ICON_BY_KIND: { [K in MainViewKind]: (props: { size: number }) =
   tokens: ({ size }) => <ChartSpline size={size} />,
   memory: ({ size }) => <Brain size={size} />,
   openManagement: ({ size }) => <GlobeIcon width={size} height={size} />,
+  mcp: ({ size }) => <Plug size={size} />,
 };
 
 function iconsOfSize(size: number): Partial<Record<MainViewKind, ReactNode>> {

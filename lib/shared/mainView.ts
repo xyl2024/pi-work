@@ -8,6 +8,7 @@ export interface MainViewParams {
   tokens: undefined;
   memory: undefined;
   openManagement: undefined;
+  mcp: undefined;
 }
 
 export type MainViewKind = keyof MainViewParams;
@@ -111,6 +112,17 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
           "开放接口",
           "接口",
         ],
+      },
+    ],
+  },
+  mcp: {
+    kind: "mcp",
+    navPriority: 8,
+    labelKey: "MCP services",
+    commands: [
+      {
+        labelKey: "Open MCP services",
+        keywords: ["mcp", "server", "servers", "tools", "服务", "服务器", "工具"],
       },
     ],
   },

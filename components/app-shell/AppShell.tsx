@@ -31,6 +31,7 @@ import { ModelsConfigPanel } from "../panels/ModelsConfigPanel";
 import { ContextInsightPanel } from "../panels/ContextInsightPanel";
 import { SkillsPanel } from "../panels/SkillsPanel";
 import { OpenManagementPanel } from "../panels/OpenManagementPanel";
+import { McpPanel } from "../panels/mcp/McpPanel";
 import { MemoryPanel } from "../panels/memory/MemoryPanel";
 import type { SessionTreeNode } from "@/lib/shared/types";
 import { CommandPalette } from "./CommandPalette";
@@ -178,6 +179,7 @@ const MAIN_VIEW_BODY_BY_KIND: Record<MainViewKind, (ctx: MainViewBodyCtx) => Rea
   tokens: (ctx) => <TokensPanel onExit={ctx.onExit} visible={ctx.visible} />,
   memory: (ctx) => <MemoryPanel onExit={ctx.onExit} onOpenSettings={ctx.openSettings} visible={ctx.visible} />,
   openManagement: (ctx) => <OpenManagementPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
+  mcp: (ctx) => <McpPanel onExit={ctx.onExit} visible={ctx.visible} />,
 };
 
 function findDeepestLeafEntryId(

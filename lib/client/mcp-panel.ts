@@ -1,0 +1,215 @@
+"use client";
+
+import {
+  createPanelViewStore,
+  type PanelViewAdapter,
+  type PanelViewStore,
+} from "./panel-view-store";
+import { createMcpServer, deleteMcpServer, fetchMcpServers, updateMcpServer } from "./mcp-io";
+import { errorMessage } from "@/lib/shared/error-message";
+import {
+  type McpServerConfig,
+  type McpServerFormValues,
+  mcpInputFromForm,
+} from "@/lib/shared/mcp";
+
+export type McpFormValues = McpServerFormValues;
+export interface McpViewState {
+  loading: boolean;
+  loaded: boolean;
+  loadError: string | null;
+  servers: McpServerConfig[];
+  query: string;
+  selectedId: string | null;
+  creating: boolean;
+  editingId: string | null;
+  importing: boolean;
+  form: McpFormValues | null;
+  formBaseline: McpFormValues | null;
+  saving: boolean;
+  saveError: string | null;
+  importText: string;
+  importError: string | null;
+  importRunning: boolean;
+}
+
+const INITIAL: McpViewState = {
+  loading: false,
+  loaded: false,
+  loadError: null,
+  servers: [],
+  query: "",
+  selectedId: null,
+  creating: false,
+  editingId: null,
+  importing: false,
+  form: null,
+  formBaseline: null,
+  saving: false,
+  saveError: null,
+  importText: "",
+  importError: null,
+  importRunning: false,
+};
+
+const ROOT_PAGE = { kind: "browse" } as const;
+
+export function setMcpQuery(query: string): void {
+  mcpPanel.patch({ query });
+}
+
+export function startMcpCreate(): void {
+  const form = { name: "", url: "", bearerToken: "", headersText: "" };
+  mcpPanel.patch({ creating: true, selectedId: null, form, formBaseline: form, saveError: null });
+}
+
+export function startMcpEdit(id: string): void {
+  const server = mcpPanel.get().servers.find((entry) => entry.id === id);
+  if (!server) return;
+  const form = mcpFormFromServer(server);
+  mcpPanel.patch({ editingId: id, selectedId: id, form, formBaseline: form, saveError: null });
+}
+
+export function discardMcpForm(): void {
+  mcpPanel.patch({
+    creating: false,
+    editingId: null,
+    selectedId: null,
+    form: null,
+    formBaseline: null,
+    saveError: null,
+  });
+}
+
+export function updateMcpForm(partial: Partial<McpFormValues>): void {
+  const { form } = mcpPanel.get();
+  if (form === null) return;
+  mcpPanel.patch({ form: { ...form, ...partial } });
+}
+
+function mcpFormFromServer(server: McpServerConfig): McpFormValues {
+  return {
+    name: server.name,
+    url: server.url,
+    bearerToken: server.bearerToken ?? "",
+    headersText: Object.entries(server.headers)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join("\n"),
+  };
+}
+
+export async function saveMcpForm(): Promise<void> {
+  const state = mcpPanel.get();
+  const form = state.form;
+  if (form === null || state.saving) return;
+  mcpPanel.patch({ saving: true, saveError: null });
+  try {
+    const parsed = mcpInputFromForm(form);
+    if (!parsed.ok) {
+      mcpPanel.patch({ saving: false, saveError: parsed.error });
+      return;
+    }
+    const input = parsed.value;
+    const { server } =
+      state.editingId !== null
+        ? await updateMcpServer(state.editingId, input)
+        : await createMcpServer(input);
+    const servers = await fetchMcpServers().then((r) => r.servers);
+    const savedForm = mcpFormFromServer(server);
+    mcpPanel.patch({
+      saving: false,
+      servers,
+      creating: false,
+      editingId: server.id,
+      selectedId: server.id,
+      form: savedForm,
+      formBaseline: savedForm,
+      loaded: true,
+      loadError: null,
+    });
+  } catch (e) {
+    mcpPanel.patch({ saving: false, saveError: errorMessage(e) });
+  }
+}
+
+export async function deleteMcpServerEntry(id: string): Promise<void> {
+  await deleteMcpServer(id);
+  const servers = await fetchMcpServers().then((r) => r.servers);
+  const state = mcpPanel.get();
+  mcpPanel.patch({
+    servers,
+    selectedId: state.selectedId === id ? null : state.selectedId,
+    editingId: state.editingId === id ? null : state.editingId,
+  });
+}
+
+export function startMcpImport(): void {
+  mcpPanel.patch({ importing: true, importError: null });
+}
+
+export function discardMcpImport(): void {
+  mcpPanel.patch({ importing: false, importText: "", importError: null });
+}
+
+export function setMcpImportText(importText: string): void {
+  mcpPanel.patch({ importText });
+}
+
+export async function runMcpImport(): Promise<void> {
+  const { importMcpServersJson } = await import("@/lib/shared/mcp-import");
+  const state = mcpPanel.get();
+  if (state.importRunning) return;
+  const result = importMcpServersJson(state.importText);
+  if (!result.ok) {
+    mcpPanel.patch({ importError: result.error });
+    return;
+  }
+  mcpPanel.patch({ importRunning: true, importError: null });
+  try {
+    for (const input of result.servers) {
+      await createMcpServer(input);
+    }
+    const servers = await fetchMcpServers().then((r) => r.servers);
+    mcpPanel.patch({
+      importRunning: false,
+      importing: false,
+      importText: "",
+      servers,
+      loaded: true,
+      loadError: null,
+    });
+  } catch (e) {
+    mcpPanel.patch({ importRunning: false, importError: errorMessage(e) });
+  }
+}
+
+const mcpAdapter: PanelViewAdapter<McpViewState, typeof ROOT_PAGE, void, string> = {
+  kind: "mcp",
+  initial: INITIAL,
+  rootPage: ROOT_PAGE,
+  loadPolicy: "on-open",
+  key: () => "mcp",
+  release() {},
+  async load(_key, { patch, signal }) {
+    patch({ loading: true, loadError: null });
+    try {
+      const { servers } = await fetchMcpServers();
+      if (signal.aborted) return;
+      patch({ loading: false, loaded: true, servers });
+    } catch (e) {
+      if (signal.aborted) return;
+      patch({ loading: false, loaded: false, loadError: errorMessage(e) });
+    }
+  },
+};
+
+export const mcpPanel: PanelViewStore<McpViewState, typeof ROOT_PAGE, void> =
+  createPanelViewStore(mcpAdapter);
+
+export function useMcpPanel() {
+  return mcpPanel.useSnapshot();
+}
+
+export function reloadMcpServers(): void {
+  mcpPanel.reload();
+}

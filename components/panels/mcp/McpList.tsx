@@ -1,0 +1,105 @@
+"use client";
+
+import { useMemo } from "react";
+import { useI18n } from "@/hooks/useI18n";
+import { MainViewContainer } from "@/components/main-view/MainViewContainer";
+import { MainViewHeader } from "@/components/main-view/MainViewHeader";
+import { MainViewList } from "@/components/main-view/MainViewList";
+import { MainViewListRow } from "@/components/main-view/MainViewListRow";
+import {
+  discardMcpImport,
+  reloadMcpServers,
+  setMcpQuery,
+  startMcpCreate,
+  startMcpEdit,
+  startMcpImport,
+  useMcpPanel,
+} from "@/lib/client/mcp-panel";
+import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
+import { filterMcpServers } from "@/lib/shared/mcp-filter";
+
+export function McpList() {
+  const { t } = useI18n();
+  const { view } = useMcpPanel();
+  const { servers, loaded, loadError, query, selectedId, importing } = view;
+
+  const visible = useMemo(() => filterMcpServers(servers, query), [servers, query]);
+
+  return (
+    <MainViewContainer>
+      <MainViewHeader
+        title={t("MCP services")}
+        count={servers.length > 0 ? t("{n} servers", { n: servers.length }) : null}
+        onNew={startMcpCreate}
+        newLabel={t("New server")}
+        actions={
+          <button
+            type="button"
+            onClick={startMcpImport}
+            style={{ fontSize: 12, color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer" }}
+          >
+            {t("Import JSON")}
+          </button>
+        }
+        search={{
+          value: query,
+          onChange: setMcpQuery,
+          placeholder: t("Search servers..."),
+        }}
+      />
+      <MainViewList
+        selectedId={selectedId}
+        onSelect={(id) => {
+          if (importing) discardMcpImport();
+          startMcpEdit(id);
+        }}
+        groups={[
+          {
+            key: "all",
+            title: "",
+            count: visible.length,
+            ids: visible.map((server) => server.id),
+            rows: visible.map((server) => (
+              <MainViewListRow
+                key={server.id}
+                id={server.id}
+                name={server.name}
+                nameSuffix={<TypeBadge label={t("Remote")} />}
+                description={server.url}
+                mono
+              />
+            )),
+          },
+        ]}
+        listState={{
+          loaded: mainViewListSettled(loaded, loadError),
+          error: loadError,
+          totalCount: servers.length,
+          visibleCount: visible.length,
+          query,
+        }}
+        onRetry={reloadMcpServers}
+        onClearSearch={() => setMcpQuery("")}
+        empty={t("No MCP servers yet")}
+      />
+    </MainViewContainer>
+  );
+}
+
+function TypeBadge({ label }: { label: string }) {
+  return (
+    <span
+      style={{
+        fontSize: 10,
+        fontWeight: 600,
+        color: "var(--text-muted)",
+        border: "1px solid var(--border)",
+        borderRadius: 999,
+        padding: "1px 6px",
+        lineHeight: 1.4,
+      }}
+    >
+      {label}
+    </span>
+  );
+}
