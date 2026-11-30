@@ -9,22 +9,21 @@ function decide(
   return resolveLinkAction({
     href: "https://example.com/docs",
     baseUrl: BASE,
-    panelAvailable: true,
     ...overrides,
   });
 }
 
 describe("resolveLinkAction", () => {
-  it("opens cross-origin http(s) links in the panel", () => {
-    expect(decide()).toEqual({ action: "panel", url: "https://example.com/docs" });
+  it("opens cross-origin http(s) links in a new tab", () => {
+    expect(decide()).toEqual({ action: "external", url: "https://example.com/docs" });
     expect(decide({ href: "http://example.com/a?b=1#c" })).toEqual({
-      action: "panel",
+      action: "external",
       url: "http://example.com/a?b=1#c",
     });
   });
 
   it("treats protocol-relative links as cross-origin", () => {
-    expect(decide({ href: "//example.com/x" })).toEqual({ action: "panel", url: "http://example.com/x" });
+    expect(decide({ href: "//example.com/x" })).toEqual({ action: "external", url: "http://example.com/x" });
   });
 
   it("keeps same-origin links and fragments on the default path", () => {
@@ -63,13 +62,9 @@ describe("resolveLinkAction", () => {
     expect(decide({ metaKey: true, altKey: true }).action).toBe("external");
   });
 
-  it("falls back to window.open when the panel is unavailable", () => {
-    expect(decide({ panelAvailable: false }).action).toBe("external");
-  });
-
   it("tolerates surrounding whitespace", () => {
     expect(decide({ href: "  https://example.com/a  " })).toEqual({
-      action: "panel",
+      action: "external",
       url: "https://example.com/a",
     });
   });

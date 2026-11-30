@@ -1,16 +1,15 @@
 const WEB_PROTOCOLS = new Set(["http:", "https:"]);
 
-export type LinkAction = "panel" | "external" | "default";
+export type LinkAction = "external" | "default";
 
 export type LinkDecision =
   | { action: "default"; url: null }
-  | { action: "external" | "panel"; url: string };
+  | { action: "external"; url: string };
 
 export interface LinkClickInput {
   href?: string | null;
   download?: boolean;
   baseUrl: string;
-  panelAvailable: boolean;
   ctrlKey?: boolean;
   metaKey?: boolean;
   shiftKey?: boolean;
@@ -42,8 +41,7 @@ export function resolveLinkAction(input: LinkClickInput): LinkDecision {
   if (url === null) return { action: "default", url: null };
   if (input.ctrlKey || input.metaKey) return { action: "external", url };
   if (input.shiftKey || input.altKey) return { action: "default", url: null };
-  if (!input.panelAvailable) return { action: "external", url };
-  return { action: "panel", url };
+  return { action: "external", url };
 }
 
 export function resolveExternalHref(input: {
