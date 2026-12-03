@@ -1,6 +1,6 @@
 import type { ToolSelection } from "./types";
 
-export const DEFAULT_CWD_TOOL_NAMES: readonly string[] = ["read", "write", "edit", "bash"];
+export const DEFAULT_CWD_TOOL_NAMES: readonly string[] = ["bash", "read", "edit", "write", "wait_command"];
 
 export function expandToolPatterns(patterns: readonly string[], allToolNames: readonly string[]): string[] {
   const out: string[] = [];
