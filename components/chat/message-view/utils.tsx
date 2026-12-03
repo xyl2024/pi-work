@@ -14,6 +14,10 @@ import { FileKindIcon } from "@/components/files/FileKindIcon";
 import { resolveFileLink, resolveMarkdownImageSrc } from "@/lib/shared/file-link";
 import { fileKindOf } from "@/lib/shared/file-kind";
 import { resolveExternalHref } from "@/lib/shared/external-link";
+import { browserPanelAvailable, openInBrowserPanel } from "@/lib/client/browser-panel-opener";
+import { downloadFile } from "@/lib/client/file-download";
+import { useOptionalContextMenu } from "@/components/ui/ContextMenu";
+import { useI18n } from "@/hooks/useI18n";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
 import { formatTtft, formatTps, type CallMetricsAggregate } from "@/lib/shared/model-call-metrics";
 import { useFileLinkHandler, useMarkdownRuntime, usePiWorkUiReply } from "./context";
@@ -134,6 +138,8 @@ function MarkdownInlineImage({ src, alt }: { src?: string | Blob; alt?: string }
 }
 
 function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) {
+  const { t } = useI18n();
+  const contextMenu = useOptionalContextMenu();
   const handler = useFileLinkHandler();
   const target = handler ? resolveFileLink(href, handler.cwd) : null;
   if (handler && target) {
@@ -144,6 +150,27 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
           href={href}
           className={["markdown-file-link", props.className].filter(Boolean).join(" ")}
           style={{ cursor: "pointer", ...props.style }}
+          onContextMenu={contextMenu ? (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            contextMenu.open({
+              x: event.clientX,
+              y: event.clientY,
+              triggerElement: event.currentTarget,
+              items: [
+                {
+                  key: "download",
+                  label: t("Download"),
+                  onSelect: () => downloadFile(target.path, target.name),
+                },
+                {
+                  key: "open",
+                  label: t("Open in panel"),
+                  onSelect: () => handler.openFile(target.path, target.name),
+                },
+              ],
+            });
+          } : undefined}
           onClick={(event) => {
             event.preventDefault();
             handler.openFile(target.path, target.name);
@@ -155,13 +182,13 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
       </Tooltip>
     );
   }
-  const external = href
+  const externalUrl = href
     ? resolveExternalHref({
         href,
         baseUrl: typeof window === "undefined" ? "" : window.location.href,
-      }) !== null
-    : false;
-  if (!external) {
+      })
+    : null;
+  if (!externalUrl) {
     return (
       <a {...props} href={href}>
         {children}
@@ -170,7 +197,27 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
   }
   return (
     <Tooltip content={href ?? ""}>
-      <a {...props} href={href}>
+      <a
+        {...props}
+        href={href}
+        onContextMenu={contextMenu ? (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          contextMenu.open({
+            x: event.clientX,
+            y: event.clientY,
+            triggerElement: event.currentTarget,
+            items: [
+              {
+                key: "browser_panel",
+                label: t("Open in browser panel"),
+                disabled: !browserPanelAvailable(),
+                onSelect: () => openInBrowserPanel(externalUrl),
+              },
+            ],
+          });
+        } : undefined}
+      >
         {children}
         {"\u2060"}
         <ExternalLinkIcon className="markdown-link-icon" />

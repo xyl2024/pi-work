@@ -153,6 +153,10 @@ export function useContextMenu(): ContextMenuContextValue {
   return ctx;
 }
 
+export function useOptionalContextMenu(): ContextMenuContextValue | null {
+  return useContext(ContextMenuContext);
+}
+
 function ContextMenuView({ state, onItem }: { state: ContextMenuState; onItem: () => void }) {
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
