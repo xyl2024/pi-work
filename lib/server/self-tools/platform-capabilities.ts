@@ -47,11 +47,23 @@ export type PiWorkCallDetails =
   | ProposeScheduledTaskChangeDetails
   | CommitScheduledTaskChangeDetails
   | ListChannelsDetails
-  | SendWechatMessageDetails;
+  | SendWechatMessageDetails
+  | PiWorkCallErrorDetails;
 
 export interface PiWorkCallResult {
   content: { type: "text"; text: string }[];
   details: PiWorkCallDetails;
+  isError?: boolean;
+}
+
+export type PiWorkCallErrorCode = "unknown_capability" | "invalid_arguments";
+
+export interface PiWorkCallErrorDetails {
+  action: string;
+  error: PiWorkCallErrorCode;
+  candidates?: string[];
+  failurePaths?: string[];
+  unknownFields?: string[];
 }
 
 export interface PlatformCapabilityContext {

@@ -1,4 +1,6 @@
 import { Type } from "typebox";
+import { Compile } from "typebox/compile";
+import type { TLocalizedValidationError } from "typebox/error";
 import { defineTool, type ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
 import {
@@ -13,6 +15,7 @@ import {
   PI_WORK_CALL_GUIDELINES,
   capabilityArguments,
   type PiWorkCallDetails,
+  type PiWorkCallErrorDetails,
   type PiWorkCallResult,
   type PlatformCapabilityName,
 } from "./platform-capabilities";
@@ -23,12 +26,12 @@ export type { PiWorkCallTurn } from "./scheduled-task-proposals";
 
 export const PI_WORK_CALL_TOOL = "pi_work_call";
 
-const PLATFORM_SELECTION_DESCRIPTION = `Which Pi Work platform operation to perform. ${PLATFORM_CAPABILITY_NAMES.map(
+const PLATFORM_SELECTION_DESCRIPTION = `Which Pi Work platform operation to perform. 'call' runs one platform capability by name and takes its parameters as \`arguments\`. ${PLATFORM_CAPABILITY_NAMES.map(
   (name) => `'${name}' ${PLATFORM_CAPABILITIES[name].summary}`,
 ).join(". ")}.`;
 
 const PlatformSelection = Type.Union(
-  PLATFORM_CAPABILITY_NAMES.map((name) => Type.Literal(name)),
+  [...PLATFORM_CAPABILITY_NAMES.map((name) => Type.Literal(name)), Type.Literal("call")],
   { description: PLATFORM_SELECTION_DESCRIPTION },
 );
 
@@ -48,6 +51,22 @@ export function readSessionTurn(ctx: { sessionManager?: ExtensionToolContext["se
 const PiWorkCallParams = Type.Object(
   {
     action: PlatformSelection,
+    name: Type.Optional(
+      Type.String({
+        description:
+          "'call' only: the platform capability name. create/update: task name.",
+      }),
+    ),
+    arguments: Type.Optional(
+      Type.Object(
+        {},
+        {
+          additionalProperties: true,
+          description:
+            "'call' only: the parameters for that platform capability, shaped by its own schema. A capability rejects fields it does not declare.",
+        },
+      ),
+    ),
     limit: Type.Optional(
       Type.Integer({
         minimum: 1,
@@ -97,7 +116,6 @@ const PiWorkCallParams = Type.Object(
     proposeId: Type.Optional(
       Type.String({ minLength: 1, description: "commit_scheduled_task_change only: the proposeId returned by the matching proposal." }),
     ),
-    name: Type.Optional(Type.String({ description: "create/update: task name." })),
     cron: Type.Optional(
       Type.String({ description: "create/update: standard 5-field cron, or 7-field cron for a one-off. Convert natural language yourself." }),
     ),
@@ -176,7 +194,8 @@ const PiWorkCallParams = Type.Object(
 );
 
 export interface PiWorkCallParamsInput extends SchedulerProposalParams {
-  action: PlatformCapabilityName;
+  action: PlatformCapabilityName | "call";
+  arguments?: unknown;
   limit?: number;
   sessionId?: string;
   withTools?: boolean;
@@ -185,16 +204,136 @@ export interface PiWorkCallParamsInput extends SchedulerProposalParams {
   text?: string;
 }
 
+const CAPABILITY_VALIDATORS = new Map<PlatformCapabilityName, ReturnType<typeof Compile>>();
+
+function capabilityValidator(name: PlatformCapabilityName): ReturnType<typeof Compile> {
+  const cached = CAPABILITY_VALIDATORS.get(name);
+  if (cached) return cached;
+  const compiled = Compile(PLATFORM_CAPABILITIES[name].parameters);
+  CAPABILITY_VALIDATORS.set(name, compiled);
+  return compiled;
+}
+
+const UNKNOWN_CAPABILITY_CANDIDATES = 3;
+const TOKEN_WEIGHT = 10;
+
+function nameTokens(value: string): string[] {
+  return value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function nameBigrams(value: string): Set<string> {
+  const plain = value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const grams = new Set<string>();
+  for (let at = 0; at + 1 < plain.length; at += 1) grams.add(plain.slice(at, at + 2));
+  return grams;
+}
+
+function nameAffinity(input: string, candidate: string): number {
+  const candidateTokens = new Set(nameTokens(candidate));
+  const sharedTokens = new Set(nameTokens(input).filter((token) => candidateTokens.has(token))).size;
+  const candidateBigrams = nameBigrams(candidate);
+  const sharedBigrams = [...nameBigrams(input)].filter((gram) => candidateBigrams.has(gram)).length;
+  return sharedTokens * TOKEN_WEIGHT + sharedBigrams;
+}
+
+function closestCapabilityNames(name: string): PlatformCapabilityName[] {
+  return PLATFORM_CAPABILITY_NAMES.map((candidate) => ({ candidate, score: nameAffinity(name, candidate) }))
+    .sort((left, right) => right.score - left.score || left.candidate.localeCompare(right.candidate))
+    .slice(0, UNKNOWN_CAPABILITY_CANDIDATES)
+    .map((entry) => entry.candidate);
+}
+
+function isPlatformCapabilityName(name: string): name is PlatformCapabilityName {
+  return Object.prototype.hasOwnProperty.call(PLATFORM_CAPABILITIES, name);
+}
+
+function unknownCapabilityResult(name: string): PiWorkCallResult {
+  const candidates = closestCapabilityNames(name);
+  const details: PiWorkCallErrorDetails = { action: name, error: "unknown_capability", candidates };
+  const text = [
+    `Error [unknown_capability]: there is no platform capability named \`${name}\`.`,
+    `Closest names: ${candidates.join(", ")}.`,
+    'Call `search` to get a capability\'s exact name and parameter shape, then execute it with `{ action: "call", name, arguments }`.',
+  ].join(" ");
+  return { content: [{ type: "text", text }], details, isError: true };
+}
+
+interface ArgumentFailure {
+  path: string;
+  message: string;
+  unknownField?: string;
+}
+
+function argumentFailures(
+  name: PlatformCapabilityName,
+  errors: TLocalizedValidationError[],
+): ArgumentFailure[] {
+  const failures: ArgumentFailure[] = [];
+  for (const error of errors) {
+    if (error.keyword === "boolean") continue;
+    if (error.keyword === "additionalProperties") {
+      for (const field of error.params.additionalProperties) {
+        failures.push({ path: `arguments.${field}`, message: `is not a parameter of ${name}`, unknownField: field });
+      }
+      continue;
+    }
+    const path = error.instancePath ? `arguments${error.instancePath.replace(/\//g, ".")}` : "arguments";
+    if (error.keyword === "required") {
+      for (const field of error.params.requiredProperties) {
+        failures.push({ path: `${path}.${field}`, message: error.message });
+      }
+      continue;
+    }
+    failures.push({ path, message: error.message });
+  }
+  if (failures.length === 0) failures.push({ path: "arguments", message: "does not match the schema" });
+  return failures;
+}
+
+function invalidArgumentsResult(name: PlatformCapabilityName, failures: ArgumentFailure[]): PiWorkCallResult {
+  const details: PiWorkCallErrorDetails = {
+    action: name,
+    error: "invalid_arguments",
+    failurePaths: failures.map((failure) => failure.path),
+    unknownFields: failures.flatMap((failure) => (failure.unknownField ? [failure.unknownField] : [])),
+  };
+  const schema = JSON.stringify(PLATFORM_CAPABILITIES[name].parameters, null, 2);
+  const text = [
+    `Error [invalid_arguments]: \`arguments\` do not match the schema of \`${name}\`.`,
+    ...failures.map((failure) => `- ${failure.path}: ${failure.message}`),
+    "",
+    `\`${name}\` accepts this JSON Schema:`,
+    schema,
+    "",
+    `Call it again with \`arguments\` that match this schema; ${name} rejects fields it does not declare.`,
+  ].join("\n");
+  return { content: [{ type: "text", text }], details, isError: true };
+}
+
+async function callPlatformCapability(
+  name: string,
+  args: unknown,
+  dependencies: { scheduler: SchedulerCapability; turn: PiWorkCallTurn; channels: ChannelActionDeps },
+): Promise<PiWorkCallResult> {
+  if (!isPlatformCapabilityName(name)) return unknownCapabilityResult(name);
+  const candidate = args ?? {};
+  const errors = capabilityValidator(name).Errors(candidate);
+  if (errors.length > 0) return invalidArgumentsResult(name, argumentFailures(name, errors));
+  return PLATFORM_CAPABILITIES[name].run(candidate as never, dependencies);
+}
+
 export async function runPiWorkCall(
   params: PiWorkCallParamsInput,
   scheduler: SchedulerCapability = schedulerCapability,
   turn: PiWorkCallTurn = { sessionId: "", userMessageTimestamps: [] },
   channels: ChannelActionDeps = channelActionDeps,
 ): Promise<PiWorkCallResult> {
+  const dependencies = { scheduler, turn, channels };
+  if (params.action === "call") return callPlatformCapability(params.name ?? "", params.arguments, dependencies);
   const name = params.action;
   return PLATFORM_CAPABILITIES[name].run(
     capabilityArguments(name, params as unknown as Record<string, unknown>) as never,
-    { scheduler, turn, channels },
+    dependencies,
   );
 }
 
