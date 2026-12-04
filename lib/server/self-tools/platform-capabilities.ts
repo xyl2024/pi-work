@@ -36,7 +36,19 @@ import {
   type ListRecentSessionsDetails,
 } from "./session-actions";
 
+export interface PlatformSearchMatch {
+  name: PlatformCapabilityName;
+  summary: string;
+}
+
+export interface PlatformSearchDetails {
+  action: "search";
+  query: string;
+  matches: PlatformSearchMatch[];
+}
+
 export type PiWorkCallDetails =
+  | PlatformSearchDetails
   | ListRecentSessionsDetails
   | ListActiveSessionsDetails
   | GetSessionInfoDetails
@@ -252,7 +264,7 @@ export const PLATFORM_CAPABILITIES = {
   }),
   propose_scheduled_task_change: definePlatformCapability<SchedulerProposalParams>({
     summary:
-      "validates a scheduled-task change and returns a readable proposal without writing anything (use `kind` and the task fields)",
+      "validates a scheduled-task change and returns a readable proposal without writing anything — no side effect until it is committed (use `kind` and the task fields)",
     keywords: ["scheduled task", "proposal", "create", "update", "delete", "run now", "pause", "resume"],
     parameters: Type.Object(
       {
@@ -363,7 +375,8 @@ export const PLATFORM_CAPABILITIES = {
     run: (args, { scheduler }) => proposeScheduledTaskChange(scheduler, args),
   }),
   commit_scheduled_task_change: definePlatformCapability<CommitScheduledTaskChangeParams>({
-    summary: "lands that proposal after the user has replied (use `proposeId`)",
+    summary:
+      "writes that proposal into the scheduled-task store after the user has replied — a real change, and it can grant full_access (use `proposeId`)",
     keywords: ["scheduled task", "commit", "apply", "confirm"],
     parameters: Type.Object(
       {
@@ -390,7 +403,7 @@ export const PLATFORM_CAPABILITIES = {
     text?: string;
   }>({
     summary:
-      "delivers one text message to one of those user ids through a connected channel (use `channelId`, `recipientId` and `text`)",
+      "sends one real text message to one of those user ids through a connected channel — it lands on someone's phone and cannot be unsent (use `channelId`, `recipientId` and `text`)",
     keywords: ["wechat", "message", "send", "deliver", "notify"],
     parameters: Type.Object(
       {
@@ -425,6 +438,12 @@ export const PLATFORM_CAPABILITIES = {
 export type PlatformCapabilityName = keyof typeof PLATFORM_CAPABILITIES;
 
 export const PLATFORM_CAPABILITY_NAMES = Object.keys(PLATFORM_CAPABILITIES) as PlatformCapabilityName[];
+
+export function platformCapabilitySummaryLine(name: PlatformCapabilityName): string {
+  return `${name} — ${PLATFORM_CAPABILITIES[name].summary}`;
+}
+
+export const PLATFORM_CAPABILITY_CATALOG = PLATFORM_CAPABILITY_NAMES.map(platformCapabilitySummaryLine).join("\n");
 
 export function capabilityArguments(
   name: PlatformCapabilityName,
