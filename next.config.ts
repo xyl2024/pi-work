@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { readFileSync } from "fs";
 import { join } from "path";
+import { SERVER_EXTERNAL_PACKAGES } from "./external-packages.js";
 
 const { version } = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")) as { version: string };
 let piVersion = "unknown";
@@ -11,14 +12,7 @@ try {
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  serverExternalPackages: [
-    "@earendil-works/pi-coding-agent",
-    "@earendil-works/pi-ai",
-    "better-sqlite3",
-    "node-pty",
-    "ws",
-    "undici",
-  ],
+  serverExternalPackages: [...SERVER_EXTERNAL_PACKAGES],
   allowedDevOrigins: ['192.168.*.*'],
   env: {
     NEXT_PUBLIC_APP_VERSION: version,

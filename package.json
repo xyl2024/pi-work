@@ -39,6 +39,7 @@
     "!.next/**/*.js.map",
     "public",
     "next.config.ts",
+    "external-packages.js",
     "package.json"
   ],
   "scripts": {
@@ -46,7 +47,8 @@
     "dev:isolated": "node scripts/dev-isolated.mjs",
     "clean:stale-build-types": "node scripts/clean-stale-build-types.mjs",
     "prebuild": "node scripts/clean-stale-build-types.mjs",
-    "build": "next build --webpack",
+    "build": "next build --webpack && node scripts/build-agent-host.mjs",
+    "build:agent-host": "node scripts/build-agent-host.mjs",
     "postinstall": "node scripts/copy-pdf-worker.mjs",
     "start": "next start -p 30141",
     "lint": "eslint .",
