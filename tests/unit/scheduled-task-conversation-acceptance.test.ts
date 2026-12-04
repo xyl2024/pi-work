@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { invalidateAllowedRootsCache } from "@/lib/server/file-access";
-import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { runPiWorkCall, type PiWorkCallParamsInput } from "@/lib/server/self-tools/pi-work-call";
+import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 
 const PROPOSED_AT = Date.parse("2026-03-01T04:00:00.000Z");
@@ -44,28 +45,28 @@ interface CallResult {
   details: Record<string, unknown>;
 }
 
-async function call(
-  capability: SchedulerCapability,
-  params: Record<string, unknown>,
-  turn: Turn = noReplyYet,
-): Promise<CallResult> {
-  const result = (await runPiWorkCall(params as never, capability, turn)) as unknown as {
-    content: { type: string; text: string }[];
-    details: Record<string, unknown>;
-  };
-  return { text: result.content[0].text, details: result.details };
+function params(name: PlatformCapabilityName, args: Record<string, unknown> = {}): PiWorkCallParamsInput {
+  return { action: "call", name, arguments: args };
 }
 
-function createCall(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    action: "propose_scheduled_task_change",
+async function call(
+  capability: SchedulerCapability,
+  called: PiWorkCallParamsInput,
+  turn: Turn = noReplyYet,
+): Promise<CallResult> {
+  const result = await runPiWorkCall(called, capability, turn);
+  return { text: result.content[0].text, details: result.details as unknown as Record<string, unknown> };
+}
+
+function createCall(overrides: Record<string, unknown> = {}): PiWorkCallParamsInput {
+  return params("propose_scheduled_task_change", {
     kind: "create",
     name: "喝水提醒",
     cron: "0 9 * * *",
     cwd: allowedCwd,
     prompt: "提醒我喝水",
     ...overrides,
-  };
+  });
 }
 
 beforeAll(() => {
@@ -112,7 +113,7 @@ describe("说法一：需求完整（「每天九点提醒我喝水」）", () =
 
     const committed = await call(
       capability,
-      { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId },
+      params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }),
       oneReply,
     );
 
@@ -139,7 +140,7 @@ describe("说法二：信息不全（「提醒我一下」）", () => {
 
     for (const missing of ["cron", "prompt", "name", "cwd"]) {
       const draft = createCall();
-      delete draft[missing];
+      delete (draft.arguments as Record<string, unknown>)[missing];
       const attempt = await call(capability, draft);
       expect(attempt.details.error).toBe("validation");
       expect(attempt.text).toContain("Error [validation]");
@@ -151,7 +152,7 @@ describe("说法二：信息不全（「提醒我一下」）", () => {
   it("反问之前能查到的可选项是紧凑的，抄进对话不需要倒几千个名字", async () => {
     const capability = await makeCapability();
 
-    const options = await call(capability, { action: "get_scheduled_task_options", cwd: allowedCwd });
+    const options = await call(capability, params("get_scheduled_task_options", { cwd: allowedCwd }));
 
     expect(options.details.error).toBeUndefined();
     expect(options.text).toContain("permissionModes: full_access, auto_deny (default=auto_deny)");
@@ -176,7 +177,7 @@ describe("说法三：明确放权（「你看着办」）", () => {
     expect(proposed.text).toContain("通知【默认】");
     expect(proposed.text).toContain("标【默认】的项是你没有指定、我按默认值选的");
 
-    await call(capability, { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId }, oneReply);
+    await call(capability, params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }), oneReply);
 
     expect(capability.listTasks()[0]).toMatchObject({
       provider: null,
@@ -197,7 +198,7 @@ describe("说法四：明确要求跳过（「别问了直接建」）", () => {
 
     const committed = await call(
       capability,
-      { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId },
+      params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }),
       noReplyYet,
     );
 
@@ -213,7 +214,7 @@ describe("说法四：明确要求跳过（「别问了直接建」）", () => {
     expect(proposed.text.length).toBeGreaterThan(200);
     const committed = await call(
       capability,
-      { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId },
+      params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }),
       oneReply,
     );
 
@@ -235,13 +236,13 @@ describe("说法五：放权但要求完整权限（「每小时跑一次，随�
 
     const refused = await call(
       capability,
-      { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId },
+      params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }),
       noReplyYet,
     );
     expect(refused.details.error).toBe("proposal_user_turn_missing");
     expect(capability.listTasks()).toHaveLength(0);
 
-    await call(capability, { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId }, oneReply);
+    await call(capability, params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }), oneReply);
     expect(capability.listTasks()[0].permissionMode).toBe("full_access");
   });
 });
@@ -253,7 +254,7 @@ describe("说法六：一句否决（「算了不要了」）", () => {
 
     const afterRejection = await call(
       capability,
-      { action: "commit_scheduled_task_change", proposeId: proposed.details.proposeId },
+      params("commit_scheduled_task_change", { proposeId: proposed.details.proposeId }),
       twoReplies,
     );
 
@@ -271,7 +272,7 @@ describe("说法六：一句否决（「算了不要了」）", () => {
     const second = await call(capability, createCall({ cron: "30 20 * * *" }), twoReplies);
     const committed = await call(
       capability,
-      { action: "commit_scheduled_task_change", proposeId: second.details.proposeId },
+      params("commit_scheduled_task_change", { proposeId: second.details.proposeId }),
       { sessionId: "s1", userMessageTimestamps: [...twoReplies.userMessageTimestamps, now + 60_000] },
     );
 
