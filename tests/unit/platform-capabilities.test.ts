@@ -99,11 +99,17 @@ describe("平台能力注册表", () => {
   });
 
   it("顶层 action 与注册表同源：注册表有的名字，工具就收", () => {
-    const action = (piWorkCallTool.parameters as ObjectSchema & { properties?: Record<string, unknown> }).properties
-      ?.action as { description?: string; anyOf?: { const?: string }[] };
-    const literals = (action.anyOf ?? []).map((member) => member.const);
-    expect(literals).toEqual(PLATFORM_CAPABILITY_NAMES);
-    for (const name of PLATFORM_CAPABILITY_NAMES) expect(action.description).toContain(`'${name}'`);
+    const parameters = piWorkCallTool.parameters as ObjectSchema & {
+      properties?: Record<string, { description?: string; anyOf?: { const?: string }[] }>;
+    };
+    const action = parameters.properties?.action;
+    const literals = (action?.anyOf ?? []).map((member) => member.const);
+    expect(literals).toEqual([...PLATFORM_CAPABILITY_NAMES, "call"]);
+    for (const name of PLATFORM_CAPABILITY_NAMES) expect(action?.description).toContain(`'${name}'`);
+    expect(action?.description).toContain("'call'");
+    expect(Object.keys(parameters.properties ?? {})).toEqual(
+      expect.arrayContaining(["action", "arguments", "name"]),
+    );
   });
 
   it("薄适配层只把该能力声明过的字段交出去", () => {
