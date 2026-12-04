@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ContextUsage } from "@/lib/shared/session-runtime-state";
-import type { SessionEvent } from "@/lib/shared/session-events";
+import type { SessionEvent, SessionEventMessage } from "@/lib/shared/session-events";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
 
 export interface SessionRuntimeProbe {
   runtime: SessionRuntime;
   push(event: SessionEvent): void;
   setContextUsage(usage: ContextUsage | undefined): void;
+  actions(): string[];
 }
 
 export type SessionRuntimeContractFactory = () => SessionRuntimeProbe | Promise<SessionRuntimeProbe>;
@@ -20,6 +21,25 @@ function agentStart(): SessionEvent {
 
 function agentSettled(): SessionEvent {
   return { type: "agent_settled" };
+}
+
+function userMessage(text: string): SessionEventMessage {
+  return { role: "user", content: [{ type: "text", text }] };
+}
+
+function oneTurn(): SessionEvent[] {
+  return [
+    { type: "agent_start" },
+    { type: "turn_start" },
+    { type: "message_start", message: userMessage("hello") },
+    { type: "message_end", message: userMessage("hello") },
+    { type: "message_start", message: { role: "assistant", content: [] } },
+    { type: "message_update", message: { role: "assistant", content: [{ type: "text", text: "hi" }] } },
+    { type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "hi" }] } },
+    { type: "turn_end", message: { role: "assistant", content: [] }, toolResults: [] },
+    { type: "agent_end", messages: [{ role: "assistant", content: [{ type: "text", text: "hi" }] }], willRetry: false },
+    { type: "agent_settled" },
+  ];
 }
 
 export function runSessionRuntimeContractTests(
@@ -150,6 +170,59 @@ export function runSessionRuntimeContractTests(
       };
       expect(state.sessionId).toBe(runtime.sessionId);
       expect(state.isRunning).toBe(false);
+    });
+
+    it("hands the prompt to the session without waiting for the turn", async () => {
+      const { runtime, actions } = await take();
+      await expect(runtime.send({ type: "prompt", message: "hello" })).resolves.toBeNull();
+      expect(actions()).toEqual(["prompt:hello"]);
+    });
+
+    it("stops the running turn", async () => {
+      const { runtime, actions } = await take();
+      await expect(runtime.send({ type: "abort" })).resolves.toBeNull();
+      expect(actions()).toEqual(["abort"]);
+    });
+
+    it("queues a steer message", async () => {
+      const { runtime, actions } = await take();
+      await expect(runtime.send({ type: "steer", message: "this way" })).resolves.toBeNull();
+      expect(actions()).toEqual(["steer:this way"]);
+    });
+
+    it("queues a follow-up message", async () => {
+      const { runtime, actions } = await take();
+      await expect(runtime.send({ type: "follow_up", message: "and then" })).resolves.toBeNull();
+      expect(actions()).toEqual(["follow_up:and then"]);
+    });
+
+    it("appends session facts through the session it wraps", async () => {
+      const { runtime, actions } = await take();
+      runtime.appendSessionInfo("a name");
+      runtime.appendCustomEntry("custom-type");
+      await runtime.send({ type: "get_state" });
+      expect(actions()).toEqual(["session_info:a name", "custom_entry:custom-type"]);
+    });
+
+    it("keeps the event order of a turn exactly as the session emitted it", async () => {
+      const { runtime, push } = await take();
+      const received: SessionEvent[] = [];
+      runtime.onEvent((event) => received.push(event));
+      const turn = oneTurn();
+      for (const event of turn) push(event);
+      const turnTypes = new Set<string>(turn.map((event) => event.type));
+      const receivedTypes = received.map((event) => event.type).filter((type) => turnTypes.has(type));
+      expect(receivedTypes).toEqual(turn.map((event) => event.type));
+    });
+
+    it("treats agent_settled as the end of a turn and agent_end as a non-terminal event", async () => {
+      const { runtime, push } = await take();
+      push(agentStart());
+      expect(runtime.isRunning()).toBe(true);
+      push({ type: "agent_end", messages: [], willRetry: false });
+      expect(runtime.isRunning()).toBe(true);
+      push(agentSettled());
+      expect(runtime.isRunning()).toBe(false);
     });
 
     it("reports the tool selection it was given", async () => {

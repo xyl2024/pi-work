@@ -8,6 +8,8 @@ import {
   resolveAgentHostLaunch,
   type AgentHostSupervisor,
 } from "@/lib/server/agent-host/supervisor";
+import { createAgentHostRuntime } from "@/lib/server/agent-host/runtime";
+import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AgentHostFrame } from "@/lib/shared/agent-host-protocol";
 import type { AgentHostLink } from "@/lib/server/agent-host/link";
 
@@ -72,6 +74,14 @@ function pingResultOf(frame: AgentHostFrame): { pid: number; execArgv: string[] 
 
 function isPingResponse(frame: AgentHostFrame): boolean {
   return frame.type === "response" && frame.id.startsWith("ping-");
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 10_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error("timed out waiting for a condition");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }
 
 function isAlive(pid: number): boolean {
@@ -158,5 +168,35 @@ describe("agent host supervisor", () => {
     await waitForClose(link);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(isAlive(result.pid)).toBe(false);
+  });
+
+  it("keeps a turn's event sequence intact while libraries log to stdout mid-turn", async () => {
+    const supervisor = supervisorWith();
+    const link = supervisor.link();
+    const runtime = createAgentHostRuntime({
+      link,
+      request: { sessionId: "fixture-session", sessionFile: "/tmp/fixture-session.jsonl", cwd: repoRoot },
+    });
+    await runtime.ready();
+
+    const events: SessionEvent[] = [];
+    runtime.onEvent((event) => events.push(event));
+    await runtime.send({ type: "prompt", message: "hello" });
+    await waitUntil(() => events.some((event) => event.type === "agent_settled"));
+
+    expect(events.map((event) => event.type)).toEqual([
+      "agent_start",
+      "turn_start",
+      "message_start",
+      "message_end",
+      "message_start",
+      "message_update",
+      "message_end",
+      "agent_end",
+      "agent_settled",
+    ]);
+    expect(runtime.isRunning()).toBe(false);
+    expect(link.droppedFrames).toBe(0);
+    expect(runtime.droppedEvents).toBe(0);
   });
 });

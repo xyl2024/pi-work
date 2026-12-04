@@ -54,6 +54,7 @@ async function hostRuntimeProbe(): Promise<SessionRuntimeProbe> {
     runtime,
     push: (event) => fake.push(event),
     setContextUsage: (usage) => fake.setContextUsage(usage),
+    actions: () => fake.actions(),
   };
 }
 

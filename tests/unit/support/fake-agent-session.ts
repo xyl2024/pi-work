@@ -11,6 +11,7 @@ export interface FakeAgentSession {
   push(event: SessionEvent): void;
   setContextUsage(usage: ContextUsage | undefined): void;
   prompts(): string[];
+  actions(): string[];
   activeToolNames(): string[];
 }
 
@@ -19,6 +20,7 @@ export function createFakeAgentSession(
 ): FakeAgentSession {
   const listeners = new Set<(event: unknown) => void>();
   const prompts: string[] = [];
+  const actions: string[] = [];
   let activeTools: string[] = FAKE_TOOLS.map((tool) => tool.name);
   let contextUsage = options.contextUsage;
 
@@ -26,8 +28,12 @@ export function createFakeAgentSession(
     getSessionName: () => null,
     getTree: () => [],
     getLeafId: () => null,
-    appendCustomEntry: () => undefined,
-    appendSessionInfo: () => undefined,
+    appendCustomEntry: (customType: string) => {
+      actions.push(`custom_entry:${customType}`);
+    },
+    appendSessionInfo: (name: string) => {
+      actions.push(`session_info:${name}`);
+    },
   };
 
   const inner = {
@@ -49,13 +55,22 @@ export function createFakeAgentSession(
     },
     prompt: async (text: string) => {
       prompts.push(text);
+      actions.push(`prompt:${text}`);
     },
-    abort: async () => {},
+    abort: async () => {
+      actions.push("abort");
+    },
     setModel: async () => {},
     navigateTree: async () => ({ cancelled: false }),
     setThinkingLevel: () => {},
-    steer: async () => "queued",
-    followUp: async () => "queued",
+    steer: async (text: string) => {
+      actions.push(`steer:${text}`);
+      return "queued";
+    },
+    followUp: async (text: string) => {
+      actions.push(`follow_up:${text}`);
+      return "queued";
+    },
     getAllTools: () => FAKE_TOOLS,
     getActiveToolNames: () => activeTools,
     setActiveToolsByName: (names: string[]) => {
@@ -80,6 +95,7 @@ export function createFakeAgentSession(
       contextUsage = usage;
     },
     prompts: () => [...prompts],
+    actions: () => [...actions],
     activeToolNames: () => [...activeTools],
   };
 }

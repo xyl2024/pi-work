@@ -97,6 +97,8 @@ export const AGENT_HOST_READ_ONLY_SEND_COMMANDS = [
   "get_context_composition",
 ] as const;
 
+export const AGENT_HOST_TURN_SEND_COMMANDS = ["prompt", "abort", "steer", "follow_up"] as const;
+
 export const AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS = [
   "append_session_info",
   "append_custom_entry",

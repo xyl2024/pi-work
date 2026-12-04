@@ -2,6 +2,7 @@ import {
   AGENT_HOST_PROTOCOL_VERSION,
   AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
+  AGENT_HOST_TURN_SEND_COMMANDS,
   type AgentHostCommand,
   type AgentHostCommandFrame,
   type AgentHostErrorCode,
@@ -25,15 +26,11 @@ export function resolveAgentHostIdleExitMs(env: Record<string, string | undefine
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_AGENT_HOST_IDLE_EXIT_MS;
 }
 
-const WRITE_SEND_COMMANDS = new Set([
-  "prompt",
-  "abort",
+const PENDING_SEND_COMMANDS = new Set([
   "compact",
   "set_model",
   "navigate_tree",
   "set_thinking_level",
-  "steer",
-  "follow_up",
   "set_tools",
   "set_permission_mode",
   "permission_decision",
@@ -43,6 +40,7 @@ const WRITE_SEND_COMMANDS = new Set([
 const SUPPORTED_SEND_COMMANDS: ReadonlySet<string> = new Set([
   ...AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   ...AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
+  ...AGENT_HOST_TURN_SEND_COMMANDS,
 ]);
 
 export type AgentHostStopReason = "idle" | "shutdown";
@@ -262,7 +260,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       return;
     }
     if (!SUPPORTED_SEND_COMMANDS.has(type)) {
-      const code: AgentHostErrorCode = WRITE_SEND_COMMANDS.has(type) ? "not_implemented" : "unsupported_command";
+      const code: AgentHostErrorCode = PENDING_SEND_COMMANDS.has(type) ? "not_implemented" : "unsupported_command";
       respondError(
         frame.id,
         code,
