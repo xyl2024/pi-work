@@ -716,7 +716,7 @@ describe("describeToolCall platform tools", () => {
     const cases = [
       { toolName: "celebrate", input: { style: "confetti" }, icon: "party-popper", label: "Celebrate" },
       { toolName: "ask_user_questions", input: { questions: [] }, icon: "message-circle-question", label: "Ask user questions" },
-      { toolName: "pi_work_call", input: { action: "list_recent_sessions" }, icon: "blocks", label: "Call platform capability" },
+      { toolName: "pi_work_call", input: { action: "call", name: "list_recent_sessions", arguments: {} }, icon: "blocks", label: "Call platform capability" },
     ];
     for (const { toolName, input, icon, label } of cases) {
       const view = describeToolCall(

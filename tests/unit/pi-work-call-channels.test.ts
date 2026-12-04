@@ -135,7 +135,11 @@ describe("send_wechat_message — success", () => {
   it("is reachable through pi_work_call with injected channel deps", async () => {
     const spy = deps();
     const result = (await runPiWorkCall(
-      { action: "send_wechat_message", channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
+      {
+        action: "call",
+        name: "send_wechat_message",
+        arguments: { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
+      },
       { proposeChange: vi.fn(), commitProposal: vi.fn() } as never,
       { sessionId: "s1", userMessageTimestamps: [] },
       spy.deps,

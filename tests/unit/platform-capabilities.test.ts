@@ -150,7 +150,7 @@ describe("平台能力注册表", () => {
   });
 
   it("能力经由注册表执行", async () => {
-    const result = await runPiWorkCall({ action: "list_active_sessions" });
+    const result = await runPiWorkCall({ action: "call", name: "list_active_sessions", arguments: {} });
     expect(result.details.action).toBe("list_active_sessions");
     expect(result.content[0].text.length).toBeGreaterThan(0);
   });
