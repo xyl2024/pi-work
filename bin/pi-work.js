@@ -9,8 +9,6 @@ const path = require("path");
 const fs = require("fs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { parseArgs } = require("util");
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { nodeCommandArgs } = require("./node-args.js");
 
 const pkgDir = path.join(__dirname, "..");
 const nextDir = path.join(pkgDir, ".next");
@@ -52,7 +50,7 @@ const runtimeCwd = process.env.PI_WORK_WORKDIR || process.cwd();
 const nextArgs = ["start", pkgDir, "-p", port];
 if (hostname) nextArgs.push("-H", hostname);
 
-const child = spawn(process.execPath, nodeCommandArgs([nextBin, ...nextArgs]), {
+const child = spawn(process.execPath, [nextBin, ...nextArgs], {
   cwd: runtimeCwd,
   stdio: ["inherit", "pipe", "inherit"],
   env: { ...process.env, PI_WORK_APP_ROOT: pkgDir },
