@@ -18,7 +18,7 @@ import {
   type TurnSessionPolicy,
 } from "./turn";
 import { toSubagentEnd } from "./subagent-run-end";
-import type { AgentSessionWrapper } from "./rpc-manager";
+import type { SessionRuntime } from "../shared/session-runtime";
 import { readSessionDetails, resolveSessionPath } from "./session-reader";
 import { writeSessionName } from "./session-names";
 import type { MessageOrigin } from "../shared/message-origin";
@@ -291,9 +291,13 @@ function asWaitResult(task: SubagentTask, waitExpired: boolean): SubagentTaskWai
   };
 }
 
+function childSessionOf(session: SessionRuntime): SubagentChildSession & SessionRuntime {
+  return session as SubagentChildSession & SessionRuntime;
+}
+
 export async function openSubagentChildSession(
   sessionId: string,
-): Promise<AgentSessionWrapper | null> {
+): Promise<SessionRuntime | null> {
   const { getRpcSession, startRpcSession } = await import("./rpc-manager");
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) return live;
@@ -347,7 +351,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
     const sessionId = input.session.sessionId;
     const live = getRpcSession(sessionId);
     if (live?.isAlive()) {
-      return { session: live, sessionId, realSessionId: sessionId };
+      return { session: childSessionOf(live), sessionId, realSessionId: sessionId };
     }
     const sessionFile = await resolveSessionPath(sessionId);
     if (!sessionFile) throw new Error(`Session not found: ${sessionId}`);
@@ -361,7 +365,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
       "subagent",
       options,
     );
-    return { session, sessionId, realSessionId };
+    return { session: childSessionOf(session), sessionId, realSessionId };
   }
 
   const { session, realSessionId } = await startRpcSession(
@@ -372,7 +376,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
     "subagent",
     options,
   );
-  return { session, sessionId: realSessionId, realSessionId };
+  return { session: childSessionOf(session), sessionId: realSessionId, realSessionId };
 };
 
 export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): SubagentTaskManager {

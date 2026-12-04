@@ -82,7 +82,7 @@ const liveParentResolver: SubagentParentResolver = async (parentSessionId) => {
   const parent = getRpcSession(parentSessionId);
   if (!parent) throw new Error("Parent session is not running");
   if (!parent.isAlive()) throw new Error("Parent session has already stopped");
-  const model = parent.inner.model;
+  const model = parent.model;
   if (!model) throw new Error("The main agent has no active model to inherit");
   return {
     parentSessionId,

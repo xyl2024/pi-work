@@ -4,14 +4,14 @@ import { resolveSessionPath } from "./session-reader";
 import { openSubagentChildSession } from "./subagent-tasks";
 import { resolveSessionPermission } from "./session-permission-visibility";
 import { createLogger } from "./logger";
-import type { AgentSessionWrapper } from "./rpc-manager";
+import type { SessionRuntime } from "../shared/session-runtime";
 
 const log = createLogger("session-runtime-open");
 
 export async function openSessionForRuntime(
   sessionId: string,
   options: { assistant?: boolean } = {},
-): Promise<AgentSessionWrapper | null> {
+): Promise<SessionRuntime | null> {
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) return live;
 
