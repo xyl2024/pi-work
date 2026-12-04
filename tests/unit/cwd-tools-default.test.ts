@@ -5,15 +5,15 @@ import { createSandbox } from "./sandbox";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
 describe("cwd default tool set", () => {
-  it("opens only the core four tools when the cwd has no stored selection", async () => {
+  it("opens only the core five tools when the cwd has no stored selection", async () => {
     const sandbox = createSandbox("pi-work-cwd-tools-default-");
     vi.resetModules();
     const { resolveCwdToolSelection } = await import("@/lib/server/cwd-tools-config");
     const cwd = join(sandbox.root, "project");
     mkdirSync(cwd, { recursive: true });
 
-    expect(DEFAULT_CWD_TOOL_NAMES).toEqual(["read", "write", "edit", "bash"]);
-    expect(resolveCwdToolSelection(cwd)).toEqual(["read", "write", "edit", "bash"]);
+    expect(DEFAULT_CWD_TOOL_NAMES).toEqual(["bash", "read", "edit", "write", "wait_command"]);
+    expect(resolveCwdToolSelection(cwd)).toEqual(["bash", "read", "edit", "write", "wait_command"]);
   });
 
   it("keeps an explicit selection, including no tools at all", async () => {
