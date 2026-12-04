@@ -1049,3 +1049,58 @@ describe("describeToolCall wait_command", () => {
     expect(view.panel).toMatchObject({ kind: "wait-command", state: "cancelled", exitCode: 143, elapsed: "5.5s" });
   });
 });
+
+describe("getToolPreview for pi_work_call", () => {
+  const preview = (input: unknown) => getToolPreview({ toolName: "pi_work_call", input });
+
+  it("previews a search with the query it ran", () => {
+    expect(preview({ action: "search", query: "notify" })).toBe("notify");
+    expect(preview({ action: "search", query: "  通知  " })).toBe("通知");
+    expect(preview({ action: "search", query: "scheduled task", limit: 3 })).toBe("scheduled task");
+  });
+
+  it("previews a call with the platform capability it ran", () => {
+    expect(preview({ action: "call", name: "list_recent_sessions", arguments: { limit: 5 } }))
+      .toBe("list_recent_sessions");
+  });
+
+  it("falls back to the action name when the field that action reads is missing or unreadable", () => {
+    expect(preview({ action: "search" })).toBe("search");
+    expect(preview({ action: "search", query: "   " })).toBe("search");
+    expect(preview({ action: "search", query: 42 })).toBe("search");
+    expect(preview({ action: "call" })).toBe("call");
+    expect(preview({ action: "call", name: "" })).toBe("call");
+    expect(preview({ action: "call", name: 42 })).toBe("call");
+    expect(preview({ action: "call", name: { nested: true } })).toBe("call");
+  });
+
+  it("keeps the flat capability actions previewing the action name", () => {
+    expect(preview({ action: "send_wechat_message", name: "提醒吃药" })).toBe("send_wechat_message");
+    expect(preview({ action: "list_recent_sessions" })).toBe("list_recent_sessions");
+  });
+
+  it("does not throw on input it cannot read", () => {
+    expect(preview(undefined)).toBe("");
+    expect(preview(null)).toBe("");
+    expect(preview("search")).toBe("");
+    expect(preview({})).toBe("");
+    expect(preview({ action: 42 })).toBe("42");
+    expect(preview({ action: ["search"] })).toBe("search");
+  });
+
+  it("still expands into the generic parameter JSON panel", () => {
+    const view = describeToolCall(
+      { toolName: "pi_work_call", input: { action: "call", name: "list_recent_sessions", arguments: { limit: 5 } } },
+      textResult("c1", "3 sessions"),
+      { t: translate },
+    );
+
+    expect(view.summary).toBe("list_recent_sessions");
+    expect(view.panel).toMatchObject({ kind: "json", result: "3 sessions", resultEmpty: false });
+    expect(view.panel.kind === "json" && JSON.parse(view.panel.body)).toEqual({
+      action: "call",
+      name: "list_recent_sessions",
+      arguments: { limit: 5 },
+    });
+  });
+});
