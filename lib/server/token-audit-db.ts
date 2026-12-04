@@ -8,6 +8,11 @@ const log = createLogger("token-audit-db");
 
 declare global {
   var __piTokenAuditDb: Database.Database | undefined;
+  var __piTokenAuditMigrate: boolean | undefined;
+}
+
+export interface TokenAuditDbOpenOptions {
+  migrate?: boolean;
 }
 
 function resolveDbPath(): string {
@@ -89,9 +94,19 @@ export function getTokenAuditDb(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("synchronous = NORMAL");
   db.pragma("foreign_keys = ON");
-  db.exec(SCHEMA);
+  if (globalThis.__piTokenAuditMigrate !== false) db.exec(SCHEMA);
 
   globalThis.__piTokenAuditDb = db;
   log.info("token-audit db opened", { dbPath });
   return db;
+}
+
+export function openTokenAuditDb(options: TokenAuditDbOpenOptions = {}): Database.Database {
+  globalThis.__piTokenAuditMigrate = options.migrate !== false;
+  const existing = globalThis.__piTokenAuditDb;
+  if (existing) {
+    if (globalThis.__piTokenAuditMigrate) existing.exec(SCHEMA);
+    return existing;
+  }
+  return getTokenAuditDb();
 }

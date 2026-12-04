@@ -1,12 +1,15 @@
 import { hostProtocolOut } from "./install-stdout-guard";
 import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostStopReason } from "./host";
 import { createAgentHostLink, type AgentHostDuplex } from "./link";
+import { prepareAgentHostAuditDatabases } from "./audit-databases";
 import { startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
 import { createLogger } from "../logger";
 import type { AgentHostOpenSessionRequest } from "../../shared/agent-host-protocol";
 import type { SessionRuntime } from "../../shared/session-runtime";
 
 const log = createLogger("agent-host-main");
+
+prepareAgentHostAuditDatabases();
 
 const duplex: AgentHostDuplex = {
   write(chunk) {
