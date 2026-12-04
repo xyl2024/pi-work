@@ -104,12 +104,33 @@ describe("平台能力注册表", () => {
     };
     const action = parameters.properties?.action;
     const literals = (action?.anyOf ?? []).map((member) => member.const);
-    expect(literals).toEqual([...PLATFORM_CAPABILITY_NAMES, "call"]);
+    expect(literals).toEqual([...PLATFORM_CAPABILITY_NAMES, "call", "search"]);
     for (const name of PLATFORM_CAPABILITY_NAMES) expect(action?.description).toContain(`'${name}'`);
     expect(action?.description).toContain("'call'");
+    expect(action?.description).toContain("'search'");
     expect(Object.keys(parameters.properties ?? {})).toEqual(
-      expect.arrayContaining(["action", "arguments", "name"]),
+      expect.arrayContaining(["action", "arguments", "name", "query"]),
     );
+  });
+
+  it("工具描述一行一个能力，名字与半句摘要都从注册表派生", () => {
+    for (const name of PLATFORM_CAPABILITY_NAMES) {
+      expect(piWorkCallTool.description).toContain(`${name} — ${PLATFORM_CAPABILITIES[name].summary}`);
+    }
+  });
+
+  it("有真实外部副作用的能力在摘要里明写", () => {
+    expect(PLATFORM_CAPABILITIES.send_wechat_message.summary).toMatch(/cannot be unsent/);
+    expect(PLATFORM_CAPABILITIES.commit_scheduled_task_change.summary).toMatch(/full_access/);
+    expect(PLATFORM_CAPABILITIES.propose_scheduled_task_change.summary).toMatch(/without writing anything/);
+  });
+
+  it("检索词只用于召回，不进工具描述", () => {
+    const keywordOnly = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].keywords).filter(
+      (keyword) => keyword === "jobs" || keyword === "executions",
+    );
+    expect(keywordOnly.length).toBeGreaterThan(0);
+    for (const keyword of keywordOnly) expect(piWorkCallTool.description.toLowerCase()).not.toContain(keyword);
   });
 
   it("薄适配层只把该能力声明过的字段交出去", () => {
