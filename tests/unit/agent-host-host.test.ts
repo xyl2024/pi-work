@@ -127,13 +127,13 @@ describe("agent host", () => {
     expect(typeof result.systemPrompt).toBe("string");
   });
 
-  it("refuses write commands with an attributable error", async () => {
+  it("refuses commands the host does not own yet with an attributable error", async () => {
     const harness = createHarness();
     await harness.send(openRequest());
     const response = await harness.send({
       type: "command",
       id: "send-1",
-      command: { kind: "send", sessionId: "session-1", command: { type: "prompt", message: "hi" } },
+      command: { kind: "send", sessionId: "session-1", command: { type: "set_model", provider: "p", modelId: "m" } },
     });
     expect(response).toMatchObject({
       type: "response",
@@ -141,6 +141,28 @@ describe("agent host", () => {
       ok: false,
       error: { code: "not_implemented" },
     });
+  });
+
+  it("drives a turn through the session it hosts", async () => {
+    const harness = createHarness();
+    await harness.send(openRequest());
+    await harness.send({ type: "command", id: "sub-0", command: { kind: "subscribe", sessionId: "session-1" } });
+
+    const response = await harness.send({
+      type: "command",
+      id: "send-2",
+      command: { kind: "send", sessionId: "session-1", command: { type: "prompt", message: "hello" } },
+    });
+    expect(response).toMatchObject({ type: "response", id: "send-2", ok: true, result: null });
+    expect(harness.fake.actions()).toEqual(["prompt:hello"]);
+
+    harness.fake.push({ type: "agent_start" });
+    harness.fake.push({ type: "agent_settled" });
+    const events = harness.frames.filter((frame) => frame.type === "event");
+    expect(events.map((frame) => (frame as { event: { type: string } }).event.type)).toEqual([
+      "agent_start",
+      "agent_settled",
+    ]);
   });
 
   it("answers read-only commands through the session", async () => {

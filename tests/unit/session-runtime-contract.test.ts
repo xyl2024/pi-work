@@ -29,6 +29,7 @@ function inProcessRuntime(): SessionRuntimeProbe {
     runtime: wrapper,
     push: (event) => fake.push(event),
     setContextUsage: (usage) => fake.setContextUsage(usage),
+    actions: () => fake.actions(),
   };
 }
 
