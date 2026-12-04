@@ -1074,9 +1074,9 @@ describe("getToolPreview for pi_work_call", () => {
     expect(preview({ action: "call", name: { nested: true } })).toBe("call");
   });
 
-  it("keeps the flat capability actions previewing the action name", () => {
-    expect(preview({ action: "send_wechat_message", name: "提醒吃药" })).toBe("send_wechat_message");
-    expect(preview({ action: "list_recent_sessions" })).toBe("list_recent_sessions");
+  it("previews an action it does not know by its action string", () => {
+    expect(preview({ action: "something_else", name: "reminder" })).toBe("something_else");
+    expect(preview({ action: "unrelated_action" })).toBe("unrelated_action");
   });
 
   it("does not throw on input it cannot read", () => {

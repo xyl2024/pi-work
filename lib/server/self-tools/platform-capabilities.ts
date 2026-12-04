@@ -131,7 +131,7 @@ const GUIDELINE_RECIPIENT_FROM_USER =
 const GUIDELINE_NO_RELAY_OWN_REPLY =
   "Do not relay a turn's own reply through send_wechat_message: a WeChat-originated session already answers its user, and the tool is for messages the user asked you to deliver out of band.";
 
-export const PI_WORK_CALL_GUIDELINES: readonly string[] = [
+export const PLATFORM_CAPABILITY_GUIDELINES: readonly string[] = [
   GUIDELINE_OPTIONS_BEFORE_ASKING,
   GUIDELINE_ASK_WHEN_MISSING,
   GUIDELINE_MARK_DEFAULTS,
@@ -150,7 +150,7 @@ const WECHAT_RECIPIENT_PATTERN = `^.+${WECHAT_USER_SUFFIX.replace(/\./g, "\\.")}
 
 export const PLATFORM_CAPABILITIES = {
   list_recent_sessions: definePlatformCapability<{ limit?: number }>({
-    summary: "lists the most recently modified sessions (use `limit`)",
+    summary: "recently modified sessions (`limit`)",
     keywords: ["sessions", "recent", "history", "conversations"],
     parameters: Type.Object(
       {
@@ -169,14 +169,14 @@ export const PLATFORM_CAPABILITIES = {
     run: (args) => listRecentSessions(args.limit),
   }),
   list_active_sessions: definePlatformCapability<Record<string, never>>({
-    summary: "lists sessions currently loaded in memory",
+    summary: "sessions loaded in memory",
     keywords: ["sessions", "active", "running", "memory"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],
     run: () => listActiveSessions(),
   }),
   get_session_info: definePlatformCapability<{ sessionId?: string }>({
-    summary: "returns a detail snapshot for one session (use `sessionId`)",
+    summary: "detail snapshot of one session (`sessionId`)",
     keywords: ["session", "detail", "usage", "compaction"],
     parameters: Type.Object(
       {
@@ -194,15 +194,14 @@ export const PLATFORM_CAPABILITIES = {
     run: (args) => getSessionInfo(args.sessionId ?? ""),
   }),
   list_scheduled_tasks: definePlatformCapability<Record<string, never>>({
-    summary:
-      "lists every scheduled task with its cron described in plain language, enabled state and next/last run times",
+    summary: "all scheduled tasks with schedule and next run",
     keywords: ["scheduled tasks", "cron", "list", "jobs"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],
     run: (_args, { scheduler }) => listScheduledTasks(scheduler),
   }),
   get_scheduled_task: definePlatformCapability<{ taskId?: string }>({
-    summary: "returns the full configuration of one scheduled task (use `taskId`)",
+    summary: "one task's full config (`taskId`)",
     keywords: ["scheduled task", "detail", "configuration"],
     parameters: Type.Object(
       {
@@ -219,8 +218,7 @@ export const PLATFORM_CAPABILITIES = {
     run: (args, { scheduler }) => getScheduledTask(scheduler, args.taskId ?? ""),
   }),
   list_task_runs: definePlatformCapability<{ taskId?: string; limit?: number }>({
-    summary:
-      "returns the most recent runs of one scheduled task with status, start time, duration, output summary and session id (use `taskId`, optional `limit`)",
+    summary: "recent runs of one task (`taskId`)",
     keywords: ["runs", "history", "executions", "scheduled task"],
     parameters: Type.Object(
       {
@@ -245,8 +243,7 @@ export const PLATFORM_CAPABILITIES = {
     run: (args, { scheduler }) => listTaskRuns(scheduler, args.taskId ?? "", args.limit),
   }),
   get_scheduled_task_options: definePlatformCapability<{ cwd?: string; withTools?: boolean }>({
-    summary:
-      "returns the choices available when configuring a scheduled task: models with their thinking levels, permission mode values and default, common plus server timezone, the default tool selection for `cwd`, and the allowed working directories",
+    summary: "config choices: models, timezones, channels",
     keywords: ["options", "choices", "timezones", "models", "permission mode"],
     parameters: Type.Object(
       {
@@ -275,8 +272,7 @@ export const PLATFORM_CAPABILITIES = {
       }),
   }),
   propose_scheduled_task_change: definePlatformCapability<SchedulerProposalParams>({
-    summary:
-      "validates a scheduled-task change and returns a readable proposal without writing anything — no side effect until it is committed (use `kind` and the task fields)",
+    summary: "validates a change, writes nothing until committed (`kind`)",
     keywords: ["scheduled task", "proposal", "create", "update", "delete", "run now", "pause", "resume"],
     parameters: Type.Object(
       {
@@ -387,8 +383,7 @@ export const PLATFORM_CAPABILITIES = {
     run: (args, { scheduler }) => proposeScheduledTaskChange(scheduler, args),
   }),
   commit_scheduled_task_change: definePlatformCapability<CommitScheduledTaskChangeParams>({
-    summary:
-      "writes that proposal into the scheduled-task store after the user has replied — a real change, and it can grant full_access (use `proposeId`)",
+    summary: "writes that proposal once the user replied — real change, may grant full_access",
     keywords: ["scheduled task", "commit", "apply", "confirm"],
     parameters: Type.Object(
       {
@@ -402,8 +397,7 @@ export const PLATFORM_CAPABILITIES = {
     run: (args, { scheduler, turn }) => commitScheduledTaskChange(scheduler, args, turn),
   }),
   list_channels: definePlatformCapability<Record<string, never>>({
-    summary:
-      "returns every configured channel with its connection status, working directory, the WeChat user who bound it and the user ids that have messaged it",
+    summary: "configured channels with status and contacts",
     keywords: ["channels", "wechat", "contacts", "recipients"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],
@@ -414,8 +408,7 @@ export const PLATFORM_CAPABILITIES = {
     recipientId?: string;
     text?: string;
   }>({
-    summary:
-      "sends one real text message to one of those user ids through a connected channel — it lands on someone's phone and cannot be unsent (use `channelId`, `recipientId` and `text`)",
+    summary: "sends real text to a recipient — lands on a phone, cannot be unsent",
     keywords: ["wechat", "message", "send", "deliver", "notify"],
     parameters: Type.Object(
       {
@@ -456,15 +449,3 @@ export function platformCapabilitySummaryLine(name: PlatformCapabilityName): str
 }
 
 export const PLATFORM_CAPABILITY_CATALOG = PLATFORM_CAPABILITY_NAMES.map(platformCapabilitySummaryLine).join("\n");
-
-export function capabilityArguments(
-  name: PlatformCapabilityName,
-  params: Record<string, unknown>,
-): Record<string, unknown> {
-  const schema = PLATFORM_CAPABILITIES[name].parameters as { properties?: Record<string, unknown> };
-  const args: Record<string, unknown> = {};
-  for (const field of Object.keys(schema.properties ?? {})) {
-    if (params[field] !== undefined) args[field] = params[field];
-  }
-  return args;
-}

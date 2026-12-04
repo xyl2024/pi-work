@@ -122,10 +122,11 @@ describe("runPiWorkCall 的定时任务动作", () => {
     expect(getOptions).toHaveBeenLastCalledWith({ cwd: "/tmp", withTools: true });
   });
 
-  it("工具描述与 prompt snippet 覆盖新动作", () => {
+  it("工具描述与 prompt snippet 覆盖平台能力面", () => {
     for (const action of ["list_scheduled_tasks", "get_scheduled_task", "list_task_runs", "get_scheduled_task_options"]) {
       expect(piWorkCallTool.description).toContain(action);
     }
-    expect(piWorkCallTool.promptSnippet).toContain("scheduled task");
+    expect(piWorkCallTool.promptSnippet).toContain("search");
+    expect(piWorkCallTool.promptSnippet).toContain("call");
   });
 });
