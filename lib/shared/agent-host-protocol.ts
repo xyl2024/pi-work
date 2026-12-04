@@ -1,0 +1,302 @@
+import type { ContextUsage } from "./session-runtime-state";
+import type { SessionEvent } from "./session-events";
+import type { SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session-runtime";
+import type { ToolSelection } from "./types";
+import type { SessionPermissionMode } from "./permission-mode";
+import type { LlmAuditSource } from "./llm-audit-types";
+
+export const AGENT_HOST_PROTOCOL_VERSION = 1;
+
+export const AGENT_HOST_FRAME_TYPES = ["command", "response", "event", "host_status"] as const;
+
+export type AgentHostFrameType = (typeof AGENT_HOST_FRAME_TYPES)[number];
+
+export const AGENT_HOST_HOST_STATUSES = ["ready", "busy", "idle", "shutdown"] as const;
+
+export type AgentHostHostStatus = (typeof AGENT_HOST_HOST_STATUSES)[number];
+
+export const AGENT_HOST_SESSION_SOURCES = ["user", "scheduled", "subagent", "h5"] as const;
+
+export type AgentHostSessionSource = (typeof AGENT_HOST_SESSION_SOURCES)[number];
+
+export const AGENT_HOST_ERROR_CODES = [
+  "unsupported_command",
+  "not_implemented",
+  "unknown_session",
+  "bad_request",
+  "internal",
+] as const;
+
+export type AgentHostErrorCode = (typeof AGENT_HOST_ERROR_CODES)[number];
+
+export interface AgentHostSessionOptions {
+  model?: { provider: string; modelId: string };
+  thinkingLevel?: string;
+  allowedToolNames?: string[];
+  systemPromptPrefix?: string;
+  systemPromptOverride?: string;
+  stripDefaultSystemPromptSections?: boolean;
+  persistToolSelection?: boolean;
+  parentSessionId?: string;
+  permissionMode?: SessionPermissionMode;
+  permissionGateTimeoutMs?: number;
+  assistant?: boolean;
+}
+
+export interface AgentHostOpenSessionRequest {
+  sessionId: string;
+  sessionFile: string | null;
+  cwd: string;
+  toolNames?: ToolSelection;
+  source?: AgentHostSessionSource;
+  options?: AgentHostSessionOptions;
+}
+
+export interface AgentHostSessionSnapshot {
+  sessionId: string;
+  sessionFile: string;
+  toolSelection: ToolSelection;
+  permissionMode: SessionPermissionMode;
+  isBackgroundSession: boolean;
+  model: { id: string; provider: string } | null;
+  source: LlmAuditSource;
+  isAlive: boolean;
+  isRunning: boolean;
+  isCompacting: boolean;
+  systemPrompt: string;
+  contextUsage?: ContextUsage;
+}
+
+export type AgentHostCommand =
+  | { kind: "open_session"; request: AgentHostOpenSessionRequest }
+  | {
+      kind: "send";
+      sessionId: string;
+      command: SessionRuntimeCommand;
+      options?: SessionRuntimeSendOptions;
+    }
+  | { kind: "close_session"; sessionId: string }
+  | { kind: "subscribe"; sessionId: string }
+  | { kind: "unsubscribe"; sessionId: string }
+  | { kind: "ping" };
+
+export type AgentHostCommandKind = AgentHostCommand["kind"];
+
+export const AGENT_HOST_COMMAND_KINDS = [
+  "open_session",
+  "send",
+  "close_session",
+  "subscribe",
+  "unsubscribe",
+  "ping",
+] as const;
+
+export const AGENT_HOST_READ_ONLY_SEND_COMMANDS = [
+  "get_state",
+  "get_tools",
+  "get_context_composition",
+] as const;
+
+export const AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS = [
+  "append_session_info",
+  "append_custom_entry",
+] as const;
+
+export interface AgentHostCommandFrame {
+  type: "command";
+  id: string;
+  command: AgentHostCommand;
+}
+
+export interface AgentHostResponseFrame {
+  type: "response";
+  id: string;
+  ok: boolean;
+  result?: unknown;
+  error?: { code: AgentHostErrorCode; message: string };
+}
+
+export interface AgentHostEventFrame {
+  type: "event";
+  sessionId: string;
+  event: SessionEvent;
+  state?: AgentHostEventState;
+}
+
+export interface AgentHostEventState {
+  isRunning: boolean;
+  isCompacting: boolean;
+  contextUsage?: ContextUsage;
+}
+
+export interface AgentHostHostStatusFrame {
+  type: "host_status";
+  status: AgentHostHostStatus;
+  at: number;
+}
+
+export type AgentHostFrame =
+  | AgentHostCommandFrame
+  | AgentHostResponseFrame
+  | AgentHostEventFrame
+  | AgentHostHostStatusFrame;
+
+export type AgentHostDecodeFailure =
+  | "not_json"
+  | "unknown_type"
+  | "missing_id"
+  | "malformed";
+
+export type AgentHostDecodeResult =
+  | { ok: true; frame: AgentHostFrame }
+  | { ok: false; reason: AgentHostDecodeFailure; detail: string };
+
+export function encodeAgentHostFrame(frame: AgentHostFrame): string {
+  return JSON.stringify(frame);
+}
+
+const FRAME_TYPE_SET: ReadonlySet<string> = new Set(AGENT_HOST_FRAME_TYPES);
+const STATUS_SET: ReadonlySet<string> = new Set(AGENT_HOST_HOST_STATUSES);
+const COMMAND_KIND_SET: ReadonlySet<string> = new Set(AGENT_HOST_COMMAND_KINDS);
+const ERROR_CODE_SET: ReadonlySet<string> = new Set(AGENT_HOST_ERROR_CODES);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function decodeCommand(value: unknown): AgentHostCommand | null {
+  if (!isRecord(value)) return null;
+  const kind = value.kind;
+  if (typeof kind !== "string" || !COMMAND_KIND_SET.has(kind)) return null;
+  if (kind === "open_session") {
+    const request = value.request;
+    if (!isRecord(request)) return null;
+    if (!nonEmptyString(request.sessionId)) return null;
+    if (typeof request.cwd !== "string") return null;
+    const sessionFile = request.sessionFile;
+    if (sessionFile !== null && typeof sessionFile !== "string") return null;
+    return value as unknown as AgentHostCommand;
+  }
+  if (kind === "send") {
+    if (!nonEmptyString(value.sessionId)) return null;
+    if (!isRecord(value.command)) return null;
+    return value as unknown as AgentHostCommand;
+  }
+  if (kind === "ping") return value as unknown as AgentHostCommand;
+  if (!nonEmptyString(value.sessionId)) return null;
+  return value as unknown as AgentHostCommand;
+}
+
+export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: "not_json", detail: previewOf(raw) };
+  }
+  if (!isRecord(parsed)) {
+    return { ok: false, reason: "malformed", detail: "frame is not an object" };
+  }
+  const type = parsed.type;
+  if (typeof type !== "string" || !FRAME_TYPE_SET.has(type)) {
+    return { ok: false, reason: "unknown_type", detail: previewOf(type) };
+  }
+  if (type === "host_status") {
+    if (typeof parsed.status !== "string" || !STATUS_SET.has(parsed.status)) {
+      return { ok: false, reason: "malformed", detail: previewOf(parsed.status) };
+    }
+    const at = typeof parsed.at === "number" && Number.isFinite(parsed.at) ? parsed.at : 0;
+    return { ok: true, frame: { type: "host_status", status: parsed.status as AgentHostHostStatus, at } };
+  }
+  if (type === "event") {
+    if (!nonEmptyString(parsed.sessionId)) {
+      return { ok: false, reason: "missing_id", detail: "event without sessionId" };
+    }
+    if (!isRecord(parsed.event) || !nonEmptyString(parsed.event.type)) {
+      return { ok: false, reason: "malformed", detail: "event without type" };
+    }
+    const state = isRecord(parsed.state) ? decodeEventState(parsed.state) : undefined;
+    return {
+      ok: true,
+      frame: {
+        type: "event",
+        sessionId: parsed.sessionId,
+        event: parsed.event as SessionEvent,
+        ...(state ? { state } : {}),
+      },
+    };
+  }
+  if (!nonEmptyString(parsed.id)) {
+    return { ok: false, reason: "missing_id", detail: previewOf(type) };
+  }
+  if (type === "command") {
+    const command = decodeCommand(parsed.command);
+    if (!command) {
+      return { ok: false, reason: "malformed", detail: "command payload rejected" };
+    }
+    return { ok: true, frame: { type: "command", id: parsed.id, command } };
+  }
+  if (typeof parsed.ok !== "boolean") {
+      return { ok: false, reason: "malformed", detail: "response without ok flag" };
+    }
+    if (parsed.ok) {
+      return { ok: true, frame: { type: "response", id: parsed.id, ok: true, result: parsed.result } };
+    }
+  const error = parsed.error;
+  const code = isRecord(error) && typeof error.code === "string" && ERROR_CODE_SET.has(error.code)
+    ? (error.code as AgentHostErrorCode)
+    : "internal";
+  const message = isRecord(error) && typeof error.message === "string"
+    ? error.message
+    : "host reported a failure";
+  return { ok: true, frame: { type: "response", id: parsed.id, ok: false, error: { code, message } } };
+}
+
+function decodeEventState(state: Record<string, unknown>): AgentHostEventState {
+  const usage = state.contextUsage;
+  return {
+    isRunning: state.isRunning === true,
+    isCompacting: state.isCompacting === true,
+    ...(isRecord(usage) ? { contextUsage: usage as unknown as ContextUsage } : {}),
+  };
+}
+
+function previewOf(value: unknown): string {
+  const text = typeof value === "string" ? value : String(value);
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+}
+
+export interface AgentHostFrameSplitter {
+  push(chunk: string): void;
+  flush(): void;
+}
+
+export function createAgentHostFrameSplitter(onFrame: (raw: string) => void): AgentHostFrameSplitter {
+  let buffer = "";
+  const emit = (line: string): void => {
+    const raw = line.endsWith("\r") ? line.slice(0, -1) : line;
+    if (raw.length === 0) return;
+    onFrame(raw);
+  };
+  return {
+    push(chunk: string): void {
+      buffer += chunk;
+      let index = buffer.indexOf("\n");
+      while (index !== -1) {
+        emit(buffer.slice(0, index));
+        buffer = buffer.slice(index + 1);
+        index = buffer.indexOf("\n");
+      }
+    },
+    flush(): void {
+      if (buffer.length === 0) return;
+      const rest = buffer;
+      buffer = "";
+      emit(rest);
+    },
+  };
+}

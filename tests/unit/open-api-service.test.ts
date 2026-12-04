@@ -391,7 +391,8 @@ describe("open api session lifecycle", () => {
     return {
       isAlive: () => overrides.isAlive ?? false,
       isRunning: () => false,
-      inner: { isCompacting: false, agent: { state: { messages: [] } } },
+      isCompacting: () => false,
+      lastAssistantMessage: () => null,
       snapshotPendingGates: () => [],
       getContextUsage: () => undefined,
       sessionFile: "",

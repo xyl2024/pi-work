@@ -35,6 +35,12 @@ afterEach(() => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
+function lastAssistantOf(messages: unknown[]): unknown {
+  return [...messages].reverse().find(
+    (message) => !!message && typeof message === "object" && (message as { role?: unknown }).role === "assistant",
+  ) ?? null;
+}
+
 function fakeWrapper(overrides: {
   isAlive?: boolean;
   isRunning?: boolean;
@@ -47,11 +53,8 @@ function fakeWrapper(overrides: {
   return {
     isAlive: () => overrides.isAlive ?? false,
     isRunning: () => overrides.isRunning ?? false,
-    inner: {
-      isCompacting: overrides.isCompacting ?? false,
-      agent: { state: { messages: overrides.messages ?? [] } },
-      getContextUsage: () => overrides.contextUsage,
-    },
+    isCompacting: () => overrides.isCompacting ?? false,
+    lastAssistantMessage: () => lastAssistantOf(overrides.messages ?? []),
     snapshotPendingGates: () => overrides.pendingGates ?? [],
     getContextUsage: () => overrides.contextUsage,
     sessionFile: overrides.sessionFile ?? "/sessions/open.jsonl",

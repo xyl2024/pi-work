@@ -1,6 +1,6 @@
 import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
-import type { ToolSelection } from "./types";
+import type { AgentMessage, ToolSelection } from "./types";
 import type { SessionPermissionMode } from "./permission-mode";
 import type { LlmAuditSource } from "./llm-audit-types";
 import type { ModelCallCommandOptions } from "./token-audit-types";
@@ -39,8 +39,13 @@ export interface SessionRuntime {
 
   isAlive(): boolean;
   isRunning(): boolean;
+  isCompacting(): boolean;
   getContextUsage(): ContextUsage | undefined;
   effectiveSystemPrompt(): string;
+
+  lastAssistantMessage(): AgentMessage | null;
+  appendSessionInfo(name: string): void;
+  appendCustomEntry(customType: string, data?: unknown): void;
 
   setToolSelection(selection: unknown): void;
   applyTransientPermissionMode(mode: SessionPermissionMode): void;
