@@ -62,7 +62,7 @@ export interface TaskRunSummary {
 export type ActionErrorCode = SchedulerErrorCode | "internal";
 
 export interface ListScheduledTasksDetails {
-  action: "list_scheduled_tasks";
+  capability: "list_scheduled_tasks";
   tasks: ScheduledTaskSummary[];
   count: number;
   error?: ActionErrorCode;
@@ -70,7 +70,7 @@ export interface ListScheduledTasksDetails {
 }
 
 export interface GetScheduledTaskDetails {
-  action: "get_scheduled_task";
+  capability: "get_scheduled_task";
   taskId: string;
   task: ScheduledTaskDetail | null;
   error?: ActionErrorCode;
@@ -78,7 +78,7 @@ export interface GetScheduledTaskDetails {
 }
 
 export interface ListTaskRunsDetails {
-  action: "list_task_runs";
+  capability: "list_task_runs";
   taskId: string;
   runs: TaskRunSummary[];
   limit: number;
@@ -88,7 +88,7 @@ export interface ListTaskRunsDetails {
 }
 
 export interface GetScheduledTaskOptionsDetails {
-  action: "get_scheduled_task_options";
+  capability: "get_scheduled_task_options";
   cwd: string | null;
   withTools: boolean;
   options: SchedulerOptions | null;
@@ -176,7 +176,7 @@ function notificationText(notification: TaskNotification | null): string {
 }
 
 export async function listScheduledTasks(cap: SchedulerReadCapability): Promise<TextResult<ListScheduledTasksDetails>> {
-  const base: ListScheduledTasksDetails = { action: "list_scheduled_tasks", tasks: [], count: 0 };
+  const base: ListScheduledTasksDetails = { capability: "list_scheduled_tasks", tasks: [], count: 0 };
   try {
     const tasks = cap.listTasks().map(summarizeTask);
     const details: ListScheduledTasksDetails = { ...base, tasks, count: tasks.length };
@@ -200,7 +200,7 @@ export async function getScheduledTask(
   cap: SchedulerReadCapability,
   taskId: string,
 ): Promise<TextResult<GetScheduledTaskDetails>> {
-  const base: GetScheduledTaskDetails = { action: "get_scheduled_task", taskId, task: null };
+  const base: GetScheduledTaskDetails = { capability: "get_scheduled_task", taskId, task: null };
   try {
     const task = cap.getTask(taskId);
     if (!task) {
@@ -245,7 +245,7 @@ export async function listTaskRuns(
 ): Promise<TextResult<ListTaskRunsDetails>> {
   const normalizedLimit = Math.min(Math.max(Math.trunc(limit ?? 10), 1), 50);
   const base: ListTaskRunsDetails = {
-    action: "list_task_runs",
+    capability: "list_task_runs",
     taskId,
     runs: [],
     limit: normalizedLimit,
@@ -320,7 +320,7 @@ export async function getScheduledTaskOptions(
   const cwd = typeof input.cwd === "string" && input.cwd.trim() ? input.cwd : null;
   const withTools = input.withTools === true;
   const base: GetScheduledTaskOptionsDetails = {
-    action: "get_scheduled_task_options",
+    capability: "get_scheduled_task_options",
     cwd,
     withTools,
     options: null,

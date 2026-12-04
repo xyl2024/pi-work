@@ -3,8 +3,12 @@ import { SchedulerCapabilityError, type SchedulerCapability } from "@/lib/server
 import type { SchedulerOptions } from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun } from "@/lib/server/scheduler/store";
 import type { GetScheduledTaskDetails } from "@/lib/server/self-tools/scheduled-task-actions";
-import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
-import { piWorkCallTool } from "@/lib/server/self-tools/pi-work-call";
+import {
+  piWorkCallTool,
+  runPiWorkCall,
+  type PiWorkCallParamsInput,
+} from "@/lib/server/self-tools/pi-work-call";
+import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
 
 const options: SchedulerOptions = {
   models: { available: [], thinkingLevels: {}, defaultModel: null },
@@ -68,6 +72,10 @@ function fakeCapability(overrides: Partial<SchedulerCapability> = {}): Scheduler
   } as unknown as SchedulerCapability;
 }
 
+function call(name: PlatformCapabilityName, args: Record<string, unknown> = {}): PiWorkCallParamsInput {
+  return { action: "call", name, arguments: args };
+}
+
 describe("runPiWorkCall 的定时任务动作", () => {
   it("每个新动作都分派到对应形状的 details", async () => {
     const cap = fakeCapability({
@@ -76,15 +84,15 @@ describe("runPiWorkCall 的定时任务动作", () => {
       listRuns: () => [run],
     });
 
-    expect((await runPiWorkCall({ action: "list_scheduled_tasks" }, cap)).details.action).toBe("list_scheduled_tasks");
-    expect((await runPiWorkCall({ action: "get_scheduled_task", taskId: "t1" }, cap)).details).toEqual(
-      expect.objectContaining({ action: "get_scheduled_task", taskId: "t1" }),
+    expect((await runPiWorkCall(call("list_scheduled_tasks"), cap)).details).toMatchObject({ capability: "list_scheduled_tasks" });
+    expect((await runPiWorkCall(call("get_scheduled_task", { taskId: "t1" }), cap)).details).toEqual(
+      expect.objectContaining({ capability: "get_scheduled_task", taskId: "t1" }),
     );
-    expect((await runPiWorkCall({ action: "list_task_runs", taskId: "t1", limit: 3 }, cap)).details).toEqual(
-      expect.objectContaining({ action: "list_task_runs", limit: 3, count: 1 }),
+    expect((await runPiWorkCall(call("list_task_runs", { taskId: "t1", limit: 3 }), cap)).details).toEqual(
+      expect.objectContaining({ capability: "list_task_runs", limit: 3, count: 1 }),
     );
-    expect((await runPiWorkCall({ action: "get_scheduled_task_options", cwd: "/tmp" }, cap)).details).toEqual(
-      expect.objectContaining({ action: "get_scheduled_task_options", cwd: "/tmp", withTools: false }),
+    expect((await runPiWorkCall(call("get_scheduled_task_options", { cwd: "/tmp" }), cap)).details).toEqual(
+      expect.objectContaining({ capability: "get_scheduled_task_options", cwd: "/tmp", withTools: false }),
     );
   });
 
@@ -94,13 +102,13 @@ describe("runPiWorkCall 的定时任务动作", () => {
         throw new SchedulerCapabilityError("validation", "cron is invalid", "cron");
       },
     });
-    const result = await runPiWorkCall({ action: "get_scheduled_task", taskId: "t1" }, cap);
+    const result = await runPiWorkCall(call("get_scheduled_task", { taskId: "t1" }), cap);
     expect((result.details as GetScheduledTaskDetails).error).toBe("validation");
     expect(result.content[0].text).toBe("Error: validation: cron is invalid");
   });
 
   it("任务不存在时文本里带 not_found 而不是抛异常", async () => {
-    const result = await runPiWorkCall({ action: "get_scheduled_task", taskId: "gone" }, fakeCapability());
+    const result = await runPiWorkCall(call("get_scheduled_task", { taskId: "gone" }), fakeCapability());
     expect((result.details as GetScheduledTaskDetails).error).toBe("not_found");
     expect(result.content[0].text).toContain("Error: not_found:");
   });
@@ -108,16 +116,17 @@ describe("runPiWorkCall 的定时任务动作", () => {
   it("没有指定 cwd 时用进程工作目录，withTools 只在显式要求时为真", async () => {
     const getOptions = vi.fn(async () => options);
     const cap = fakeCapability({ getOptions });
-    await runPiWorkCall({ action: "get_scheduled_task_options" }, cap);
+    await runPiWorkCall(call("get_scheduled_task_options"), cap);
     expect(getOptions).toHaveBeenCalledWith({ cwd: process.cwd(), withTools: false });
-    await runPiWorkCall({ action: "get_scheduled_task_options", cwd: "/tmp", withTools: true }, cap);
+    await runPiWorkCall(call("get_scheduled_task_options", { cwd: "/tmp", withTools: true }), cap);
     expect(getOptions).toHaveBeenLastCalledWith({ cwd: "/tmp", withTools: true });
   });
 
-  it("工具描述与 prompt snippet 覆盖新动作", () => {
+  it("工具描述与 prompt snippet 覆盖平台能力面", () => {
     for (const action of ["list_scheduled_tasks", "get_scheduled_task", "list_task_runs", "get_scheduled_task_options"]) {
       expect(piWorkCallTool.description).toContain(action);
     }
-    expect(piWorkCallTool.promptSnippet).toContain("scheduled task");
+    expect(piWorkCallTool.promptSnippet).toContain("search");
+    expect(piWorkCallTool.promptSnippet).toContain("call");
   });
 });

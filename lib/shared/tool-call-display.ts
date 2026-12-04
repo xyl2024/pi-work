@@ -11,6 +11,7 @@ import {
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
 import { WAIT_COMMAND_TOOL_NAME, type BackgroundCommandStatus, type WaitCommandDetails } from "./wait-command-tool-types";
 import { formatToolDuration } from "./tool-duration";
+import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION } from "./pi-work-call-actions";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
   extractEditDiffStats,
@@ -139,6 +140,26 @@ function askUserQuestionsPreview(input: Record<string, unknown>): string {
   return parts.join(" · ");
 }
 
+const PREVIEW_FALLBACK_KEYS = ["command", "path", "file_path", "pattern", "query", "symbol", "action", "url", "name"];
+
+function fallbackPreviewParts(record: Record<string, unknown>, keys: string[]): string[] {
+  const fallbackKey = PREVIEW_FALLBACK_KEYS.find((k) => k in record) ?? keys[0];
+  return [String(record[fallbackKey])];
+}
+
+function piWorkCallPreviewParts(
+  record: Record<string, unknown>,
+  keys: string[],
+  str: (value: unknown) => string,
+): string[] {
+  const action = str(record.action);
+  const isSearch = action === PI_WORK_CALL_SEARCH_ACTION;
+  const isCall = action === PI_WORK_CALL_CALL_ACTION;
+  const target = isSearch ? str(record.query).trim() : isCall ? str(record.name).trim() : "";
+  if (target !== "") return [target];
+  return isSearch || isCall ? [action] : fallbackPreviewParts(record, keys);
+}
+
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
   const input = block.input;
   if (!input || typeof input !== "object") return "";
@@ -183,10 +204,12 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = [subagentNameOf(record), str(record.description)];
       break;
     }
+    case "pi_work_call": {
+      parts = piWorkCallPreviewParts(record, keys, str);
+      break;
+    }
     default: {
-      const fallbackKey =
-        ["command", "path", "file_path", "pattern", "query", "symbol", "action", "url", "name"].find((k) => k in record) ?? keys[0];
-      parts = [String(record[fallbackKey])];
+      parts = fallbackPreviewParts(record, keys);
     }
   }
 

@@ -9,6 +9,7 @@ Pi Work 是 pi coding agent 的 Web UI。
 - 除非用户允许，否则永远不要损坏 `~/.pi` 或 `~/.pi-work` 的用户数据，特别注意避免「间接破坏」。
 - 开发结束后，不要擅自重新构建 `pnpm run build` 或重启服务，也不要进行 Web 测试。
 - 需要测试时，阅读 `tests/README.md`
+- 不要跑全量 `eslint .`：扫整仓极慢，只 lint 改动的目录或文件
 ## Agent skills
 
 ### Issue tracker

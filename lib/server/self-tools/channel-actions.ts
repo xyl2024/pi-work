@@ -8,9 +8,8 @@ import type { ActivitySender } from "@/lib/server/channels/activity";
 import type { ChannelRecord, ChannelStatus } from "@/lib/shared/channels/types";
 import type { WeChatAccount } from "@/lib/shared/wechat/types";
 import { truncate } from "./text";
+import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "./wechat-limits";
 
-export const MAX_WECHAT_TEXT = 2000;
-export const WECHAT_USER_SUFFIX = "@im.wechat";
 const RECIPIENT_LIMIT = 10;
 const TOKEN_REJECTED = /expired|invalid.*token|401/i;
 
@@ -37,7 +36,7 @@ export interface ChannelSummary {
 }
 
 export interface ListChannelsDetails {
-  action: "list_channels";
+  capability: "list_channels";
   channels: ChannelSummary[];
   count: number;
   error?: ChannelActionErrorCode;
@@ -45,7 +44,7 @@ export interface ListChannelsDetails {
 }
 
 export interface SendWechatMessageDetails {
-  action: "send_wechat_message";
+  capability: "send_wechat_message";
   channelId: string;
   recipientId: string;
   textLength: number;
@@ -144,10 +143,10 @@ function channelsText(channels: ChannelSummary[]): string {
 export function listChannelSummaries(deps: ChannelActionDeps = channelActionDeps): TextResult<ListChannelsDetails> {
   try {
     const channels = deps.listChannels().map((channel) => summarizeChannel(channel, deps));
-    return result(channelsText(channels), { action: "list_channels", channels, count: channels.length });
+    return result(channelsText(channels), { capability: "list_channels", channels, count: channels.length });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const empty: ListChannelsDetails = { action: "list_channels", channels: [], count: 0 };
+    const empty: ListChannelsDetails = { capability: "list_channels", channels: [], count: 0 };
     return failure(empty, "internal", message);
   }
 }
@@ -182,7 +181,7 @@ export async function sendWechatMessage(
   const recipientId = (params.recipientId ?? "").trim();
   const text = params.text ?? "";
   const base: SendWechatMessageDetails = {
-    action: "send_wechat_message",
+    capability: "send_wechat_message",
     channelId,
     recipientId,
     textLength: text.length,
