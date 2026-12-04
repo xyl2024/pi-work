@@ -139,6 +139,24 @@ function askUserQuestionsPreview(input: Record<string, unknown>): string {
   return parts.join(" · ");
 }
 
+const PREVIEW_FALLBACK_KEYS = ["command", "path", "file_path", "pattern", "query", "symbol", "action", "url", "name"];
+
+function fallbackPreviewParts(record: Record<string, unknown>, keys: string[]): string[] {
+  const fallbackKey = PREVIEW_FALLBACK_KEYS.find((k) => k in record) ?? keys[0];
+  return [String(record[fallbackKey])];
+}
+
+function piWorkCallPreviewParts(
+  record: Record<string, unknown>,
+  keys: string[],
+  str: (value: unknown) => string,
+): string[] {
+  const action = str(record.action);
+  const target = action === "search" ? str(record.query).trim() : action === "call" ? str(record.name).trim() : "";
+  if (target !== "") return [target];
+  return action === "search" || action === "call" ? [action] : fallbackPreviewParts(record, keys);
+}
+
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
   const input = block.input;
   if (!input || typeof input !== "object") return "";
@@ -183,10 +201,12 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = [subagentNameOf(record), str(record.description)];
       break;
     }
+    case "pi_work_call": {
+      parts = piWorkCallPreviewParts(record, keys, str);
+      break;
+    }
     default: {
-      const fallbackKey =
-        ["command", "path", "file_path", "pattern", "query", "symbol", "action", "url", "name"].find((k) => k in record) ?? keys[0];
-      parts = [String(record[fallbackKey])];
+      parts = fallbackPreviewParts(record, keys);
     }
   }
 
