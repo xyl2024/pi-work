@@ -1,6 +1,9 @@
 import type { SessionManager, SettingsManager, AgentSessionEvent, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { ToolInfo } from "../shared/types";
 import type { SessionEventType } from "../shared/session-events";
+import type { ContextUsage } from "../shared/session-runtime-state";
+
+export type { ContextUsage };
 
 export type { ToolInfo };
 
@@ -11,12 +14,6 @@ export type PiSessionEventsAreKnownToProtocol = AssertTrue<
 >;
 
 export type QueuedInputDisposition = "handled" | "queued";
-
-export interface ContextUsage {
-  percent: number | null;
-  contextWindow: number;
-  tokens: number | null;
-}
 
 export interface AgentToolStateLike {
   name?: string;
