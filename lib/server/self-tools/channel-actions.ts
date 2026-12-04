@@ -8,9 +8,9 @@ import type { ActivitySender } from "@/lib/server/channels/activity";
 import type { ChannelRecord, ChannelStatus } from "@/lib/shared/channels/types";
 import type { WeChatAccount } from "@/lib/shared/wechat/types";
 import { truncate } from "./text";
+import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "./wechat-limits";
 
-export const MAX_WECHAT_TEXT = 2000;
-export const WECHAT_USER_SUFFIX = "@im.wechat";
+export { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "./wechat-limits";
 const RECIPIENT_LIMIT = 10;
 const TOKEN_REJECTED = /expired|invalid.*token|401/i;
 
