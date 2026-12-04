@@ -165,12 +165,8 @@ export interface SubagentTaskManager {
 }
 
 export interface SubagentChildSession extends TurnSession {
-  inner: {
-    sessionManager: {
-      appendSessionInfo(name: string): unknown;
-      appendCustomEntry(customType: string, data?: unknown): unknown;
-    };
-  };
+  appendSessionInfo(name: string): void;
+  appendCustomEntry(customType: string, data?: unknown): void;
 }
 
 export type SubagentChildSessionFactory = (input: {
@@ -541,7 +537,7 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
       markSubagentRunning(task.parentSessionId, task.taskId, acquired.realSessionId);
       setStatus(task, "running");
       if (!task.reusedSessionId) {
-        acquired.session.inner.sessionManager.appendSessionInfo(displayName);
+        acquired.session.appendSessionInfo(displayName);
         writeSessionName(acquired.realSessionId, displayName);
       }
       return {
@@ -573,7 +569,7 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
       );
 
       if (result.status === "completed" && childRun.session) {
-        childRun.session.inner.sessionManager.appendCustomEntry(SUBAGENT_CUSTOM_ENTRY, {
+        childRun.session.appendCustomEntry(SUBAGENT_CUSTOM_ENTRY, {
           taskId: task.taskId,
           parentSessionId: task.parentSessionId,
           description: task.description,

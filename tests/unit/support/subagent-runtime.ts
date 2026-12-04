@@ -47,13 +47,10 @@ export function createScriptedRunner() {
 }
 
 export function fakeChildSession(realSessionId: string): SubagentChildSession {
-  const manager = {
-    appendSessionInfo: () => undefined,
-    appendCustomEntry: () => undefined,
-  };
   return {
     sessionId: realSessionId,
-    inner: { sessionManager: manager },
+    appendSessionInfo: () => undefined,
+    appendCustomEntry: () => undefined,
     onEvent: () => () => {},
     onDestroy: () => () => {},
     send: async () => null,

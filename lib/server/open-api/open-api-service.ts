@@ -10,14 +10,9 @@ import { extractMessageText } from "../../shared/message-content";
 import type { MessageOrigin } from "../../shared/message-origin";
 import { basenameOf } from "../../shared/cwd-basename";
 import { readConfig } from "../config";
-import type { AgentMessageStateLike, ContextUsage } from "../pi-types";
+import type { ContextUsage } from "../pi-types";
 
-type OpenApiRuntime = SessionRuntime & {
-  inner: {
-    isCompacting: boolean;
-    agent?: { state?: { messages?: AgentMessageStateLike[] } };
-  };
-};
+type OpenApiRuntime = SessionRuntime;
 
 export type OpenApiPhase = "streaming" | "compacting" | "permission_gate" | null;
 
@@ -317,13 +312,10 @@ class RpcOpenApiSession implements OpenApiSession {
       ? null
       : this.gatesPending()
         ? "permission_gate"
-        : this.wrapper.inner.isCompacting
+        : this.wrapper.isCompacting()
           ? "compacting"
           : "streaming";
-    const messages = this.wrapper.inner.agent?.state?.messages ?? [];
-    const lastAssistant = [...messages].reverse().find(
-      (message) => !!message && typeof message === "object" && message.role === "assistant",
-    );
+    const lastAssistant = this.wrapper.lastAssistantMessage();
     const usage: ContextUsage | undefined = this.wrapper.getContextUsage();
     return {
       isRunning,

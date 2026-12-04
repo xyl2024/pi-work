@@ -204,6 +204,30 @@ export class AgentSessionWrapper implements SessionRuntime {
     return this._running || this.compactInFlight || this.inner.isStreaming || this.inner.isCompacting;
   }
 
+  isCompacting(): boolean {
+    return this.compactInFlight || this.inner.isCompacting;
+  }
+
+  lastAssistantMessage(): AgentMessage | null {
+    const messages = this.inner.agent?.state?.messages ?? [];
+    const last = [...messages].reverse().find(
+      (message) => !!message && typeof message === "object" && message.role === "assistant",
+    );
+    return (last as AgentMessage | undefined) ?? null;
+  }
+
+  appendSessionInfo(name: string): void {
+    this.inner.sessionManager.appendSessionInfo(name);
+  }
+
+  appendCustomEntry(customType: string, data?: unknown): void {
+    this.inner.sessionManager.appendCustomEntry(customType, data);
+  }
+
+  getContextComposition(): ContextComposition | null {
+    return this.contextComposition;
+  }
+
   getContextUsage(): ContextUsage | undefined {
     return this.cachedContextUsage;
   }
@@ -649,6 +673,18 @@ export class AgentSessionWrapper implements SessionRuntime {
         await this.inner.followUp(command.message as string, followImages?.length ? followImages : undefined);
         return null;
       }
+
+      case "get_context_composition":
+        if (!this.contextComposition) await this.compositionRefreshChain;
+        return this.contextComposition;
+
+      case "append_session_info":
+        this.appendSessionInfo(command.name as string);
+        return null;
+
+      case "append_custom_entry":
+        this.appendCustomEntry(command.customType as string, command.data);
+        return null;
 
       case "get_tools": {
         const all: ToolInfo[] = this.inner.getAllTools();
