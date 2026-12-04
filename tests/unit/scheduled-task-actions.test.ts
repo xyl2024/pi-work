@@ -75,7 +75,7 @@ afterAll(() => {
 describe("list_scheduled_tasks", () => {
   it("一个任务都没有时返回一句明确的没有任务", async () => {
     const result = await actions.listScheduledTasks(capability());
-    expect(result.details).toEqual({ action: "list_scheduled_tasks", tasks: [], count: 0 });
+    expect(result.details).toEqual({ capability: "list_scheduled_tasks", tasks: [], count: 0 });
     expect(result.content[0].text).toContain("No scheduled tasks");
   });
 

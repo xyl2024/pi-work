@@ -1,3 +1,5 @@
+import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION } from "@/lib/shared/pi-work-call-actions";
+import { tokenizeWords } from "./capability-name-match";
 import {
   PLATFORM_CAPABILITIES,
   PLATFORM_CAPABILITY_NAMES,
@@ -5,9 +7,8 @@ import {
   type PiWorkCallResult,
   type PlatformCapability,
   type PlatformCapabilityName,
+  type PlatformSearchDetails,
 } from "./platform-capabilities";
-
-export const SEARCH_ACTION = "search";
 
 const DEFAULT_SEARCH_LIMIT = 5;
 const MAX_SEARCH_LIMIT = 50;
@@ -15,13 +16,6 @@ const MAX_SEARCH_LIMIT = 50;
 interface RankedMatch {
   name: PlatformCapabilityName;
   tier: number;
-}
-
-export function tokenizeQuery(query: string): string[] {
-  return query
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((token) => token.length > 0);
 }
 
 function searchableText(capability: PlatformCapability): string {
@@ -32,12 +26,12 @@ function searchableText(capability: PlatformCapability): string {
 
 function matchTier(name: PlatformCapabilityName, tokens: string[]): number | null {
   const capability = PLATFORM_CAPABILITIES[name];
-  const capacityName = name.toLowerCase();
+  const capabilityName = name.toLowerCase();
   const summary = capability.summary.toLowerCase();
   const rest = searchableText(capability);
   let tier: number | null = null;
   for (const token of tokens) {
-    if (capacityName.includes(token)) tier = 0;
+    if (capabilityName.includes(token)) tier = 0;
     else if (summary.includes(token)) tier = Math.min(tier ?? 1, 1);
     else if (rest.includes(token)) tier = Math.min(tier ?? 2, 2);
   }
@@ -60,9 +54,9 @@ function entryText(name: PlatformCapabilityName): string {
   return lines.join("\n");
 }
 
-function detailsOf(query: string, names: PlatformCapabilityName[]) {
+function detailsOf(query: string, names: PlatformCapabilityName[]): PlatformSearchDetails {
   return {
-    action: SEARCH_ACTION as "search",
+    action: PI_WORK_CALL_SEARCH_ACTION,
     query,
     matches: names.map((name) => ({ name, summary: PLATFORM_CAPABILITIES[name].summary })),
   };
@@ -92,7 +86,7 @@ function emptyResult(query: string): PiWorkCallResult {
 
 export function searchPlatformCapabilities(query: string | undefined, limit: number | undefined): PiWorkCallResult {
   const trimmed = (query ?? "").trim();
-  const tokens = tokenizeQuery(trimmed);
+  const tokens = tokenizeWords(trimmed);
   if (tokens.length === 0) return catalogText("");
 
   const ranked = rankMatches(tokens);
@@ -105,6 +99,8 @@ export function searchPlatformCapabilities(query: string | undefined, limit: num
   if (matchedNames.length > visible.length) {
     lines.push(`Showing ${visible.length} of ${matchedNames.length} matches; ${matchedNames.length - visible.length} more not shown — raise \`limit\` to see them.`);
   }
-  lines.push("Run one with action 'call': pass its name and an `arguments` object that matches its parameter schema.");
+  lines.push(
+    `Run one with action '${PI_WORK_CALL_CALL_ACTION}': pass its name and an \`arguments\` object that matches its parameter schema.`,
+  );
   return textResult(lines.join("\n\n"), trimmed, visible);
 }

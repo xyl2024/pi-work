@@ -11,6 +11,7 @@ import {
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
 import { WAIT_COMMAND_TOOL_NAME, type BackgroundCommandStatus, type WaitCommandDetails } from "./wait-command-tool-types";
 import { formatToolDuration } from "./tool-duration";
+import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION } from "./pi-work-call-actions";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import {
   extractEditDiffStats,
@@ -152,9 +153,11 @@ function piWorkCallPreviewParts(
   str: (value: unknown) => string,
 ): string[] {
   const action = str(record.action);
-  const target = action === "search" ? str(record.query).trim() : action === "call" ? str(record.name).trim() : "";
+  const isSearch = action === PI_WORK_CALL_SEARCH_ACTION;
+  const isCall = action === PI_WORK_CALL_CALL_ACTION;
+  const target = isSearch ? str(record.query).trim() : isCall ? str(record.name).trim() : "";
   if (target !== "") return [target];
-  return action === "search" || action === "call" ? [action] : fallbackPreviewParts(record, keys);
+  return isSearch || isCall ? [action] : fallbackPreviewParts(record, keys);
 }
 
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {

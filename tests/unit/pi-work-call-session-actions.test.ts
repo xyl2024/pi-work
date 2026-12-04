@@ -72,7 +72,7 @@ describe("会话读面走 call 入口", () => {
     const result = await runPiWorkCall(call("list_recent_sessions", { limit: 1 }));
 
     expect(result.details).toEqual(
-      expect.objectContaining({ action: "list_recent_sessions", limit: 1, count: 1 }),
+      expect.objectContaining({ capability: "list_recent_sessions", limit: 1, count: 1 }),
     );
     expect((result.details as { sessions: { id: string }[] }).sessions[0].id).toBe("sess-newer");
     expect(result.content[0].text).toContain("sess-newer");
@@ -85,7 +85,7 @@ describe("会话读面走 call 入口", () => {
     const result = await runPiWorkCall(call("list_active_sessions"));
 
     expect(result.details).toEqual({
-      action: "list_active_sessions",
+      capability: "list_active_sessions",
       sessionIds: [],
       running: [],
       count: 0,

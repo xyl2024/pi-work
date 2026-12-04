@@ -52,7 +52,7 @@ export interface SchedulerNotificationParams {
 }
 
 export interface ProposeScheduledTaskChangeDetails {
-  action: "propose_scheduled_task_change";
+  capability: "propose_scheduled_task_change";
   kind: ProposalKind | null;
   proposeId: string;
   summary: string;
@@ -64,7 +64,7 @@ export interface ProposeScheduledTaskChangeDetails {
 }
 
 export interface CommitScheduledTaskChangeDetails {
-  action: "commit_scheduled_task_change";
+  capability: "commit_scheduled_task_change";
   proposeId: string;
   kind: ProposalKind | null;
   taskId: string | null;
@@ -220,7 +220,7 @@ export async function proposeScheduledTaskChange(scheduler: SchedulerWriter, par
     assertProposalShape(params);
     const ticket = await proposeByKind(scheduler, params);
     const details: ProposeScheduledTaskChangeDetails = {
-      action: "propose_scheduled_task_change",
+      capability: "propose_scheduled_task_change",
       kind: ticket.kind,
       proposeId: ticket.proposeId,
       summary: ticket.summary,
@@ -232,20 +232,18 @@ export async function proposeScheduledTaskChange(scheduler: SchedulerWriter, par
     const text = `${ticket.summary}\n\nproposeId: ${ticket.proposeId}\n把上面这份摘要逐行完整转述给用户：不要压缩成一句，不要省掉权限档位那一行。等用户答复之后再调用 commit_scheduled_task_change；用户否决就不要提交，也不要立刻重提同一个任务。`;
     return { content: [{ type: "text" as const, text }], details };
   } catch (error) {
-    return {
-      content: [{ type: "text" as const, text: schedulerErrorText(error) }],
-      details: {
-        action: "propose_scheduled_task_change" as const,
-        kind: params.kind ?? null,
-        proposeId: "",
-        summary: "",
-        cronText: null,
-        nextRunAt: null,
-        nextRunText: null,
-        expiresAt: 0,
-        error: capabilityErrorCode(error) ?? "error",
-      },
+    const details: ProposeScheduledTaskChangeDetails = {
+      capability: "propose_scheduled_task_change",
+      kind: params.kind ?? null,
+      proposeId: "",
+      summary: "",
+      cronText: null,
+      nextRunAt: null,
+      nextRunText: null,
+      expiresAt: 0,
+      error: capabilityErrorCode(error) ?? "error",
     };
+    return { content: [{ type: "text" as const, text: schedulerErrorText(error) }], details };
   }
 }
 
@@ -265,7 +263,7 @@ export function commitScheduledTaskChange(
       userMessageTimestamps: turn.userMessageTimestamps,
     });
     const details: CommitScheduledTaskChangeDetails = {
-      action: "commit_scheduled_task_change",
+      capability: "commit_scheduled_task_change",
       proposeId,
       kind: result.kind,
       taskId: result.task?.id ?? null,
@@ -275,18 +273,16 @@ export function commitScheduledTaskChange(
     };
     return { content: [{ type: "text" as const, text: commitText(result) }], details };
   } catch (error) {
-    return {
-      content: [{ type: "text" as const, text: schedulerErrorText(error) }],
-      details: {
-        action: "commit_scheduled_task_change" as const,
-        proposeId,
-        kind: null,
-        taskId: null,
-        task: null,
-        runId: null,
-        source: null,
-        error: capabilityErrorCode(error) ?? "error",
-      },
+    const details: CommitScheduledTaskChangeDetails = {
+      capability: "commit_scheduled_task_change",
+      proposeId,
+      kind: null,
+      taskId: null,
+      task: null,
+      runId: null,
+      source: null,
+      error: capabilityErrorCode(error) ?? "error",
     };
+    return { content: [{ type: "text" as const, text: schedulerErrorText(error) }], details };
   }
 }
