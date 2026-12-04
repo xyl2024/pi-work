@@ -1,10 +1,6 @@
 import { existsSync } from "node:fs";
-import {
-  getRpcSession,
-  startRpcSession,
-  type AgentSessionWrapper,
-  type StartRpcSessionOptions,
-} from "../rpc-manager";
+import { getRpcSession, startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import type { SessionRuntime } from "../../shared/session-runtime";
 import { readConfig } from "../config";
 import { basenameOf } from "../../shared/cwd-basename";
 import { resolveH5ChannelBySlug } from "../open-api/credentials";
@@ -78,9 +74,9 @@ type H5SessionEndListener = (reason: H5SessionEndReason) => void;
 
 const sessionEndListeners = new Map<string, Set<H5SessionEndListener>>();
 
-const followUpDepths = new WeakMap<AgentSessionWrapper, number>();
+const followUpDepths = new WeakMap<SessionRuntime, number>();
 
-function followUpDepthOf(wrapper: AgentSessionWrapper): number {
+function followUpDepthOf(wrapper: SessionRuntime): number {
   const tracked = followUpDepths.get(wrapper);
   if (tracked !== undefined) return tracked;
   followUpDepths.set(wrapper, 0);
@@ -149,7 +145,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function holdChannelPermissionMode(
-  wrapper: AgentSessionWrapper,
+  wrapper: SessionRuntime,
   config: H5Config,
 ): void {
   wrapper.applyTransientPermissionMode(config.permissionMode);
@@ -170,7 +166,7 @@ function restoreSessionPermission(sessionId: string): void {
 
 class RpcH5Session implements H5Session {
   constructor(
-    private readonly wrapper: AgentSessionWrapper,
+    private readonly wrapper: SessionRuntime,
     readonly sessionId: string,
     private readonly cwd: string,
   ) {}
@@ -561,7 +557,7 @@ export async function handleH5Permission(
   return json({ resolved }, 200);
 }
 
-export function rejectPendingH5Permissions(wrapper: AgentSessionWrapper): void {
+export function rejectPendingH5Permissions(wrapper: SessionRuntime): void {
   wrapper.gates.invalidatePermissions();
 }
 

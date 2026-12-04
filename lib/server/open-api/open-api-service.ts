@@ -4,17 +4,20 @@ import { readOpenApiExecutionConfig } from "./credentials";
 import { resolveBearerCwd } from "./credentials";
 import type { OpenApiExecutionConfig } from "../../shared/open-api-execution-config";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
-import {
-  getRpcSession,
-  startRpcSession,
-  type AgentSessionWrapper,
-  type StartRpcSessionOptions,
-} from "../rpc-manager";
+import { getRpcSession, startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import type { SessionRuntime } from "../../shared/session-runtime";
 import { extractMessageText } from "../../shared/message-content";
 import type { MessageOrigin } from "../../shared/message-origin";
 import { basenameOf } from "../../shared/cwd-basename";
 import { readConfig } from "../config";
-import type { ContextUsage } from "../pi-types";
+import type { AgentMessageStateLike, ContextUsage } from "../pi-types";
+
+type OpenApiRuntime = SessionRuntime & {
+  inner: {
+    isCompacting: boolean;
+    agent?: { state?: { messages?: AgentMessageStateLike[] } };
+  };
+};
 
 export type OpenApiPhase = "streaming" | "compacting" | "permission_gate" | null;
 
@@ -285,6 +288,10 @@ function errorMessageOf(message: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function openApiRuntimeOf(session: SessionRuntime): OpenApiRuntime {
+  return session as OpenApiRuntime;
+}
+
 function openApiOrigin(cwd: string): MessageOrigin {
   const alias = readConfig().cwd_aliases[cwd];
   return { kind: "open-api", cwd, name: alias ?? basenameOf(cwd) };
@@ -292,7 +299,7 @@ function openApiOrigin(cwd: string): MessageOrigin {
 
 class RpcOpenApiSession implements OpenApiSession {
   constructor(
-    private readonly wrapper: AgentSessionWrapper,
+    private readonly wrapper: OpenApiRuntime,
     private readonly cwd: string,
   ) {}
 
@@ -365,7 +372,7 @@ function liveSessionOf(cwd: string): RpcOpenApiSession | null {
   const mapping = readSessionStore()[cwd];
   if (!mapping) return null;
   const live = getRpcSession(mapping.sessionId);
-  if (live?.isAlive()) return new RpcOpenApiSession(live, cwd);
+  if (live?.isAlive()) return new RpcOpenApiSession(openApiRuntimeOf(live), cwd);
   return null;
 }
 
@@ -381,7 +388,7 @@ export const rpcOpenApiPort: OpenApiSessionPort = {
     const mapping = readSessionStore()[cwd];
     if (mapping?.sessionFile && existsSync(mapping.sessionFile)) {
       const { session } = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd, config);
-      return new RpcOpenApiSession(session, cwd);
+      return new RpcOpenApiSession(openApiRuntimeOf(session), cwd);
     }
     const tempKey = `__open_api__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const { session, realSessionId } = await startOpenApiSession(tempKey, "", cwd, config);
@@ -389,6 +396,6 @@ export const rpcOpenApiPort: OpenApiSessionPort = {
       sessionId: realSessionId,
       sessionFile: session.sessionFile ?? "",
     });
-    return new RpcOpenApiSession(session, cwd);
+    return new RpcOpenApiSession(openApiRuntimeOf(session), cwd);
   },
 };

@@ -1,6 +1,11 @@
 import { createAgentSession, DefaultResourceLoader, isToolCallEventType, ModelRuntime, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { cacheSessionPath, invalidateSessionListCache, stripSessionInfoNodes, fallbackSessionLeafId } from "./session-reader";
 import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
+import type {
+  SessionRuntime,
+  SessionRuntimeModel,
+  SessionRuntimeSuggestion,
+} from "../shared/session-runtime";
 import type { SessionEvent } from "../shared/session-events";
 import { buildMessageOriginEntryData, isMessageOrigin, normalizeMessageOrigin, MESSAGE_ORIGIN_ENTRY_TYPE, type MessageOrigin } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
@@ -81,7 +86,7 @@ type EventListener = (event: SessionEvent) => void;
 
 export type SendOptions = ModelCallCommandOptions;
 
-export class AgentSessionWrapper {
+export class AgentSessionWrapper implements SessionRuntime {
   private listeners: EventListener[] = [];
   private unsubscribe: (() => void) | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -89,6 +94,7 @@ export class AgentSessionWrapper {
   private _alive = true;
   private _running = false;
   private compactInFlight = false;
+  private cachedContextUsage: ContextUsage | undefined;
   readonly gates: InteractionGates;
   private lastAssistantText = "";
   private _toolSelection: ToolSelection = "all";
@@ -126,6 +132,7 @@ export class AgentSessionWrapper {
   }
 
   private emit(event: SessionEvent): void {
+    if (!this._alive) return;
     for (const l of this.listeners) {
       try {
         l(event);
@@ -184,6 +191,11 @@ export class AgentSessionWrapper {
     return this.background;
   }
 
+  get model(): SessionRuntimeModel | null {
+    const model = this.inner.model;
+    return model ? { id: model.id, provider: model.provider } : null;
+  }
+
   isAlive(): boolean {
     return this._alive;
   }
@@ -193,7 +205,11 @@ export class AgentSessionWrapper {
   }
 
   getContextUsage(): ContextUsage | undefined {
-    return this.inner.getContextUsage();
+    return this.cachedContextUsage;
+  }
+
+  private refreshContextUsage(): void {
+    this.cachedContextUsage = this.inner.getContextUsage();
   }
 
   start(): void {
@@ -201,7 +217,9 @@ export class AgentSessionWrapper {
       sessionId: this.sessionId,
       sessionFile: this.sessionFile || undefined,
     });
+    this.refreshContextUsage();
     this.unsubscribe = this.inner.subscribe((event: AgentSessionEvent) => {
+      this.refreshContextUsage();
       this.updateRunningState(event);
       this.resetIdleTimer();
       if (event.type === "agent_end") {
@@ -241,7 +259,7 @@ export class AgentSessionWrapper {
           deleteSessionName(this.sessionId);
         }
       }
-      for (const l of this.listeners) l(event);
+      this.emit(event);
     });
     this.scheduleContextCompositionRefresh();
     this.resetIdleTimer();
@@ -330,15 +348,12 @@ export class AgentSessionWrapper {
       });
   }
 
-  emitSuggestion(publication: {
-    leafId: string;
-    suggestion: string;
-    generatedAt: number;
-  }): void {
+  emitSuggestion(publication: SessionRuntimeSuggestion): void {
     this.emit({ type: "suggested_prompt", ...publication });
   }
 
   emitTreeUpdate(): void {
+    if (!this._alive) return;
     try {
       const sm = this.inner.sessionManager;
       const treeEvent: SessionEvent = {
@@ -743,10 +758,15 @@ function extractAssistantBodyText(message: unknown): string {
 }
 
 declare global {
-  var __piStartLocks: Map<string, Promise<{ session: AgentSessionWrapper; realSessionId: string }>> | undefined;
+  var __piStartLocks: Map<string, Promise<StartedSessionRuntime>> | undefined;
 }
 
-function getLocks(): Map<string, Promise<{ session: AgentSessionWrapper; realSessionId: string }>> {
+interface StartedSessionRuntime {
+  session: SessionRuntime;
+  realSessionId: string;
+}
+
+function getLocks(): Map<string, Promise<StartedSessionRuntime>> {
   if (!globalThis.__piStartLocks) globalThis.__piStartLocks = new Map();
   return globalThis.__piStartLocks;
 }
@@ -785,7 +805,7 @@ export async function startRpcSession(
   toolNames?: ToolSelection,
   source: "user" | "scheduled" | "subagent" | "h5" = "user",
   options: StartRpcSessionOptions = {},
-): Promise<{ session: AgentSessionWrapper; realSessionId: string }> {
+): Promise<StartedSessionRuntime> {
   const effectiveToolNames: ToolSelection =
     toolNames !== undefined
       ? toolNames
