@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "@/lib/server/self-tools/channel-actions";
 import {
   PLATFORM_CAPABILITIES,
+  PLATFORM_CAPABILITY_GUIDELINES,
   PLATFORM_CAPABILITY_NAMES,
-  capabilityArguments,
 } from "@/lib/server/self-tools/platform-capabilities";
 import { piWorkCallTool, runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
 
@@ -13,8 +13,15 @@ interface ObjectSchema {
   properties?: Record<string, { description?: string; pattern?: string; maxLength?: number }>;
 }
 
+const DESCRIPTION_LIMIT = 900;
+
 const capabilitySchema = (name: string): ObjectSchema =>
   PLATFORM_CAPABILITIES[name as keyof typeof PLATFORM_CAPABILITIES].parameters as ObjectSchema;
+
+const descriptionLines = piWorkCallTool.description.split("\n");
+const capabilityLines = descriptionLines.filter((line) => /^[a-z][a-z_]* — /.test(line));
+const describedNames = capabilityLines.map((line) => line.split(" — ")[0]);
+const summaryLine = (name: string) => capabilityLines.find((line) => line.startsWith(`${name} — `)) ?? "";
 
 const declaredFields: Record<string, string[]> = {
   list_recent_sessions: ["limit"],
@@ -54,6 +61,7 @@ describe("平台能力注册表", () => {
       expect(name).toMatch(/^[a-z][a-z_]*$/);
       const capability = PLATFORM_CAPABILITIES[name];
       expect(capability.summary.trim().length, name).toBeGreaterThan(0);
+      expect(capability.summary, name).not.toContain("\n");
       for (const keyword of capability.keywords) expect(keyword.trim().length, name).toBeGreaterThan(0);
       expect(typeof capability.run, name).toBe("function");
     }
@@ -84,33 +92,9 @@ describe("平台能力注册表", () => {
     expect(pattern.test("wxid_alice")).toBe(false);
   });
 
-  it("工具级的每条纪律都挂在某个能力上，没有孤儿纪律", () => {
-    const attached = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].guidelines);
-    for (const name of PLATFORM_CAPABILITY_NAMES) {
-      for (const guideline of PLATFORM_CAPABILITIES[name].guidelines) {
-        expect(guideline.trim().length, name).toBeGreaterThan(0);
-        expect(guideline, name).not.toContain("\n");
-      }
-    }
-    const toolGuidelines = piWorkCallTool.promptGuidelines ?? [];
-    expect(toolGuidelines).toHaveLength(12);
-    for (const guideline of toolGuidelines) expect(attached).toContain(guideline);
-    expect(new Set(attached).size).toBe(toolGuidelines.length);
-  });
-
-  it("顶层 action 与注册表同源：注册表有的名字，工具就收", () => {
-    const parameters = piWorkCallTool.parameters as ObjectSchema & {
-      properties?: Record<string, { description?: string; anyOf?: { const?: string }[] }>;
-    };
-    const action = parameters.properties?.action;
-    const literals = (action?.anyOf ?? []).map((member) => member.const);
-    expect(literals).toEqual([...PLATFORM_CAPABILITY_NAMES, "call", "search"]);
-    for (const name of PLATFORM_CAPABILITY_NAMES) expect(action?.description).toContain(`'${name}'`);
-    expect(action?.description).toContain("'call'");
-    expect(action?.description).toContain("'search'");
-    expect(Object.keys(parameters.properties ?? {})).toEqual(
-      expect.arrayContaining(["action", "arguments", "name", "query"]),
-    );
+  it("工具描述里列出的名字集合与注册表键集合完全一致", () => {
+    expect(new Set(describedNames)).toEqual(new Set(PLATFORM_CAPABILITY_NAMES));
+    expect(describedNames).toHaveLength(PLATFORM_CAPABILITY_NAMES.length);
   });
 
   it("工具描述一行一个能力，名字与半句摘要都从注册表派生", () => {
@@ -119,10 +103,39 @@ describe("平台能力注册表", () => {
     }
   });
 
-  it("有真实外部副作用的能力在摘要里明写", () => {
-    expect(PLATFORM_CAPABILITIES.send_wechat_message.summary).toMatch(/cannot be unsent/);
-    expect(PLATFORM_CAPABILITIES.commit_scheduled_task_change.summary).toMatch(/full_access/);
-    expect(PLATFORM_CAPABILITIES.propose_scheduled_task_change.summary).toMatch(/without writing anything/);
+  it("工具描述在 900 字符以内，开场说明在清单之前", () => {
+    expect(piWorkCallTool.description.length).toBeLessThanOrEqual(DESCRIPTION_LIMIT);
+    expect(descriptionLines[0]).toMatch(/search/i);
+    expect(descriptionLines[0]).toMatch(/call/i);
+  });
+
+  it("有真实外部副作用的能力在摘要行里明写", () => {
+    expect(summaryLine("send_wechat_message")).toMatch(/cannot be unsent/);
+    expect(summaryLine("commit_scheduled_task_change")).toMatch(/full_access/);
+    expect(summaryLine("propose_scheduled_task_change")).toMatch(/writes nothing/);
+  });
+
+  it("每条纪律都挂在某个能力上，没有孤儿纪律", () => {
+    const attached = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].guidelines);
+    for (const name of PLATFORM_CAPABILITY_NAMES) {
+      for (const guideline of PLATFORM_CAPABILITIES[name].guidelines) {
+        expect(guideline.trim().length, name).toBeGreaterThan(0);
+        expect(guideline, name).not.toContain("\n");
+      }
+    }
+    expect(new Set(attached).size).toBe(attached.length);
+    expect([...attached].sort()).toEqual([...PLATFORM_CAPABILITY_GUIDELINES].sort());
+  });
+
+  it("顶层 action 只有 search 与 call，扁平字段全部消失", () => {
+    const parameters = piWorkCallTool.parameters as ObjectSchema & {
+      properties?: Record<string, { description?: string; anyOf?: { const?: string }[] }>;
+    };
+    const action = parameters.properties?.action;
+    const literals = (action?.anyOf ?? []).map((member) => member.const);
+    expect(literals).toEqual(["search", "call"]);
+    expect(Object.keys(parameters.properties ?? {}).sort()).toEqual(["action", "arguments", "limit", "name", "query"]);
+    for (const name of PLATFORM_CAPABILITY_NAMES) expect(action?.description).not.toContain(name);
   });
 
   it("检索词只用于召回，不进工具描述", () => {
@@ -131,22 +144,6 @@ describe("平台能力注册表", () => {
     );
     expect(keywordOnly.length).toBeGreaterThan(0);
     for (const keyword of keywordOnly) expect(piWorkCallTool.description.toLowerCase()).not.toContain(keyword);
-  });
-
-  it("薄适配层只把该能力声明过的字段交出去", () => {
-    const args = capabilityArguments("send_wechat_message", {
-      action: "send_wechat_message",
-      channelId: "channel-1",
-      recipientId: `wxid_alice${WECHAT_USER_SUFFIX}`,
-      text: "hi",
-      kind: "create",
-      taskId: "task-1",
-    });
-    expect(args).toEqual({
-      channelId: "channel-1",
-      recipientId: `wxid_alice${WECHAT_USER_SUFFIX}`,
-      text: "hi",
-    });
   });
 
   it("能力经由注册表执行", async () => {

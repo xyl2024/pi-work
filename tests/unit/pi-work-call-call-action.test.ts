@@ -47,16 +47,14 @@ const task = {
 } satisfies ScheduledTask;
 
 describe("pi_work_call 的 call 动作", () => {
-  it("用能力名加参数对象执行能力，结果与扁平入口一致", async () => {
+  it("用能力名加参数对象执行能力，结果正文与 details 都是该能力自己的", async () => {
     const scheduler = fakeScheduler({ listTasks: () => [task] });
 
-    const called = await runPiWorkCall({ action: "call", name: "list_scheduled_tasks", arguments: {} }, scheduler);
-    const flat = await runPiWorkCall({ action: "list_scheduled_tasks" }, scheduler);
+    const result = await runPiWorkCall({ action: "call", name: "list_scheduled_tasks", arguments: {} }, scheduler);
 
-    expect(called.details).toEqual(flat.details);
-    expect(called.content[0].text).toBe(flat.content[0].text);
-    expect(called.content[0].text).toContain("nightly");
-    expect(called.isError).toBeUndefined();
+    expect(result.details).toMatchObject({ action: "list_scheduled_tasks", count: 1 });
+    expect(result.content[0].text).toContain("nightly");
+    expect(result.isError).toBeUndefined();
   });
 
   it("不带 arguments 时按空参数执行不需要参数的能力", async () => {
@@ -161,7 +159,7 @@ describe("pi_work_call 的 call 动作", () => {
     expect(result.content[0].text).toContain("Error: not_found:");
   });
 
-  it("call 的参数对象原样交给能力，不被扁平入口的适配层改写", async () => {
+  it("call 的参数对象原样交给能力，不被任何适配层改写", async () => {
     const getTask = vi.fn(() => null);
     await runPiWorkCall({ action: "call", name: "get_scheduled_task", arguments: { taskId: "ghost" } }, fakeScheduler({ getTask }));
 
