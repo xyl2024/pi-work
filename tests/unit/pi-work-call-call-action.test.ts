@@ -52,7 +52,7 @@ describe("pi_work_call 的 call 动作", () => {
 
     const result = await runPiWorkCall({ action: "call", name: "list_scheduled_tasks", arguments: {} }, scheduler);
 
-    expect(result.details).toMatchObject({ action: "list_scheduled_tasks", count: 1 });
+    expect(result.details).toMatchObject({ capability: "list_scheduled_tasks", count: 1 });
     expect(result.content[0].text).toContain("nightly");
     expect(result.isError).toBeUndefined();
   });
@@ -60,7 +60,7 @@ describe("pi_work_call 的 call 动作", () => {
   it("不带 arguments 时按空参数执行不需要参数的能力", async () => {
     const result = await runPiWorkCall({ action: "call", name: "list_scheduled_tasks" }, fakeScheduler());
 
-    expect(result.details.action).toBe("list_scheduled_tasks");
+    expect(result.details).toMatchObject({ capability: "list_scheduled_tasks" });
     expect(result.isError).toBeUndefined();
   });
 
@@ -70,7 +70,7 @@ describe("pi_work_call 的 call 动作", () => {
     const text = result.content[0].text;
 
     expect(result.isError).toBe(true);
-    expect(details).toMatchObject({ action: "list_scheduled_task", error: "unknown_capability" });
+    expect(details).toMatchObject({ capability: "list_scheduled_task", error: "unknown_capability" });
     expect(details.candidates).toHaveLength(3);
     expect(details.candidates?.[0]).toBe("list_scheduled_tasks");
     expect(text).toContain("unknown_capability");
@@ -99,7 +99,7 @@ describe("pi_work_call 的 call 动作", () => {
     const text = result.content[0].text;
 
     expect(result.isError).toBe(true);
-    expect(details).toMatchObject({ action: "propose_scheduled_task_change", error: "invalid_arguments" });
+    expect(details).toMatchObject({ capability: "propose_scheduled_task_change", error: "invalid_arguments" });
     expect(details.failurePaths).toContain("arguments.notification.channels.0.recipientId");
     expect(text).toContain("invalid_arguments");
     expect(text).toContain("arguments.notification.channels.0.recipientId");
@@ -117,7 +117,7 @@ describe("pi_work_call 的 call 动作", () => {
     const text = result.content[0].text;
 
     expect(result.isError).toBe(true);
-    expect(details).toMatchObject({ action: "list_scheduled_tasks", error: "invalid_arguments" });
+    expect(details).toMatchObject({ capability: "list_scheduled_tasks", error: "invalid_arguments" });
     expect(details.unknownFields).toEqual(["limit"]);
     expect(details.failurePaths).toContain("arguments.limit");
     expect(text).toContain("arguments.limit");

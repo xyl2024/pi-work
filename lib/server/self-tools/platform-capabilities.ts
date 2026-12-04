@@ -1,5 +1,6 @@
 import { Type, type TSchema } from "typebox";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
+import { PI_WORK_CALL_SEARCH_ACTION } from "@/lib/shared/pi-work-call-actions";
 import {
   listChannelSummaries,
   sendWechatMessage,
@@ -42,7 +43,7 @@ export interface PlatformSearchMatch {
 }
 
 export interface PlatformSearchDetails {
-  action: "search";
+  action: typeof PI_WORK_CALL_SEARCH_ACTION;
   query: string;
   matches: PlatformSearchMatch[];
 }
@@ -71,7 +72,7 @@ export interface PiWorkCallResult {
 export type PiWorkCallErrorCode = "unknown_capability" | "invalid_arguments";
 
 export interface PiWorkCallErrorDetails {
-  action: string;
+  capability: string;
   error: PiWorkCallErrorCode;
   candidates?: string[];
   failurePaths?: string[];
@@ -84,26 +85,20 @@ export interface PlatformCapabilityContext {
   channels: ChannelActionDeps;
 }
 
-export interface PlatformCapability<Args extends object = never> {
+export interface PlatformCapability {
   summary: string;
   keywords: readonly string[];
   parameters: TSchema;
   guidelines: readonly string[];
-  run: (args: Args, context: PlatformCapabilityContext) => PiWorkCallResult | Promise<PiWorkCallResult>;
-}
-
-export interface PlatformCapabilitySpec<Args extends object> {
-  summary: string;
-  keywords: readonly string[];
-  parameters: TSchema;
-  guidelines: readonly string[];
-  run: (args: Args, context: PlatformCapabilityContext) => PiWorkCallResult | Promise<PiWorkCallResult>;
+  run: (args: unknown, context: PlatformCapabilityContext) => PiWorkCallResult | Promise<PiWorkCallResult>;
 }
 
 export function definePlatformCapability<Args extends object>(
-  spec: PlatformCapabilitySpec<Args>,
-): PlatformCapability<never> {
-  return spec;
+  spec: Omit<PlatformCapability, "run"> & {
+    run: (args: Args, context: PlatformCapabilityContext) => PiWorkCallResult | Promise<PiWorkCallResult>;
+  },
+): PlatformCapability {
+  return spec as PlatformCapability;
 }
 
 const GUIDELINE_OPTIONS_BEFORE_ASKING =
@@ -131,27 +126,12 @@ const GUIDELINE_RECIPIENT_FROM_USER =
 const GUIDELINE_NO_RELAY_OWN_REPLY =
   "Do not relay a turn's own reply through send_wechat_message: a WeChat-originated session already answers its user, and the tool is for messages the user asked you to deliver out of band.";
 
-export const PLATFORM_CAPABILITY_GUIDELINES: readonly string[] = [
-  GUIDELINE_OPTIONS_BEFORE_ASKING,
-  GUIDELINE_ASK_WHEN_MISSING,
-  GUIDELINE_MARK_DEFAULTS,
-  GUIDELINE_RELAY_VERBATIM,
-  GUIDELINE_SUMMARY_NOT_ROUND_TRIP,
-  GUIDELINE_COMMIT_RIGHT_AFTER_REPLY,
-  GUIDELINE_DECLINED_PROPOSAL,
-  GUIDELINE_FULL_ACCESS_FROM_USER,
-  GUIDELINE_NOTIFICATIONS_FROM_OPTIONS,
-  GUIDELINE_LIST_CHANNELS_FIRST,
-  GUIDELINE_RECIPIENT_FROM_USER,
-  GUIDELINE_NO_RELAY_OWN_REPLY,
-];
-
 const WECHAT_RECIPIENT_PATTERN = `^.+${WECHAT_USER_SUFFIX.replace(/\./g, "\\.")}$`;
 
 export const PLATFORM_CAPABILITIES = {
   list_recent_sessions: definePlatformCapability<{ limit?: number }>({
     summary: "recently modified sessions (`limit`)",
-    keywords: ["sessions", "recent", "history", "conversations"],
+    keywords: ["sessions", "recent", "history", "conversations", "会话", "最近会话"],
     parameters: Type.Object(
       {
         limit: Type.Optional(
@@ -170,14 +150,14 @@ export const PLATFORM_CAPABILITIES = {
   }),
   list_active_sessions: definePlatformCapability<Record<string, never>>({
     summary: "sessions loaded in memory",
-    keywords: ["sessions", "active", "running", "memory"],
+    keywords: ["sessions", "active", "running", "memory", "会话", "活跃会话"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],
     run: () => listActiveSessions(),
   }),
   get_session_info: definePlatformCapability<{ sessionId?: string }>({
     summary: "detail snapshot of one session (`sessionId`)",
-    keywords: ["session", "detail", "usage", "compaction"],
+    keywords: ["session", "detail", "usage", "compaction", "会话", "会话详情"],
     parameters: Type.Object(
       {
         sessionId: Type.Optional(
@@ -195,14 +175,14 @@ export const PLATFORM_CAPABILITIES = {
   }),
   list_scheduled_tasks: definePlatformCapability<Record<string, never>>({
     summary: "all scheduled tasks with schedule and next run",
-    keywords: ["scheduled tasks", "cron", "list", "jobs"],
+    keywords: ["scheduled tasks", "cron", "list", "jobs", "定时任务", "任务列表"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],
     run: (_args, { scheduler }) => listScheduledTasks(scheduler),
   }),
   get_scheduled_task: definePlatformCapability<{ taskId?: string }>({
     summary: "one task's full config (`taskId`)",
-    keywords: ["scheduled task", "detail", "configuration"],
+    keywords: ["scheduled task", "detail", "configuration", "定时任务", "任务详情"],
     parameters: Type.Object(
       {
         taskId: Type.Optional(
@@ -219,7 +199,7 @@ export const PLATFORM_CAPABILITIES = {
   }),
   list_task_runs: definePlatformCapability<{ taskId?: string; limit?: number }>({
     summary: "recent runs of one task (`taskId`)",
-    keywords: ["runs", "history", "executions", "scheduled task"],
+    keywords: ["runs", "history", "executions", "scheduled task", "定时任务", "运行记录"],
     parameters: Type.Object(
       {
         taskId: Type.Optional(
@@ -244,7 +224,7 @@ export const PLATFORM_CAPABILITIES = {
   }),
   get_scheduled_task_options: definePlatformCapability<{ cwd?: string; withTools?: boolean }>({
     summary: "config choices: models, timezones, channels",
-    keywords: ["options", "choices", "timezones", "models", "permission mode"],
+    keywords: ["options", "choices", "timezones", "models", "permission mode", "定时任务", "可选值"],
     parameters: Type.Object(
       {
         cwd: Type.Optional(
@@ -273,7 +253,20 @@ export const PLATFORM_CAPABILITIES = {
   }),
   propose_scheduled_task_change: definePlatformCapability<SchedulerProposalParams>({
     summary: "validates a change, writes nothing until committed (`kind`)",
-    keywords: ["scheduled task", "proposal", "create", "update", "delete", "run now", "pause", "resume"],
+    keywords: [
+      "scheduled task",
+      "proposal",
+      "create",
+      "update",
+      "delete",
+      "run now",
+      "pause",
+      "resume",
+      "定时任务",
+      "新建任务",
+      "修改任务",
+      "删除任务",
+    ],
     parameters: Type.Object(
       {
         kind: Type.Optional(
@@ -384,7 +377,7 @@ export const PLATFORM_CAPABILITIES = {
   }),
   commit_scheduled_task_change: definePlatformCapability<CommitScheduledTaskChangeParams>({
     summary: "writes that proposal once the user replied — real change, may grant full_access",
-    keywords: ["scheduled task", "commit", "apply", "confirm"],
+    keywords: ["scheduled task", "commit", "apply", "confirm", "定时任务", "确认变更"],
     parameters: Type.Object(
       {
         proposeId: Type.Optional(
@@ -398,7 +391,7 @@ export const PLATFORM_CAPABILITIES = {
   }),
   list_channels: definePlatformCapability<Record<string, never>>({
     summary: "configured channels with status and contacts",
-    keywords: ["channels", "wechat", "contacts", "recipients"],
+    keywords: ["channels", "wechat", "contacts", "recipients", "渠道", "微信", "联系人"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],
     run: (_args, { channels }) => listChannelSummaries(channels),
@@ -409,7 +402,7 @@ export const PLATFORM_CAPABILITIES = {
     text?: string;
   }>({
     summary: "sends real text to a recipient — lands on a phone, cannot be unsent",
-    keywords: ["wechat", "message", "send", "deliver", "notify"],
+    keywords: ["wechat", "message", "send", "deliver", "notify", "发微信", "发送消息", "通知"],
     parameters: Type.Object(
       {
         channelId: Type.Optional(
@@ -438,7 +431,7 @@ export const PLATFORM_CAPABILITIES = {
     guidelines: [GUIDELINE_LIST_CHANNELS_FIRST, GUIDELINE_RECIPIENT_FROM_USER, GUIDELINE_NO_RELAY_OWN_REPLY],
     run: (args, { channels }) => sendWechatMessage(args, channels),
   }),
-} satisfies Record<string, PlatformCapability<never>>;
+} satisfies Record<string, PlatformCapability>;
 
 export type PlatformCapabilityName = keyof typeof PLATFORM_CAPABILITIES;
 

@@ -23,7 +23,7 @@ export interface RecentSessionSummary {
 }
 
 export interface ListRecentSessionsDetails {
-  action: "list_recent_sessions";
+  capability: "list_recent_sessions";
   sessions: RecentSessionSummary[];
   limit: number;
   count: number;
@@ -36,7 +36,7 @@ export async function listRecentSessions(limit = 10) {
     name: session.name ?? "",
     firstUserMessage: truncate(session.firstMessage ?? ""),
   }));
-  const details: ListRecentSessionsDetails = { action: "list_recent_sessions", sessions, limit: normalizedLimit, count: sessions.length };
+  const details: ListRecentSessionsDetails = { capability: "list_recent_sessions", sessions, limit: normalizedLimit, count: sessions.length };
   const text = sessions.length === 0
     ? "No sessions found."
     : `Recent sessions (${sessions.length}):\n${sessions.map((s, i) => `${i + 1}. id=${s.id}\n   name=${s.name || "(unnamed)"}\n   firstUserMessage=${s.firstUserMessage || "(none)"}`).join("\n")}`;
@@ -44,7 +44,7 @@ export async function listRecentSessions(limit = 10) {
 }
 
 export interface ListActiveSessionsDetails {
-  action: "list_active_sessions";
+  capability: "list_active_sessions";
   sessionIds: string[];
   running: string[];
   count: number;
@@ -62,7 +62,7 @@ export function listActiveSessions() {
       ? "No sessions are currently loaded in memory."
       : `Active sessions in memory (${count})${running.length ? `, ${running.length} running` : ""}:\n${lines.join("\n")}`;
 
-  return { content: [{ type: "text" as const, text }], details: { action: "list_active_sessions", sessionIds, running, count } satisfies ListActiveSessionsDetails };
+  return { content: [{ type: "text" as const, text }], details: { capability: "list_active_sessions", sessionIds, running, count } satisfies ListActiveSessionsDetails };
 }
 
 export interface CompactionInfo {
@@ -72,7 +72,7 @@ export interface CompactionInfo {
 }
 
 export interface GetSessionInfoDetails {
-  action: "get_session_info";
+  capability: "get_session_info";
   sessionId: string;
   sessionName: string;
   cwd: string;
@@ -136,7 +136,7 @@ function sessionInfoPayload(
   const lastPoint = points[points.length - 1];
 
   return {
-    action: "get_session_info",
+    capability: "get_session_info",
     sessionId,
     sessionName: info?.name ?? "",
     cwd: info?.cwd ?? "",
@@ -205,7 +205,7 @@ export async function getSessionInfo(sessionId: string) {
   const details = await readSessionDetails(sessionId);
   if (!details) {
     const notFound: GetSessionInfoDetails = {
-      action: "get_session_info",
+      capability: "get_session_info",
       sessionId,
       sessionName: "",
       cwd: "",

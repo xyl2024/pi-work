@@ -3,7 +3,9 @@ import { Compile } from "typebox/compile";
 import type { TLocalizedValidationError } from "typebox/error";
 import { defineTool, type ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
+import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION, type PiWorkCallAction } from "@/lib/shared/pi-work-call-actions";
 import { channelActionDeps, type ChannelActionDeps } from "./channel-actions";
+import { nameAffinity } from "./capability-name-match";
 import {
   PLATFORM_CAPABILITIES,
   PLATFORM_CAPABILITY_CATALOG,
@@ -13,7 +15,7 @@ import {
   type PiWorkCallResult,
   type PlatformCapabilityName,
 } from "./platform-capabilities";
-import { SEARCH_ACTION, searchPlatformCapabilities } from "./platform-search";
+import { searchPlatformCapabilities } from "./platform-search";
 import type { PiWorkCallTurn } from "./scheduled-task-proposals";
 
 export type { PiWorkCallDetails } from "./platform-capabilities";
@@ -21,14 +23,15 @@ export type { PiWorkCallTurn } from "./scheduled-task-proposals";
 
 export const PI_WORK_CALL_TOOL = "pi_work_call";
 
-const CALL_ACTION = "call";
-
 const PLATFORM_SELECTION_DESCRIPTION =
   "'search' lists the platform capabilities matching a query, with each match's parameter schema and usage rules. 'call' runs one capability by name, taking its parameters as `arguments`.";
 
-const PlatformSelection = Type.Union([Type.Literal(SEARCH_ACTION), Type.Literal(CALL_ACTION)], {
-  description: PLATFORM_SELECTION_DESCRIPTION,
-});
+const PlatformSelection = Type.Union(
+  [Type.Literal(PI_WORK_CALL_SEARCH_ACTION), Type.Literal(PI_WORK_CALL_CALL_ACTION)],
+  {
+    description: PLATFORM_SELECTION_DESCRIPTION,
+  },
+);
 
 export function readSessionTurn(ctx: { sessionManager?: ExtensionToolContext["sessionManager"] }): PiWorkCallTurn {
   const sessionManager = ctx.sessionManager;
@@ -62,7 +65,7 @@ const PiWorkCallParams = Type.Object(
     ),
     name: Type.Optional(
       Type.String({
-        description: `call only: the platform capability name, exactly as listed by '${SEARCH_ACTION}' or in this tool's description.`,
+        description: `call only: the platform capability name, exactly as listed by '${PI_WORK_CALL_SEARCH_ACTION}' or in this tool's description.`,
       }),
     ),
     arguments: Type.Optional(
@@ -80,7 +83,7 @@ const PiWorkCallParams = Type.Object(
 );
 
 export interface PiWorkCallParamsInput {
-  action: typeof SEARCH_ACTION | typeof CALL_ACTION;
+  action: PiWorkCallAction;
   query?: string;
   limit?: number;
   name?: string;
@@ -98,26 +101,6 @@ function capabilityValidator(name: PlatformCapabilityName): ReturnType<typeof Co
 }
 
 const UNKNOWN_CAPABILITY_CANDIDATES = 3;
-const TOKEN_WEIGHT = 10;
-
-function nameTokens(value: string): string[] {
-  return value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-}
-
-function nameBigrams(value: string): Set<string> {
-  const plain = value.toLowerCase().replace(/[^a-z0-9]+/g, "");
-  const grams = new Set<string>();
-  for (let at = 0; at + 1 < plain.length; at += 1) grams.add(plain.slice(at, at + 2));
-  return grams;
-}
-
-function nameAffinity(input: string, candidate: string): number {
-  const candidateTokens = new Set(nameTokens(candidate));
-  const sharedTokens = new Set(nameTokens(input).filter((token) => candidateTokens.has(token))).size;
-  const candidateBigrams = nameBigrams(candidate);
-  const sharedBigrams = [...nameBigrams(input)].filter((gram) => candidateBigrams.has(gram)).length;
-  return sharedTokens * TOKEN_WEIGHT + sharedBigrams;
-}
 
 function closestCapabilityNames(name: string): PlatformCapabilityName[] {
   return PLATFORM_CAPABILITY_NAMES.map((candidate) => ({ candidate, score: nameAffinity(name, candidate) }))
@@ -132,11 +115,11 @@ function isPlatformCapabilityName(name: string): name is PlatformCapabilityName 
 
 function unknownCapabilityResult(name: string): PiWorkCallResult {
   const candidates = closestCapabilityNames(name);
-  const details: PiWorkCallErrorDetails = { action: name, error: "unknown_capability", candidates };
+  const details: PiWorkCallErrorDetails = { capability: name, error: "unknown_capability", candidates };
   const text = [
     `Error [unknown_capability]: there is no platform capability named \`${name}\`.`,
     `Closest names: ${candidates.join(", ")}.`,
-    `Call \`${SEARCH_ACTION}\` to get a capability's exact name and parameter shape, then execute it with \`{ action: "${CALL_ACTION}", name, arguments }\`.`,
+    `Call \`${PI_WORK_CALL_SEARCH_ACTION}\` to get a capability's exact name and parameter shape, then execute it with \`{ action: "${PI_WORK_CALL_CALL_ACTION}", name, arguments }\`.`,
   ].join(" ");
   return { content: [{ type: "text", text }], details, isError: true };
 }
@@ -147,20 +130,32 @@ interface ArgumentFailure {
   unknownField?: string;
 }
 
+function fieldNameOf(instancePath: string): string {
+  const segments = instancePath.split("/").filter(Boolean);
+  return segments[segments.length - 1] ?? "";
+}
+
 function argumentFailures(
   name: PlatformCapabilityName,
   errors: TLocalizedValidationError[],
 ): ArgumentFailure[] {
   const failures: ArgumentFailure[] = [];
   for (const error of errors) {
-    if (error.keyword === "boolean") continue;
+    const path = error.instancePath ? `arguments${error.instancePath.replace(/\//g, ".")}` : "arguments";
+    if (error.keyword === "boolean") {
+      failures.push({ path, message: `is not a parameter of ${name}`, unknownField: fieldNameOf(error.instancePath) });
+      continue;
+    }
     if (error.keyword === "additionalProperties") {
       for (const field of error.params.additionalProperties) {
-        failures.push({ path: `arguments.${field}`, message: `is not a parameter of ${name}`, unknownField: field });
+        failures.push({
+          path: path === "arguments" ? `arguments.${field}` : `${path}.${field}`,
+          message: `is not a parameter of ${name}`,
+          unknownField: field,
+        });
       }
       continue;
     }
-    const path = error.instancePath ? `arguments${error.instancePath.replace(/\//g, ".")}` : "arguments";
     if (error.keyword === "required") {
       for (const field of error.params.requiredProperties) {
         failures.push({ path: `${path}.${field}`, message: error.message });
@@ -169,13 +164,18 @@ function argumentFailures(
     }
     failures.push({ path, message: error.message });
   }
-  if (failures.length === 0) failures.push({ path: "arguments", message: "does not match the schema" });
-  return failures;
+  const seen = new Set<string>();
+  return failures.filter((failure) => {
+    const key = `${failure.path}\u0000${failure.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function invalidArgumentsResult(name: PlatformCapabilityName, failures: ArgumentFailure[]): PiWorkCallResult {
   const details: PiWorkCallErrorDetails = {
-    action: name,
+    capability: name,
     error: "invalid_arguments",
     failurePaths: failures.map((failure) => failure.path),
     unknownFields: failures.flatMap((failure) => (failure.unknownField ? [failure.unknownField] : [])),
@@ -208,7 +208,7 @@ async function callPlatformCapability(
   const candidate = args ?? {};
   const errors = capabilityValidator(name).Errors(candidate);
   if (errors.length > 0) return invalidArgumentsResult(name, argumentFailures(name, errors));
-  return PLATFORM_CAPABILITIES[name].run(candidate as never, dependencies);
+  return PLATFORM_CAPABILITIES[name].run(candidate, dependencies);
 }
 
 export async function runPiWorkCall(
@@ -217,7 +217,7 @@ export async function runPiWorkCall(
   turn: PiWorkCallTurn = { sessionId: "", userMessageTimestamps: [] },
   channels: ChannelActionDeps = channelActionDeps,
 ): Promise<PiWorkCallResult> {
-  if (params.action === SEARCH_ACTION) return searchPlatformCapabilities(params.query, params.limit);
+  if (params.action === PI_WORK_CALL_SEARCH_ACTION) return searchPlatformCapabilities(params.query, params.limit);
   return callPlatformCapability(params.name ?? "", params.arguments, { scheduler, turn, channels });
 }
 

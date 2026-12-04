@@ -50,9 +50,24 @@ describe("search 动作检索平台能力", () => {
   });
 
   it("大小写无关，按空白与标点切词，中文整串匹配", async () => {
-    expect(names(await search("SEND_WECHAT_MESSAGE").then((r) => r.details))).toContain("send_wechat_message");
+    expect(names((await search("SEND_WECHAT_MESSAGE")).details)).toContain("send_wechat_message");
     expect(names((await search("scheduled-task")).details)).toContain("propose_scheduled_task_change");
-    expect(names((await search("发微信")).details)).toEqual([]);
+    expect(names((await search("发微信")).details)).toContain("send_wechat_message");
+  });
+
+  it("中文词命中对应能力的中文检索词", async () => {
+    const messaging = names((await search("发微信")).details);
+    expect(messaging[0]).toBe("send_wechat_message");
+    expect(messaging).not.toContain("list_recent_sessions");
+
+    const scheduled = names((await search("定时任务", 20)).details);
+    expect(scheduled).toContain("list_scheduled_tasks");
+    expect(scheduled).toContain("propose_scheduled_task_change");
+    expect(scheduled).not.toContain("send_wechat_message");
+
+    const sessions = names((await search("会话", 20)).details);
+    expect(sessions).toContain("list_recent_sessions");
+    expect(sessions).toContain("get_session_info");
   });
 
   it("名字命中排在其余命中之前", async () => {

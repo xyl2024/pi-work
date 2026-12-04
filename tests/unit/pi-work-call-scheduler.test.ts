@@ -84,15 +84,15 @@ describe("runPiWorkCall 的定时任务动作", () => {
       listRuns: () => [run],
     });
 
-    expect((await runPiWorkCall(call("list_scheduled_tasks"), cap)).details.action).toBe("list_scheduled_tasks");
+    expect((await runPiWorkCall(call("list_scheduled_tasks"), cap)).details).toMatchObject({ capability: "list_scheduled_tasks" });
     expect((await runPiWorkCall(call("get_scheduled_task", { taskId: "t1" }), cap)).details).toEqual(
-      expect.objectContaining({ action: "get_scheduled_task", taskId: "t1" }),
+      expect.objectContaining({ capability: "get_scheduled_task", taskId: "t1" }),
     );
     expect((await runPiWorkCall(call("list_task_runs", { taskId: "t1", limit: 3 }), cap)).details).toEqual(
-      expect.objectContaining({ action: "list_task_runs", limit: 3, count: 1 }),
+      expect.objectContaining({ capability: "list_task_runs", limit: 3, count: 1 }),
     );
     expect((await runPiWorkCall(call("get_scheduled_task_options", { cwd: "/tmp" }), cap)).details).toEqual(
-      expect.objectContaining({ action: "get_scheduled_task_options", cwd: "/tmp", withTools: false }),
+      expect.objectContaining({ capability: "get_scheduled_task_options", cwd: "/tmp", withTools: false }),
     );
   });
 

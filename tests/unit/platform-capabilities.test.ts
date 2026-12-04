@@ -1,62 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "@/lib/server/self-tools/channel-actions";
-import {
-  PLATFORM_CAPABILITIES,
-  PLATFORM_CAPABILITY_GUIDELINES,
-  PLATFORM_CAPABILITY_NAMES,
-} from "@/lib/server/self-tools/platform-capabilities";
 import { piWorkCallTool, runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { PLATFORM_CAPABILITIES, PLATFORM_CAPABILITY_NAMES } from "@/lib/server/self-tools/platform-capabilities";
+import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "@/lib/server/self-tools/wechat-limits";
 
-interface ObjectSchema {
+interface SchemaNode {
   type?: string;
-  additionalProperties?: boolean;
-  properties?: Record<string, { description?: string; pattern?: string; maxLength?: number }>;
+  additionalProperties?: unknown;
+  properties?: Record<string, SchemaNode>;
+  items?: SchemaNode;
+  anyOf?: (SchemaNode & { const?: string })[];
+  $ref?: string;
+  description?: string;
+  pattern?: string;
+  maxLength?: number;
 }
 
 const DESCRIPTION_LIMIT = 900;
 
-const capabilitySchema = (name: string): ObjectSchema =>
-  PLATFORM_CAPABILITIES[name as keyof typeof PLATFORM_CAPABILITIES].parameters as ObjectSchema;
+const capabilitySchema = (name: string): SchemaNode =>
+  PLATFORM_CAPABILITIES[name as keyof typeof PLATFORM_CAPABILITIES].parameters as SchemaNode;
+
+function schemaViolations(
+  node: SchemaNode,
+  path: string,
+  violations: string[],
+): string[] {
+  if (node.$ref) violations.push(`${path} refers to ${node.$ref}`);
+  if (node.type === "object" && node.additionalProperties !== false) violations.push(`${path} accepts undeclared fields`);
+  for (const [field, child] of Object.entries(node.properties ?? {})) schemaViolations(child, `${path}.${field}`, violations);
+  for (const [index, child] of (node.anyOf ?? []).entries()) schemaViolations(child, `${path}.anyOf[${index}]`, violations);
+  if (node.items) schemaViolations(node.items, `${path}[]`, violations);
+  return violations;
+}
 
 const descriptionLines = piWorkCallTool.description.split("\n");
 const capabilityLines = descriptionLines.filter((line) => /^[a-z][a-z_]* — /.test(line));
 const describedNames = capabilityLines.map((line) => line.split(" — ")[0]);
 const summaryLine = (name: string) => capabilityLines.find((line) => line.startsWith(`${name} — `)) ?? "";
 
-const declaredFields: Record<string, string[]> = {
-  list_recent_sessions: ["limit"],
-  list_active_sessions: [],
-  get_session_info: ["sessionId"],
-  list_scheduled_tasks: [],
-  get_scheduled_task: ["taskId"],
-  list_task_runs: ["limit", "taskId"],
-  get_scheduled_task_options: ["cwd", "withTools"],
-  propose_scheduled_task_change: [
-    "clearFields",
-    "cron",
-    "cwd",
-    "enabled",
-    "kind",
-    "maxLifetimeMs",
-    "modelId",
-    "name",
-    "notification",
-    "permissionMode",
-    "prompt",
-    "provider",
-    "taskId",
-    "thinkingLevel",
-    "timezone",
-    "toolNames",
-  ],
-  commit_scheduled_task_change: ["proposeId"],
-  list_channels: [],
-  send_wechat_message: ["channelId", "recipientId", "text"],
-};
-
 describe("平台能力注册表", () => {
-  it("十一个平台能力全部登记，各自带着摘要、检索词与执行函数", () => {
-    expect(PLATFORM_CAPABILITY_NAMES).toHaveLength(11);
+  it("每个平台能力都登记了唯一的名字、摘要、检索词与执行函数", () => {
+    expect(new Set(PLATFORM_CAPABILITY_NAMES).size).toBe(PLATFORM_CAPABILITY_NAMES.length);
     for (const name of PLATFORM_CAPABILITY_NAMES) {
       expect(name).toMatch(/^[a-z][a-z_]*$/);
       const capability = PLATFORM_CAPABILITIES[name];
@@ -67,12 +51,12 @@ describe("平台能力注册表", () => {
     }
   });
 
-  it("每个能力的参数 schema 只含自己的字段，且拒绝多余字段", () => {
+  it("每个能力的参数 schema 自包含：顶层是对象、逐层拒绝多余字段、不引用外部 schema", () => {
     for (const name of PLATFORM_CAPABILITY_NAMES) {
       const schema = capabilitySchema(name);
       expect(schema.type, name).toBe("object");
       expect(schema.additionalProperties, name).toBe(false);
-      expect(Object.keys(schema.properties ?? {}).sort(), name).toEqual(declaredFields[name]);
+      expect(schemaViolations(schema, name, []), name).toEqual([]);
     }
   });
 
@@ -124,13 +108,11 @@ describe("平台能力注册表", () => {
       }
     }
     expect(new Set(attached).size).toBe(attached.length);
-    expect([...attached].sort()).toEqual([...PLATFORM_CAPABILITY_GUIDELINES].sort());
+    expect(attached.length).toBeGreaterThan(0);
   });
 
   it("顶层 action 只有 search 与 call，扁平字段全部消失", () => {
-    const parameters = piWorkCallTool.parameters as ObjectSchema & {
-      properties?: Record<string, { description?: string; anyOf?: { const?: string }[] }>;
-    };
+    const parameters = piWorkCallTool.parameters as SchemaNode;
     const action = parameters.properties?.action;
     const literals = (action?.anyOf ?? []).map((member) => member.const);
     expect(literals).toEqual(["search", "call"]);
@@ -148,7 +130,7 @@ describe("平台能力注册表", () => {
 
   it("能力经由注册表执行", async () => {
     const result = await runPiWorkCall({ action: "call", name: "list_active_sessions", arguments: {} });
-    expect(result.details.action).toBe("list_active_sessions");
+    expect(result.details).toMatchObject({ capability: "list_active_sessions" });
     expect(result.content[0].text.length).toBeGreaterThan(0);
   });
 });

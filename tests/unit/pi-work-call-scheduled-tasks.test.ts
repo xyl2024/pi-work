@@ -106,7 +106,7 @@ describe("propose_scheduled_task_change", () => {
     expect(kind).toBe("create");
     expect(payload).toMatchObject({ name: "喝水提醒", cron: "0 9 * * *", cwd: "/repo", prompt: "提醒我喝水" });
 
-    expect(result.details.action).toBe("propose_scheduled_task_change");
+    expect(result.details.capability).toBe("propose_scheduled_task_change");
     expect(result.details.proposeId).toBe("proposal-1");
     expect(result.details.nextRunText).toBe("明天 09:00（2026-03-02 09:00 UTC）");
     expect(result.content[0].text).toContain("喝水提醒");
