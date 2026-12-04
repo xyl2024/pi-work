@@ -9,6 +9,7 @@ import { buildSubagentSystemPromptBlock } from "@/lib/server/subagent-tool";
 import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
+import { piWorkCallTool } from "@/lib/server/self-tools/pi-work-call";
 
 const ENGLISH_LINE = /^[-\s]*[A-Za-z][A-Za-z0-9 ,.;:'"()\-/*_`#]*$/;
 
@@ -88,6 +89,7 @@ describe("translateSystemPrompt", () => {
       createWaitCommandTool(),
       createPiWorkBashTool("/tmp"),
       createPiWorkPowerShellTool("/tmp"),
+      piWorkCallTool,
     ];
     const snippets = tools.map((tool) => tool.promptSnippet).filter((snippet): snippet is string => !!snippet);
     const guidelines = tools.flatMap((tool) => tool.promptGuidelines ?? []);

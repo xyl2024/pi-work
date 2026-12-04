@@ -86,8 +86,12 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "向用户提出结构化的选择题。",
   },
   {
-    en: "Call Pi Work platform APIs: recent/active sessions and session detail.",
-    zh: "调用 Pi Work 平台 API：最近/活跃会话与会话详情。",
+    en: "Pi Work platform capabilities: search one to read its parameter shape and usage rules, then call it with its name and `arguments`.",
+    zh: "Pi Work 平台能力：先 search 一个能力读它的参数形状与使用规则，再用它的名字和 `arguments` 去 call。",
+  },
+  {
+    en: "When you are unsure of a platform capability's parameter shape, call `search` first — the `invalid_arguments` error body repeats the correct schema.",
+    zh: "不确定某个平台能力的参数形状时，先调用 `search`；`invalid_arguments` 的错误正文会回贴正确的 schema。",
   },
   {
     en: "Memory management guidelines:",
