@@ -4,6 +4,8 @@ export const AGENT_HOST_ACTIVITY_BACKGROUND_JOBS = "background_jobs";
 
 export const AGENT_HOST_ACTIVITY_SUBAGENT_TASKS = "subagent_tasks";
 
+export const AGENT_HOST_ACTIVITY_SCHEDULED_RUNS = "scheduled_runs";
+
 export interface AgentHostActivityRegistry {
   register(source: string, count: () => number): () => void;
   snapshot(): Record<string, number>;
@@ -52,6 +54,13 @@ export function registerDefaultAgentHostActivitySources(
     offJobs();
     offTasks();
   };
+}
+
+export function registerScheduledRunActivity(
+  registry: AgentHostActivityRegistry,
+  countRunningScheduledRuns: () => number,
+): () => void {
+  return registry.register(AGENT_HOST_ACTIVITY_SCHEDULED_RUNS, countRunningScheduledRuns);
 }
 
 declare global {

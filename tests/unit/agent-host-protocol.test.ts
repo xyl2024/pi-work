@@ -50,6 +50,7 @@ describe("agent host protocol codec", () => {
       { type: "command", id: "4", command: { kind: "close_session", sessionId: "s1" } },
       { type: "command", id: "5", command: { kind: "subscribe", sessionId: "s1" } },
       { type: "command", id: "6", command: { kind: "unsubscribe", sessionId: "s1" } },
+      { type: "command", id: "6b", command: { kind: "query", sessionId: "s1", action: "background_jobs" } },
       { type: "response", id: "7", ok: true, result: { sessionId: "s1" } },
       { type: "response", id: "8", ok: false, error: { code: "not_implemented", message: "no" } },
       eventFrame({ type: "agent_start" }),
@@ -152,6 +153,18 @@ describe("agent host protocol codec", () => {
       ok: false,
       reason: "malformed",
     });
+  });
+
+  it("reports a query with an unknown action as malformed", () => {
+    expect(
+      decodeAgentHostFrame('{"type":"command","id":"1","command":{"kind":"query","sessionId":"s1","action":"vibes"}}'),
+    ).toMatchObject({ ok: false, reason: "malformed" });
+  });
+
+  it("reports a query without a session id as malformed", () => {
+    expect(
+      decodeAgentHostFrame('{"type":"command","id":"1","command":{"kind":"query","action":"subagent_tasks"}}'),
+    ).toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("reports an open_session without a request as malformed", () => {

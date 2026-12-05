@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostTimers } from "@/lib/server/agent-host/host";
+import { createAgentHostActivityRegistry } from "@/lib/server/agent-host/activity";
+import type { SessionRuntime } from "@/lib/shared/session-runtime";
 import type { AgentHostFrame } from "@/lib/shared/agent-host-protocol";
 import { createFakeAgentSession, type FakeAgentSession } from "./support/fake-agent-session";
 import { createMemoryLinkPair, type AgentHostLinkPair } from "./support/agent-host-memory-link";
@@ -248,3 +250,74 @@ describe("agent host idle window", () => {
   });
 });
 
+
+describe("agent host activity sources", () => {
+  function stubRuntime(source: "user" | "scheduled", isRunning: () => boolean): SessionRuntime {
+    return {
+      sessionId: "session-1",
+      sessionFile: "/tmp/session-1.jsonl",
+      gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+      toolSelection: "all",
+      permissionMode: "auto_deny",
+      isBackgroundSession: source === "scheduled",
+      model: null,
+      source,
+      isAlive: () => true,
+      isRunning,
+      isCompacting: () => false,
+      getContextUsage: () => undefined,
+      effectiveSystemPrompt: () => "prompt",
+      lastAssistantMessage: () => null,
+      appendSessionInfo: () => {},
+      appendCustomEntry: () => {},
+      backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
+      setToolSelection: () => {},
+      applyTransientPermissionMode: () => {},
+      emitSuggestion: () => {},
+      emitTreeUpdate: () => {},
+      onEvent: () => () => {},
+      onDestroy: () => () => {},
+      snapshotPendingGates: () => [],
+      send: async () => null,
+      destroy: () => {},
+    };
+  }
+
+  async function openWith(source: "user" | "scheduled", isRunning: () => boolean) {
+    const registry = createAgentHostActivityRegistry();
+    const pair = createMemoryLinkPair();
+    const host = createAgentHost({
+      link: pair.host,
+      idleExitMs: 60_000,
+      onStop: () => {},
+      activity: registry,
+      openSession: async () => stubRuntime(source, isRunning),
+    });
+    pair.host.onFrame((frame) => {
+      if (frame.type === "command") host.handleCommand(frame);
+    });
+    await new Promise<void>((resolve) => {
+      pair.mother.onFrame((frame) => {
+        if (frame.type === "response") resolve();
+      });
+      pair.mother.send({ ...openRequest(), id: "open-activity" });
+    });
+    return { registry, pair, host };
+  }
+
+  it("keeps the host busy while a scheduled turn is running", async () => {
+    let running = true;
+    const { registry } = await openWith("scheduled", () => running);
+
+    expect(registry.snapshot().scheduled_runs).toBe(1);
+    running = false;
+    expect(registry.snapshot().scheduled_runs).toBe(0);
+  });
+
+  it("does not register a foreground turn as scheduled activity", async () => {
+    const { registry } = await openWith("user", () => true);
+
+    expect(registry.snapshot().scheduled_runs).toBe(0);
+    expect(registry.isActive()).toBe(false);
+  });
+});

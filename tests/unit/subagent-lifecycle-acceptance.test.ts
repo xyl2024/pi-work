@@ -51,12 +51,14 @@ beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "pi-work-subagent-acceptance-"));
   process.env.PI_WORK_SUBAGENTS_DB = join(dir, "subagents.db");
   process.env.PI_WORK_DATA_DIR = join(dir, "data");
+  process.env.PI_WORK_AGENT_IN_PROCESS = "1";
 });
 
 afterAll(() => {
   resetGlobals();
   delete process.env.PI_WORK_SUBAGENTS_DB;
   delete process.env.PI_WORK_DATA_DIR;
+  delete process.env.PI_WORK_AGENT_IN_PROCESS;
   rmSync(dir, { recursive: true, force: true });
 });
 

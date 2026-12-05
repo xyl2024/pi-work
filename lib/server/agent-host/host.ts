@@ -4,6 +4,7 @@ import {
   AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
   AGENT_HOST_TURN_SEND_COMMANDS,
+  type AgentHostBackgroundJobDetail,
   type AgentHostCommand,
   type AgentHostCommandFrame,
   type AgentHostErrorCode,
@@ -11,11 +12,18 @@ import {
   type AgentHostGateAction,
   type AgentHostHostStatus,
   type AgentHostOpenSessionRequest,
+  type AgentHostQueryAction,
   type AgentHostSessionSnapshot,
+  type AgentHostStopAllSubagentsDetail,
+  type AgentHostSubagentTasksDetail,
 } from "../../shared/agent-host-protocol";
 import type { SessionRuntime, SessionRuntimeBackgroundWork } from "../../shared/session-runtime";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
+import { readBackgroundJobViews } from "../background-jobs-view";
+import { listSubagentTasks } from "../subagent-store";
+import { getExistingSubagentTaskManager, stopAllSubagentTasksForParent } from "../subagent-tasks";
+import { getAgentHostActivityRegistry, registerScheduledRunActivity, type AgentHostActivityRegistry } from "./activity";
 import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host");
@@ -52,12 +60,19 @@ export interface AgentHostTimers {
   clear(handle: unknown): void;
 }
 
+export interface AgentHostOpenedSession {
+  runtime: SessionRuntime;
+  realSessionId?: string;
+}
+
 export interface AgentHostOptions {
   link: AgentHostLink;
-  openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime>;
+  openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime | AgentHostOpenedSession>;
   idleExitMs: number;
   onStop(reason: AgentHostStopReason): void;
   countWork?: (sessionId: string) => SessionRuntimeBackgroundWork;
+  querySessionDetail?: (sessionId: string, action: AgentHostQueryAction) => unknown;
+  activity?: AgentHostActivityRegistry;
   now?: () => number;
   timers?: AgentHostTimers;
 }
@@ -81,9 +96,10 @@ const systemTimers: AgentHostTimers = {
   clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-function snapshotOf(runtime: SessionRuntime): AgentHostSessionSnapshot {
+function snapshotOf(runtime: SessionRuntime, realSessionId: string): AgentHostSessionSnapshot {
   return {
     sessionId: runtime.sessionId,
+    realSessionId,
     sessionFile: runtime.sessionFile,
     toolSelection: runtime.toolSelection,
     permissionMode: runtime.permissionMode,
@@ -118,14 +134,65 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function unwrapOpened(opened: SessionRuntime | AgentHostOpenedSession): AgentHostOpenedSession {
+  return "runtime" in opened ? opened : { runtime: opened };
+}
+
+function realSessionIdOf(runtime: SessionRuntime, fallback: string): string {
+  const value = (runtime as { realSessionId?: unknown }).realSessionId;
+  return typeof value === "string" && value.length > 0 ? value : fallback;
+}
+
+export function readBackgroundJobDetails(sessionId: string): AgentHostBackgroundJobDetail[] {
+  return readBackgroundJobViews(sessionId);
+}
+
+export function readSubagentTasksDetail(sessionId: string): AgentHostSubagentTasksDetail {
+  const manager = getExistingSubagentTaskManager();
+  const tasks = listSubagentTasks(sessionId).map((task) => ({
+    taskId: task.taskId,
+    status: manager?.liveStatus(sessionId, task.taskId) ?? null,
+  }));
+  return { isStopping: manager?.isStopping(sessionId) ?? false, tasks };
+}
+
+export function stopAllSubagentTasks(sessionId: string): AgentHostStopAllSubagentsDetail {
+  return stopAllSubagentTasksForParent(sessionId);
+}
+
+function defaultQuerySessionDetail(sessionId: string, action: AgentHostQueryAction): unknown {
+  switch (action) {
+    case "background_jobs":
+      return readBackgroundJobDetails(sessionId);
+    case "subagent_tasks":
+      return readSubagentTasksDetail(sessionId);
+    case "stop_all_subagent_tasks":
+      return stopAllSubagentTasks(sessionId);
+  }
+}
+
 export function createAgentHost(options: AgentHostOptions): AgentHost {
   const { link } = options;
   const now = options.now ?? (() => Date.now());
   const timers = options.timers ?? systemTimers;
   const countWork = options.countWork ?? countSessionBackgroundWork;
+  const querySessionDetail = options.querySessionDetail ?? defaultQuerySessionDetail;
   const sessions = new Map<string, HostSession>();
   let idleHandle: unknown = null;
   let stopped = false;
+
+  const countRunningScheduledRuns = (): number => {
+    let count = 0;
+    for (const entry of sessions.values()) {
+      if (entry.runtime.source === "scheduled" && entry.runtime.isRunning()) count += 1;
+    }
+    return count;
+  };
+
+  const releaseScheduledRuns = registerScheduledRunActivity(
+    options.activity ?? getAgentHostActivityRegistry(),
+    countRunningScheduledRuns,
+  );
 
   const status = (value: AgentHostHostStatus): void => {
     link.send({ type: "host_status", status: value, at: now() });
@@ -160,6 +227,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
   const stop = (reason: AgentHostStopReason): void => {
     if (stopped) return;
     stopped = true;
+    releaseScheduledRuns();
     cancelIdleExit();
     for (const sessionId of [...sessions.keys()]) {
       closeSession(sessionId);
@@ -184,11 +252,13 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
   const openSession = async (frame: AgentHostCommandFrame, request: AgentHostOpenSessionRequest): Promise<void> => {
     const existing = sessions.get(request.sessionId);
     if (existing?.runtime.isAlive()) {
-      respondOk(frame.id, snapshotOf(existing.runtime));
+      respondOk(frame.id, snapshotOf(existing.runtime, realSessionIdOf(existing.runtime, request.sessionId)));
       return;
     }
     cancelIdleExit();
-    const runtime = await options.openSession(request);
+    const opened = unwrapOpened(await options.openSession(request));
+    const runtime = opened.runtime;
+    const realSessionId = opened.realSessionId ?? realSessionIdOf(runtime, request.sessionId);
     const sessionId = request.sessionId;
     const entry: HostSession = {
       runtime,
@@ -208,7 +278,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
     });
     sessions.set(sessionId, entry);
     status("busy");
-    respondOk(frame.id, snapshotOf(runtime));
+    respondOk(frame.id, snapshotOf(runtime, realSessionId));
   };
 
   const dispatch = async (frame: AgentHostCommandFrame, command: AgentHostCommand): Promise<void> => {
@@ -251,6 +321,10 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       }
       case "work_status": {
         respondOk(frame.id, countWork(command.sessionId));
+        return;
+      }
+      case "query": {
+        respondOk(frame.id, querySessionDetail(command.sessionId, command.action));
         return;
       }
       case "send":
