@@ -31,4 +31,8 @@ ADR-0077 留下了两条算高度的公式（预算 `resolveStreamingViewportHei
 - 内容填满可见空间后视口内部滚动，transcript 同时滚到底部，用户消息恰好贴在可见区域顶部。
 - 极端布局（窗口很矮、用户消息比一屏还高、视口下方还有大面板）下视口会缩到 0：此时可见区域已经不够放用户消息，优先保住用户的输入。这是刻意的取舍，不是遗漏。
 - 底部状态浮层（`STREAMING_STATUS_ROW_HEIGHT_PX`）不再单独预留：`padding-bottom` 加视口外边距已经足够让浮层不压到视口内容。`STREAMING_TRANSCRIPT_PADDING_*`、`STREAMING_USER_MESSAGE_GAP_PX`、`STREAMING_VIEWPORT_TRAILING_SPACE_PX` 一并删除。
-- 视口之后新增内容流元素时必须留在视口之后（`AskUserQuestionsPanel` 的位置约定），否则它的高度不会被扣掉。
+- 视口之后新增的内容流元素必须留在视口之后，否则它的高度不会被扣掉；这条约束至今有效。
+
+## 修订 2026-12
+
+上文最后一条曾以 `AskUserQuestionsPanel` 为位置约定的例子与它自己的锚地。提问不再是挂在 transcript 之下的面板，而是一张锚在工具调用位置的卡片（ADR-0100），因此它不再属于「视口之后的新增元素」，也不再需要为它扣高度。除此之外本文的决策与后果不变：高度仍只取两侧实测几何，输入里没有任何会被高度影响的量。
