@@ -105,6 +105,12 @@ export function nextSandboxMode(mode: SandboxMode): SandboxMode {
 
 export type SandboxBadgeKind = "read-only" | "full-access";
 
+export function sandboxBadgeDescription(badge: SandboxBadgeKind): string {
+  return badge === "full-access"
+    ? "This session can write anywhere."
+    : "This session can read but not write.";
+}
+
 export function sandboxBadgeOf(policy: SandboxPolicy): SandboxBadgeKind | null {
   if (policy.mode === "full-access") return "full-access";
   if (policy.mode === "read-only") return "read-only";

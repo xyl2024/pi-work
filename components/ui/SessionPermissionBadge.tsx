@@ -5,6 +5,7 @@ import { useSandboxCapability } from "@/hooks/useSandboxCapability";
 import { useSessionSandboxPolicy } from "@/hooks/sandboxPolicyStore";
 import {
   SANDBOX_MODE_LABEL,
+  sandboxBadgeDescription,
   sandboxBadgeOf,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
@@ -32,9 +33,7 @@ export function SessionPermissionBadge({
 
   const color = badge === "full-access" ? FULL_ACCESS_RED : "var(--text-muted)";
   const label = t(SANDBOX_MODE_LABEL[policy.mode]);
-  const description = badge === "full-access"
-    ? t("This session can write anywhere and never asks.")
-    : t("This session can read but not write.");
+  const description = t(sandboxBadgeDescription(badge));
   const note = sandboxModeChoice(capability, policy.mode).note;
 
   return (
