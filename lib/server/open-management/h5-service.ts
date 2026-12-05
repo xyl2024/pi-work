@@ -14,6 +14,10 @@ import { registerH5Instance, clearH5Instances, isH5InstanceActive } from "./h5-i
 import { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT } from "../../shared/h5-limits";
 import { resolveSessionPath } from "../session-reader";
 import { readSessionSandboxPolicy } from "../session-sandbox-policy";
+import {
+  isSessionPermissionDecision,
+  type SessionPermissionDecision,
+} from "../../shared/permission-decisions";
 import { listH5Sessions } from "./h5-session-list";
 import {
   bindH5Session,
@@ -46,7 +50,7 @@ export interface H5StatusSnapshot {
   queuedFollowUps: number;
 }
 
-export type H5PermissionDecision = "allowed_once" | "rejected";
+export type H5PermissionDecision = SessionPermissionDecision;
 
 export interface H5Session {
   readonly sessionId?: string;
@@ -543,7 +547,7 @@ export async function handleH5Permission(
     return json({ invalid_request: "toolCallId" }, 400);
   }
   const decision = payload.decision;
-  if (decision !== "allowed_once" && decision !== "rejected") {
+  if (!isSessionPermissionDecision(decision)) {
     return json({ invalid_request: "decision" }, 400);
   }
   const session = await port.findSession({ slug, instanceId });

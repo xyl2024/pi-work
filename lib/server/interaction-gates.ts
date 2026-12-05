@@ -1,18 +1,11 @@
 import type { SessionEvent } from "../shared/session-events";
 import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "../shared/sandbox-policy";
+import { isPermissionDecision, type PermissionDecision } from "../shared/permission-decisions";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
 
-const PERMISSION_DECISIONS = ["allowed_once", "rejected", "cancelled", "unavailable"] as const;
-
-export type PermissionDecision = (typeof PERMISSION_DECISIONS)[number];
-
-export function isPermissionDecision(value: unknown): value is PermissionDecision {
-  return (
-    typeof value === "string" && (PERMISSION_DECISIONS as readonly string[]).includes(value)
-  );
-}
+export { isPermissionDecision, type PermissionDecision };
 
 export interface PermissionGateRequest {
   toolCallId: string;
