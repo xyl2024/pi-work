@@ -4,7 +4,7 @@ import { listDeclarableTools } from "@/lib/server/tool-catalog";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 
 const mocks = vi.hoisted(() => ({
-  supervisor: { link: vi.fn() },
+  supervisor: { link: vi.fn(), isRunning: vi.fn(() => true) },
 }));
 
 vi.mock("@/lib/server/agent-host/supervisor", () => ({
@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.PI_WORK_AGENT_IN_PROCESS;
   mocks.supervisor.link.mockReset();
+  mocks.supervisor.isRunning.mockReturnValue(true);
 });
 
 describe("declarable tool catalog", () => {
@@ -81,6 +82,22 @@ describe("POST /api/agent/tools", () => {
     expect(names(body.data?.available ?? [])).toEqual(
       names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
     );
+  });
+
+  it("answers from this process without starting a host when none is running", async () => {
+    mocks.supervisor.isRunning.mockReturnValue(false);
+    const response = await POST(new Request("http://localhost/api/agent/tools", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ cwd: process.cwd() }),
+    }));
+    const body = await response.json() as { data?: { available: Array<{ name: string }> } };
+
+    expect(response.status).toBe(200);
+    expect(names(body.data?.available ?? [])).toEqual(
+      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
+    );
+    expect(mocks.supervisor.link).not.toHaveBeenCalled();
   });
 
   it("lists the same catalog in the in-process mode", async () => {
