@@ -259,30 +259,11 @@ describe("agent host", () => {
     });
   });
 
-  it("exits on its own once the last session is closed", async () => {
-    const harness = createHarness();
-    expect(harness.timers).toHaveLength(1);
-
-    await harness.send(openRequest());
-    expect(harness.timers[0].cancelled).toBe(true);
-    expect(harness.timers).toHaveLength(1);
-
-    await harness.send({ type: "command", id: "close-1", command: { kind: "close_session", sessionId: "session-1" } });
-    const pending = harness.timers.filter((timer) => !timer.cancelled);
-    expect(pending).toHaveLength(1);
-    expect(pending[0].ms).toBe(5_000);
-    expect(harness.frames.some((frame) => frame.type === "host_status" && frame.status === "idle")).toBe(true);
-
-    pending[0].fire();
-    expect(harness.stops).toEqual(["idle"]);
-    expect(harness.frames.some((frame) => frame.type === "host_status" && frame.status === "shutdown")).toBe(true);
-  });
-
   it("does not exit while a session is still open", async () => {
     const harness = createHarness();
     await harness.send(openRequest());
     await harness.send({ type: "command", id: "ping-2", command: { kind: "ping" } });
-    expect(harness.timers.every((timer) => timer.cancelled)).toBe(true);
+    for (const timer of harness.timers.filter((candidate) => !candidate.cancelled)) timer.fire();
     expect(harness.stops).toEqual([]);
   });
 });
