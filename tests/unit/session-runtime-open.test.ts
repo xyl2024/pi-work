@@ -41,7 +41,7 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({
   SessionManager: { open: mocks.openSessionFile },
 }));
 
-import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
+import { openSessionForRuntime, startSessionRuntime } from "@/lib/server/session-runtime-open";
 
 function stubRuntime(sessionId: string): SessionRuntime {
   return {
@@ -250,5 +250,89 @@ describe("runtime mode switch", () => {
     expect(resolveAgentRuntimeMode({})).toBe("host");
     expect(resolveAgentRuntimeMode({ PI_WORK_AGENT_IN_PROCESS: "1" })).toBe("in-process");
     expect(resolveAgentRuntimeMode({ PI_WORK_AGENT_IN_PROCESS: "0" })).toBe("host");
+  });
+});
+
+describe("starting a session runtime for an entry", () => {
+  it("hands the entry's request to the host and reports the host session id", async () => {
+    const wired = wireHostLink();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+
+    const started = await startSessionRuntime({
+      sessionId: "__turn__1",
+      sessionFile: "",
+      cwd: "/work",
+      toolNames: "all",
+      source: "scheduled",
+      options: { permissionMode: "auto_deny" },
+    });
+
+    expect(wired.requests).toEqual([
+      {
+        sessionId: "__turn__1",
+        sessionFile: null,
+        cwd: "/work",
+        toolNames: "all",
+        source: "scheduled",
+        options: { permissionMode: "auto_deny" },
+      },
+    ]);
+    expect(started.realSessionId).toBe("__turn__1");
+    expect(started.runtime.sessionId).toBe("__turn__1");
+    expect(getRegistry().get("__turn__1")).toBe(started.runtime);
+  });
+
+  it("reports the real session id the host assigned to a new session", async () => {
+    const pair = createMemoryLinkPair();
+    const host = createAgentHost({
+      link: pair.host,
+      idleExitMs: 60_000,
+      onStop: () => {},
+      openSession: async (request) => ({
+        runtime: { ...stubRuntime(request.sessionId), realSessionId: "real-42", sessionFile: "/sessions/real-42.jsonl" },
+        realSessionId: "real-42",
+      }),
+    });
+    pair.host.onFrame((frame) => {
+      if (frame.type === "command") host.handleCommand(frame);
+    });
+    mocks.supervisor.link.mockReturnValue(pair.mother);
+
+    const started = await startSessionRuntime({
+      sessionId: "__open_api__1",
+      sessionFile: "",
+      cwd: "/work",
+      source: "scheduled",
+    });
+
+    expect(started.realSessionId).toBe("real-42");
+    expect(started.runtime.realSessionId).toBe("real-42");
+    expect(started.runtime.sessionFile).toBe("/sessions/real-42.jsonl");
+  });
+
+  it("starts the same unattended tier in this process when the mode is in-process", async () => {
+    process.env.PI_WORK_AGENT_IN_PROCESS = "1";
+    const runtime = stubRuntime("scheduled");
+    mocks.startRpcSession.mockResolvedValue({ session: runtime, realSessionId: "real-7" });
+
+    const started = await startSessionRuntime({
+      sessionId: "scheduled",
+      sessionFile: "/sessions/scheduled.jsonl",
+      cwd: "/work",
+      toolNames: "all",
+      source: "scheduled",
+      options: { permissionMode: "full_access" },
+    });
+
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      "scheduled",
+      "/sessions/scheduled.jsonl",
+      "/work",
+      "all",
+      "scheduled",
+      { permissionMode: "full_access" },
+    );
+    expect(started.realSessionId).toBe("real-7");
+    expect(started.runtime).toBe(runtime);
   });
 });

@@ -15,7 +15,7 @@ import type { SessionRuntime } from "@/lib/shared/session-runtime";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 
 const IDLE_EXIT_MS = 5_000;
-const SCHEDULED_RUNS = "scheduled_runs";
+const CUSTOM_SOURCE = "custom_probe";
 
 interface StubRuntime extends SessionRuntime {
   running: boolean;
@@ -78,7 +78,7 @@ interface ScheduledTimer {
 
 interface Harness {
   activity: ReturnType<typeof createAgentHostActivityRegistry>;
-  counts: { jobs: number; tasks: number; scheduledRuns: number };
+  counts: { jobs: number; tasks: number; customSource: number };
   runtime(): StubRuntime;
   stops: AgentHostStopReason[];
   timers: ScheduledTimer[];
@@ -92,10 +92,10 @@ interface Harness {
 
 function createHarness(): Harness {
   const activity = createAgentHostActivityRegistry();
-  const counts = { jobs: 0, tasks: 0, scheduledRuns: 0 };
+  const counts = { jobs: 0, tasks: 0, customSource: 0 };
   activity.register(AGENT_HOST_ACTIVITY_BACKGROUND_JOBS, () => counts.jobs);
   activity.register(AGENT_HOST_ACTIVITY_SUBAGENT_TASKS, () => counts.tasks);
-  activity.register(SCHEDULED_RUNS, () => counts.scheduledRuns);
+  activity.register(CUSTOM_SOURCE, () => counts.customSource);
 
   const pair = createMemoryLinkPair();
   const timers: ScheduledTimer[] = [];
@@ -217,7 +217,7 @@ describe("agent host idle sources", () => {
     runtime.pending = [{ type: "permission_request", toolCallId: "call-1", ruleName: "bash", command: "rm -rf /" }];
     harness.counts.jobs = 2;
     harness.counts.tasks = 1;
-    harness.counts.scheduledRuns = 1;
+    harness.counts.customSource = 1;
 
     expect(harness.snapshot()).toEqual({
       [AGENT_HOST_ACTIVITY_SESSIONS]: 1,
@@ -226,7 +226,7 @@ describe("agent host idle sources", () => {
       [AGENT_HOST_ACTIVITY_COMPACTING]: 1,
       [AGENT_HOST_ACTIVITY_BACKGROUND_JOBS]: 2,
       [AGENT_HOST_ACTIVITY_SUBAGENT_TASKS]: 1,
-      [SCHEDULED_RUNS]: 1,
+      [CUSTOM_SOURCE]: 1,
     });
   });
 
@@ -239,7 +239,7 @@ describe("agent host idle sources", () => {
     runtime.pending = [{ type: "permission_request", toolCallId: "call-1", ruleName: "bash", command: "rm -rf /" }];
     harness.counts.jobs = 1;
     harness.counts.tasks = 1;
-    harness.counts.scheduledRuns = 1;
+    harness.counts.customSource = 1;
 
     harness.tick();
     expect(harness.stops).toEqual([]);
@@ -247,7 +247,7 @@ describe("agent host idle sources", () => {
     await harness.close();
     harness.counts.jobs = 0;
     harness.counts.tasks = 0;
-    harness.counts.scheduledRuns = 0;
+    harness.counts.customSource = 0;
     runtime.running = false;
     runtime.compacting = false;
     runtime.pending = [];
@@ -293,7 +293,7 @@ describe("agent host idle sources", () => {
     },
     { source: AGENT_HOST_ACTIVITY_BACKGROUND_JOBS, hold: (harness) => { harness.counts.jobs = 1; } },
     { source: AGENT_HOST_ACTIVITY_SUBAGENT_TASKS, hold: (harness) => { harness.counts.tasks = 1; } },
-    { source: SCHEDULED_RUNS, hold: (harness) => { harness.counts.scheduledRuns = 1; } },
+    { source: CUSTOM_SOURCE, hold: (harness) => { harness.counts.customSource = 1; } },
   ];
 
   for (const testCase of cases) {

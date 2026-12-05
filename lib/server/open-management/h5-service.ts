@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { getRpcSession, startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import { getRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import { startSessionRuntime } from "../session-runtime-open";
 import type { SessionRuntime } from "../../shared/session-runtime";
 import { readConfig } from "../config";
 import { basenameOf } from "../../shared/cwd-basename";
@@ -263,15 +264,14 @@ async function startH5RpcSession(
   cwd: string,
   config: H5Config,
 ) {
-  const started = await startRpcSession(
+  return await startSessionRuntime({
     sessionId,
     sessionFile,
     cwd,
-    config.toolNames,
-    SESSION_SOURCE,
-    h5RuntimeOptions(config),
-  );
-  return started;
+    ...(config.toolNames !== undefined ? { toolNames: config.toolNames } : {}),
+    source: SESSION_SOURCE,
+    options: h5RuntimeOptions(config),
+  });
 }
 
 function liveSessionOf(input: H5SessionInput): H5Session | null {
@@ -291,29 +291,29 @@ export const rpcH5SessionPort: H5SessionPort = {
     if (live) return live;
     const mapping = readH5SessionMapping(input.key.slug, input.key.instanceId);
     if (mapping && mapping.sessionFile && existsSync(mapping.sessionFile)) {
-      const { session, realSessionId } = await startH5RpcSession(
+      const opened = await startH5RpcSession(
         mapping.sessionId,
         mapping.sessionFile,
         input.cwd,
         input.config,
       );
-      if (realSessionId !== mapping.sessionId) {
+      if (opened.realSessionId !== mapping.sessionId) {
         writeH5SessionMapping(input.key.slug, input.key.instanceId, {
-          sessionId: realSessionId,
-          sessionFile: session.sessionFile ?? mapping.sessionFile,
+          sessionId: opened.realSessionId,
+          sessionFile: opened.runtime.sessionFile || mapping.sessionFile,
           source: sessionSourceOf(mapping.source),
         });
       }
-      return new RpcH5Session(session, realSessionId, input.cwd);
+      return new RpcH5Session(opened.runtime, opened.realSessionId, input.cwd);
     }
     const tempKey = `__h5__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const { session, realSessionId } = await startH5RpcSession(tempKey, "", input.cwd, input.config);
+    const opened = await startH5RpcSession(tempKey, "", input.cwd, input.config);
     writeH5SessionMapping(input.key.slug, input.key.instanceId, {
-      sessionId: realSessionId,
-      sessionFile: session.sessionFile ?? "",
+      sessionId: opened.realSessionId,
+      sessionFile: opened.runtime.sessionFile ?? "",
       source: "h5",
     });
-    return new RpcH5Session(session, realSessionId, input.cwd);
+    return new RpcH5Session(opened.runtime, opened.realSessionId, input.cwd);
   },
 
   async findSession(key: H5SessionKey): Promise<H5Session | null> {
@@ -399,7 +399,7 @@ export async function handleH5NewSession(req: Request, slug: string): Promise<Re
 
   const previous = readH5SessionMapping(slug, instanceId);
   const tempKey = `__h5__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  let started: Awaited<ReturnType<typeof startRpcSession>>;
+  let started: Awaited<ReturnType<typeof startH5RpcSession>>;
   try {
     started = await startH5RpcSession(tempKey, "", resolved.cwd, resolved.config);
   } catch {
@@ -407,11 +407,11 @@ export async function handleH5NewSession(req: Request, slug: string): Promise<Re
   }
   const bound = bindH5Session(slug, instanceId, {
     sessionId: started.realSessionId,
-    sessionFile: started.session.sessionFile ?? "",
+    sessionFile: started.runtime.sessionFile ?? "",
     source: "h5" satisfies SessionSourceKind,
   });
   if (!bound.ok) {
-    started.session.destroy();
+    started.runtime.destroy();
     return json({ error: bound.conflict }, 409);
   }
   if (previous && previous.sessionId !== started.realSessionId) {

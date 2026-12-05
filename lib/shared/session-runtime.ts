@@ -34,6 +34,7 @@ export interface SessionRuntimeBackgroundWork {
 
 export interface SessionRuntime {
   readonly sessionId: string;
+  readonly realSessionId?: string;
   readonly sessionFile: string;
   readonly gates: SessionRuntimeGates;
   readonly toolSelection: ToolSelection;

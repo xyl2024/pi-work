@@ -4,6 +4,7 @@ import type { SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session
 import type { SubagentTaskOrigin, SubagentTaskStatus, ToolSelection } from "./types";
 import type { SessionPermissionMode } from "./permission-mode";
 import type { LlmAuditSource } from "./llm-audit-types";
+import type { BackgroundJobView } from "./background-jobs";
 
 export const AGENT_HOST_PROTOCOL_VERSION = 1;
 
@@ -54,6 +55,7 @@ export interface AgentHostOpenSessionRequest {
 
 export interface AgentHostSessionSnapshot {
   sessionId: string;
+  realSessionId: string;
   sessionFile: string;
   toolSelection: ToolSelection;
   permissionMode: SessionPermissionMode;
@@ -133,6 +135,31 @@ export interface AgentHostWechatSendResult {
   };
 }
 
+export const AGENT_HOST_QUERY_ACTIONS = [
+  "background_jobs",
+  "subagent_tasks",
+  "stop_all_subagent_tasks",
+] as const;
+
+export type AgentHostQueryAction = (typeof AGENT_HOST_QUERY_ACTIONS)[number];
+
+export type AgentHostBackgroundJobDetail = BackgroundJobView;
+
+export interface AgentHostSubagentTaskLive {
+  taskId: string;
+  status: SubagentTaskStatus | null;
+}
+
+export interface AgentHostSubagentTasksDetail {
+  isStopping: boolean;
+  tasks: AgentHostSubagentTaskLive[];
+}
+
+export interface AgentHostStopAllSubagentsDetail {
+  stopped: number;
+  stopping: boolean;
+}
+
 export type AgentHostCommand =
   | { kind: "open_session"; request: AgentHostOpenSessionRequest }
   | {
@@ -147,6 +174,7 @@ export type AgentHostCommand =
   | { kind: "unsubscribe"; sessionId: string }
   | { kind: "work_status"; sessionId: string }
   | AgentHostActionCommand
+  | { kind: "query"; sessionId: string; action: AgentHostQueryAction }
   | { kind: "ping" };
 
 export type AgentHostCommandKind = AgentHostCommand["kind"];
@@ -160,6 +188,7 @@ export const AGENT_HOST_COMMAND_KINDS = [
   "unsubscribe",
   "work_status",
   "action",
+  "query",
   "ping",
 ] as const;
 
@@ -255,6 +284,7 @@ const STATUS_SET: ReadonlySet<string> = new Set(AGENT_HOST_HOST_STATUSES);
 const COMMAND_KIND_SET: ReadonlySet<string> = new Set(AGENT_HOST_COMMAND_KINDS);
 const GATE_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_GATE_ACTIONS);
 const ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_ACTIONS);
+const QUERY_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_QUERY_ACTIONS);
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(AGENT_HOST_ERROR_CODES);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -290,8 +320,13 @@ function decodeCommand(value: unknown): AgentHostCommand | null {
     return value as unknown as AgentHostCommand;
   }
   if (kind === "action") {
-    if (typeof value.sessionId !== "string") return null;
+    if (!nonEmptyString(value.sessionId)) return null;
     if (typeof value.action !== "string" || !ACTION_SET.has(value.action)) return null;
+    return value as unknown as AgentHostCommand;
+  }
+  if (kind === "query") {
+    if (!nonEmptyString(value.sessionId)) return null;
+    if (typeof value.action !== "string" || !QUERY_ACTION_SET.has(value.action)) return null;
     return value as unknown as AgentHostCommand;
   }
   if (!nonEmptyString(value.sessionId)) return null;

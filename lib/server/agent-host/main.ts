@@ -1,5 +1,5 @@
 import { hostProtocolOut } from "./install-stdout-guard";
-import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostStopReason } from "./host";
+import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostOpenedSession, type AgentHostStopReason } from "./host";
 import {
   getAgentHostActivityRegistry,
   registerDefaultAgentHostActivitySources,
@@ -10,7 +10,6 @@ import { prepareAgentHostAuditDatabases } from "./audit-databases";
 import { startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
 import { createLogger } from "../logger";
 import type { AgentHostOpenSessionRequest } from "../../shared/agent-host-protocol";
-import type { SessionRuntime } from "../../shared/session-runtime";
 
 const log = createLogger("agent-host-main");
 
@@ -51,7 +50,7 @@ const link = createAgentHostLink(duplex);
 
 bindMotherLink(link);
 
-function openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime> {
+function openSession(request: AgentHostOpenSessionRequest): Promise<AgentHostOpenedSession> {
   ensureAuditDatabases();
   return startRpcSession(
     request.sessionId,
@@ -60,7 +59,7 @@ function openSession(request: AgentHostOpenSessionRequest): Promise<SessionRunti
     request.toolNames,
     request.source ?? "user",
     (request.options ?? {}) as StartRpcSessionOptions,
-  ).then((started) => started.session);
+  ).then((started) => ({ runtime: started.session, realSessionId: started.realSessionId }));
 }
 
 const releaseActivitySources = registerDefaultAgentHostActivitySources(getAgentHostActivityRegistry());
