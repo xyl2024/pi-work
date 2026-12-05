@@ -224,6 +224,17 @@ export class BackgroundShellJobs {
     return this.sessions.get(sessionId)?.jobs.get(jobId);
   }
 
+  runningCount(sessionId?: string): number {
+    const sessions = sessionId === undefined
+      ? [...this.sessions.values()]
+      : [this.sessions.get(sessionId)].filter((session) => session !== undefined);
+    let running = 0;
+    for (const session of sessions) {
+      for (const job of session.jobs.values()) if (job.isActive) running += 1;
+    }
+    return running;
+  }
+
   list(sessionId: string): BackgroundShellJob[] {
     return [...(this.sessions.get(sessionId)?.jobs.values() ?? [])];
   }

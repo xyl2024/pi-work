@@ -1,5 +1,9 @@
 import { hostProtocolOut } from "./install-stdout-guard";
 import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostStopReason } from "./host";
+import {
+  getAgentHostActivityRegistry,
+  registerDefaultAgentHostActivitySources,
+} from "./activity";
 import { createAgentHostLink, type AgentHostDuplex } from "./link";
 import { prepareAgentHostAuditDatabases } from "./audit-databases";
 import { startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
@@ -49,8 +53,11 @@ function openSession(request: AgentHostOpenSessionRequest): Promise<SessionRunti
   ).then((started) => started.session);
 }
 
+const releaseActivitySources = registerDefaultAgentHostActivitySources(getAgentHostActivityRegistry());
+
 function shutdown(reason: AgentHostStopReason): void {
   log.info("agent host stopping", { reason });
+  releaseActivitySources();
   link.close();
   hostProtocolOut.writeProtocol("", () => process.exit(0));
 }
