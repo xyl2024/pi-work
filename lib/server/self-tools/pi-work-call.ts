@@ -16,10 +16,10 @@ import {
   type PlatformCapabilityName,
 } from "./platform-capabilities";
 import { searchPlatformCapabilities } from "./platform-search";
-import type { PiWorkCallTurn } from "./scheduled-task-proposals";
+import type { PiWorkCallTurn } from "./scheduled-task-changes";
 
 export type { PiWorkCallDetails } from "./platform-capabilities";
-export type { PiWorkCallTurn } from "./scheduled-task-proposals";
+export type { PiWorkCallTurn } from "./scheduled-task-changes";
 
 export const PI_WORK_CALL_TOOL = "pi_work_call";
 
@@ -34,16 +34,7 @@ const PlatformSelection = Type.Union(
 );
 
 export function readSessionTurn(ctx: { sessionManager?: ExtensionToolContext["sessionManager"] }): PiWorkCallTurn {
-  const sessionManager = ctx.sessionManager;
-  const sessionId = sessionManager?.getSessionId() ?? "";
-  const entries = sessionManager?.getEntries() ?? [];
-  const userMessageTimestamps: number[] = [];
-  for (const entry of entries) {
-    if (entry.type !== "message" || entry.message.role !== "user") continue;
-    const at = Date.parse(entry.timestamp);
-    if (Number.isFinite(at)) userMessageTimestamps.push(at);
-  }
-  return { sessionId, userMessageTimestamps: userMessageTimestamps.slice(-50) };
+  return { sessionId: ctx.sessionManager?.getSessionId() ?? "" };
 }
 
 const PiWorkCallParams = Type.Object(
@@ -214,7 +205,7 @@ async function callPlatformCapability(
 export async function runPiWorkCall(
   params: PiWorkCallParamsInput,
   scheduler: SchedulerCapability = schedulerCapability,
-  turn: PiWorkCallTurn = { sessionId: "", userMessageTimestamps: [] },
+  turn: PiWorkCallTurn = { sessionId: "" },
   channels: ChannelActionDeps = channelActionDeps,
 ): Promise<PiWorkCallResult> {
   if (params.action === PI_WORK_CALL_SEARCH_ACTION) return searchPlatformCapabilities(params.query, params.limit);

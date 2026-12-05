@@ -1,115 +1,138 @@
 import { describe, expect, it } from "vitest";
-import { COMMON_TIMEZONES, readSchedulerOptions, type SchedulerOptionsModels } from "@/lib/server/scheduler/options";
+import {
+  readModelCatalog,
+  readToolCatalog,
+  readWorkspaceCatalog,
+  type SchedulerCatalogDeps,
+  type SchedulerModelCatalog,
+} from "@/lib/server/scheduler/options";
 
-const models: SchedulerOptionsModels = {
+const models: SchedulerModelCatalog = {
   available: [{ provider: "anthropic", id: "claude-sonnet", name: "Claude Sonnet" }],
   thinkingLevels: { "anthropic:claude-sonnet": ["off", "low", "high"] },
   defaultModel: { provider: "anthropic", modelId: "claude-sonnet" },
 };
 
-const permissive = {
+const deps = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
   readModels: async () => models,
-  readCwdToolSelection: () => ["read", "bash"] as string[],
-  readAllowedRoots: async () => new Set(["/srv/one", "/srv/two"]),
-  serverTimezone: () => "Asia/Shanghai",
-};
+  listTools: async () => [{ name: "read", description: "read a file" }, { name: "bash", description: null }],
+  readCwdToolSelection: () => ["read", "bash"],
+  readAllowedRoots: async () => new Set(["/srv/two", "/srv/one"]),
+  ...overrides,
+});
 
-describe("readSchedulerOptions", () => {
-  it("默认不给工具清单，也不去现拉", async () => {
-    let probes = 0;
-    const options = await readSchedulerOptions({}, {
-      ...permissive,
-      listTools: async () => {
-        probes += 1;
-        return [{ name: "read", description: "read a file" }];
-      },
-    });
-    expect(options.tools).toBeNull();
-    expect(probes).toBe(0);
-    expect(options.errors.tools).toBeNull();
+describe("readModelCatalog", () => {
+  it("原样返回注入的模型目录，没有错误", async () => {
+    await expect(readModelCatalog(deps())).resolves.toEqual({ catalog: models, error: null });
   });
 
-  it("withTools 为真时才现拉工具清单", async () => {
-    const options = await readSchedulerOptions({ cwd: "/srv/one", withTools: true }, {
-      ...permissive,
-      listTools: async () => [{ name: "read", description: "read a file" }, { name: "bash", description: null }],
+  it("读取失败时降级为空目录并带上错误文本", async () => {
+    const result = await readModelCatalog(
+      deps({
+        readModels: async () => {
+          throw new Error("no runtime");
+        },
+      }),
+    );
+
+    expect(result.catalog).toEqual({ available: [], thinkingLevels: {}, defaultModel: null });
+    expect(result.error).toBe("no runtime");
+  });
+
+  it("非 Error 抛出也转成字符串", async () => {
+    const result = await readModelCatalog(
+      deps({
+        readModels: async () => {
+          throw "boom";
+        },
+      }),
+    );
+
+    expect(result.error).toBe("boom");
+  });
+});
+
+describe("readWorkspaceCatalog", () => {
+  it("允许目录排好序，每个目录带上默认工具集", async () => {
+    const catalog = await readWorkspaceCatalog(deps());
+
+    expect(catalog.roots.map((root) => root.path)).toEqual(["/srv/one", "/srv/two"]);
+    expect(catalog.roots[0].defaultTools).toEqual(["read", "bash"]);
+  });
+
+  it("只有与服务端 cwd 相同的目录被标成 isServerCwd", async () => {
+    const catalog = await readWorkspaceCatalog(deps({ readAllowedRoots: async () => new Set([process.cwd()]) }));
+
+    expect(catalog.serverCwd).toBe(process.cwd());
+    expect(catalog.roots).toEqual([{ path: process.cwd(), defaultTools: ["read", "bash"], isServerCwd: true }]);
+  });
+
+  it("没有允许目录时返回空列表但保留 serverCwd", async () => {
+    const catalog = await readWorkspaceCatalog(deps({ readAllowedRoots: async () => new Set() }));
+
+    expect(catalog.serverCwd).toBe(process.cwd());
+    expect(catalog.roots).toEqual([]);
+  });
+
+  it("按目录取默认工具集，而不是固定一份", async () => {
+    const catalog = await readWorkspaceCatalog(
+      deps({ readCwdToolSelection: (cwd) => (cwd === "/srv/one" ? ["read"] : "all") }),
+    );
+
+    expect(catalog.roots.find((root) => root.path === "/srv/one")?.defaultTools).toEqual(["read"]);
+    expect(catalog.roots.find((root) => root.path === "/srv/two")?.defaultTools).toBe("all");
+  });
+});
+
+describe("readToolCatalog", () => {
+  it("把工具名与描述规整成统一结构", async () => {
+    await expect(readToolCatalog("/srv/one", deps())).resolves.toEqual({
+      tools: [
+        { name: "read", description: "read a file" },
+        { name: "bash", description: "" },
+      ],
+      error: null,
     });
-    expect(options.tools).toEqual([
-      { name: "read", description: "read a file" },
+  });
+
+  it("缺描述的项补成空串", async () => {
+    const result = await readToolCatalog(
+      "/srv/one",
+      deps({ listTools: async () => [{ name: "read" }, { name: "bash", description: undefined }] }),
+    );
+
+    expect(result.tools).toEqual([
+      { name: "read", description: "" },
       { name: "bash", description: "" },
     ]);
-    expect(options.errors.tools).toBeNull();
+    expect(result.error).toBeNull();
   });
 
-  it("工具清单拉取失败时其余选项照常返回", async () => {
-    const options = await readSchedulerOptions({ cwd: "/srv/one", withTools: true }, {
-      ...permissive,
-      listTools: async () => {
-        throw new Error("probe exploded");
-      },
-    });
-    expect(options.tools).toBeNull();
-    expect(options.errors.tools).toBe("probe exploded");
-    expect(options.models.available).toHaveLength(1);
-    expect(options.permissionModes.default).toBe("auto_deny");
-    expect(options.allowedRoots).toEqual(["/srv/one", "/srv/two"]);
-    expect(options.timezones.server).toBe("Asia/Shanghai");
+  it("把目录透给注入的探针", async () => {
+    const seen: string[] = [];
+    await readToolCatalog(
+      "/srv/two",
+      deps({
+        listTools: async (cwd) => {
+          seen.push(cwd);
+          return [];
+        },
+      }),
+    );
+
+    expect(seen).toEqual(["/srv/two"]);
   });
 
-  it("时区只给一小组常用时区加服务器时区，不是全量 IANA 列表", async () => {
-    const options = await readSchedulerOptions({}, permissive);
-    expect(options.timezones.server).toBe("Asia/Shanghai");
-    expect(options.timezones.common).toContain("Asia/Shanghai");
-    expect(options.timezones.common).toContain("UTC");
-    expect(options.timezones.common.length).toBe(COMMON_TIMEZONES.length);
-    expect(options.timezones.common.length).toBeLessThan(20);
-    expect(Intl.supportedValuesOf("timeZone").length).toBeGreaterThan(options.timezones.common.length);
-  });
-
-  it("权限档位给出两个取值与默认值", async () => {
-    const options = await readSchedulerOptions({}, permissive);
-    expect(options.permissionModes.values).toEqual(["full_access", "auto_deny"]);
-    expect(options.permissionModes.default).toBe("auto_deny");
-  });
-
-  it("给出指定目录的默认工具选择", async () => {
-    const options = await readSchedulerOptions({ cwd: "/srv/one" }, permissive);
-    expect(options.cwd).toEqual({ path: "/srv/one", toolSelection: ["read", "bash"] });
-  });
-
-  it("没指定目录时没有目录默认值", async () => {
-    const options = await readSchedulerOptions({}, permissive);
-    expect(options.cwd).toBeNull();
-  });
-
-  it("模型现拉失败时降级为空并记下错误，其余选项不受影响", async () => {
-    const options = await readSchedulerOptions({}, {
-      ...permissive,
-      readModels: async () => {
-        throw new Error("no runtime");
-      },
-    });
-    expect(options.models).toEqual({ available: [], thinkingLevels: {}, defaultModel: null });
-    expect(options.errors.models).toBe("no runtime");
-    expect(options.allowedRoots).toHaveLength(2);
-  });
-
-  it("列出可用的通知渠道，供模型在问句里报出通知目标", async () => {
-    const options = await readSchedulerOptions({}, {
-      ...permissive,
-      listNotificationChannels: () => ["wechat"],
-    });
-    expect(options.notifications.channels).toEqual(["wechat"]);
-  });
-
-  it("通知渠道读不到时降级为空列表，不拖垮其余选项", async () => {
-    const options = await readSchedulerOptions({}, {
-      ...permissive,
-      listNotificationChannels: () => {
-        throw new Error("channel registry unavailable");
-      },
-    });
-    expect(options.notifications.channels).toEqual([]);
-    expect(options.models.available).toHaveLength(1);
+  it("探针失败时降级为空清单并带上错误文本", async () => {
+    await expect(
+      readToolCatalog(
+        "/srv/one",
+        deps({
+          listTools: async () => {
+            throw new Error("probe exploded");
+          },
+        }),
+      ),
+    ).resolves.toEqual({ tools: [], error: "probe exploded" });
   });
 });

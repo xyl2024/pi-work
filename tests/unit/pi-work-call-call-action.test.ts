@@ -10,9 +10,9 @@ function fakeScheduler(overrides: Partial<SchedulerCapability> = {}): SchedulerC
     listTasks: () => [],
     getTask: () => null,
     listRuns: () => [],
-    getOptions: async () => {
-      throw new Error("getOptions is not part of this test");
-    },
+    listModels: async () => ({ catalog: { available: [], thinkingLevels: {}, defaultModel: null }, error: null }),
+    listWorkspaces: async () => ({ serverCwd: "/tmp", roots: [] }),
+    listTools: async () => ({ tools: [], error: null }),
     createTask: vi.fn(),
     updateTask: vi.fn(),
     deleteTask: vi.fn(),
@@ -90,7 +90,7 @@ describe("pi_work_call 的 call 动作", () => {
     const result = await runPiWorkCall(
       {
         action: "call",
-        name: "propose_scheduled_task_change",
+        name: "change_scheduled_task",
         arguments: { kind: "create", notification: { channels: [{ type: "wechat" }] } },
       },
       fakeScheduler(),
@@ -99,7 +99,7 @@ describe("pi_work_call 的 call 动作", () => {
     const text = result.content[0].text;
 
     expect(result.isError).toBe(true);
-    expect(details).toMatchObject({ capability: "propose_scheduled_task_change", error: "invalid_arguments" });
+    expect(details).toMatchObject({ capability: "change_scheduled_task", error: "invalid_arguments" });
     expect(details.failurePaths).toContain("arguments.notification.channels.0.recipientId");
     expect(text).toContain("invalid_arguments");
     expect(text).toContain("arguments.notification.channels.0.recipientId");

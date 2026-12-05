@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { SchedulerCapabilityError, type SchedulerCapability } from "@/lib/server/scheduler/capability";
-import type { SchedulerOptions } from "@/lib/server/scheduler/options";
+import type {
+  SchedulerModelCatalog,
+  SchedulerToolOption,
+  SchedulerWorkspaceCatalog,
+} from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun } from "@/lib/server/scheduler/store";
 import type { GetScheduledTaskDetails } from "@/lib/server/self-tools/scheduled-task-actions";
 import {
@@ -10,16 +14,18 @@ import {
 } from "@/lib/server/self-tools/pi-work-call";
 import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
 
-const options: SchedulerOptions = {
-  models: { available: [], thinkingLevels: {}, defaultModel: null },
-  permissionModes: { values: ["full_access", "auto_deny"], default: "auto_deny" },
-  timezones: { common: ["UTC"], server: "UTC" },
-  notifications: { channels: [] },
-  cwd: null,
-  allowedRoots: [],
-  tools: null,
-  errors: { models: null, tools: null },
+const MODEL_CATALOG: SchedulerModelCatalog = {
+  available: [{ provider: "anthropic", id: "claude", name: "Claude" }],
+  thinkingLevels: { "anthropic:claude": ["off", "high"] },
+  defaultModel: { provider: "anthropic", modelId: "claude" },
 };
+
+const WORKSPACE_CATALOG: SchedulerWorkspaceCatalog = {
+  serverCwd: "/tmp",
+  roots: [{ path: "/tmp", defaultTools: "all", isServerCwd: true }],
+};
+
+const TOOL_OPTIONS: SchedulerToolOption[] = [{ name: "read", description: "read a file" }];
 
 const task = {
   id: "t1",
@@ -61,13 +67,10 @@ function fakeCapability(overrides: Partial<SchedulerCapability> = {}): Scheduler
     listTasks: () => [],
     getTask: () => null,
     listRuns: () => [],
-    getOptions: async () => options,
-    createTask: vi.fn(),
-    updateTask: vi.fn(),
-    deleteTask: vi.fn(),
-    runNow: vi.fn(),
-    setEnabled: vi.fn(),
-    adoptClientTimezone: vi.fn(),
+    listModels: async () => ({ catalog: MODEL_CATALOG, error: null }),
+    listWorkspaces: async () => WORKSPACE_CATALOG,
+    listTools: async () => ({ tools: TOOL_OPTIONS, error: null }),
+    applyChange: vi.fn(),
     ...overrides,
   } as unknown as SchedulerCapability;
 }
@@ -77,7 +80,7 @@ function call(name: PlatformCapabilityName, args: Record<string, unknown> = {}):
 }
 
 describe("runPiWorkCall 的定时任务动作", () => {
-  it("每个新动作都分派到对应形状的 details", async () => {
+  it("每个读动作都分派到对应形状的 details", async () => {
     const cap = fakeCapability({
       listTasks: () => [task],
       getTask: () => task,
@@ -91,9 +94,56 @@ describe("runPiWorkCall 的定时任务动作", () => {
     expect((await runPiWorkCall(call("list_task_runs", { taskId: "t1", limit: 3 }), cap)).details).toEqual(
       expect.objectContaining({ capability: "list_task_runs", limit: 3, count: 1 }),
     );
-    expect((await runPiWorkCall(call("get_scheduled_task_options", { cwd: "/tmp" }), cap)).details).toEqual(
-      expect.objectContaining({ capability: "get_scheduled_task_options", cwd: "/tmp", withTools: false }),
-    );
+  });
+
+  it("list_models 分派到能力的模型清单，并给出默认模型与推理档位", async () => {
+    const listModels = vi.fn(async () => ({ catalog: MODEL_CATALOG, error: null }));
+    const result = await runPiWorkCall(call("list_models"), fakeCapability({ listModels }));
+
+    expect(listModels).toHaveBeenCalledTimes(1);
+    expect(result.details).toMatchObject({ capability: "list_models", count: 1 });
+    expect(result.content[0].text).toContain("anthropic/claude — Claude (default)");
+    expect(result.content[0].text).toContain("thinkingLevels: off, high");
+  });
+
+  it("list_models 探测失败时把 internal 写进 details", async () => {
+    const cap = fakeCapability({ listModels: async () => ({ catalog: MODEL_CATALOG, error: "boom" }) });
+    const result = await runPiWorkCall(call("list_models"), cap);
+
+    expect(result.details).toMatchObject({ capability: "list_models", error: "internal" });
+    expect(result.content[0].text).toContain("models probe failed: boom");
+  });
+
+  it("list_workspaces 分派到能力的工作目录清单", async () => {
+    const listWorkspaces = vi.fn(async () => WORKSPACE_CATALOG);
+    const result = await runPiWorkCall(call("list_workspaces"), fakeCapability({ listWorkspaces }));
+
+    expect(listWorkspaces).toHaveBeenCalledTimes(1);
+    expect(result.details).toMatchObject({ capability: "list_workspaces", serverCwd: "/tmp", count: 1 });
+    expect(result.content[0].text).toContain("/tmp (server cwd); default tools: all");
+  });
+
+  it("list_tools 没给 cwd 时用进程工作目录，给了就用传入的", async () => {
+    const listTools = vi.fn(async () => ({ tools: TOOL_OPTIONS, error: null }));
+    const cap = fakeCapability({ listTools });
+
+    const defaults = await runPiWorkCall(call("list_tools"), cap);
+    expect(listTools).toHaveBeenCalledWith(process.cwd());
+    expect(defaults.details).toMatchObject({ capability: "list_tools", cwd: process.cwd(), count: 1 });
+    expect(defaults.content[0].text).toContain("Tools for");
+    expect(defaults.content[0].text).toContain("read");
+
+    const explicit = await runPiWorkCall(call("list_tools", { cwd: "/tmp" }), cap);
+    expect(listTools).toHaveBeenLastCalledWith("/tmp");
+    expect(explicit.details).toMatchObject({ capability: "list_tools", cwd: "/tmp" });
+  });
+
+  it("list_tools 探测失败时把 internal 写进 details", async () => {
+    const cap = fakeCapability({ listTools: async () => ({ tools: [], error: "no session" }) });
+    const result = await runPiWorkCall(call("list_tools", { cwd: "/tmp" }), cap);
+
+    expect(result.details).toMatchObject({ capability: "list_tools", error: "internal" });
+    expect(result.content[0].text).toContain("tools probe failed: no session");
   });
 
   it("能力层的错误码映射成稳定文本与 details.error", async () => {
@@ -113,17 +163,16 @@ describe("runPiWorkCall 的定时任务动作", () => {
     expect(result.content[0].text).toContain("Error: not_found:");
   });
 
-  it("没有指定 cwd 时用进程工作目录，withTools 只在显式要求时为真", async () => {
-    const getOptions = vi.fn(async () => options);
-    const cap = fakeCapability({ getOptions });
-    await runPiWorkCall(call("get_scheduled_task_options"), cap);
-    expect(getOptions).toHaveBeenCalledWith({ cwd: process.cwd(), withTools: false });
-    await runPiWorkCall(call("get_scheduled_task_options", { cwd: "/tmp", withTools: true }), cap);
-    expect(getOptions).toHaveBeenLastCalledWith({ cwd: "/tmp", withTools: true });
-  });
-
   it("工具描述与 prompt snippet 覆盖平台能力面", () => {
-    for (const action of ["list_scheduled_tasks", "get_scheduled_task", "list_task_runs", "get_scheduled_task_options"]) {
+    for (const action of [
+      "list_scheduled_tasks",
+      "get_scheduled_task",
+      "list_task_runs",
+      "list_models",
+      "list_workspaces",
+      "list_tools",
+      "change_scheduled_task",
+    ]) {
       expect(piWorkCallTool.description).toContain(action);
     }
     expect(piWorkCallTool.promptSnippet).toContain("search");

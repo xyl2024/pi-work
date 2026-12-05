@@ -29,7 +29,7 @@ function capability(): SchedulerCapability {
   return mod.createSchedulerCapability({
     reschedule: () => {},
     launchRun: () => {},
-    options: {
+    catalog: {
       readModels: async () => ({
         available: [{ provider: "anthropic", id: "claude", name: "Claude" }],
         thinkingLevels: { "anthropic:claude": ["off", "high"] },
@@ -37,8 +37,6 @@ function capability(): SchedulerCapability {
       }),
       readCwdToolSelection: () => ["read", "bash"],
       readAllowedRoots: async () => new Set([workspace]),
-      listNotificationChannels: () => ["wechat"],
-      serverTimezone: () => "UTC",
       listTools: async () => [{ name: "read", description: "read a file" }],
     },
   });
@@ -188,28 +186,49 @@ describe("list_task_runs", () => {
   });
 });
 
-describe("get_scheduled_task_options", () => {
-  it("默认不含工具清单，显式要求时才现拉", async () => {
-    const cap = capability();
-    const withoutTools = await actions.getScheduledTaskOptions(cap, { cwd: workspace });
-    expect(withoutTools.details.options?.tools).toBeNull();
-    expect(withoutTools.details.options?.cwd).toEqual({ path: workspace, toolSelection: ["read", "bash"] });
-
-    const withTools = await actions.getScheduledTaskOptions(cap, { cwd: workspace, withTools: true });
-    expect(withTools.details.options?.tools).toEqual([{ name: "read", description: "read a file" }]);
+describe("list_models", () => {
+  it("每个模型带 provider/id、名字、是否默认，以及支持的推理档位", async () => {
+    const result = await actions.listModels(capability());
+    expect(result.details).toMatchObject({ capability: "list_models", count: 1 });
+    expect(result.details.defaultModel).toEqual({ provider: "anthropic", modelId: "claude" });
+    expect(result.content[0].text).toContain("anthropic/claude — Claude (default)");
+    expect(result.content[0].text).toContain("thinkingLevels: off, high");
   });
 
-  it("文本里能读到模型、权限档位、时区与允许的工作目录", async () => {
-    const result = await actions.getScheduledTaskOptions(capability(), { cwd: workspace });
-    expect(result.content[0].text).toContain("anthropic/claude");
-    expect(result.content[0].text).toContain("auto_deny");
-    expect(result.content[0].text).toContain("UTC");
+  it("模型探测失败时文本与 details 都标成 internal", async () => {
+    const cap = mod.createSchedulerCapability({
+      catalog: { readModels: async () => Promise.reject(new Error("no runtime")) },
+    });
+    const result = await actions.listModels(cap);
+    expect(result.details.error).toBe("internal");
+    expect(result.details.count).toBe(0);
+    expect(result.content[0].text).toContain("models probe failed: no runtime");
+  });
+});
+
+describe("list_workspaces", () => {
+  it("每个允许目录带路径、是否服务端工作目录与默认工具集", async () => {
+    const result = await actions.listWorkspaces(capability());
+    expect(result.details).toMatchObject({ capability: "list_workspaces", count: 1 });
+    expect(result.details.workspaces[0]).toMatchObject({ path: workspace, isServerCwd: false });
     expect(result.content[0].text).toContain(workspace);
+    expect(result.content[0].text).toContain("default tools: read, bash");
+  });
+});
+
+describe("list_tools", () => {
+  it("给出探测目录下可用的工具名", async () => {
+    const result = await actions.listTools(capability(), workspace);
+    expect(result.details).toMatchObject({ capability: "list_tools", cwd: workspace, count: 1 });
+    expect(result.content[0].text).toContain("read");
   });
 
-  it("文本里能读到可用的通知渠道", async () => {
-    const result = await actions.getScheduledTaskOptions(capability(), { cwd: workspace });
-    expect(result.details.options?.notifications.channels).toEqual(["wechat"]);
-    expect(result.content[0].text).toContain("notificationChannels: wechat");
+  it("工具探测失败时文本与 details 都标成 internal", async () => {
+    const cap = mod.createSchedulerCapability({
+      catalog: { listTools: async () => Promise.reject(new Error("probe died")) },
+    });
+    const result = await actions.listTools(cap, workspace);
+    expect(result.details.error).toBe("internal");
+    expect(result.content[0].text).toContain("tools probe failed: probe died");
   });
 });

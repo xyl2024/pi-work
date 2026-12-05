@@ -1,7 +1,15 @@
+import { applyChange as applyChangeInChanges, type ChangeDeps, type ChangeKind, type ChangePayloads, type ChangeResult } from "./changes";
 import { reschedule as rescheduleLoop } from "./loop";
-import { readSchedulerOptions, type SchedulerOptions, type SchedulerOptionsDeps, type SchedulerOptionsInput } from "./options";
+import {
+  readModelCatalog,
+  readToolCatalog,
+  readWorkspaceCatalog,
+  type SchedulerCatalogDeps,
+  type SchedulerModelCatalog,
+  type SchedulerToolOption,
+  type SchedulerWorkspaceCatalog,
+} from "./options";
 import { runTask } from "./runner";
-import { createProposalStore, type CommitProposalOptions, type CommitProposalResult, type ProposalKind, type ProposalPayloads, type ProposalTicket } from "./proposals";
 import {
   adoptLegacyTaskTimezone,
   createTask as createTaskInStore,
@@ -19,8 +27,8 @@ import {
   type UpdateTaskInput,
 } from "./store";
 
+export { CHANGE_KINDS, type ChangeKind, type ChangePayloads, type ChangeResult } from "./changes";
 export { SCHEDULER_ERROR_CODES, SchedulerCapabilityError, type SchedulerErrorCode } from "./errors";
-export { PROPOSAL_KINDS, PROPOSAL_TTL_MS, type ProposalKind, type ProposalTicket } from "./proposals";
 
 import { SchedulerCapabilityError } from "./errors";
 
@@ -34,16 +42,17 @@ export interface SchedulerCapability {
   runNow(id: string): { runId: string };
   setEnabled(id: string, enabled: boolean): ScheduledTask;
   adoptClientTimezone(timezone: string | null): boolean;
-  getOptions(input?: SchedulerOptionsInput): Promise<SchedulerOptions>;
-  proposeChange<K extends ProposalKind>(kind: K, payload: ProposalPayloads[K]): Promise<ProposalTicket>;
-  commitProposal(proposeId: string, options: CommitProposalOptions): CommitProposalResult;
+  listModels(): Promise<{ catalog: SchedulerModelCatalog; error: string | null }>;
+  listWorkspaces(): Promise<SchedulerWorkspaceCatalog>;
+  listTools(cwd: string): Promise<{ tools: SchedulerToolOption[]; error: string | null }>;
+  applyChange<K extends ChangeKind>(kind: K, payload: ChangePayloads[K], sessionId: string): Promise<ChangeResult>;
 }
 
 export interface SchedulerCapabilityHooks {
   reschedule?: () => void;
   launchRun?: (task: ScheduledTask, runId: string) => void;
   now?: () => number;
-  options?: SchedulerOptionsDeps;
+  catalog?: SchedulerCatalogDeps;
 }
 
 function notFound(id: string): SchedulerCapabilityError {
@@ -103,7 +112,7 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
 
   const setEnabled: SchedulerCapability["setEnabled"] = (id, enabled) => updateTask({ id, enabled });
 
-  const proposals = createProposalStore({
+  const changeDeps: ChangeDeps = {
     getTask: (id) => guard(() => getTaskInStore(id)),
     listTasks: () => guard(() => listTasksInStore()),
     createTask,
@@ -112,7 +121,7 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
     runNow,
     setEnabled,
     now,
-  });
+  };
 
   return {
     listTasks() {
@@ -135,11 +144,16 @@ export function createSchedulerCapability(hooks: SchedulerCapabilityHooks = {}):
       if (repaired) reschedule();
       return repaired;
     },
-    getOptions(input) {
-      return readSchedulerOptions(input, hooks.options);
+    listModels() {
+      return readModelCatalog(hooks.catalog);
     },
-    proposeChange: (kind, payload) => proposals.propose(kind, payload),
-    commitProposal: (proposeId, options) => proposals.commit(proposeId, options),
+    listWorkspaces() {
+      return readWorkspaceCatalog(hooks.catalog);
+    },
+    listTools(cwd) {
+      return readToolCatalog(cwd, hooks.catalog);
+    },
+    applyChange: (kind, payload, sessionId) => applyChangeInChanges(changeDeps, sessionId, kind, payload),
   };
 }
 

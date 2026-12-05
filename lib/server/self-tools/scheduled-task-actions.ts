@@ -4,13 +4,17 @@ import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import type { SchedulerCapability, SchedulerErrorCode } from "@/lib/server/scheduler/capability";
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/capability";
-import type { SchedulerOptions } from "@/lib/server/scheduler/options";
+import type {
+  SchedulerModelCatalog,
+  SchedulerToolOption,
+  SchedulerWorkspaceCatalog,
+} from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun, TaskRunStatus } from "@/lib/server/scheduler/store";
 import { truncate } from "./text";
 
 export type SchedulerReadCapability = Pick<
   SchedulerCapability,
-  "listTasks" | "getTask" | "listRuns" | "getOptions"
+  "listTasks" | "getTask" | "listRuns" | "listModels" | "listWorkspaces" | "listTools"
 >;
 
 export interface ScheduledTaskSummary {
@@ -83,15 +87,6 @@ export interface ListTaskRunsDetails {
   runs: TaskRunSummary[];
   limit: number;
   count: number;
-  error?: ActionErrorCode;
-  errorMessage?: string;
-}
-
-export interface GetScheduledTaskOptionsDetails {
-  capability: "get_scheduled_task_options";
-  cwd: string | null;
-  withTools: boolean;
-  options: SchedulerOptions | null;
   error?: ActionErrorCode;
   errorMessage?: string;
 }
@@ -271,63 +266,114 @@ export async function listTaskRuns(
   }
 }
 
-function optionsText(options: SchedulerOptions): string {
-  const models = options.models.available.map((model) => `${model.provider}/${model.id} (${model.name})`);
-  const thinkingLines = Object.entries(options.models.thinkingLevels).map(
-    ([key, levels]) => `  ${key}: ${levels.join(", ")}`,
-  );
-  const defaultModel = options.models.defaultModel
-    ? `${options.models.defaultModel.provider}/${options.models.defaultModel.modelId}`
-    : "none";
-  const lines = [
-    "Scheduled task options:",
-    "",
-    `models (${models.length}), default=${defaultModel}:`,
-    ...(models.length ? models.map((model) => `  ${model}`) : ["  none"]),
-    ...(options.errors.models ? [`  models probe failed: ${options.errors.models}`] : []),
-    "",
-    "thinkingLevels (key is provider:modelId):",
-    ...(thinkingLines.length ? thinkingLines : ["  none"]),
-    "",
-    `permissionModes: ${options.permissionModes.values.join(", ")} (default=${options.permissionModes.default})`,
-    options.permissionModes.default === "auto_deny"
-      ? "default auto_deny means the scheduled run cannot approve anything on its own."
-      : "",
-    "",
-    `serverTimezone: ${options.timezones.server}`,
-    `commonTimezones: ${options.timezones.common.join(", ")}`,
-    `notificationChannels: ${options.notifications.channels.join(", ") || "none (notifications unavailable on this instance)"}`,
-    "",
-    `allowedRoots: ${options.allowedRoots.join(", ") || "none"}`,
-    options.cwd
-      ? `cwdDefaultTools for ${options.cwd.path}: ${
-          options.cwd.toolSelection === "all" ? "all" : options.cwd.toolSelection.join(", ") || "none"
-        }`
-      : "cwdDefaultTools: not requested (pass `cwd`)",
-    options.tools === null
-      ? options.errors.tools
-        ? `tools: probe failed: ${options.errors.tools}`
-        : "tools: not requested (pass withTools=true to load the tool list)"
-      : `tools (${options.tools.length}): ${options.tools.map((tool) => tool.name).join(", ") || "none"}`,
-  ];
-  return lines.filter((line, index, all) => !(line === "" && all[index - 1] === "")).join("\n");
+export interface ListModelsDetails {
+  capability: "list_models";
+  models: SchedulerModelCatalog["available"];
+  defaultModel: SchedulerModelCatalog["defaultModel"];
+  thinkingLevels: SchedulerModelCatalog["thinkingLevels"];
+  count: number;
+  error?: ActionErrorCode;
+  errorMessage?: string;
 }
 
-export async function getScheduledTaskOptions(
-  cap: SchedulerReadCapability,
-  input: { cwd?: string | null; withTools?: boolean } = {},
-): Promise<TextResult<GetScheduledTaskOptionsDetails>> {
-  const cwd = typeof input.cwd === "string" && input.cwd.trim() ? input.cwd : null;
-  const withTools = input.withTools === true;
-  const base: GetScheduledTaskOptionsDetails = {
-    capability: "get_scheduled_task_options",
-    cwd,
-    withTools,
-    options: null,
+export interface ListWorkspacesDetails {
+  capability: "list_workspaces";
+  serverCwd: string;
+  workspaces: SchedulerWorkspaceCatalog["roots"];
+  count: number;
+  error?: ActionErrorCode;
+  errorMessage?: string;
+}
+
+export interface ListToolsDetails {
+  capability: "list_tools";
+  cwd: string;
+  tools: SchedulerToolOption[];
+  count: number;
+  error?: ActionErrorCode;
+  errorMessage?: string;
+}
+
+function modelsText(catalog: SchedulerModelCatalog): string {
+  const defaultModel = catalog.defaultModel
+    ? `${catalog.defaultModel.provider}/${catalog.defaultModel.modelId}`
+    : "none";
+  const lines = catalog.available.map((model) => {
+    const levels = catalog.thinkingLevels[`${model.provider}:${model.id}`] ?? [];
+    const mark = defaultModel === `${model.provider}/${model.id}` ? " (default)" : "";
+    return `${model.provider}/${model.id} — ${model.name}${mark}; thinkingLevels: ${levels.join(", ") || "none"}`;
+  });
+  const header = `Models (${catalog.available.length}), default=${defaultModel}:`;
+  return lines.length ? `${header}\n${lines.join("\n")}` : `${header}\nnone available`;
+}
+
+export async function listModels(cap: Pick<SchedulerCapability, "listModels">): Promise<TextResult<ListModelsDetails>> {
+  const base: ListModelsDetails = {
+    capability: "list_models",
+    models: [],
+    defaultModel: null,
+    thinkingLevels: {},
+    count: 0,
   };
   try {
-    const options = await cap.getOptions({ cwd, withTools });
-    return result(optionsText(options), { ...base, options });
+    const { catalog, error } = await cap.listModels();
+    const details: ListModelsDetails = {
+      ...base,
+      models: catalog.available,
+      defaultModel: catalog.defaultModel,
+      thinkingLevels: catalog.thinkingLevels,
+      count: catalog.available.length,
+    };
+    if (error) return result(`Error [internal]: models probe failed: ${error}`, { ...details, error: "internal", errorMessage: error });
+    return result(modelsText(catalog), details);
+  } catch (error) {
+    return failure(base, error);
+  }
+}
+
+function workspacesText(catalog: SchedulerWorkspaceCatalog): string {
+  if (catalog.roots.length === 0) return `No workspaces allowed. Server cwd: ${catalog.serverCwd}.`;
+  const lines = catalog.roots.map((root) => {
+    const tools = root.defaultTools === "all" ? "all" : root.defaultTools.join(", ") || "none";
+    return `${root.path}${root.isServerCwd ? " (server cwd)" : ""}; default tools: ${tools}`;
+  });
+  return `Workspaces (${catalog.roots.length}):\n${lines.join("\n")}`;
+}
+
+export async function listWorkspaces(
+  cap: Pick<SchedulerCapability, "listWorkspaces">,
+): Promise<TextResult<ListWorkspacesDetails>> {
+  const base: ListWorkspacesDetails = {
+    capability: "list_workspaces",
+    serverCwd: process.cwd(),
+    workspaces: [],
+    count: 0,
+  };
+  try {
+    const catalog = await cap.listWorkspaces();
+    const details: ListWorkspacesDetails = {
+      ...base,
+      serverCwd: catalog.serverCwd,
+      workspaces: catalog.roots,
+      count: catalog.roots.length,
+    };
+    return result(workspacesText(catalog), details);
+  } catch (error) {
+    return failure(base, error);
+  }
+}
+
+export async function listTools(
+  cap: Pick<SchedulerCapability, "listTools">,
+  cwd: string,
+): Promise<TextResult<ListToolsDetails>> {
+  const base: ListToolsDetails = { capability: "list_tools", cwd, tools: [], count: 0 };
+  try {
+    const { tools, error } = await cap.listTools(cwd);
+    const details: ListToolsDetails = { ...base, tools, count: tools.length };
+    if (error) return result(`Error [internal]: tools probe failed: ${error}`, { ...details, error: "internal", errorMessage: error });
+    const names = tools.map((tool) => tool.name);
+    return result(`Tools for ${cwd} (${names.length}): ${names.join(", ") || "none"}`, details);
   } catch (error) {
     return failure(base, error);
   }

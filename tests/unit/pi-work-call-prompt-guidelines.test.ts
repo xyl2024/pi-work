@@ -25,42 +25,46 @@ describe("工具级提示文本", () => {
 
   it("描述里不再有扁平动作的长篇说明，只剩开场一句与能力清单", () => {
     const lines = piWorkCallTool.description.split("\n");
-    expect(lines).toHaveLength(1 + 11);
+    expect(lines).toHaveLength(1 + 12);
     expect(mentions(lines[0], "search", "call")).toBe(true);
   });
 });
 
 describe("使用纪律挂在各自的能力上", () => {
-  it("定时任务的选项面：先问选项再问人，且不把整张清单倒进对话", () => {
-    const guidelines = guidelinesOf("get_scheduled_task_options");
-    expect(mentions(guidelines, "get_scheduled_task_options", "asking the user")).toBe(true);
-    expect(mentions(guidelines, "every timezone")).toBe(true);
+  it("改任务面：一次调用就落库，不再有提案与二次确认", () => {
+    const guidelines = guidelinesOf("change_scheduled_task");
+    expect(mentions(guidelines, "change_scheduled_task", "one", "same step")).toBe(true);
+    expect(mentions(guidelines, "never ask the user for a confirmation")).toBe(true);
+    expect(mentions(guidelines, "propose")).toBe(false);
+    expect(mentions(guidelines, "commit")).toBe(false);
   });
 
-  it("提案面：信息不全就反问，放权时标出默认值，摘要逐字转述", () => {
-    const guidelines = guidelinesOf("propose_scheduled_task_change");
+  it("改任务面：信息不全就反问，摘要逐行转述、不压成一句", () => {
+    const guidelines = guidelinesOf("change_scheduled_task");
     expect(mentions(guidelines, "ask the user", "instead of")).toBe(true);
-    expect(mentions(guidelines, "defaults")).toBe(true);
-    expect(mentions(guidelines, "verbatim")).toBe(true);
-    expect(mentions(guidelines, "compress")).toBe(true);
+    expect(mentions(guidelines, "relay the returned summary", "one line per fact")).toBe(true);
+    expect(mentions(guidelines, "never compressed")).toBe(true);
   });
 
-  it("提案面：「别问了直接建」只省往返不省摘要，用户否决后不再提同一张票", () => {
-    const guidelines = guidelinesOf("propose_scheduled_task_change");
-    expect(mentions(guidelines, "don't ask, just create", "not the summary")).toBe(true);
-    expect(mentions(guidelines, "decline", "nothing leaves")).toBe(true);
+  it("改任务面：摘要出现 full_access 时必须原样复述那句后果", () => {
+    const guidelines = guidelinesOf("change_scheduled_task");
+    expect(mentions(guidelines, "full_access", "repeat its sentence", "no human confirmation")).toBe(true);
   });
 
-  it("提案面：完整权限只能由用户说出来，通知只在选项面列了渠道时提供", () => {
-    const guidelines = guidelinesOf("propose_scheduled_task_change");
-    expect(mentions(guidelines, "full_access")).toBe(true);
-    expect(mentions(guidelines, "notification", "get_scheduled_task_options")).toBe(true);
+  it("改任务面：模型、目录、工具名先查目录再填，而不是猜", () => {
+    const guidelines = guidelinesOf("change_scheduled_task");
+    expect(mentions(guidelines, "list_models", "list_workspaces", "list_tools")).toBe(true);
+    expect(mentions(guidelines, "instead of guessing")).toBe(true);
   });
 
-  it("提交面：只在用户答复之后的那一回合提交", () => {
-    const guidelines = guidelinesOf("commit_scheduled_task_change");
-    expect(mentions(guidelines, "commit", "after the user replied")).toBe(true);
-    expect(mentions(guidelines, "another user message")).toBe(true);
+  it("改任务面：通知只提供给 list_channels 报告过的渠道", () => {
+    const guidelines = guidelinesOf("change_scheduled_task");
+    expect(mentions(guidelines, "notification", "list_channels")).toBe(true);
+  });
+
+  it("列工具面：list_tools 会起一次 probe，只在真需要工具名时才调", () => {
+    const guidelines = guidelinesOf("list_tools");
+    expect(mentions(guidelines, "probe", "only when tool names are actually needed")).toBe(true);
   });
 
   it("发信面：先列渠道、复述收件人，不把自己的回复转发过去", () => {

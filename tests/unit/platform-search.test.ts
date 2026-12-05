@@ -51,7 +51,7 @@ describe("search 动作检索平台能力", () => {
 
   it("大小写无关，按空白与标点切词，中文整串匹配", async () => {
     expect(names((await search("SEND_WECHAT_MESSAGE")).details)).toContain("send_wechat_message");
-    expect(names((await search("scheduled-task")).details)).toContain("propose_scheduled_task_change");
+    expect(names((await search("scheduled-task")).details)).toContain("change_scheduled_task");
     expect(names((await search("发微信")).details)).toContain("send_wechat_message");
   });
 
@@ -62,7 +62,7 @@ describe("search 动作检索平台能力", () => {
 
     const scheduled = names((await search("定时任务", 20)).details);
     expect(scheduled).toContain("list_scheduled_tasks");
-    expect(scheduled).toContain("propose_scheduled_task_change");
+    expect(scheduled).toContain("change_scheduled_task");
     expect(scheduled).not.toContain("send_wechat_message");
 
     const sessions = names((await search("会话", 20)).details);
@@ -93,15 +93,15 @@ describe("search 动作检索平台能力", () => {
   });
 
   it("limit 默认 5，被截断时说明还有多少未显示", async () => {
-    const { text, details } = await search("scheduled task");
+    const { text, details } = await search("list");
+    const { details: all } = await search("list", 50);
     expect(details.matches).toHaveLength(5);
-    const total = PLATFORM_CAPABILITY_NAMES.filter((name) => /scheduled|task/.test(name)).length;
-    expect(total).toBeGreaterThan(5);
-    expect(text).toContain(`${total - 5} more`);
+    expect(all.matches.length).toBeGreaterThan(5);
+    expect(text).toContain(`${all.matches.length - 5} more`);
   });
 
   it("显式 limit 生效", async () => {
-    const { details } = await search("scheduled task", 2);
+    const { details } = await search("list", 2);
     expect(details.matches).toHaveLength(2);
   });
 

@@ -1,11 +1,7 @@
-import { createHash } from "node:crypto";
 import { Cron } from "croner";
 import { cronNextRuns, describeCron } from "@/lib/shared/cron-human";
-import {
-  DEFAULT_BACKGROUND_PERMISSION_MODE,
-  isBackgroundPermissionMode,
-  type BackgroundPermissionMode,
-} from "@/lib/shared/permission-mode";
+import { DEFAULT_BACKGROUND_PERMISSION_MODE, isBackgroundPermissionMode } from "@/lib/shared/permission-mode";
+import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
 import { describeNotification } from "@/lib/shared/notification-text";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import { sanitizeNotification } from "../notifications";
@@ -14,15 +10,13 @@ import { createLogger } from "../logger";
 import { SchedulerCapabilityError } from "./errors";
 import type { CreateTaskInput, ScheduledTask, UpdateTaskInput } from "./store";
 
-const log = createLogger("scheduler-proposals");
+const log = createLogger("scheduler-changes");
 
-export const PROPOSAL_KINDS = ["create", "update", "delete", "run_now", "set_enabled"] as const;
+export const CHANGE_KINDS = ["create", "update", "delete", "run_now", "set_enabled"] as const;
 
-export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
-export const PROPOSAL_TTL_MS = 30 * 60 * 1000;
-
-export interface ProposalPayloads {
+export interface ChangePayloads {
   create: CreateTaskInput;
   update: UpdateTaskInput;
   delete: { id: string };
@@ -30,33 +24,18 @@ export interface ProposalPayloads {
   set_enabled: { id: string; enabled: boolean };
 }
 
-export interface ProposalTicket {
-  proposeId: string;
-  kind: ProposalKind;
-  targetId: string | null;
-  proposedAt: number;
-  expiresAt: number;
-  payload: ProposalPayloads[ProposalKind];
+export interface ChangeResult {
+  kind: ChangeKind;
+  task: ScheduledTask | null;
+  runId: string | null;
+  source: string;
   summary: string;
   cronText: string | null;
   nextRunAt: number | null;
   nextRunText: string | null;
 }
 
-export interface CommitProposalOptions {
-  sessionId: string;
-  userMessageTimestamps: readonly number[];
-  payload?: unknown;
-}
-
-export interface CommitProposalResult {
-  kind: ProposalKind;
-  task: ScheduledTask | null;
-  runId: string | null;
-  source: string;
-}
-
-export interface ProposalDeps {
+export interface ChangeDeps {
   getTask(id: string): ScheduledTask | null;
   listTasks(): ScheduledTask[];
   createTask(input: CreateTaskInput): ScheduledTask;
@@ -67,38 +46,15 @@ export interface ProposalDeps {
   now(): number;
 }
 
-export interface ProposalStore {
-  propose<K extends ProposalKind>(kind: K, payload: ProposalPayloads[K]): Promise<ProposalTicket>;
-  commit(proposeId: string, options: CommitProposalOptions): CommitProposalResult;
-}
-
 export function agentTaskSource(sessionId: string): string {
   return `agent:${sessionId}`;
 }
 
-interface StoredProposal {
-  proposeId: string;
-  kind: ProposalKind;
-  targetId: string | null;
-  payload: ProposalPayloads[ProposalKind];
-  payloadHash: string;
-  proposedAt: number;
-  consumed: boolean;
-}
-
 const PERMISSION_MODE_TEXT: Record<BackgroundPermissionMode, string> = {
-  auto_deny:
-    "auto_deny —— 不授予完整权限，遇到需要授权的操作会自动拒绝。回复我一句确认之后我才会真正落库。",
+  auto_deny: "auto_deny —— 不授予完整权限，遇到需要授权的操作会自动拒绝。",
   full_access:
-    "完整权限（full_access）—— 这个任务会在完全没有人工确认的情况下执行工具调用，包括写文件和运行命令。回复我一句确认之后我才会真正落库。",
+    "完整权限（full_access）—— 这个任务会在完全没有人工确认的情况下执行工具调用，包括写文件和运行命令。",
 };
-
-function proposalId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function validation(field: string, message: string): never {
   throw new SchedulerCapabilityError("validation", message, field);
@@ -166,7 +122,14 @@ function parseCron(raw: unknown): string {
   return value;
 }
 
-function normalizeCreate(payload: unknown): CreateTaskInput {
+function asObject(payload: unknown, kind: ChangeKind): Record<string, unknown> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    validation("payload", `${kind} payload must be an object`);
+  }
+  return payload as Record<string, unknown>;
+}
+
+export function normalizeCreate(payload: unknown): CreateTaskInput {
   const raw = asObject(payload, "create");
   const provider = optionalText(raw.provider, "provider");
   const modelId = optionalText(raw.modelId, "modelId");
@@ -188,7 +151,7 @@ function normalizeCreate(payload: unknown): CreateTaskInput {
   };
 }
 
-function normalizeUpdate(payload: unknown): UpdateTaskInput {
+export function normalizeUpdate(payload: unknown): UpdateTaskInput {
   const raw = asObject(payload, "update");
   const patch: UpdateTaskInput = { id: requiredText(raw.id, "id") };
   if (raw.name !== undefined) patch.name = requiredText(raw.name, "name");
@@ -215,24 +178,17 @@ function normalizeUpdate(payload: unknown): UpdateTaskInput {
   return patch;
 }
 
-function asObject(payload: unknown, kind: ProposalKind): Record<string, unknown> {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    validation("payload", `${kind} payload must be an object`);
-  }
-  return payload as Record<string, unknown>;
-}
-
-function normalizeSetEnabled(payload: unknown): ProposalPayloads["set_enabled"] {
+function normalizeSetEnabled(payload: unknown): ChangePayloads["set_enabled"] {
   const raw = asObject(payload, "set_enabled");
   if (typeof raw.enabled !== "boolean") validation("enabled", "enabled must be a boolean");
   return { id: requiredText(raw.id, "id"), enabled: raw.enabled as boolean };
 }
 
-function normalizeId(payload: unknown, kind: ProposalKind): ProposalPayloads["delete"] {
+function normalizeId(payload: unknown, kind: ChangeKind): ChangePayloads["delete"] {
   return { id: requiredText(asObject(payload, kind).id, "id") };
 }
 
-function normalizePayload(kind: ProposalKind, payload: unknown): ProposalPayloads[ProposalKind] {
+export function normalizeChangePayload(kind: ChangeKind, payload: unknown): ChangePayloads[ChangeKind] {
   switch (kind) {
     case "create":
       return normalizeCreate(payload);
@@ -246,22 +202,9 @@ function normalizePayload(kind: ProposalKind, payload: unknown): ProposalPayload
   }
 }
 
-function targetIdOf(kind: ProposalKind, payload: ProposalPayloads[ProposalKind]): string | null {
+function targetIdOf(kind: ChangeKind, payload: ChangePayloads[ChangeKind]): string | null {
   if (kind === "create") return null;
   return (payload as { id: string }).id;
-}
-
-function canonical(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, entry]) => entry !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`).join(",")}}`;
-}
-
-function hashProposal(kind: ProposalKind, payload: ProposalPayloads[ProposalKind]): string {
-  return createHash("sha256").update(`${kind}\n${canonical(payload)}`).digest("hex");
 }
 
 function pad(value: string): string {
@@ -360,10 +303,6 @@ function notificationTarget(notification: TaskNotification | null): string {
   return notification === null ? CLEAR_NOTIFICATION : notificationText(notification);
 }
 
-function fullAccessSuffix(): string {
-  return PERMISSION_MODE_TEXT.full_access;
-}
-
 function clipForSummary(text: string, max = 200): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max)}…`;
@@ -397,7 +336,7 @@ function describeCreate(payload: CreateTaskInput, now: number): Described {
     notification: payload.notification == null,
   };
   const lines = [
-    "【定时任务提案 · 新建】",
+    "【定时任务 · 新建】",
     `名称：${payload.name}`,
     `调度：${cronLine(payload.cron)}`,
     `${factLabel("时区", defaults.timezone)}：${timezone}`,
@@ -411,9 +350,8 @@ function describeCreate(payload: CreateTaskInput, now: number): Described {
     `任务内容：${clipForSummary(payload.prompt)}`,
   ];
   if (Object.values(defaults).some(Boolean)) {
-    lines.push(`标${DEFAULT_MARK}的项是你没有指定、我按默认值选的；要改哪一项直接说。`);
+    lines.push(`标${DEFAULT_MARK}的项是调用方没有指定、按默认值落库的；要改哪一项直接说。`);
   }
-  lines.push("30 分钟内有效；同一张票据只能提交一次。");
   return { summary: lines.join("\n"), cronText: describeCron(payload.cron).text, nextRunAt, nextRunText };
 }
 
@@ -425,25 +363,22 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   if (payload.cron !== undefined) changed.push(`调度：${cronLine(task.cron)} → ${cronLine(payload.cron)}`);
   if (payload.cwd !== undefined) changed.push(`工作目录：${task.cwd} → ${payload.cwd}`);
   if (payload.prompt !== undefined) changed.push(`任务内容：${clipForSummary(task.prompt, 60)} → ${clipForSummary(payload.prompt, 60)}`);
+  if (payload.enabled !== undefined) {
+    changed.push(`状态：${task.enabled ? "启用" : "停用"} → ${payload.enabled ? "启用" : "停用"}`);
+  }
   if (payload.provider !== undefined || payload.modelId !== undefined) {
     const provider = payload.provider === undefined ? task.provider : payload.provider;
     const modelId = payload.modelId === undefined ? task.modelId : payload.modelId;
     changed.push(`模型：${modelLine(task.provider, task.modelId, null)} → ${modelTarget(provider, modelId)}`);
   }
   if (payload.thinkingLevel !== undefined) {
-    changed.push(
-      `推理档位：${task.thinkingLevel ?? "未指定"} → ${payload.thinkingLevel ?? CLEAR_THINKING_LEVEL}`,
-    );
+    changed.push(`推理档位：${task.thinkingLevel ?? "未指定"} → ${payload.thinkingLevel ?? CLEAR_THINKING_LEVEL}`);
   }
   if (payload.toolNames !== undefined) {
     changed.push(`工具集：${toolNamesText(task.toolNames)} → ${toolNamesTarget(payload.toolNames)}`);
   }
   if (payload.permissionMode !== undefined) {
-    changed.push(
-      payload.permissionMode === "full_access"
-        ? `权限档位：${task.permissionMode} → ${fullAccessSuffix()}`
-        : `权限档位：${task.permissionMode} → ${PERMISSION_MODE_TEXT.auto_deny}`,
-    );
+    changed.push(`权限档位：${task.permissionMode} → ${PERMISSION_MODE_TEXT[payload.permissionMode]}`);
   }
   if (payload.maxLifetimeMs !== undefined) {
     changed.push(`超时：${lifetimeText(task.maxLifetimeMs)} → ${lifetimeTarget(payload.maxLifetimeMs)}`);
@@ -456,12 +391,12 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   const nextRunAt = enabled ? cronNextRuns(cron, 1, timezone, new Date(now))[0] ?? null : null;
   const nextRunText = nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, timezone, now);
   const lines = [
-    "【定时任务提案 · 修改】",
+    "【定时任务 · 修改】",
     `任务：${task.name}（id ${task.id}）`,
     ...changed.map((line) => `变更：${line}`),
     `调度：${cronLine(cron)}`,
     `下次运行：${nextRunText}`,
-    "未列出的字段保持原值。30 分钟内有效；同一张票据只能提交一次。",
+    "未列出的字段保持原值。",
   ];
   return { summary: lines.join("\n"), cronText: describeCron(cron).text, nextRunAt, nextRunText };
 }
@@ -469,12 +404,11 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
 function describeSetEnabled(task: ScheduledTask, enabled: boolean, now: number): Described {
   const nextRunAt = enabled ? cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null : null;
   const lines = [
-    enabled ? "【定时任务提案 · 恢复】" : "【定时任务提案 · 暂停】",
+    enabled ? "【定时任务 · 恢复】" : "【定时任务 · 暂停】",
     `任务：${task.name}（id ${task.id}）`,
     enabled
       ? "状态：停用 → 启用。恢复后按原调度自动触发。"
       : "状态：启用 → 停用。停用后不再自动触发，已排好的唤醒会被取消。",
-    "30 分钟内有效；同一张票据只能提交一次。",
   ];
   return {
     summary: lines.join("\n"),
@@ -484,19 +418,18 @@ function describeSetEnabled(task: ScheduledTask, enabled: boolean, now: number):
   };
 }
 
-function describeExisting(kind: ProposalKind, task: ScheduledTask, now: number): Described {
+function describeExisting(kind: ChangeKind, task: ScheduledTask, now: number): Described {
   const nextRunAt = cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null;
   const nextRunText = nextRunAt === null ? "暂无下次运行时间" : formatMoment(nextRunAt, task.timezone, now);
-  const header = kind === "delete" ? "【定时任务提案 · 删除】" : "【定时任务提案 · 立即运行】";
+  const header = kind === "delete" ? "【定时任务 · 删除】" : "【定时任务 · 立即运行】";
   const action =
-    kind === "delete" ? "删除后不可恢复。" : "将立刻执行一次：会立刻消耗一次模型调用，且不会改变下次运行时间。";
+    kind === "delete" ? "任务与全部运行记录已删除，无法恢复。" : "已立刻执行一次：会消耗一次模型调用，且不改变下次运行时间。";
   const lines = [
     header,
     `任务：${task.name}（id ${task.id}）`,
     `调度：${cronLine(task.cron)}`,
     `下次运行：${nextRunText}`,
     action,
-    "30 分钟内有效；同一张票据只能提交一次。",
   ];
   return { summary: lines.join("\n"), cronText: describeCron(task.cron).text, nextRunAt, nextRunText };
 }
@@ -510,158 +443,79 @@ function nameExistsError(existing: ScheduledTask): SchedulerCapabilityError {
   );
 }
 
-export function createProposalStore(deps: ProposalDeps): ProposalStore {
-  const proposals = new Map<string, StoredProposal>();
+async function assertCwdAllowed(cwd: string): Promise<void> {
+  const roots = await getAllowedRoots();
+  if (isPathAllowed(cwd, roots)) return;
+  throw new SchedulerCapabilityError(
+    "validation",
+    `cwd is outside the allowed workspaces: ${cwd}. Allowed roots: ${[...roots].join(", ") || "(none)"}`,
+    "cwd",
+  );
+}
 
-  async function assertCwdAllowed(cwd: string): Promise<void> {
-    const roots = await getAllowedRoots();
-    if (isPathAllowed(cwd, roots)) return;
-    throw new SchedulerCapabilityError(
-      "validation",
-      `cwd is outside the allowed workspaces: ${cwd}. Allowed roots: ${[...roots].join(", ") || "(none)"}`,
-      "cwd",
-    );
+export async function applyChange(
+  deps: ChangeDeps,
+  sessionId: string,
+  kind: ChangeKind,
+  payload: unknown,
+): Promise<ChangeResult> {
+  if (!CHANGE_KINDS.includes(kind)) {
+    throw new SchedulerCapabilityError("validation", `unknown change kind: ${String(kind)}`);
+  }
+  const normalized = normalizeChangePayload(kind, payload);
+  if (kind === "create") await assertCwdAllowed((normalized as CreateTaskInput).cwd);
+  if (kind === "update") {
+    const cwd = (normalized as UpdateTaskInput).cwd;
+    if (cwd !== undefined) await assertCwdAllowed(cwd);
   }
 
-  function purge(now: number): void {
-    for (const [id, proposal] of proposals) {
-      if (now - proposal.proposedAt > PROPOSAL_TTL_MS) proposals.delete(id);
+  const targetId = targetIdOf(kind, normalized);
+  const target = targetId === null ? null : deps.getTask(targetId);
+  if (targetId !== null && !target) {
+    throw new SchedulerCapabilityError("not_found", `Scheduled task not found: ${targetId}`);
+  }
+  if (kind === "create") {
+    const name = (normalized as CreateTaskInput).name;
+    const clash = deps.listTasks().find((task) => task.name === name);
+    if (clash) throw nameExistsError(clash);
+  }
+
+  const now = deps.now();
+  let described: Described;
+  const source = agentTaskSource(sessionId);
+
+  switch (kind) {
+    case "create": {
+      const input = normalized as CreateTaskInput;
+      described = describeCreate(input, now);
+      const task = deps.createTask({ ...input, source });
+      log.info("task created from agent call", { id: task.id, source });
+      return { kind, task, runId: null, source, ...described };
+    }
+    case "update": {
+      described = describeUpdate(normalized as UpdateTaskInput, target!, now);
+      const task = deps.updateTask(normalized as UpdateTaskInput);
+      log.info("task updated from agent call", { id: task.id, source });
+      return { kind, task, runId: null, source, ...described };
+    }
+    case "delete": {
+      described = describeExisting(kind, target!, now);
+      deps.deleteTask((normalized as ChangePayloads["delete"]).id);
+      log.info("task deleted from agent call", { id: targetId, source });
+      return { kind, task: null, runId: null, source, ...described };
+    }
+    case "run_now": {
+      described = describeExisting(kind, target!, now);
+      const { runId } = deps.runNow((normalized as ChangePayloads["run_now"]).id);
+      log.info("task run triggered from agent call", { id: targetId, runId, source });
+      return { kind, task: target, runId, source, ...described };
+    }
+    case "set_enabled": {
+      const payload = normalized as ChangePayloads["set_enabled"];
+      described = describeSetEnabled(target!, payload.enabled, now);
+      const task = deps.setEnabled(payload.id, payload.enabled);
+      log.info("task enabled state changed from agent call", { id: payload.id, enabled: payload.enabled, source });
+      return { kind, task, runId: null, source, ...described };
     }
   }
-
-  return {
-    async propose(kind, payload) {
-      if (!PROPOSAL_KINDS.includes(kind)) {
-        throw new SchedulerCapabilityError("validation", `unknown proposal kind: ${String(kind)}`);
-      }
-      const normalized = normalizePayload(kind, payload);
-      if (kind === "create") await assertCwdAllowed((normalized as CreateTaskInput).cwd);
-      if (kind === "update") {
-        const cwd = (normalized as UpdateTaskInput).cwd;
-        if (cwd !== undefined) await assertCwdAllowed(cwd);
-      }
-
-      const targetId = targetIdOf(kind, normalized);
-      const target = targetId === null ? null : deps.getTask(targetId);
-      if (targetId !== null && !target) {
-        throw new SchedulerCapabilityError("not_found", `Scheduled task not found: ${targetId}`);
-      }
-      if (kind === "create") {
-        const name = (normalized as CreateTaskInput).name;
-        const clash = deps.listTasks().find((task) => task.name === name);
-        if (clash) throw nameExistsError(clash);
-      }
-
-      const now = deps.now();
-      purge(now);
-      const described =
-        kind === "create"
-          ? describeCreate(normalized as CreateTaskInput, now)
-          : kind === "update"
-            ? describeUpdate(normalized as UpdateTaskInput, target!, now)
-            : kind === "set_enabled"
-              ? describeSetEnabled(target!, (normalized as ProposalPayloads["set_enabled"]).enabled, now)
-              : describeExisting(kind, target!, now);
-      const proposeId = proposalId();
-      const stored: StoredProposal = {
-        proposeId,
-        kind,
-        targetId,
-        payload: normalized,
-        payloadHash: hashProposal(kind, normalized),
-        proposedAt: now,
-        consumed: false,
-      };
-      proposals.set(proposeId, stored);
-      log.info("proposal created", { proposeId, kind, targetId });
-
-      return {
-        proposeId,
-        kind,
-        targetId,
-        proposedAt: now,
-        expiresAt: now + PROPOSAL_TTL_MS,
-        payload: normalized,
-        summary: described.summary,
-        cronText: described.cronText,
-        nextRunAt: described.nextRunAt,
-        nextRunText: described.nextRunText,
-      };
-    },
-
-    commit(proposeId, options) {
-      if (typeof proposeId !== "string" || !proposeId) {
-        throw new SchedulerCapabilityError(
-          "proposal_missing",
-          "no proposal id: call propose_scheduled_task_change first and commit with the returned proposeId",
-        );
-      }
-      const stored = proposals.get(proposeId);
-      if (!stored) {
-        throw new SchedulerCapabilityError("proposal_not_found", `unknown proposal: ${proposeId}`);
-      }
-      if (stored.consumed) {
-        throw new SchedulerCapabilityError("proposal_consumed", `proposal already committed: ${proposeId}`);
-      }
-      const now = deps.now();
-      if (now - stored.proposedAt > PROPOSAL_TTL_MS) {
-        throw new SchedulerCapabilityError(
-          "proposal_expired",
-          `proposal expired: made ${Math.round((now - stored.proposedAt) / 60000)} minutes ago, ttl is 30 minutes`,
-        );
-      }
-      if (options.payload !== undefined) {
-        const provided = normalizePayload(stored.kind, options.payload);
-        if (hashProposal(stored.kind, provided) !== stored.payloadHash) {
-          throw new SchedulerCapabilityError(
-            "proposal_payload_mismatch",
-            "payload differs from the proposal: commit exactly what the user was shown",
-          );
-        }
-      }
-      const replies = options.userMessageTimestamps
-        .filter((at) => typeof at === "number" && Number.isFinite(at) && at > stored.proposedAt)
-        .sort((a, b) => a - b);
-      if (replies.length === 0) {
-        throw new SchedulerCapabilityError(
-          "proposal_user_turn_missing",
-          "no user message after the proposal: ask the user to confirm, then commit in the next turn",
-        );
-      }
-      if (replies.length > 1) {
-        throw new SchedulerCapabilityError(
-          "proposal_user_turn_stale",
-          "more than one user message arrived after this proposal: what the user agreed to may have moved on, so propose the change again",
-        );
-      }
-
-      stored.consumed = true;
-      const source = agentTaskSource(options.sessionId);
-      log.info("proposal committed", { proposeId, kind: stored.kind, targetId: stored.targetId, source });
-
-      switch (stored.kind) {
-        case "create": {
-          const task = deps.createTask({ ...(stored.payload as CreateTaskInput), source });
-          return { kind: stored.kind, task, runId: null, source };
-        }
-        case "update": {
-          const task = deps.updateTask(stored.payload as UpdateTaskInput);
-          return { kind: stored.kind, task, runId: null, source };
-        }
-        case "delete": {
-          deps.deleteTask((stored.payload as ProposalPayloads["delete"]).id);
-          return { kind: stored.kind, task: null, runId: null, source };
-        }
-        case "run_now": {
-          const { runId } = deps.runNow((stored.payload as ProposalPayloads["run_now"]).id);
-          return { kind: stored.kind, task: deps.getTask((stored.payload as ProposalPayloads["run_now"]).id), runId, source };
-        }
-        case "set_enabled": {
-          const payload = stored.payload as ProposalPayloads["set_enabled"];
-          const task = deps.setEnabled(payload.id, payload.enabled);
-          return { kind: stored.kind, task, runId: null, source };
-        }
-      }
-    },
-  };
 }

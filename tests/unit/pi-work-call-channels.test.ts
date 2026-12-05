@@ -140,8 +140,8 @@ describe("send_wechat_message — success", () => {
         name: "send_wechat_message",
         arguments: { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
       },
-      { proposeChange: vi.fn(), commitProposal: vi.fn() } as never,
-      { sessionId: "s1", userMessageTimestamps: [] },
+      { applyChange: vi.fn() } as never,
+      { sessionId: "s1" },
       spy.deps,
     );
     expect(result.details).toMatchObject({ capability: "send_wechat_message", sent: true });
@@ -152,8 +152,8 @@ describe("send_wechat_message — success", () => {
     const spy = deps();
     const badRecipient = await runPiWorkCall(
       { action: "call", name: "send_wechat_message", arguments: { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" } },
-      { proposeChange: vi.fn(), commitProposal: vi.fn() } as never,
-      { sessionId: "s1", userMessageTimestamps: [] },
+      { applyChange: vi.fn() } as never,
+      { sessionId: "s1" },
       spy.deps,
     );
     const overLong = await runPiWorkCall(
@@ -162,8 +162,8 @@ describe("send_wechat_message — success", () => {
         name: "send_wechat_message",
         arguments: { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "a".repeat(MAX_WECHAT_TEXT + 1) },
       },
-      { proposeChange: vi.fn(), commitProposal: vi.fn() } as never,
-      { sessionId: "s1", userMessageTimestamps: [] },
+      { applyChange: vi.fn() } as never,
+      { sessionId: "s1" },
       spy.deps,
     );
 

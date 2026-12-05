@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
+import type { ScheduledTask } from "@/lib/server/scheduler/store";
 import { piWorkCallTool, runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
 import { PLATFORM_CAPABILITIES, PLATFORM_CAPABILITY_NAMES } from "@/lib/server/self-tools/platform-capabilities";
 import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "@/lib/server/self-tools/wechat-limits";
@@ -95,11 +97,10 @@ describe("平台能力注册表", () => {
 
   it("有真实外部副作用的能力在摘要行里明写", () => {
     expect(summaryLine("send_wechat_message")).toMatch(/cannot be unsent/);
-    expect(summaryLine("commit_scheduled_task_change")).toMatch(/full_access/);
-    expect(summaryLine("propose_scheduled_task_change")).toMatch(/writes nothing/);
+    expect(summaryLine("change_scheduled_task")).toMatch(/writes immediately/);
   });
 
-  it("每条纪律都挂在某个能力上，没有孤儿纪律", () => {
+  it("每条纪律都挂在某个能力上，唯一共用的只有查目录那条", () => {
     const attached = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].guidelines);
     for (const name of PLATFORM_CAPABILITY_NAMES) {
       for (const guideline of PLATFORM_CAPABILITIES[name].guidelines) {
@@ -107,7 +108,9 @@ describe("平台能力注册表", () => {
         expect(guideline, name).not.toContain("\n");
       }
     }
-    expect(new Set(attached).size).toBe(attached.length);
+    const repeated = attached.filter((guideline, index) => attached.indexOf(guideline) !== index);
+    expect(new Set(repeated).size).toBe(1);
+    expect(PLATFORM_CAPABILITIES.list_tools.guidelines).toContain(repeated[0]);
     expect(attached.length).toBeGreaterThan(0);
   });
 
@@ -132,5 +135,72 @@ describe("平台能力注册表", () => {
     const result = await runPiWorkCall({ action: "call", name: "list_active_sessions", arguments: {} });
     expect(result.details).toMatchObject({ capability: "list_active_sessions" });
     expect(result.content[0].text.length).toBeGreaterThan(0);
+  });
+
+  it("change_scheduled_task 一次调用就把 kind 与字段交给 scheduler.applyChange", async () => {
+    const applyChange = vi.fn<SchedulerCapability["applyChange"]>(async (kind, _payload, sessionId) => ({
+      kind,
+      task: { id: "t1", name: "喝水提醒" } as ScheduledTask,
+      runId: null,
+      source: `agent:${sessionId}`,
+      summary: "【定时任务 · 修改】",
+      cronText: null,
+      nextRunAt: null,
+      nextRunText: null,
+    }));
+
+    const result = await runPiWorkCall(
+      {
+        action: "call",
+        name: "change_scheduled_task",
+        arguments: { kind: "update", taskId: "t1", enabled: false, clearFields: ["model"] },
+      },
+      { applyChange } as unknown as SchedulerCapability,
+      { sessionId: "s9" },
+    );
+
+    expect(applyChange).toHaveBeenCalledWith("update", { id: "t1", enabled: false, provider: null, modelId: null }, "s9");
+    expect(result.details).toMatchObject({ capability: "change_scheduled_task", kind: "update", source: "agent:s9" });
+    expect(result.content[0].text).toContain("不需要二次确认");
+  });
+
+  it("change_scheduled_task 的建任务参数只有任务字段，没有任何票据字段", async () => {
+    const applyChange = vi.fn<SchedulerCapability["applyChange"]>(async (kind, _payload, sessionId) => ({
+      kind,
+      task: { id: "t1" } as ScheduledTask,
+      runId: null,
+      source: `agent:${sessionId}`,
+      summary: "【定时任务 · 新建】",
+      cronText: null,
+      nextRunAt: null,
+      nextRunText: null,
+    }));
+
+    await runPiWorkCall(
+      {
+        action: "call",
+        name: "change_scheduled_task",
+        arguments: { kind: "create", name: "喝水提醒", cron: "0 9 * * *", cwd: "/tmp", prompt: "提醒我喝水" },
+      },
+      { applyChange } as unknown as SchedulerCapability,
+      { sessionId: "s9" },
+    );
+
+    const [, payload] = applyChange.mock.calls[0];
+    expect(Object.keys(payload as Record<string, unknown>).sort()).toEqual([
+      "cron",
+      "cwd",
+      "enabled",
+      "maxLifetimeMs",
+      "modelId",
+      "name",
+      "notification",
+      "permissionMode",
+      "prompt",
+      "provider",
+      "thinkingLevel",
+      "timezone",
+      "toolNames",
+    ]);
   });
 });

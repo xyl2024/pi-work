@@ -2,8 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { invalidateAllowedRootsCache } from "@/lib/server/file-access";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
+import type { SchedulerCatalogDeps } from "@/lib/server/scheduler/options";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
+import type { ToolSelection } from "@/lib/shared/types";
 
 let dir: string;
 let workspace: string;
@@ -29,20 +32,8 @@ function capability(): SchedulerCapability {
   return mod.createSchedulerCapability({ reschedule, launchRun });
 }
 
-function capabilityWithOptions(): Promise<SchedulerCapability> {
-  return Promise.resolve(
-    mod.createSchedulerCapability({
-      reschedule,
-      launchRun,
-      options: {
-        readModels: async () => ({ available: [], thinkingLevels: {}, defaultModel: null }),
-        readCwdToolSelection: () => ["read"],
-        readAllowedRoots: async () => new Set([workspace]),
-        serverTimezone: () => "UTC",
-        listTools: async () => [{ name: "read", description: "read" }],
-      },
-    }),
-  );
+function capabilityWithCatalog(catalog: SchedulerCatalogDeps): SchedulerCapability {
+  return mod.createSchedulerCapability({ reschedule, launchRun, catalog });
 }
 
 const baseInput = () => ({
@@ -56,12 +47,16 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "pi-work-scheduler-capability-"));
   workspace = join(dir, "workspace");
   mkdirSync(workspace, { recursive: true });
+  process.env.PI_WORK_DATA_DIR = join(dir, "data");
+  process.env.PI_CODING_AGENT_DIR = join(dir, "agent");
   process.env.PI_WORK_LOG_FILE = "off";
   mod = await import("@/lib/server/scheduler/capability");
 });
 
 beforeEach(() => {
   useDatabase(`db-${++counter}`);
+  globalThis.__piCreatedSpaceRoots = new Set([workspace]);
+  invalidateAllowedRootsCache();
   reschedule.mockReset();
   launchRun.mockReset();
 });
@@ -69,7 +64,10 @@ beforeEach(() => {
 afterAll(() => {
   resetSchedulerGlobals();
   delete process.env.PI_WORK_SCHEDULER_DB;
+  delete process.env.PI_WORK_DATA_DIR;
+  delete process.env.PI_CODING_AGENT_DIR;
   delete process.env.PI_WORK_LOG_FILE;
+  globalThis.__piCreatedSpaceRoots = undefined;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -195,16 +193,123 @@ describe("listRuns", () => {
   });
 });
 
-describe("getOptions", () => {
-  it("把 withTools 与注入的依赖透给选项面", async () => {
-    const cap = await capabilityWithOptions();
-    const withoutTools = await cap.getOptions({ cwd: workspace });
-    expect(withoutTools.tools).toBeNull();
-    expect(withoutTools.cwd).toEqual({ path: workspace, toolSelection: ["read"] });
-    expect(withoutTools.allowedRoots).toEqual([workspace]);
+describe("applyChange", () => {
+  it("create 一次落库，来源是 agent:<sessionId>，并重排调度", async () => {
+    const cap = capability();
+    const result = await cap.applyChange("create", baseInput(), "session-7");
 
-    const withTools = await cap.getOptions({ cwd: workspace, withTools: true });
-    expect(withTools.tools).toEqual([{ name: "read", description: "read" }]);
+    expect(result.kind).toBe("create");
+    expect(result.source).toBe("agent:session-7");
+    expect(result.task?.source).toBe("agent:session-7");
+    expect(result.summary).toContain("【定时任务 · 新建】");
+    expect(result.cronText).toBe("每天 09:00");
+    expect(cap.listTasks()).toHaveLength(1);
+    expect(reschedule).toHaveBeenCalledTimes(1);
+  });
+
+  it("update 直接改 enabled", async () => {
+    const cap = capability();
+    const task = cap.createTask(baseInput());
+    reschedule.mockReset();
+
+    const result = await cap.applyChange("update", { id: task.id, enabled: false }, "s1");
+
+    expect(result.task?.enabled).toBe(false);
+    expect(cap.getTask(task.id)?.enabled).toBe(false);
+    expect(reschedule).toHaveBeenCalledTimes(1);
+  });
+
+  it("run_now 交给执行器并记下运行", async () => {
+    const cap = capability();
+    const task = cap.createTask(baseInput());
+    reschedule.mockReset();
+
+    const result = await cap.applyChange("run_now", { id: task.id }, "s1");
+
+    expect(result.runId).toBeTypeOf("string");
+    expect(cap.listRuns(task.id)[0].id).toBe(result.runId);
+    expect((launchRun.mock.calls[0][0] as ScheduledTask).id).toBe(task.id);
+    expect(reschedule).not.toHaveBeenCalled();
+  });
+
+  it("把能力层的错误码原样抛出", async () => {
+    const cap = capability();
+    await expect(cap.applyChange("set_enabled", { id: "missing", enabled: false }, "s1")).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+});
+
+describe("listModels / listWorkspaces / listTools", () => {
+  const models = {
+    available: [{ provider: "anthropic", id: "claude-sonnet", name: "Claude Sonnet" }],
+    thinkingLevels: { "anthropic:claude-sonnet": ["low", "high"] },
+    defaultModel: { provider: "anthropic", modelId: "claude-sonnet" },
+  };
+
+  const catalog = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
+    readModels: async () => models,
+    listTools: async () => [{ name: "read", description: "read a file" }, { name: "bash", description: null }],
+    readCwdToolSelection: () => ["read", "bash"] as ToolSelection,
+    readAllowedRoots: async () => new Set([workspace]),
+    ...overrides,
+  });
+
+  it("listModels 把注入的模型目录透出去", async () => {
+    const cap = capabilityWithCatalog(catalog());
+    await expect(cap.listModels()).resolves.toEqual({ catalog: models, error: null });
+  });
+
+  it("listModels 失败时降级为空目录并带上错误", async () => {
+    const cap = capabilityWithCatalog(
+      catalog({
+        readModels: async () => {
+          throw new Error("no runtime");
+        },
+      }),
+    );
+
+    await expect(cap.listModels()).resolves.toEqual({
+      catalog: { available: [], thinkingLevels: {}, defaultModel: null },
+      error: "no runtime",
+    });
+  });
+
+  it("listWorkspaces 给出允许目录、默认工具集与哪个是服务端 cwd", async () => {
+    const cap = capabilityWithCatalog(
+      catalog({ readAllowedRoots: async () => new Set([process.cwd(), workspace]) }),
+    );
+
+    const workspaceCatalog = await cap.listWorkspaces();
+
+    expect(workspaceCatalog.serverCwd).toBe(process.cwd());
+    expect(workspaceCatalog.roots.map((root) => root.path).sort()).toEqual([process.cwd(), workspace].sort());
+    expect(workspaceCatalog.roots.find((root) => root.path === process.cwd())?.isServerCwd).toBe(true);
+    expect(workspaceCatalog.roots.find((root) => root.path === workspace)?.isServerCwd).toBe(false);
+    expect(workspaceCatalog.roots[0].defaultTools).toEqual(["read", "bash"]);
+  });
+
+  it("listTools 把 null 描述补成空串", async () => {
+    const cap = capabilityWithCatalog(catalog());
+    await expect(cap.listTools(workspace)).resolves.toEqual({
+      tools: [
+        { name: "read", description: "read a file" },
+        { name: "bash", description: "" },
+      ],
+      error: null,
+    });
+  });
+
+  it("listTools 失败时降级为空清单并带上错误", async () => {
+    const cap = capabilityWithCatalog(
+      catalog({
+        listTools: async () => {
+          throw new Error("probe exploded");
+        },
+      }),
+    );
+
+    await expect(cap.listTools(workspace)).resolves.toEqual({ tools: [], error: "probe exploded" });
   });
 });
 

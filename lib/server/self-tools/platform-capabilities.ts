@@ -10,24 +10,25 @@ import {
 } from "./channel-actions";
 import {
   getScheduledTask,
-  getScheduledTaskOptions,
+  listModels,
   listScheduledTasks,
   listTaskRuns,
+  listTools,
+  listWorkspaces,
   type GetScheduledTaskDetails,
-  type GetScheduledTaskOptionsDetails,
+  type ListModelsDetails,
   type ListScheduledTasksDetails,
   type ListTaskRunsDetails,
+  type ListToolsDetails,
+  type ListWorkspacesDetails,
 } from "./scheduled-task-actions";
 import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "./wechat-limits";
 import {
-  commitScheduledTaskChange,
-  proposeScheduledTaskChange,
-  type CommitScheduledTaskChangeDetails,
-  type CommitScheduledTaskChangeParams,
+  changeScheduledTask,
+  type ChangeScheduledTaskDetails,
   type PiWorkCallTurn,
-  type ProposeScheduledTaskChangeDetails,
-  type SchedulerProposalParams,
-} from "./scheduled-task-proposals";
+  type ScheduledTaskChangeParams,
+} from "./scheduled-task-changes";
 import {
   getSessionInfo,
   listActiveSessions,
@@ -56,9 +57,10 @@ export type PiWorkCallDetails =
   | ListScheduledTasksDetails
   | GetScheduledTaskDetails
   | ListTaskRunsDetails
-  | GetScheduledTaskOptionsDetails
-  | ProposeScheduledTaskChangeDetails
-  | CommitScheduledTaskChangeDetails
+  | ListModelsDetails
+  | ListWorkspacesDetails
+  | ListToolsDetails
+  | ChangeScheduledTaskDetails
   | ListChannelsDetails
   | SendWechatMessageDetails
   | PiWorkCallErrorDetails;
@@ -101,24 +103,18 @@ export function definePlatformCapability<Args extends object>(
   return spec as PlatformCapability;
 }
 
-const GUIDELINE_OPTIONS_BEFORE_ASKING =
-  "Before asking the user anything about a scheduled task, call get_scheduled_task_options and quote the relevant choices in the question — never dump every timezone or the whole tool catalog into the conversation.";
+const GUIDELINE_CHANGE_IS_ONE_CALL =
+  "A scheduled-task change is one `change_scheduled_task` call: it validates and writes in the same step, so never ask the user for a confirmation the request did not require.";
 const GUIDELINE_ASK_WHEN_MISSING =
   "When a scheduled-task request is missing something you cannot infer (schedule, working directory, prompt, name), ask the user instead of filling it in yourself.";
-const GUIDELINE_MARK_DEFAULTS =
-  "When the user hands the decision over, pick one default per open field and mark those fields as defaults in the summary you relay; a default the user cannot see is a guess.";
-const GUIDELINE_RELAY_VERBATIM =
-  "Relay a scheduled-task proposal summary verbatim, line by line — never compress it into one sentence and never drop the permission line.";
-const GUIDELINE_SUMMARY_NOT_ROUND_TRIP =
-  "'Don't ask, just create it' removes the round trip, not the summary: propose, show the summary, and commit only after the user replied to it.";
-const GUIDELINE_COMMIT_RIGHT_AFTER_REPLY =
-  "Commit a scheduled-task proposal in the turn right after the user replied to that proposal; once another user message arrives the proposal is dead and has to be proposed again.";
-const GUIDELINE_DECLINED_PROPOSAL =
-  "When the user declines a scheduled-task proposal, do not commit it and do not propose the same task again in that turn: nothing leaves on a declined proposal, so there is nothing to clean up.";
-const GUIDELINE_FULL_ACCESS_FROM_USER =
-  "Never raise a scheduled task to full_access on your own: full_access has to come from the user's words, and you must repeat the summary's full-access sentence in your reply.";
-const GUIDELINE_NOTIFICATIONS_FROM_OPTIONS =
-  "Offer notifications only when get_scheduled_task_options listed a delivery channel, and pass the agreed target as `notification` so the task actually sends there.";
+const GUIDELINE_REPORT_SUMMARY =
+  "After every scheduled-task change, relay the returned summary — one line per fact, never compressed into a sentence — so the user sees what was actually written.";
+const GUIDELINE_STATE_FULL_ACCESS =
+  "Whenever the summary carries full_access, repeat its sentence in your reply: that task runs tool calls, writes and shell commands with no human confirmation.";
+const GUIDELINE_LOOK_UP_BEFORE_GUESSING =
+  "Pick a model from list_models, a working directory from list_workspaces and tool names from list_tools instead of guessing; list_tools starts a probe session, so call it only when tool names are actually needed.";
+const GUIDELINE_NOTIFICATIONS_NEED_CHANNEL =
+  "Set `notification` only for a channel that list_channels reports, passing the channel id and a recipient it listed; without one the run has nowhere to deliver.";
 const GUIDELINE_LIST_CHANNELS_FIRST =
   "Call list_channels before any WeChat send: its channel ids, its owner and its contacts are the only values send_wechat_message accepts, and a user id it does not list cannot be invented.";
 const GUIDELINE_RECIPIENT_FROM_USER =
@@ -222,46 +218,49 @@ export const PLATFORM_CAPABILITIES = {
     guidelines: [],
     run: (args, { scheduler }) => listTaskRuns(scheduler, args.taskId ?? "", args.limit),
   }),
-  get_scheduled_task_options: definePlatformCapability<{ cwd?: string; withTools?: boolean }>({
-    summary: "config choices: models, timezones, channels",
-    keywords: ["options", "choices", "timezones", "models", "permission mode", "定时任务", "可选值"],
+  list_models: definePlatformCapability<Record<string, never>>({
+    summary: "selectable models with their thinking levels",
+    keywords: ["models", "provider", "model id", "thinking level", "模型", "推理档位"],
+    parameters: Type.Object({}, { additionalProperties: false }),
+    guidelines: [],
+    run: (_args, { scheduler }) => listModels(scheduler),
+  }),
+  list_workspaces: definePlatformCapability<Record<string, never>>({
+    summary: "working directories and their default tools",
+    keywords: ["workspaces", "cwd", "directories", "roots", "工作目录", "允许目录"],
+    parameters: Type.Object({}, { additionalProperties: false }),
+    guidelines: [],
+    run: (_args, { scheduler }) => listWorkspaces(scheduler),
+  }),
+  list_tools: definePlatformCapability<{ cwd?: string }>({
+    summary: "tool names for one directory (`cwd`)",
+    keywords: ["tools", "tool names", "capabilities", "工具", "工具清单"],
     parameters: Type.Object(
       {
         cwd: Type.Optional(
           Type.String({
             minLength: 1,
-            description:
-              "Working directory to report the default tool selection for. Defaults to the server's working directory.",
-          }),
-        ),
-        withTools: Type.Optional(
-          Type.Boolean({
-            default: false,
-            description:
-              "Also load the tool list for `cwd`. This starts a temporary agent session, so only pass true when tool names are actually needed.",
+            description: "Working directory to probe; defaults to the server's working directory.",
           }),
         ),
       },
       { additionalProperties: false },
     ),
-    guidelines: [GUIDELINE_OPTIONS_BEFORE_ASKING],
-    run: (args, { scheduler }) =>
-      getScheduledTaskOptions(scheduler, {
-        cwd: args.cwd ?? process.cwd(),
-        withTools: args.withTools === true,
-      }),
+    guidelines: [GUIDELINE_LOOK_UP_BEFORE_GUESSING],
+    run: (args, { scheduler }) => listTools(scheduler, args.cwd ?? process.cwd()),
   }),
-  propose_scheduled_task_change: definePlatformCapability<SchedulerProposalParams>({
-    summary: "validates a change, writes nothing until committed (`kind`)",
+  change_scheduled_task: definePlatformCapability<ScheduledTaskChangeParams>({
+    summary: "creates, updates, deletes, pauses, resumes or runs a task — writes immediately",
     keywords: [
       "scheduled task",
-      "proposal",
       "create",
       "update",
       "delete",
       "run now",
       "pause",
       "resume",
+      "model",
+      "thinking level",
       "定时任务",
       "新建任务",
       "修改任务",
@@ -269,23 +268,21 @@ export const PLATFORM_CAPABILITIES = {
     ],
     parameters: Type.Object(
       {
-        kind: Type.Optional(
-          Type.Union(
-            [
-              Type.Literal("create"),
-              Type.Literal("update"),
-              Type.Literal("delete"),
-              Type.Literal("run_now"),
-              Type.Literal("set_enabled"),
-            ],
-            {
-              description:
-                "'create' a new task, 'update' fields of an existing one (strict patch: omitted fields stay, use `clearFields` to empty one), 'delete' one task, 'run_now' trigger one run immediately, 'set_enabled' pause or resume one task.",
-            },
-          ),
+        kind: Type.Union(
+          [
+            Type.Literal("create"),
+            Type.Literal("update"),
+            Type.Literal("delete"),
+            Type.Literal("run_now"),
+            Type.Literal("set_enabled"),
+          ],
+          {
+            description:
+              "'create' a new task, 'update' fields of an existing one (strict patch: omitted fields stay, use `clearFields` to empty one), 'delete' one task, 'run_now' trigger one run immediately, 'set_enabled' pause or resume one task.",
+          },
         ),
         taskId: Type.Optional(
-          Type.String({ minLength: 1, description: "Id of the scheduled task the proposal targets." }),
+          Type.String({ minLength: 1, description: "Id of the scheduled task the change targets." }),
         ),
         name: Type.Optional(Type.String({ description: "create/update: task name." })),
         cron: Type.Optional(
@@ -297,7 +294,9 @@ export const PLATFORM_CAPABILITIES = {
         prompt: Type.Optional(Type.String({ description: "create/update: the prompt the scheduled agent run receives." })),
         provider: Type.Optional(Type.String({ description: "create/update: model provider; give it together with modelId." })),
         modelId: Type.Optional(Type.String({ description: "create/update: model id; give it together with provider." })),
-        thinkingLevel: Type.Optional(Type.String({ description: "create/update: reasoning effort level." })),
+        thinkingLevel: Type.Optional(
+          Type.String({ description: "create/update: reasoning effort level; list_models reports the supported ones per model." }),
+        ),
         toolNames: Type.Optional(
           Type.Array(Type.String(), { description: "create/update: tool names the task may use; omit for all tools." }),
         ),
@@ -311,7 +310,7 @@ export const PLATFORM_CAPABILITIES = {
         ),
         timezone: Type.Optional(Type.String({ description: "create/update: IANA timezone the cron is interpreted in." })),
         enabled: Type.Optional(
-          Type.Boolean({ description: "create: start enabled (default true). set_enabled: target state (required)." }),
+          Type.Boolean({ description: "create/update: whether the task runs on schedule (create defaults to true); set_enabled: required target state." }),
         ),
         notification: Type.Optional(
           Type.Object(
@@ -322,16 +321,10 @@ export const PLATFORM_CAPABILITIES = {
               channels: Type.Array(
                 Type.Object(
                   {
-                    type: Type.String({
-                      minLength: 1,
-                      description: "channel type, e.g. the ones listed by get_scheduled_task_options.",
-                    }),
+                    type: Type.String({ minLength: 1, description: "channel type, as list_channels reports it." }),
                     recipientId: Type.String({ minLength: 1, description: "who receives it." }),
                     channelId: Type.Optional(
-                      Type.String({
-                        minLength: 1,
-                        description: "the platform channel to send through, when the channel type needs one.",
-                      }),
+                      Type.String({ minLength: 1, description: "the platform channel to send through." }),
                     ),
                   },
                   { additionalProperties: false },
@@ -365,29 +358,14 @@ export const PLATFORM_CAPABILITIES = {
       { additionalProperties: false },
     ),
     guidelines: [
+      GUIDELINE_CHANGE_IS_ONE_CALL,
       GUIDELINE_ASK_WHEN_MISSING,
-      GUIDELINE_MARK_DEFAULTS,
-      GUIDELINE_RELAY_VERBATIM,
-      GUIDELINE_SUMMARY_NOT_ROUND_TRIP,
-      GUIDELINE_DECLINED_PROPOSAL,
-      GUIDELINE_FULL_ACCESS_FROM_USER,
-      GUIDELINE_NOTIFICATIONS_FROM_OPTIONS,
+      GUIDELINE_REPORT_SUMMARY,
+      GUIDELINE_STATE_FULL_ACCESS,
+      GUIDELINE_LOOK_UP_BEFORE_GUESSING,
+      GUIDELINE_NOTIFICATIONS_NEED_CHANNEL,
     ],
-    run: (args, { scheduler }) => proposeScheduledTaskChange(scheduler, args),
-  }),
-  commit_scheduled_task_change: definePlatformCapability<CommitScheduledTaskChangeParams>({
-    summary: "writes that proposal once the user replied — real change, may grant full_access",
-    keywords: ["scheduled task", "commit", "apply", "confirm", "定时任务", "确认变更"],
-    parameters: Type.Object(
-      {
-        proposeId: Type.Optional(
-          Type.String({ minLength: 1, description: "The proposeId returned by the matching proposal." }),
-        ),
-      },
-      { additionalProperties: false },
-    ),
-    guidelines: [GUIDELINE_COMMIT_RIGHT_AFTER_REPLY],
-    run: (args, { scheduler, turn }) => commitScheduledTaskChange(scheduler, args, turn),
+    run: (args, { scheduler, turn }) => changeScheduledTask(scheduler, args, turn),
   }),
   list_channels: definePlatformCapability<Record<string, never>>({
     summary: "configured channels with status and contacts",
