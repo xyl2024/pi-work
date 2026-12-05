@@ -153,8 +153,6 @@ export const chat = {
   "The connection dropped. The pending command was denied.":
     "连接已断开，待确认的命令已按拒绝处理。",
   "Message from H5 {project}": "来自 H5 {project}",
-  "Confirmation timed out. The command was not run. Try again.":
-    "确认超时，命令没有执行，可以重试。",
 
   "Close": "关闭",
   "Open": "打开",
