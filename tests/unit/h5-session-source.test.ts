@@ -246,7 +246,7 @@ describe("h5 session source actions", () => {
     });
   });
 
-  it("drops the confirmation and says so once nobody answers in time", async () => {
+  it("collapses the card once nobody answers in time without deciding for them", async () => {
     vi.useFakeTimers();
     try {
       const { port, source } = await opened();
@@ -255,7 +255,7 @@ describe("h5 session source actions", () => {
       vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
 
       expect(source.getState().pendingPermission).toBeNull();
-      expect(source.getState().permissionTimedOut).toBe(true);
+      expect(port.log).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
@@ -320,16 +320,23 @@ describe("h5 session source actions", () => {
 });
 
 describe("h5 session source failure states", () => {
-  it("denies the command once nobody answers in time, and can be retried", async () => {
+  it("leaves the lapsed confirmation to abort and the dropped stream, and can be retried", async () => {
     vi.useFakeTimers();
     try {
       const { port, source } = await opened();
       port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
       vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
+      await source.abort();
 
-      expect(port.log).toEqual(["permission:tc1:rejected"]);
-      expect(source.getState().permissionTimedOut).toBe(true);
+      expect(port.log).toEqual(["abort"]);
+
+      port.push({ type: "permission_request", toolCallId: "tc2", command: "rm -rf /" });
+      vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
+      port.push({ type: "h5_connection_lost" });
+
+      expect(source.getState().pendingPermission).toBeNull();
+      expect(port.log.filter((entry) => entry.startsWith("permission:"))).toEqual([]);
 
       port.status_ = { ...port.status_, running: false };
       await expect(source.send("try another way")).resolves.toBe(true);
