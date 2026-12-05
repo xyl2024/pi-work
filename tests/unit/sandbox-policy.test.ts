@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_SANDBOX_POLICY,
+  isApprovalPolicy,
+  isSandboxMode,
+  isSandboxPolicy,
+  parseSandboxPolicy,
+  sameSandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
+
+describe("sandbox policy vocabulary", () => {
+  it("starts a session able to write the project, asking first", () => {
+    expect(DEFAULT_SANDBOX_POLICY).toEqual({ mode: "workspace-write", approval: "ask" });
+  });
+
+  it("reads its own shape", () => {
+    expect(parseSandboxPolicy({ mode: "read-only", approval: "never" })).toEqual({
+      mode: "read-only",
+      approval: "never",
+    });
+    expect(parseSandboxPolicy({ mode: "full-access", approval: "ask" })).toEqual({
+      mode: "full-access",
+      approval: "ask",
+    });
+  });
+
+  it("maps the three legacy values onto modes and approval policies", () => {
+    expect(parseSandboxPolicy("confirm")).toEqual({ mode: "workspace-write", approval: "ask" });
+    expect(parseSandboxPolicy("full_access")).toEqual({ mode: "full-access", approval: "never" });
+    expect(parseSandboxPolicy("auto_deny")).toEqual({ mode: "workspace-write", approval: "ask" });
+  });
+
+  it("maps a legacy sidecar body that only carries a mode field", () => {
+    expect(parseSandboxPolicy({ mode: "confirm" })).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
+    expect(parseSandboxPolicy({ mode: "full_access", updatedAt: "2026-01-01T00:00:00.000Z" })).toEqual({
+      mode: "full-access",
+      approval: "never",
+    });
+  });
+
+  it("falls back to the default for anything it cannot read", () => {
+    for (const value of [undefined, null, "", "nonsense", 42, {}, { mode: "unsafe" }, [], { mode: "read-only" }]) {
+      expect(parseSandboxPolicy(value)).toEqual(DEFAULT_SANDBOX_POLICY);
+    }
+  });
+
+  it("recognises only the closed sets", () => {
+    expect(isSandboxMode("read-only")).toBe(true);
+    expect(isSandboxMode("workspace-write")).toBe(true);
+    expect(isSandboxMode("full-access")).toBe(true);
+    expect(isSandboxMode("confirm")).toBe(false);
+    expect(isApprovalPolicy("ask")).toBe(true);
+    expect(isApprovalPolicy("never")).toBe(true);
+    expect(isApprovalPolicy("auto")).toBe(false);
+    expect(isSandboxPolicy({ mode: "read-only", approval: "ask" })).toBe(true);
+    expect(isSandboxPolicy({ mode: "read-only" })).toBe(false);
+    expect(isSandboxPolicy("read-only")).toBe(false);
+  });
+
+  it("compares by value", () => {
+    expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "ask" })).toBe(true);
+    expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "never" })).toBe(false);
+  });
+});

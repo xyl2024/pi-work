@@ -120,7 +120,7 @@ describe("h5 session source surface", () => {
 
     await source.initialize();
 
-    expect(source.getState().permissionMode).toBe("full_access");
+    expect(source.getState().sandboxPolicy.mode).toBe("full-access");
     expect(source.getState().thinkingLevel).toBe("high");
     expect(source.getState().modelList.map((model) => model.id)).toEqual(["claude", "gpt"]);
     expect(source.getState().displayModel).toEqual({ provider: "anthropic", modelId: "claude" });

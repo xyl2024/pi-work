@@ -10,7 +10,7 @@ import type {
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "./session-runtime-state";
 import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
-import type { PermissionMode, SessionPermissionMode } from "./permission-mode";
+import type { SandboxMode, SandboxPolicy } from "./sandbox-policy";
 import type { SessionStreamingReader } from "./streaming-snapshot";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
@@ -77,7 +77,7 @@ export interface SessionSourceState {
   modelThinkingLevels: Record<string, string[]>;
   modelThinkingLevelMaps: Record<string, Record<string, string | null>>;
   thinkingLevel: ThinkingLevelOption;
-  permissionMode: SessionPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   toolSelection: ToolSelection;
   availableTools: ToolInfo[];
@@ -116,7 +116,7 @@ export interface SessionSource {
   selectThinkingLevel?(level: ThinkingLevelOption): Promise<void>;
   selectTools?(selection: ToolSelection): Promise<void>;
   ensureTools?(): Promise<void>;
-  setPermissionMode?(mode: PermissionMode): Promise<void>;
+  setSandboxMode?(mode: SandboxMode): Promise<void>;
   navigate?(entryId: string | null): Promise<void>;
   compact?(): Promise<void>;
   switchSession(sessionId: string): Promise<void>;

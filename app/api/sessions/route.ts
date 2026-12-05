@@ -8,7 +8,7 @@ import {
 } from "@/lib/server/session-reader";
 import { getRpcSession } from "@/lib/server/session-registry";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
-import { resolveSessionPermissions, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
+import { resolveSessionSandboxPolicies, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
 import { decodeSessionCursor, encodeSessionCursor } from "@/lib/server/session-cursor";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import type { SessionInfo } from "@/lib/shared/types";
@@ -57,10 +57,10 @@ export async function GET(request: Request) {
   try {
     const allSessions = await listAllSessionsHeaderOnly();
     const subagentIds = new Set(listSubagentChildSessionIds());
-    const permissionStates = resolveSessionPermissions(allSessions.map((session) => session.id));
-    const withPermissionMode = <T extends { id: string }>(row: T): T => ({
+    const sandboxStates = resolveSessionSandboxPolicies(allSessions.map((session) => session.id));
+    const withSandboxPolicy = <T extends { id: string }>(row: T): T => ({
       ...row,
-      ...sessionPermissionFields(permissionStates[row.id]),
+      ...sessionSandboxFields(sandboxStates[row.id]),
     });
     const all = allSessions
       .filter((session) => isUserVisibleSession(session, subagentIds))
@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       }
       const cursorId = cursor?.id ?? null;
       const search = await searchSessionsPaged(cwd, q, limit, cursorId);
-      const enriched = search.results.map((s) => withPermissionMode({
+      const enriched = search.results.map((s) => withSandboxPolicy({
         ...s,
         running: getRpcSession(s.id)?.isRunning() ?? false,
       }));
@@ -123,7 +123,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const enriched = page.map((s) => withPermissionMode({
+    const enriched = page.map((s) => withSandboxPolicy({
       ...s,
       running: getRpcSession(s.id)?.isRunning() ?? false,
     }));

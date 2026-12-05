@@ -1,42 +1,37 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
-import { useSessionPermission } from "@/hooks/permissionModeStore";
+import { useSessionSandboxPolicy } from "@/hooks/sandboxPolicyStore";
 import {
-  sessionPermissionBadge,
-  type SessionPermissionMode,
-} from "@/lib/shared/permission-mode";
+  SANDBOX_MODE_LABEL,
+  sandboxBadgeOf,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 import { ICONS } from "./icons";
 import { Tooltip } from "./Tooltip";
-import { AUTO_DENY_AMBER, FULL_ACCESS_RED } from "./permission-mode-colors";
+import { FULL_ACCESS_RED } from "./permission-mode-colors";
 
 interface Props {
   sessionId: string | null;
-  fallbackMode?: SessionPermissionMode;
+  fallbackPolicy?: SandboxPolicy;
   fallbackBackground?: boolean;
 }
 
 export function SessionPermissionBadge({
   sessionId,
-  fallbackMode,
+  fallbackPolicy,
   fallbackBackground,
 }: Props) {
   const { t } = useI18n();
-  const { permissionMode, background } = useSessionPermission(
-    sessionId,
-    fallbackMode,
-    fallbackBackground,
-  );
-  const badge = sessionPermissionBadge(permissionMode, background);
+  const { policy } = useSessionSandboxPolicy(sessionId, fallbackPolicy, fallbackBackground);
+  const badge = sandboxBadgeOf(policy);
   if (!badge) return null;
 
-  const color = badge === "auto_deny" ? AUTO_DENY_AMBER : FULL_ACCESS_RED;
-  const label = badge === "auto_deny"
-    ? t("Auto-deny dangerous commands")
-    : t("Full access to dangerous commands");
-  const description = badge === "auto_deny"
-    ? t("This unattended session denies dangerous commands instead of asking.")
-    : t("This background session runs dangerous commands without asking.");
+  const color = badge === "full-access" ? FULL_ACCESS_RED : "var(--text-muted)";
+  const label = t(SANDBOX_MODE_LABEL[policy.mode]);
+  const description = badge === "full-access"
+    ? t("This session can write anywhere and never asks.")
+    : t("This session can read but not write.");
 
   return (
     <Tooltip

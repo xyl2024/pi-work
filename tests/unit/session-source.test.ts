@@ -48,7 +48,7 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     modelThinkingLevels: {},
     modelThinkingLevelMaps: {},
     thinkingLevel: "off",
-    permissionMode: "confirm",
+    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
     toolSelection: "all",
     availableTools: [],
@@ -148,8 +148,8 @@ class FakeDesktopStore {
     ensureTools: async () => {
       this.log.push("ensure-tools");
     },
-    setPermissionMode: async (mode) => {
-      this.log.push(`permission-mode:${mode}`);
+    setSandboxMode: async (mode) => {
+      this.log.push(`sandbox-mode:${mode}`);
     },
     navigate: async (entryId) => {
       this.log.push(`navigate:${entryId ?? "null"}`);
@@ -180,7 +180,7 @@ describe("deriveDesktopSessionSourceState", () => {
         running: true,
         streaming: true,
         thinkingLevel: "high",
-        permissionMode: "full_access",
+        sandboxPolicy: { mode: "full-access", approval: "never" },
         isNew: false,
         queuedCount: 2,
       }),
@@ -192,7 +192,7 @@ describe("deriveDesktopSessionSourceState", () => {
     expect(state.isRunning).toBe(true);
     expect(state.isStreaming).toBe(true);
     expect(state.thinkingLevel).toBe("high");
-    expect(state.permissionMode).toBe("full_access");
+    expect(state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
     expect(state.queuedCount).toBe(2);
     expect(state.ended).toBe(false);
     expect(state.pendingPermission).toBeNull();
@@ -345,7 +345,7 @@ describe("createDesktopSessionSource", () => {
     await source.selectThinkingLevel?.("high");
     await source.selectTools?.(["bash", "read"]);
     await source.ensureTools?.();
-    await source.setPermissionMode?.("full_access");
+    await source.setSandboxMode?.("full-access");
     await source.compact?.();
     await source.navigate?.("e7");
 
@@ -354,7 +354,7 @@ describe("createDesktopSessionSource", () => {
       "thinking:high",
       "tools:bash,read",
       "ensure-tools",
-      "permission-mode:full_access",
+      "sandbox-mode:full-access",
       "compact",
       "navigate:e7",
     ]);

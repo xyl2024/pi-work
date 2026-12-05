@@ -49,7 +49,7 @@ function stubRuntime(sessionId: string): StubRuntime {
     appendCustomEntry: () => {},
     backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
     setToolSelection: () => {},
-    applyTransientPermissionMode: () => {},
+    applyTransientSandboxMode: () => {},
     emitSuggestion: () => {},
     emitTreeUpdate: () => {},
     onEvent: () => () => {},

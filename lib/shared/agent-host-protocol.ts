@@ -3,6 +3,7 @@ import type { SessionEvent } from "./session-events";
 import type { SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session-runtime";
 import type { SubagentTaskOrigin, SubagentTaskStatus, ToolSelection } from "./types";
 import type { SessionPermissionMode } from "./permission-mode";
+import type { SandboxPolicy } from "./sandbox-policy";
 import type { LlmAuditSource } from "./llm-audit-types";
 import type { BackgroundJobView } from "./background-jobs";
 
@@ -40,6 +41,7 @@ export interface AgentHostSessionOptions {
   persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: SessionPermissionMode;
+  sandboxPolicy?: SandboxPolicy;
   permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
@@ -58,7 +60,7 @@ export interface AgentHostSessionSnapshot {
   realSessionId: string;
   sessionFile: string;
   toolSelection: ToolSelection;
-  permissionMode: SessionPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   model: { id: string; provider: string } | null;
   source: LlmAuditSource;
@@ -232,13 +234,13 @@ export const AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS = [
   "set_model",
   "set_thinking_level",
   "set_tools",
-  "set_permission_mode",
+  "set_sandbox_mode",
   "set_auto_retry",
 ] as const;
 
 export const AGENT_HOST_LOCAL_SEND_COMMANDS = [
   "emit_tree_update",
-  "apply_transient_permission_mode",
+  "apply_transient_sandbox_mode",
 ] as const;
 
 export interface AgentHostCommandFrame {

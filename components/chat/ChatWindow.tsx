@@ -21,12 +21,7 @@ import { modelDisplayName } from "@/lib/shared/model-display";
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 import { sessionExportExtension, type SessionExportFormat } from "@/lib/shared/session-export";
-import {
-  canSwitchSessionPermissionMode,
-  flippedPermissionMode,
-  isPermissionMode,
-  type PermissionMode,
-} from "@/lib/shared/permission-mode";
+import type { SandboxMode } from "@/lib/shared/sandbox-policy";
 import { MessageView, CollapseNonceProvider } from "./MessageView";
 import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
@@ -130,7 +125,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     entryTimestamps, compactionPoints, changeMarkers, inFlightToolResults, activeLeafId,
     isRunning: agentRunning, isStreaming, agentPhase, retryInfo, displayModel: displayModelValue,
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
-    permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
+    sandboxPolicy, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
     contextComposition, newSessionModel, pendingPermission, permissionTimedOut,
     askUserQuestions, askUserQuestionAnswers,
@@ -194,10 +189,10 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         : undefined,
     [source],
   );
-  const handlePermissionModeChange = useMemo(
+  const handleSandboxModeChange = useMemo(
     () =>
-      source.setPermissionMode
-        ? (mode: PermissionMode) => source.setPermissionMode?.(mode)
+      source.setSandboxMode
+        ? (mode: SandboxMode) => source.setSandboxMode?.(mode)
         : undefined,
     [source],
   );
@@ -312,10 +307,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     return null;
   }, [messages]);
 
-  const canSwitchPermissionMode = canSwitchSessionPermissionMode(
-    permissionMode,
-    isBackgroundSession,
-  );
+  const canSwitchSandboxMode = !isBackgroundSession;
 
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
@@ -745,12 +737,9 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         onEnsureAvailableTools={ensureAvailableTools}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
-        permissionMode={permissionMode}
-        onPermissionModeToggle={canSwitchPermissionMode && isPermissionMode(permissionMode) && handlePermissionModeChange
-          ? () => {
-              void handlePermissionModeChange(flippedPermissionMode(permissionMode));
-            }
-          : undefined}
+        sandboxMode={sandboxPolicy.mode}
+        canSwitchSandboxMode={canSwitchSandboxMode}
+        onSandboxModeChange={handleSandboxModeChange}
         availableThinkingLevels={availableThinkingLevels}
         thinkingLevelMap={currentThinkingLevelMap}
         retryInfo={retryInfo}

@@ -1,0 +1,91 @@
+import type { SessionPermissionMode } from "./permission-mode";
+
+export const SANDBOX_MODES = ["read-only", "workspace-write", "full-access"] as const;
+
+export type SandboxMode = (typeof SANDBOX_MODES)[number];
+
+export const APPROVAL_POLICIES = ["ask", "never"] as const;
+
+export type ApprovalPolicy = (typeof APPROVAL_POLICIES)[number];
+
+export interface SandboxPolicy {
+  mode: SandboxMode;
+  approval: ApprovalPolicy;
+}
+
+export const DEFAULT_SANDBOX_MODE: SandboxMode = "workspace-write";
+
+export const DEFAULT_APPROVAL_POLICY: ApprovalPolicy = "ask";
+
+export const DEFAULT_SANDBOX_POLICY: SandboxPolicy = {
+  mode: DEFAULT_SANDBOX_MODE,
+  approval: DEFAULT_APPROVAL_POLICY,
+};
+
+const LEGACY_POLICIES: Record<string, SandboxPolicy> = {
+  confirm: { mode: "workspace-write", approval: "ask" },
+  full_access: { mode: "full-access", approval: "never" },
+  auto_deny: { mode: "workspace-write", approval: "ask" },
+};
+
+export function isSandboxMode(value: unknown): value is SandboxMode {
+  return typeof value === "string" && (SANDBOX_MODES as readonly string[]).includes(value);
+}
+
+export function isApprovalPolicy(value: unknown): value is ApprovalPolicy {
+  return typeof value === "string" && (APPROVAL_POLICIES as readonly string[]).includes(value);
+}
+
+export function isSandboxPolicy(value: unknown): value is SandboxPolicy {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const candidate = value as { mode?: unknown; approval?: unknown };
+  return isSandboxMode(candidate.mode) && isApprovalPolicy(candidate.approval);
+}
+
+function legacyPolicy(value: unknown): SandboxPolicy | null {
+  if (typeof value !== "string") return null;
+  return LEGACY_POLICIES[value] ?? null;
+}
+
+export function parseSandboxPolicy(value: unknown): SandboxPolicy {
+  if (isSandboxPolicy(value)) return { mode: value.mode, approval: value.approval };
+  const direct = legacyPolicy(value);
+  if (direct) return { ...direct };
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const nested = legacyPolicy((value as { mode?: unknown }).mode);
+    if (nested) return { ...nested };
+  }
+  return { ...DEFAULT_SANDBOX_POLICY };
+}
+
+export function sameSandboxPolicy(a: SandboxPolicy, b: SandboxPolicy): boolean {
+  return a.mode === b.mode && a.approval === b.approval;
+}
+
+export function legacyPermissionModeOf(
+  policy: SandboxPolicy,
+  background: boolean,
+): SessionPermissionMode {
+  if (policy.mode === "full-access") return "full_access";
+  if (policy.approval === "never" || background) return "auto_deny";
+  return "confirm";
+}
+
+export const SANDBOX_MODE_LABEL: Record<SandboxMode, string> = {
+  "read-only": "Read-only",
+  "workspace-write": "Write this project",
+  "full-access": "Full access",
+};
+
+export function nextSandboxMode(mode: SandboxMode): SandboxMode {
+  const index = SANDBOX_MODES.indexOf(mode);
+  return SANDBOX_MODES[(index + 1) % SANDBOX_MODES.length];
+}
+
+export type SandboxBadgeKind = "read-only" | "full-access";
+
+export function sandboxBadgeOf(policy: SandboxPolicy): SandboxBadgeKind | null {
+  if (policy.mode === "full-access") return "full-access";
+  if (policy.mode === "read-only") return "read-only";
+  return null;
+}

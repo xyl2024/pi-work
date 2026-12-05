@@ -11,10 +11,12 @@ import { join } from "node:path";
 import { dataPath } from "./data-dir";
 import { directorySignature } from "./dir-signature";
 import {
-  DEFAULT_PERMISSION_MODE,
-  isPermissionMode,
-  type PermissionMode,
-} from "../shared/permission-mode";
+  DEFAULT_SANDBOX_POLICY,
+  isSandboxPolicy,
+  parseSandboxPolicy,
+  sameSandboxPolicy,
+  type SandboxPolicy,
+} from "../shared/sandbox-policy";
 
 const DIR_NAME = "session-permission-mode";
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{4,128}$/;
@@ -34,17 +36,21 @@ function safeIdOrNull(sessionId: string): string | null {
   return SAFE_ID_RE.test(sessionId) ? sessionId : null;
 }
 
-export function writeSessionPermissionMode(sessionId: string, mode: PermissionMode): boolean {
+export function writeSessionSandboxPolicy(sessionId: string, policy: SandboxPolicy): boolean {
   const id = safeIdOrNull(sessionId);
-  if (id === null || !isPermissionMode(mode)) return false;
+  if (id === null || !isSandboxPolicy(policy)) return false;
   const dir = ensureDir();
   const target = join(dir, `${id}.json`);
   const tmp = join(dir, `${id}.json.${process.pid}.tmp`);
-  const payload = JSON.stringify({ mode, updatedAt: new Date().toISOString() }, null, 2) + "\n";
+  const payload = JSON.stringify(
+    { mode: policy.mode, approval: policy.approval, updatedAt: new Date().toISOString() },
+    null,
+    2,
+  ) + "\n";
   try {
     writeFileSync(tmp, payload, "utf8");
     renameSync(tmp, target);
-    invalidateSessionPermissionModesCache();
+    invalidateSessionSandboxPoliciesCache();
     return true;
   } catch {
     try {
@@ -55,37 +61,35 @@ export function writeSessionPermissionMode(sessionId: string, mode: PermissionMo
   }
 }
 
-export function readSessionPermissionMode(sessionId: string): PermissionMode {
+export function readSessionSandboxPolicy(sessionId: string): SandboxPolicy {
   const id = safeIdOrNull(sessionId);
-  if (id === null) return DEFAULT_PERMISSION_MODE;
+  if (id === null) return { ...DEFAULT_SANDBOX_POLICY };
   try {
-    const raw = readFileSync(join(getDir(), `${id}.json`), "utf8");
-    const parsed = JSON.parse(raw) as { mode?: unknown };
-    return isPermissionMode(parsed.mode) ? parsed.mode : DEFAULT_PERMISSION_MODE;
+    return parseSandboxPolicy(JSON.parse(readFileSync(join(getDir(), `${id}.json`), "utf8")));
   } catch {
-    return DEFAULT_PERMISSION_MODE;
+    return { ...DEFAULT_SANDBOX_POLICY };
   }
 }
 
-interface PermissionModesCache {
+interface SandboxPoliciesCache {
   signature: string;
-  modes: Record<string, PermissionMode>;
+  policies: Record<string, SandboxPolicy>;
 }
 
 declare global {
-  var __piSessionPermissionModesCache: PermissionModesCache | undefined;
+  var __piSessionSandboxPoliciesCache: SandboxPoliciesCache | undefined;
 }
 
-export function invalidateSessionPermissionModesCache(): void {
-  globalThis.__piSessionPermissionModesCache = undefined;
+export function invalidateSessionSandboxPoliciesCache(): void {
+  globalThis.__piSessionSandboxPoliciesCache = undefined;
 }
 
-export function readSessionPermissionModes(): Record<string, PermissionMode> {
+export function readSessionSandboxPolicies(): Record<string, SandboxPolicy> {
   const signature = directorySignature(getDir());
-  const cached = globalThis.__piSessionPermissionModesCache;
-  if (cached && signature !== null && cached.signature === signature) return cached.modes;
+  const cached = globalThis.__piSessionSandboxPoliciesCache;
+  if (cached && signature !== null && cached.signature === signature) return cached.policies;
 
-  const out: Record<string, PermissionMode> = {};
+  const out: Record<string, SandboxPolicy> = {};
   let entries: string[];
   try {
     entries = readdirSync(getDir());
@@ -96,19 +100,19 @@ export function readSessionPermissionModes(): Record<string, PermissionMode> {
     if (!entry.endsWith(".json")) continue;
     const sessionId = entry.slice(0, -".json".length);
     if (safeIdOrNull(sessionId) === null) continue;
-    const mode = readSessionPermissionMode(sessionId);
-    if (mode !== DEFAULT_PERMISSION_MODE) out[sessionId] = mode;
+    const policy = readSessionSandboxPolicy(sessionId);
+    if (!sameSandboxPolicy(policy, DEFAULT_SANDBOX_POLICY)) out[sessionId] = policy;
   }
-  if (signature !== null) globalThis.__piSessionPermissionModesCache = { signature, modes: out };
+  if (signature !== null) globalThis.__piSessionSandboxPoliciesCache = { signature, policies: out };
   return out;
 }
 
-export function deleteSessionPermissionMode(sessionId: string): void {
+export function deleteSessionSandboxPolicy(sessionId: string): void {
   const id = safeIdOrNull(sessionId);
   if (id === null) return;
   try {
     unlinkSync(join(getDir(), `${id}.json`));
-    invalidateSessionPermissionModesCache();
+    invalidateSessionSandboxPoliciesCache();
   } catch {
   }
 }

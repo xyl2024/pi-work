@@ -6,7 +6,7 @@ import {
 } from "@/lib/server/sessions";
 import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
-import { resolveSessionPermission, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
+import { resolveSessionSandboxPolicy, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 const log = createLogger("api/sessions/[id]");
@@ -65,7 +65,7 @@ export async function GET(req: Request, { params }: RouteContext) {
     return NextResponse.json({
       ...session,
       info: session.info
-        ? { ...session.info, ...sessionPermissionFields(resolveSessionPermission(id)) }
+        ? { ...session.info, ...sessionSandboxFields(resolveSessionSandboxPolicy(id)) }
         : session.info,
       ...(agentState !== undefined ? { agentState } : {}),
     });

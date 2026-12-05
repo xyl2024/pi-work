@@ -345,7 +345,7 @@ export function SessionItem({
             )}
             <SessionPermissionBadge
               sessionId={session.id}
-              fallbackMode={session.permissionMode}
+              fallbackPolicy={session.sandboxPolicy}
               fallbackBackground={session.background}
             />
             <Tooltip content={title}>

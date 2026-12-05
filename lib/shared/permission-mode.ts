@@ -17,10 +17,6 @@ export const DEFAULT_PERMISSION_MODE: PermissionMode = "confirm";
 
 export const DEFAULT_BACKGROUND_PERMISSION_MODE: BackgroundPermissionMode = "auto_deny";
 
-export function flippedPermissionMode(mode: PermissionMode): PermissionMode {
-  return mode === "full_access" ? "confirm" : "full_access";
-}
-
 export function isPermissionMode(value: unknown): value is PermissionMode {
   return typeof value === "string" && (PERMISSION_MODES as readonly string[]).includes(value);
 }
@@ -52,20 +48,3 @@ export function isBackgroundSessionSource(source: string): boolean {
   return source === "scheduled" || source === "subagent";
 }
 
-export function canSwitchSessionPermissionMode(
-  mode: SessionPermissionMode,
-  background: boolean,
-): boolean {
-  return !background && isPermissionMode(mode);
-}
-
-export type SessionPermissionBadgeKind = "auto_deny" | "full_access";
-
-export function sessionPermissionBadge(
-  mode: SessionPermissionMode,
-  background: boolean,
-): SessionPermissionBadgeKind | null {
-  if (mode === "auto_deny") return "auto_deny";
-  if (background && mode === "full_access") return "full_access";
-  return null;
-}

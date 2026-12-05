@@ -19,7 +19,7 @@ import {
 } from "./session-runtime-state";
 import type { AgentMessage, AssistantMessage, SessionTreeNode, ToolSelection } from "./types";
 import type { ContextComposition } from "./context-composition";
-import { isSessionPermissionMode, type SessionPermissionMode } from "./permission-mode";
+import { isSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
 
 export type SessionCompactionReason = "manual" | "threshold" | "overflow";
 
@@ -80,8 +80,8 @@ export type SessionEvent =
   | { type: "session_info_changed"; name: string | undefined }
   | { type: "thinking_level_changed"; level: string }
   | {
-      type: "permission_mode_changed";
-      mode: SessionPermissionMode;
+      type: "sandbox_policy_changed";
+      policy: SandboxPolicy;
     }
   | {
       type: "auto_retry_start";
@@ -150,7 +150,7 @@ export type ReducedSessionEventType =
   | "compaction_start"
   | "compaction_end"
   | "thinking_level_changed"
-  | "permission_mode_changed";
+  | "sandbox_policy_changed";
 
 export type IgnoredSessionEventType = Exclude<SessionEventType, ReducedSessionEventType>;
 
@@ -176,8 +176,8 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   compaction_start: "Marks the session as compacting; the turn keeps its own running state.",
   compaction_end: "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
-  permission_mode_changed:
-    "Mirrors the session's permission mode — what drives the toolbar button, the input border, the badges and the palette entry.",
+  sandbox_policy_changed:
+    "Mirrors the session's sandbox mode and approval policy — what drives the toolbar picker, the input border, the badges and the palette entry.",
 };
 
 export const IGNORED_SESSION_EVENTS: Record<IgnoredSessionEventType, string> = {
@@ -213,7 +213,7 @@ export const SESSION_EVENT_TYPES = [
   "entry_appended",
   "session_info_changed",
   "thinking_level_changed",
-  "permission_mode_changed",
+  "sandbox_policy_changed",
   "auto_retry_start",
   "auto_retry_end",
   "summarization_retry_scheduled",
@@ -482,8 +482,8 @@ function reduceClientSessionInput(
       if (live?.contextComposition !== undefined) {
         next = patchSessionRuntimeState(next, "contextComposition", live.contextComposition ?? null);
       }
-      if (isSessionPermissionMode(live?.permissionMode)) {
-        next = patchSessionRuntimeState(next, "permissionMode", live.permissionMode);
+      if (isSandboxPolicy(live?.sandboxPolicy)) {
+        next = patchSessionRuntimeState(next, "sandboxPolicy", live.sandboxPolicy);
       }
       if (typeof live?.background === "boolean") {
         next = patchSessionRuntimeState(next, "isBackgroundSession", live.background);
@@ -837,9 +837,9 @@ function reduceReducedSessionEvent(
         ),
         effects: [],
       };
-    case "permission_mode_changed":
-      return isSessionPermissionMode(event.mode)
-        ? { state: patchSessionRuntimeState(state, "permissionMode", event.mode), effects: [] }
+    case "sandbox_policy_changed":
+      return isSandboxPolicy(event.policy)
+        ? { state: patchSessionRuntimeState(state, "sandboxPolicy", event.policy), effects: [] }
         : { state, effects: [] };
   }
 }
