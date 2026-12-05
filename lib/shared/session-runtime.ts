@@ -51,6 +51,7 @@ export interface SessionRuntime {
   lastAssistantMessage(): AgentMessage | null;
   appendSessionInfo(name: string): void;
   appendCustomEntry(customType: string, data?: unknown): void;
+  rename(name: string): Promise<void>;
   backgroundWork(): Promise<SessionRuntimeBackgroundWork>;
 
   setToolSelection(selection: unknown): void;

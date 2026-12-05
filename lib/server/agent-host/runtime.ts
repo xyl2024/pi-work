@@ -268,6 +268,13 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
         log.warn("append custom entry forwarded to the agent host failed", { sessionId, error: String(error) });
       });
     },
+    async rename(name: string) {
+      await opened;
+      const result = await requestCommand({ kind: "action", sessionId, action: "rename_session", name });
+      if (!(result as { synced?: boolean } | null)?.synced) {
+        throw new Error(`The agent host does not hold session ${sessionId} to rename`);
+      }
+    },
     async backgroundWork() {
       await opened;
       return await requestCommand({ kind: "work_status", sessionId }) as SessionRuntimeBackgroundWork;

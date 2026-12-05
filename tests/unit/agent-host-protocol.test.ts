@@ -50,6 +50,34 @@ describe("agent host protocol codec", () => {
       { type: "command", id: "4", command: { kind: "close_session", sessionId: "s1" } },
       { type: "command", id: "5", command: { kind: "subscribe", sessionId: "s1" } },
       { type: "command", id: "6", command: { kind: "unsubscribe", sessionId: "s1" } },
+      {
+        type: "command",
+        id: "6a",
+        command: { kind: "action", sessionId: "s1", action: "rename_session", name: "重试与退避" },
+      },
+      {
+        type: "command",
+        id: "6b",
+        command: {
+          kind: "action",
+          sessionId: "child-1",
+          action: "subagent_manual_input",
+          message: "也看一下测试",
+          requestId: "r-1",
+        },
+      },
+      {
+        type: "command",
+        id: "6c",
+        command: {
+          kind: "action",
+          sessionId: "s1",
+          action: "send_wechat_message",
+          channelId: "channel-1",
+          recipientId: "wxid_alice@im.wechat",
+          text: "构建挂了",
+        },
+      },
       { type: "response", id: "7", ok: true, result: { sessionId: "s1" } },
       { type: "response", id: "8", ok: false, error: { code: "not_implemented", message: "no" } },
       eventFrame({ type: "agent_start" }),
@@ -159,6 +187,15 @@ describe("agent host protocol codec", () => {
       ok: false,
       reason: "malformed",
     });
+  });
+
+  it("reports an action the protocol does not know as malformed", () => {
+    expect(
+      decodeAgentHostFrame('{"type":"command","id":"1","command":{"kind":"action","sessionId":"s1","action":"delete_everything"}}'),
+    ).toMatchObject({ ok: false, reason: "malformed" });
+    expect(
+      decodeAgentHostFrame('{"type":"command","id":"1","command":{"kind":"action","action":"rename_session","name":"x"}}'),
+    ).toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("keeps a response whose error shape is off, defaulting the code to internal", () => {

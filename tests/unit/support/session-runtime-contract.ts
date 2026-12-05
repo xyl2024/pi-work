@@ -280,6 +280,12 @@ export function runSessionRuntimeContractTests(
       expect(actions()).toEqual(["session_info:a name", "custom_entry:custom-type"]);
     });
 
+    it("renames the session it wraps and settles once the name is written", async () => {
+      const { runtime, actions } = await take();
+      await expect(runtime.rename("重试与退避")).resolves.toBeUndefined();
+      expect(actions()).toContain("session_info:重试与退避");
+    });
+
     it("keeps the event order of a turn exactly as the session emitted it", async () => {
       const { runtime, push } = await take();
       const received: SessionEvent[] = [];

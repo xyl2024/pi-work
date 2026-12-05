@@ -4,6 +4,7 @@ import path from "node:path";
 import { nodeCommandArgs } from "../../../bin/node-args.js";
 import { createLogger } from "../logger";
 import { createAgentHostLink, type AgentHostDuplex, type AgentHostLink } from "./link";
+import { installMotherActionHandlers } from "./mother-actions";
 
 const log = createLogger("agent-host-supervisor");
 
@@ -202,6 +203,7 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
     if (!resolved.ok) throw new Error(resolved.reason);
     const child = spawnHost(resolved.launch);
     const link = createAgentHostLink(childDuplex(child));
+    installMotherActionHandlers(link);
     const entry = { child, link };
     current = entry;
     log.info("agent host spawned", { pid: child.pid, file: resolved.launch.file });
