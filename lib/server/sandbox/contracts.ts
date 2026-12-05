@@ -1,6 +1,7 @@
 import type { ResolvedSandboxPolicy } from "./policy";
+import type { SandboxEnforcement } from "../../shared/sandbox-policy";
 
-export type SandboxEnforcement = "full" | "partial" | "none";
+export type { SandboxEnforcement } from "../../shared/sandbox-policy";
 
 export interface ShellArgv {
   readonly command: string;
@@ -13,6 +14,7 @@ export interface ConfinedArgv extends ShellArgv {
 
 export interface SandboxBackend {
   readonly name: string;
+  readonly enforcement?: SandboxEnforcement;
   confine(argv: ShellArgv, policy: ResolvedSandboxPolicy): Promise<ConfinedArgv>;
 }
 

@@ -1,12 +1,14 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
+import { useSandboxCapability } from "@/hooks/useSandboxCapability";
 import { useSessionSandboxPolicy } from "@/hooks/sandboxPolicyStore";
 import {
   SANDBOX_MODE_LABEL,
   sandboxBadgeOf,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
+import { sandboxModeChoice } from "@/lib/shared/sandbox-capability";
 import { ICONS } from "./icons";
 import { Tooltip } from "./Tooltip";
 import { FULL_ACCESS_RED } from "./permission-mode-colors";
@@ -23,6 +25,7 @@ export function SessionPermissionBadge({
   fallbackBackground,
 }: Props) {
   const { t } = useI18n();
+  const capability = useSandboxCapability();
   const { policy } = useSessionSandboxPolicy(sessionId, fallbackPolicy, fallbackBackground);
   const badge = sandboxBadgeOf(policy);
   if (!badge) return null;
@@ -32,6 +35,7 @@ export function SessionPermissionBadge({
   const description = badge === "full-access"
     ? t("This session can write anywhere and never asks.")
     : t("This session can read but not write.");
+  const note = sandboxModeChoice(capability, policy.mode).note;
 
   return (
     <Tooltip
@@ -39,6 +43,7 @@ export function SessionPermissionBadge({
         <div style={{ display: "flex", flexDirection: "column", gap: 3, maxWidth: 240 }}>
           <span style={{ fontWeight: 600 }}>{label}</span>
           <span>{description}</span>
+          {note !== null && <span>{t(note)}</span>}
         </div>
       }
     >

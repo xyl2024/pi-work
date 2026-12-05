@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useSandboxCapability } from "@/hooks/useSandboxCapability";
 import { Tooltip } from "../ui/Tooltip";
 import { AnimatedPopover } from "../ui/AnimatedPopover";
 import { ICONS } from "../ui/icons";
@@ -12,6 +13,7 @@ import {
   SANDBOX_MODE_LABEL,
   type SandboxMode,
 } from "@/lib/shared/sandbox-policy";
+import { sandboxModeChoice } from "@/lib/shared/sandbox-capability";
 
 interface Props {
   value: SandboxMode;
@@ -24,6 +26,7 @@ function modeColor(mode: SandboxMode): string {
 
 export function SandboxModePicker({ value, onChange }: Props) {
   const { t } = useI18n();
+  const capability = useSandboxCapability();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -46,10 +49,11 @@ export function SandboxModePicker({ value, onChange }: Props) {
   }, [open]);
 
   const label = t(SANDBOX_MODE_LABEL[value]);
+  const currentNote = sandboxModeChoice(capability, value).note;
 
   return (
     <div ref={rootRef} style={{ position: "relative", display: "flex", alignItems: "center" }}>
-      <Tooltip content={`${t("Sandbox mode")} · ${label}`}>
+      <Tooltip content={currentNote === null ? `${t("Sandbox mode")} · ${label}` : `${label} · ${t(currentNote)}`}>
         <button
           type="button"
           aria-label={`${t("Sandbox mode")}: ${label}`}
@@ -106,35 +110,51 @@ export function SandboxModePicker({ value, onChange }: Props) {
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", padding: 6 }}>
-          {SANDBOX_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              role="menuitemradio"
-              aria-checked={mode === value}
-              onClick={() => {
-                onChange(mode);
-                setOpen(false);
-              }}
-              style={{
-                display: "flex",
-                width: "100%",
-                alignItems: "center",
-                gap: 8,
-                padding: "8px 10px",
-                border: "none",
-                borderRadius: "var(--radius-sm)",
-                background: mode === value ? "var(--bg-selected)" : "transparent",
-                color: mode === "full-access" ? FULL_ACCESS_RED : "var(--text)",
-                cursor: "pointer",
-                textAlign: "left",
-                fontSize: 12.5,
-              }}
-            >
-              <span style={{ flex: 1 }}>{t(SANDBOX_MODE_LABEL[mode])}</span>
-              {mode === value && <span style={{ color: "var(--accent)" }}>✓</span>}
-            </button>
-          ))}
+          {SANDBOX_MODES.map((mode) => {
+            const choice = sandboxModeChoice(capability, mode);
+            const selected = mode === value;
+            return (
+              <button
+                key={mode}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                aria-disabled={!choice.available}
+                disabled={!choice.available}
+                onClick={() => {
+                  if (!choice.available) return;
+                  onChange(mode);
+                  setOpen(false);
+                }}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  width: "100%",
+                  alignItems: "stretch",
+                  gap: 2,
+                  padding: "8px 10px",
+                  border: "none",
+                  borderRadius: "var(--radius-sm)",
+                  background: selected ? "var(--bg-selected)" : "transparent",
+                  color: mode === "full-access" ? FULL_ACCESS_RED : "var(--text)",
+                  cursor: choice.available ? "pointer" : "not-allowed",
+                  opacity: choice.available ? 1 : 0.55,
+                  textAlign: "left",
+                  fontSize: 12.5,
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ flex: 1 }}>{t(SANDBOX_MODE_LABEL[mode])}</span>
+                  {selected && <span style={{ color: "var(--accent)" }}>✓</span>}
+                </span>
+                {choice.note !== null && (
+                  <span style={{ fontSize: 11, lineHeight: 1.35, color: "var(--text-dim)" }}>
+                    {t(choice.note)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </AnimatedPopover>
     </div>

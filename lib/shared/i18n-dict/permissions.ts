@@ -21,7 +21,13 @@ export const permissions = {
   "Read-only": "只读",
   "Write this project": "可写当前项目",
   "This session can write anywhere and never asks.": "本会话可以写到任何位置,也不再询问。",
-  "This session can read but not write.": "本会话可以读,但不会写。",
+  "This session can read but not write.": "本会话可以读，但不会写。",
+  "No sandbox on this device: commands do not run in this mode.": "此设备上没有沙箱，这一档的命令无法执行。",
+  "Partial enforcement: writes outside this project can still get through.":
+    "部分强制：在当前项目之外写入仍可能成功。",
+  "Sandbox": "沙箱",
+  "The layer that confines commands on this device, and what it does not keep out.":
+    "本设备用来限制命令的那一层，以及它没有拦住的部分。",
   "Dangerous commands": "危险命令",
   "Auto-deny": "自动拒绝",
   "Full access": "完全访问",

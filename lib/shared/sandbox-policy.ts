@@ -6,6 +6,8 @@ export type SandboxMode = (typeof SANDBOX_MODES)[number];
 
 export const APPROVAL_POLICIES = ["ask", "never"] as const;
 
+export type SandboxEnforcement = "full" | "partial" | "none";
+
 export type ApprovalPolicy = (typeof APPROVAL_POLICIES)[number];
 
 export interface SandboxPolicy {
