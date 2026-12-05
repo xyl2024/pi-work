@@ -26,10 +26,9 @@ import { ToolCodePanel } from "./ToolCodePanel";
 import { ToolCallSummary } from "./ToolCallSummary";
 import { MarkdownRuntimeProvider, useCollapseNonce, type MarkdownRuntime } from "./context";
 import { AskUserQuestionsCard } from "@/components/chat/ask-user-questions-panel/AskUserQuestionsCard";
-import {
-  ASK_USER_QUESTIONS_TOOL_NAME,
-  type AskUserQuestion,
-} from "@/lib/shared/ask-user-questions-tool-types";
+import { useAskUserQuestionsRuntime } from "@/components/chat/ask-user-questions-panel/runtime";
+import { readPostedQuestions } from "@/lib/shared/ask-user-questions-session";
+import { ASK_USER_QUESTIONS_TOOL_NAME } from "@/lib/shared/ask-user-questions-tool-types";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
 export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
@@ -185,16 +184,12 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 }
 
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
-  const questions = askUserQuestionsOf(block);
+  const { cardsEnabled } = useAskUserQuestionsRuntime();
+  const questions = cardsEnabled && block.toolName === ASK_USER_QUESTIONS_TOOL_NAME
+    ? readPostedQuestions(result?.details)
+    : null;
   if (questions) return <AskUserQuestionsCard toolCallId={block.toolCallId} questions={questions} />;
   return <GenericToolCallBlock block={block} result={result} cwd={cwd} />;
-}
-
-function askUserQuestionsOf(block: ToolCallContent): AskUserQuestion[] | null {
-  if (block.toolName !== ASK_USER_QUESTIONS_TOOL_NAME) return null;
-  const raw = (block.input as { questions?: unknown } | undefined)?.questions;
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-  return raw as AskUserQuestion[];
 }
 
 function GenericToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {

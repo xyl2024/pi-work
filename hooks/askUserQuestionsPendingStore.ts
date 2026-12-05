@@ -4,13 +4,11 @@ import { useSyncExternalStore } from "react";
 import {
   NO_PENDING_ASK_USER_QUESTIONS,
   pendingAskUserQuestionSessionIds,
-  unansweredToolCallIds,
   withPendingAskUserQuestion,
   withSessionPendingAskUserQuestions,
   withoutPendingAskUserQuestion,
   type PendingAskUserQuestions,
 } from "@/lib/shared/ask-user-questions-pending";
-import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 
 interface PendingSnapshot {
   pending: PendingAskUserQuestions;
@@ -57,15 +55,9 @@ export function clearAskUserQuestionPending(toolCallId: string): void {
 
 export function syncSessionAskUserQuestions(
   sessionId: string,
-  cards: Iterable<AskUserQuestionsCardState>,
+  pendingToolCallIds: Iterable<string>,
 ): void {
-  publish(
-    withSessionPendingAskUserQuestions(
-      snapshot.pending,
-      sessionId,
-      unansweredToolCallIds(cards),
-    ),
-  );
+  publish(withSessionPendingAskUserQuestions(snapshot.pending, sessionId, pendingToolCallIds));
 }
 
 export function usePendingAskUserQuestionSessionIds(): ReadonlySet<string> {

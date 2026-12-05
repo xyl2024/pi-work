@@ -15,10 +15,11 @@ export const MESSAGE_ORIGIN_ICONS = {
   "question-answer": "ListChecks",
 } as const;
 
+export type MessageOriginTranslator = (key: string) => string;
+
 export interface MessageOriginDisplay {
   icon: string | undefined;
   label: string | undefined;
-  labelKey?: string;
   hover: { key: string; params: Record<string, string> } | undefined;
 }
 
@@ -83,14 +84,16 @@ export function buildMessageOriginEntryData(
   return { origin, timestamp, messagePrefix };
 }
 
-export function messageOriginDisplay(origin: MessageOrigin | undefined | unknown): MessageOriginDisplay {
+export function messageOriginDisplay(
+  origin: MessageOrigin | undefined | unknown,
+  t: MessageOriginTranslator = (key) => key,
+): MessageOriginDisplay {
   const resolved = normalizeMessageOrigin(origin);
   if (resolved.kind === "web") return { icon: undefined, label: undefined, hover: undefined };
   if (resolved.kind === "question-answer") {
     return {
       icon: MESSAGE_ORIGIN_ICONS["question-answer"],
-      label: undefined,
-      labelKey: "Question answer",
+      label: t("Question answer"),
       hover: { key: "Answer submitted from a question card", params: {} },
     };
   }

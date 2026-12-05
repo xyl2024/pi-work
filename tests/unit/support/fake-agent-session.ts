@@ -22,13 +22,14 @@ export interface FakeAgentSession {
   push(event: SessionEvent): void;
   setContextUsage(usage: ContextUsage | undefined): void;
   prompts(): string[];
+  failPrompts(message: string | undefined): void;
   actions(): string[];
   activeToolNames(): string[];
   customEntries(): FakeCustomEntry[];
 }
 
 export function createFakeAgentSession(
-  options: { sessionId?: string; contextUsage?: ContextUsage } = {},
+  options: { sessionId?: string; contextUsage?: ContextUsage; rejectPrompts?: string } = {},
 ): FakeAgentSession {
   const listeners = new Set<(event: unknown) => void>();
   const prompts: string[] = [];
@@ -36,6 +37,7 @@ export function createFakeAgentSession(
   let activeTools: string[] = FAKE_TOOLS.map((tool) => tool.name);
   let contextUsage = options.contextUsage;
   let model: { id: string; provider: string } = FAKE_MODELS[0];
+  let promptFailure = options.rejectPrompts;
   let autoRetryEnabled = true;
 
   const customEntries: FakeCustomEntry[] = [];
@@ -77,9 +79,14 @@ export function createFakeAgentSession(
         listeners.delete(listener);
       };
     },
-    prompt: async (text: string) => {
+    prompt: async (text: string, promptOptions?: { preflightResult?: (disposition: string) => void }) => {
+      if (promptFailure !== undefined) {
+        actions.push(`prompt_rejected:${text}`);
+        throw new Error(promptFailure);
+      }
       prompts.push(text);
       actions.push(`prompt:${text}`);
+      promptOptions?.preflightResult?.("started");
     },
     abort: async () => {
       actions.push("abort");
@@ -135,6 +142,9 @@ export function createFakeAgentSession(
       contextUsage = usage;
     },
     prompts: () => [...prompts],
+    failPrompts: (message) => {
+      promptFailure = message;
+    },
     actions: () => [...actions],
     activeToolNames: () => [...activeTools],
     customEntries: () => [...customEntries],

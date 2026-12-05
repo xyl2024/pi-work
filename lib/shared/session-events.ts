@@ -1,4 +1,5 @@
-import type { AskUserQuestion, AskUserQuestionsRequestPayload } from "./ask-user-questions-tool-types";
+import type { AskUserQuestionAnswer, AskUserQuestionsRequestPayload } from "./ask-user-questions-tool-types";
+import { isAskUserQuestion, isAskUserQuestionAnswer } from "./ask-user-questions-session";
 import type { MessageOrigin } from "./message-origin";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
 import { CELEBRATE_TOOL_NAME, type CelebrateDetails } from "./celebrate-tool-types";
@@ -111,7 +112,11 @@ export type SessionEvent =
     }
   | { type: "permission_request"; toolCallId: string; ruleName: string; command: string }
   | ({ type: "ask_user_questions_request" } & AskUserQuestionsRequestPayload)
-  | { type: "ask_user_questions_answer"; toolCallId: string }
+  | {
+      type: "ask_user_questions_answer";
+      toolCallId: string;
+      answers: AskUserQuestionAnswer[];
+    }
   | { type: "prompt_failed"; error: string }
   | {
       type: "suggested_prompt";
@@ -167,7 +172,7 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   ask_user_questions_request:
     "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
   ask_user_questions_answer:
-    "Clears the pending mark of an answered batch so the sidebar dot goes out on every client.",
+    "Records the answers as an optimistic card state and clears the pending mark, so every client shows the batch as answered and the sidebar dot goes out.",
   compaction_start: "Marks the session as compacting; the turn keeps its own running state.",
   compaction_end: "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
@@ -415,16 +420,6 @@ function partialToolResultPatch(partial: unknown): { content?: { type: "text"; t
   };
 }
 
-function isValidAskUserQuestion(question: unknown): question is AskUserQuestion {
-  if (!question || typeof question !== "object") return false;
-  const value = question as Partial<AskUserQuestion>;
-  return typeof value.question === "string"
-    && typeof value.header === "string"
-    && typeof value.multiSelect === "boolean"
-    && typeof value.required === "boolean"
-    && Array.isArray(value.options);
-}
-
 function closeTurn(state: SessionRuntimeState): SessionRuntimeState {
   let next = patchSessionRuntimeState(state, "agentRunning", false);
   next = patchSessionRuntimeState(next, "isCompacting", false);
@@ -629,7 +624,7 @@ function reduceReducedSessionEvent(
     }
     case "ask_user_questions_request": {
       const questions = Array.isArray(event.questions)
-        ? event.questions.filter(isValidAskUserQuestion)
+        ? event.questions.filter(isAskUserQuestion)
         : [];
       if (typeof event.toolCallId !== "string" || questions.length === 0) {
         return { state, effects: [] };
@@ -649,8 +644,12 @@ function reduceReducedSessionEvent(
       if (typeof event.toolCallId !== "string" || event.toolCallId === "") {
         return { state, effects: [] };
       }
+      const answers = Array.isArray(event.answers) ? event.answers.filter(isAskUserQuestionAnswer) : [];
       return {
-        state,
+        state: answers.length === 0
+          ? state
+          : patchSessionRuntimeState(state, "askUserQuestionAnswers", (previous) =>
+              new Map(previous).set(event.toolCallId, answers)),
         effects: [{ kind: "clear_pending_ask_user_questions", toolCallId: event.toolCallId }],
       };
     }

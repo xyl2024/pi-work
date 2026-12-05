@@ -57,11 +57,9 @@ export interface AskUserQuestionAnswer {
   otherText: string | null;
 }
 
-export interface AskUserQuestionsDetails {
-  questions: AskUserQuestion[];
-  pending: true;
-  error?: string;
-}
+export type AskUserQuestionsDetails =
+  | { questions: AskUserQuestion[]; pending: true }
+  | { questions: []; pending: false; error: string };
 
 export type AskUserQuestionsRequestPayload = {
   toolCallId: string;

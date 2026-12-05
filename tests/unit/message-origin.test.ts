@@ -8,6 +8,7 @@ import {
   messageOriginDisplay,
   normalizeMessageOrigin,
 } from "@/lib/shared/message-origin";
+import { ZH_TRANSLATIONS } from "@/lib/shared/i18n-dict";
 
 describe("normalizeMessageOrigin (缺省回退)", () => {
   it("无标记回落到网页端", () => {
@@ -173,13 +174,24 @@ describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
   });
 
   it("提问答案：清单图标 + 提问答案标签 + 表单来源的悬停键", () => {
-    const d = messageOriginDisplay({ kind: "question-answer", toolCallId: "call-1" });
+    const d = messageOriginDisplay(
+      { kind: "question-answer", toolCallId: "call-1" },
+      (key) => ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key,
+    );
     expect(d.icon).toBe("ListChecks");
-    expect(d.labelKey).toBe("Question answer");
+    expect(d.label).toBe("提问答案");
     expect(d.hover).toEqual({
       key: "Answer submitted from a question card",
       params: {},
     });
+  });
+
+  it("其它来源的名称原样显示，不当作 i18n 键处理", () => {
+    const d = messageOriginDisplay(
+      { kind: "channel", channelId: "c", provider: "wechat", name: "互助群" },
+      (key) => ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key,
+    );
+    expect(d.label).toBe("互助群");
   });
 
   it("网页端（含缺省）：无替换图标/名称/悬停，渲染走现有头像", () => {

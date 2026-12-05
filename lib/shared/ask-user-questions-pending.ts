@@ -4,15 +4,21 @@ export type PendingAskUserQuestions = ReadonlyMap<string, string>;
 
 export const NO_PENDING_ASK_USER_QUESTIONS: PendingAskUserQuestions = new Map();
 
+function sameEntries(left: PendingAskUserQuestions, right: PendingAskUserQuestions): boolean {
+  if (left.size !== right.size) return false;
+  for (const [toolCallId, sessionId] of left) {
+    if (right.get(toolCallId) !== sessionId) return false;
+  }
+  return true;
+}
+
 export function withPendingAskUserQuestion(
   pending: PendingAskUserQuestions,
   toolCallId: string,
   sessionId: string,
 ): PendingAskUserQuestions {
   if (pending.get(toolCallId) === sessionId) return pending;
-  const next = new Map(pending);
-  next.set(toolCallId, sessionId);
-  return next;
+  return new Map(pending).set(toolCallId, sessionId);
 }
 
 export function withoutPendingAskUserQuestion(
@@ -30,18 +36,12 @@ export function withSessionPendingAskUserQuestions(
   sessionId: string,
   toolCallIds: Iterable<string>,
 ): PendingAskUserQuestions {
-  const wanted = new Set(toolCallIds);
   const next = new Map<string, string>();
   for (const [toolCallId, owner] of pending) {
-    if (owner === sessionId) continue;
-    next.set(toolCallId, owner);
+    if (owner !== sessionId) next.set(toolCallId, owner);
   }
-  for (const toolCallId of wanted) next.set(toolCallId, sessionId);
-  if (next.size !== pending.size) return next;
-  for (const [toolCallId, owner] of next) {
-    if (pending.get(toolCallId) !== owner) return next;
-  }
-  return pending;
+  for (const toolCallId of toolCallIds) next.set(toolCallId, sessionId);
+  return sameEntries(next, pending) ? pending : next;
 }
 
 export function unansweredToolCallIds(

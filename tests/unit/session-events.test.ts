@@ -85,6 +85,16 @@ function askEvent(toolCallId: string, ts = 1_700_000_000_000): Extract<SessionEv
   };
 }
 
+function answerEvent(
+  toolCallId = "ask-1",
+): Extract<SessionEvent, { type: "ask_user_questions_answer" }> {
+  return {
+    type: "ask_user_questions_answer",
+    toolCallId,
+    answers: [{ questionIndex: 0, selectedLabels: ["A"], otherText: null }],
+  };
+}
+
 const malformedAskEvent = {
   type: "ask_user_questions_request",
   toolCallId: "ask-bad",
@@ -176,11 +186,31 @@ describe("session event reducer", () => {
   });
 
   it("clears the pending question once it is answered", () => {
-    const reduction = reduceSessionEvent(createSessionRuntimeState(), {
+    const reduction = reduceSessionEvent(createSessionRuntimeState(), answerEvent());
+
+    expect(reduction.effects).toEqual([
+      { kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" },
+    ]);
+  });
+
+  it("shows a batch answered in another tab as answered right away", () => {
+    const reduction = reduceSessionEvent(createSessionRuntimeState(), answerEvent());
+
+    expect(reduction.state.askUserQuestionAnswers.get("ask-1")).toEqual([
+      { questionIndex: 0, selectedLabels: ["A"], otherText: null },
+    ]);
+  });
+
+  it("drops a settlement that carries no usable answer", () => {
+    const state = createSessionRuntimeState();
+
+    const reduction = reduceSessionEvent(state, {
       type: "ask_user_questions_answer",
       toolCallId: "ask-1",
-    });
+      answers: [{ questionIndex: "zero" }],
+    } as unknown as SessionEvent);
 
+    expect(reduction.state).toBe(state);
     expect(reduction.effects).toEqual([
       { kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" },
     ]);
@@ -1144,7 +1174,7 @@ describe("session event reducer: replay idempotency", () => {
       {
         name: "ask_user_questions_answer",
         state: createSessionRuntimeState(),
-        event: { type: "ask_user_questions_answer", toolCallId: "ask-1" },
+        event: answerEvent(),
       },
       { name: "tool_execution_start", state: midTurn(), event: toolStart("call-1", "bash", { command: "ls" }) },
       {

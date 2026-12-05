@@ -6,6 +6,7 @@ import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool
 
 export interface AskUserQuestionsRuntime {
   sessionId: string | null;
+  cardsEnabled: boolean;
   agentRunning: boolean;
   cards: ReadonlyMap<string, AskUserQuestionsCardState>;
   optimisticAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
@@ -14,6 +15,7 @@ export interface AskUserQuestionsRuntime {
 
 const DEFAULT_RUNTIME: AskUserQuestionsRuntime = {
   sessionId: null,
+  cardsEnabled: true,
   agentRunning: false,
   cards: new Map(),
   optimisticAnswers: new Map(),

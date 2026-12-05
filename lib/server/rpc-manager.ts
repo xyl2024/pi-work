@@ -71,8 +71,8 @@ import {
   ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE,
   buildAskUserQuestionsAnswerEntryData,
   buildAskUserQuestionsRequestEntryData,
-  isAskUserQuestionsAnswerEntryData,
-  isAskUserQuestionsRequestEntryData,
+  reduceAskUserQuestions,
+  type AskUserQuestionsCardState,
 } from "../shared/ask-user-questions-session";
 import { evaluateDangerousCommand, getDangerousPatternTimeoutMs } from "./dangerous-patterns";
 import {
@@ -328,59 +328,57 @@ export class AgentSessionWrapper implements SessionRuntime {
     });
   }
 
-  private findAskedQuestions(toolCallId: string): AskUserQuestion[] {
-    for (const entry of this.inner.sessionManager.getEntries()) {
-      if (entry.type !== "custom" || entry.customType !== ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE) continue;
-      if (!isAskUserQuestionsRequestEntryData(entry.data)) continue;
-      if (entry.data.toolCallId === toolCallId) return entry.data.questions;
-    }
-    throw new Error(`ask_user_questions was never asked with tool call id ${toolCallId}`);
+  private questionCards(): Map<string, AskUserQuestionsCardState> {
+    return reduceAskUserQuestions(this.inner.sessionManager.getEntries());
   }
 
-  private hasAnsweredQuestion(toolCallId: string): boolean {
-    return this.inner.sessionManager.getEntries().some(
-      (entry) =>
-        entry.type === "custom" &&
-        entry.customType === ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE &&
-        isAskUserQuestionsAnswerEntryData(entry.data) &&
-        entry.data.toolCallId === toolCallId,
-    );
-  }
-
-  private answerQuestions(toolCallId: string, answers: unknown): { ok: true } {
+  private async answerQuestions(toolCallId: string, answers: unknown): Promise<{ ok: true }> {
     if (typeof toolCallId !== "string" || toolCallId === "") {
       throw new Error("ask_user_questions_answer requires a toolCallId");
     }
     if (!Array.isArray(answers)) {
       throw new Error("ask_user_questions_answer requires an answers array");
     }
-    const questions = this.findAskedQuestions(toolCallId);
-    if (this.hasAnsweredQuestion(toolCallId)) {
+    const card = this.questionCards().get(toolCallId);
+    if (!card) {
+      throw new Error(`ask_user_questions was never asked with tool call id ${toolCallId}`);
+    }
+    if (card.answer !== null) {
       throw new Error(`ask_user_questions ${toolCallId} is already answered`);
     }
     const sanitized = sanitizeAskUserQuestionAnswers(
-      questions,
+      card.questions,
       answers as AskUserQuestionAnswer[],
     );
-    if (hasUnansweredRequired(questions, sanitized)) {
+    if (hasUnansweredRequired(card.questions, sanitized)) {
       throw new Error("A required question is unanswered");
     }
-    const summary = formatAnswersSummary(questions, sanitized);
+    const summary = formatAnswersSummary(card.questions, sanitized);
+    const origin = buildMessageOriginEntryData(summary, { kind: "question-answer", toolCallId });
+    this.pendingPromptOrigins.push(origin);
+    if (!(await this.deliverAnswerPrompt(summary))) {
+      this.pendingPromptOrigins = this.pendingPromptOrigins.filter((item) => item !== origin);
+      throw new Error(`The answer for ${toolCallId} could not be sent to the agent`);
+    }
     this.appendCustomEntry(
       ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
       buildAskUserQuestionsAnswerEntryData(toolCallId, sanitized),
     );
-    this.emit({ type: "ask_user_questions_answer", toolCallId });
-    this.pendingPromptOrigins.push(
-      buildMessageOriginEntryData(summary, { kind: "question-answer", toolCallId }),
-    );
-    this.inner.prompt(summary).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      log.warn("answer prompt failed", { sessionId: this.sessionId, error: message });
-      this.pendingPromptOrigins = [];
-    });
+    this.emit({ type: "ask_user_questions_answer", toolCallId, answers: sanitized });
     log.info("ask_user_questions answered", { sessionId: this.sessionId, toolCallId });
     return { ok: true };
+  }
+
+  private deliverAnswerPrompt(summary: string): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      this.inner
+        .prompt(summary, { preflightResult: (disposition) => resolve(disposition !== "handled") })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          log.warn("answer prompt failed", { sessionId: this.sessionId, error: message });
+          resolve(false);
+        });
+    });
   }
 
   private consumePromptOrigin(event: { message?: unknown }): void {
