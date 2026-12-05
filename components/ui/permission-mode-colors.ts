@@ -1,1 +1,1 @@
-export const FULL_ACCESS_RED = "#ef4444";
+export const FULL_ACCESS_RED = "var(--sandbox-full-access)";

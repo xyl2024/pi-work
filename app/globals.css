@@ -41,6 +41,8 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   --focus-ring-width: 2px;
+
+  --sandbox-full-access: #ef4444;
 }
 
 [data-streaming-message-viewport] > .streaming-message-viewport-content > .streaming-message-item:last-child > div > div {

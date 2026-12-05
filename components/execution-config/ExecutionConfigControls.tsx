@@ -5,6 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { AnimatedPopover } from "@/components/ui/AnimatedPopover";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "@/components/ui/icons";
 import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
+import { SandboxPolicySelect } from "@/components/sandbox/SandboxPolicySelect";
 import { ToolsPickerModal } from "@/components/chat/ToolsPickerModal";
 import {
   pickClosestAvailableThinkingLevel,
@@ -14,12 +15,7 @@ import {
 import { expandToolPatterns } from "@/lib/shared/tool-selection";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import {
-  APPROVAL_POLICIES,
-  SANDBOX_MODES,
-  SANDBOX_MODE_LABEL,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ModelRef } from "@/lib/shared/h5-config";
 import { CheckIcon, LightbulbIcon, PuzzleIcon } from "@/components/ui/icons";
 import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
@@ -329,45 +325,20 @@ export function ExecutionToolsSelect({
 export function ExecutionSandboxPolicySelect({
   value,
   onChange,
-  style,
 }: {
   value: SandboxPolicy;
   onChange: (policy: SandboxPolicy) => void;
-  style?: CSSProperties;
 }) {
   const { t } = useI18n();
   return (
-    <>
-      <ExecutionFieldShell label={t("Sandbox mode")}>
-        <select
-          value={value.mode}
-          onChange={(e) => {
-            const mode = SANDBOX_MODES.find((candidate) => candidate === e.target.value);
-            if (mode) onChange({ ...value, mode });
-          }}
-          style={style}
-        >
-          {SANDBOX_MODES.map((mode) => (
-            <option key={mode} value={mode}>
-              {t(SANDBOX_MODE_LABEL[mode])}
-            </option>
-          ))}
-        </select>
-      </ExecutionFieldShell>
-      <ExecutionFieldShell label={t("Approval")}>
-        <select
-          value={value.approval}
-          onChange={(e) => {
-            const approval = APPROVAL_POLICIES.find((candidate) => candidate === e.target.value);
-            if (approval) onChange({ ...value, approval });
-          }}
-          style={style}
-        >
-          <option value="ask">{t("Ask before approving")}</option>
-          <option value="never">{t("Never ask")}</option>
-        </select>
-      </ExecutionFieldShell>
-    </>
+    <ExecutionFieldShell label={t("Sandbox mode")}>
+      <SandboxPolicySelect
+        variant="field"
+        value={value}
+        onChange={onChange}
+        onApprovalChange={(approval) => onChange({ ...value, approval })}
+      />
+    </ExecutionFieldShell>
   );
 }
 
