@@ -10,6 +10,8 @@ import type {
 import type { UserInputResolution } from "@/lib/shared/ask-user-questions-tool-types";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
+import { readSessionToolSelection } from "@/lib/server/session-tools-config";
+import { readSessionPermissionMode } from "@/lib/server/session-permission-mode";
 import {
   createSubagentTaskManager,
   setSubagentTaskManagerForTests,
@@ -93,6 +95,12 @@ function stalledManager() {
     timers: createFakeTimers().timers,
     createChildSession: createChildSessionFactory().factory,
   });
+}
+
+async function settle(done: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 50 && !done(); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 function oneTurn(): SessionEvent[] {
@@ -474,6 +482,132 @@ export function runSessionRuntimeContractTests(
       } finally {
         setSubagentTaskManagerForTests(null);
       }
+    });
+
+    it("switches the model and keeps reporting the new one", async () => {
+      const { runtime } = await take();
+      await expect(
+        runtime.send({ type: "set_model", provider: "provider-2", modelId: "model-2" }),
+      ).resolves.toEqual({ id: "model-2", provider: "provider-2" });
+      expect(runtime.model).toEqual({ id: "model-2", provider: "provider-2" });
+      const state = (await runtime.send({ type: "get_state" })) as { model?: unknown };
+      expect(state.model).toEqual({ id: "model-2", provider: "provider-2" });
+    });
+
+    it("refuses a model it does not have", async () => {
+      const { runtime } = await take();
+      await expect(
+        runtime.send({ type: "set_model", provider: "provider-9", modelId: "model-9" }),
+      ).rejects.toThrow("Model not found: provider-9/model-9");
+    });
+
+    it("applies the thinking level that a later state query reports", async () => {
+      const { runtime } = await take();
+      await expect(runtime.send({ type: "set_thinking_level", level: "high" })).resolves.toBeNull();
+      const state = (await runtime.send({ type: "get_state" })) as { thinkingLevel?: unknown };
+      expect(state.thinkingLevel).toBe("high");
+    });
+
+    it("applies a new tool selection to the session tools", async () => {
+      const { runtime } = await take();
+      await expect(runtime.send({ type: "set_tools", toolNames: ["bash"] })).resolves.toBeNull();
+      expect(runtime.toolSelection).toEqual(["bash"]);
+      const tools = (await runtime.send({ type: "get_tools" })) as Array<{ name: string; active: boolean }>;
+      expect(tools.map((tool) => [tool.name, tool.active])).toEqual([
+        ["bash", true],
+        ["read", false],
+      ]);
+    });
+
+    it("writes the tool selection where a fresh reader finds it", async () => {
+      const { runtime } = await take();
+      await runtime.send({ type: "set_tools", toolNames: ["read"] });
+      expect(readSessionToolSelection(runtime.sessionId)).toEqual(["read"]);
+    });
+
+    it("switches the permission mode, announces it and persists it", async () => {
+      const { runtime } = await take();
+      const received: SessionEvent[] = [];
+      runtime.onEvent((event) => received.push(event));
+      await expect(runtime.send({ type: "set_permission_mode", mode: "full_access" })).resolves.toEqual({
+        mode: "full_access",
+      });
+      expect(runtime.permissionMode).toBe("full_access");
+      expect(received).toContainEqual({ type: "permission_mode_changed", mode: "full_access" });
+      expect(readSessionPermissionMode(runtime.sessionId)).toBe("full_access");
+    });
+
+    it("refuses a permission mode it does not know", async () => {
+      const { runtime } = await take();
+      await expect(runtime.send({ type: "set_permission_mode", mode: "yolo" })).rejects.toThrow(
+        "Unknown permission mode: yolo",
+      );
+    });
+
+    it("compacts the conversation on demand", async () => {
+      const { runtime } = await take();
+      await expect(runtime.send({ type: "compact" })).resolves.toEqual({
+        summary: "summary",
+        firstKeptEntryId: "entry-1",
+        tokensBefore: 10,
+        estimatedTokensAfter: 5,
+      });
+    });
+
+    it("refuses to compact while a turn is running", async () => {
+      const { runtime, push } = await take();
+      push(agentStart());
+      await expect(runtime.send({ type: "compact" })).rejects.toThrow("Agent is busy");
+    });
+
+    it("jumps to another point of the conversation tree", async () => {
+      const { runtime, actions } = await take();
+      await expect(runtime.send({ type: "navigate_tree", targetId: "entry-2" })).resolves.toEqual({
+        cancelled: false,
+      });
+      expect(actions()).toContain("navigate_tree:entry-2");
+    });
+
+    it("asks for a summary when the jump is meant to summarize", async () => {
+      const { runtime, actions } = await take();
+      await runtime.send({ type: "navigate_tree", targetId: "entry-3", summarize: true });
+      expect(actions()).toContain("navigate_tree:entry-3:summary");
+    });
+
+    it("reads and writes the auto retry switch", async () => {
+      const { runtime } = await take();
+      const before = (await runtime.send({ type: "get_state" })) as { autoRetryEnabled?: unknown };
+      expect(before.autoRetryEnabled).toBe(true);
+      await expect(runtime.send({ type: "set_auto_retry", enabled: false })).resolves.toEqual({
+        enabled: false,
+      });
+      const after = (await runtime.send({ type: "get_state" })) as { autoRetryEnabled?: unknown };
+      expect(after.autoRetryEnabled).toBe(false);
+    });
+
+    it("pushes the conversation tree to its subscribers on demand", async () => {
+      const { runtime } = await take();
+      const received: SessionEvent[] = [];
+      runtime.onEvent((event) => received.push(event));
+      runtime.emitTreeUpdate();
+      await settle(() => received.length > 0);
+      expect(received).toEqual([{ type: "session_tree_update", tree: [], leafId: null }]);
+    });
+
+    it("forgets the allow-similar memo when the permission mode goes back to confirm", async () => {
+      const probe = await take();
+      const first = probe.openPermissionGate(gateRequest("call-1"));
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
+      await expect(first).resolves.toEqual({ decision: "allow" });
+
+      await probe.runtime.send({ type: "set_permission_mode", mode: "full_access" });
+      await probe.runtime.send({ type: "set_permission_mode", mode: "confirm" });
+
+      const again = probe.openPermissionGate(gateRequest("call-2"));
+      await settle(() => probe.runtime.snapshotPendingGates().length === 1);
+      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "deny" });
+      await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
     });
   });
 }

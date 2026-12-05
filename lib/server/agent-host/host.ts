@@ -1,7 +1,9 @@
 import {
   AGENT_HOST_GATE_SEND_COMMANDS,
+  AGENT_HOST_LOCAL_SEND_COMMANDS,
   AGENT_HOST_PROTOCOL_VERSION,
   AGENT_HOST_READ_ONLY_SEND_COMMANDS,
+  AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS,
   AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
   AGENT_HOST_TURN_SEND_COMMANDS,
   type AgentHostCommand,
@@ -13,7 +15,12 @@ import {
   type AgentHostOpenSessionRequest,
   type AgentHostSessionSnapshot,
 } from "../../shared/agent-host-protocol";
-import type { SessionRuntime, SessionRuntimeBackgroundWork } from "../../shared/session-runtime";
+import type {
+  SessionRuntime,
+  SessionRuntimeBackgroundWork,
+  SessionRuntimeCommand,
+} from "../../shared/session-runtime";
+import { isSessionPermissionMode } from "../../shared/permission-mode";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
 import type { AgentHostLink } from "./link";
@@ -29,21 +36,16 @@ export function resolveAgentHostIdleExitMs(env: Record<string, string | undefine
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_AGENT_HOST_IDLE_EXIT_MS;
 }
 
-const PENDING_SEND_COMMANDS = new Set([
-  "compact",
-  "set_model",
-  "navigate_tree",
-  "set_thinking_level",
-  "set_tools",
-  "set_permission_mode",
-]);
-
 const SUPPORTED_SEND_COMMANDS: ReadonlySet<string> = new Set([
   ...AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   ...AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
   ...AGENT_HOST_TURN_SEND_COMMANDS,
   ...AGENT_HOST_GATE_SEND_COMMANDS,
+  ...AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS,
+  ...AGENT_HOST_LOCAL_SEND_COMMANDS,
 ]);
+
+const LOCAL_SEND_COMMANDS: ReadonlySet<string> = new Set(AGENT_HOST_LOCAL_SEND_COMMANDS);
 
 export type AgentHostStopReason = "idle" | "shutdown";
 
@@ -112,6 +114,16 @@ function eventStateOf(runtime: SessionRuntime): AgentHostEventState {
 function applyGateAction(runtime: SessionRuntime, action: AgentHostGateAction): void {
   if (action === "clear_session_memo") runtime.gates.clearSessionMemo();
   else runtime.gates.invalidatePermissions();
+}
+
+function applyLocalCommand(runtime: SessionRuntime, command: SessionRuntimeCommand): void {
+  if (command.type === "emit_tree_update") runtime.emitTreeUpdate();
+  else if (command.type === "apply_transient_permission_mode") {
+    if (!isSessionPermissionMode(command.mode)) {
+      throw new Error(`Unknown permission mode: ${String(command.mode)}`);
+    }
+    runtime.applyTransientPermissionMode(command.mode);
+  }
 }
 
 function messageOf(error: unknown): string {
@@ -286,14 +298,16 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       return;
     }
     if (!SUPPORTED_SEND_COMMANDS.has(type)) {
-      const code: AgentHostErrorCode = PENDING_SEND_COMMANDS.has(type) ? "not_implemented" : "unsupported_command";
-      respondError(
-        frame.id,
-        code,
-        code === "not_implemented"
-          ? `The agent host does not implement ${type} yet`
-          : `Unsupported command: ${type}`,
-      );
+      respondError(frame.id, "unsupported_command", `Unsupported command: ${type}`);
+      return;
+    }
+    if (LOCAL_SEND_COMMANDS.has(type)) {
+      try {
+        applyLocalCommand(entry.runtime, command.command);
+        respondOk(frame.id, null);
+      } catch (error) {
+        respondError(frame.id, "internal", messageOf(error));
+      }
       return;
     }
     try {

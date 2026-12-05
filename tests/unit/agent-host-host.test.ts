@@ -127,20 +127,72 @@ describe("agent host", () => {
     expect(typeof result.systemPrompt).toBe("string");
   });
 
-  it("refuses commands the host does not own yet with an attributable error", async () => {
+  it("names the command it does not know instead of swallowing it", async () => {
     const harness = createHarness();
     await harness.send(openRequest());
     const response = await harness.send({
       type: "command",
       id: "send-1",
-      command: { kind: "send", sessionId: "session-1", command: { type: "set_model", provider: "p", modelId: "m" } },
+      command: { kind: "send", sessionId: "session-1", command: { type: "not_a_command" } },
     });
     expect(response).toMatchObject({
       type: "response",
       id: "send-1",
       ok: false,
-      error: { code: "not_implemented" },
+      error: { code: "unsupported_command", message: "Unsupported command: not_a_command" },
     });
+  });
+
+  it("reports a session-side refusal as an attributable error", async () => {
+    const harness = createHarness();
+    await harness.send(openRequest());
+    const response = await harness.send({
+      type: "command",
+      id: "send-1",
+      command: {
+        kind: "send",
+        sessionId: "session-1",
+        command: { type: "set_model", provider: "provider-9", modelId: "model-9" },
+      },
+    });
+    expect(response).toMatchObject({
+      type: "response",
+      id: "send-1",
+      ok: false,
+      error: { code: "internal", message: "Model not found: provider-9/model-9" },
+    });
+  });
+
+  it("drives the session controls through the session it hosts", async () => {
+    const harness = createHarness();
+    await harness.send(openRequest());
+    const response = await harness.send({
+      type: "command",
+      id: "send-4",
+      command: {
+        kind: "send",
+        sessionId: "session-1",
+        command: { type: "set_thinking_level", level: "high" },
+      },
+    });
+    expect(response).toMatchObject({ ok: true, result: null });
+    expect(harness.fake.actions()).toEqual(["set_thinking_level:high"]);
+  });
+
+  it("pushes a tree update without forwarding it to the session command table", async () => {
+    const harness = createHarness();
+    await harness.send(openRequest());
+    await harness.send({ type: "command", id: "sub-2", command: { kind: "subscribe", sessionId: "session-1" } });
+    const response = await harness.send({
+      type: "command",
+      id: "send-5",
+      command: { kind: "send", sessionId: "session-1", command: { type: "emit_tree_update" } },
+    });
+    expect(response).toMatchObject({ ok: true, result: null });
+    const events = harness.frames.filter((frame) => frame.type === "event");
+    expect(events.map((frame) => (frame as { event: { type: string } }).event.type)).toEqual([
+      "session_tree_update",
+    ]);
   });
 
   it("drives a turn through the session it hosts", async () => {

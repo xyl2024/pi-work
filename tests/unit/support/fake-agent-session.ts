@@ -6,6 +6,11 @@ export const FAKE_TOOLS: ToolInfo[] = [
   { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
 ];
 
+export const FAKE_MODELS = [
+  { id: "model-1", provider: "provider-1" },
+  { id: "model-2", provider: "provider-2" },
+];
+
 export interface FakeAgentSession {
   inner: AgentSessionLike;
   push(event: SessionEvent): void;
@@ -23,6 +28,8 @@ export function createFakeAgentSession(
   const actions: string[] = [];
   let activeTools: string[] = FAKE_TOOLS.map((tool) => tool.name);
   let contextUsage = options.contextUsage;
+  let model: { id: string; provider: string } = FAKE_MODELS[0];
+  let autoRetryEnabled = true;
 
   const sessionManager = {
     getSessionName: () => null,
@@ -42,8 +49,14 @@ export function createFakeAgentSession(
     isStreaming: false,
     isCompacting: false,
     systemPrompt: "system prompt",
-    model: { id: "model-1", provider: "provider-1" },
-    modelRuntime: { getModel: () => undefined, getModels: () => [] },
+    get model() {
+      return model;
+    },
+    modelRuntime: {
+      getModel: (provider: string, modelId: string) =>
+        FAKE_MODELS.find((candidate) => candidate.provider === provider && candidate.id === modelId),
+      getModels: () => FAKE_MODELS,
+    },
     sessionManager,
     settingsManager: {},
     agent: { state: { messages: [], tools: [], thinkingLevel: "off" } },
@@ -60,9 +73,25 @@ export function createFakeAgentSession(
     abort: async () => {
       actions.push("abort");
     },
-    setModel: async () => {},
-    navigateTree: async () => ({ cancelled: false }),
-    setThinkingLevel: () => {},
+    setModel: async (next: { id: string; provider: string }) => {
+      model = next;
+      actions.push(`set_model:${next.provider}/${next.id}`);
+    },
+    navigateTree: async (targetId: string, options?: { summarize?: boolean }) => {
+      actions.push(`navigate_tree:${targetId}${options?.summarize ? ":summary" : ""}`);
+      return { cancelled: false };
+    },
+    setThinkingLevel: (level: string) => {
+      if (inner.agent.state) inner.agent.state.thinkingLevel = level;
+      actions.push(`set_thinking_level:${level}`);
+    },
+    get autoRetryEnabled() {
+      return autoRetryEnabled;
+    },
+    setAutoRetryEnabled: (enabled: boolean) => {
+      autoRetryEnabled = enabled;
+      actions.push(`set_auto_retry:${enabled}`);
+    },
     steer: async (text: string) => {
       actions.push(`steer:${text}`);
       return "queued";

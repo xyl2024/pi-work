@@ -632,7 +632,17 @@ export class AgentSessionWrapper implements SessionRuntime {
           permissionMode: this.permissionMode,
           background: this.isBackgroundSession,
           toolNames: this.toolSelection,
+          autoRetryEnabled: this.inner.autoRetryEnabled,
         };
+      }
+
+      case "set_auto_retry": {
+        const enabled = command.enabled;
+        if (typeof enabled !== "boolean") {
+          throw new Error(`Auto retry needs a boolean enabled flag, got ${String(enabled)}`);
+        }
+        this.inner.setAutoRetryEnabled(enabled);
+        return { enabled: this.inner.autoRetryEnabled };
       }
 
       case "set_model": {
@@ -644,7 +654,10 @@ export class AgentSessionWrapper implements SessionRuntime {
         return { id: model.id, provider: model.provider };
       }
       case "navigate_tree": {
-        const result = await this.inner.navigateTree(command.targetId as string, {});
+        const result = await this.inner.navigateTree(
+          command.targetId as string,
+          command.summarize === true ? { summarize: true } : {},
+        );
         if (!result.cancelled) {
           this.applyActiveTools();
           this.scheduleContextCompositionRefresh();
