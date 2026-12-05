@@ -295,6 +295,8 @@ describe("commands run through the sandbox backend", () => {
 
     const listed = await waitCommandTool.execute!("call", {}, undefined, undefined, toolContext(sessionId));
 
+    expect(textOf(listed)).toMatch(/- job-1 {2}running {2}\d+s {2}workspace-write {2}sleep 0\.5/);
+    expect(textOf(listed)).toMatch(/- job-2 {2}running {2}\d+s {2}full-access {2}sleep 0\.5/);
     expect((listed as TextResult).structuredContent).toEqual({
       jobs: [
         { jobId: "job-1", sandbox: { mode: "workspace-write", denied: false, enforcement: "full", failure: null } },

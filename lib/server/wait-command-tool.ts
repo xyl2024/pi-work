@@ -89,7 +89,9 @@ function summarizeCommand(command: string): string {
 
 function describeJobLine(job: BackgroundShellJob, now: number): string {
   const status = job.status === "exited" ? `exited (code ${job.exitCode})` : job.status;
-  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}  ${summarizeCommand(job.command)}`;
+  const mode = job.sandboxReport()?.mode;
+  const sandbox = mode ? `  ${mode}` : "";
+  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}${sandbox}  ${summarizeCommand(job.command)}`;
 }
 
 function describeJobList(jobs: BackgroundShellJob[]) {
