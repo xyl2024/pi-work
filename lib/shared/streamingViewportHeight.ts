@@ -6,6 +6,10 @@ export const STREAMING_VIEWPORT_FALLBACK_HEIGHT_PX = 500;
 
 export const STREAMING_VIEWPORT_MARGIN_BOTTOM_PX = 16;
 
+export const STREAMING_VIEWPORT_MIN_HEIGHT_PX = 200;
+
+export const STREAMING_VIEWPORT_MIN_WINDOW_RATIO = 0.3;
+
 export interface StreamingViewportHeightInput {
   transcriptClientHeight: number;
   leadingSpaceHeight: number;
@@ -20,8 +24,21 @@ export function streamingViewportCeiling(windowHeight: number): number {
   );
 }
 
+export function streamingViewportFloor(windowHeight: number): number {
+  return Math.min(
+    streamingViewportCeiling(windowHeight),
+    Math.max(STREAMING_VIEWPORT_MIN_HEIGHT_PX, windowHeight * STREAMING_VIEWPORT_MIN_WINDOW_RATIO),
+  );
+}
+
 export function resolveStreamingViewportHeight(input: StreamingViewportHeightInput): number {
   const room =
     input.transcriptClientHeight - input.leadingSpaceHeight - input.tailSpaceHeight;
-  return Math.max(0, Math.min(room, streamingViewportCeiling(input.windowHeight)));
+  const ceiling = streamingViewportCeiling(input.windowHeight);
+  const floor = Math.min(
+    streamingViewportFloor(input.windowHeight),
+    ceiling,
+    input.transcriptClientHeight,
+  );
+  return Math.max(Math.min(room, ceiling), floor);
 }

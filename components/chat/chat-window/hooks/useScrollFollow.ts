@@ -13,6 +13,7 @@ import {
   elementScrollTop,
   isAtTop,
   resolveScrollFollow,
+  resolveScrollFollowPaused,
   type ScrollCommand,
   type ScrollFollowDecision,
   type ScrollMetrics,
@@ -40,6 +41,7 @@ export interface UseScrollFollowResult {
   handleScroll: () => void;
   handleWheel: (event: WheelEvent<HTMLDivElement>) => void;
   handleTouchMove: () => void;
+  handlePause: () => void;
   handleResume: () => void;
   handleHeightIncrease: (heightDelta: number) => void;
   handleToBottom: () => void;
@@ -142,6 +144,10 @@ export function useScrollFollow({
     apply(decideScrollFollowOnTouchScroll());
   }, [apply]);
 
+  const handlePause = useCallback(() => {
+    apply(resolveScrollFollowPaused());
+  }, [apply]);
+
   const handleResume = useCallback(() => {
     apply(resolveScrollFollow());
   }, [apply]);
@@ -196,6 +202,7 @@ export function useScrollFollow({
     handleScroll,
     handleWheel,
     handleTouchMove,
+    handlePause,
     handleResume,
     handleHeightIncrease,
     handleToBottom,

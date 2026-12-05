@@ -4,7 +4,7 @@ Date: 2026-12
 
 ## 状态
 
-Accepted。取代 ADR-0077 的「预算为真值 + 溢出时几何修正」两条公式与择路条件。
+Accepted。取代 ADR-0077 的「预算为真值 + 溢出时几何修正」两条公式与择路条件。「没有 `min-height`」一条已被 ADR-0104 修订：视口现在留一块地板。
 
 ## 背景
 
@@ -22,14 +22,14 @@ ADR-0077 留下了两条算高度的公式（预算 `resolveStreamingViewportHei
 - `tailSpaceHeight`：transcript 的 `padding-bottom`、视口自己的 `margin-bottom`，以及视口之后所有兄弟元素的高度与上下外边距。
 - 公式 `resolveStreamingViewportHeight` 是 `transcript.clientHeight - leading - tail`，上限由 `streamingViewportCeiling` 给出（窗口 65% / 720px）。
 - 用户消息之上的历史不参与：滚动到底时它本来就被卷走，`leading` 用两个 `getBoundingClientRect().top` 之差，滚多少都不变。
-- 没有 `min-height`：空间不够时视口自己让位，绝不靠压低高度去换一块「至少 320px」但把用户消息顶出屏幕的区域。
+- 没有 `min-height`：空间不够时视口自己让位，绝不靠压低高度去换一块「至少 320px」但把用户消息顶出屏幕的区域。（已由 ADR-0104 修订：视口保留 `max(200px, 窗口 30%)` 的地板，溢出交给 transcript 滚动。）
 - ResizeObserver 观察 transcript、最后一条用户消息、视口以及视口之后的兄弟，因为这些是唯一会改变这两侧空间的元素。
 
 ## 后果
 
 - 流式内容增长时 `max-height` 恒定，高度只随窗口、用户消息、面板、标签页显隐变化，抖动在结构上不可能出现。
 - 内容填满可见空间后视口内部滚动，transcript 同时滚到底部，用户消息恰好贴在可见区域顶部。
-- 极端布局（窗口很矮、用户消息比一屏还高、视口下方还有大面板）下视口会缩到 0：此时可见区域已经不够放用户消息，优先保住用户的输入。这是刻意的取舍，不是遗漏。
+- 极端布局（窗口很矮、用户消息比一屏还高、视口下方还有大面板）下视口会缩到 0：此时可见区域已经不够放用户消息，优先保住用户的输入。这是刻意的取舍，不是遗漏。（已由 ADR-0104 修订：视口不再缩到 0。）
 - 底部状态浮层（`STREAMING_STATUS_ROW_HEIGHT_PX`）不再单独预留：`padding-bottom` 加视口外边距已经足够让浮层不压到视口内容。`STREAMING_TRANSCRIPT_PADDING_*`、`STREAMING_USER_MESSAGE_GAP_PX`、`STREAMING_VIEWPORT_TRAILING_SPACE_PX` 一并删除。
 - 视口之后新增的内容流元素必须留在视口之后，否则它的高度不会被扣掉；这条约束至今有效。
 

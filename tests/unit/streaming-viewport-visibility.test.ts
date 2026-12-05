@@ -6,6 +6,7 @@ import { useStreamingViewportHeight } from "@/components/chat/chat-window/hooks/
 import {
   STREAMING_VIEWPORT_ABSOLUTE_MAX_HEIGHT_PX,
   STREAMING_VIEWPORT_FALLBACK_HEIGHT_PX,
+  streamingViewportFloor,
 } from "@/lib/shared/streamingViewportHeight";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -55,6 +56,7 @@ let panel: HTMLDivElement;
 let container: HTMLDivElement;
 let root: Root | undefined;
 let maxHeight = 0;
+let didUserMessageGrow: () => boolean = () => false;
 let active = true;
 
 function defineMetric(element: HTMLElement, name: string, read: () => number) {
@@ -88,14 +90,15 @@ function buildLayout() {
 }
 
 function Harness() {
-  const { maxHeight: measured } = useStreamingViewportHeight({
+  const { maxHeight: measured, didUserMessageGrow: grown } = useStreamingViewportHeight({
     active,
     transcriptRef: { current: transcript },
     userMessageRef: { current: userMessage },
   });
   useLayoutEffect(() => {
     maxHeight = measured;
-  }, [measured]);
+    didUserMessageGrow = grown;
+  }, [measured, grown]);
   return null;
 }
 
@@ -223,5 +226,25 @@ describe("streaming viewport height from the room around it", () => {
       settled.push(maxHeight);
     }
     expect(new Set(settled)).toEqual(new Set([roomKeepingUserMessageVisible()]));
+  });
+
+  it("keeps a readable viewport when an expanded user message eats the whole transcript", async () => {
+    layout.userMessageHeight = 2400;
+    await emitResize();
+    expect(maxHeight).toBe(streamingViewportFloor(layout.windowHeight));
+  });
+
+  it("keeps a readable viewport when the tail pushes the room under the floor", async () => {
+    layout.panelBelowViewport = 700;
+    await emitResize();
+    expect(maxHeight).toBe(streamingViewportFloor(layout.windowHeight));
+  });
+
+  it("reports a user message that grew since the last measurement", async () => {
+    expect(didUserMessageGrow()).toBe(false);
+    layout.userMessageHeight = 480;
+    expect(didUserMessageGrow()).toBe(true);
+    await emitResize();
+    expect(didUserMessageGrow()).toBe(false);
   });
 });

@@ -64,6 +64,10 @@ export function decideScrollFollowOnTouchScroll(): ScrollFollowDecision {
   return PAUSED_SCROLL_FOLLOW;
 }
 
+export function resolveScrollFollowPaused(): ScrollFollowDecision {
+  return PAUSED_SCROLL_FOLLOW;
+}
+
 export function decideScrollFollowOnScroll(metrics: ScrollMetrics | null): ScrollFollowDecision {
   if (!metrics) return NO_FOLLOW_CHANGE;
   const nearBottom = distanceFromBottom(metrics) < SCROLL_BOTTOM_THRESHOLD_PX;

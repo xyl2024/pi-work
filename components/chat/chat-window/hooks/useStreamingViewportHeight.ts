@@ -17,6 +17,7 @@ export interface UseStreamingViewportHeightOptions {
 export interface UseStreamingViewportHeightResult {
   maxHeight: number;
   recalculate: () => void;
+  didUserMessageGrow: () => boolean;
 }
 
 function toPixels(value: string): number {
@@ -54,20 +55,32 @@ export function useStreamingViewportHeight({
   const frameRef = useRef<number | null>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
   const observedTargetsRef = useRef<Set<Element>>(new Set());
+  const measuredLeadingRef = useRef(0);
 
   const measure = useCallback(() => {
     const transcript = transcriptRef.current;
     if (!transcript || transcript.clientHeight === 0) return;
     const viewport = transcript.querySelector<HTMLElement>(STREAMING_VIEWPORT_SELECTOR);
     if (!viewport) return;
+    const leadingSpaceHeight = readLeadingSpaceHeight(viewport, userMessageRef.current);
+    measuredLeadingRef.current = leadingSpaceHeight;
     setMaxHeight(
       resolveStreamingViewportHeight({
         transcriptClientHeight: transcript.clientHeight,
-        leadingSpaceHeight: readLeadingSpaceHeight(viewport, userMessageRef.current),
+        leadingSpaceHeight,
         tailSpaceHeight: readTailSpaceHeight(transcript, viewport),
         windowHeight: window.innerHeight,
       }),
     );
+  }, [transcriptRef, userMessageRef]);
+
+  const didUserMessageGrow = useCallback(() => {
+    const transcript = transcriptRef.current;
+    const userMessage = userMessageRef.current;
+    if (!transcript || !userMessage) return false;
+    const viewport = transcript.querySelector<HTMLElement>(STREAMING_VIEWPORT_SELECTOR);
+    if (!viewport) return false;
+    return readLeadingSpaceHeight(viewport, userMessage) > measuredLeadingRef.current + 1;
   }, [transcriptRef, userMessageRef]);
 
   const schedule = useCallback(() => {
@@ -139,5 +152,5 @@ export function useStreamingViewportHeight({
     observeTargets();
   });
 
-  return { maxHeight, recalculate: schedule };
+  return { maxHeight, recalculate: schedule, didUserMessageGrow };
 }

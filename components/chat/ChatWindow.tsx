@@ -506,19 +506,24 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     transcriptRef: scrollContainerRef,
     userMessageRef: lastUserMsgRef,
   });
-  const { handleResume: handleStreamingScrollResume, handleHeightIncrease: handleStreamingHeightIncrease } = scrollFollow;
+  const { handleResume: handleStreamingScrollResume, handleHeightIncrease: handleStreamingHeightIncrease, handlePause: pauseScrollFollow } = scrollFollow;
   const {
     maxHeight: streamingViewportMaxHeight,
     recalculate: recalculateStreamingViewportHeight,
+    didUserMessageGrow,
   } = streamingViewportHeight;
   const handleStreamingResumeAutoScroll = useCallback(() => {
     handleStreamingScrollResume();
     recalculateStreamingViewportHeight();
   }, [handleStreamingScrollResume, recalculateStreamingViewportHeight]);
   const handleStreamingViewportHeightIncrease = useCallback((heightDelta: number) => {
-    handleStreamingHeightIncrease(heightDelta);
+    if (didUserMessageGrow()) {
+      pauseScrollFollow();
+    } else {
+      handleStreamingHeightIncrease(heightDelta);
+    }
     recalculateStreamingViewportHeight();
-  }, [handleStreamingHeightIncrease, recalculateStreamingViewportHeight]);
+  }, [didUserMessageGrow, handleStreamingHeightIncrease, pauseScrollFollow, recalculateStreamingViewportHeight]);
 
   const lastUserTimestamp = lastUserIdx !== -1 ? messages[lastUserIdx]?.timestamp : undefined;
   const [turnStartedAt, setTurnStartedAt] = useState<number | null>(null);
