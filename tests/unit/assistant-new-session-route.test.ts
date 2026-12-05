@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
-  startRpcSession: mocks.startRpcSession,
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: mocks.startSessionRuntime,
 }));
 
 import { POST } from "@/app/api/agent/new/route";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.startRpcSession.mockResolvedValue({
-    session: { send: vi.fn().mockResolvedValue({ ok: true }) },
+  mocks.startSessionRuntime.mockResolvedValue({
+    runtime: { send: vi.fn().mockResolvedValue({ ok: true }) },
     realSessionId: "session-1",
   });
 });
@@ -36,21 +36,31 @@ describe("POST /api/agent/new assistant flag", () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(mocks.startRpcSession).toHaveBeenCalledTimes(1);
-    const args = mocks.startRpcSession.mock.calls[0];
-    expect(args.slice(0, 5)).toEqual([
-      expect.stringMatching(/^__new__/),
-      "",
-      process.cwd(),
-      undefined,
-      "user",
-    ]);
-    expect(args[5]).toEqual({ assistant: true });
+    expect(mocks.startSessionRuntime).toHaveBeenCalledTimes(1);
+    expect(mocks.startSessionRuntime.mock.calls[0][0]).toEqual({
+      sessionId: expect.stringMatching(/^__new__/),
+      sessionFile: "",
+      cwd: process.cwd(),
+      source: "user",
+      options: { assistant: true },
+    });
   });
 
   it("keeps ordinary new sessions unmarked", async () => {
     await POST(request({ cwd: process.cwd(), type: "prompt", message: "hi" }));
 
-    expect(mocks.startRpcSession.mock.calls[0][5]).toEqual({});
+    expect(mocks.startSessionRuntime.mock.calls[0][0].options).toEqual({});
+  });
+
+  it("passes the tool selection through to the runtime", async () => {
+    await POST(request({ cwd: process.cwd(), type: "prompt", message: "hi", toolNames: ["bash", "read"] }));
+
+    expect(mocks.startSessionRuntime.mock.calls[0][0].toolNames).toEqual(["bash", "read"]);
+  });
+
+  it("answers with the real session id the runtime started", async () => {
+    const response = await POST(request({ cwd: process.cwd(), type: "prompt", message: "hi" }));
+
+    expect(await response.json()).toMatchObject({ success: true, sessionId: "session-1" });
   });
 });

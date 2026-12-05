@@ -15,6 +15,7 @@ import {
   type AgentHostHostStatus,
   type AgentHostOpenSessionRequest,
   type AgentHostQueryAction,
+  type AgentHostSessionSource,
   type AgentHostSessionSnapshot,
   type AgentHostStopAllSubagentsDetail,
   type AgentHostSubagentTasksDetail,
@@ -84,6 +85,7 @@ export interface AgentHostOptions {
   countWork?: (sessionId: string) => SessionRuntimeBackgroundWork;
   submitManualInput?: (input: AgentHostManualInput) => SubagentManualTaskResult;
   querySessionDetail?: (sessionId: string, action: AgentHostQueryAction) => unknown;
+  toolCatalog?: (input: { cwd: string; source: AgentHostSessionSource }) => unknown;
   now?: () => number;
   timers?: AgentHostTimers;
 }
@@ -383,6 +385,10 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       }
       case "query": {
         respondOk(frame.id, querySessionDetail(command.sessionId, command.action));
+        return;
+      }
+      case "tool_catalog": {
+        respondOk(frame.id, options.toolCatalog ? options.toolCatalog({ cwd: command.cwd, source: command.source }) : []);
         return;
       }
       case "send":

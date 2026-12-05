@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { existsSync } from "fs";
-import { startRpcSession } from "@/lib/server/rpc-manager";
+import { startSessionRuntime } from "@/lib/server/session-runtime-open";
 import { getFullAccessByDefault } from "@/lib/server/dangerous-patterns";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import { DEFAULT_PERMISSION_MODE, isPermissionMode } from "@/lib/shared/permission-mode";
@@ -39,7 +39,14 @@ export async function POST(req: Request) {
     const { provider, modelId, toolNames, thinkingLevel, permissionMode, assistant, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | "all"; thinkingLevel?: string; permissionMode?: unknown; assistant?: unknown; [key: string]: unknown };
 
     const tempKey = `__new__${Date.now()}`;
-    const { session, realSessionId } = await startRpcSession(tempKey, "", cwd, toolNames, "user", assistant === true ? { assistant: true } : {});
+    const { runtime: session, realSessionId } = await startSessionRuntime({
+      sessionId: tempKey,
+      sessionFile: "",
+      cwd,
+      ...(toolNames !== undefined ? { toolNames } : {}),
+      source: "user",
+      options: assistant === true ? { assistant: true } : {},
+    });
 
     globalThis.__piAllowedRootsCache?.roots.add(cwd);
 
