@@ -1260,8 +1260,8 @@ export async function startRpcSession(
       ...(requestedModel ? { model: requestedModel } : {}),
       ...(options.thinkingLevel ? { thinkingLevel: options.thinkingLevel } : {}),
       customTools: [
-        createPiWorkBashTool(cwd),
-        createPiWorkPowerShellTool(cwd),
+        createPiWorkBashTool(cwd, { sandboxPolicy: () => wrapperRef.current?.sandboxPolicy ?? null }),
+        createPiWorkPowerShellTool(cwd, { sandboxPolicy: () => wrapperRef.current?.sandboxPolicy ?? null }),
         waitCommandTool,
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),

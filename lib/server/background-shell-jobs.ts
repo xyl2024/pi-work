@@ -7,6 +7,22 @@ import { constants as osConstants, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import { getPowerShellConfig, getShellConfig, type BashOperations } from "@earendil-works/pi-coding-agent";
 import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import {
+  confineCommand,
+  getSandboxBackends,
+  type SandboxBackends,
+  type SandboxEnforcement,
+  type ShellArgv,
+} from "@/lib/server/sandbox/backend";
+import {
+  classifySandboxStderr,
+  sandboxBackendFailedMessage,
+  sandboxDenialMarker,
+  sandboxRefusalReport,
+  type SandboxCallReport,
+} from "@/lib/server/sandbox/outcome";
+import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
 
 export const COMMAND_SYNC_WAIT_SECONDS = 120;
 export const HANDOVER_EXIT_CODE = 124;
@@ -17,6 +33,9 @@ export const MAX_CONCURRENT_JOBS = 8;
 export const JOB_RETENTION_MS = 10 * 60 * 1000;
 
 const MAX_SYNC_WAIT_MS = 2_147_483_647;
+const SANDBOX_REFUSAL_EXIT_CODE = 126;
+const STDERR_TAIL_BYTES = 8 * 1024;
+const BACKEND_FAILURE_REASON_CHARS = 300;
 const EXIT_STDIO_GRACE_MS = 100;
 const POWERSHELL_UTF8_PREFIX = "try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}\n";
 const WINDOWS_POWERSHELL_EXIT_SUFFIX =
@@ -60,6 +79,7 @@ export class BackgroundShellJob {
   readonly startedAt: number;
   readonly outputFile: string;
   readonly pid: number | undefined;
+  readonly sandbox: ResolvedSandboxPolicy | null;
   status: BackgroundCommandStatus = "running";
   exitCode: number | null = null;
   endedAt: number | null = null;
@@ -77,6 +97,7 @@ export class BackgroundShellJob {
     startedAt: number;
     outputFile: string;
     pid: number | undefined;
+    sandbox?: ResolvedSandboxPolicy | null;
   }) {
     this.id = input.id;
     this.sessionId = input.sessionId;
@@ -85,6 +106,7 @@ export class BackgroundShellJob {
     this.startedAt = input.startedAt;
     this.outputFile = input.outputFile;
     this.pid = input.pid;
+    this.sandbox = input.sandbox ?? null;
   }
 
   get hasEnded(): boolean {
@@ -201,6 +223,7 @@ export class BackgroundShellJobs {
     cwd: string;
     pid?: number;
     captured?: readonly Buffer[];
+    sandbox?: ResolvedSandboxPolicy | null;
   }): BackgroundShellJob {
     const session = this.sessionOf(input.sessionId);
     if (this.activeCount(session) >= MAX_CONCURRENT_JOBS) throw new BackgroundJobLimitError(MAX_CONCURRENT_JOBS);
@@ -213,6 +236,7 @@ export class BackgroundShellJobs {
       startedAt: Date.now(),
       outputFile: join(tmpdir(), `pi-work-${id}-${randomBytes(8).toString("hex")}.log`),
       pid: input.pid,
+      sandbox: input.sandbox ?? null,
     });
     session.jobs.set(id, job);
     job.adopt(input.captured ?? []);
@@ -331,6 +355,9 @@ export interface BackgroundShellOperationsOptions {
   jobs?: BackgroundShellJobs;
   spawn?: ShellSpawn;
   timers?: BackgroundShellTimers;
+  sandbox?: () => SandboxPolicy | null;
+  sandboxBackends?: SandboxBackends;
+  onSandbox?: (report: SandboxCallReport) => void;
 }
 
 interface ShellPlan {
@@ -417,9 +444,30 @@ async function execInShell(input: {
   const { plan, transformCommand } = input.resolveShell();
   const commandText = transformCommand(input.command);
   const fromStdin = plan.commandTransport === "stdin";
+  const sandboxPolicy = input.options.sandbox?.() ?? null;
+  const resolvedSandbox = sandboxPolicy ? resolveSandboxPolicy(sandboxPolicy, input.cwd) : null;
+  let invocation: ShellArgv = fromStdin
+    ? { command: plan.shell, args: plan.args }
+    : { command: plan.shell, args: [...plan.args, commandText] };
+  let backend: string | null = null;
+  let enforcement: SandboxEnforcement = "none";
+  if (resolvedSandbox) {
+    const confined = await confineCommand(
+      invocation,
+      resolvedSandbox,
+      input.options.sandboxBackends ?? getSandboxBackends(),
+    );
+    if (confined.kind !== "confined") {
+      input.options.onSandbox?.(sandboxRefusalReport(resolvedSandbox.mode, confined));
+      return { exitCode: SANDBOX_REFUSAL_EXIT_CODE };
+    }
+    invocation = { command: confined.argv.command, args: confined.argv.args };
+    backend = confined.backend;
+    enforcement = confined.argv.enforcement;
+  }
   const child = spawnChild(
-    plan.shell,
-    fromStdin ? plan.args : [...plan.args, commandText],
+    invocation.command,
+    invocation.args,
     {
       cwd: input.cwd,
       detached: process.platform !== "win32",
@@ -445,8 +493,10 @@ async function execInShell(input: {
     captured.push(data);
     input.onData(data);
   };
+  const stderrTail = createStderrTail();
   child.stdout?.on("data", handleChildData);
   child.stderr?.on("data", handleChildData);
+  child.stderr?.on("data", (data: Buffer) => stderrTail.push(data));
 
   return new Promise<{ exitCode: number | null }>((resolve, reject) => {
     let settled = false;
@@ -493,6 +543,7 @@ async function execInShell(input: {
           cwd: input.cwd,
           pid: child.pid,
           captured,
+          sandbox: resolvedSandbox,
         });
       } catch (error) {
         killShellProcessTree(child.pid, "SIGKILL");
@@ -508,8 +559,30 @@ async function execInShell(input: {
       else input.signal.addEventListener("abort", onAbort, { once: true });
     }
 
+    const reportSandboxExit = (): void => {
+      if (!resolvedSandbox) return;
+      const mode = resolvedSandbox.mode;
+      const verdict = classifySandboxStderr(backend, stderrTail.text());
+      if (verdict === "denied") {
+        input.options.onSandbox?.({ mode, denied: true, enforcement, failure: null, note: sandboxDenialMarker(mode) });
+        return;
+      }
+      if (verdict === "backend-failed") {
+        input.options.onSandbox?.({
+          mode,
+          denied: false,
+          enforcement: "none",
+          failure: "backend-failed",
+          note: sandboxBackendFailedMessage(backend ?? "sandbox", stderrTail.lastLine(BACKEND_FAILURE_REASON_CHARS)),
+        });
+        return;
+      }
+      input.options.onSandbox?.({ mode, denied: false, enforcement, failure: null, note: null });
+    };
+
     waitForShellExit(child, timers).then(
       (exitCode) => {
+        reportSandboxExit();
         if (job) {
           job.markExited(exitCode);
           return;
@@ -517,6 +590,7 @@ async function execInShell(input: {
         succeed(exitCode);
       },
       (error: Error) => {
+        reportSandboxExit();
         if (job) {
           job.markExited(null);
           return;
@@ -525,6 +599,25 @@ async function execInShell(input: {
       },
     );
   });
+}
+
+function createStderrTail(): { push(chunk: Buffer): void; text(): string; lastLine(max: number): string } {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  const text = (): string => Buffer.concat(chunks).toString("utf8");
+  return {
+    push(chunk) {
+      chunks.push(chunk);
+      size += chunk.length;
+      while (size > STDERR_TAIL_BYTES && chunks.length > 1) size -= chunks.shift()!.length;
+    },
+    text,
+    lastLine(max) {
+      const lines = text().split("\n").map((line) => line.trim()).filter(Boolean);
+      const last = lines.at(-1) ?? "";
+      return last.length > max ? `${last.slice(0, max)}…` : last;
+    },
+  };
 }
 
 let commandSyncWaitSeconds = COMMAND_SYNC_WAIT_SECONDS;
