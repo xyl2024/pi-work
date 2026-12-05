@@ -4,6 +4,7 @@ import type { AgentMessage, ChangeMarker, CompactionPoint, ToolInfo } from "@/li
 import { adoptDiskTranscript } from "@/lib/shared/session-runtime-state";
 import { pickClosestAvailableThinkingLevel, pickHighestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
 import type { SessionRuntimeInput } from "@/lib/shared/session-events";
+import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type {
   AgentRuntimeState,
   LoadContextRef,
@@ -24,6 +25,7 @@ type UseAgentSessionDataOptions = {
   setEntryTimestamps: StateSetter<(number | undefined)[]>;
   setCompactionPoints: StateSetter<CompactionPoint[]>;
   setChangeMarkers: StateSetter<ChangeMarker[]>;
+  setAskUserQuestions: (cards: AskUserQuestionsCardState[]) => void;
   setCurrentModelOverride: StateSetter<{ provider: string; modelId: string } | null>;
   setThinkingLevel: StateSetter<ThinkingLevelOption>;
   applyRuntimeInput: (input: SessionRuntimeInput) => void;
@@ -51,6 +53,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     setEntryTimestamps,
     setCompactionPoints,
     setChangeMarkers,
+    setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
     applyRuntimeInput,
@@ -93,6 +96,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setEntryTimestamps(d.context.entryTimestamps ?? []);
       setCompactionPoints(d.context.compactionPoints ?? []);
       setChangeMarkers(d.context.changeMarkers ?? []);
+      setAskUserQuestions(d.context.askUserQuestions ?? []);
       setCurrentModelOverride(null);
       setError(null);
       const migrateLegacyAuto = (raw: string | undefined): ThinkingLevelOption | null => {
@@ -127,7 +131,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [assistantSession, modelThinkingLevels, onSessionLoaded, setActiveLeafId, setChangeMarkers, setCompactionPoints, setCurrentModelOverride, setData, setEntryIds, setEntryTimestamps, setError, setLoading, setMessages, setThinkingLevel]);
+  }, [assistantSession, modelThinkingLevels, onSessionLoaded, setActiveLeafId, setAskUserQuestions, setChangeMarkers, setCompactionPoints, setCurrentModelOverride, setData, setEntryIds, setEntryTimestamps, setError, setLoading, setMessages, setThinkingLevel]);
 
   const loadContext = useCallback(async (sid: string, leafId: string | null) => {
     try {
@@ -136,16 +140,17 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         : `/api/sessions/${encodeURIComponent(sid)}/context`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const d = await res.json() as { context: { messages: AgentMessage[]; entryIds: string[]; entryTimestamps?: (number | undefined)[]; compactionPoints?: CompactionPoint[]; changeMarkers?: ChangeMarker[] } };
+      const d = await res.json() as { context: { messages: AgentMessage[]; entryIds: string[]; entryTimestamps?: (number | undefined)[]; compactionPoints?: CompactionPoint[]; changeMarkers?: ChangeMarker[]; askUserQuestions?: AskUserQuestionsCardState[] } };
       setMessages((previous) => (leafId === null ? adoptDiskTranscript(previous, d.context.messages) : d.context.messages));
       setEntryIds(d.context.entryIds ?? []);
       setEntryTimestamps(d.context.entryTimestamps ?? []);
       setCompactionPoints(d.context.compactionPoints ?? []);
       setChangeMarkers(d.context.changeMarkers ?? []);
+      setAskUserQuestions(d.context.askUserQuestions ?? []);
     } catch (e) {
       console.error("Failed to load context:", e);
     }
-  }, [setChangeMarkers, setCompactionPoints, setEntryIds, setEntryTimestamps, setMessages]);
+  }, [setAskUserQuestions, setChangeMarkers, setCompactionPoints, setEntryIds, setEntryTimestamps, setMessages]);
 
   const ensureAvailableTools = useCallback(async (availableToolsLength: number, toolsLoading: boolean) => {
     if (availableToolsLength > 0 || toolsLoading) return;

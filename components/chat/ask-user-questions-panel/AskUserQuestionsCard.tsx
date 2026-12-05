@@ -1,7 +1,6 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
-import { useAskUserQuestionAnswer } from "@/hooks/askUserQuestionsStore";
 import {
   isQuestionAnswered,
   isOtherOptionLabel,
@@ -9,6 +8,7 @@ import {
   type AskUserQuestion,
   type AskUserQuestionAnswer,
 } from "@/lib/shared/ask-user-questions-tool-types";
+import { resolveAskUserQuestionsCard } from "@/lib/shared/ask-user-questions-session";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { QuestionCard } from "./QuestionCard";
 import { useAskUserQuestionsForm } from "./useAskUserQuestionsForm";
@@ -22,11 +22,13 @@ export function AskUserQuestionsCard({
   toolCallId: string;
   questions: AskUserQuestion[];
 }) {
-  const answered = useAskUserQuestionAnswer(toolCallId);
+  const { cards, optimisticAnswers } = useAskUserQuestionsRuntime();
+  const card = resolveAskUserQuestionsCard(toolCallId, questions, cards, optimisticAnswers);
+  const resolvedQuestions = card.questions;
   return (
     <div
       role="group"
-      aria-label={questions.length === 1 ? questions[0].header : undefined}
+      aria-label={resolvedQuestions.length === 1 ? resolvedQuestions[0].header : undefined}
       style={{
         margin: "4px 0",
         background: "var(--bg-panel)",
@@ -40,10 +42,10 @@ export function AskUserQuestionsCard({
       }}
     >
       <style>{ASK_PANEL_STYLES}</style>
-      {answered ? (
-        <AnsweredQuestions questions={questions} answers={answered} />
+      {card.answer ? (
+        <AnsweredQuestions questions={resolvedQuestions} answers={card.answer} />
       ) : (
-        <OpenQuestions key={toolCallId} toolCallId={toolCallId} questions={questions} />
+        <OpenQuestions key={toolCallId} toolCallId={toolCallId} questions={resolvedQuestions} />
       )}
     </div>
   );
@@ -90,12 +92,11 @@ function OpenQuestions({
   questions: AskUserQuestion[];
 }) {
   const { t } = useI18n();
-  const { sessionId, agentRunning } = useAskUserQuestionsRuntime();
+  const { agentRunning } = useAskUserQuestionsRuntime();
   const form = useAskUserQuestionsForm({
-    sessionId,
     toolCallId,
     questions,
-    submitDisabled: agentRunning || sessionId === null,
+    submitDisabled: agentRunning,
   });
   const {
     safeTab,

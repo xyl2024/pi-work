@@ -40,6 +40,7 @@ import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { UsefulTips } from "./UsefulTips";
 import { MoreActionsRow } from "./chat-window/MoreActionsRow";
 import { AskUserQuestionsRuntimeProvider } from "./ask-user-questions-panel/runtime";
+import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import LoadingState from "../ui/LoadingState";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
@@ -130,7 +131,15 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
     contextComposition, newSessionModel, pendingPermission, permissionTimedOut,
+    askUserQuestions, askUserQuestionAnswers,
   } = state;
+  const handleAskUserQuestionsSubmit = useCallback(
+    (toolCallId: string, answers: AskUserQuestionAnswer[]) =>
+      source.answerAskUserQuestions
+        ? source.answerAskUserQuestions(toolCallId, answers)
+        : Promise.reject(new Error("Question cards are unavailable here")),
+    [source],
+  );
   const {
     scrollContainer: scrollContainerRef,
     messagesEnd: messagesEndRef,
@@ -765,7 +774,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }
 
   return (
-    <AskUserQuestionsRuntimeProvider value={{ sessionId: currentSessionId, agentRunning }}>
+    <AskUserQuestionsRuntimeProvider value={{ sessionId: currentSessionId, agentRunning, cards: askUserQuestions, optimisticAnswers: askUserQuestionAnswers, submit: handleAskUserQuestionsSubmit }}>
     <div
       className="relative flex h-full flex-col overflow-hidden"
       onDragEnter={handleDragEnter}

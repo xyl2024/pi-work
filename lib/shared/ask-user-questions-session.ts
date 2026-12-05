@@ -60,6 +60,62 @@ function isQuestion(value: unknown): value is AskUserQuestion {
   );
 }
 
+export interface AskUserQuestionsEntryLike {
+  customType?: string;
+  data?: unknown;
+}
+
+export interface AskUserQuestionsCardState {
+  toolCallId: string;
+  questions: AskUserQuestion[];
+  timestamp: number;
+  answer: AskUserQuestionAnswer[] | null;
+}
+
+export function reduceAskUserQuestions(
+  entries: Iterable<AskUserQuestionsEntryLike>,
+): Map<string, AskUserQuestionsCardState> {
+  const cards = new Map<string, AskUserQuestionsCardState>();
+  for (const entry of entries) {
+    if (entry.customType === ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE) {
+      const data = entry.data;
+      if (!isAskUserQuestionsRequestEntryData(data)) continue;
+      if (cards.has(data.toolCallId)) continue;
+      cards.set(data.toolCallId, {
+        toolCallId: data.toolCallId,
+        questions: data.questions,
+        timestamp: data.timestamp,
+        answer: null,
+      });
+      continue;
+    }
+    if (entry.customType === ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE) {
+      const data = entry.data;
+      if (!isAskUserQuestionsAnswerEntryData(data)) continue;
+      const card = cards.get(data.toolCallId);
+      if (!card) continue;
+      cards.set(data.toolCallId, { ...card, answer: data.answers });
+    }
+  }
+  return cards;
+}
+
+export interface AskUserQuestionsCardView {
+  questions: AskUserQuestion[];
+  answer: AskUserQuestionAnswer[] | null;
+}
+
+export function resolveAskUserQuestionsCard(
+  toolCallId: string,
+  fallbackQuestions: AskUserQuestion[],
+  cards: ReadonlyMap<string, AskUserQuestionsCardState>,
+  optimisticAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>,
+): AskUserQuestionsCardView {
+  const card = cards.get(toolCallId);
+  if (!card) return { questions: fallbackQuestions, answer: optimisticAnswers.get(toolCallId) ?? null };
+  return { questions: card.questions, answer: card.answer ?? optimisticAnswers.get(toolCallId) ?? null };
+}
+
 export function isAskUserQuestionsRequestEntryData(
   value: unknown,
 ): value is AskUserQuestionsRequestEntryData {

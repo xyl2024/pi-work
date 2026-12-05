@@ -1,5 +1,6 @@
 import type { SessionPermissionMode } from "./permission-mode";
 import type { MessageOrigin } from "./message-origin";
+import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { SessionSourceKind } from "./session-source-marker";
 
 interface SessionEntryBase {
@@ -287,6 +288,7 @@ export interface SessionContext {
   model: { provider: string; modelId: string } | null;
   compactionPoints?: CompactionPoint[];
   changeMarkers?: ChangeMarker[];
+  askUserQuestions?: AskUserQuestionsCardState[];
 }
 
 export interface CompactionPoint {
