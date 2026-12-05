@@ -117,6 +117,7 @@ export function SandboxPolicySelect({
                   onClick={() => {
                     if (!choice.available) return;
                     onChange({ ...value, mode });
+                    setOpen(false);
                   }}
                 >
                   <span className={styles.optionRow}>

@@ -95,6 +95,7 @@ describe("SandboxPolicySelect", () => {
     click(modeButton("Read-only"));
 
     expect(onChange).toHaveBeenCalledWith({ mode: "read-only", approval: "ask" });
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("collects the approval policy in the same control", async () => {
@@ -185,6 +186,7 @@ describe("ExecutionSandboxPolicySelect", () => {
     click(modeButton("Full access"));
     expect(onChange).toHaveBeenCalledWith({ mode: "full-access", approval: "ask" });
 
+    click(trigger());
     click(menuItems("menuitemcheckbox")[0]);
     expect(onChange).toHaveBeenCalledWith({ mode: "workspace-write", approval: "never" });
   });
