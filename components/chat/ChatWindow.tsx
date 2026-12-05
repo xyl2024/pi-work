@@ -15,10 +15,7 @@ import {
   streamingToolCallBlock,
 } from "@/lib/shared/streaming-snapshot";
 import { useSessionSourceState, useSessionStreaming } from "@/hooks/useSessionSource";
-import {
-  getChatBottomFrostMaskStyle,
-  isChatBottomFrostMaskVisible,
-} from "@/lib/shared/chatBottomFrostMask";
+import { getChatBottomFrostMaskStyle } from "@/lib/shared/chatBottomFrostMask";
 import { branchAnchorEntryId, buildChatTimeline, buildTimelineDividers, indexToolResults, isVisibleChatMessage } from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
@@ -42,7 +39,7 @@ import { BackgroundJobsButton } from "./BackgroundJobsButton";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { UsefulTips } from "./UsefulTips";
 import { MoreActionsRow } from "./chat-window/MoreActionsRow";
-import { AskUserQuestionsPanel } from "./AskUserQuestionsPanel";
+import { AskUserQuestionsRuntimeProvider } from "./ask-user-questions-panel/runtime";
 import LoadingState from "../ui/LoadingState";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
@@ -132,7 +129,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
     permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
-    contextComposition, pendingAskUserQuestions, newSessionModel, pendingPermission, permissionTimedOut,
+    contextComposition, newSessionModel, pendingPermission, permissionTimedOut,
   } = state;
   const {
     scrollContainer: scrollContainerRef,
@@ -291,7 +288,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     isBackgroundSession,
   );
 
-  const frostMaskVisible = isChatBottomFrostMaskVisible({ pendingAskUserQuestions });
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
     (filePath: string, fileName: string, line?: number) => {
@@ -769,6 +765,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }
 
   return (
+    <AskUserQuestionsRuntimeProvider value={{ sessionId: currentSessionId, agentRunning }}>
     <div
       className="relative flex h-full flex-col overflow-hidden"
       onDragEnter={handleDragEnter}
@@ -1143,13 +1140,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
               );
             })()}
 
-            <div style={{ margin: "0 -16px" }}>
-              <AskUserQuestionsPanel
-                sessionId={currentSessionId}
-                onAppear={handleToBottom}
-              />
-            </div>
-
             {!liveTurnActive && !streamingErrorAlreadyRendered && (
               <StreamingBubble
                 streaming={source.streaming}
@@ -1168,7 +1158,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           </div>
         </div>
 
-        {frostMaskVisible && <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />}
+        <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />
 
         <div
           className="pointer-events-none absolute bottom-4 z-10 flex items-center justify-between gap-2"
@@ -1178,8 +1168,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           }}
         >
           <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
-          {pendingAskUserQuestions ? null : (
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
               <MoreActionsRow />
               <BackgroundJobsButton
                 sessionId={session?.id ?? currentSessionId}
@@ -1251,8 +1240,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                   </svg>
                 </button>
               </Tooltip>
-            </div>
-          )}
+          </div>
         </div>
 
       </div>
@@ -1287,6 +1275,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         }}
       />
     </div>
+    </AskUserQuestionsRuntimeProvider>
   );
 }
 

@@ -35,9 +35,3 @@ export function getChatBottomFrostMaskStyle(): ChatBottomFrostMaskStyle {
     "--chat-frost-mask-gradient": getChatBottomFrostMaskGradientValue(),
 };
 }
-
-export function isChatBottomFrostMaskVisible(params: {
-  pendingAskUserQuestions: boolean;
-}): boolean {
-  return !params.pendingAskUserQuestions;
-}

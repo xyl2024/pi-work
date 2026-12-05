@@ -56,7 +56,7 @@ async function hostRuntimeProbe(): Promise<SessionRuntimeProbe> {
     setContextUsage: (usage) => fake.setContextUsage(usage),
     actions: () => fake.actions(),
     openPermissionGate: (request) => wrapper.gates.runPermissionGate(request),
-    openUserInput: (request) => wrapper.gates.requestUserInput(request),
+    askQuestion: (toolCallId, questions) => wrapper.postQuestions(toolCallId, questions),
   };
 }
 

@@ -344,7 +344,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       await opened;
       const result = await requestCommand({ kind: "send", sessionId, command, ...(options ? { options } : {}) });
       adoptCommandResult(command as SessionRuntimeCommand, result);
-      if (command.type === "permission_decision" || command.type === "ask_user_questions_decision") {
+      if (command.type === "permission_decision") {
         forgetGate(command.toolCallId);
       }
       return result;

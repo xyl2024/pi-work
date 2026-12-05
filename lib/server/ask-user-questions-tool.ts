@@ -10,22 +10,16 @@ import {
   ASK_USER_QUESTIONS_QUESTION_MAX,
   ASK_USER_QUESTIONS_DESCRIPTION_MAX,
   ASK_USER_QUESTIONS_OTHER_LABEL,
-  isOtherOptionLabel,
-  userInputToolResult,
   validateAskUserQuestions,
   type AskUserQuestion,
-  type AskUserQuestionAnswer,
   type AskUserQuestionsDetails,
-  type UserInputResolution,
 } from "../shared/ask-user-questions-tool-types";
 import { createLogger } from "./logger";
 
 export { ASK_USER_QUESTIONS_TOOL_NAME };
 export type {
   AskUserQuestion,
-  AskUserQuestionAnswer,
   AskUserQuestionsDetails,
-  UserInputResolution,
 } from "../shared/ask-user-questions-tool-types";
 export {
   ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
@@ -95,11 +89,6 @@ const AskUserQuestionsParamsSchema = Type.Object({
 
 type AskUserQuestionsParamsType = Static<typeof AskUserQuestionsParamsSchema>;
 
-export type RequestUserInputFn = (
-  toolCallId: string,
-  questions: AskUserQuestion[],
-) => Promise<UserInputResolution>;
-
 function paramsToQuestions(params: AskUserQuestionsParamsType): AskUserQuestion[] {
   return params.questions.map((q) => ({
     question: q.question,
@@ -121,36 +110,47 @@ const UNATTENDED_REFUSAL: Partial<Record<BuildToolOptions["source"], string>> = 
     "ask_user_questions is unavailable in a subagent session (no user is available to answer it). Decide from the task you were given, state the assumption you made, and continue.",
 };
 
-function errorEnvelope(message: string): { content: [{ type: "text"; text: string }]; details: AskUserQuestionsDetails } {
+function errorEnvelope(message: string): {
+  content: [{ type: "text"; text: string }];
+  details: AskUserQuestionsDetails;
+} {
   return {
     content: [{ type: "text", text: `Error: ${message}` }],
-    details: { answers: [], cancelled: true },
+    details: { questions: [], pending: true, error: message },
   };
 }
 
+function postedNotice(questions: readonly AskUserQuestion[]): string {
+  const count = questions.length;
+  return [
+    `Posted ${count === 1 ? "1 question" : `${count} questions`} to the user as a card in the conversation.`,
+    "This turn is over: stop here and do not repeat the questions.",
+    "The user's answers will reach you as their next user message. Pick up from that message on your next turn.",
+    "Call ask_user_questions on its own, as the only tool call in your message, so the turn ends cleanly at the questions.",
+  ].join(" ");
+}
+
 interface BuildToolOptions {
-  requestUserInput?: RequestUserInputFn;
+  postQuestions?: (toolCallId: string, questions: AskUserQuestion[]) => void;
   source: "user" | "scheduled" | "subagent" | "h5";
 }
 
-function makeTool({ requestUserInput, source }: BuildToolOptions) {
+function makeTool({ postQuestions, source }: BuildToolOptions) {
   return defineTool<typeof AskUserQuestionsParamsSchema, AskUserQuestionsDetails>({
     name: ASK_USER_QUESTIONS_TOOL_NAME,
     label: "Ask User Questions",
     description:
-      "Ask the user 1-5 multiple-choice questions and wait for their answers. Each question has 2-4 options with a short label and a longer description. Mark the option you suggest with `recommended: { reason: \"...\" }` — exactly one option on a single-select question, at least one on a multi-select question; the tool returns an error when a question has no recommendation. Set `multiSelect: true` to allow multiple selections. Questions are required by default; set `required: false` to let the user skip one. A free-text \"Other\" option is always appended automatically, so the user can always type a custom answer — do not add your own. The tool blocks until the user responds or cancels; the user may cancel with a free-text note, which is a comment on the whole batch rather than an answer. Do not call it from a context where no user is available (e.g. a scheduled task — the tool will return an error in that case).",
+      "Ask the user 1-5 multiple-choice questions and end your turn at the questions. Each question has 2-4 options with a short label and a longer description. Mark the option you suggest with `recommended: { reason: \"...\" }` — exactly one option on a single-select question, at least one on a multi-select question; the tool returns an error when a question has no recommendation. Set `multiSelect: true` to allow multiple selections. Questions are required by default; set `required: false` to let the user skip one. A free-text \"Other\" option is always appended automatically, so the user can always type a custom answer — do not add your own. The questions are posted to the user as a card and this turn ends immediately; the answers arrive as the user's next message, not as a tool result. Call it on its own, as the only tool call in your message. Do not call it from a context where no user is available (e.g. a scheduled task — the tool will return an error in that case).",
     parameters: AskUserQuestionsParamsSchema,
     executionMode: "sequential",
-    promptSnippet: "Ask the user structured multiple-choice questions.",
-    async execute(toolCallId, params, signal, _onUpdate, _ctx) { // eslint-disable-line @typescript-eslint/no-unused-vars -- intentionally unused SDK params
-      if (!requestUserInput) {
-        log.warn("ask_user_questions called without requestUserInput binding", {
+    promptSnippet: "Ask the user structured multiple-choice questions; your turn ends at the questions.",
+    async execute(toolCallId, params) {
+      if (!postQuestions) {
+        log.warn("ask_user_questions called without postQuestions binding", {
           toolCallId,
           source,
         });
-        return errorEnvelope(
-          "ask_user_questions is unavailable in this session (no UI bridge).",
-        );
+        return errorEnvelope("ask_user_questions is unavailable in this session (no UI bridge).");
       }
 
       const questions = paramsToQuestions(params);
@@ -168,88 +168,19 @@ function makeTool({ requestUserInput, source }: BuildToolOptions) {
         return errorEnvelope(unattended);
       }
 
-      const requestPromise = requestUserInput(toolCallId, questions);
-
-      const abortPromise = signal
-        ? new Promise<UserInputResolution>((_, reject) => {
-            if (signal.aborted) {
-              reject(new Error("aborted"));
-              return;
-            }
-            signal.addEventListener(
-              "abort",
-              () => reject(new Error("aborted")),
-              { once: true },
-            );
-          })
-        : null;
-
-      let resolution: UserInputResolution;
       try {
-        resolution = await (abortPromise
-          ? Promise.race([requestPromise, abortPromise])
-          : requestPromise);
+        postQuestions(toolCallId, questions);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        log.warn("ask_user_questions interrupted", { toolCallId, message });
-        return errorEnvelope(`Question interrupted: ${message}`);
+        log.warn("ask_user_questions could not be posted", { toolCallId, message });
+        return errorEnvelope(`Questions could not be posted: ${message}`);
       }
 
-      if (resolution.kind !== "answered") {
-        log.info(
-          resolution.kind === "replied"
-            ? "ask_user_questions cancelled with a note"
-            : "ask_user_questions cancelled by user",
-          { toolCallId },
-        );
-        const result = userInputToolResult(questions, resolution);
-        return {
-          content: [{ type: "text", text: result.text }],
-          details: result.details,
-        };
-      }
-
-      const answers = resolution.answers;
-      log.info("ask_user_questions answered", {
-        toolCallId,
-        questionCount: questions.length,
-        answeredCount: answers.filter((a) => a.selectedLabels.length > 0).length,
-      });
-
-      const sanitizedAnswers: AskUserQuestionAnswer[] = [];
-      for (let i = 0; i < questions.length; i++) {
-        const q = questions[i];
-        const submitted = answers[i];
-        if (!submitted) {
-          sanitizedAnswers.push({
-            questionIndex: i,
-            selectedLabels: [],
-            otherText: null,
-          });
-          continue;
-        }
-        const validLabels = new Set([
-          ...q.options.map((o) => o.label),
-          ASK_USER_QUESTIONS_OTHER_LABEL,
-        ]);
-        const validSelected = submitted.selectedLabels.filter((l) => validLabels.has(l));
-        const otherSelected = validSelected.some(isOtherOptionLabel);
-        sanitizedAnswers.push({
-          questionIndex: i,
-          selectedLabels: validSelected,
-          otherText: otherSelected
-            ? (submitted.otherText ?? "").slice(0, 4000)
-            : null,
-        });
-      }
-
-      const result = userInputToolResult(questions, {
-        kind: "answered",
-        answers: sanitizedAnswers,
-      });
+      log.info("ask_user_questions posted", { toolCallId, questionCount: questions.length, source });
       return {
-        content: [{ type: "text", text: result.text }],
-        details: result.details,
+        content: [{ type: "text", text: postedNotice(questions) }],
+        details: { questions, pending: true },
+        terminate: true,
       };
     },
   });

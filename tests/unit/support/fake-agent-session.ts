@@ -11,6 +11,12 @@ export const FAKE_MODELS = [
   { id: "model-2", provider: "provider-2" },
 ];
 
+export interface FakeCustomEntry {
+  type: "custom";
+  customType: string;
+  data?: unknown;
+}
+
 export interface FakeAgentSession {
   inner: AgentSessionLike;
   push(event: SessionEvent): void;
@@ -18,6 +24,7 @@ export interface FakeAgentSession {
   prompts(): string[];
   actions(): string[];
   activeToolNames(): string[];
+  customEntries(): FakeCustomEntry[];
 }
 
 export function createFakeAgentSession(
@@ -31,11 +38,15 @@ export function createFakeAgentSession(
   let model: { id: string; provider: string } = FAKE_MODELS[0];
   let autoRetryEnabled = true;
 
+  const customEntries: FakeCustomEntry[] = [];
+
   const sessionManager = {
     getSessionName: () => null,
     getTree: () => [],
     getLeafId: () => null,
-    appendCustomEntry: (customType: string) => {
+    getEntries: () => customEntries,
+    appendCustomEntry: (customType: string, data?: unknown) => {
+      customEntries.push({ type: "custom", customType, data });
       actions.push(`custom_entry:${customType}`);
     },
     appendSessionInfo: (name: string) => {
@@ -126,5 +137,6 @@ export function createFakeAgentSession(
     prompts: () => [...prompts],
     actions: () => [...actions],
     activeToolNames: () => [...activeTools],
+    customEntries: () => [...customEntries],
   };
 }
