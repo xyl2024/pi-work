@@ -19,7 +19,7 @@ import {
 import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { SandboxBackends } from "@/lib/server/sandbox/backend";
-import { applySandboxReport, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
+import { applySandboxReport, sandboxParameterErrorResult, sandboxRefusalResult, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
 import {
   SANDBOX_ESCALATION_PARAMETERS,
   SANDBOX_ESCALATION_TOOL_NOTE,
@@ -90,13 +90,10 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
         ask: options.escalation ?? null,
       });
       if (call.kind === "invalid") {
-        return { content: [{ type: "text" as const, text: call.text }], details: undefined, isError: true };
+        return sandboxParameterErrorResult(call.text);
       }
       if (call.kind === "refused") {
-        return applySandboxReport(
-          { content: [], details: undefined, isError: true },
-          escalationDenialReport(call.mode, call.text),
-        );
+        return sandboxRefusalResult(escalationDenialReport(call.mode, call.text));
       }
       let handedOff: BackgroundShellJob | null = null;
       let sandbox: SandboxCallReport | null = null;

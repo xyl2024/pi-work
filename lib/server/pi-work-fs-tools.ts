@@ -11,7 +11,7 @@ import {
   fsSandboxEnforcement,
   isSandboxDeniedError,
 } from "./sandbox/fs";
-import { applySandboxReport, sandboxDenialReport } from "./sandbox/outcome";
+import { applySandboxReport, sandboxDenialReport, sandboxParameterErrorResult, sandboxRefusalResult } from "./sandbox/outcome";
 import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "./sandbox/policy";
 import {
   SANDBOX_ESCALATION_TOOL_NOTE,
@@ -58,13 +58,10 @@ function fenced(
         ask: options.escalation ?? null,
       });
       if (call.kind === "invalid") {
-        return { content: [{ type: "text" as const, text: call.text }], details: undefined, isError: true };
+        return sandboxParameterErrorResult(call.text);
       }
       if (call.kind === "refused") {
-        return applySandboxReport(
-          { content: [], details: undefined, isError: true },
-          escalationDenialReport(call.mode, call.text),
-        );
+        return sandboxRefusalResult(escalationDenialReport(call.mode, call.text));
       }
       const effective = (): ResolvedSandboxPolicy =>
         call.mode === null || call.mode === base.mode
