@@ -4,7 +4,8 @@ import { readOpenApiExecutionConfig } from "./credentials";
 import { resolveBearerCwd } from "./credentials";
 import type { OpenApiExecutionConfig } from "../../shared/open-api-execution-config";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
-import { getRpcSession, startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import { getRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import { startSessionRuntime } from "../session-runtime-open";
 import type { SessionRuntime } from "../../shared/session-runtime";
 import { extractMessageText } from "../../shared/message-content";
 import type { MessageOrigin } from "../../shared/message-origin";
@@ -230,20 +231,20 @@ function startOpenApiSession(
   cwd: string,
   config: OpenApiExecutionConfig,
 ) {
-  return startRpcSession(
+  return startSessionRuntime({
     sessionId,
     sessionFile,
     cwd,
-    config.toolNames ?? undefined,
-    SESSION_SOURCE,
-    {
+    ...(config.toolNames ? { toolNames: config.toolNames } : {}),
+    source: SESSION_SOURCE,
+    options: {
       permissionMode: config.permissionMode,
       ...(config.model ? { model: config.model } : {}),
       ...(config.thinkingLevel
         ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel }
         : {}),
     },
-  );
+  });
 }
 
 export interface OpenApiActiveSessionSnapshot {
@@ -379,15 +380,15 @@ export const rpcOpenApiPort: OpenApiSessionPort = {
     const config = readOpenApiExecutionConfig(cwd);
     const mapping = readSessionStore()[cwd];
     if (mapping?.sessionFile && existsSync(mapping.sessionFile)) {
-      const { session } = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd, config);
-      return new RpcOpenApiSession(openApiRuntimeOf(session), cwd);
+      const opened = await startOpenApiSession(mapping.sessionId, mapping.sessionFile, cwd, config);
+      return new RpcOpenApiSession(openApiRuntimeOf(opened.runtime), cwd);
     }
     const tempKey = `__open_api__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const { session, realSessionId } = await startOpenApiSession(tempKey, "", cwd, config);
+    const opened = await startOpenApiSession(tempKey, "", cwd, config);
     writeSessionMapping(cwd, {
-      sessionId: realSessionId,
-      sessionFile: session.sessionFile ?? "",
+      sessionId: opened.realSessionId,
+      sessionFile: opened.runtime.sessionFile ?? "",
     });
-    return new RpcOpenApiSession(openApiRuntimeOf(session), cwd);
+    return new RpcOpenApiSession(openApiRuntimeOf(opened.runtime), cwd);
   },
 };

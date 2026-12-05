@@ -54,6 +54,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
 
   let requestCounter = 0;
   let alive = true;
+  let realSessionId = sessionId;
+  let sessionFile = request.sessionFile ?? "";
   let running = false;
   let compacting = false;
   let contextUsage: ContextUsage | undefined;
@@ -135,6 +137,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   };
 
   const adoptSnapshot = (snapshot: AgentHostSessionSnapshot): void => {
+    if (snapshot.realSessionId) realSessionId = snapshot.realSessionId;
+    if (snapshot.sessionFile) sessionFile = snapshot.sessionFile;
     toolSelection = snapshot.toolSelection;
     permissionMode = snapshot.permissionMode;
     model = snapshot.model;
@@ -193,8 +197,13 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
 
   const runtime: AgentHostSessionRuntime = {
     sessionId,
-    sessionFile: request.sessionFile ?? "",
     gates,
+    get realSessionId() {
+      return realSessionId;
+    },
+    get sessionFile() {
+      return sessionFile;
+    },
     get toolSelection() {
       return toolSelection;
     },

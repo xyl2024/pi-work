@@ -1,20 +1,72 @@
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { getRpcSession, startRpcSession } from "./rpc-manager";
+import { getRpcSession, startRpcSession, type StartRpcSessionOptions } from "./rpc-manager";
 import { resolveSessionPath } from "./session-reader";
 import { openSubagentChildSession } from "./subagent-tasks";
 import { resolveSessionPermission } from "./session-permission-visibility";
 import { getRegistry } from "./session-registry";
 import { createAgentHostRuntime } from "./agent-host/runtime";
+import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mode";
 import { createLogger } from "./logger";
 import type { SessionRuntime } from "../shared/session-runtime";
-import type { AgentHostOpenSessionRequest } from "../shared/agent-host-protocol";
+import type { ToolSelection } from "../shared/types";
+import type { AgentHostOpenSessionRequest, AgentHostSessionSource } from "../shared/agent-host-protocol";
 
 const log = createLogger("session-runtime-open");
 
-export type AgentRuntimeMode = "in-process" | "host";
+export { resolveAgentRuntimeMode, type AgentRuntimeMode };
 
-export function resolveAgentRuntimeMode(env: Record<string, string | undefined> = process.env): AgentRuntimeMode {
-  return env.PI_WORK_AGENT_IN_PROCESS === "1" ? "in-process" : "host";
+export interface StartSessionRuntimeInput {
+  sessionId: string;
+  sessionFile: string;
+  cwd: string;
+  toolNames?: ToolSelection;
+  source?: AgentHostSessionSource;
+  options?: StartRpcSessionOptions;
+}
+
+export interface StartedSessionRuntime {
+  runtime: SessionRuntime;
+  realSessionId: string;
+}
+
+export async function startSessionRuntime(
+  input: StartSessionRuntimeInput,
+): Promise<StartedSessionRuntime> {
+  const source = input.source ?? "user";
+  if (resolveAgentRuntimeMode() === "in-process") {
+    const started = await startRpcSession(
+      input.sessionId,
+      input.sessionFile,
+      input.cwd,
+      input.toolNames,
+      source,
+      input.options ?? {},
+    );
+    return { runtime: started.session, realSessionId: started.realSessionId };
+  }
+
+  const request: AgentHostOpenSessionRequest = {
+    sessionId: input.sessionId,
+    sessionFile: input.sessionFile === "" ? null : input.sessionFile,
+    cwd: input.cwd,
+    ...(input.toolNames !== undefined ? { toolNames: input.toolNames } : {}),
+    source,
+    ...(input.options ? { options: input.options } : {}),
+  };
+  const runtime = createAgentHostRuntime({ request });
+  const snapshot = await runtime.ready();
+  const registry = getRegistry();
+  registry.set(input.sessionId, runtime);
+  runtime.onDestroy(() => {
+    registry.delete(input.sessionId);
+  });
+  log.info("started session in the agent host", {
+    sessionId: input.sessionId,
+    realSessionId: snapshot.realSessionId,
+    cwd: input.cwd,
+    source,
+  });
+  return { runtime, realSessionId: snapshot.realSessionId };
 }
 
 export async function openSessionForRuntime(
@@ -41,37 +93,22 @@ export async function openSessionForRuntime(
     ...(assistant ? { assistant: true } : {}),
   };
 
-  if (resolveAgentRuntimeMode() === "host") {
-    const request: AgentHostOpenSessionRequest = {
-      sessionId,
-      sessionFile: filePath,
-      cwd,
-      source,
-      options: sessionOptions,
-    };
-    const runtime = createAgentHostRuntime({ request });
-    const snapshot = await runtime.ready();
-    const registry = getRegistry();
-    registry.set(sessionId, runtime);
-    runtime.onDestroy(() => {
-      registry.delete(sessionId);
-    });
-    log.info("started session in the agent host", {
-      sessionId,
-      hostSessionId: snapshot.sessionId,
-      cwd,
-      source,
-    });
-    return runtime;
-  }
-
-  const { session } = await startRpcSession(sessionId, filePath, cwd, undefined, source, sessionOptions);
-  log.info("started session", {
+  const started = await startSessionRuntime({
     sessionId,
+    sessionFile: filePath,
     cwd,
-    background: permission.background,
-    permissionMode: permission.permissionMode,
-    assistant,
+    source,
+    options: sessionOptions,
   });
-  return session;
+
+  if (resolveAgentRuntimeMode() === "in-process") {
+    log.info("started session", {
+      sessionId,
+      cwd,
+      background: permission.background,
+      permissionMode: permission.permissionMode,
+      assistant,
+    });
+  }
+  return started.runtime;
 }

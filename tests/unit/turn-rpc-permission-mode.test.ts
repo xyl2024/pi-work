@@ -3,7 +3,7 @@ import type { RunTurnSpec } from "@/lib/server/turn";
 
 const mocks = vi.hoisted(() => ({
   runTurn: vi.fn(),
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
   getRpcSession: vi.fn(),
 }));
 
@@ -12,16 +12,19 @@ vi.mock("@/lib/server/turn/orchestrate", () => ({
 }));
 
 vi.mock("@/lib/server/rpc-manager", () => ({
-  startRpcSession: mocks.startRpcSession,
   getRpcSession: mocks.getRpcSession,
+}));
+
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: mocks.startSessionRuntime,
 }));
 
 import { runTurnRpcSession } from "@/lib/server/turn/rpc-factory";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.startRpcSession.mockResolvedValue({
-    session: { sessionId: "real-1" },
+  mocks.startSessionRuntime.mockResolvedValue({
+    runtime: { sessionId: "real-1" },
     realSessionId: "real-1",
   });
   mocks.runTurn.mockImplementation(
@@ -57,7 +60,7 @@ beforeEach(() => {
 
 describe("turn session start options", () => {
   it.each(["auto_deny", "full_access"] as const)(
-    "forwards the %s mode to startRpcSession",
+    "forwards the %s mode to the session runtime start",
     async (permissionMode) => {
       await runTurnRpcSession({
         cwd: "/tmp/project",
@@ -67,11 +70,11 @@ describe("turn session start options", () => {
         timeoutMs: 1000,
       });
 
-      expect(mocks.startRpcSession).toHaveBeenCalledTimes(1);
-      const args = mocks.startRpcSession.mock.calls[0];
-      expect(args[2]).toBe("/tmp/project");
-      expect(args[4]).toBe("scheduled");
-      expect(args[5]).toEqual({ permissionMode });
+      expect(mocks.startSessionRuntime).toHaveBeenCalledTimes(1);
+      const args = mocks.startSessionRuntime.mock.calls[0][0];
+      expect(args.cwd).toBe("/tmp/project");
+      expect(args.source).toBe("scheduled");
+      expect(args.options).toEqual({ permissionMode });
     },
   );
 
@@ -83,6 +86,6 @@ describe("turn session start options", () => {
       timeoutMs: 1000,
     });
 
-    expect(mocks.startRpcSession.mock.calls[0][5]).toEqual({});
+    expect(mocks.startSessionRuntime.mock.calls[0][0].options).toBeUndefined();
   });
 });
