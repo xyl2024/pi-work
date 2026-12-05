@@ -30,6 +30,8 @@ function inProcessRuntime(): SessionRuntimeProbe {
     push: (event) => fake.push(event),
     setContextUsage: (usage) => fake.setContextUsage(usage),
     actions: () => fake.actions(),
+    openPermissionGate: (request) => wrapper.gates.runPermissionGate(request),
+    openUserInput: (request) => wrapper.gates.requestUserInput(request),
   };
 }
 

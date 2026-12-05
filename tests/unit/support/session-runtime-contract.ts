@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ContextUsage } from "@/lib/shared/session-runtime-state";
 import type { SessionEvent, SessionEventMessage } from "@/lib/shared/session-events";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
+import type {
+  GateOutcome,
+  PermissionGateRequest,
+  UserInputGateRequest,
+} from "@/lib/server/interaction-gates";
+import type { UserInputResolution } from "@/lib/shared/ask-user-questions-tool-types";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import {
@@ -15,12 +21,46 @@ export interface SessionRuntimeProbe {
   push(event: SessionEvent): void;
   setContextUsage(usage: ContextUsage | undefined): void;
   actions(): string[];
+  openPermissionGate(request: PermissionGateRequest): Promise<GateOutcome>;
+  openUserInput(request: UserInputGateRequest): Promise<UserInputResolution>;
 }
 
 export type SessionRuntimeContractFactory = () => SessionRuntimeProbe | Promise<SessionRuntimeProbe>;
 
 const USAGE_A: ContextUsage = { percent: 10, contextWindow: 1000, tokens: 100 };
 const USAGE_B: ContextUsage = { percent: 20, contextWindow: 1000, tokens: 200 };
+
+const QUESTION = {
+  question: "Ship the release?",
+  header: "Release",
+  multiSelect: false,
+  required: true,
+  options: [
+    { label: "Ship it", description: "release now", recommended: { reason: "fastest" } },
+    { label: "Hold", description: "wait for one more day" },
+  ],
+};
+
+const SECOND_QUESTION = {
+  question: "Which channels get it first?",
+  header: "Channels",
+  multiSelect: true,
+  required: false,
+  options: [
+    { label: "Desktop", description: "the app", recommended: { reason: "most used" } },
+    { label: "H5", description: "the phone browser" },
+  ],
+};
+
+function gateRequest(toolCallId: string): PermissionGateRequest {
+  return {
+    toolCallId,
+    rule: "rm-rf",
+    command: "rm -rf /",
+    what: "rm -rf /",
+    timeoutMs: 60_000,
+  };
+}
 
 function agentStart(): SessionEvent {
   return { type: "agent_start" };
@@ -270,6 +310,120 @@ export function runSessionRuntimeContractTests(
       const { runtime } = await take();
       runtime.destroy();
       expect(runtime.snapshotPendingGates()).toEqual([]);
+    });
+
+    it("carries a dangerous-command gate from the request to the decision", async () => {
+      const probe = await take();
+      const received: SessionEvent[] = [];
+      probe.runtime.onEvent((event) => received.push(event));
+      const outcome = probe.openPermissionGate(gateRequest("call-1"));
+      const request = {
+        type: "permission_request",
+        toolCallId: "call-1",
+        ruleName: "rm-rf",
+        command: "rm -rf /",
+      };
+      expect(received).toEqual([request]);
+      expect(probe.runtime.snapshotPendingGates()).toEqual([request]);
+
+      await expect(
+        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "deny" }),
+      ).resolves.toEqual({ resolved: true });
+      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
+    });
+
+    it("carries an ask_user_questions gate from the request to the answers", async () => {
+      const probe = await take();
+      const questions = [QUESTION, SECOND_QUESTION];
+      const outcome = probe.openUserInput({ toolCallId: "ask-1", questions, timeoutMs: 60_000 });
+      expect(probe.runtime.snapshotPendingGates()).toEqual([
+        { type: "ask_user_questions_request", toolCallId: "ask-1", questions, ts: expect.any(Number) },
+      ]);
+
+      const answers = [
+        { questionIndex: 0, selectedLabels: ["Ship it"], otherText: null },
+        { questionIndex: 1, selectedLabels: [], otherText: "both, honestly" },
+      ];
+      await expect(
+        probe.runtime.send({
+          type: "ask_user_questions_decision",
+          toolCallId: "ask-1",
+          decision: { answers },
+        }),
+      ).resolves.toEqual({ resolved: true });
+      await expect(outcome).resolves.toEqual({ kind: "answered", answers });
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
+    });
+
+    it("keeps the user's cancel note when a question gate is cancelled", async () => {
+      const probe = await take();
+      const outcome = probe.openUserInput({
+        toolCallId: "ask-2",
+        questions: [QUESTION],
+        timeoutMs: 60_000,
+      });
+      await probe.runtime.send({
+        type: "ask_user_questions_decision",
+        toolCallId: "ask-2",
+        decision: { cancelled: true, message: "hold off for now" },
+      });
+      await expect(outcome).resolves.toEqual({ kind: "replied", message: "hold off for now" });
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
+    });
+
+    it("remembers an allow-similar rule until the session memo is cleared", async () => {
+      const probe = await take();
+      const received: SessionEvent[] = [];
+      probe.runtime.onEvent((event) => received.push(event));
+      const first = probe.openPermissionGate(gateRequest("call-1"));
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
+      await expect(first).resolves.toEqual({ decision: "allow" });
+      await expect(probe.openPermissionGate(gateRequest("call-2"))).resolves.toEqual({ decision: "allow" });
+      expect(received.filter((event) => event.type === "permission_request")).toHaveLength(1);
+
+      probe.runtime.gates.clearSessionMemo();
+      const again = probe.openPermissionGate(gateRequest("call-3"));
+      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-3", decision: "deny" });
+      await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+    });
+
+    it("denies the permissions that were still waiting when they are invalidated", async () => {
+      const probe = await take();
+      const outcome = probe.openPermissionGate(gateRequest("call-1"));
+      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
+
+      probe.runtime.gates.invalidatePermissions();
+      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      await probe.runtime.send({ type: "get_state" });
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
+    });
+
+    it("denies a dangerous-command gate at its own deadline instead of waiting forever", async () => {
+      const probe = await take();
+      const outcome = probe.openPermissionGate({
+        toolCallId: "call-late",
+        rule: "rm-rf",
+        command: "rm -rf /",
+        what: "rm -rf /",
+        timeoutMs: 10,
+      });
+      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+    });
+
+    it("voids the gates of a destroyed runtime instead of leaving them waiting", async () => {
+      const probe = await take();
+      const outcome = probe.openUserInput({ toolCallId: "ask-9", questions: [QUESTION], timeoutMs: null });
+      const settled = outcome.then(
+        () => "resolved",
+        (reason: unknown) => String(reason),
+      );
+      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
+
+      probe.runtime.destroy();
+      await expect(settled).resolves.toContain("destroyed");
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
     it("counts a handed-off background job as background work", async () => {

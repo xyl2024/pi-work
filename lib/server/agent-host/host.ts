@@ -1,4 +1,5 @@
 import {
+  AGENT_HOST_GATE_SEND_COMMANDS,
   AGENT_HOST_PROTOCOL_VERSION,
   AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
@@ -7,11 +8,12 @@ import {
   type AgentHostCommandFrame,
   type AgentHostErrorCode,
   type AgentHostEventState,
+  type AgentHostGateAction,
   type AgentHostHostStatus,
   type AgentHostOpenSessionRequest,
   type AgentHostSessionSnapshot,
 } from "../../shared/agent-host-protocol";
-import type { SessionBackgroundWork, SessionRuntime } from "../../shared/session-runtime";
+import type { SessionRuntime, SessionRuntimeBackgroundWork } from "../../shared/session-runtime";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
 import type { AgentHostLink } from "./link";
@@ -34,14 +36,13 @@ const PENDING_SEND_COMMANDS = new Set([
   "set_thinking_level",
   "set_tools",
   "set_permission_mode",
-  "permission_decision",
-  "ask_user_questions_decision",
 ]);
 
 const SUPPORTED_SEND_COMMANDS: ReadonlySet<string> = new Set([
   ...AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   ...AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
   ...AGENT_HOST_TURN_SEND_COMMANDS,
+  ...AGENT_HOST_GATE_SEND_COMMANDS,
 ]);
 
 export type AgentHostStopReason = "idle" | "shutdown";
@@ -56,7 +57,7 @@ export interface AgentHostOptions {
   openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime>;
   idleExitMs: number;
   onStop(reason: AgentHostStopReason): void;
-  countWork?: (sessionId: string) => SessionBackgroundWork;
+  countWork?: (sessionId: string) => SessionRuntimeBackgroundWork;
   now?: () => number;
   timers?: AgentHostTimers;
 }
@@ -65,6 +66,7 @@ export interface AgentHost {
   handleCommand(frame: AgentHostCommandFrame): void;
   stop(reason: AgentHostStopReason): void;
   readonly sessionIds: string[];
+  readonly pendingGateCount: number;
 }
 
 interface HostSession {
@@ -92,6 +94,7 @@ function snapshotOf(runtime: SessionRuntime): AgentHostSessionSnapshot {
     isRunning: runtime.isRunning(),
     isCompacting: runtime.isCompacting(),
     systemPrompt: runtime.effectiveSystemPrompt(),
+    pendingGates: runtime.snapshotPendingGates(),
     ...(runtime.getContextUsage() ? { contextUsage: runtime.getContextUsage() } : {}),
   };
 }
@@ -101,8 +104,14 @@ function eventStateOf(runtime: SessionRuntime): AgentHostEventState {
   return {
     isRunning: runtime.isRunning(),
     isCompacting: runtime.isCompacting(),
+    pendingGates: runtime.snapshotPendingGates(),
     ...(usage ? { contextUsage: usage } : {}),
   };
+}
+
+function applyGateAction(runtime: SessionRuntime, action: AgentHostGateAction): void {
+  if (action === "clear_session_memo") runtime.gates.clearSessionMemo();
+  else runtime.gates.invalidatePermissions();
 }
 
 function messageOf(error: unknown): string {
@@ -247,6 +256,16 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       case "send":
         await dispatchSend(frame, command);
         return;
+      case "gates": {
+        const entry = sessions.get(command.sessionId);
+        if (!entry) {
+          respondError(frame.id, "unknown_session", `No such session: ${command.sessionId}`);
+          return;
+        }
+        applyGateAction(entry.runtime, command.action);
+        respondOk(frame.id, { pendingGates: entry.runtime.snapshotPendingGates() });
+        return;
+      }
       default:
         respondError(frame.id, "unsupported_command", "Unsupported command");
     }
@@ -300,6 +319,11 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
     stop,
     get sessionIds() {
       return [...sessions.keys()];
+    },
+    get pendingGateCount() {
+      let count = 0;
+      for (const entry of sessions.values()) count += entry.runtime.snapshotPendingGates().length;
+      return count;
     },
   };
 }

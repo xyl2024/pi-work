@@ -65,7 +65,12 @@ export interface AgentHostSessionSnapshot {
   isCompacting: boolean;
   systemPrompt: string;
   contextUsage?: ContextUsage;
+  pendingGates: SessionEvent[];
 }
+
+export const AGENT_HOST_GATE_ACTIONS = ["clear_session_memo", "invalidate_permissions"] as const;
+
+export type AgentHostGateAction = (typeof AGENT_HOST_GATE_ACTIONS)[number];
 
 export type AgentHostCommand =
   | { kind: "open_session"; request: AgentHostOpenSessionRequest }
@@ -75,6 +80,7 @@ export type AgentHostCommand =
       command: SessionRuntimeCommand;
       options?: SessionRuntimeSendOptions;
     }
+  | { kind: "gates"; sessionId: string; action: AgentHostGateAction }
   | { kind: "close_session"; sessionId: string }
   | { kind: "subscribe"; sessionId: string }
   | { kind: "unsubscribe"; sessionId: string }
@@ -86,6 +92,7 @@ export type AgentHostCommandKind = AgentHostCommand["kind"];
 export const AGENT_HOST_COMMAND_KINDS = [
   "open_session",
   "send",
+  "gates",
   "close_session",
   "subscribe",
   "unsubscribe",
@@ -104,6 +111,11 @@ export const AGENT_HOST_TURN_SEND_COMMANDS = ["prompt", "abort", "steer", "follo
 export const AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS = [
   "append_session_info",
   "append_custom_entry",
+] as const;
+
+export const AGENT_HOST_GATE_SEND_COMMANDS = [
+  "permission_decision",
+  "ask_user_questions_decision",
 ] as const;
 
 export interface AgentHostCommandFrame {
@@ -131,6 +143,7 @@ export interface AgentHostEventState {
   isRunning: boolean;
   isCompacting: boolean;
   contextUsage?: ContextUsage;
+  pendingGates?: SessionEvent[];
 }
 
 export interface AgentHostHostStatusFrame {
@@ -162,6 +175,7 @@ export function encodeAgentHostFrame(frame: AgentHostFrame): string {
 const FRAME_TYPE_SET: ReadonlySet<string> = new Set(AGENT_HOST_FRAME_TYPES);
 const STATUS_SET: ReadonlySet<string> = new Set(AGENT_HOST_HOST_STATUSES);
 const COMMAND_KIND_SET: ReadonlySet<string> = new Set(AGENT_HOST_COMMAND_KINDS);
+const GATE_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_GATE_ACTIONS);
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(AGENT_HOST_ERROR_CODES);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -191,6 +205,11 @@ function decodeCommand(value: unknown): AgentHostCommand | null {
     return value as unknown as AgentHostCommand;
   }
   if (kind === "ping") return value as unknown as AgentHostCommand;
+  if (kind === "gates") {
+    if (!nonEmptyString(value.sessionId)) return null;
+    if (typeof value.action !== "string" || !GATE_ACTION_SET.has(value.action)) return null;
+    return value as unknown as AgentHostCommand;
+  }
   if (!nonEmptyString(value.sessionId)) return null;
   return value as unknown as AgentHostCommand;
 }
@@ -262,10 +281,12 @@ export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
 
 function decodeEventState(state: Record<string, unknown>): AgentHostEventState {
   const usage = state.contextUsage;
+  const gates = state.pendingGates;
   return {
     isRunning: state.isRunning === true,
     isCompacting: state.isCompacting === true,
     ...(isRecord(usage) ? { contextUsage: usage as unknown as ContextUsage } : {}),
+    ...(Array.isArray(gates) ? { pendingGates: gates as SessionEvent[] } : {}),
   };
 }
 

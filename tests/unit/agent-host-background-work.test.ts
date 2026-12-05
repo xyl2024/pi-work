@@ -8,7 +8,7 @@ import {
   registerDefaultAgentHostActivitySources,
 } from "@/lib/server/agent-host/activity";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
-import type { SessionBackgroundWork } from "@/lib/shared/session-runtime";
+import type { SessionRuntimeBackgroundWork } from "@/lib/shared/session-runtime";
 import { decodeAgentHostFrame, encodeAgentHostFrame } from "@/lib/shared/agent-host-protocol";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 
@@ -23,7 +23,7 @@ afterEach(() => {
   getBackgroundShellJobs().killSessionJobs(SESSION);
 });
 
-function hostWithWork(countWork: (sessionId: string) => SessionBackgroundWork) {
+function hostWithWork(countWork: (sessionId: string) => SessionRuntimeBackgroundWork) {
   const pair = createMemoryLinkPair();
   const host = createAgentHost({
     link: pair.host,

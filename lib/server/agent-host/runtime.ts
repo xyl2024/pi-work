@@ -64,10 +64,25 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   let lastAssistant: AgentMessage | null = null;
   let background = isBackgroundSessionSource(request.source ?? "user");
   let droppedEvents = 0;
+  let pendingGates: SessionEvent[] = [];
+
+  const forgetGate = (toolCallId: unknown): void => {
+    if (typeof toolCallId !== "string") return;
+    pendingGates = pendingGates.filter((event) => gateToolCallId(event) !== toolCallId);
+  };
 
   const gates: SessionRuntimeGates = {
-    clearSessionMemo() {},
-    invalidatePermissions() {},
+    clearSessionMemo() {
+      void requestCommand({ kind: "gates", sessionId, action: "clear_session_memo" }).catch((error: unknown) => {
+        log.warn("clearing the session memo in the agent host failed", { sessionId, error: String(error) });
+      });
+    },
+    invalidatePermissions() {
+      void requestCommand({ kind: "gates", sessionId, action: "invalidate_permissions" })
+        .then((result) => adoptPendingGates(result), (error: unknown) => {
+          log.warn("denying the pending permissions in the agent host failed", { sessionId, error: String(error) });
+        });
+    },
   };
 
   const emitLocal = (event: SessionEvent): void => {
@@ -92,6 +107,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     alive = false;
     running = false;
     compacting = false;
+    pendingGates = [];
     settleAllPending(new Error(reason));
     listeners.clear();
     for (const callback of [...destroyCallbacks]) {
@@ -113,6 +129,11 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     });
   };
 
+  const adoptPendingGates = (value: unknown): void => {
+    const gates = (value as { pendingGates?: unknown } | null)?.pendingGates;
+    if (Array.isArray(gates)) pendingGates = gates as SessionEvent[];
+  };
+
   const adoptSnapshot = (snapshot: AgentHostSessionSnapshot): void => {
     toolSelection = snapshot.toolSelection;
     permissionMode = snapshot.permissionMode;
@@ -122,6 +143,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     compacting = snapshot.isCompacting;
     contextUsage = snapshot.contextUsage;
     background = snapshot.isBackgroundSession;
+    adoptPendingGates(snapshot);
   };
 
   const stop = link.onFrame((frame) => {
@@ -138,6 +160,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       running = frame.state.isRunning;
       compacting = frame.state.isCompacting;
       contextUsage = frame.state.contextUsage;
+      if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
     }
     if (frame.event.type === "message_end") {
       const message = frame.event.message as AgentMessage | undefined;
@@ -249,7 +272,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       };
     },
     snapshotPendingGates() {
-      return [];
+      return pendingGates.map((event) => ({ ...event }));
     },
 
     async send(command: Record<string, unknown>, options?: SessionRuntimeSendOptions) {
@@ -259,6 +282,9 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
         const state = result as { systemPrompt?: unknown; model?: unknown; contextUsage?: unknown };
         if (typeof state.systemPrompt === "string") systemPrompt = state.systemPrompt;
         if (state.model && typeof state.model === "object") model = state.model as SessionRuntimeModel;
+      }
+      if (command.type === "permission_decision" || command.type === "ask_user_questions_decision") {
+        forgetGate(command.toolCallId);
       }
       return result;
     },
@@ -279,4 +305,11 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   };
 
   return runtime;
+}
+
+function gateToolCallId(event: SessionEvent): string | null {
+  if (event.type === "permission_request" || event.type === "ask_user_questions_request") {
+    return event.toolCallId;
+  }
+  return null;
 }
