@@ -14,7 +14,7 @@ import {
   rejectPendingH5Permissions,
 } from "@/lib/server/open-management/h5-service";
 import { releaseH5Instance, touchH5Instance } from "@/lib/server/open-management/h5-instances";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 

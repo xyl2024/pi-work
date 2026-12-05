@@ -3,7 +3,7 @@ import { matchesSessionDate, parseSessionDateRange } from "@/lib/shared/session-
 import { isUserVisibleSession } from "@/lib/shared/session-visibility";
 import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/session-source-marker";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
-import { listRunningRpcSessions } from "@/lib/server/rpc-manager";
+import { listRunningRpcSessions } from "@/lib/server/session-registry";
 import { resolveSessionPermissions, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 import { createLogger, elapsedMs } from "@/lib/server/logger";

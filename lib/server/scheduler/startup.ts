@@ -1,5 +1,5 @@
 import { ensureLoop } from "./loop";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { listRunningRuns, recordRunEnd } from "./store";
 import { createLogger } from "../logger";
 

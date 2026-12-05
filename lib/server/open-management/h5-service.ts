@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { getRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import { getRpcSession } from "../session-registry";
+import type { StartRpcSessionOptions } from "../rpc-manager";
 import { startSessionRuntime } from "../session-runtime-open";
 import type { SessionRuntime } from "../../shared/session-runtime";
 import { readConfig } from "../config";

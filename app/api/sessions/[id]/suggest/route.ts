@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { ensureSuggestionForCurrentLeaf } from "@/lib/server/suggested-prompt-background";
 import { resolveSessionLeafId } from "@/lib/server/suggested-prompt";
 import { readStoredSuggestionStatus } from "@/lib/shared/suggested-prompt";

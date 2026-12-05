@@ -30,7 +30,7 @@ vi.mock("@/lib/server/session-runtime-open", () => ({
   startSessionRuntime: rpcMocks.startSessionRuntime,
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: rpcMocks.getRpcSession,
 }));
 

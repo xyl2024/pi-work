@@ -23,7 +23,7 @@ vi.mock("@/lib/server/subagent-store", () => ({
   listSubagentChildSessionIds: subagentMocks.listSubagentChildSessionIds,
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: rpcMocks.getRpcSession,
 }));
 

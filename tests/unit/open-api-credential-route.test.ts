@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   startRpcSession: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: mocks.getRpcSession,
   startRpcSession: mocks.startRpcSession,
 }));

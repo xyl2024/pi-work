@@ -1,7 +1,6 @@
-import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { getRpcSession, startRpcSession, type StartRpcSessionOptions } from "./rpc-manager";
-import { resolveSessionPath } from "./session-reader";
-import { openSubagentChildSession } from "./subagent-tasks";
+import { getRpcSession } from "./session-registry";
+import { resolveSessionPath } from "./sessions/paths";
+import { readSessionHeader } from "./sessions/header";
 import { resolveSessionPermission } from "./session-permission-visibility";
 import { createAgentHostRuntime } from "./agent-host/runtime";
 import { adoptHostedRuntime } from "./agent-host/recovery";
@@ -9,6 +8,7 @@ import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mod
 import { createLogger } from "./logger";
 import type { SessionRuntime } from "../shared/session-runtime";
 import type { ToolSelection } from "../shared/types";
+import type { StartRpcSessionOptions } from "./rpc-manager";
 import type { AgentHostOpenSessionRequest, AgentHostSessionSource } from "../shared/agent-host-protocol";
 
 const log = createLogger("session-runtime-open");
@@ -34,6 +34,7 @@ export async function startSessionRuntime(
 ): Promise<StartedSessionRuntime> {
   const source = input.source ?? "user";
   if (resolveAgentRuntimeMode() === "in-process") {
+    const { startRpcSession } = await import("./rpc-manager");
     const started = await startRpcSession(
       input.sessionId,
       input.sessionFile,
@@ -54,8 +55,14 @@ export async function startSessionRuntime(
     ...(input.options ? { options: input.options } : {}),
   };
   const runtime = createAgentHostRuntime({ request });
-  adoptHostedRuntime(input.sessionId, runtime);
-  const snapshot = await runtime.ready();
+  let snapshot;
+  try {
+    snapshot = await runtime.ready();
+  } catch (error) {
+    runtime.destroy();
+    throw error;
+  }
+  adoptHostedRuntime(snapshot.realSessionId || input.sessionId, runtime);
   log.info("started session in the agent host", {
     sessionId: input.sessionId,
     hostSessionId: snapshot.sessionId,
@@ -73,6 +80,7 @@ export async function openSessionForRuntime(
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) return live;
 
+  const { openSubagentChildSession } = await import("./subagent-tasks");
   const child = await openSubagentChildSession(sessionId);
   if (child) {
     log.info("reopened subagent session", { sessionId });
@@ -81,7 +89,7 @@ export async function openSessionForRuntime(
 
   const filePath = await resolveSessionPath(sessionId);
   if (!filePath) return null;
-  const cwd = SessionManager.open(filePath).getHeader()?.cwd ?? process.cwd();
+  const cwd = readSessionHeader(filePath)?.cwd ?? process.cwd();
   const permission = resolveSessionPermission(sessionId);
   const assistant = options.assistant === true;
   const source = permission.background ? "scheduled" : "user";

@@ -6,7 +6,7 @@ import {
   listAllSessionsHeaderOnly,
   searchSessionsPaged,
 } from "@/lib/server/session-reader";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 import { resolveSessionPermissions, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
 import { decodeSessionCursor, encodeSessionCursor } from "@/lib/server/session-cursor";

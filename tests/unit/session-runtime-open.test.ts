@@ -7,22 +7,24 @@ import type { AgentHostOpenSessionRequest } from "@/lib/shared/agent-host-protoc
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 
 const mocks = vi.hoisted(() => ({
-  getRpcSession: vi.fn(),
   startRpcSession: vi.fn(),
   resolveSessionPath: vi.fn(),
   openSubagentChildSession: vi.fn(),
   resolveSessionPermission: vi.fn(),
-  openSessionFile: vi.fn(),
+  readSessionHeader: vi.fn(),
   supervisor: { link: vi.fn() },
 }));
 
 vi.mock("@/lib/server/rpc-manager", () => ({
-  getRpcSession: mocks.getRpcSession,
   startRpcSession: mocks.startRpcSession,
 }));
 
-vi.mock("@/lib/server/session-reader", () => ({
+vi.mock("@/lib/server/sessions/paths", () => ({
   resolveSessionPath: mocks.resolveSessionPath,
+}));
+
+vi.mock("@/lib/server/sessions/header", () => ({
+  readSessionHeader: mocks.readSessionHeader,
 }));
 
 vi.mock("@/lib/server/subagent-tasks", () => ({
@@ -35,10 +37,6 @@ vi.mock("@/lib/server/agent-host/supervisor", () => ({
 
 vi.mock("@/lib/server/session-permission-visibility", () => ({
   resolveSessionPermission: mocks.resolveSessionPermission,
-}));
-
-vi.mock("@earendil-works/pi-coding-agent", () => ({
-  SessionManager: { open: mocks.openSessionFile },
 }));
 
 import { openSessionForRuntime, startSessionRuntime } from "@/lib/server/session-runtime-open";
@@ -100,10 +98,9 @@ beforeEach(() => {
   delete process.env.PI_WORK_AGENT_IN_PROCESS;
   mocks.supervisor.link.mockReset();
   getRegistry().clear();
-  mocks.getRpcSession.mockReturnValue(null);
   mocks.openSubagentChildSession.mockResolvedValue(null);
   mocks.resolveSessionPath.mockResolvedValue("/sessions/child.jsonl");
-  mocks.openSessionFile.mockReturnValue({ getHeader: () => ({ cwd: "/work" }) });
+  mocks.readSessionHeader.mockReturnValue({ cwd: "/work" });
   mocks.resolveSessionPermission.mockReturnValue({ permissionMode: "confirm", background: false });
   mocks.startRpcSession.mockResolvedValue({ session: { source: "user" } });
 });
@@ -114,8 +111,8 @@ describe("opening a session for runtime in process", () => {
   });
 
   it("returns a live session without reopening anything", async () => {
-    const live = { isAlive: () => true, source: "user" };
-    mocks.getRpcSession.mockReturnValue(live);
+    const live = stubRuntime("live");
+    getRegistry().set("live", live);
 
     await expect(openSessionForRuntime("live")).resolves.toBe(live);
     expect(mocks.openSubagentChildSession).not.toHaveBeenCalled();
@@ -197,8 +194,8 @@ describe("opening a session for runtime in process", () => {
 
 describe("opening a session for runtime in the agent host", () => {
   it("uses a live session from the registry without reaching for the host", async () => {
-    const live = { isAlive: () => true, source: "user" };
-    mocks.getRpcSession.mockReturnValue(live);
+    const live = stubRuntime("live");
+    getRegistry().set("live", live);
 
     await expect(openSessionForRuntime("live")).resolves.toBe(live);
     expect(mocks.supervisor.link).not.toHaveBeenCalled();
@@ -308,6 +305,8 @@ describe("starting a session runtime for an entry", () => {
     expect(started.realSessionId).toBe("real-42");
     expect(started.runtime.realSessionId).toBe("real-42");
     expect(started.runtime.sessionFile).toBe("/sessions/real-42.jsonl");
+    expect(getRegistry().get("real-42")).toBe(started.runtime);
+    expect(getRegistry().has("__open_api__1")).toBe(false);
   });
 
   it("starts the same unattended tier in this process when the mode is in-process", async () => {
