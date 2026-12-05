@@ -91,7 +91,9 @@ import {
   type SandboxPolicy,
 } from "../shared/sandbox-policy";
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
+import { resolveSandboxPolicy } from "./sandbox/policy";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
+import { createPiWorkEditTool, createPiWorkReadTool, createPiWorkWriteTool } from "./pi-work-fs-tools";
 import { waitCommandTool } from "./wait-command-tool";
 import { agentToolDenylist } from "./agent-tool-denylist";
 import { notify } from "./notifications";
@@ -1031,6 +1033,8 @@ export async function startRpcSession(
     let capturedSessionId: string | null = null;
     const capturedSource: WebToolSource = source;
     const wrapperRef: { current: AgentSessionWrapper | null } = { current: null };
+    const fencedPolicy = () =>
+      resolveSandboxPolicy(wrapperRef.current?.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY, cwd);
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
     let visualRepliesPromptBlock: string | null = null;
@@ -1262,6 +1266,9 @@ export async function startRpcSession(
       customTools: [
         createPiWorkBashTool(cwd),
         createPiWorkPowerShellTool(cwd),
+        createPiWorkReadTool(cwd),
+        createPiWorkEditTool(cwd, fencedPolicy),
+        createPiWorkWriteTool(cwd, fencedPolicy),
         waitCommandTool,
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),
