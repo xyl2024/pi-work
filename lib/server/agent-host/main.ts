@@ -5,6 +5,7 @@ import {
   registerDefaultAgentHostActivitySources,
 } from "./activity";
 import { createAgentHostLink, type AgentHostDuplex } from "./link";
+import { bindMotherLink } from "./action-client";
 import { prepareAgentHostAuditDatabases } from "./audit-databases";
 import { startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
 import { createLogger } from "../logger";
@@ -41,6 +42,8 @@ const duplex: AgentHostDuplex = {
 };
 
 const link = createAgentHostLink(duplex);
+
+bindMotherLink(link);
 
 function openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime> {
   return startRpcSession(

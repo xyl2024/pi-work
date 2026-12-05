@@ -429,7 +429,7 @@ export const PLATFORM_CAPABILITIES = {
       { additionalProperties: false },
     ),
     guidelines: [GUIDELINE_LIST_CHANNELS_FIRST, GUIDELINE_RECIPIENT_FROM_USER, GUIDELINE_NO_RELAY_OWN_REPLY],
-    run: (args, { channels }) => sendWechatMessage(args, channels),
+    run: (args, { channels, turn }) => sendWechatMessage(args, channels, turn.sessionId),
   }),
 } satisfies Record<string, PlatformCapability>;
 

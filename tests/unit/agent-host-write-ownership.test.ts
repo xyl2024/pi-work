@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { createSandbox } from "./sandbox";
 import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./support/subagent-runtime";
@@ -31,8 +31,12 @@ import type { AgentHostManualInput } from "@/lib/server/agent-host/host-actions"
 import { createFakeAgentSession } from "./support/fake-agent-session";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 import type { AgentHostLink } from "@/lib/server/agent-host/link";
+import { bindMotherLink } from "@/lib/server/agent-host/action-client";
+import { installMotherActionHandlers } from "@/lib/server/agent-host/mother-actions";
+import { sendWechatMessage, type ChannelActionDeps } from "@/lib/server/self-tools/channel-actions";
 
 const timestamp = "2026-01-02T03:04:05.000Z";
+const RECIPIENT = "wxid_alice@im.wechat";
 
 function sessionFile(agentDir: string, sessionId: string, name?: string): string {
   const dir = path.join(agentDir, "sessions", "--tmp-project--");
@@ -241,5 +245,91 @@ describe("manual subagent input crosses the process boundary", () => {
 
     expect(submitted.origin).toBe("manual");
     expect(mother.unfinishedCount("parent-3")).toBe(1);
+  });
+});
+
+describe("the WeChat self tool sends from the mother process", () => {
+  afterEach(() => {
+    bindMotherLink(null);
+  });
+
+  function channelDeps(overrides: Partial<ChannelActionDeps> = {}) {
+    const sendText = vi.fn(async () => ({ ret: 0 }));
+    const recordSent = vi.fn();
+    const markExpired = vi.fn();
+    const deps: ChannelActionDeps = {
+      listChannels: () => [],
+      getChannel: (id) => ({
+        id,
+        name: "我的微信",
+        provider: "wechat",
+        status: "connected",
+        workspaceId: null,
+        currentSessionId: null,
+        syncBuf: "",
+        accountId: "bot-1",
+        userId: "bot-user",
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }),
+      loadAccount: () => ({
+        baseUrl: "https://wechat.test",
+        token: "tok",
+        accountId: "bot-1",
+        savedAt: timestamp,
+      }),
+      listRecipients: () => [],
+      listActivitySenders: () => [],
+      sendText,
+      newClientId: () => "client-1",
+      recordSent,
+      markExpired,
+      ...overrides,
+    };
+    return { deps, sendText, recordSent, markExpired };
+  }
+
+  function hostedChannels(deps: ChannelActionDeps): () => void {
+    const pair = createMemoryLinkPair();
+    installMotherActionHandlers(pair.mother, { channels: deps });
+    return bindMotherLink(pair.host);
+  }
+
+  it("delivers through the credentials the mother holds, not the host's own", async () => {
+    const { deps, sendText, recordSent } = channelDeps();
+    const unbind = hostedChannels(deps);
+
+    const result = await sendWechatMessage(
+      { channelId: "channel-1", recipientId: RECIPIENT, text: "构建挂了，看一眼" },
+      undefined,
+      "session-wechat-1",
+    );
+
+    expect(sendText).toHaveBeenCalledWith({
+      baseUrl: "https://wechat.test",
+      token: "tok",
+      to: RECIPIENT,
+      text: "构建挂了，看一眼",
+      clientId: "client-1",
+    });
+    expect(recordSent).toHaveBeenCalledWith("channel-1", RECIPIENT, "构建挂了，看一眼");
+    expect(result.details).toMatchObject({ capability: "send_wechat_message", sent: true });
+    expect(result.content[0].text).toContain(`Sent to ${RECIPIENT}`);
+    unbind();
+  });
+
+  it("keeps the failure handling in the mother: an expired token still marks the channel", async () => {
+    const { deps, markExpired } = channelDeps({ sendText: async () => ({ ret: 401, errmsg: "token expired" }) });
+    const unbind = hostedChannels(deps);
+
+    const result = await sendWechatMessage(
+      { channelId: "channel-1", recipientId: RECIPIENT, text: "hi" },
+      undefined,
+      "session-wechat-2",
+    );
+
+    expect(result.details).toMatchObject({ error: "send_failed", sent: false });
+    expect(markExpired).toHaveBeenCalledWith("channel-1");
+    unbind();
   });
 });

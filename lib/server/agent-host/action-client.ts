@@ -18,6 +18,29 @@ export interface AgentHostAskOptions extends AgentHostRequestOptions {
 
 let requestCounter = 0;
 
+let motherLink: AgentHostLink | null = null;
+
+export function bindMotherLink(link: AgentHostLink | null): () => void {
+  motherLink = link;
+  return () => {
+    if (motherLink === link) motherLink = null;
+  };
+}
+
+export function isInsideAgentHost(): boolean {
+  return motherLink !== null;
+}
+
+export async function askMother(
+  command: AgentHostCommand,
+  options: AgentHostRequestOptions = {},
+): Promise<unknown> {
+  const link = motherLink;
+  if (!link) throw new AgentHostUnavailableError("This process is not the agent host");
+  requestCounter += 1;
+  return await link.request({ type: "command", id: `mother:${requestCounter}`, command }, options);
+}
+
 function runningLink(options: AgentHostAskOptions): AgentHostLink | null {
   if (options.link) return options.link;
   const supervisor = getAgentHostSupervisor();
