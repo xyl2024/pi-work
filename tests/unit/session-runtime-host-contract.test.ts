@@ -33,7 +33,7 @@ async function hostRuntimeProbe(): Promise<SessionRuntimeProbe> {
   const host = createAgentHost({
     link: pair.host,
     idleExitMs: 60_000,
-    openSession: async () => wrapper,
+    openSession: async () => ({ runtime: wrapper }),
     onStop: () => {},
   });
   pair.host.onFrame((frame) => {

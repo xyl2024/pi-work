@@ -33,7 +33,9 @@ Pi Work 的服务端原本是一个进程：Next 的 HTTP 与 SSE、文件与 SQ
 ## Consequences
 
 - 冷启动第一次打开会话会慢一下（SDK 加载 + 进程拉起，秒级）；此后手感不变。宿主崩溃或被杀时表现为「这个会话的运行时丢了」，与整进程崩溃同级，不更差。
-- 母进程不再持有活会话，因此所有「会话在跑吗」的判断分两处：宿主的活跃来源登记（爽约判定，ADR-0096）与母进程的本地镜像（`isAlive` / `isRunning` / `getContextUsage` 由事件帧维护，不允许同步 RPC）。唯一撞上「不能同步 RPC」的既有调用点是子代理上下文用量：它改读本地缓存值。
+- 母进程不再持有活会话，因此所有「会话在跑吗」的判断分两处：宿主的活跃来源登记（爽约判定，ADR-0096）与母进程的本地镜像（`isAlive` / `isRunning` / `getContextUsage` 由事件帧维护，不允许同步 RPC）。唯一撞上「不能同步 RPC」的既有调用点是子代理上下文用量：本地有运行时就读它的本地镜像，没有就经查询通道（ADR-0094 的 `session_context_usage`）问一次宿主，两者都拿不到才回落会话文件的估值（`live: false`）。
 - 只在宿主内存里的表（后台作业、子代理任务实时状态、会话运行时的实时明细）需要一条查询通道到母进程，见 ADR-0094。
 - 宿主的退出与母进程的退出是两件事：空闲退出不能发生在仍有后台作业时（ADR-0096），服务退出**不杀**后台作业（ADR-0078），因此进程树收尾只在真正关服务时发生（ADR-0097）。
 - 发布产物从此包含宿主构建产物（`.next/agent-host/host.mjs`）与重建它的脚本；`npm pack` 后在干净目录里验证过宿主能被拉起。构建顺序是 `next build` 之后再打包宿主，宿主入口与 pi SDK / better-sqlite3 / node-pty / ws / undici 保持 external（与 `serverExternalPackages` 同口径）。
+- **母进程仍会在「第一次读会话」之后把 pi SDK 带进来，这是已知残留，不是遗漏。** 启动路径不含 SDK（`tests/unit/mother-process-sdk-guard.test.ts` 守 bootstrap 闭包与「`rpc-manager` 只被宿主入口静态引用」），但 `lib/server/sessions/reader.ts` 与 `lib/server/sessions/mutations.ts` 值导入 `SessionManager`，第一次读会话之后 SDK 的加载图就进驻母进程并常驻。实测：母进程空转 183MB（启动路径）、宿主空转 107–117MB、宿主一个活会话 164–170MB。改写成自研 JSONL 解析能切断这条链，但要复刻 pi 的会话语义（压缩上下文、树/leaf、条目投影），偏离风险大于本阶段收益，因此**本阶段不接受**。精确边界是「启动路径已不含 SDK；读会话之后才会有」——所以「不干活时几乎不占」以「不打开会话」为前提。
+- **宿主不在时，会话文件的写入由母进程代做，这是有意例外。** `lib/server/sessions/mutations.ts` 的改名/删除先尝试经会话运行时（即宿主）落盘（`renameThroughRuntime`），宿主不在跑或拒绝时才由母进程直接改写 JSONL（`writeSessionInfoLine` 的 `SessionManager.appendSessionInfo` 分支）。取舍理由：spec §六 说「写入归宿主」，但用户点一次改名恰好碰上宿主已空闲退出的概率不低；若坚持只由宿主写，就得为一次改名拉起 100MB 的宿主，或者让改名直接失败。两条路径都走既有的串行链与写后重读，不各自缓存。

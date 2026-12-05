@@ -139,6 +139,7 @@ export const AGENT_HOST_QUERY_ACTIONS = [
   "background_jobs",
   "subagent_tasks",
   "stop_all_subagent_tasks",
+  "session_context_usage",
 ] as const;
 
 export type AgentHostQueryAction = (typeof AGENT_HOST_QUERY_ACTIONS)[number];
@@ -167,6 +168,8 @@ export interface AgentHostStopAllSubagentsDetail {
   stopped: number;
   stopping: boolean;
 }
+
+export type AgentHostSessionContextUsageDetail = ContextUsage | null;
 
 export type AgentHostCommand =
   | { kind: "open_session"; request: AgentHostOpenSessionRequest }
@@ -398,11 +401,11 @@ export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
     return { ok: true, frame: { type: "command", id: parsed.id, command } };
   }
   if (typeof parsed.ok !== "boolean") {
-      return { ok: false, reason: "malformed", detail: "response without ok flag" };
-    }
-    if (parsed.ok) {
-      return { ok: true, frame: { type: "response", id: parsed.id, ok: true, result: parsed.result } };
-    }
+    return { ok: false, reason: "malformed", detail: "response without ok flag" };
+  }
+  if (parsed.ok) {
+    return { ok: true, frame: { type: "response", id: parsed.id, ok: true, result: parsed.result } };
+  }
   const error = parsed.error;
   const code = isRecord(error) && typeof error.code === "string" && ERROR_CODE_SET.has(error.code)
     ? (error.code as AgentHostErrorCode)

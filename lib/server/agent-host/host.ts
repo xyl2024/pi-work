@@ -26,13 +26,13 @@ import type {
   SessionRuntimeCommand,
 } from "../../shared/session-runtime";
 import { isSessionPermissionMode } from "../../shared/permission-mode";
+import { readBackgroundJobViews } from "../background-jobs-view";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
-import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
+import { getRpcSession } from "../session-registry";
 import type { SubagentManualTaskResult } from "../subagent-manual-input";
-import { readBackgroundJobViews } from "../background-jobs-view";
-import { listSubagentTasks } from "../subagent-store";
-import { getExistingSubagentTaskManager, stopAllSubagentTasksForParent } from "../subagent-tasks";
+import { readLocalSubagentLiveState, subagentTasksDetailOf } from "../subagent-live-state";
+import { stopAllSubagentTasksForParent } from "../subagent-tasks";
 import {
   AGENT_HOST_ACTIVITY_COMPACTING,
   AGENT_HOST_ACTIVITY_PENDING_GATES,
@@ -40,7 +40,9 @@ import {
   AGENT_HOST_ACTIVITY_SESSIONS,
   getAgentHostActivityRegistry,
   type AgentHostActivityRegistry,
-} from "./activity";import type { AgentHostLink } from "./link";
+} from "./activity";
+import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
+import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host");
 
@@ -78,7 +80,7 @@ export interface AgentHostOpenedSession {
 
 export interface AgentHostOptions {
   link: AgentHostLink;
-  openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime | AgentHostOpenedSession>;
+  openSession(request: AgentHostOpenSessionRequest): Promise<AgentHostOpenedSession>;
   idleExitMs: number;
   onStop(reason: AgentHostStopReason): void;
   activity?: AgentHostActivityRegistry;
@@ -157,13 +159,9 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function unwrapOpened(opened: SessionRuntime | AgentHostOpenedSession): AgentHostOpenedSession {
-  return "runtime" in opened ? opened : { runtime: opened };
-}
-
 function realSessionIdOf(runtime: SessionRuntime, fallback: string): string {
-  const value = (runtime as { realSessionId?: unknown }).realSessionId;
-  return typeof value === "string" && value.length > 0 ? value : fallback;
+  const realSessionId = runtime.realSessionId;
+  return realSessionId && realSessionId.length > 0 ? realSessionId : fallback;
 }
 
 export function readBackgroundJobDetails(sessionId: string): AgentHostBackgroundJobDetail[] {
@@ -171,12 +169,7 @@ export function readBackgroundJobDetails(sessionId: string): AgentHostBackground
 }
 
 export function readSubagentTasksDetail(sessionId: string): AgentHostSubagentTasksDetail {
-  const manager = getExistingSubagentTaskManager();
-  const tasks = listSubagentTasks(sessionId).map((task) => ({
-    taskId: task.taskId,
-    status: manager?.liveStatus(sessionId, task.taskId) ?? null,
-  }));
-  return { isStopping: manager?.isStopping(sessionId) ?? false, tasks };
+  return subagentTasksDetailOf(readLocalSubagentLiveState(sessionId));
 }
 
 export function stopAllSubagentTasks(sessionId: string): AgentHostStopAllSubagentsDetail {
@@ -191,6 +184,8 @@ function defaultQuerySessionDetail(sessionId: string, action: AgentHostQueryActi
       return readSubagentTasksDetail(sessionId);
     case "stop_all_subagent_tasks":
       return stopAllSubagentTasks(sessionId);
+    case "session_context_usage":
+      return getRpcSession(sessionId)?.getContextUsage() ?? null;
   }
 }
 
@@ -315,7 +310,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       return;
     }
     cancelIdleExit();
-    const opened = unwrapOpened(await options.openSession(request));
+    const opened = await options.openSession(request);
     const runtime = opened.runtime;
     const realSessionId = opened.realSessionId ?? realSessionIdOf(runtime, request.sessionId);
     const sessionId = request.sessionId;

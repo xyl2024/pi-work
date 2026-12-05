@@ -4,11 +4,8 @@ import type {
   AgentHostActionCommand,
   AgentHostSubagentManualInputResult,
 } from "../shared/agent-host-protocol";
-import {
-  AgentHostUnavailableError,
-  askAgentHost,
-  type AgentHostAskOptions,
-} from "./agent-host/action-client";
+import { AgentHostUnavailableError, askAgentHost } from "./agent-host/action-client";
+import type { AgentHostCallOptions } from "./agent-host/host-link";
 import { readSessionName } from "./session-names";
 import {
   getSubagentTaskByChildSessionId,
@@ -194,7 +191,7 @@ export interface SubagentManualStopResult {
 
 export async function submitManualPrompt(
   input: SubmitSubagentManualPromptInput,
-  options: AgentHostAskOptions = {},
+  options: AgentHostCallOptions = {},
 ): Promise<SubagentManualTaskResult> {
   const forwarded = await forwardManualPrompt(input, options);
   if (forwarded) return forwarded;
@@ -203,7 +200,7 @@ export async function submitManualPrompt(
 
 async function forwardManualPrompt(
   input: SubmitSubagentManualPromptInput,
-  options: AgentHostAskOptions,
+  options: AgentHostCallOptions,
 ): Promise<SubagentManualTaskResult | null> {
   const command: AgentHostActionCommand = {
     kind: "action",

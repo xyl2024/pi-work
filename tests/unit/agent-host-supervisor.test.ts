@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { NODE_RUNTIME_FLAGS, nodeCommandArgs } from "../../bin/node-args.js";
 import {
@@ -38,6 +39,7 @@ function supervisorWith(env: Record<string, string> = {}): AgentHostSupervisor {
         args: nodeCommandArgs([FIXTURE]),
         cwd: repoRoot,
         env: { ...process.env, ...env },
+        fromSource: false,
       },
     }),
   });
@@ -101,17 +103,73 @@ function isAlive(pid: number): boolean {
 }
 
 describe("agent host launch", () => {
+  function launchTree(): string {
+    const root = mkdtempSync(path.join(tmpdir(), "agent-host-launch-"));
+    mkdirSync(path.join(root, "lib", "server", "agent-host"), { recursive: true });
+    writeFileSync(path.join(root, "lib", "server", "agent-host", "main.ts"), "export const x = 1;\n");
+    mkdirSync(path.join(root, ".next", "agent-host"), { recursive: true });
+    mkdirSync(path.join(root, "scripts"), { recursive: true });
+    writeFileSync(path.join(root, "scripts", "ts-source-hooks.mjs"), "");
+    return root;
+  }
+
   it("builds the host command from the shared node flag list", () => {
-    const result = resolveAgentHostLaunch({
-      root: path.join(repoRoot, "does-not-exist"),
-      distDir: ".next",
-      exists: (target) => target.endsWith("host.mjs"),
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.launch.args).toEqual(nodeCommandArgs([agentHostBundlePath(path.join(repoRoot, "does-not-exist"), ".next")]));
-    for (const flag of NODE_RUNTIME_FLAGS) {
-      expect(result.launch.args).toContain(flag);
+    const root = launchTree();
+    try {
+      const bundlePath = agentHostBundlePath(root, ".next");
+      writeFileSync(bundlePath, "export {};\n");
+      const result = resolveAgentHostLaunch({ root, distDir: ".next" });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.launch.args).toEqual(nodeCommandArgs([bundlePath]));
+      expect(result.launch.fromSource).toBe(false);
+      for (const flag of NODE_RUNTIME_FLAGS) {
+        expect(result.launch.args).toContain(flag);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the source entry when the bundle has not been built", () => {
+    const root = launchTree();
+    try {
+      const result = resolveAgentHostLaunch({ root, distDir: ".next" });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.launch.fromSource).toBe(true);
+      expect(result.launch.args).toEqual(
+        nodeCommandArgs([
+          "--import",
+          pathToFileURL(path.join(root, "scripts", "ts-source-hooks.mjs")).href,
+          path.join(root, "lib", "server", "agent-host", "main.ts"),
+        ]),
+      );
+      for (const flag of NODE_RUNTIME_FLAGS) {
+        expect(result.launch.args).toContain(flag);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the source entry when the bundle is older than the sources", () => {
+    const root = launchTree();
+    try {
+      const bundlePath = agentHostBundlePath(root, ".next");
+      writeFileSync(bundlePath, "export {};\n");
+      const past = new Date(Date.now() - 60_000);
+      utimesSync(bundlePath, past, past);
+
+      const result = resolveAgentHostLaunch({ root, distDir: ".next" });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.launch.fromSource).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
