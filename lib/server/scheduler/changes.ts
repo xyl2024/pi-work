@@ -2,9 +2,8 @@ import { Cron } from "croner";
 import { cronNextRuns, describeCron } from "@/lib/shared/cron-human";
 import {
   DEFAULT_SANDBOX_POLICY,
-  parseSandboxPolicyInput,
-  readSandboxPolicyField,
-  SANDBOX_POLICY_FIELD_SHAPE,
+  readSandboxPolicyChoice,
+  SANDBOX_POLICY_FIELD_ERROR,
   type ApprovalPolicy,
   type SandboxMode,
   type SandboxPolicy,
@@ -104,11 +103,9 @@ function optionalInteger(raw: unknown, field: string): number | null {
 }
 
 function sandboxPolicyOrNull(payload: Record<string, unknown>): SandboxPolicy | null {
-  const raw = readSandboxPolicyField(payload);
-  if (raw === undefined || raw === null) return null;
-  const policy = parseSandboxPolicyInput(raw);
-  if (!policy) validation("sandboxPolicy", `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`);
-  return policy;
+  const read = readSandboxPolicyChoice(payload);
+  if (read.kind === "invalid") validation("sandboxPolicy", SANDBOX_POLICY_FIELD_ERROR);
+  return read.kind === "ok" ? read.policy : null;
 }
 
 function timezoneOrUndefined(raw: unknown): string | undefined {

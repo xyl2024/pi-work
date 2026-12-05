@@ -9,7 +9,9 @@ import {
   isSandboxMode,
   isSandboxPolicy,
   parseSandboxPolicy,
+  readSandboxPolicyChoice,
   sameSandboxPolicy,
+  SANDBOX_POLICY_FIELD_ERROR,
 } from "@/lib/shared/sandbox-policy";
 
 describe("sandbox policy vocabulary", () => {
@@ -91,5 +93,36 @@ describe("sandbox policy vocabulary", () => {
   it("compares by value", () => {
     expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "ask" })).toBe(true);
     expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "never" })).toBe(false);
+  });
+});
+
+describe("reading the sandbox policy field of a config body", () => {
+  it("reports an absent field so the caller picks its own default", () => {
+    expect(readSandboxPolicyChoice({})).toEqual({ kind: "absent" });
+    expect(readSandboxPolicyChoice({ sandboxPolicy: null })).toEqual({ kind: "absent" });
+  });
+
+  it("reads the new shape and the legacy field name", () => {
+    expect(readSandboxPolicyChoice({ sandboxPolicy: { mode: "read-only", approval: "never" } })).toEqual({
+      kind: "ok",
+      policy: { mode: "read-only", approval: "never" },
+    });
+    expect(readSandboxPolicyChoice({ permissionMode: "full_access" })).toEqual({
+      kind: "ok",
+      policy: { mode: "full-access", approval: "never" },
+    });
+  });
+
+  it("reports a malformed field instead of guessing", () => {
+    expect(readSandboxPolicyChoice({ sandboxPolicy: { mode: "yolo", approval: "ask" } })).toEqual({
+      kind: "invalid",
+    });
+    expect(readSandboxPolicyChoice({ sandboxPolicy: "yolo" })).toEqual({ kind: "invalid" });
+  });
+
+  it("spells out the accepted shape in one message", () => {
+    expect(SANDBOX_POLICY_FIELD_ERROR).toBe(
+      "sandboxPolicy must be { mode: one of read-only, workspace-write, full-access; approval: one of ask, never }",
+    );
   });
 });

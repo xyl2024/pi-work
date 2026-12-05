@@ -8,7 +8,6 @@ import {
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
-import { inputStyle } from "@/components/scheduler/styles";
 import type { SchedulerModelMeta, SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
 import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
@@ -129,7 +128,6 @@ export function SchedulerSandboxPolicySelect({
     <ExecutionSandboxPolicySelect
       value={value}
       onChange={(sandboxPolicy) => update({ sandboxPolicy })}
-      style={inputStyle}
     />
   );
 }

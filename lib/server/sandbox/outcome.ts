@@ -91,6 +91,16 @@ export function sandboxHandedOffReport(
   return { mode: policy.mode, denied: false, enforcement, failure: null, note: null };
 }
 
+export interface SandboxToolRefusal {
+  content: { type: "text"; text: string }[];
+  details: undefined;
+  isError: true;
+}
+
+export function sandboxParameterErrorResult(text: string): SandboxToolRefusal {
+  return { content: [{ type: "text", text }], details: undefined, isError: true };
+}
+
 export interface SandboxStructuredField {
   readonly mode: SandboxMode;
   readonly denied: boolean;
@@ -137,6 +147,13 @@ export function applySandboxReport<T extends SandboxReportedResult>(
     };
   }
   return { ...result, structuredContent };
+}
+
+export function sandboxRefusalResult(report: SandboxCallReport) {
+  return applySandboxReport(
+    { content: [] as { type: "text"; text: string }[], details: undefined, isError: true },
+    report,
+  );
 }
 
 export function sandboxUnavailableMessage(reason: string): string {

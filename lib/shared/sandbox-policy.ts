@@ -13,6 +13,11 @@ export interface SandboxPolicy {
   approval: ApprovalPolicy;
 }
 
+export interface SessionSandboxState {
+  policy: SandboxPolicy;
+  background: boolean;
+}
+
 export const DEFAULT_SANDBOX_MODE: SandboxMode = "workspace-write";
 
 export const DEFAULT_APPROVAL_POLICY: ApprovalPolicy = "ask";
@@ -73,10 +78,24 @@ export function parseSandboxPolicy(value: unknown): SandboxPolicy {
 
 export const SANDBOX_POLICY_FIELD_SHAPE = `{ mode: one of ${SANDBOX_MODES.join(", ")}; approval: one of ${APPROVAL_POLICIES.join(", ")} }`;
 
-export function readSandboxPolicyField(raw: unknown): unknown {
+function readSandboxPolicyField(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const record = raw as { sandboxPolicy?: unknown; permissionMode?: unknown };
   return record.sandboxPolicy ?? record.permissionMode;
+}
+
+export type SandboxPolicyFieldRead =
+  | { kind: "absent" }
+  | { kind: "ok"; policy: SandboxPolicy }
+  | { kind: "invalid" };
+
+export const SANDBOX_POLICY_FIELD_ERROR = `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`;
+
+export function readSandboxPolicyChoice(raw: unknown): SandboxPolicyFieldRead {
+  const field = readSandboxPolicyField(raw);
+  if (field === undefined || field === null) return { kind: "absent" };
+  const policy = parseSandboxPolicyInput(field);
+  return policy ? { kind: "ok", policy } : { kind: "invalid" };
 }
 
 export function parseStoredSandboxPolicy(raw: string | null | undefined): SandboxPolicy {

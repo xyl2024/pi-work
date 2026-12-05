@@ -25,7 +25,7 @@ import { useToolbarLayout } from "./hooks/useToolbarLayout";
 import { NewSessionNotifyPicker } from "../chat-window/NewSessionNotifyPicker";
 import { SandboxModePicker } from "../SandboxModePicker";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import { DEFAULT_SANDBOX_MODE, type SandboxMode } from "@/lib/shared/sandbox-policy";
+import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ComposerPicker as ComposerPickerStore } from "@/lib/client/composer-picker";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import type { ContextUsage, SessionStats } from "@/hooks/sessionUiStore";
@@ -56,8 +56,7 @@ export interface BottomToolbarProps {
   contextComposition: ContextComposition | null;
   sessionStats: SessionStats;
 
-  sandboxMode?: SandboxMode;
-  canSwitchSandboxMode?: boolean;
+  sandboxPolicy?: SandboxPolicy;
   onSandboxModeChange?: (mode: SandboxMode) => void;
 
   thinkingLevel?: ThinkingLevelOption;
@@ -104,8 +103,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     model, modelNames, modelIcons, modelList, onModelChange,
     cwd, onCwdChange,
     contextUsage, sessionStats, contextComposition,
-    sandboxMode,
-    canSwitchSandboxMode = false,
+    sandboxPolicy,
     onSandboxModeChange,
     thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
     toolSelection, availableTools, toolsLoading, toolsError,
@@ -172,8 +170,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     ? currentThinkingMapped
     : currentThinkingLevel;
 
-  const effectiveSandboxMode = sandboxMode ?? DEFAULT_SANDBOX_MODE;
-  const handleSandboxModeChange = onSandboxModeChange ?? (() => {});
+  const effectivePolicy = sandboxPolicy ?? DEFAULT_SANDBOX_POLICY;
 
   const { containerRef, layout, width } = useToolbarLayout();
 
@@ -414,8 +411,12 @@ export function BottomToolbar(props: BottomToolbarProps) {
             onClose={() => setToolsPickerOpen(false)}
           />
         )}
-        {canSwitchSandboxMode && (
-          <SandboxModePicker value={effectiveSandboxMode} onChange={handleSandboxModeChange} />
+        {onSandboxModeChange && (
+          <SandboxModePicker
+            mode={effectivePolicy.mode}
+            approval={effectivePolicy.approval}
+            onChange={onSandboxModeChange}
+          />
         )}
         {showNotifyPicker && onNotifyChannelChange && (
           <NewSessionNotifyPicker

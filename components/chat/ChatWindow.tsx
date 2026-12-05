@@ -737,9 +737,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         onEnsureAvailableTools={ensureAvailableTools}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
-        sandboxMode={sandboxPolicy.mode}
-        canSwitchSandboxMode={canSwitchSandboxMode}
-        onSandboxModeChange={handleSandboxModeChange}
+        sandboxPolicy={sandboxPolicy}
+        onSandboxModeChange={canSwitchSandboxMode ? handleSandboxModeChange : undefined}
         availableThinkingLevels={availableThinkingLevels}
         thinkingLevelMap={currentThinkingLevelMap}
         retryInfo={retryInfo}

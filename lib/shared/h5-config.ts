@@ -1,9 +1,8 @@
 import { DEFAULT_CWD_TOOL_NAMES } from "./tool-selection";
 import {
   DEFAULT_SANDBOX_POLICY,
-  readSandboxPolicyField,
-  SANDBOX_POLICY_FIELD_SHAPE,
-  parseSandboxPolicyInput,
+  readSandboxPolicyChoice,
+  SANDBOX_POLICY_FIELD_ERROR,
   sameSandboxPolicy,
   type SandboxPolicy,
 } from "./sandbox-policy";
@@ -98,16 +97,11 @@ function validateToolNames(raw: unknown): string[] {
 }
 
 function normalizeSandboxPolicy(raw: Record<string, unknown>): SandboxPolicy {
-  const field = readSandboxPolicyField(raw);
-  if (field === undefined || field === null) return { ...DEFAULT_H5_CONFIG.sandboxPolicy };
-  const policy = parseSandboxPolicyInput(field);
-  if (!policy) {
-    throw new H5ConfigValidationError(
-      "sandboxPolicy",
-      `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`,
-    );
+  const read = readSandboxPolicyChoice(raw);
+  if (read.kind === "invalid") {
+    throw new H5ConfigValidationError("sandboxPolicy", SANDBOX_POLICY_FIELD_ERROR);
   }
-  return policy;
+  return read.kind === "ok" ? read.policy : { ...DEFAULT_H5_CONFIG.sandboxPolicy };
 }
 
 function normalizeThinkingLevel(raw: unknown): string | null {

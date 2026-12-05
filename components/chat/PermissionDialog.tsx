@@ -5,19 +5,15 @@ import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import { SANDBOX_MODE_LABEL, isSandboxMode } from "@/lib/shared/sandbox-policy";
 import type { PendingPermissionRequest, Decision } from "@/hooks/usePendingPermissions";
-import { SESSION_PERMISSION_DECISIONS } from "@/lib/shared/permission-decisions";
-
-const DEFAULT_DECISIONS: Decision[] = [...SESSION_PERMISSION_DECISIONS];
 
 interface Props {
   request: PendingPermissionRequest;
-  decisions?: Decision[];
   onDecide: (decision: Decision) => void;
 }
 
 const COMMAND_PREVIEW_MAX = 600;
 
-export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDecide }: Props) {
+export function PermissionDialog({ request, onDecide }: Props) {
   const { t } = useI18n();
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
@@ -45,9 +41,9 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
     ? request.command.slice(0, COMMAND_PREVIEW_MAX) + "\n…"
     : request.command;
   const targetMode = isSandboxMode(request.targetMode) ? request.targetMode : null;
-  const allowLabel = targetMode
-    ? t("Allow {mode} for this call only").replace("{mode}", t(SANDBOX_MODE_LABEL[targetMode]))
-    : t("Allow once");
+  const allowLabel = targetMode === null
+    ? t("Allow once")
+    : t("Allow {mode} for this call only", { mode: t(SANDBOX_MODE_LABEL[targetMode]) });
 
   if (!portalEl) return null;
 
@@ -87,14 +83,12 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
         <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)" }}>
           {t("One call with a wider sandbox")}
         </div>
-        {targetMode && (
-          <div style={{ fontSize: 12, color: "var(--text)" }}>
-            {t("Allow {mode} for this call only").replace("{mode}", t(SANDBOX_MODE_LABEL[targetMode]))}
-          </div>
+        {targetMode !== null && (
+          <div style={{ fontSize: 12, color: "var(--text)" }}>{allowLabel}</div>
         )}
         {request.justification && (
           <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {t("Reason: {reason}").replace("{reason}", request.justification)}
+            {t("Reason: {reason}", { reason: request.justification })}
           </div>
         )}
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
@@ -119,7 +113,6 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
           {commandText}
         </pre>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-          {decisions.includes("rejected") && (
           <button
             onClick={() => onDecide("rejected")}
             style={{
@@ -134,8 +127,6 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
           >
             {t("Deny")}
           </button>
-          )}
-          {decisions.includes("allowed_once") && (
           <button
             autoFocus
             onClick={() => onDecide("allowed_once")}
@@ -152,7 +143,6 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
           >
             {allowLabel}
           </button>
-          )}
         </div>
       </div>
     </div>,

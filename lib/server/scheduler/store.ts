@@ -10,7 +10,7 @@ import {
   DEFAULT_SANDBOX_POLICY,
   parseSandboxPolicyInput,
   parseStoredSandboxPolicy,
-  SANDBOX_POLICY_FIELD_SHAPE,
+  SANDBOX_POLICY_FIELD_ERROR,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
 
@@ -192,10 +192,7 @@ function validateToolNames(raw: unknown): string[] | null {
 function validateSandboxPolicy(raw: unknown): SandboxPolicy {
   const policy = parseSandboxPolicyInput(raw);
   if (!policy) {
-    throw new SchedulerValidationError(
-      "sandboxPolicy",
-      `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`,
-    );
+    throw new SchedulerValidationError("sandboxPolicy", SANDBOX_POLICY_FIELD_ERROR);
   }
   return policy;
 }
