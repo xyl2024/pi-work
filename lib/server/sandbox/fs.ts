@@ -1,6 +1,6 @@
 import { constants, createReadStream as fsCreateReadStream, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   detectSupportedImageMimeTypeFromFile,
   type EditOperations,
@@ -10,7 +10,7 @@ import {
 import { sandboxDenialText } from "../../shared/sandbox-denial";
 import type { SandboxMode } from "../../shared/sandbox-policy";
 import type { SandboxEnforcement } from "./contracts";
-import type { ResolvedSandboxPolicy } from "./policy";
+import { writableRootsAllow, type ResolvedSandboxPolicy } from "./policy";
 
 export const FS_SANDBOX_DENIED = "FS_SANDBOX_DENIED";
 
@@ -33,27 +33,41 @@ export function isSandboxDeniedError(error: unknown): error is SandboxDeniedErro
   return (error as { code?: unknown } | null)?.code === FS_SANDBOX_DENIED;
 }
 
-function entryOrNull(path: string): ReturnType<typeof lstatSync> | null {
-  try {
-    return lstatSync(path);
-  } catch {
-    return null;
+export class UnresolvablePathError extends Error {
+  constructor(readonly path: string) {
+    super(`The fence could not resolve ${path}`);
+    this.name = "UnresolvablePathError";
   }
 }
 
-function realpathOrNull(path: string): string | null {
+function isMissingPath(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
+function entryOrNull(path: string): ReturnType<typeof lstatSync> | null {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (isMissingPath(error)) return null;
+    throw new UnresolvablePathError(path);
+  }
+}
+
+function realpathOf(path: string): string {
   try {
     return realpathSync(path);
   } catch {
-    return null;
+    throw new UnresolvablePathError(path);
   }
 }
 
 function linkOrNull(path: string): string | null {
   try {
     return readlinkSync(path);
-  } catch {
-    return null;
+  } catch (error) {
+    if (isMissingPath(error)) return null;
+    throw new UnresolvablePathError(path);
   }
 }
 
@@ -77,18 +91,13 @@ export function canonicalTargetPath(target: string): string {
     }
     if (entry.isSymbolicLink()) {
       const link = linkOrNull(current);
-      if (!link) return absolute;
+      if (!link) throw new UnresolvablePathError(current);
       current = resolve(dirname(current), link);
       continue;
     }
-    return join(realpathOrNull(current) ?? current, ...unborn);
+    return join(realpathOf(current), ...unborn);
   }
-  return absolute;
-}
-
-function within(root: string, target: string): boolean {
-  const rel = relative(root, target);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+  throw new UnresolvablePathError(absolute);
 }
 
 export function fsSandboxEnforcement(policy: ResolvedSandboxPolicy): SandboxEnforcement {
@@ -98,9 +107,10 @@ export function fsSandboxEnforcement(policy: ResolvedSandboxPolicy): SandboxEnfo
 export function assertWritable(resolved: ResolvedSandboxPolicy, target: string): void {
   const roots = resolved.writableRoots;
   if (roots.kind === "anywhere") return;
-  if (roots.kind === "within") {
-    const canonical = canonicalTargetPath(target);
-    if (roots.roots.some((root) => within(root, canonical))) return;
+  try {
+    if (writableRootsAllow(roots, canonicalTargetPath(target))) return;
+  } catch {
+    throw new SandboxDeniedError(resolved.mode, target);
   }
   throw new SandboxDeniedError(resolved.mode, target);
 }
