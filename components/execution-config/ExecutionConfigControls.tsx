@@ -332,12 +332,7 @@ export function ExecutionSandboxPolicySelect({
   const { t } = useI18n();
   return (
     <ExecutionFieldShell label={t("Sandbox mode")}>
-      <SandboxPolicySelect
-        variant="field"
-        value={value}
-        onChange={onChange}
-        onApprovalChange={(approval) => onChange({ ...value, approval })}
-      />
+      <SandboxPolicySelect variant="field" value={value} onChange={onChange} />
     </ExecutionFieldShell>
   );
 }

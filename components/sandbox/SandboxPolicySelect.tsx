@@ -10,7 +10,6 @@ import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "@/components/chat/chat-in
 import {
   SANDBOX_MODES,
   SANDBOX_MODE_LABEL,
-  type ApprovalPolicy,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
 import { sandboxModeChoice } from "@/lib/shared/sandbox-capability";
@@ -19,14 +18,14 @@ import styles from "./SandboxPolicySelect.module.css";
 export interface SandboxPolicySelectProps {
   value: SandboxPolicy;
   onChange: (policy: SandboxPolicy) => void;
-  onApprovalChange?: (approval: ApprovalPolicy) => void;
+  modeOnly?: boolean;
   variant?: "toolbar" | "field";
 }
 
 export function SandboxPolicySelect({
   value,
   onChange,
-  onApprovalChange,
+  modeOnly = false,
   variant = "toolbar",
 }: SandboxPolicySelectProps) {
   const { t } = useI18n();
@@ -130,14 +129,14 @@ export function SandboxPolicySelect({
                 </button>
               );
             })}
-            {onApprovalChange && <div className={styles.separator} />}
-            {onApprovalChange && (
+            {!modeOnly && <div className={styles.separator} />}
+            {!modeOnly && (
               <button
                 type="button"
                 role="menuitemcheckbox"
                 aria-checked={value.approval === "ask"}
                 className={styles.approval}
-                onClick={() => onApprovalChange(value.approval === "ask" ? "never" : "ask")}
+                onClick={() => onChange({ ...value, approval: value.approval === "ask" ? "never" : "ask" })}
               >
                 {value.approval === "ask"
                   ? <CheckIcon size={10} className={styles.check} />
