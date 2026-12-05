@@ -43,6 +43,7 @@ import {
 } from "./session-tools-config";
 import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
+import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
@@ -1145,6 +1146,25 @@ export async function startRpcSession(
               return { block: true, reason: outcome.reason };
             }
             return undefined;
+          });
+        },
+        (pi) => {
+          pi.on("tool_result", (event) => {
+            const w = wrapperRef.current;
+            if (!w) return;
+            stopTurnAfterQuestions({
+              toolName: event.toolName,
+              isError: event.isError,
+              isTurnRunning: w.inner.isStreaming,
+              batchToolCallCount: countBatchToolCalls(w.inner.agent?.state?.messages),
+              abort: () => {
+                log.info("ask_user_questions stopped a mixed tool batch", {
+                  sessionId: capturedSessionId,
+                  toolCallId: event.toolCallId,
+                });
+                void w.inner.abort();
+              },
+            });
           });
         },
         (pi) => {
