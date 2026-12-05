@@ -89,6 +89,15 @@ export class InteractionGates {
     this.allowedRules.clear();
   }
 
+  denyPending(): void {
+    for (const toolCallId of [...this.pending.keys()]) {
+      const taken = this.takeGate(toolCallId);
+      if (!taken) continue;
+      taken.settle("deny");
+      log.info("pending permission denied by an interrupting steer", { toolCallId });
+    }
+  }
+
   invalidateAll(): void {
     for (const gate of this.pending.values()) {
       if (gate.deadline) clearTimeout(gate.deadline);

@@ -610,6 +610,27 @@ export class AgentSessionWrapper implements SessionRuntime {
     );
   }
 
+  private async stopTurnForSteer(): Promise<void> {
+    this.gates.denyPending();
+    await this.inner.abort();
+    log.info("steer stopped the running turn", { sessionId: this.sessionId });
+  }
+
+  private startPrompt(command: Record<string, unknown>): void {
+    const images = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
+    this.inner.prompt(command.message as string, images?.length ? { images } : undefined).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      log.warn("prompt failed", { sessionId: this.sessionId, error });
+      this.pendingPromptOrigins = [];
+      for (const l of this.listeners) {
+        try {
+          l({ type: "prompt_failed", error: message });
+        } catch {
+        }
+      }
+    });
+  }
+
   private recordPromptOrigin(command: Record<string, unknown>): void {
     const rawOrigin = (command as { origin?: unknown }).origin;
     if (rawOrigin === undefined) return;
@@ -625,21 +646,8 @@ export class AgentSessionWrapper implements SessionRuntime {
 
     switch (type) {
       case "prompt": {
-        const promptImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
         this.recordPromptOrigin(command);
-        this.inner
-          .prompt(command.message as string, promptImages?.length ? { images: promptImages } : undefined)
-          .catch((error: unknown) => {
-            const message = error instanceof Error ? error.message : String(error);
-            log.warn("prompt failed", { sessionId: this.sessionId, error });
-            this.pendingPromptOrigins = [];
-            for (const l of this.listeners) {
-              try {
-                l({ type: "prompt_failed", error: message });
-              } catch {
-              }
-            }
-          });
+        this.startPrompt(command);
         return null;
       }
 
@@ -770,6 +778,11 @@ export class AgentSessionWrapper implements SessionRuntime {
       case "steer": {
         const steerImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
         this.recordPromptOrigin(command);
+        if (this.inner.isStreaming) {
+          await this.stopTurnForSteer();
+          this.startPrompt(command);
+          return null;
+        }
         await this.inner.steer(command.message as string, steerImages?.length ? steerImages : undefined);
         return null;
       }

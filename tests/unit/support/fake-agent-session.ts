@@ -26,6 +26,7 @@ export interface FakeAgentSession {
   actions(): string[];
   activeToolNames(): string[];
   customEntries(): FakeCustomEntry[];
+  beginTurn(): void;
 }
 
 export function createFakeAgentSession(
@@ -39,6 +40,7 @@ export function createFakeAgentSession(
   let model: { id: string; provider: string } = FAKE_MODELS[0];
   let promptFailure = options.rejectPrompts;
   let autoRetryEnabled = true;
+  let streaming = false;
 
   const customEntries: FakeCustomEntry[] = [];
 
@@ -59,7 +61,9 @@ export function createFakeAgentSession(
   const inner = {
     sessionId: options.sessionId ?? "session-1",
     sessionFile: "/tmp/pi-work-contract/session-1.jsonl",
-    isStreaming: false,
+    get isStreaming() {
+      return streaming;
+    },
     isCompacting: false,
     systemPrompt: "system prompt",
     get model() {
@@ -90,6 +94,7 @@ export function createFakeAgentSession(
     },
     abort: async () => {
       actions.push("abort");
+      streaming = false;
     },
     setModel: async (next: { id: string; provider: string }) => {
       model = next;
@@ -148,5 +153,8 @@ export function createFakeAgentSession(
     actions: () => [...actions],
     activeToolNames: () => [...activeTools],
     customEntries: () => [...customEntries],
+    beginTurn: () => {
+      streaming = true;
+    },
   };
 }
