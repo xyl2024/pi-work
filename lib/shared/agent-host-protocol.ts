@@ -2,8 +2,8 @@ import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
 import type { SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session-runtime";
 import type { SubagentTaskOrigin, SubagentTaskStatus, ToolSelection } from "./types";
-import type { SessionPermissionMode } from "./permission-mode";
-import type { SandboxPolicy } from "./sandbox-policy";
+
+import type { LegacyPermissionMode, SandboxPolicy } from "./sandbox-policy";
 import type { LlmAuditSource } from "./llm-audit-types";
 import type { BackgroundJobView } from "./background-jobs";
 
@@ -40,7 +40,7 @@ export interface AgentHostSessionOptions {
   stripDefaultSystemPromptSections?: boolean;
   persistToolSelection?: boolean;
   parentSessionId?: string;
-  permissionMode?: SessionPermissionMode;
+  permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;
   assistant?: boolean;
 }

@@ -16,7 +16,7 @@ import type {
 import type { ContextUsage } from "../../shared/session-runtime-state";
 import type { SessionEvent } from "../../shared/session-events";
 import type { AgentMessage, ToolSelection } from "../../shared/types";
-import { isBackgroundSessionSource } from "../../shared/permission-mode";
+import { isBackgroundSessionSource } from "../../shared/session-source-marker";
 import {
   isSandboxMode,
   isSandboxPolicy,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SANDBOX_POLICY,
+  LEGACY_PERMISSION_MODES,
   isApprovalPolicy,
+  isLegacyPermissionMode,
   isSandboxMode,
   isSandboxPolicy,
   parseSandboxPolicy,
@@ -58,6 +60,20 @@ describe("sandbox policy vocabulary", () => {
     expect(isSandboxPolicy({ mode: "read-only", approval: "ask" })).toBe(true);
     expect(isSandboxPolicy({ mode: "read-only" })).toBe(false);
     expect(isSandboxPolicy("read-only")).toBe(false);
+  });
+
+  it("keeps the legacy values readable without letting them become a policy", () => {
+    expect(LEGACY_PERMISSION_MODES).toEqual(["confirm", "full_access", "auto_deny"]);
+    for (const legacy of LEGACY_PERMISSION_MODES) {
+      expect(isLegacyPermissionMode(legacy)).toBe(true);
+      expect(isSandboxMode(legacy)).toBe(false);
+      expect(isSandboxPolicy({ mode: legacy, approval: "ask" })).toBe(false);
+    }
+    expect(isLegacyPermissionMode("read-only")).toBe(false);
+  });
+
+  it("reads unattended as the default policy rather than a third tier", () => {
+    expect(parseSandboxPolicy("auto_deny")).toEqual(DEFAULT_SANDBOX_POLICY);
   });
 
   it("compares by value", () => {
