@@ -18,7 +18,7 @@ Accepted。
 
 ## 决策
 
-- **一条通道，一个命令 kind**：协议里加 `{ kind: "query", sessionId, action }`，形状沿用 D11② 的 `{ kind, sessionId, action }`，与 `gates` 同构。动作目前三个：`background_jobs`、`subagent_tasks`、`stop_all_subagent_tasks`。
+- **一条通道，一个命令 kind**：协议里加 `{ kind: "query", sessionId, action }`，形状沿用 D11② 的 `{ kind, sessionId, action }`，与 `gates` 同构。动作目前四个：`background_jobs`、`subagent_tasks`、`stop_all_subagent_tasks`，以及 `session_context_usage`（子会话的实时上下文用量——子会话只在宿主里注册，母进程的注册表拿不到它，读会话文件只能给出 `live: false` 的估值）。
 - **只读动作用通道，唯一的写动作也走它**：前两个是读；`stop_all_subagent_tasks` 会改任务状态，但它要改的状态同样只在宿主里，另造一条写通道等于把同一块状态的两种访问拆到两条路上。命名上它仍然是 `query`：一次往返、一份路径、一种错误语义。
 - **宿主不在时不做冷启动**：母进程先看宿主是否在跑，在跑就问，不在跑就直接读本进程（此时本进程的表就是全部真相——宿主没起来，也就没有活作业和活任务）。查一个浮窗不该付一次宿主拉起的代价。
 - **返回值是明细，不是计数**：ticket 06 的 `work_status` 只给数量，够判空闲，不够画界面。通道返回作业的完整视图（含输出尾部，按 ADR-0090 的 16KB 上限）与逐任务的实时状态。
