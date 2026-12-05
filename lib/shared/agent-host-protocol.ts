@@ -237,10 +237,7 @@ export const AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS = [
   "set_auto_retry",
 ] as const;
 
-export const AGENT_HOST_LOCAL_SEND_COMMANDS = [
-  "emit_tree_update",
-  "apply_transient_sandbox_mode",
-] as const;
+export const AGENT_HOST_LOCAL_SEND_COMMANDS = ["emit_tree_update"] as const;
 
 export interface AgentHostCommandFrame {
   type: "command";

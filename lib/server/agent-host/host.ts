@@ -25,7 +25,6 @@ import type {
   SessionRuntimeBackgroundWork,
   SessionRuntimeCommand,
 } from "../../shared/session-runtime";
-import { isSandboxMode } from "../../shared/sandbox-policy";
 import { readBackgroundJobViews } from "../background-jobs-view";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
@@ -146,12 +145,6 @@ function applyGateAction(runtime: SessionRuntime, action: AgentHostGateAction): 
 
 function applyLocalCommand(runtime: SessionRuntime, command: SessionRuntimeCommand): void {
   if (command.type === "emit_tree_update") runtime.emitTreeUpdate();
-  else if (command.type === "apply_transient_sandbox_mode") {
-    if (!isSandboxMode(command.mode)) {
-      throw new Error(`Unknown sandbox mode: ${String(command.mode)}`);
-    }
-    runtime.applyTransientSandboxMode(command.mode);
-  }
 }
 
 function messageOf(error: unknown): string {

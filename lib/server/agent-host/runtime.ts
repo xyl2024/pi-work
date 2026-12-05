@@ -21,7 +21,6 @@ import {
   isSandboxMode,
   isSandboxPolicy,
   parseSandboxPolicy,
-  type SandboxMode,
   type SandboxPolicy,
 } from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
@@ -295,19 +294,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       else if (Array.isArray(selection) && selection.every((name) => typeof name === "string")) {
         toolSelection = [...(selection as string[])];
       }
-    },
-    applyTransientSandboxMode(mode: SandboxMode) {
-      if (sandboxPolicy.mode === mode) return;
-      void requestCommand({
-        kind: "send",
-        sessionId,
-        command: { type: "apply_transient_sandbox_mode", mode },
-      }).catch((error: unknown) => {
-        log.warn("applying a transient sandbox mode in the agent host failed", {
-          sessionId,
-          error: String(error),
-        });
-      });
     },
     emitSuggestion(publication: SessionRuntimeSuggestion) {
       emitLocal({ type: "suggested_prompt", ...publication });

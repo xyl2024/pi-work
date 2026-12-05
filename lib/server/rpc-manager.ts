@@ -82,7 +82,6 @@ import {
   isSandboxPolicy,
   parseSandboxPolicyInput,
   type LegacyPermissionMode,
-  type SandboxMode,
   type SandboxPolicy,
 } from "../shared/sandbox-policy";
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
@@ -202,14 +201,6 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   get sandboxPolicy(): SandboxPolicy {
     return this._sandboxPolicy;
-  }
-
-  applyTransientSandboxMode(mode: SandboxMode): void {
-    if (this.background) return;
-    if (this._sandboxPolicy.mode === mode) return;
-    this._sandboxPolicy = { ...this._sandboxPolicy, mode };
-    this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
-    log.info("sandbox mode applied without persisting", { sessionId: this.sessionId, mode });
   }
 
   get isBackgroundSession(): boolean {

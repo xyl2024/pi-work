@@ -306,7 +306,6 @@ describe("agent host activity sources", () => {
       rename: async () => {},
       backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
       setToolSelection: () => {},
-      applyTransientSandboxMode: () => {},
       emitSuggestion: () => {},
       emitTreeUpdate: () => {},
       onEvent: () => () => {},
