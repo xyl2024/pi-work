@@ -11,8 +11,9 @@ import {
   type AgentHostOpenSessionRequest,
   type AgentHostSessionSnapshot,
 } from "../../shared/agent-host-protocol";
-import type { SessionRuntime } from "../../shared/session-runtime";
+import type { SessionBackgroundWork, SessionRuntime } from "../../shared/session-runtime";
 import { createLogger } from "../logger";
+import { countSessionBackgroundWork } from "../session-background-work";
 import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host");
@@ -55,6 +56,7 @@ export interface AgentHostOptions {
   openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime>;
   idleExitMs: number;
   onStop(reason: AgentHostStopReason): void;
+  countWork?: (sessionId: string) => SessionBackgroundWork;
   now?: () => number;
   timers?: AgentHostTimers;
 }
@@ -111,6 +113,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
   const { link } = options;
   const now = options.now ?? (() => Date.now());
   const timers = options.timers ?? systemTimers;
+  const countWork = options.countWork ?? countSessionBackgroundWork;
   const sessions = new Map<string, HostSession>();
   let idleHandle: unknown = null;
   let stopped = false;
@@ -235,6 +238,10 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
         }
         entry.subscribed = false;
         respondOk(frame.id, { subscribed: false });
+        return;
+      }
+      case "work_status": {
+        respondOk(frame.id, countWork(command.sessionId));
         return;
       }
       case "send":

@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { ContextUsage } from "@/lib/shared/session-runtime-state";
 import type { SessionEvent, SessionEventMessage } from "@/lib/shared/session-events";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
+import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
+import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
+import {
+  createSubagentTaskManager,
+  setSubagentTaskManagerForTests,
+} from "@/lib/server/subagent-tasks";
+import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./subagent-runtime";
 
 export interface SessionRuntimeProbe {
   runtime: SessionRuntime;
@@ -25,6 +32,27 @@ function agentSettled(): SessionEvent {
 
 function userMessage(text: string): SessionEventMessage {
   return { role: "user", content: [{ type: "text", text }] };
+}
+
+function subagentConfig(): SubagentTaskConfigSnapshot {
+  return {
+    subagentName: "codebase_explorer",
+    cwd: "/tmp/work",
+    model: { provider: "provider-1", modelId: "model-1" },
+    thinkingLevel: "low",
+    permissionMode: "full_access",
+    tools: ["read"],
+    systemPrompt: { kind: "prefix", text: "Explore only." },
+    timeoutMs: 60_000,
+  };
+}
+
+function stalledManager() {
+  return createSubagentTaskManager({
+    runTurn: createScriptedRunner().runTurn,
+    timers: createFakeTimers().timers,
+    createChildSession: createChildSessionFactory().factory,
+  });
 }
 
 function oneTurn(): SessionEvent[] {
@@ -242,6 +270,56 @@ export function runSessionRuntimeContractTests(
       const { runtime } = await take();
       runtime.destroy();
       expect(runtime.snapshotPendingGates()).toEqual([]);
+    });
+
+    it("counts a handed-off background job as background work", async () => {
+      const { runtime } = await take();
+      const jobs = getBackgroundShellJobs();
+      const job = jobs.registerJob({ sessionId: runtime.sessionId, command: "sleep 60", cwd: "/tmp" });
+      try {
+        expect(await runtime.backgroundWork()).toEqual({ runningJobs: 1, unfinishedSubagentTasks: 0 });
+        job.markExited(0);
+        expect(await runtime.backgroundWork()).toEqual({ runningJobs: 0, unfinishedSubagentTasks: 0 });
+      } finally {
+        jobs.killSessionJobs(runtime.sessionId);
+      }
+    });
+
+    it("counts an unfinished subagent task as background work", async () => {
+      const { runtime } = await take();
+      const manager = stalledManager();
+      setSubagentTaskManagerForTests(manager);
+      try {
+        manager.spawn({
+          parentSessionId: runtime.sessionId,
+          description: "explore",
+          prompt: "look around",
+          config: subagentConfig(),
+        });
+        expect(await runtime.backgroundWork()).toEqual({ runningJobs: 0, unfinishedSubagentTasks: 1 });
+      } finally {
+        setSubagentTaskManagerForTests(null);
+      }
+      expect(await runtime.backgroundWork()).toEqual({ runningJobs: 0, unfinishedSubagentTasks: 0 });
+    });
+
+    it("stops its unfinished subagent tasks when the session is stopped", async () => {
+      const { runtime } = await take();
+      const manager = stalledManager();
+      setSubagentTaskManagerForTests(manager);
+      try {
+        const task = manager.spawn({
+          parentSessionId: runtime.sessionId,
+          description: "explore",
+          prompt: "look around",
+          config: subagentConfig(),
+        });
+        expect(manager.get(runtime.sessionId, task.taskId)?.status).toBe("creating");
+        await runtime.send({ type: "abort" });
+        expect(["stopping", "cancelled"]).toContain(manager.get(runtime.sessionId, task.taskId)?.status);
+      } finally {
+        setSubagentTaskManagerForTests(null);
+      }
     });
   });
 }

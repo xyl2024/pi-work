@@ -5,6 +5,7 @@ import type {
 } from "../../shared/agent-host-protocol";
 import type {
   SessionRuntime,
+  SessionRuntimeBackgroundWork,
   SessionRuntimeGates,
   SessionRuntimeListener,
   SessionRuntimeModel,
@@ -212,6 +213,10 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       void requestCommand({ kind: "send", sessionId, command: { type: "append_custom_entry", customType, data } }).catch((error: unknown) => {
         log.warn("append custom entry forwarded to the agent host failed", { sessionId, error: String(error) });
       });
+    },
+    async backgroundWork() {
+      await opened;
+      return await requestCommand({ kind: "work_status", sessionId }) as SessionRuntimeBackgroundWork;
     },
 
     setToolSelection(selection: unknown) {
