@@ -114,7 +114,11 @@ describe("h5 session source surface", () => {
   it("takes the permission dials and the thinking level from the surface", async () => {
     const port = new FakeH5Port();
     port.surface = surface({
-      session: { permissionMode: "full_access", allowedModels: null, thinkingLevel: "high" },
+      session: {
+        sandboxPolicy: { mode: "full-access", approval: "never" },
+        allowedModels: null,
+        thinkingLevel: "high",
+      },
     });
     const source = createH5SessionSource(port);
 

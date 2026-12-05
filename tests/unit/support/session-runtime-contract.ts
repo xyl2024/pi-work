@@ -78,7 +78,7 @@ function subagentConfig(): SubagentTaskConfigSnapshot {
     cwd: "/tmp/work",
     model: { provider: "provider-1", modelId: "model-1" },
     thinkingLevel: "low",
-    permissionMode: "full_access",
+    sandboxPolicy: { mode: "full-access", approval: "never" },
     tools: ["read"],
     systemPrompt: { kind: "prefix", text: "Explore only." },
     timeoutMs: 60_000,

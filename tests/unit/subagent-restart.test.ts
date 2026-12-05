@@ -197,7 +197,7 @@ const snapshot: SubagentTaskConfigSnapshot = {
   cwd: "/tmp/work",
   model: { provider: "p", modelId: "m-snapshot" },
   thinkingLevel: "high",
-  permissionMode: "full_access",
+  sandboxPolicy: { mode: "full-access", approval: "never" },
   tools: ["read"],
   systemPrompt: { kind: "prefix", text: "Explore only." },
   timeoutMs: 12_345,
@@ -446,7 +446,7 @@ describe("after a restart", () => {
     expect(config).toMatchObject({
       model: snapshot.model,
       thinkingLevel: snapshot.thinkingLevel,
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       allowedToolNames: ["read"],
       systemPromptPrefix: snapshot.systemPrompt.kind === "prefix" ? snapshot.systemPrompt.text : "",
       stripDefaultSystemPromptSections: true,
@@ -457,16 +457,28 @@ describe("after a restart", () => {
   });
 });
 
-describe("permission mode in the frozen config", () => {
-  it("reads a snapshot without a permission mode as auto deny and carries it into the start options", () => {
+describe("sandbox policy in the frozen config", () => {
+  it("reads a snapshot without a policy as the default and carries it into the start options", () => {
     const legacySnapshot: Record<string, unknown> = { ...snapshot };
+    delete legacySnapshot.sandboxPolicy;
     delete legacySnapshot.permissionMode;
     const parsed = parseSubagentConfigSnapshot(JSON.stringify(legacySnapshot));
-    expect(parsed?.permissionMode).toBe("auto_deny");
-    expect(subagentChildSessionStartOptions(parsed!, "parent-legacy-mode").permissionMode).toBe("auto_deny");
+    expect(parsed?.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
+    expect(subagentChildSessionStartOptions(parsed!, "parent-legacy-mode").sandboxPolicy).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
+  });
 
-    const invalid = parseSubagentConfigSnapshot(JSON.stringify({ ...legacySnapshot, permissionMode: "confirm" }));
-    expect(invalid?.permissionMode).toBe("auto_deny");
+  it("reads a legacy permissionMode snapshot as the policy it stood for", () => {
+    const legacySnapshot: Record<string, unknown> = { ...snapshot };
+    delete legacySnapshot.sandboxPolicy;
+    legacySnapshot.permissionMode = "full_access";
+    const parsed = parseSubagentConfigSnapshot(JSON.stringify(legacySnapshot));
+    expect(parsed?.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
+
+    const invalid = parseSubagentConfigSnapshot(JSON.stringify({ ...legacySnapshot, permissionMode: "yolo" }));
+    expect(invalid?.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
   });
 
   it("keeps the snapshot mode when a child session is reopened", async () => {
@@ -487,8 +499,11 @@ describe("permission mode in the frozen config", () => {
       subagentName: snapshot.subagentName,
     });
     expect(reopened.source).toBe("snapshot");
-    expect(reopened.config.permissionMode).toBe("full_access");
-    expect(subagentChildSessionStartOptions(reopened.config, parent).permissionMode).toBe("full_access");
+    expect(reopened.config.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
+    expect(subagentChildSessionStartOptions(reopened.config, parent).sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "never",
+    });
   });
 });
 
@@ -543,7 +558,7 @@ describe("legacy rows without a configuration snapshot", () => {
       cwd: "/tmp/legacy-project",
       model: { provider: "p", modelId: "m-legacy" },
       thinkingLevel: "low",
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       tools: ["read", "bash"],
       timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
     });

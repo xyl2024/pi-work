@@ -6,7 +6,7 @@ import { readSessionHeader } from "../sessions/header";
 import { startSessionRuntime } from "../session-runtime-open";
 import type { ToolSelection } from "../../shared/types";
 import type { MessageOrigin } from "../../shared/message-origin";
-import type { SessionPermissionMode } from "../../shared/permission-mode";
+import type { SandboxPolicy } from "../../shared/sandbox-policy";
 
 type RpcSessionSource = "scheduled" | "user" | "subagent" | "h5";
 
@@ -32,12 +32,12 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
       ...(spec.purpose ? { purpose: spec.purpose } : {}),
       ...(spec.origin ? { origin: spec.origin } : {}),
       ...(spec.session ? { session: spec.session } : {}),
-      ...(spec.permissionMode ? { permissionMode: spec.permissionMode } : {}),
+      ...(spec.sandboxPolicy ? { sandboxPolicy: spec.sandboxPolicy } : {}),
       ...(spec.abortSources ? { abortSources: spec.abortSources } : {}),
       ...(spec.confirmStop ? { confirmStop: true } : {}),
       ...(spec.onSession ? { onSession: spec.onSession } : {}),
     },
-    async (cwd, toolNames, source, policy, permissionMode) => {
+    async (cwd, toolNames, source, policy, sandboxPolicy) => {
       if (policy.kind === "reuse") {
         return await acquireReusedSession(policy.sessionId, {
           getLiveSession: (sessionId) => {
@@ -47,7 +47,7 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
           findSessionFile: (sessionId) => resolveSessionPath(sessionId),
           readSessionCwd: (sessionFile) => readSessionHeader(sessionFile)?.cwd ?? process.cwd(),
           reopenSession: (sessionId, sessionFile, sessionCwd) =>
-            startExistingSession(sessionId, sessionFile, sessionCwd, toolNames, source as RpcSessionSource, permissionMode),
+            startExistingSession(sessionId, sessionFile, sessionCwd, toolNames, source as RpcSessionSource, sandboxPolicy),
         });
       }
 
@@ -58,7 +58,7 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
         cwd,
         ...(toolNames !== undefined ? { toolNames } : {}),
         source: source as RpcSessionSource,
-        ...(permissionMode ? { options: { permissionMode } } : {}),
+        ...(sandboxPolicy ? { options: { sandboxPolicy } } : {}),
       });
       return { session: started.runtime, sessionId: tempKey, realSessionId: started.realSessionId };
     },
@@ -71,7 +71,7 @@ async function startExistingSession(
   cwd: string,
   toolNames: ToolSelection | undefined,
   source: RpcSessionSource,
-  permissionMode?: SessionPermissionMode,
+  sandboxPolicy?: SandboxPolicy,
 ): Promise<AcquiredTurnSession> {
   const started = await startSessionRuntime({
     sessionId,
@@ -79,7 +79,7 @@ async function startExistingSession(
     cwd,
     ...(toolNames !== undefined ? { toolNames } : {}),
     source,
-    ...(permissionMode ? { options: { permissionMode } } : {}),
+    ...(sandboxPolicy ? { options: { sandboxPolicy } } : {}),
   });
   return { session: started.runtime, sessionId, realSessionId: started.realSessionId };
 }

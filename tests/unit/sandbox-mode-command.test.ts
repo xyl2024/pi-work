@@ -107,6 +107,59 @@ describe("set_sandbox_mode", () => {
     expect(events.filter((e) => e.type === "sandbox_policy_changed")).toEqual([]);
   });
 
+  it("refuses an escalation outright when nobody can be asked, without waiting", async () => {
+    const { wrapper, events } = fakeWrapper("scheduled-escalation-1", "scheduled", WRITE_PROJECT_ASK, true);
+
+    const outcome = await wrapper.gates.runPermissionGate({
+      ...gateRequest("call-esc", "sandbox-escalation"),
+      targetMode: "full-access",
+      justification: "needs a toolchain outside the project",
+    });
+
+    expect(outcome.decision).toBe("deny");
+    const reason = outcome.decision === "deny" ? outcome.reason : "";
+    expect(reason).toContain("nobody can approve");
+    expect(reason).toContain("full-access");
+    expect(reason).not.toContain("Denied by user");
+    expect(events.filter((event) => event.type === "permission_request")).toEqual([]);
+    expect(wrapper.snapshotPendingGates()).toEqual([]);
+  });
+
+  it("asks nothing at all in an unattended session whose approval is never", async () => {
+    const { wrapper, events } = fakeWrapper(
+      "scheduled-never-1",
+      "scheduled",
+      { mode: "workspace-write", approval: "never" },
+      true,
+    );
+
+    const outcome = await wrapper.gates.runPermissionGate({
+      ...gateRequest("call-esc", "sandbox-escalation"),
+      targetMode: "full-access",
+      justification: "needs a toolchain outside the project",
+    });
+
+    expect(outcome.decision).toBe("deny");
+    const reason = outcome.decision === "deny" ? outcome.reason : "";
+    expect(reason).toContain("never asks");
+    expect(events.filter((event) => event.type === "permission_request")).toEqual([]);
+    expect(wrapper.snapshotPendingGates()).toEqual([]);
+  });
+
+  it("still asks in an attended session that is allowed to ask", async () => {
+    const { wrapper, events } = fakeWrapper("attended-1");
+
+    const pending = wrapper.gates.runPermissionGate({
+      ...gateRequest("call-esc", "sandbox-escalation"),
+      targetMode: "full-access",
+      justification: "needs a toolchain outside the project",
+    });
+
+    expect(events.filter((event) => event.type === "permission_request")).toHaveLength(1);
+    wrapper.gates.resolvePermission("call-esc", "allowed_once");
+    await expect(pending).resolves.toEqual({ decision: "allow" });
+  });
+
   it("neither approves nor denies a gate that is already waiting", async () => {
     const { wrapper } = fakeWrapper("toggling-session-4");
     const pending = wrapper.gates.runPermissionGate(gateRequest("call-1", "rm -rf"));

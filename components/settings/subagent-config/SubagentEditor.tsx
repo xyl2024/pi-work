@@ -6,9 +6,12 @@ import { useI18n } from "@/hooks/useI18n";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
-  DEFAULT_BACKGROUND_PERMISSION_MODE,
-  type BackgroundPermissionMode,
-} from "@/lib/shared/permission-mode";
+  APPROVAL_POLICIES,
+  DEFAULT_SANDBOX_POLICY,
+  SANDBOX_MODES,
+  SANDBOX_MODE_LABEL,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 import {
   DEFAULT_SUBAGENT_BOT,
   DEFAULT_SUBAGENT_TIMEOUT_MS,
@@ -35,7 +38,7 @@ interface Draft {
   tools: string[];
   model: { provider: string; modelId: string } | null;
   thinkingLevel: SubagentThinkingLevel;
-  permissionMode: BackgroundPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   bot: SubagentBotAppearance;
   timeoutMinutes: string;
 }
@@ -50,7 +53,7 @@ function draftFromProfile(profile: SubagentProfile | null): Draft {
       tools: [...SUBAGENT_DEFAULT_TOOL_IDS, "bash", "powershell"],
       model: null,
       thinkingLevel: "off",
-      permissionMode: DEFAULT_BACKGROUND_PERMISSION_MODE,
+      sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
       bot: { ...DEFAULT_SUBAGENT_BOT },
       timeoutMinutes: String(Math.round(DEFAULT_SUBAGENT_TIMEOUT_MS / 60_000)),
     };
@@ -63,7 +66,7 @@ function draftFromProfile(profile: SubagentProfile | null): Draft {
     tools: [...profile.tools],
     model: profile.model ? { ...profile.model } : null,
     thinkingLevel: profile.thinkingLevel,
-    permissionMode: profile.permissionMode,
+    sandboxPolicy: profile.sandboxPolicy,
     bot: { ...profile.bot, parts: [...profile.bot.parts], accessories: [...profile.bot.accessories] },
     timeoutMinutes: String(Math.round(profile.timeoutMs / 60_000)),
   };
@@ -129,7 +132,7 @@ export function SubagentEditor({
         tools: draft.tools,
         model: draft.model,
         thinkingLevel: draft.thinkingLevel,
-        permissionMode: draft.permissionMode,
+        sandboxPolicy: draft.sandboxPolicy,
         bot: draft.bot,
         timeoutMs,
       };
@@ -234,15 +237,30 @@ export function SubagentEditor({
             </Field>
           </div>
 
-          <Field label={t("Dangerous commands")}>
+          <Field label={t("Sandbox mode")}>
             <Select
-              value={draft.permissionMode}
+              value={draft.sandboxPolicy.mode}
+              required
+              options={SANDBOX_MODES.map((mode) => ({ value: mode, label: t(SANDBOX_MODE_LABEL[mode]) }))}
+              onChange={(mode) => {
+                const next = SANDBOX_MODES.find((candidate) => candidate === mode);
+                if (next) patch({ sandboxPolicy: { ...draft.sandboxPolicy, mode: next } });
+              }}
+            />
+          </Field>
+
+          <Field label={t("Approval")}>
+            <Select
+              value={draft.sandboxPolicy.approval}
               required
               options={[
-                { value: "auto_deny", label: t("Auto-deny") },
-                { value: "full_access", label: t("Full access") },
+                { value: "ask", label: t("Ask before approving") },
+                { value: "never", label: t("Never ask") },
               ]}
-              onChange={(value) => patch({ permissionMode: value as BackgroundPermissionMode })}
+              onChange={(approval) => {
+                const next = APPROVAL_POLICIES.find((candidate) => candidate === approval);
+                if (next) patch({ sandboxPolicy: { ...draft.sandboxPolicy, approval: next } });
+              }}
             />
           </Field>
 

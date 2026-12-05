@@ -161,7 +161,7 @@ describe("openManagementPanel selection", () => {
 const CONFIG_SAVED: OpenApiExecutionConfig = {
   model: null,
   toolNames: null,
-  permissionMode: "full_access",
+  sandboxPolicy: { mode: "full-access", approval: "never" },
   thinkingLevel: null,
 };
 
@@ -169,7 +169,7 @@ describe("openManagementPanel dirty drafts", () => {
   const CONFIG: OpenApiExecutionConfig = {
     model: null,
     toolNames: null,
-    permissionMode: "full_access",
+    sandboxPolicy: { mode: "full-access", approval: "never" },
     thinkingLevel: null,
   };
 
@@ -298,7 +298,10 @@ describe("openManagementPanel H5 drafts", () => {
     openManagementPanel.setH5Draft("/ws/a", H5_SAVED, H5_SAVED);
     expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(false);
 
-    openManagementPanel.setH5Draft("/ws/a", { ...H5_SAVED, permissionMode: "full_access" });
+    openManagementPanel.setH5Draft("/ws/a", {
+      ...H5_SAVED,
+      sandboxPolicy: { mode: "read-only", approval: "ask" },
+    });
     expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "h5")).toBe(true);
     expect(selectOpenManagementDraftDirty(openManagementPanel.get(), "/ws/a", "api")).toBe(false);
   });

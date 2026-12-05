@@ -4,7 +4,7 @@ import { getSchedulerDb } from "./db";
 import { recordRunStart, type ScheduledTask } from "./store";
 import { runTask } from "./runner";
 import type { TaskNotification } from "@/lib/shared/notifications";
-import { resolveBackgroundPermissionMode } from "@/lib/shared/permission-mode";
+import { parseStoredSandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { createLogger } from "../logger";
 
 const log = createLogger("scheduler/loop");
@@ -55,6 +55,7 @@ interface TaskRow {
   model_id: string | null;
   thinking_level: string | null;
   tool_names: string | null;
+  sandbox_policy: string | null;
   permission_mode: string | null;
   max_lifetime_ms: number | null;
   timezone: string | null;
@@ -100,7 +101,7 @@ function rowToTask(row: TaskRow): ScheduledTask {
     modelId: row.model_id,
     thinkingLevel: row.thinking_level,
     toolNames,
-    permissionMode: resolveBackgroundPermissionMode(row.permission_mode),
+    sandboxPolicy: parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode),
     maxLifetimeMs: row.max_lifetime_ms,
     timezone: row.timezone ?? "UTC",
     notification: parseNotification(row.notification),
@@ -117,7 +118,7 @@ function loadDueTasks(now: number): ScheduledTask[] {
   const rows = getSchedulerDb()
     .prepare(
       `SELECT id, name, cron, cwd, prompt, enabled, provider, model_id,
-              thinking_level, tool_names, permission_mode, max_lifetime_ms, timezone, notification, source, created_at, updated_at,
+              thinking_level, tool_names, sandbox_policy, permission_mode, max_lifetime_ms, timezone, notification, source, created_at, updated_at,
               last_run_at, next_run_at
          FROM scheduled_tasks
         WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?

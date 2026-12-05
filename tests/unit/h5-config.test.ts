@@ -56,7 +56,7 @@ describe("normalizeH5Config", () => {
         slug: "abc",
         allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
         toolNames: ["read", "bash"],
-        permissionMode: "full_access",
+        sandboxPolicy: { mode: "full-access", approval: "never" },
         thinkingLevel: "high",
       }),
     ).toEqual({
@@ -64,7 +64,7 @@ describe("normalizeH5Config", () => {
       slug: "abc",
       allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
       toolNames: ["read", "bash"],
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       thinkingLevel: "high",
     });
   });
@@ -82,11 +82,31 @@ describe("normalizeH5Config", () => {
     expect(() => normalizeH5Config({ toolNames: ["read", 7] })).toThrow(/toolNames/);
   });
 
-  it("accepts only the two foreground permission modes", () => {
-    expect(normalizeH5Config({ permissionMode: "confirm" }).permissionMode).toBe("confirm");
-    expect(normalizeH5Config({ permissionMode: "full_access" }).permissionMode).toBe("full_access");
-    expect(normalizeH5Config({}).permissionMode).toBe("confirm");
-    expect(() => normalizeH5Config({ permissionMode: "auto_deny" })).toThrow(/permissionMode/);
+  it("defaults to writing this project while asking", () => {
+    expect(normalizeH5Config({}).sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
+  });
+
+  it("reads the legacy permissionMode value as the policy it stood for", () => {
+    expect(normalizeH5Config({ permissionMode: "confirm" }).sandboxPolicy).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
+    expect(normalizeH5Config({ permissionMode: "full_access" }).sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "never",
+    });
+    expect(normalizeH5Config({ permissionMode: "auto_deny" }).sandboxPolicy).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
+  });
+
+  it("rejects a policy that is not a sandbox mode plus an approval", () => {
+    expect(() => normalizeH5Config({ sandboxPolicy: { mode: "yolo", approval: "ask" } })).toThrow(
+      /sandboxPolicy/,
+    );
+    expect(() => normalizeH5Config({ sandboxPolicy: { mode: "read-only" } })).toThrow(/sandboxPolicy/);
+    expect(() => normalizeH5Config({ permissionMode: "yolo" })).toThrow(/sandboxPolicy/);
   });
 
   it("rejects an unknown thinking level and keeps a known one", () => {
@@ -175,7 +195,7 @@ describe("validateH5ConfigInput", () => {
       validateH5ConfigInput({
         allowedModels: null,
         toolNames: ["read"],
-        permissionMode: "full_access",
+        sandboxPolicy: { mode: "full-access", approval: "never" },
         thinkingLevel: null,
       }),
     ).toEqual({
@@ -183,7 +203,7 @@ describe("validateH5ConfigInput", () => {
       slug: null,
       allowedModels: null,
       toolNames: ["read"],
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       thinkingLevel: null,
     });
   });
@@ -200,7 +220,7 @@ describe("h5ConfigEquals", () => {
       slug: "abc",
       allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
       toolNames: ["read"],
-      permissionMode: "confirm",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       thinkingLevel: null,
     });
 

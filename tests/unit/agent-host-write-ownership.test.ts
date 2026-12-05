@@ -138,7 +138,7 @@ const snapshot: SubagentTaskConfigSnapshot = {
   cwd: "/tmp/project",
   model: { provider: "p", modelId: "m-snapshot" },
   thinkingLevel: "high",
-  permissionMode: "auto_deny",
+  sandboxPolicy: { mode: "workspace-write", approval: "ask" },
   tools: ["read"],
   systemPrompt: { kind: "prefix", text: "Explore only." },
   timeoutMs: 12_345,

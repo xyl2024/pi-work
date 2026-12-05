@@ -18,7 +18,6 @@ import {
 } from "../../shared/h5-limits";
 import { resolveSessionPath } from "../session-reader";
 import { readSessionSandboxPolicy } from "../session-sandbox-policy";
-import { parseSandboxPolicy } from "../../shared/sandbox-policy";
 import { listH5Sessions } from "./h5-session-list";
 import {
   bindH5Session,
@@ -128,7 +127,7 @@ function json(body: unknown, status: number): Response {
 function h5RuntimeOptions(config: H5Config): StartRpcSessionOptions {
   const model = config.allowedModels?.[0];
   return {
-    permissionMode: config.permissionMode,
+    sandboxPolicy: config.sandboxPolicy,
     permissionGateTimeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
     persistToolSelection: true,
     ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
@@ -151,7 +150,7 @@ function holdChannelPermissionMode(
   wrapper: SessionRuntime,
   config: H5Config,
 ): void {
-  wrapper.applyTransientSandboxMode(parseSandboxPolicy(config.permissionMode).mode);
+  wrapper.applyTransientSandboxMode(config.sandboxPolicy.mode);
 }
 
 function adoptBoundSession(sessionId: string, config: H5Config): void {

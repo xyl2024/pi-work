@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +29,7 @@ function writeProfilesDb(
       model_provider TEXT,
       model_id       TEXT,
       thinking_level TEXT NOT NULL,
+      sandbox_policy TEXT,
       permission_mode TEXT,
       bot            TEXT NOT NULL,
       timeout_ms     INTEGER NOT NULL,
@@ -39,8 +41,8 @@ function writeProfilesDb(
   const insert = db.prepare(`
     INSERT INTO subagent_profiles
       (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
-       thinking_level, permission_mode, bot, timeout_ms, builtin, created_at, updated_at)
-    VALUES (?, ?, ?, 0, '["read"]', NULL, NULL, 'off', 'auto_deny', '{}', 30000, 1, 1, 1)
+       thinking_level, sandbox_policy, bot, timeout_ms, builtin, created_at, updated_at)
+    VALUES (?, ?, ?, 0, '["read"]', NULL, NULL, 'off', NULL, '{}', 30000, 1, 1, 1)
   `);
   for (const row of rows) insert.run(row.name, row.description ?? "seed", `${row.name} prompt`);
   db.pragma(`user_version = ${version}`);
@@ -59,6 +61,8 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+const DEFAULT_POLICY: SandboxPolicy = { mode: "workspace-write", approval: "ask" };
+
 describe("subagent profile store", () => {
   it("seeds the built-ins into an empty database", async () => {
     resetStoreGlobals();
@@ -73,7 +77,7 @@ describe("subagent profile store", () => {
       expect(profile.tools).toContain("read");
       expect(profile.bot.shapeId).toBeTruthy();
       expect(profile.timeoutMs).toBeGreaterThanOrEqual(10_000);
-      expect(profile.permissionMode).toBe("auto_deny");
+      expect(profile.sandboxPolicy).toEqual(DEFAULT_POLICY);
     }
 
     const implementer = profiles.find((profile) => profile.name === "implementer");
@@ -93,7 +97,7 @@ describe("subagent profile store", () => {
     const seed = BUILTIN_SUBAGENT_SEEDS.find((profile) => profile.name === "web_searcher");
     expect(seed).toBeDefined();
     expect(seed!.tools).toEqual(["web_search", "web_fetch", "bash", "read", "write", "edit"]);
-    expect(seed!.permissionMode).toBe("auto_deny");
+    expect(seed!.sandboxPolicy).toEqual(DEFAULT_POLICY);
     expect(seed!.model).toBeNull();
     expect(seed!.thinkingLevel).toBe("off");
     expect(seed!.tools).not.toEqual(subagentTools(process.platform));
@@ -144,14 +148,14 @@ describe("subagent profile store", () => {
     expect(upgraded.map((profile) => profile.name).sort()).toEqual([
       "codebase_explorer", "implementer", "web_searcher",
     ]);
-    expect(upgraded.find((profile) => profile.name === "codebase_explorer")?.permissionMode).toBe("auto_deny");
+    expect(upgraded.find((profile) => profile.name === "codebase_explorer")?.sandboxPolicy).toEqual(DEFAULT_POLICY);
     const implementer = upgraded.find((profile) => profile.name === "implementer");
     expect(implementer?.inheritSystemPrompt).toBe(true);
     expect(implementer?.tools).toEqual(["read", "edit", "write", "bash"]);
-    expect(implementer?.permissionMode).toBe("auto_deny");
+    expect(implementer?.sandboxPolicy).toEqual(DEFAULT_POLICY);
     const columns = (getSubagentDb().prepare("PRAGMA table_info(subagent_profiles)").all() as Array<{ name: string }>)
       .map((column) => column.name);
-    expect(columns).toContain("permission_mode");
+    expect(columns).toContain("sandbox_policy");
 
     expect(deleteSubagentProfile("implementer")).toBe(true);
     resetStoreGlobals();
@@ -235,19 +239,24 @@ describe("subagent profile store", () => {
       tools: ["read", "write"],
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       bot: { expression: 3, stateKey: "writing", shapeId: "cloud", parts: ["hands"], accessories: [] },
       timeoutMs: 60_000,
     });
     expect(created.builtin).toBe(false);
     expect(created.model).toEqual({ provider: "anthropic", modelId: "claude" });
-    expect(created.permissionMode).toBe("full_access");
+    expect(created.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
 
-    const updated = updateSubagentProfile({ ...created, description: "Updated.", tools: ["read"], permissionMode: "auto_deny" });
+    const updated = updateSubagentProfile({
+      ...created,
+      description: "Updated.",
+      tools: ["read"],
+      sandboxPolicy: DEFAULT_POLICY,
+    });
     expect(updated.description).toBe("Updated.");
     expect(updated.tools).toEqual(["read"]);
-    expect(updated.permissionMode).toBe("auto_deny");
-    expect(getSubagentProfile("docs_writer")?.permissionMode).toBe("auto_deny");
+    expect(updated.sandboxPolicy).toEqual(DEFAULT_POLICY);
+    expect(getSubagentProfile("docs_writer")?.sandboxPolicy).toEqual(DEFAULT_POLICY);
     expect(updated.updatedAt).toBeGreaterThanOrEqual(updated.createdAt);
 
     expect(getSubagentProfile("docs_writer")).not.toBeNull();
@@ -277,19 +286,25 @@ describe("subagent profile store", () => {
     expect(updated.tools).toEqual(["read"]);
   });
 
-  it("lets a built-in profile's permission mode be edited", async () => {
+  it("lets a built-in profile's sandbox policy be edited", async () => {
     resetStoreGlobals();
     const { getSubagentProfile, updateSubagentProfile } = await import("@/lib/server/subagent-profiles");
     const explorer = getSubagentProfile("codebase_explorer")!;
-    expect(explorer.permissionMode).toBe("auto_deny");
-    const updated = updateSubagentProfile({ ...explorer, permissionMode: "full_access" });
+    expect(explorer.sandboxPolicy).toEqual(DEFAULT_POLICY);
+    const updated = updateSubagentProfile({
+      ...explorer,
+      sandboxPolicy: { mode: "full-access", approval: "never" },
+    });
     expect(updated.builtin).toBe(true);
-    expect(updated.permissionMode).toBe("full_access");
-    expect(getSubagentProfile("codebase_explorer")?.permissionMode).toBe("full_access");
-    updateSubagentProfile({ ...explorer, permissionMode: "auto_deny" });
+    expect(updated.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
+    expect(getSubagentProfile("codebase_explorer")?.sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "never",
+    });
+    updateSubagentProfile({ ...explorer, sandboxPolicy: DEFAULT_POLICY });
   });
 
-  it("reads NULL, empty and unknown stored permission modes as auto deny", async () => {
+  it("reads a legacy permission_mode column as the policy it stood for", async () => {
     resetStoreGlobals();
     const { getSubagentDb } = await import("@/lib/server/subagent-store");
     const { getSubagentProfile, listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
@@ -297,13 +312,43 @@ describe("subagent profile store", () => {
     const insert = getSubagentDb().prepare(`
       INSERT INTO subagent_profiles
         (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
-         thinking_level, permission_mode, bot, timeout_ms, builtin, created_at, updated_at)
-      VALUES (?, 'd', 'p', 0, '["read"]', NULL, NULL, 'off', ?, '{}', 30000, 0, 1, 1)
+         thinking_level, sandbox_policy, permission_mode, bot, timeout_ms, builtin, created_at, updated_at)
+      VALUES (?, 'd', 'p', 0, '["read"]', NULL, NULL, 'off', ?, ?, '{}', 30000, 0, 1, 1)
     `);
-    for (const [name, mode] of [["legacy_null_mode", null], ["legacy_empty_mode", ""], ["legacy_unknown_mode", "confirm"]] as const) {
-      insert.run(name, mode);
-      expect(getSubagentProfile(name)?.permissionMode).toBe("auto_deny");
+    const cases: Array<[string, string | null, string | null, unknown]> = [
+      ["legacy_null_mode", null, null, DEFAULT_POLICY],
+      ["legacy_empty_mode", null, "", DEFAULT_POLICY],
+      ["legacy_unknown_mode", null, "yolo", DEFAULT_POLICY],
+      ["legacy_auto_deny", null, "auto_deny", DEFAULT_POLICY],
+      ["legacy_full_access", null, "full_access", { mode: "full-access", approval: "never" }],
+      ["stored_policy", JSON.stringify({ mode: "read-only", approval: "ask" }), "full_access", { mode: "read-only", approval: "ask" }],
+    ];
+    for (const [name, stored, legacy, expected] of cases) {
+      insert.run(name, stored, legacy);
+      expect(getSubagentProfile(name)?.sandboxPolicy).toEqual(expected);
     }
+  });
+
+  it("writes only the new shape when a profile is saved", async () => {
+    resetStoreGlobals();
+    const { getSubagentDb } = await import("@/lib/server/subagent-store");
+    const { createSubagentProfile } = await import("@/lib/server/subagent-profiles");
+    createSubagentProfile({
+      name: "shape_writer",
+      description: "d",
+      systemPrompt: "p",
+      tools: ["read"],
+      model: null,
+      thinkingLevel: "off",
+      sandboxPolicy: { mode: "read-only", approval: "never" },
+      bot: { expression: 3, stateKey: "writing", shapeId: "cloud", parts: [], accessories: [] },
+      timeoutMs: 60_000,
+    });
+    const row = getSubagentDb()
+      .prepare("SELECT sandbox_policy, permission_mode FROM subagent_profiles WHERE name = 'shape_writer'")
+      .get() as { sandbox_policy: string | null; permission_mode: string | null };
+    expect(JSON.parse(row.sandbox_policy ?? "null")).toEqual({ mode: "read-only", approval: "never" });
+    expect(row.permission_mode).toBeNull();
   });
 
   it("refuses a duplicate name", async () => {
@@ -421,18 +466,25 @@ describe("normalizeSubagentProfileInput", () => {
     expect(input.model).toBeNull();
     expect(input.inheritSystemPrompt).toBe(false);
     expect(input.thinkingLevel).toBe("off");
-    expect(input.permissionMode).toBe("auto_deny");
+    expect(input.sandboxPolicy).toEqual(DEFAULT_POLICY);
     expect(input.timeoutMs).toBeGreaterThan(0);
     expect(input.bot.shapeId).toBeTruthy();
   });
 
-  it("round-trips the background permission mode and rejects unknown values", async () => {
+  it("round-trips the sandbox policy and rejects unknown values", async () => {
     const { normalizeSubagentProfileInput, SubagentProfileError } = await import("@/lib/server/subagent-profiles");
     const base = { name: "modes", description: "d", systemPrompt: "p", tools: ["read"] };
-    expect(normalizeSubagentProfileInput({ ...base, permissionMode: "full_access" }).permissionMode).toBe("full_access");
-    expect(normalizeSubagentProfileInput({ ...base, permissionMode: "auto_deny" }).permissionMode).toBe("auto_deny");
-    for (const permissionMode of ["confirm", "yolo", ""]) {
-      expect(() => normalizeSubagentProfileInput({ ...base, permissionMode })).toThrow(SubagentProfileError);
+    const fullAccess = { mode: "full-access", approval: "never" } as const;
+    expect(normalizeSubagentProfileInput({ ...base, sandboxPolicy: fullAccess }).sandboxPolicy).toEqual(fullAccess);
+    expect(normalizeSubagentProfileInput({ ...base, sandboxPolicy: DEFAULT_POLICY }).sandboxPolicy).toEqual(DEFAULT_POLICY);
+    expect(normalizeSubagentProfileInput({ ...base, permissionMode: "full_access" } as never).sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "never",
+    });
+    for (const sandboxPolicy of ["yolo", "", { mode: "yolo", approval: "ask" }, { approval: "ask" }]) {
+      expect(() => normalizeSubagentProfileInput({ ...base, sandboxPolicy } as never)).toThrow(
+        SubagentProfileError,
+      );
     }
   });
 });

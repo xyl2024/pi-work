@@ -414,7 +414,7 @@ describe("open api session lifecycle", () => {
     saveOpenApiExecutionConfig("/work", {
       model: { provider: "openai", modelId: "gpt-5" },
       toolNames: ["read", "edit"],
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "read-only", approval: "ask" },
       thinkingLevel: "high",
     });
     const wrapper = fakeWrapper();
@@ -430,7 +430,7 @@ describe("open api session lifecycle", () => {
       toolNames: ["read", "edit"],
       source: "scheduled",
       options: {
-        permissionMode: "auto_deny",
+        sandboxPolicy: { mode: "read-only", approval: "ask" },
         model: { provider: "openai", modelId: "gpt-5" },
         thinkingLevel: "high",
       },
@@ -438,14 +438,16 @@ describe("open api session lifecycle", () => {
   });
 
   it("terminating after a config change clears the mapping so the next prompt rebuilds", async () => {
-    saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    saveOpenApiExecutionConfig("/work", { sandboxPolicy: { mode: "workspace-write", approval: "ask" } });
     const wrapper = fakeWrapper({ isAlive: true });
     rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     await prompt(rpcOpenApiPort, { prompt: "first" }, tokenFor("/work"));
     expect(sessionMapping()["/work"]?.sessionId).toBe("real-1");
 
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
-    const { changed } = saveOpenApiExecutionConfig("/work", { permissionMode: "full_access" });
+    const { changed } = saveOpenApiExecutionConfig("/work", {
+      sandboxPolicy: { mode: "full-access", approval: "never" },
+    });
     expect(changed).toBe(true);
     terminateOpenApiSession("/work");
 
@@ -474,7 +476,7 @@ describe("open api session lifecycle", () => {
   });
 
   it("keeps the live session across an unchanged config save", async () => {
-    saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    saveOpenApiExecutionConfig("/work", { sandboxPolicy: { mode: "workspace-write", approval: "ask" } });
     const { changed } = saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
     expect(changed).toBe(false);
 

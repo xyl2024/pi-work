@@ -8,7 +8,7 @@ import { getRpcSession } from "./session-registry";
 import { readSessionSandboxPolicy, readSessionSandboxPolicies } from "./session-sandbox-policy";
 import { resolveBackgroundSessionIdentity } from "./session-identity";
 import { listSubagentChildConfigSnapshots } from "./subagent-store";
-import { listRunSessionPermissionModes } from "./scheduler/store";
+import { listRunSessionSandboxPolicies } from "./scheduler/store";
 
 export interface SessionSandboxState {
   policy: SandboxPolicy;
@@ -18,8 +18,8 @@ export interface SessionSandboxState {
 function snapshotPolicy(configSnapshot: string | null): SandboxPolicy {
   if (!configSnapshot) return { ...DEFAULT_SANDBOX_POLICY };
   try {
-    const parsed = JSON.parse(configSnapshot) as { permissionMode?: unknown };
-    return parseSandboxPolicy(parsed.permissionMode);
+    const parsed = JSON.parse(configSnapshot) as { sandboxPolicy?: unknown; permissionMode?: unknown };
+    return parseSandboxPolicy(parsed.sandboxPolicy ?? parsed.permissionMode);
   } catch {
     return { ...DEFAULT_SANDBOX_POLICY };
   }
@@ -31,13 +31,13 @@ export function resolveSessionSandboxPolicy(sessionId: string): SessionSandboxSt
     return { policy: live.sandboxPolicy, background: live.isBackgroundSession };
   }
 
-  const { subagentTask, scheduledPermissionMode } = resolveBackgroundSessionIdentity(sessionId);
+  const { subagentTask, scheduledSandboxPolicy } = resolveBackgroundSessionIdentity(sessionId);
   if (subagentTask) {
     return { policy: snapshotPolicy(subagentTask.configSnapshot), background: true };
   }
 
-  if (scheduledPermissionMode !== null) {
-    return { policy: parseSandboxPolicy(scheduledPermissionMode), background: true };
+  if (scheduledSandboxPolicy !== null) {
+    return { policy: scheduledSandboxPolicy, background: true };
   }
 
   return { policy: readSessionSandboxPolicy(sessionId), background: false };
@@ -52,7 +52,7 @@ export function resolveSessionSandboxPolicies(
       subagentSnapshots.set(row.childSessionId, row.configSnapshot);
     }
   }
-  const runModes = listRunSessionPermissionModes();
+  const runPolicies = listRunSessionSandboxPolicies();
   const sidecarPolicies = readSessionSandboxPolicies();
 
   const resolved: Record<string, SessionSandboxState> = {};
@@ -72,9 +72,9 @@ export function resolveSessionSandboxPolicies(
       };
       continue;
     }
-    const runMode = runModes[sessionId];
-    if (runMode) {
-      resolved[sessionId] = { policy: parseSandboxPolicy(runMode), background: true };
+    const runPolicy = runPolicies[sessionId];
+    if (runPolicy) {
+      resolved[sessionId] = { policy: runPolicy, background: true };
       continue;
     }
     resolved[sessionId] = {
