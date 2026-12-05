@@ -156,17 +156,17 @@ export type IgnoredSessionEventType = Exclude<SessionEventType, ReducedSessionEv
 
 export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   agent_start: "Clears the runtime error, marks the session running, opens the streaming view.",
-  agent_end: "Marks one low-level run finished and surfaces its model error; the turn stays open because a retry, a compaction or a queued continuation may follow.",
+  agent_end: "Marks one low-level run finished and surfaces its model error unless a retry is already coming; the turn stays open because a retry, a compaction or a queued continuation may follow.",
   agent_settled: "Closes the turn: nothing is left to retry, compact or continue.",
   message_start: "Opens the streaming view, and refreshes the subagent panel for a new subagent call.",
   message_update: "Feeds a streamed token snapshot into the streaming view.",
-  message_end: "Commits the finished message, records a model error, requests a context-usage refresh.",
+  message_end: "Commits the finished message, records or clears the model error the turn end reads, requests a context-usage refresh.",
   session_tree_update: "Replaces the live conversation tree and the active leaf.",
   tool_execution_start: "Adds an in-flight tool call (name + args), reports it to the tool-call stats, and refreshes the subagent panel for a spawning call.",
   tool_execution_update: "Merges a partial tool result into the in-flight tool call.",
   tool_execution_end: "Retires the in-flight tool call; the args recorded at start decide git invalidation and the result drives the celebration, the file preview and the stats.",
   auto_retry_start: "Shows the auto-retry counter.",
-  auto_retry_end: "Clears the retry counter, or surfaces the final error.",
+  auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
   permission_request: "Hands the dangerous-command confirmation to the permission queue, once per tool call id, and rings.",
   ask_user_questions_request:
@@ -299,7 +299,6 @@ export type SessionEventEffect =
   | { kind: "settle_stream"; message: AgentMessage | null; keepForError: boolean }
   | { kind: "refresh_context_usage" }
   | { kind: "first_assistant_ready" }
-  | { kind: "record_assistant_outcome"; isBody: boolean; pendingError: string | null }
   | { kind: "begin_stream" }
   | { kind: "refresh_system_prompt" }
   | { kind: "set_bot_baseline" }
@@ -714,11 +713,12 @@ function reduceReducedSessionEvent(
       const keepForError = isAssistant && completed?.stopReason === "error";
       effects.push({ kind: "settle_stream", message: settled, keepForError });
       if (completed && isAssistant) {
-        effects.push({
-          kind: "record_assistant_outcome",
-          isBody: isBodyMessage(completed),
-          pendingError: keepForError ? (completed.errorMessage ?? FALLBACK_ASSISTANT_ERROR) : null,
-        });
+        next = patchSessionRuntimeState(
+          next,
+          "pendingAssistantError",
+          keepForError ? (completed.errorMessage ?? FALLBACK_ASSISTANT_ERROR) : null,
+        );
+        next = patchSessionRuntimeState(next, "lastAssistantIsBody", isBodyMessage(completed));
         effects.push({ kind: "refresh_context_usage" });
       }
       next = patchSessionRuntimeState(next, "agentPhase", { kind: "waiting_model" });
@@ -750,7 +750,7 @@ function reduceReducedSessionEvent(
       };
     }
     case "agent_end": {
-      const pendingError = state.pendingAssistantError;
+      const pendingError = event.willRetry === true ? null : state.pendingAssistantError;
       let next = patchSessionRuntimeState(state, "agentPhase", { kind: "waiting_model" });
       const effects: SessionEventEffect[] = [];
       if (pendingError) {
@@ -789,9 +789,10 @@ function reduceReducedSessionEvent(
       if (event.success === false) {
         const finalError = event.finalError;
         if (finalError) {
+          const alreadySurfaced = state.runtimeError === finalError;
           next = patchSessionRuntimeState(next, "runtimeError", finalError);
           next = patchSessionRuntimeState(next, "pendingAssistantError", null);
-          effects.push({ kind: "show_error_toast", message: finalError });
+          if (!alreadySurfaced) effects.push({ kind: "show_error_toast", message: finalError });
           effects.push({ kind: "play_ui_sound", sound: "agent_failure" });
         }
       }

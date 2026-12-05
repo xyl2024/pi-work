@@ -604,7 +604,6 @@ describe("session event reducer: messages and the conversation tree", () => {
     expect(reduction.state.agentPhase).toEqual({ kind: "waiting_model" });
     expect(reduction.effects).toEqual([
       { kind: "settle_stream", message: assistantMessage(), keepForError: false },
-      { kind: "record_assistant_outcome", isBody: true, pendingError: null },
       { kind: "refresh_context_usage" },
     ]);
   });
@@ -731,11 +730,8 @@ describe("session event reducer: messages and the conversation tree", () => {
       message: reduction.state.messages[0],
       keepForError: true,
     });
-    expect(reduction.effects).toContainEqual({
-      kind: "record_assistant_outcome",
-      isBody: false,
-      pendingError: "boom",
-    });
+    expect(reduction.state.pendingAssistantError).toBe("boom");
+    expect(reduction.state.lastAssistantIsBody).toBe(false);
   });
 
   it("falls back to a generic error text when pi reports none", () => {
@@ -744,21 +740,14 @@ describe("session event reducer: messages and the conversation tree", () => {
       messageEnd(assistantMessage({ stopReason: "error" })),
     );
 
-    expect(reduction.effects).toContainEqual({
-      kind: "record_assistant_outcome",
-      isBody: false,
-      pendingError: "Model call failed",
-    });
+    expect(reduction.state.pendingAssistantError).toBe("Model call failed");
   });
 
   it("classifies a plain body answer as a body message", () => {
     const reduction = reduceSessionEvent(createSessionRuntimeState(), messageEnd(assistantMessage()));
 
-    expect(reduction.effects).toContainEqual({
-      kind: "record_assistant_outcome",
-      isBody: true,
-      pendingError: null,
-    });
+    expect(reduction.state.lastAssistantIsBody).toBe(true);
+    expect(reduction.state.pendingAssistantError).toBeNull();
   });
 
   it("does not classify a tool-only answer as a body message", () => {
@@ -769,11 +758,8 @@ describe("session event reducer: messages and the conversation tree", () => {
       })),
     );
 
-    expect(reduction.effects).toContainEqual({
-      kind: "record_assistant_outcome",
-      isBody: false,
-      pendingError: null,
-    });
+    expect(reduction.state.lastAssistantIsBody).toBe(false);
+    expect(reduction.state.pendingAssistantError).toBeNull();
   });
 
   it("asks for the context refresh instead of performing it", () => {
@@ -810,6 +796,17 @@ const agentSettled: SessionEvent = { type: "agent_settled" };
 
 function compactionEnd(overrides: Partial<CompactionEndEvent> = {}): CompactionEndEvent {
   return { type: "compaction_end", reason: "threshold", result: undefined, aborted: false, willRetry: false, ...overrides };
+}
+
+function replayEvents(events: SessionEvent[]): { state: SessionRuntimeState; effects: SessionEventEffect[] } {
+  let state = createSessionRuntimeState();
+  const effects: SessionEventEffect[] = [];
+  for (const event of events) {
+    const reduction = reduceSessionEvent(state, event);
+    state = reduction.state;
+    effects.push(...reduction.effects);
+  }
+  return { state, effects };
 }
 
 function midTurn(overrides: Partial<SessionRuntimeState> = {}): SessionRuntimeState {
@@ -878,6 +875,31 @@ describe("session event reducer: turn and phase", () => {
     ]);
   });
 
+  it("forgets a model error that a successful retry recovered from", () => {
+    const failed = assistantMessage({ stopReason: "error", errorMessage: "boom", timestamp: 100 });
+    const recovered = assistantMessage({ stopReason: "stop", timestamp: 200 });
+
+    const replay = replayEvents([
+      agentStart,
+      messageStart(failed),
+      messageEnd(failed),
+      { type: "agent_end", messages: [failed], willRetry: true },
+      { type: "auto_retry_start", attempt: 2, maxAttempts: 3, delayMs: 1000, errorMessage: "boom" },
+      agentStart,
+      messageStart(recovered),
+      messageEnd(recovered),
+      { type: "auto_retry_end", success: true, attempt: 2 },
+      agentEnd(),
+      agentSettled,
+    ]);
+
+    expect(replay.state.pendingAssistantError).toBeNull();
+    expect(replay.state.runtimeError).toBeNull();
+    expect(kindsOf(replay.effects)).not.toContain("show_error_toast");
+    expect(replay.effects).toContainEqual({ kind: "settle_stream", message: null, keepForError: false });
+    expect(replay.effects).toContainEqual({ kind: "play_ui_sound", sound: "agent_success" });
+  });
+
   it("surfaces a pending model error at the end of the turn", () => {
     const ended = reduceSessionEvent(midTurn({ pendingAssistantError: "boom" }), agentEnd());
 
@@ -895,6 +917,33 @@ describe("session event reducer: turn and phase", () => {
       { kind: "reload_session_after_turn" },
       { kind: "notify_agent_end" },
     ]);
+  });
+
+  it("stays silent while a retry is still coming", () => {
+    const failed = assistantMessage({ stopReason: "error", errorMessage: "boom" });
+
+    const replay = replayEvents([
+      agentStart,
+      messageEnd(failed),
+      { type: "agent_end", messages: [failed], willRetry: true },
+    ]);
+
+    expect(replay.state.runtimeError).toBeNull();
+    expect(kindsOf(replay.effects)).not.toContain("show_error_toast");
+  });
+
+  it("reports an exhausted retry once, not again on the settling end", () => {
+    const failed = assistantMessage({ stopReason: "error", errorMessage: "boom" });
+
+    const replay = replayEvents([
+      agentStart,
+      messageEnd(failed),
+      { type: "agent_end", messages: [failed], willRetry: false },
+      { type: "auto_retry_end", success: false, attempt: 3, finalError: "boom" },
+    ]);
+
+    expect(replay.state.runtimeError).toBe("boom");
+    expect(kindsOf(replay.effects).filter((kind) => kind === "show_error_toast")).toHaveLength(1);
   });
 
   it("stays silent when a tool-only turn ends without an error", () => {

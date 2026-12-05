@@ -215,10 +215,6 @@ function performEffect(
     case "first_assistant_ready":
       onFirstAssistantReady?.();
       return;
-    case "record_assistant_outcome":
-      patchRuntime("lastAssistantIsBody", effect.isBody);
-      if (effect.pendingError !== null) patchRuntime("pendingAssistantError", effect.pendingError);
-      return;
     case "reload_session_after_turn": {
       if (!sid) {
         closeEvents();
