@@ -199,16 +199,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     });
     syncSessionAskUserQuestions(sid, unansweredToolCallIds(cards));
   }, [patchRuntime]);
-  const handleAskUserQuestionsSubmit = useCallback(async (
-    toolCallId: string,
-    answers: AskUserQuestionAnswer[],
-  ) => {
-    const sid = sessionIdRef.current;
-    if (!sid) throw new Error("No session to answer questions in");
-    await sendAgentCommand(sid, { type: "ask_user_questions_answer", toolCallId, answers });
-    patchRuntime("askUserQuestionAnswers", (previous) => new Map(previous).set(toolCallId, answers));
-    clearAskUserQuestionPending(toolCallId);
-  }, [patchRuntime]);
   const compactInFlightRef = useRef(false);
   const botRevertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleAgentEventRef = useRef<((event: SessionEvent) => void) | null>(null);
@@ -320,6 +310,27 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     onConnectionClosed: () => {},
     t,
   });
+
+  const handleAskUserQuestionsSubmit = useCallback(async (
+    toolCallId: string,
+    answers: AskUserQuestionAnswer[],
+  ) => {
+    const sid = sessionIdRef.current;
+    if (!sid) throw new Error("No session to answer questions in");
+    await ensureEventsConnected(sid);
+    setAgentRunningSync(true);
+    setAgentPhase({ kind: "waiting_model" });
+    try {
+      await sendAgentCommand(sid, { type: "ask_user_questions_answer", toolCallId, answers });
+    } catch (error) {
+      setAgentRunningSync(false);
+      setAgentPhase(null);
+      closeEvents();
+      throw error;
+    }
+    patchRuntime("askUserQuestionAnswers", (previous) => new Map(previous).set(toolCallId, answers));
+    clearAskUserQuestionPending(toolCallId);
+  }, [closeEvents, ensureEventsConnected, patchRuntime, setAgentPhase, setAgentRunningSync]);
 
   const refreshSystemPrompt = useCallback(() => {
     const sid = sessionIdRef.current;
