@@ -12,7 +12,6 @@ import {
 import { sandboxModeChoice } from "@/lib/shared/sandbox-capability";
 import { ICONS } from "./icons";
 import { Tooltip } from "./Tooltip";
-import { FULL_ACCESS_RED } from "./permission-mode-colors";
 
 interface Props {
   sessionId: string | null;
@@ -31,7 +30,7 @@ export function SessionPermissionBadge({
   const badge = sandboxBadgeOf(policy);
   if (!badge) return null;
 
-  const color = badge === "full-access" ? FULL_ACCESS_RED : "var(--text-muted)";
+  const color = badge === "full-access" ? "var(--sandbox-full-access)" : "var(--text-muted)";
   const label = t(SANDBOX_MODE_LABEL[policy.mode]);
   const description = t(sandboxBadgeDescription(badge));
   const note = sandboxModeChoice(capability, policy.mode).note;
