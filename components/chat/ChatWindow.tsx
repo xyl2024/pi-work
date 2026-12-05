@@ -127,7 +127,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
     sandboxPolicy, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
-    contextComposition, newSessionModel, pendingPermission, permissionTimedOut,
+    contextComposition, newSessionModel, pendingPermission,
     askUserQuestions, askUserQuestionAnswers,
   } = state;
   const handleAskUserQuestionsSubmit = useCallback(
@@ -847,36 +847,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           }}
         />
       )}
-      {permissionCard && permissionTimedOut && !pendingPermission && (
-        <div
-          role="status"
-          style={{
-            position: "absolute",
-            left: 12,
-            right: 12,
-            top: 12,
-            zIndex: 60,
-            display: "flex",
-            justifyContent: "center",
-            pointerEvents: "none",
-          }}
-        >
-          <div
-            style={{
-              background: "var(--bg-panel)",
-              border: "1px solid var(--panel-border)",
-              borderRadius: "var(--radius-sm)",
-              boxShadow: "var(--elevation-1)",
-              color: "var(--text-muted)",
-              fontSize: 12,
-              padding: "6px 10px",
-            }}
-          >
-            {t("Confirmation timed out. The command was not run. Try again.")}
-          </div>
-        </div>
-      )}
-
       {isEmptyNew ? (
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
           <div className="mb-3 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>

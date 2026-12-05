@@ -67,7 +67,6 @@ export interface SessionSourceState {
   queuedCount: number;
   ended: boolean;
   pendingPermission: SessionPendingPermission | null;
-  permissionTimedOut: boolean;
   askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
   displayModel: SessionSourceModelRef | null;

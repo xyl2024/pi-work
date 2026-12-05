@@ -87,6 +87,7 @@ export class BackgroundShellJob {
   endedAt: number | null = null;
   private ended = false;
   private cancelRequested = false;
+  private sandboxVerdict: SandboxCallReport | null = null;
   private released = false;
   private unreadCursor = 0;
   private readonly exitWaiters = new Set<() => void>();
@@ -114,7 +115,12 @@ export class BackgroundShellJob {
   }
 
   sandboxReport(): SandboxCallReport | null {
+    if (this.sandboxVerdict !== null) return this.sandboxVerdict;
     return this.sandbox ? sandboxHandedOffReport(this.sandbox, this.sandboxEnforcement) : null;
+  }
+
+  recordSandboxReport(report: SandboxCallReport): void {
+    this.sandboxVerdict = report;
   }
 
   get hasEnded(): boolean {
@@ -572,23 +578,18 @@ async function execInShell(input: {
 
     const reportSandboxExit = (): void => {
       if (!resolvedSandbox) return;
-      const mode = resolvedSandbox.mode;
-      const verdict = classifySandboxStderr(backend, stderrTail.text(), resolvedSandbox);
-      if (verdict === "denied") {
-        input.options.onSandbox?.(sandboxDenialReport({ mode, enforcement }));
+      const report = sandboxExitReport({
+        backend,
+        stderr: stderrTail.text(),
+        stderrLastLine: stderrTail.lastLine(BACKEND_FAILURE_REASON_CHARS),
+        policy: resolvedSandbox,
+        enforcement,
+      });
+      if (job) {
+        job.recordSandboxReport(report);
         return;
       }
-      if (verdict === "backend-failed") {
-        input.options.onSandbox?.({
-          mode,
-          denied: false,
-          enforcement: "none",
-          failure: "backend-failed",
-          note: sandboxBackendFailedMessage(backend ?? "sandbox", stderrTail.lastLine(BACKEND_FAILURE_REASON_CHARS)),
-        });
-        return;
-      }
-      input.options.onSandbox?.({ mode, denied: false, enforcement, failure: null, note: null });
+      input.options.onSandbox?.(report);
     };
 
     waitForShellExit(child, timers).then(
@@ -610,6 +611,28 @@ async function execInShell(input: {
       },
     );
   });
+}
+
+function sandboxExitReport(input: {
+  backend: string | null;
+  stderr: string;
+  stderrLastLine: string;
+  policy: ResolvedSandboxPolicy;
+  enforcement: SandboxEnforcement;
+}): SandboxCallReport {
+  const mode = input.policy.mode;
+  const verdict = classifySandboxStderr(input.backend, input.stderr, input.policy);
+  if (verdict === "denied") return sandboxDenialReport({ mode, enforcement: input.enforcement });
+  if (verdict === "backend-failed") {
+    return {
+      mode,
+      denied: false,
+      enforcement: "none",
+      failure: "backend-failed",
+      note: sandboxBackendFailedMessage(input.backend ?? "sandbox", input.stderrLastLine),
+    };
+  }
+  return { mode, denied: false, enforcement: input.enforcement, failure: null, note: null };
 }
 
 function createStderrTail(): { push(chunk: Buffer): void; text(): string; lastLine(max: number): string } {

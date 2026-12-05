@@ -47,7 +47,7 @@ function toolContext(sessionId: string): ExtensionToolContext {
   } as unknown as ExtensionToolContext;
 }
 
-function textOf(result: TextResult): string {
+function textOf(result: { content: ReadonlyArray<{ type: string; text?: string }> }): string {
   return result.content.map((part) => part.text ?? "").join("\n");
 }
 
@@ -242,6 +242,66 @@ describe("commands run through the sandbox backend", () => {
       denied: false,
       enforcement: "full",
       failure: null,
+    });
+  });
+
+  it("reports a handed-off job's sandbox denial when wait_command reads it", async () => {
+    const sessionId = session("handover-denied");
+
+    const handed = await run(
+      {
+        policy: WORKSPACE_WRITE,
+        backends: backendsOf(
+          fakingBackend("bwrap", "sleep 0.3; echo 'touch: /etc/x: Read-only file system' 1>&2; exit 1"),
+        ),
+      },
+      { command: "touch /etc/x", timeout: 0.1, description: "touch outside the project" },
+      sessionId,
+    );
+    const jobId = /job-\d+/.exec(textOf(handed))?.[0];
+
+    const finished = await waitCommandTool.execute!(
+      "call",
+      { job_id: jobId, timeout: 5 },
+      undefined,
+      undefined,
+      toolContext(sessionId),
+    );
+
+    expect(textOf(finished)).toContain("[sandbox: file access denied under workspace-write mode]");
+    expect(textOf(finished)).toContain(sandboxDenialText("workspace-write"));
+    expect((finished as TextResult).isError).toBe(true);
+    expect((finished as TextResult).structuredContent?.sandbox).toEqual({
+      mode: "workspace-write",
+      denied: true,
+      enforcement: "full",
+      failure: null,
+    });
+  });
+
+  it("names the sandbox mode of every job in the list", async () => {
+    const sessionId = session("handover-list");
+
+    await run(
+      { policy: WORKSPACE_WRITE, backends: backendsOf(fakingBackend("bwrap", "sleep 0.5")) },
+      { command: "sleep 0.5", timeout: 0.1, description: "slow" },
+      sessionId,
+    );
+    await run(
+      { policy: { mode: "full-access", approval: "ask" }, backends: refusingBackends() },
+      { command: "sleep 0.5", timeout: 0.1, description: "slow" },
+      sessionId,
+    );
+
+    const listed = await waitCommandTool.execute!("call", {}, undefined, undefined, toolContext(sessionId));
+
+    expect(textOf(listed)).toMatch(/- job-1 {2}running {2}\d+s {2}workspace-write {2}sleep 0\.5/);
+    expect(textOf(listed)).toMatch(/- job-2 {2}running {2}\d+s {2}full-access {2}sleep 0\.5/);
+    expect((listed as TextResult).structuredContent).toEqual({
+      jobs: [
+        { jobId: "job-1", sandbox: { mode: "workspace-write", denied: false, enforcement: "full", failure: null } },
+        { jobId: "job-2", sandbox: { mode: "full-access", denied: false, enforcement: "none", failure: null } },
+      ],
     });
   });
 

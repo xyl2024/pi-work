@@ -100,13 +100,7 @@ describe("SandboxPolicySelect", () => {
 
   it("collects the approval policy in the same control", async () => {
     const onChange = vi.fn();
-    await render(
-      createElement(SandboxPolicySelect, {
-        value: POLICY,
-        onChange,
-        onApprovalChange: (approval: string) => onChange({ ...POLICY, approval }),
-      }),
-    );
+    await render(createElement(SandboxPolicySelect, { value: POLICY, onChange }));
     click(trigger());
 
     const approval = menuItems("menuitemcheckbox")[0];
@@ -118,11 +112,16 @@ describe("SandboxPolicySelect", () => {
     expect(onChange).toHaveBeenCalledWith({ mode: "workspace-write", approval: "never" });
   });
 
-  it("hides the approval row where the caller cannot change it", async () => {
-    await render(createElement(SandboxPolicySelect, { value: POLICY, onChange: () => {} }));
+  it("leaves the approval policy out of the mode-only variant", async () => {
+    const onChange = vi.fn();
+    await render(createElement(SandboxPolicySelect, { value: POLICY, onChange, modeOnly: true }));
     click(trigger());
 
     expect(menuItems("menuitemcheckbox")).toHaveLength(0);
+
+    click(modeButton("Read-only"));
+
+    expect(onChange).toHaveBeenCalledWith({ mode: "read-only", approval: "ask" });
   });
 
   it("disables the modes this device cannot enforce and says why", async () => {

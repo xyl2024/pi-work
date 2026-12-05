@@ -65,7 +65,6 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     queuedCount: 0,
     ended: false,
     pendingPermission: null,
-    permissionTimedOut: false,
     ...overrides,
   };
 }
@@ -196,7 +195,6 @@ describe("deriveDesktopSessionSourceState", () => {
     expect(state.queuedCount).toBe(2);
     expect(state.ended).toBe(false);
     expect(state.pendingPermission).toBeNull();
-    expect(state.permissionTimedOut).toBe(false);
   });
 
   it("提问卡与乐观答案原样搬进接口状态", () => {

@@ -70,7 +70,6 @@ export interface DesktopSessionSnapshot {
   queuedCount: number;
   ended: boolean;
   pendingPermission: SessionPendingPermission | null;
-  permissionTimedOut: boolean;
 }
 
 export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): SessionSourceState {
@@ -95,7 +94,6 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     queuedCount: input.queuedCount,
     ended: input.ended,
     pendingPermission: input.pendingPermission,
-    permissionTimedOut: input.permissionTimedOut,
     askUserQuestions: input.askUserQuestions,
     askUserQuestionAnswers: input.askUserQuestionAnswers,
     displayModel: input.displayModel,
@@ -277,7 +275,6 @@ function desktopSessionSnapshot(
     queuedCount: 0,
     ended: false,
     pendingPermission: null,
-    permissionTimedOut: false,
   };
 }
 

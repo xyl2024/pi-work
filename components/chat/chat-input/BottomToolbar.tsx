@@ -23,7 +23,7 @@ import type { VoiceInputPhase } from "@/lib/shared/voice-input";
 import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./metrics";
 import { useToolbarLayout } from "./hooks/useToolbarLayout";
 import { NewSessionNotifyPicker } from "../chat-window/NewSessionNotifyPicker";
-import { SandboxModePicker } from "../SandboxModePicker";
+import { SandboxPolicySelect } from "../../sandbox/SandboxPolicySelect";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ComposerPicker as ComposerPickerStore } from "@/lib/client/composer-picker";
@@ -412,10 +412,10 @@ export function BottomToolbar(props: BottomToolbarProps) {
           />
         )}
         {onSandboxModeChange && (
-          <SandboxModePicker
-            mode={effectivePolicy.mode}
-            approval={effectivePolicy.approval}
-            onChange={onSandboxModeChange}
+          <SandboxPolicySelect
+            value={effectivePolicy}
+            modeOnly
+            onChange={(policy) => onSandboxModeChange(policy.mode)}
           />
         )}
         {showNotifyPicker && onNotifyChannelChange && (

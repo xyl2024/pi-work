@@ -70,7 +70,6 @@ describe("h5 chat store", () => {
       error: null,
       errorCode: null,
       pendingPermission: null,
-      permissionTimedOut: false,
       ended: false,
     });
 
@@ -86,7 +85,6 @@ describe("h5 chat store", () => {
       error: null,
       errorCode: null,
       pendingPermission: null,
-      permissionTimedOut: false,
       ended: false,
     });
   });
@@ -129,7 +127,6 @@ describe("h5 chat store", () => {
       error: "network down",
       errorCode: "send_failed",
       pendingPermission: null,
-      permissionTimedOut: false,
       ended: false,
     });
   });
@@ -187,7 +184,6 @@ describe("h5 chat store", () => {
       { instanceId: "inst-1", toolCallId: "call-1", decision: "allowed_once" },
     ]);
     expect(store.getState().pendingPermission).toBeNull();
-    expect(store.getState().permissionTimedOut).toBe(false);
   });
 
   it("sends a deny decision for the queued request", async () => {
@@ -203,7 +199,7 @@ describe("h5 chat store", () => {
     expect(store.getState().pendingPermission).toBeNull();
   });
 
-  it("drops the card after 60 seconds and flags the timeout", async () => {
+  it("collapses the card after 60 seconds without sending a decision", async () => {
     vi.useFakeTimers();
     const adapter = new FakeAdapter();
     const store = createH5ChatStore(adapter, "inst-1");
@@ -213,22 +209,22 @@ describe("h5 chat store", () => {
 
     expect(H5_PERMISSION_CARD_TIMEOUT_MS).toBe(60_000);
     expect(store.getState().pendingPermission).toBeNull();
-    expect(store.getState().permissionTimedOut).toBe(true);
     expect(adapter.permissions).toEqual([]);
     vi.useRealTimers();
   });
 
-  it("clears the timeout notice when a fresh request arrives", async () => {
+  it("gives a fresh request the full deadline again", async () => {
     vi.useFakeTimers();
     const adapter = new FakeAdapter();
     const store = createH5ChatStore(adapter, "inst-1");
 
     store.requestPermission({ toolCallId: "call-1", command: "rm -rf build" });
-    await vi.advanceTimersByTimeAsync(H5_PERMISSION_CARD_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(H5_PERMISSION_CARD_TIMEOUT_MS - 1_000);
     store.requestPermission({ toolCallId: "call-2", command: "rm -rf dist" });
+    await vi.advanceTimersByTimeAsync(2_000);
 
-    expect(store.getState().permissionTimedOut).toBe(false);
     expect(store.getState().pendingPermission?.toolCallId).toBe("call-2");
+    expect(adapter.permissions).toEqual([]);
     vi.useRealTimers();
   });
 });
