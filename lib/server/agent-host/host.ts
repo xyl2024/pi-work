@@ -20,7 +20,7 @@ import type {
   SessionRuntimeBackgroundWork,
   SessionRuntimeCommand,
 } from "../../shared/session-runtime";
-import type { SessionPermissionMode } from "../../shared/permission-mode";
+import { isSessionPermissionMode } from "../../shared/permission-mode";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
 import type { AgentHostLink } from "./link";
@@ -119,7 +119,10 @@ function applyGateAction(runtime: SessionRuntime, action: AgentHostGateAction): 
 function applyLocalCommand(runtime: SessionRuntime, command: SessionRuntimeCommand): void {
   if (command.type === "emit_tree_update") runtime.emitTreeUpdate();
   else if (command.type === "apply_transient_permission_mode") {
-    runtime.applyTransientPermissionMode(command.mode as SessionPermissionMode);
+    if (!isSessionPermissionMode(command.mode)) {
+      throw new Error(`Unknown permission mode: ${String(command.mode)}`);
+    }
+    runtime.applyTransientPermissionMode(command.mode);
   }
 }
 
