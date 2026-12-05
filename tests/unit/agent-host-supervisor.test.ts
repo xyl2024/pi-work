@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -5,10 +6,15 @@ import { NODE_RUNTIME_FLAGS, nodeCommandArgs } from "../../bin/node-args.js";
 import {
   agentHostBundlePath,
   createAgentHostSupervisor,
+  descendantPids,
+  endProcessTree,
   resolveAgentHostLaunch,
+  resolveAgentHostShutdownMs,
   type AgentHostSupervisor,
 } from "@/lib/server/agent-host/supervisor";
 import { createAgentHostRuntime } from "@/lib/server/agent-host/runtime";
+import { adoptHostedRuntime } from "@/lib/server/agent-host/recovery";
+import { getRegistry } from "@/lib/server/session-registry";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AgentHostFrame } from "@/lib/shared/agent-host-protocol";
 import type { AgentHostLink } from "@/lib/server/agent-host/link";
@@ -24,6 +30,7 @@ afterEach(() => {
 
 function supervisorWith(env: Record<string, string> = {}): AgentHostSupervisor {
   const supervisor = createAgentHostSupervisor({
+    gracefulMs: 150,
     launch: () => ({
       ok: true,
       launch: {
@@ -198,5 +205,153 @@ describe("agent host supervisor", () => {
     expect(runtime.isRunning()).toBe(false);
     expect(link.droppedFrames).toBe(0);
     expect(runtime.droppedEvents).toBe(0);
+  });
+});
+
+describe("the host leaves no orphan behind", () => {
+  it("exits when the mother side of the link closes", async () => {
+    const supervisor = supervisorWith({ FIXTURE_STUBBORN: "0" });
+    const link = supervisor.link();
+    link.send({ type: "command", id: "ping-9", command: { kind: "ping" } });
+    const { pid } = pingResultOf(await waitForFrame(link, isPingResponse));
+
+    link.close();
+    await waitForClose(link);
+    await waitUntil(() => !isAlive(pid));
+  });
+
+  it("ends the host and its descendants when it outlives the grace window", async () => {
+    const pidFile = path.join(repoRoot, ".next", `fixture-grandchild-${process.pid}-${Date.now()}.pid`);
+    const supervisor = supervisorWith({
+      FIXTURE_STUBBORN: "1",
+      FIXTURE_GRANDCHILD_PID_FILE: pidFile,
+    });
+    const link = supervisor.link();
+    link.send({ type: "command", id: "ping-10", command: { kind: "ping" } });
+    const { pid } = pingResultOf(await waitForFrame(link, isPingResponse));
+    await waitUntil(() => existsSync(pidFile));
+    const grandchildPid = Number(readFileSync(pidFile, "utf8").trim());
+    expect(isAlive(grandchildPid)).toBe(true);
+
+    supervisor.shutdown();
+
+    await waitUntil(() => !isAlive(pid));
+    await waitUntil(() => !isAlive(grandchildPid));
+    rmSync(pidFile, { force: true });
+  });
+
+  it("does not count a host that said goodbye as a crash", async () => {
+    const supervisor = supervisorWith({ FIXTURE_EXIT_AFTER_MS: "60", FIXTURE_GRACEFUL: "1" });
+    const link = supervisor.link();
+    const lost = new Promise<string>((resolve) => supervisor.onLost(resolve));
+    await waitForClose(link);
+
+    expect(await lost).toBe("agent host shut down");
+    expect(supervisor.droppedHosts).toBe(0);
+  });
+});
+
+describe("recovering from a lost host", () => {
+  it("clears the registry and spawns a fresh host on the next open", async () => {
+    const supervisor = supervisorWith({ FIXTURE_EXIT_AFTER_MS: "200" });
+    const firstLink = supervisor.link();
+    const runtime = createAgentHostRuntime({
+      link: firstLink,
+      request: { sessionId: "fixture-session", sessionFile: "/tmp/fixture-session.jsonl", cwd: repoRoot },
+    });
+    await runtime.ready();
+    adoptHostedRuntime("fixture-session", runtime);
+    expect(getRegistry().get("fixture-session")).toBe(runtime);
+
+    let lostNotifications = 0;
+    runtime.onDestroy(() => {
+      lostNotifications += 1;
+    });
+
+    await waitUntil(() => !runtime.isAlive());
+    expect(lostNotifications).toBe(1);
+    expect(getRegistry().has("fixture-session")).toBe(false);
+    await expect(runtime.send({ type: "prompt", message: "late" })).rejects.toThrow();
+
+    const secondLink = supervisor.link();
+    const reopened = createAgentHostRuntime({
+      link: secondLink,
+      request: { sessionId: "fixture-session", sessionFile: "/tmp/fixture-session.jsonl", cwd: repoRoot },
+    });
+    adoptHostedRuntime("fixture-session", reopened);
+    const snapshot = await reopened.ready();
+
+    expect(snapshot.isAlive).toBe(true);
+    expect(getRegistry().get("fixture-session")).toBe(reopened);
+    reopened.destroy();
+    expect(getRegistry().has("fixture-session")).toBe(false);
+  });
+});
+
+describe("ending a process tree", () => {
+  const table = [
+    { pid: 1, ppid: 0 },
+    { pid: 10, ppid: 1 },
+    { pid: 11, ppid: 10 },
+    { pid: 12, ppid: 10 },
+    { pid: 13, ppid: 12 },
+    { pid: 99, ppid: 1 },
+  ];
+
+  it("walks down every known descendant and nobody else", () => {
+    expect(descendantPids(10, table).sort((a, b) => a - b)).toEqual([11, 12, 13]);
+  });
+
+  it("kills children before the parent and then the host itself", () => {
+    const killed: number[] = [];
+    const result = endProcessTree({
+      pid: 10,
+      listProcesses: () => table,
+      sendSignal: (pid) => {
+        killed.push(pid);
+      },
+    });
+    expect(killed).toEqual([13, 12, 11, 10]);
+    expect(result).toEqual([13, 12, 11, 10]);
+  });
+
+  it("still kills the host when the process table is unreadable", () => {
+    const killed: number[] = [];
+    endProcessTree({
+      pid: 10,
+      listProcesses: () => {
+        throw new Error("no ps");
+      },
+      sendSignal: (pid) => {
+        killed.push(pid);
+      },
+    });
+    expect(killed).toEqual([10]);
+  });
+
+  it("defaults the grace window and refuses nonsense", () => {
+    expect(resolveAgentHostShutdownMs({})).toBe(3000);
+    expect(resolveAgentHostShutdownMs({ PI_WORK_AGENT_SHUTDOWN_MS: "500" })).toBe(500);
+    for (const value of ["nope", "0", "-1", "  "]) {
+      expect(resolveAgentHostShutdownMs({ PI_WORK_AGENT_SHUTDOWN_MS: value })).toBe(3000);
+    }
+  });
+});
+
+describe("the mother's own exit", () => {
+  const SUPERVISOR_SOURCE = path.join(repoRoot, "lib", "server", "agent-host", "supervisor.ts");
+
+  it("stops the host on SIGINT and SIGTERM and re-raises the signal afterwards", () => {
+    const source = readFileSync(SUPERVISOR_SOURCE, "utf8");
+
+    expect(source).toMatch(/for \(const signal of \["SIGINT", "SIGTERM"\] as const\)/);
+    expect(source).toMatch(/process\.kill\(process\.pid, signal\)/);
+  });
+
+  it("lets the host exit by itself before the tree is ended", () => {
+    const source = readFileSync(SUPERVISOR_SOURCE, "utf8");
+
+    expect(source).toMatch(/entry\.link\.close\(\)/);
+    expect(source).toMatch(/endTree\(pid\)/);
   });
 });

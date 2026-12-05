@@ -326,3 +326,20 @@ describe("server-process.js stays a rule module", () => {
     expect(code).not.toMatch(/process\.(platform|env)\b/);
   });
 });
+
+describe("the shell's tree kill reaches the agent host", () => {
+  const HOST_SUPERVISOR = path.join(APP_ROOT, "lib", "server", "agent-host", "supervisor.ts");
+
+  it("keeps the host in the server's process group, so the group signal covers it", () => {
+    const source = readFileSync(HOST_SUPERVISOR, "utf8");
+
+    expect(source).not.toMatch(/detached\s*:\s*true/);
+    expect(source).toMatch(/stdio: \["pipe", "pipe", "pipe"\]/);
+  });
+
+  it("gives the host a pipe on stdin, so losing the mother ends the host by itself", () => {
+    const source = readFileSync(HOST_SUPERVISOR, "utf8");
+
+    expect(source).toMatch(/close\(\) \{\s*child\.stdin\?\.end\(\);/);
+  });
+});

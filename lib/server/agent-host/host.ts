@@ -25,6 +25,14 @@ import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
 import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
 import type { SubagentManualTaskResult } from "../subagent-manual-input";
+import {
+  AGENT_HOST_ACTIVITY_COMPACTING,
+  AGENT_HOST_ACTIVITY_PENDING_GATES,
+  AGENT_HOST_ACTIVITY_RUNNING_TURNS,
+  AGENT_HOST_ACTIVITY_SESSIONS,
+  getAgentHostActivityRegistry,
+  type AgentHostActivityRegistry,
+} from "./activity";
 import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host");
@@ -61,6 +69,7 @@ export interface AgentHostOptions {
   openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime>;
   idleExitMs: number;
   onStop(reason: AgentHostStopReason): void;
+  activity?: AgentHostActivityRegistry;
   countWork?: (sessionId: string) => SessionRuntimeBackgroundWork;
   submitManualInput?: (input: AgentHostManualInput) => SubagentManualTaskResult;
   now?: () => number;
@@ -138,9 +147,33 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
   const now = options.now ?? (() => Date.now());
   const timers = options.timers ?? systemTimers;
   const countWork = options.countWork ?? countSessionBackgroundWork;
+  const activity = options.activity ?? getAgentHostActivityRegistry();
   const sessions = new Map<string, HostSession>();
   let idleHandle: unknown = null;
+  let idleSince: number | null = null;
   let stopped = false;
+
+  const countSessions = (predicate: (runtime: SessionRuntime) => boolean): number => {
+    let count = 0;
+    for (const entry of sessions.values()) {
+      if (predicate(entry.runtime)) count += 1;
+    }
+    return count;
+  };
+
+  const releaseActivity = [
+    activity.register(AGENT_HOST_ACTIVITY_SESSIONS, () => countSessions((runtime) => runtime.isAlive())),
+    activity.register(AGENT_HOST_ACTIVITY_RUNNING_TURNS, () => countSessions((runtime) => runtime.isRunning())),
+    activity.register(AGENT_HOST_ACTIVITY_PENDING_GATES, () => {
+      let count = 0;
+      for (const entry of sessions.values()) count += entry.runtime.snapshotPendingGates().length;
+      return count;
+    }),
+    activity.register(AGENT_HOST_ACTIVITY_COMPACTING, () => countSessions((runtime) => runtime.isCompacting())),
+  ];
+  const releaseActivitySources = (): void => {
+    for (const off of releaseActivity) off();
+  };
 
   const status = (value: AgentHostHostStatus): void => {
     link.send({ type: "host_status", status: value, at: now() });
@@ -161,15 +194,40 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
     idleHandle = null;
   };
 
-  const scheduleIdleExit = (): void => {
-    if (stopped || idleHandle !== null || sessions.size > 0) return;
-    status("idle");
+  const idlePollMs = Math.min(options.idleExitMs, 15_000);
+
+  const sampleActivity = (): void => {
+    if (stopped) return;
+    if (activity.isActive()) {
+      idleSince = null;
+      scheduleIdleCheck(idlePollMs);
+      return;
+    }
+    if (idleSince === null) {
+      idleSince = now();
+      status("idle");
+    }
+    const idleForMs = now() - idleSince;
+    if (idleForMs < options.idleExitMs) {
+      scheduleIdleCheck(Math.min(idlePollMs, options.idleExitMs - idleForMs));
+      return;
+    }
+    log.info("agent host exiting after an idle stretch", { idleExitMs: options.idleExitMs });
+    stop("idle");
+  };
+
+  const scheduleIdleCheck = (ms: number): void => {
+    if (stopped || idleHandle !== null) return;
     idleHandle = timers.set(() => {
       idleHandle = null;
-      if (stopped || sessions.size > 0) return;
-      log.info("agent host exiting after an idle stretch", { idleExitMs: options.idleExitMs });
-      stop("idle");
-    }, options.idleExitMs);
+      sampleActivity();
+    }, ms);
+  };
+
+  const refreshIdleExit = (): void => {
+    if (stopped) return;
+    if (activity.isActive()) idleSince = null;
+    if (idleHandle === null) sampleActivity();
   };
 
   const stop = (reason: AgentHostStopReason): void => {
@@ -179,6 +237,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
     for (const sessionId of [...sessions.keys()]) {
       closeSession(sessionId);
     }
+    releaseActivitySources();
     status("shutdown");
     options.onStop(reason);
   };
@@ -212,13 +271,14 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       stopListening: () => {},
     };
     entry.unsubscribe = runtime.onEvent((event) => {
+      refreshIdleExit();
       if (stopped || !entry.subscribed) return;
       link.send({ type: "event", sessionId, event, state: eventStateOf(runtime) });
     });
     entry.stopListening = runtime.onDestroy(() => {
       if (sessions.get(sessionId) === entry) {
         sessions.delete(sessionId);
-        scheduleIdleExit();
+        refreshIdleExit();
       }
     });
     sessions.set(sessionId, entry);
@@ -240,7 +300,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
         return;
       case "close_session": {
         closeSession(command.sessionId);
-        scheduleIdleExit();
+        refreshIdleExit();
         respondOk(frame.id, { closed: true });
         return;
       }
@@ -329,7 +389,7 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
     }
   };
 
-  scheduleIdleExit();
+  refreshIdleExit();
 
   return {
     handleCommand(frame) {

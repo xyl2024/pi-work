@@ -1,5 +1,21 @@
 const exitAfterMs = Number(process.env.FIXTURE_EXIT_AFTER_MS ?? "");
 const exitCode = Number(process.env.FIXTURE_EXIT_CODE ?? "0");
+const stubborn = process.env.FIXTURE_STUBBORN === "1";
+const grandchildPidFile = process.env.FIXTURE_GRANDCHILD_PID_FILE ?? "";
+
+if (grandchildPidFile) {
+  const { spawn } = await import("node:child_process");
+  const { writeFileSync } = await import("node:fs");
+  const grandchild = spawn(process.execPath, ["-e", "setTimeout(() => {}, 600000)"], { stdio: "ignore" });
+  grandchild.unref();
+  writeFileSync(grandchildPidFile, String(grandchild.pid));
+}
+
+if (stubborn) {
+  process.on("SIGTERM", () => {});
+  process.on("SIGINT", () => {});
+  setInterval(() => {}, 1 << 30);
+}
 
 const protocolOut = process.stdout.write.bind(process.stdout);
 process.stdout.write = (chunk, callback) => process.stderr.write(chunk, callback);
@@ -93,11 +109,15 @@ write({ type: "host_status", status: "ready", at: Date.now() });
 
 process.stdin.on("data", (chunk) => push(chunk.toString("utf8")));
 process.stdin.on("end", () => {
+  if (stubborn) return;
   if (buffer.length > 0) handle(buffer);
   process.exit(exitCode);
 });
 process.stdin.resume();
 
 if (Number.isFinite(exitAfterMs) && exitAfterMs > 0) {
-  setTimeout(() => process.exit(exitCode), exitAfterMs);
+  setTimeout(() => {
+    if (process.env.FIXTURE_GRACEFUL === "1") write({ type: "host_status", status: "shutdown", at: Date.now() });
+    process.exit(exitCode);
+  }, exitAfterMs);
 }

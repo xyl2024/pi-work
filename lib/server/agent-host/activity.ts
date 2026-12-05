@@ -1,8 +1,16 @@
 import { countRunningBackgroundJobs, countUnfinishedSubagentTasks } from "../session-background-work";
 
+export const AGENT_HOST_ACTIVITY_SESSIONS = "sessions";
+
+export const AGENT_HOST_ACTIVITY_RUNNING_TURNS = "running_turns";
+
 export const AGENT_HOST_ACTIVITY_BACKGROUND_JOBS = "background_jobs";
 
 export const AGENT_HOST_ACTIVITY_SUBAGENT_TASKS = "subagent_tasks";
+
+export const AGENT_HOST_ACTIVITY_PENDING_GATES = "pending_gates";
+
+export const AGENT_HOST_ACTIVITY_COMPACTING = "compacting";
 
 export interface AgentHostActivityRegistry {
   register(source: string, count: () => number): () => void;

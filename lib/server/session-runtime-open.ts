@@ -3,8 +3,8 @@ import { getRpcSession, startRpcSession } from "./rpc-manager";
 import { resolveSessionPath } from "./session-reader";
 import { openSubagentChildSession } from "./subagent-tasks";
 import { resolveSessionPermission } from "./session-permission-visibility";
-import { getRegistry } from "./session-registry";
 import { createAgentHostRuntime } from "./agent-host/runtime";
+import { adoptHostedRuntime } from "./agent-host/recovery";
 import { createLogger } from "./logger";
 import type { SessionRuntime } from "../shared/session-runtime";
 import type { AgentHostOpenSessionRequest } from "../shared/agent-host-protocol";
@@ -50,12 +50,8 @@ export async function openSessionForRuntime(
       options: sessionOptions,
     };
     const runtime = createAgentHostRuntime({ request });
+    adoptHostedRuntime(sessionId, runtime);
     const snapshot = await runtime.ready();
-    const registry = getRegistry();
-    registry.set(sessionId, runtime);
-    runtime.onDestroy(() => {
-      registry.delete(sessionId);
-    });
     log.info("started session in the agent host", {
       sessionId,
       hostSessionId: snapshot.sessionId,
