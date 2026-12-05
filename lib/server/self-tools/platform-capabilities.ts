@@ -300,9 +300,16 @@ export const PLATFORM_CAPABILITIES = {
         toolNames: Type.Optional(
           Type.Array(Type.String(), { description: "create/update: tool names the task may use; omit for all tools." }),
         ),
-        permissionMode: Type.Optional(
-          Type.Union([Type.Literal("full_access"), Type.Literal("auto_deny")], {
-            description: "create/update: 'auto_deny' refuses anything needing approval, 'full_access' runs everything unconfirmed.",
+        sandboxMode: Type.Optional(
+          Type.Union([Type.Literal("read-only"), Type.Literal("workspace-write"), Type.Literal("full-access")], {
+            description:
+              "create/update: how much of the file system the run may write: 'read-only' writes nothing, 'workspace-write' writes the task's working directory and the temp dir, 'full-access' writes anywhere.",
+          }),
+        ),
+        approval: Type.Optional(
+          Type.Union([Type.Literal("ask"), Type.Literal("never")], {
+            description:
+              "create/update: 'ask' lets a run request a wider sandbox mode for one call, but nobody is there to answer so such a request is refused; 'never' refuses every request without asking.",
           }),
         ),
         maxLifetimeMs: Type.Optional(

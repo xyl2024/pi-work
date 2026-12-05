@@ -1,5 +1,12 @@
 import { DEFAULT_CWD_TOOL_NAMES } from "./tool-selection";
-import { DEFAULT_PERMISSION_MODE, isPermissionMode, type PermissionMode } from "./permission-mode";
+import {
+  DEFAULT_SANDBOX_POLICY,
+  readSandboxPolicyField,
+  SANDBOX_POLICY_FIELD_SHAPE,
+  parseSandboxPolicyInput,
+  sameSandboxPolicy,
+  type SandboxPolicy,
+} from "./sandbox-policy";
 import { THINKING_LEVEL_ORDER } from "./thinking-level-utils";
 
 export type ModelRef = { provider: string; modelId: string };
@@ -9,7 +16,7 @@ export type H5Config = {
   slug: string | null;
   allowedModels: ModelRef[] | null;
   toolNames: string[];
-  permissionMode: PermissionMode;
+  sandboxPolicy: SandboxPolicy;
   thinkingLevel: string | null;
 };
 
@@ -21,7 +28,7 @@ export function defaultH5Config(): H5Config {
     slug: null,
     allowedModels: null,
     toolNames: [...DEFAULT_CWD_TOOL_NAMES],
-    permissionMode: DEFAULT_PERMISSION_MODE,
+    sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
     thinkingLevel: null,
   };
 }
@@ -90,15 +97,17 @@ function validateToolNames(raw: unknown): string[] {
   return names;
 }
 
-function normalizePermissionMode(raw: unknown): PermissionMode {
-  if (raw === undefined || raw === null) return DEFAULT_H5_CONFIG.permissionMode;
-  if (!isPermissionMode(raw)) {
+function normalizeSandboxPolicy(raw: Record<string, unknown>): SandboxPolicy {
+  const field = readSandboxPolicyField(raw);
+  if (field === undefined || field === null) return { ...DEFAULT_H5_CONFIG.sandboxPolicy };
+  const policy = parseSandboxPolicyInput(field);
+  if (!policy) {
     throw new H5ConfigValidationError(
-      "permissionMode",
-      "permissionMode must be one of: confirm, full_access",
+      "sandboxPolicy",
+      `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`,
     );
   }
-  return raw;
+  return policy;
 }
 
 function normalizeThinkingLevel(raw: unknown): string | null {
@@ -124,7 +133,7 @@ function buildH5Config(values: Record<string, unknown>, toolNames: string[]): H5
     slug: normalizeSlug(values.slug),
     allowedModels: normalizeAllowedModels(values.allowedModels),
     toolNames,
-    permissionMode: normalizePermissionMode(values.permissionMode),
+    sandboxPolicy: normalizeSandboxPolicy(values),
     thinkingLevel: normalizeThinkingLevel(values.thinkingLevel),
   };
 }
@@ -178,7 +187,7 @@ export function h5CapabilityEquals(a: H5Config, b: H5Config): boolean {
     modelRefsEqual(a.allowedModels, b.allowedModels) &&
     a.toolNames.length === b.toolNames.length &&
     a.toolNames.every((name, i) => name === b.toolNames[i]) &&
-    a.permissionMode === b.permissionMode &&
+    sameSandboxPolicy(a.sandboxPolicy, b.sandboxPolicy) &&
     a.thinkingLevel === b.thinkingLevel
   );
 }

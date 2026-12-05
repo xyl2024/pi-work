@@ -14,7 +14,12 @@ import {
 import { expandToolPatterns } from "@/lib/shared/tool-selection";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import type { BackgroundPermissionMode, PermissionMode } from "@/lib/shared/permission-mode";
+import {
+  APPROVAL_POLICIES,
+  SANDBOX_MODES,
+  SANDBOX_MODE_LABEL,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 import type { ModelRef } from "@/lib/shared/h5-config";
 import { CheckIcon, LightbulbIcon, PuzzleIcon } from "@/components/ui/icons";
 import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
@@ -321,43 +326,48 @@ export function ExecutionToolsSelect({
   );
 }
 
-export function ExecutionPermissionModeSelect({
+export function ExecutionSandboxPolicySelect({
   value,
   onChange,
   style,
 }: {
-  value: BackgroundPermissionMode;
-  onChange: (mode: BackgroundPermissionMode) => void;
+  value: SandboxPolicy;
+  onChange: (policy: SandboxPolicy) => void;
   style?: CSSProperties;
 }) {
   const { t } = useI18n();
   return (
-    <ExecutionFieldShell label={t("Dangerous commands")}>
-      <select value={value} onChange={(e) => onChange(e.target.value === "full_access" ? "full_access" : "auto_deny")} style={style}>
-        <option value="auto_deny">{t("Auto-deny")}</option>
-        <option value="full_access">{t("Full access")}</option>
-      </select>
-    </ExecutionFieldShell>
-  );
-}
-
-export function ExecutionForegroundPermissionModeSelect({
-  value,
-  onChange,
-  style,
-}: {
-  value: PermissionMode;
-  onChange: (mode: PermissionMode) => void;
-  style?: CSSProperties;
-}) {
-  const { t } = useI18n();
-  return (
-    <ExecutionFieldShell label={t("Dangerous commands")}>
-      <select value={value} onChange={(e) => onChange(e.target.value === "full_access" ? "full_access" : "confirm")} style={style}>
-        <option value="confirm">{t("Confirm dangerous commands")}</option>
-        <option value="full_access">{t("Full access")}</option>
-      </select>
-    </ExecutionFieldShell>
+    <>
+      <ExecutionFieldShell label={t("Sandbox mode")}>
+        <select
+          value={value.mode}
+          onChange={(e) => {
+            const mode = SANDBOX_MODES.find((candidate) => candidate === e.target.value);
+            if (mode) onChange({ ...value, mode });
+          }}
+          style={style}
+        >
+          {SANDBOX_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {t(SANDBOX_MODE_LABEL[mode])}
+            </option>
+          ))}
+        </select>
+      </ExecutionFieldShell>
+      <ExecutionFieldShell label={t("Approval")}>
+        <select
+          value={value.approval}
+          onChange={(e) => {
+            const approval = APPROVAL_POLICIES.find((candidate) => candidate === e.target.value);
+            if (approval) onChange({ ...value, approval });
+          }}
+          style={style}
+        >
+          <option value="ask">{t("Ask before approving")}</option>
+          <option value="never">{t("Never ask")}</option>
+        </select>
+      </ExecutionFieldShell>
+    </>
   );
 }
 

@@ -226,7 +226,7 @@ describe("rpc h5 port", () => {
     saveH5Config(cwd, {
       allowedModels: [{ provider: "anthropic", modelId: "claude" }],
       toolNames: ["read"],
-      permissionMode: "confirm",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       thinkingLevel: "low",
     });
     const send = vi.fn(async () => ({}));
@@ -251,7 +251,7 @@ describe("rpc h5 port", () => {
     expect(args.toolNames).toEqual(["read"]);
     expect(args.source).toBe("h5");
     expect(args.options).toMatchObject({
-      permissionMode: "confirm",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       permissionGateTimeoutMs: 60_000,
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
@@ -271,7 +271,6 @@ describe("rpc h5 port", () => {
     saveH5Config(cwd, { allowedModels: null, toolNames: ["read", "bash"], thinkingLevel: null });
     const wrapper = {
       sessionFile: "/tmp/h5.jsonl",
-      permissionMode: "full_access",
       isAlive: () => true,
       isRunning: () => false,
       snapshotPendingGates: () => [],

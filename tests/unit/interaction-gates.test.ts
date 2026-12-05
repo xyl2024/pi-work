@@ -5,16 +5,19 @@ import {
   type PermissionGateRequest,
 } from "@/lib/server/interaction-gates";
 import type { SessionEvent } from "@/lib/shared/session-events";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
-function makeGates(
-  permissionMode?: () => "confirm" | "full_access" | "auto_deny",
-) {
+const ASK: SandboxPolicy = { mode: "workspace-write", approval: "ask" };
+const NEVER_ASK: SandboxPolicy = { mode: "workspace-write", approval: "never" };
+
+function makeGates(session: { policy?: SandboxPolicy; unattended?: boolean } = {}) {
   const emitted: SessionEvent[] = [];
   const audit: GateAuditEntry[] = [];
   const gates = new InteractionGates({
     emit: (event) => emitted.push(event),
     audit: (entry) => audit.push(entry),
-    ...(permissionMode ? { permissionMode } : {}),
+    sandboxPolicy: () => session.policy ?? ASK,
+    unattended: () => session.unattended === true,
   });
   return { gates, emitted, audit };
 }
@@ -135,24 +138,51 @@ describe("the decision payload is a closed set", () => {
 });
 
 describe("when nobody can answer", () => {
-  it("refuses auto-deny sessions outright, with a readable reason and no gate at all", async () => {
-    const { gates, emitted } = makeGates(() => "auto_deny");
+  it("refuses an unattended session outright, naming the missing approver and opening no gate", async () => {
+    const { gates, emitted, audit } = makeGates({ unattended: true });
     const outcome = await gates.runPermissionGate(bashGate());
 
     expect(outcome.decision).toBe("deny");
     const reason = outcome.decision === "deny" ? outcome.reason : "";
     expect(reason).toContain('the dangerous-command rule "rm-rf"');
-    expect(reason).toContain("unattended session");
-    expect(reason).toContain("configured to auto-deny");
-    expect(reason).toContain("safe alternative");
-    expect(reason).toContain("run manually");
+    expect(reason).toContain("nobody can approve");
+    expect(reason).not.toContain("Denied by user");
     expect(emitted).toEqual([]);
     expect(gates.snapshot()).toEqual([]);
     expect(gates.resolvePermission("call-1", "allowed_once")).toBe(false);
+    expect(audit.map((entry) => entry.phase)).toEqual(["asked", "decided"]);
+    expect(audit[1]).toMatchObject({ decision: "unavailable", requestId: "call-1" });
   });
 
-  it("opens the ordinary gate when the mode allows confirmation", async () => {
-    const confirm = makeGates(() => "confirm");
+  it("refuses an unattended escalation and still names the mode that was asked for", async () => {
+    const { gates, emitted } = makeGates({ unattended: true });
+
+    const outcome = await gates.runPermissionGate(escalationGate());
+
+    expect(outcome.decision).toBe("deny");
+    const reason = outcome.decision === "deny" ? outcome.reason : "";
+    expect(reason).toContain("full-access");
+    expect(reason).toContain("escalation");
+    expect(reason).toContain("nobody can approve");
+    expect(emitted).toEqual([]);
+  });
+
+  it("never asks at all in a session whose approval policy is never", async () => {
+    const { gates, emitted, audit } = makeGates({ policy: NEVER_ASK });
+
+    const outcome = await gates.runPermissionGate(escalationGate());
+
+    expect(outcome.decision).toBe("deny");
+    const reason = outcome.decision === "deny" ? outcome.reason : "";
+    expect(reason).toContain("full-access");
+    expect(reason).toContain("never asks");
+    expect(emitted).toEqual([]);
+    expect(audit).toEqual([]);
+    expect(gates.snapshot()).toEqual([]);
+  });
+
+  it("opens the ordinary gate when the session asks and somebody is there", async () => {
+    const confirm = makeGates();
     const pending = confirm.gates.runPermissionGate(bashGate());
 
     expect(confirm.emitted).toHaveLength(1);
@@ -450,7 +480,7 @@ describe("an escalation gate", () => {
   });
 
   it("denies an escalation outright in a session that never asks, and says which mode", async () => {
-    const { gates, emitted } = makeGates(() => "auto_deny");
+    const { gates, emitted } = makeGates({ policy: NEVER_ASK });
 
     const outcome = await gates.runPermissionGate(escalationGate());
 
@@ -458,7 +488,7 @@ describe("an escalation gate", () => {
     const reason = outcome.decision === "deny" ? outcome.reason : "";
     expect(reason).toContain("full-access");
     expect(reason).toContain("escalation");
-    expect(reason).toContain("auto-deny");
+    expect(reason).toContain("never asks");
     expect(emitted).toEqual([]);
   });
 });

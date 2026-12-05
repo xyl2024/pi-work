@@ -239,7 +239,7 @@ function startOpenApiSession(
     ...(config.toolNames ? { toolNames: config.toolNames } : {}),
     source: SESSION_SOURCE,
     options: {
-      permissionMode: config.permissionMode,
+      sandboxPolicy: config.sandboxPolicy,
       ...(config.model ? { model: config.model } : {}),
       ...(config.thinkingLevel
         ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel }

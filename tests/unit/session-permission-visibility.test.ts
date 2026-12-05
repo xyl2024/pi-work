@@ -162,11 +162,11 @@ describe("session sandbox visibility", () => {
       cron: "0 9 * * *",
       cwd: root,
       prompt: "build",
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     });
     const run = recordRunStart(task.id);
     recordRunEnd(run.id, { status: "success", sessionId: "scheduled-session" });
-    updateTask({ id: task.id, permissionMode: "full_access" });
+    updateTask({ id: task.id, sandboxPolicy: { mode: "full-access", approval: "never" } });
 
     expect(resolveSessionSandboxPolicy("scheduled-session")).toEqual({
       policy: WRITE_PROJECT_ASK,
@@ -194,11 +194,13 @@ describe("session sandbox visibility", () => {
       cron: "0 9 * * *",
       cwd: root,
       prompt: "build",
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
     const run = recordRunStart(task.id);
     recordRunEnd(run.id, { status: "success", sessionId: "legacy-run" });
-    getSchedulerDb().prepare("UPDATE task_runs SET permission_mode = NULL WHERE id = ?").run(run.id);
+    getSchedulerDb()
+      .prepare("UPDATE task_runs SET permission_mode = NULL, sandbox_policy = NULL WHERE id = ?")
+      .run(run.id);
 
     expect(resolveSessionSandboxPolicy("legacy-run")).toEqual({
       policy: WRITE_PROJECT_ASK,
@@ -255,7 +257,7 @@ describe("session sandbox visibility", () => {
       cron: "0 9 * * *",
       cwd: root,
       prompt: "build",
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
     const run = recordRunStart(task.id);
     recordRunEnd(run.id, { status: "success", sessionId: "scheduled-full" });

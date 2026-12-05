@@ -37,7 +37,6 @@ import {
   type H5PermissionDecision,
 } from "./h5-chat-store";
 import { readH5ModelPreference, writeH5ModelPreference } from "./h5-model-preference";
-import { parseSandboxPolicy } from "@/lib/shared/sandbox-policy";
 import {
   endStreaming,
   flushStreamingUpdateSync,
@@ -151,7 +150,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
 
   const initialRuntime = (): SessionRuntimeState =>
     createSessionRuntimeState({
-      sandboxPolicy: parseSandboxPolicy(port.surface.session.permissionMode),
+      sandboxPolicy: port.surface.session.sandboxPolicy,
       thinkingLevel: h5ThinkingLevelOf(port.surface),
     });
 

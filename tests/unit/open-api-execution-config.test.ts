@@ -33,14 +33,14 @@ describe("validateExecutionConfig", () => {
       validateExecutionConfig({
         model: { provider: "openai", modelId: "gpt-5" },
         toolNames: ["read", "bash"],
-        permissionMode: "auto_deny",
+        sandboxPolicy: { mode: "workspace-write", approval: "ask" },
         thinkingLevel: "high",
       }),
     ).toEqual({
       provider: "openai",
       modelId: "gpt-5",
       toolNames: ["read", "bash"],
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       thinkingLevel: "high",
     });
   });
@@ -54,8 +54,22 @@ describe("validateExecutionConfig", () => {
     );
   });
 
-  it("rejects an invalid permission mode", () => {
-    expect(() => validateExecutionConfig({ permissionMode: "confirm" })).toThrow(
+  it("reads a legacy permissionMode value as the policy it stood for", () => {
+    expect(validateExecutionConfig({ permissionMode: "auto_deny" }).sandboxPolicy).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
+    expect(validateExecutionConfig({ permissionMode: "full_access" }).sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "never",
+    });
+  });
+
+  it("rejects a policy that is not a sandbox mode plus an approval", () => {
+    expect(() => validateExecutionConfig({ sandboxPolicy: { mode: "yolo", approval: "ask" } })).toThrow(
+      SchedulerValidationError,
+    );
+    expect(() => validateExecutionConfig({ permissionMode: "yolo" })).toThrow(
       SchedulerValidationError,
     );
   });
@@ -75,12 +89,12 @@ describe("open api execution config storage", () => {
     expect(DEFAULT_OPEN_API_EXECUTION_CONFIG).toEqual({
       model: null,
       toolNames: null,
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       thinkingLevel: null,
     });
   });
 
-  it("saves a valid config, persists it, and defaults permissionMode to full_access", () => {
+  it("saves a valid config, persists it, and defaults a new config to full access without asking", () => {
     const { config } = saveOpenApiExecutionConfig(CWD, {
       model: { provider: "anthropic", modelId: "claude" },
       toolNames: ["read"],
@@ -89,7 +103,7 @@ describe("open api execution config storage", () => {
     expect(config).toEqual({
       model: { provider: "anthropic", modelId: "claude" },
       toolNames: ["read"],
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       thinkingLevel: "low",
     });
     expect(readOpenApiExecutionConfig(CWD)).toEqual(config);
@@ -98,13 +112,25 @@ describe("open api execution config storage", () => {
   });
 
   it("throws a validation error with the field message for an illegal value", () => {
-    expect(() => saveOpenApiExecutionConfig(CWD, { permissionMode: "yolo" })).toThrow(
-      "permissionMode must be one of: full_access, auto_deny",
+    expect(() => saveOpenApiExecutionConfig(CWD, { sandboxPolicy: "yolo" as never })).toThrow(
+      /sandboxPolicy/,
     );
     expect(() => saveOpenApiExecutionConfig(CWD, { thinkingLevel: "louder" })).toThrow(
       /thinkingLevel/,
     );
     expect(readOpenApiExecutionConfig(CWD)).toEqual(DEFAULT_OPEN_API_EXECUTION_CONFIG);
+  });
+
+  it("writes only the new shape to the sidecar", () => {
+    saveOpenApiExecutionConfig(CWD, {
+      sandboxPolicy: { mode: "read-only", approval: "ask" },
+    });
+    const store = JSON.parse(readFileSync(dataPath("open-api-tokens.json"), "utf8"));
+    expect(store[CWD].api.executionConfig.sandboxPolicy).toEqual({
+      mode: "read-only",
+      approval: "ask",
+    });
+    expect(store[CWD].api.executionConfig.permissionMode).toBeUndefined();
   });
 
   it("preserves token and enabled state when saving a config", () => {

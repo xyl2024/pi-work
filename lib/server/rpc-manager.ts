@@ -156,7 +156,8 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.background = options.background ?? false;
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
-      permissionMode: () => legacyPermissionModeOf(this._sandboxPolicy, this.background),
+      sandboxPolicy: () => this._sandboxPolicy,
+      unattended: () => this.background,
       audit: (entry) => log.info(`permission ${entry.phase}`, { ...entry }),
     });
   }

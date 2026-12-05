@@ -1,8 +1,8 @@
 import type { SessionEvent } from "../shared/session-events";
 import {
-  DEFAULT_PERMISSION_MODE,
-  type SessionPermissionMode,
-} from "../shared/permission-mode";
+  DEFAULT_SANDBOX_POLICY,
+  type SandboxPolicy,
+} from "../shared/sandbox-policy";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
@@ -50,7 +50,8 @@ export type GateOutcome =
 
 export interface InteractionGatesOptions {
   emit: (event: SessionEvent) => void;
-  permissionMode?: () => SessionPermissionMode;
+  sandboxPolicy?: () => SandboxPolicy;
+  unattended?: () => boolean;
   audit?: (entry: GateAuditEntry) => void;
 }
 
@@ -75,12 +76,32 @@ export class InteractionGates {
   constructor(private readonly options: InteractionGatesOptions) {}
 
   async runPermissionGate(request: PermissionGateRequest): Promise<GateOutcome> {
-    if (this.currentMode() === "auto_deny") {
-      return { decision: "deny", reason: autoDenyReason(request) };
+    const policy = this.currentPolicy();
+    if (policy.approval === "never") {
+      return { decision: "deny", reason: neverAsksReason(request) };
+    }
+    if (this.isUnattended()) {
+      return { decision: "deny", reason: this.noApproverOutcome(request) };
     }
     const decision = await this.openGate(request);
     if (decision === "allowed_once") return { decision: "allow" };
     return { decision: "deny", reason: denialReason(request, decision) };
+  }
+
+  private noApproverOutcome(request: PermissionGateRequest): string {
+    const context: GateContext = {
+      targetMode: request.targetMode ?? null,
+      justification: request.justification ?? null,
+    };
+    this.audit({ phase: "asked", requestId: request.toolCallId, ...context });
+    this.audit({
+      phase: "decided",
+      requestId: request.toolCallId,
+      decision: "unavailable",
+      ...context,
+    });
+    log.info("gate refused for want of an approver", { toolCallId: request.toolCallId });
+    return noApproverReason(request);
   }
 
   resolvePermission(toolCallId: string, payload: unknown): boolean {
@@ -106,11 +127,19 @@ export class InteractionGates {
     this.settleAll("unavailable", "pending permission settled by teardown");
   }
 
-  private currentMode(): SessionPermissionMode {
+  private currentPolicy(): SandboxPolicy {
     try {
-      return this.options.permissionMode?.() ?? DEFAULT_PERMISSION_MODE;
+      return this.options.sandboxPolicy?.() ?? DEFAULT_SANDBOX_POLICY;
     } catch {
-      return "auto_deny";
+      return { ...DEFAULT_SANDBOX_POLICY, approval: "never" };
+    }
+  }
+
+  private isUnattended(): boolean {
+    try {
+      return this.options.unattended?.() === true;
+    } catch {
+      return true;
     }
   }
 
@@ -234,11 +263,18 @@ export class InteractionGates {
   }
 }
 
-function autoDenyReason(request: PermissionGateRequest): string {
+function neverAsksReason(request: PermissionGateRequest): string {
   if (request.targetMode) {
-    return `Denied: this unattended session is configured to auto-deny approvals, so nobody could approve the one-shot escalation to ${request.targetMode} mode. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
+    return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
   }
-  return `Blocked: ${request.what} matches a dangerous-command rule, and this unattended session is configured to auto-deny dangerous commands. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+  return `Blocked: ${request.what} matches a dangerous-command rule, and this session never asks for approval. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+}
+
+function noApproverReason(request: PermissionGateRequest): string {
+  if (request.targetMode) {
+    return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
+  }
+  return `Blocked: ${request.what} matches a dangerous-command rule, and nobody can approve it in this unattended session. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {

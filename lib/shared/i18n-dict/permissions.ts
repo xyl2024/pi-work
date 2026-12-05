@@ -28,6 +28,9 @@ export const permissions = {
   "Sandbox": "沙箱",
   "The layer that confines commands on this device, and what it does not keep out.":
     "本设备用来限制命令的那一层，以及它没有拦住的部分。",
+  "Approval": "审批",
+  "Ask before approving": "批准前先询问",
+  "Never ask": "不询问",
   "Dangerous commands": "危险命令",
   "Auto-deny": "自动拒绝",
   "Full access": "完全访问",

@@ -49,7 +49,7 @@ function legacyPolicy(value: unknown): SandboxPolicy | null {
   return LEGACY_POLICIES[value] ?? null;
 }
 
-export function parseSandboxPolicy(value: unknown): SandboxPolicy {
+export function parseSandboxPolicyInput(value: unknown): SandboxPolicy | null {
   if (isSandboxPolicy(value)) return { mode: value.mode, approval: value.approval };
   const direct = legacyPolicy(value);
   if (direct) return { ...direct };
@@ -57,7 +57,28 @@ export function parseSandboxPolicy(value: unknown): SandboxPolicy {
     const nested = legacyPolicy((value as { mode?: unknown }).mode);
     if (nested) return { ...nested };
   }
-  return { ...DEFAULT_SANDBOX_POLICY };
+  return null;
+}
+
+export function parseSandboxPolicy(value: unknown): SandboxPolicy {
+  return parseSandboxPolicyInput(value) ?? { ...DEFAULT_SANDBOX_POLICY };
+}
+
+export const SANDBOX_POLICY_FIELD_SHAPE = `{ mode: one of ${SANDBOX_MODES.join(", ")}; approval: one of ${APPROVAL_POLICIES.join(", ")} }`;
+
+export function readSandboxPolicyField(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const record = raw as { sandboxPolicy?: unknown; permissionMode?: unknown };
+  return record.sandboxPolicy ?? record.permissionMode;
+}
+
+export function parseStoredSandboxPolicy(raw: string | null | undefined): SandboxPolicy {
+  if (!raw) return { ...DEFAULT_SANDBOX_POLICY };
+  try {
+    return parseSandboxPolicy(JSON.parse(raw));
+  } catch {
+    return parseSandboxPolicy(raw);
+  }
 }
 
 export function sameSandboxPolicy(a: SandboxPolicy, b: SandboxPolicy): boolean {

@@ -16,7 +16,7 @@ vi.mock("@/lib/server/scheduler/store", () => ({
 
 import { runTask } from "@/lib/server/scheduler/runner";
 
-function task(permissionMode: ScheduledTask["permissionMode"]): ScheduledTask {
+function task(sandboxPolicy: ScheduledTask["sandboxPolicy"]): ScheduledTask {
   return {
     id: "task-1",
     name: "Nightly",
@@ -28,7 +28,7 @@ function task(permissionMode: ScheduledTask["permissionMode"]): ScheduledTask {
     modelId: null,
     thinkingLevel: null,
     toolNames: null,
-    permissionMode,
+    sandboxPolicy,
     maxLifetimeMs: null,
     timezone: "UTC",
     notification: null,
@@ -54,20 +54,21 @@ beforeEach(() => {
   });
 });
 
-describe("scheduled run permission mode", () => {
-  it.each(["auto_deny", "full_access"] as const)(
-    "passes the task's %s mode into the turn session start",
-    async (mode) => {
-      await runTask(task(mode), "run-1");
+describe("a scheduled run carries the task's sandbox policy", () => {
+  it.each([
+    { mode: "workspace-write", approval: "ask" },
+    { mode: "full-access", approval: "never" },
+    { mode: "read-only", approval: "never" },
+  ] as const)("passes $mode with approval $approval into the turn session start", async (policy) => {
+    await runTask(task({ ...policy }), "run-1");
 
-      expect(mocks.runTurnRpcSession).toHaveBeenCalledTimes(1);
-      expect(mocks.runTurnRpcSession.mock.calls[0][0]).toMatchObject({
-        cwd: process.cwd(),
-        prompt: "rebuild the cache",
-        source: "scheduled",
-        toolNames: "all",
-        permissionMode: mode,
-      });
-    },
-  );
+    expect(mocks.runTurnRpcSession).toHaveBeenCalledTimes(1);
+    expect(mocks.runTurnRpcSession.mock.calls[0][0]).toMatchObject({
+      cwd: process.cwd(),
+      prompt: "rebuild the cache",
+      source: "scheduled",
+      toolNames: "all",
+      sandboxPolicy: policy,
+    });
+  });
 });

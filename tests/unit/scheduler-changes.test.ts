@@ -66,7 +66,7 @@ function richCreate(overrides: Partial<CreateTaskInput> = {}): CreateTaskInput {
     prompt: "跑一遍受影响的测试",
     thinkingLevel: "high",
     toolNames: ["read", "bash"],
-    permissionMode: "full_access",
+    sandboxPolicy: { mode: "full-access", approval: "never" },
     maxLifetimeMs: 600_000,
     timezone: "Asia/Shanghai",
     notification: {
@@ -155,16 +155,35 @@ describe("create 一次落库", () => {
 
     expect(result.summary).toContain("工具集【默认】：全部工具");
     expect(result.summary).toContain("超时【默认】：2 小时");
-    expect(result.summary).toMatch(/权限档位【默认】：auto_deny/);
+    expect(result.summary).toMatch(/权限【默认】：可写当前项目（workspace-write）/);
+    expect(result.summary).toContain("无人可问时该次申请直接拒绝");
     expect(result.summary).toContain("模型【默认】");
     expect(result.summary).toContain("时区【默认】：UTC");
     expect(result.summary).toContain("通知【默认】");
     expect(result.summary).toContain("标【默认】的项");
 
-    expect(result.task?.permissionMode).toBe("auto_deny");
+    expect(result.task?.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
     expect(result.task?.toolNames).toBeNull();
     expect(result.task?.maxLifetimeMs).toBeNull();
     expect(result.task?.timezone).toBe("UTC");
+  });
+
+  it("按新的权限形状预览变更，并接受旧字段名", async () => {
+    const { capability } = await makeCapability();
+    const result = await capability.applyChange(
+      "create",
+      {
+        name: "喝水提醒",
+        cron: "0 9 * * *",
+        cwd: allowedCwd,
+        prompt: "提醒我喝水",
+        permissionMode: "full_access",
+      } as unknown as CreateTaskInput,
+      "s1",
+    );
+
+    expect(result.task?.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
+    expect(result.summary).toContain("权限：完全访问（full-access）");
   });
 
   it("指定过的项不带默认标记", async () => {
@@ -175,7 +194,7 @@ describe("create 一次落库", () => {
     expect(result.summary).not.toContain("工具集【默认】");
     expect(result.summary).toContain("超时：10 分钟");
     expect(result.summary).not.toContain("超时【默认】");
-    expect(result.summary).toContain("权限档位：完整权限");
+    expect(result.summary).toContain("权限：完全访问（full-access）");
     expect(result.summary).not.toContain("模型【默认】");
     expect(result.summary).toContain("时区：Asia/Shanghai");
     expect(result.summary).not.toContain("时区【默认】");

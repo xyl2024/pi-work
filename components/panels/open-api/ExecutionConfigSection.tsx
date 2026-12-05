@@ -8,7 +8,7 @@ import { configFromDraft, draftFromConfig } from "@/lib/client/open-api-executio
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 import type { ToolInfo } from "@/lib/shared/types";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
-import { ExecutionModelSelect, ExecutionPermissionModeSelect, ExecutionThinkingSelect, ExecutionToolsSelect } from "@/components/execution-config/ExecutionConfigControls";
+import { ExecutionModelSelect, ExecutionSandboxPolicySelect, ExecutionThinkingSelect, ExecutionToolsSelect } from "@/components/execution-config/ExecutionConfigControls";
 
 export function ExecutionConfigSection({
   cwd,
@@ -98,9 +98,9 @@ export function ExecutionConfigSection({
         }}
         onChange={(selection) => update({ toolSelection: selection })}
       />
-      <ExecutionPermissionModeSelect
-        value={draft.permissionMode}
-        onChange={(mode) => update({ permissionMode: mode })}
+      <ExecutionSandboxPolicySelect
+        value={draft.sandboxPolicy}
+        onChange={(sandboxPolicy) => update({ sandboxPolicy })}
       />
     </div>
   );

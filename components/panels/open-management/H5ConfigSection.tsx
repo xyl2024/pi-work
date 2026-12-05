@@ -5,7 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { listToolsForCwd } from "@/lib/client/agent-client";
 import { fetchSchedulerModelMeta } from "@/lib/client/scheduler-io";
 import {
-  ExecutionForegroundPermissionModeSelect,
+  ExecutionSandboxPolicySelect,
   ExecutionModelWhitelistSelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
@@ -95,9 +95,9 @@ export function H5ConfigSection({
           })
         }
       />
-      <ExecutionForegroundPermissionModeSelect
-        value={config.permissionMode}
-        onChange={(permissionMode) => onChange({ ...config, permissionMode })}
+      <ExecutionSandboxPolicySelect
+        value={config.sandboxPolicy}
+        onChange={(sandboxPolicy) => onChange({ ...config, sandboxPolicy })}
       />
       <ExecutionThinkingSelect
         value={{

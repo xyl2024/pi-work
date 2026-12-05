@@ -35,7 +35,7 @@ beforeEach(() => {
         toolNames: RunTurnSpec["toolNames"],
         source: string,
         policy: { kind: "fresh" },
-        permissionMode?: RunTurnSpec["permissionMode"],
+        sandboxPolicy?: RunTurnSpec["sandboxPolicy"],
       ) => Promise<{ sessionId: string; realSessionId: string }>,
     ) => {
       const acquired = await factory(
@@ -43,7 +43,7 @@ beforeEach(() => {
         spec.toolNames,
         spec.source ?? "user",
         { kind: "fresh" },
-        spec.permissionMode,
+        spec.sandboxPolicy,
       );
       return {
         status: "completed",
@@ -59,26 +59,26 @@ beforeEach(() => {
 });
 
 describe("turn session start options", () => {
-  it.each(["auto_deny", "full_access"] as const)(
-    "forwards the %s mode to the session runtime start",
-    async (permissionMode) => {
-      await runTurnRpcSession({
-        cwd: "/tmp/project",
-        prompt: "go",
-        source: "scheduled",
-        permissionMode,
-        timeoutMs: 1000,
-      });
+  it.each([
+    { mode: "workspace-write", approval: "ask" },
+    { mode: "full-access", approval: "never" },
+  ] as const)("forwards $mode with approval $approval to the session runtime start", async (policy) => {
+    await runTurnRpcSession({
+      cwd: "/tmp/project",
+      prompt: "go",
+      source: "scheduled",
+      sandboxPolicy: { ...policy },
+      timeoutMs: 1000,
+    });
 
-      expect(mocks.startSessionRuntime).toHaveBeenCalledTimes(1);
-      const args = mocks.startSessionRuntime.mock.calls[0][0];
-      expect(args.cwd).toBe("/tmp/project");
-      expect(args.source).toBe("scheduled");
-      expect(args.options).toEqual({ permissionMode });
-    },
-  );
+    expect(mocks.startSessionRuntime).toHaveBeenCalledTimes(1);
+    const args = mocks.startSessionRuntime.mock.calls[0][0];
+    expect(args.cwd).toBe("/tmp/project");
+    expect(args.source).toBe("scheduled");
+    expect(args.options).toEqual({ sandboxPolicy: policy });
+  });
 
-  it("leaves start options untouched when no mode is supplied", async () => {
+  it("leaves start options untouched when no policy is supplied", async () => {
     await runTurnRpcSession({
       cwd: "/tmp/project",
       prompt: "go",

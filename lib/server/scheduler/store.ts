@@ -7,11 +7,12 @@ import { tallySchedulerUnread, type SchedulerUnreadCounts } from "@/lib/shared/s
 import { createLogger } from "../logger";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import {
-  DEFAULT_BACKGROUND_PERMISSION_MODE,
-  isBackgroundPermissionMode,
-  resolveBackgroundPermissionMode,
-  type BackgroundPermissionMode,
-} from "@/lib/shared/permission-mode";
+  DEFAULT_SANDBOX_POLICY,
+  parseSandboxPolicyInput,
+  parseStoredSandboxPolicy,
+  SANDBOX_POLICY_FIELD_SHAPE,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 
 const log = createLogger("scheduler-store");
 
@@ -36,7 +37,7 @@ export interface ScheduledTask {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: string[] | null;
-  permissionMode: BackgroundPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   maxLifetimeMs: number | null;
   timezone: string;
   notification: TaskNotification | null;
@@ -70,7 +71,7 @@ export interface CreateTaskInput {
   modelId?: string | null;
   thinkingLevel?: string | null;
   toolNames?: string[] | null;
-  permissionMode?: BackgroundPermissionMode;
+  sandboxPolicy?: SandboxPolicy;
   maxLifetimeMs?: number | null;
   timezone?: string;
   notification?: TaskNotification | null;
@@ -88,7 +89,7 @@ export interface UpdateTaskInput {
   modelId?: string | null;
   thinkingLevel?: string | null;
   toolNames?: string[] | null;
-  permissionMode?: BackgroundPermissionMode;
+  sandboxPolicy?: SandboxPolicy;
   maxLifetimeMs?: number | null;
   timezone?: string;
   notification?: TaskNotification | null;
@@ -188,14 +189,15 @@ function validateToolNames(raw: unknown): string[] | null {
   throw new SchedulerValidationError("toolNames", "toolNames must be an array or null");
 }
 
-function validatePermissionMode(raw: unknown): BackgroundPermissionMode {
-  if (!isBackgroundPermissionMode(raw)) {
+function validateSandboxPolicy(raw: unknown): SandboxPolicy {
+  const policy = parseSandboxPolicyInput(raw);
+  if (!policy) {
     throw new SchedulerValidationError(
-      "permissionMode",
-      "permissionMode must be one of: full_access, auto_deny",
+      "sandboxPolicy",
+      `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`,
     );
   }
-  return raw;
+  return policy;
 }
 
 function validateTimezone(raw: unknown): string {
@@ -237,16 +239,17 @@ export interface ExecutionConfigValues {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: string[] | null;
-  permissionMode: BackgroundPermissionMode | null;
+  sandboxPolicy: SandboxPolicy | null;
 }
 
 export function validateExecutionConfig(raw: unknown): ExecutionConfigValues {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new SchedulerValidationError("executionConfig", "executionConfig must be an object");
   }
-  const { model, toolNames, permissionMode, thinkingLevel } = raw as {
+  const { model, toolNames, sandboxPolicy, permissionMode, thinkingLevel } = raw as {
     model?: unknown;
     toolNames?: unknown;
+    sandboxPolicy?: unknown;
     permissionMode?: unknown;
     thinkingLevel?: unknown;
   };
@@ -271,10 +274,10 @@ export function validateExecutionConfig(raw: unknown): ExecutionConfigValues {
     modelId,
     thinkingLevel: validateOptionalString("thinkingLevel", thinkingLevel),
     toolNames: validateToolNames(toolNames),
-    permissionMode:
-      permissionMode === undefined || permissionMode === null
+    sandboxPolicy:
+      (sandboxPolicy ?? permissionMode) === undefined || (sandboxPolicy ?? permissionMode) === null
         ? null
-        : validatePermissionMode(permissionMode),
+        : validateSandboxPolicy(sandboxPolicy ?? permissionMode),
   };
 }
 
@@ -306,6 +309,7 @@ interface Row {
   model_id: string | null;
   thinking_level: string | null;
   tool_names: string | null;
+  sandbox_policy: string | null;
   permission_mode: string | null;
   max_lifetime_ms: number | null;
   timezone: string | null;
@@ -359,7 +363,7 @@ function rowToTask(row: Row): ScheduledTask {
     modelId: row.model_id,
     thinkingLevel: row.thinking_level,
     toolNames: parseToolNames(row.tool_names),
-    permissionMode: resolveBackgroundPermissionMode(row.permission_mode),
+    sandboxPolicy: parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode),
     maxLifetimeMs: row.max_lifetime_ms,
     timezone,
     notification: parseNotification(row.notification),
@@ -425,10 +429,10 @@ export function createTask(input: CreateTaskInput): ScheduledTask {
   const modelId = validateOptionalString("modelId", input.modelId);
   const thinkingLevel = validateOptionalString("thinkingLevel", input.thinkingLevel);
   const toolNames = validateToolNames(input.toolNames);
-  const permissionMode =
-    input.permissionMode === undefined
-      ? DEFAULT_BACKGROUND_PERMISSION_MODE
-      : validatePermissionMode(input.permissionMode);
+  const sandboxPolicy =
+    input.sandboxPolicy === undefined
+      ? { ...DEFAULT_SANDBOX_POLICY }
+      : validateSandboxPolicy(input.sandboxPolicy);
   const maxLifetimeMs = validateMaxLifetimeMs(input.maxLifetimeMs);
   const timezone = validateTimezone(input.timezone);
   const notification = validateNotification(input.notification);
@@ -440,14 +444,14 @@ export function createTask(input: CreateTaskInput): ScheduledTask {
     .prepare(
       `INSERT INTO scheduled_tasks
         (id, name, cron, cwd, prompt, enabled, provider, model_id, thinking_level, tool_names,
-         permission_mode, max_lifetime_ms, timezone, notification, source, created_at, updated_at, last_run_at, next_run_at)
+         sandbox_policy, max_lifetime_ms, timezone, notification, source, created_at, updated_at, last_run_at, next_run_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
     )
     .run(
       id, name, cron, cwd, prompt, enabled ? 1 : 0,
       provider, modelId, thinkingLevel,
       toolNames ? JSON.stringify(toolNames) : null,
-      permissionMode, maxLifetimeMs, timezone,
+      JSON.stringify(sandboxPolicy), maxLifetimeMs, timezone,
       notification ? JSON.stringify(notification) : null,
       input.source ?? "ui",
       now, now, nextRunAt,
@@ -471,7 +475,7 @@ export function updateTask(input: UpdateTaskInput): ScheduledTask {
   if (input.modelId !== undefined) patch.modelId = validateOptionalString("modelId", input.modelId);
   if (input.thinkingLevel !== undefined) patch.thinkingLevel = validateOptionalString("thinkingLevel", input.thinkingLevel);
   if (input.toolNames !== undefined) patch.toolNames = validateToolNames(input.toolNames);
-  if (input.permissionMode !== undefined) patch.permissionMode = validatePermissionMode(input.permissionMode);
+  if (input.sandboxPolicy !== undefined) patch.sandboxPolicy = validateSandboxPolicy(input.sandboxPolicy);
   if (input.maxLifetimeMs !== undefined) patch.maxLifetimeMs = validateMaxLifetimeMs(input.maxLifetimeMs);
   if (input.timezone !== undefined) patch.timezone = validateTimezone(input.timezone);
   if (input.notification !== undefined) patch.notification = validateNotification(input.notification);
@@ -484,7 +488,7 @@ export function updateTask(input: UpdateTaskInput): ScheduledTask {
       `UPDATE scheduled_tasks SET
         name = ?, cron = ?, cwd = ?, prompt = ?, enabled = ?,
         provider = ?, model_id = ?, thinking_level = ?, tool_names = ?,
-        permission_mode = ?, max_lifetime_ms = ?, timezone = ?, notification = ?,
+        sandbox_policy = ?, max_lifetime_ms = ?, timezone = ?, notification = ?,
         updated_at = ?, next_run_at = ?
        WHERE id = ?`
     )
@@ -492,7 +496,7 @@ export function updateTask(input: UpdateTaskInput): ScheduledTask {
       merged.name, merged.cron, merged.cwd, merged.prompt, merged.enabled ? 1 : 0,
       merged.provider, merged.modelId, merged.thinkingLevel,
       merged.toolNames ? JSON.stringify(merged.toolNames) : null,
-      merged.permissionMode, merged.maxLifetimeMs, merged.timezone,
+      JSON.stringify(merged.sandboxPolicy), merged.maxLifetimeMs, merged.timezone,
       merged.notification ? JSON.stringify(merged.notification) : null,
       Date.now(), nextRunAt, input.id,
     );
@@ -606,14 +610,15 @@ export function recordRunStart(taskId: string): TaskRun {
   const id = newId();
   const startedAt = Date.now();
   const task = getSchedulerDb()
-    .prepare("SELECT permission_mode FROM scheduled_tasks WHERE id = ?")
-    .get(taskId) as { permission_mode: string | null } | undefined;
+    .prepare("SELECT sandbox_policy, permission_mode FROM scheduled_tasks WHERE id = ?")
+    .get(taskId) as { sandbox_policy: string | null; permission_mode: string | null } | undefined;
+  const policy = parseStoredSandboxPolicy(task?.sandbox_policy ?? task?.permission_mode);
   getSchedulerDb()
     .prepare(
-      `INSERT INTO task_runs (id, task_id, started_at, status, permission_mode)
+      `INSERT INTO task_runs (id, task_id, started_at, status, sandbox_policy)
        VALUES (?, ?, ?, 'running', ?)`
     )
-    .run(id, taskId, startedAt, resolveBackgroundPermissionMode(task?.permission_mode));
+    .run(id, taskId, startedAt, JSON.stringify(policy));
   return {
     id,
     taskId,
@@ -647,32 +652,36 @@ export function recordRunEnd(runId: string, input: RecordRunEndInput): TaskRun {
   return getRun(runId)!;
 }
 
-export function listRunSessionPermissionModes(): Record<string, BackgroundPermissionMode> {
+export function listRunSessionSandboxPolicies(): Record<string, SandboxPolicy> {
   if (!hasSchedulerStore()) return {};
   const rows = getSchedulerDb()
     .prepare(
-      `SELECT session_id, permission_mode
+      `SELECT session_id, sandbox_policy, permission_mode
          FROM task_runs
         WHERE session_id IS NOT NULL
         ORDER BY started_at ASC`,
     )
-    .all() as Array<{ session_id: string; permission_mode: string | null }>;
-  const modes: Record<string, BackgroundPermissionMode> = {};
+    .all() as Array<{
+    session_id: string;
+    sandbox_policy: string | null;
+    permission_mode: string | null;
+  }>;
+  const policies: Record<string, SandboxPolicy> = {};
   for (const row of rows) {
-    modes[row.session_id] = resolveBackgroundPermissionMode(row.permission_mode);
+    policies[row.session_id] = parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode);
   }
-  return modes;
+  return policies;
 }
 
-export function getRunSessionPermissionMode(sessionId: string): BackgroundPermissionMode | null {
+export function getRunSessionSandboxPolicy(sessionId: string): SandboxPolicy | null {
   if (!hasSchedulerStore()) return null;
   const row = getSchedulerDb()
     .prepare(
-      `SELECT permission_mode
+      `SELECT sandbox_policy, permission_mode
          FROM task_runs
         WHERE session_id = ?
         ORDER BY started_at DESC LIMIT 1`,
     )
-    .get(sessionId) as { permission_mode: string | null } | undefined;
-  return row ? resolveBackgroundPermissionMode(row.permission_mode) : null;
+    .get(sessionId) as { sandbox_policy: string | null; permission_mode: string | null } | undefined;
+  return row ? parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode) : null;
 }

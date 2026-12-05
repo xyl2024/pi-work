@@ -18,7 +18,7 @@ import {
 import {
   Field,
   SchedulerModelSelect,
-  SchedulerPermissionModeSelect,
+  SchedulerSandboxPolicySelect,
   SchedulerThinkingSelect,
   SchedulerToolsSelect,
 } from "./SchedulerFormFields";
@@ -179,7 +179,7 @@ export function SchedulerFormPage() {
           }
         }}
       />
-      <SchedulerPermissionModeSelect value={form.permissionMode} update={update} />
+      <SchedulerSandboxPolicySelect value={form.sandboxPolicy} update={update} />
     </Section>
   );
 

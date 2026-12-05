@@ -21,7 +21,7 @@ function makeTask(overrides: Partial<ScheduledTask> & { id: string }): Scheduled
     modelId: null,
     thinkingLevel: null,
     toolNames: null,
-    permissionMode: "full_access",
+    sandboxPolicy: { mode: "full-access", approval: "never" },
     maxLifetimeMs: null,
     timezone: "UTC",
     notification: null,

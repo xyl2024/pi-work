@@ -1,19 +1,19 @@
-import { getRunSessionPermissionMode } from "./scheduler/store";
+import { getRunSessionSandboxPolicy } from "./scheduler/store";
 import {
   getSubagentTaskByChildSessionId,
   hasSubagentStore,
   type SubagentTask,
 } from "./subagent-store";
-import type { BackgroundPermissionMode } from "../shared/permission-mode";
+import type { SandboxPolicy } from "../shared/sandbox-policy";
 
 export interface BackgroundSessionIdentity {
   subagentTask: SubagentTask | null;
-  scheduledPermissionMode: BackgroundPermissionMode | null;
+  scheduledSandboxPolicy: SandboxPolicy | null;
 }
 
 export function resolveBackgroundSessionIdentity(sessionId: string): BackgroundSessionIdentity {
   return {
     subagentTask: hasSubagentStore() ? getSubagentTaskByChildSessionId(sessionId) : null,
-    scheduledPermissionMode: getRunSessionPermissionMode(sessionId),
+    scheduledSandboxPolicy: getRunSessionSandboxPolicy(sessionId),
   };
 }
