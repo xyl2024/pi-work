@@ -139,4 +139,34 @@ describe("POST /api/agent/new in the agent host mode", () => {
     expect(indexOf("set_model")).toBeLessThan(indexOf("set_thinking_level"));
     expect(indexOf("set_thinking_level")).toBeLessThan(indexOf("prompt"));
   });
+
+  it("rejects a sandbox mode that is not one of the three", async () => {
+    const wired = wireHost();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+
+    const response = await POST(newSessionRequest({
+      cwd: process.cwd(),
+      type: "get_state",
+      sandboxMode: "yolo",
+    }));
+    const body = await response.json() as { error?: string; sessionId?: string };
+
+    expect(response.status).toBe(400);
+    expect(body.error).toBe("Unknown sandbox mode: yolo");
+    expect(body.sessionId).toBeUndefined();
+    expect(wired.sessions).toHaveLength(0);
+  });
+
+  it("starts on the default policy when the draft picks no mode", async () => {
+    const wired = wireHost();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+
+    const response = await POST(newSessionRequest({ cwd: process.cwd(), type: "get_state" }));
+    expect(response.status).toBe(200);
+
+    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
+  });
 });

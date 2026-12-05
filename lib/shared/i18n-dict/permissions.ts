@@ -6,11 +6,9 @@ export const permissions = {
   "Allow once": "允许一次",
   "Deny": "拒绝",
   "Permission denied": "已拒绝",
-  "Permission timed out": "确认超时,已拒绝",
   "Awaiting command approval": "等待确认命令执行",
   "Failed to send the permission decision": "权限决定发送失败",
 
-  "This session is in full access": "本会话处于完全访问",
   "Failed to change sandbox mode": "切换沙箱模式失败",
   "Sandbox mode": "沙箱模式",
   "Switch to": "切换到",
