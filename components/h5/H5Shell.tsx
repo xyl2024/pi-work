@@ -118,8 +118,8 @@ function H5Workspace({
   const rightBarConfig = useMemo(() => h5RightBarConfig(panelAccess), [panelAccess]);
 
   const openFile = useCallback(
-    (filePath: string, fileName: string) => {
-      dispatchPanelTabs({ type: "open_file", path: filePath, label: fileName });
+    (filePath: string, fileName: string, line?: number) => {
+      dispatchPanelTabs({ type: "open_file", path: filePath, label: fileName, line });
       if (compact) setSidebarOpen(false);
     },
     [compact],

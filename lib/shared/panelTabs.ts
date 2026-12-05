@@ -15,7 +15,7 @@ export interface PanelTabParams {
   conversationTree: undefined;
   llmAudit: undefined;
   context: undefined;
-  file: { path: string };
+  file: { path: string; line?: number };
 }
 
 export type PanelTabKind = keyof PanelTabParams;
@@ -42,7 +42,7 @@ export interface PanelTabsState {
 
 export type PanelTabsAction =
   | { type: "open"; kind: PanelViewKind; params?: PanelTabParams[PanelViewKind] }
-  | { type: "open_file"; path: string; label: string }
+  | { type: "open_file"; path: string; label: string; line?: number }
   | { type: "activate"; id: string }
   | { type: "toggle"; kind: PanelViewKind }
   | { type: "close"; id: string }
@@ -183,6 +183,16 @@ function bumpOpenCount(tabs: readonly AnyPanelTab[], id: string): AnyPanelTab[] 
   return tabs.map((tab) => (tab.id === id ? { ...tab, openCount: tab.openCount + 1 } : tab));
 }
 
+function mergeFileTabLine(tabs: readonly AnyPanelTab[], id: string, line?: number): AnyPanelTab[] {
+  const bumped = bumpOpenCount(tabs, id);
+  if (line === undefined) return bumped;
+  return bumped.map((tab) =>
+    tab.id === id && tab.kind === "file"
+      ? ({ ...tab, params: { ...tab.params, line } } satisfies PanelTab<"file">)
+      : tab,
+  );
+}
+
 function isPathAtOrUnder(path: string, deleted: string): boolean {
   return (
     path === deleted ||
@@ -209,13 +219,15 @@ export function panelTabsReducer(
       const id = fileTabId(action.path);
       const existing = state.tabs.some((tab) => tab.id === id);
       const tabs = existing
-        ? bumpOpenCount(state.tabs, id)
+        ? mergeFileTabLine(state.tabs, id, action.line)
         : [
             {
               id,
               kind: "file",
               labelKey: null,
-              params: { path: action.path },
+              params: action.line === undefined
+                ? { path: action.path }
+                : { path: action.path, line: action.line },
               label: action.label,
               openCount: 1,
             } satisfies AnyPanelTab,

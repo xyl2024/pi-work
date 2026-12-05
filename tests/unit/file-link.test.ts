@@ -37,6 +37,40 @@ describe("resolveFileLink", () => {
     expect(resolveFileLink("/home/me/my%20proj/a.ts", CWD)?.path).toBe("/home/me/my proj/a.ts");
   });
 
+  it("parses a trailing line number", () => {
+    expect(resolveFileLink("/home/me/proj/a.ts:56", CWD)).toEqual({
+      path: "/home/me/proj/a.ts",
+      name: "a.ts",
+      line: 56,
+    });
+    expect(resolveFileLink("a.ts:7", CWD)).toEqual({
+      path: "/home/me/proj/a.ts",
+      name: "a.ts",
+      line: 7,
+    });
+  });
+
+  it("handles a line number together with a fragment and percent escapes", () => {
+    expect(resolveFileLink("/home/me/my%20proj/a.ts:12#L20", CWD)).toEqual({
+      path: "/home/me/my proj/a.ts",
+      name: "a.ts",
+      line: 12,
+    });
+    expect(resolveFileLink("C:\\Users\\me\\a.ts:3", CWD)).toEqual({
+      path: "C:/Users/me/a.ts",
+      name: "a.ts",
+      line: 3,
+    });
+  });
+
+  it("ignores a colon that is not followed by a line number", () => {
+    expect(resolveFileLink("/home/me/proj/a:b.ts", CWD)?.line).toBeUndefined();
+    expect(resolveFileLink("/home/me/proj/a.ts:0", CWD)).toEqual({
+      path: "/home/me/proj/a.ts:0",
+      name: "a.ts:0",
+    });
+  });
+
   it("drops a fragment", () => {
     expect(resolveFileLink("/home/me/proj/README.md#usage", CWD)).toEqual({
       path: "/home/me/proj/README.md",

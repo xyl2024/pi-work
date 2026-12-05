@@ -90,7 +90,7 @@ interface Props {
   onRenameCompleted?: () => void;
   onSessionNameChange?: (name: string) => void;
   onSessionInfoLoaded?: (session: SessionInfo) => void;
-  onOpenFile?: (filePath: string, fileName: string) => void;
+  onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
   onOpenSkillsPanel?: () => void;
   onDraftChange?: (draft: {
     dirty: boolean;
@@ -294,8 +294,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   const frostMaskVisible = isChatBottomFrostMaskVisible({ pendingAskUserQuestions });
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
-    (filePath: string, fileName: string) => {
-      if (onOpenFile) onOpenFile(filePath, fileName);
+    (filePath: string, fileName: string, line?: number) => {
+      if (onOpenFile) onOpenFile(filePath, fileName, line);
     },
     [onOpenFile],
   );
@@ -905,7 +905,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                   keySuffix?: string;
                   inStreamingViewport?: boolean;
                   afterContent?: React.ReactNode;
-                  onOpenFile?: (filePath: string, fileName: string) => void;
+                  onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
                   readAloud?: boolean;
                   variant?: "answer" | "process";
                   spacing?: number;

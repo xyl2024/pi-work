@@ -22,7 +22,7 @@ interface Props {
   highlightEntryId?: string | null;
   isSearchMatch?: boolean;
   afterContent?: React.ReactNode;
-  onOpenFile?: (filePath: string, fileName: string) => void;
+  onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
   cwd?: string | null;
   sessionId?: string | null;
   readAloud?: boolean;

@@ -15,7 +15,7 @@ import {
   type FileViewerProps,
 } from "./utils";
 
-export function FileViewer({ filePath, cwd, rightPanelState }: FileViewerProps) {
+export function FileViewer({ filePath, cwd, rightPanelState, line, revealKey }: FileViewerProps) {
   if (isImagePath(filePath)) {
     return <ImageViewer filePath={filePath} />;
   }
@@ -29,7 +29,7 @@ export function FileViewer({ filePath, cwd, rightPanelState }: FileViewerProps) 
     return <PdfViewer filePath={filePath} />;
   }
   if (isMarkdownPath(filePath)) {
-    return <MarkdownViewer filePath={filePath} rightPanelState={rightPanelState} />;
+    return <MarkdownViewer filePath={filePath} line={line} revealKey={revealKey} rightPanelState={rightPanelState} />;
   }
-  return <MonacoViewer filePath={filePath} cwd={cwd} rightPanelState={rightPanelState} />;
+  return <MonacoViewer filePath={filePath} line={line} revealKey={revealKey} cwd={cwd} rightPanelState={rightPanelState} />;
 }

@@ -143,8 +143,9 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
   const handler = useFileLinkHandler();
   const target = handler ? resolveFileLink(href, handler.cwd) : null;
   if (handler && target) {
+    const line = target.line;
     return (
-      <Tooltip content={target.path}>
+      <Tooltip content={line === undefined ? target.path : `${target.path}:${line}`}>
         <a
           {...props}
           href={href}
@@ -166,14 +167,14 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
                 {
                   key: "open",
                   label: t("Open in panel"),
-                  onSelect: () => handler.openFile(target.path, target.name),
+                  onSelect: () => handler.openFile(target.path, target.name, line),
                 },
               ],
             });
           } : undefined}
           onClick={(event) => {
             event.preventDefault();
-            handler.openFile(target.path, target.name);
+            handler.openFile(target.path, target.name, line);
           }}
         >
           <FileKindIcon kind={fileKindOf(target.name)} className="markdown-file-link-icon" />

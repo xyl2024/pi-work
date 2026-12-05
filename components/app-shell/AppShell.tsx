@@ -829,8 +829,8 @@ export function AppShell() {
     router.replace(target, { scroll: false });
   }, [activeTab?.sessionId, initialSessionRestored, router, searchParams]);
 
-  const handleOpenFile = useCallback((filePath: string, fileName: string) => {
-    dispatchPanelTabs({ type: "open_file", path: filePath, label: fileName });
+  const handleOpenFile = useCallback((filePath: string, fileName: string, line?: number) => {
+    dispatchPanelTabs({ type: "open_file", path: filePath, label: fileName, line });
   }, []);
 
   const handleTogglePanel = useCallback((kind: PanelViewKind) => {
@@ -1363,6 +1363,8 @@ export function AppShell() {
           <FileViewer
             key={`${activePanelTab.id}:${fileRefreshCounters[activePanelTab.id] ?? 0}`}
             filePath={activePanelTab.params.path}
+            line={activePanelTab.params.line}
+            revealKey={activePanelTab.openCount}
             cwd={selectedSession?.cwd ?? newSessionCwd ?? undefined}
             rightPanelState={rightPanelState}
           />

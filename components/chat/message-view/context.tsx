@@ -13,7 +13,7 @@ export function useCollapseNonce(): number {
 }
 
 export interface FileLinkHandler {
-  openFile: (filePath: string, fileName: string) => void;
+  openFile: (filePath: string, fileName: string, line?: number) => void;
   cwd?: string | null;
 }
 

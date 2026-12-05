@@ -51,7 +51,9 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onContextMe
       {tabs.map((tab) => {
         const isActive = tab.id === activeTabId;
         const displayLabel = tab.kind === "file" ? tab.label ?? "" : t(tab.labelKey);
-        const tooltipContent = tab.kind === "file" ? tab.params.path : displayLabel;
+        const tooltipContent = tab.kind === "file"
+          ? (tab.params.line === undefined ? tab.params.path : `${tab.params.path}:${tab.params.line}`)
+          : displayLabel;
         const icon =
           tab.kind === "file"
             ? getFileIcon(tab.label ?? "", 13)

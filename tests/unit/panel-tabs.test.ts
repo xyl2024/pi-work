@@ -129,6 +129,30 @@ describe("panelTabs open", () => {
     expect(openCount(state, fileTabId(path))).toBe(2);
     expect(selectActiveKind(state)).toBe("file");
   });
+
+  it("remembers the line a file link asked for and refreshes it on every open", () => {
+    const path = "/tmp/a.md";
+    const opened = reduce(
+      createPanelTabsState(),
+      { type: "open_file", path, label: "a.md", line: 56 },
+    );
+    expect(opened.tabs[0].kind === "file" ? opened.tabs[0].params : null).toEqual({
+      path,
+      line: 56,
+    });
+
+    const reopened = reduce(
+      opened,
+      { type: "open_file", path, label: "a.md", line: 12 },
+      { type: "open_file", path, label: "a.md" },
+    );
+    expect(reopened.tabs.length).toBe(1);
+    expect(reopened.tabs[0].kind === "file" ? reopened.tabs[0].params : null).toEqual({
+      path,
+      line: 12,
+    });
+    expect(openCount(reopened, fileTabId(path))).toBe(3);
+  });
 });
 
 describe("panelTabs toggle", () => {

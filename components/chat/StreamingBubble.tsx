@@ -13,7 +13,7 @@ interface Props {
   modelIcons?: Record<string, string>;
   toolResults?: Map<string, ToolResultMessage>;
   cwd?: string | null;
-  onOpenFile?: (filePath: string, fileName: string) => void;
+  onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
   sessionId?: string | null;
 }
 

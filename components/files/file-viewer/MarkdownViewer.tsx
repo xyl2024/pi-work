@@ -25,6 +25,8 @@ type ViewerMode = "preview" | "edit";
 export function MarkdownViewer({
 	filePath,
 	rightPanelState = "normal",
+	line,
+	revealKey,
 }: FileViewerProps) {
 	const { t } = useI18n();
 	const access = useFileAccess();
@@ -42,7 +44,7 @@ export function MarkdownViewer({
 	useEffect(() => {
 		setLoading(true);
 		setError(null);
-		setMode("preview");
+		setMode(line === undefined ? "preview" : "edit");
 		access
 			.readText(filePath)
 			.then((d: FileContent) => {
@@ -55,6 +57,7 @@ export function MarkdownViewer({
 				setError(e instanceof Error ? e.message : String(e));
 				setLoading(false);
 			});
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [filePath, reloadKey, access]);
 
 	const backToPreview = useCallback(async () => {
@@ -203,6 +206,8 @@ export function MarkdownViewer({
 						key={filePath}
 						ref={editorRef}
 						filePath={filePath}
+						line={line}
+						revealKey={revealKey}
 						rightPanelState={rightPanelState}
 						initialEditMode
 					/>

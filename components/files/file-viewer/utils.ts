@@ -6,6 +6,8 @@ export interface FileViewerProps {
 	cwd?: string;
 	rightPanelState?: "closed" | "normal" | "expanded";
 	initialEditMode?: boolean;
+	line?: number;
+	revealKey?: number;
 }
 
 export const IMAGE_EXTS = new Set([

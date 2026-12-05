@@ -6,6 +6,17 @@ const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 export interface FileLinkTarget {
   path: string;
   name: string;
+  line?: number;
+}
+
+const LINE_SUFFIX_RE = /:(\d+)$/;
+
+function splitLineSuffix(path: string): { path: string; line?: number } {
+  const match = path.match(LINE_SUFFIX_RE);
+  if (!match) return { path };
+  const line = Number(match[1]);
+  if (!Number.isFinite(line) || line < 1) return { path };
+  return { path: path.slice(0, match.index), line };
 }
 
 function normalizeJoinedPath(path: string): string {
@@ -44,20 +55,20 @@ export function resolveFileLink(
   const withoutFragment = raw.split("#", 1)[0];
   if (!withoutFragment) return null;
 
-  const isWindowsAbsolute = WINDOWS_ABSOLUTE_RE.test(withoutFragment);
-  if (!isWindowsAbsolute && SCHEME_RE.test(withoutFragment)) return null;
+  const decoded = splitLineSuffix(decodePath(withoutFragment));
+  const isWindowsAbsolute = WINDOWS_ABSOLUTE_RE.test(decoded.path);
+  if (!isWindowsAbsolute && SCHEME_RE.test(decoded.path)) return null;
 
-  const decoded = decodePath(withoutFragment);
   let path: string;
-  if (isWindowsAbsolute || decoded.startsWith("/")) {
-    path = normalizeJoinedPath(decoded);
+  if (isWindowsAbsolute || decoded.path.startsWith("/")) {
+    path = normalizeJoinedPath(decoded.path);
   } else {
     if (!cwd) return null;
-    path = normalizeJoinedPath(`${normalizeFilePathSlashes(cwd).replace(/\/+$/, "")}/${decoded}`);
+    path = normalizeJoinedPath(`${normalizeFilePathSlashes(cwd).replace(/\/+$/, "")}/${decoded.path}`);
   }
   if (!path) return null;
 
-  return { path, name: getFileName(path) };
+  return { path, name: getFileName(path), line: decoded.line };
 }
 
 export function resolveMarkdownImageSrc(src: string | null | undefined, baseDir?: string | null): string {

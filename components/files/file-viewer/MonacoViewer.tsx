@@ -25,6 +25,8 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	filePath,
 	rightPanelState = "normal",
 	initialEditMode = false,
+	line,
+	revealKey,
 }, ref) {
 	const { isDark } = useTheme();
 	const { t } = useI18n();
@@ -171,6 +173,15 @@ useEffect(() => {
 		wordWrap: wrapLines ? "on" : "off",
 	});
 }, [editMode, isDark, wrapLines, degraded, minimapEnabled, locked]);
+
+	useEffect(() => {
+		const editor = sourceEditorRef.current;
+		const model = editor?.getModel();
+		if (!editor || !model || !monaco || line === undefined) return;
+		const lineNumber = Math.min(Math.max(1, Math.floor(line)), model.getLineCount());
+		editor.revealLineInCenter(lineNumber);
+		editor.setPosition({ lineNumber, column: 1 });
+	}, [line, revealKey, content, monaco, editMode, wrapLines, degraded]);
 
 	useEffect(() => {
 		return () => {

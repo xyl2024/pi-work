@@ -88,7 +88,7 @@ export function H5RightPanel({ slug, cwd, tab, onClose }: H5RightPanelProps) {
             {t("No file open")}
           </div>
         ) : tab.kind === "file" ? (
-          <FileViewer filePath={tab.params.path} cwd={cwd} rightPanelState="normal" />
+          <FileViewer filePath={tab.params.path} line={tab.params.line} revealKey={tab.openCount} cwd={cwd} rightPanelState="normal" />
         ) : gitStatus === null ? (
           <div style={{ padding: 16, color: "var(--text-dim)", fontSize: 12 }}>
             {t("Loading…")}
