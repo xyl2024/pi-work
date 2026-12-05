@@ -6,7 +6,10 @@ import { notifyMutated } from "@/lib/client/git-status-store";
 import { playUiSoundEvent } from "@/lib/client/ui-sounds";
 import { setGrokbotConfig } from "@/lib/client/grokbot-store";
 import { triggerCelebration } from "@/lib/client/celebrate-store";
-import { setPendingAskUserQuestions } from "../askUserQuestionsStore";
+import {
+  clearAskUserQuestionPending,
+  markAskUserQuestionPending,
+} from "../askUserQuestionsPendingStore";
 import {
   scheduleStreamingUpdate,
   flushStreamingUpdateSync,
@@ -124,13 +127,12 @@ function performEffect(
         sessionId: sid,
       });
       return;
-    case "set_pending_ask_user_questions":
+    case "pending_ask_user_questions":
       if (!sid) return;
-      setPendingAskUserQuestions(sid, {
-        toolCallId: effect.request.toolCallId,
-        questions: effect.request.questions,
-        ts: effect.request.ts,
-      });
+      markAskUserQuestionPending(sid, effect.toolCallId);
+      return;
+    case "clear_pending_ask_user_questions":
+      clearAskUserQuestionPending(effect.toolCallId);
       return;
     case "play_ui_sound":
       playUiSoundEvent(effect.sound);

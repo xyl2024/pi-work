@@ -139,7 +139,7 @@ describe("session event reducer", () => {
 
     expect(reduction.state.seenAskUserQuestionsToolCallIds.has("ask-1")).toBe(true);
     expect(reduction.effects).toEqual([
-      { kind: "set_pending_ask_user_questions", request: { toolCallId: "ask-1", questions: event.questions, ts: 1_700_000_000_000 } },
+      { kind: "pending_ask_user_questions", toolCallId: "ask-1" },
       { kind: "play_ui_sound", sound: "ask_user_questions" },
     ]);
   });
@@ -160,7 +160,7 @@ describe("session event reducer", () => {
 
     expect(second.state.seenAskUserQuestionsToolCallIds.has("ask-2")).toBe(true);
     expect(second.effects.map((effect) => effect.kind))
-      .toEqual(["set_pending_ask_user_questions", "play_ui_sound"]);
+      .toEqual(["pending_ask_user_questions", "play_ui_sound"]);
   });
 
   it("isolates the ask-user-questions ledger per session", () => {
@@ -172,7 +172,18 @@ describe("session event reducer", () => {
     expect(b.seenAskUserQuestionsToolCallIds.has("ask-1")).toBe(false);
     const inB = reduceSessionEvent(b, askEvent("ask-1"));
     expect(inB.effects.map((effect) => effect.kind))
-      .toEqual(["set_pending_ask_user_questions", "play_ui_sound"]);
+      .toEqual(["pending_ask_user_questions", "play_ui_sound"]);
+  });
+
+  it("clears the pending question once it is answered", () => {
+    const reduction = reduceSessionEvent(createSessionRuntimeState(), {
+      type: "ask_user_questions_answer",
+      toolCallId: "ask-1",
+    });
+
+    expect(reduction.effects).toEqual([
+      { kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" },
+    ]);
   });
 
   it("drops a malformed question batch without changing state or ringing", () => {
@@ -1129,6 +1140,11 @@ describe("session event reducer: replay idempotency", () => {
         state: createSessionRuntimeState(),
         event: askEvent("ask-1"),
         replay: "silent",
+      },
+      {
+        name: "ask_user_questions_answer",
+        state: createSessionRuntimeState(),
+        event: { type: "ask_user_questions_answer", toolCallId: "ask-1" },
       },
       { name: "tool_execution_start", state: midTurn(), event: toolStart("call-1", "bash", { command: "ls" }) },
       {

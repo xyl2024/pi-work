@@ -266,7 +266,7 @@ _Avoid_: 把它当作会话列表本身（那是从索引派生的一份快照�
 _Avoid_: 与「会话标题」混用（那是显示规则，这是它的一个输入）
 
 **会话行注意指示（Session row attention）**：
-侧栏会话行上一次只显示一个的“需要你”圆点，由 `lib/shared/session-attention.ts` 从两个来源合并：待回答的 `ask_user_questions`（`askUserQuestionsStore`，琥珀色）与待确认的命令执行（`usePendingPermissions` 的队列，红色）。命令确认优先于提问；同一会话的多条请求收敛成一个点。
+侧栏会话行上一次只显示一个的“需要你”圆点，由 `lib/shared/session-attention.ts` 从两个来源合并：待回答的 `ask_user_questions`（`askUserQuestionsPendingStore` 只投影待答的 `toolCallId` 与会话，问题本身来自会话历史归约，琥珀色）与待确认的命令执行（`usePendingPermissions` 的队列，红色）。命令确认优先于提问；同一会话的多条请求收敛成一个点。
 _Avoid_: 把“是否需要你”的判断写进 `SessionItem`；把点当作「未读」或「运行中」（运行中看标题呼吸）
 
 ### 子代理

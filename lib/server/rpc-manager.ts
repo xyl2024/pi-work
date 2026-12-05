@@ -370,6 +370,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
       buildAskUserQuestionsAnswerEntryData(toolCallId, sanitized),
     );
+    this.emit({ type: "ask_user_questions_answer", toolCallId });
     this.pendingPromptOrigins.push(
       buildMessageOriginEntryData(summary, { kind: "question-answer", toolCallId }),
     );
