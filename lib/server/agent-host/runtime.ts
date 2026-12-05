@@ -6,6 +6,7 @@ import type {
 import type {
   SessionRuntime,
   SessionRuntimeBackgroundWork,
+  SessionRuntimeCommand,
   SessionRuntimeGates,
   SessionRuntimeListener,
   SessionRuntimeModel,
@@ -146,6 +147,33 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     adoptPendingGates(snapshot);
   };
 
+  const adoptState = (state: Record<string, unknown>): void => {
+    if (typeof state.systemPrompt === "string") systemPrompt = state.systemPrompt;
+    if (state.model && typeof state.model === "object") model = state.model as SessionRuntimeModel;
+    if (state.toolNames === "all" || Array.isArray(state.toolNames)) toolSelection = state.toolNames;
+    if (typeof state.permissionMode === "string") {
+      permissionMode = state.permissionMode as SessionPermissionMode;
+    }
+  };
+
+  const adoptCommandResult = (command: SessionRuntimeCommand, result: unknown): void => {
+    switch (command.type) {
+      case "get_state":
+        if (result && typeof result === "object") adoptState(result as Record<string, unknown>);
+        return;
+      case "set_model":
+        if (result && typeof result === "object") model = result as SessionRuntimeModel;
+        return;
+      case "set_tools":
+        if (command.toolNames === "all") toolSelection = "all";
+        else if (Array.isArray(command.toolNames)) toolSelection = [...command.toolNames as string[]];
+        return;
+      case "set_permission_mode":
+        if (typeof command.mode === "string") permissionMode = command.mode as SessionPermissionMode;
+        return;
+    }
+  };
+
   const stop = link.onFrame((frame) => {
     if (frame.type === "response") {
       const entry = pending.get(frame.id);
@@ -161,6 +189,9 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       compacting = frame.state.isCompacting;
       contextUsage = frame.state.contextUsage;
       if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
+    }
+    if (frame.event.type === "permission_mode_changed") {
+      permissionMode = frame.event.mode;
     }
     if (frame.event.type === "message_end") {
       const message = frame.event.message as AgentMessage | undefined;
@@ -250,13 +281,27 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     },
     applyTransientPermissionMode(mode: SessionPermissionMode) {
       if (permissionMode === mode) return;
-      permissionMode = mode;
-      emitLocal({ type: "permission_mode_changed", mode });
+      void requestCommand({
+        kind: "send",
+        sessionId,
+        command: { type: "apply_transient_permission_mode", mode },
+      }).catch((error: unknown) => {
+        log.warn("applying a transient permission mode in the agent host failed", {
+          sessionId,
+          error: String(error),
+        });
+      });
     },
     emitSuggestion(publication: SessionRuntimeSuggestion) {
       emitLocal({ type: "suggested_prompt", ...publication });
     },
-    emitTreeUpdate() {},
+    emitTreeUpdate() {
+      void requestCommand({ kind: "send", sessionId, command: { type: "emit_tree_update" } }).catch(
+        (error: unknown) => {
+          log.warn("asking the agent host for a tree update failed", { sessionId, error: String(error) });
+        },
+      );
+    },
 
     onEvent(listener: SessionRuntimeListener) {
       listeners.add(listener);
@@ -278,11 +323,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     async send(command: Record<string, unknown>, options?: SessionRuntimeSendOptions) {
       await opened;
       const result = await requestCommand({ kind: "send", sessionId, command, ...(options ? { options } : {}) });
-      if (command.type === "get_state" && result && typeof result === "object") {
-        const state = result as { systemPrompt?: unknown; model?: unknown; contextUsage?: unknown };
-        if (typeof state.systemPrompt === "string") systemPrompt = state.systemPrompt;
-        if (state.model && typeof state.model === "object") model = state.model as SessionRuntimeModel;
-      }
+      adoptCommandResult(command as SessionRuntimeCommand, result);
       if (command.type === "permission_decision" || command.type === "ask_user_questions_decision") {
         forgetGate(command.toolCallId);
       }

@@ -118,6 +118,21 @@ export const AGENT_HOST_GATE_SEND_COMMANDS = [
   "ask_user_questions_decision",
 ] as const;
 
+export const AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS = [
+  "compact",
+  "navigate_tree",
+  "set_model",
+  "set_thinking_level",
+  "set_tools",
+  "set_permission_mode",
+  "set_auto_retry",
+] as const;
+
+export const AGENT_HOST_LOCAL_SEND_COMMANDS = [
+  "emit_tree_update",
+  "apply_transient_permission_mode",
+] as const;
+
 export interface AgentHostCommandFrame {
   type: "command";
   id: string;
