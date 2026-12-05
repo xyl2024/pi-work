@@ -1,6 +1,7 @@
 import type { SandboxMode } from "../../shared/sandbox-policy";
 import { sandboxDenialText } from "../../shared/sandbox-denial";
 import type { ConfineResult, SandboxEnforcement } from "./contracts";
+import type { ResolvedSandboxPolicy } from "./policy";
 
 interface BackendDialect {
   readonly denial: readonly string[];
@@ -63,6 +64,13 @@ export function sandboxDenialReport(input: {
     failure: null,
     note: `${sandboxDenialText(input.mode)}${detail}`,
   };
+}
+
+export function sandboxHandedOffReport(
+  policy: ResolvedSandboxPolicy,
+  enforcement: SandboxEnforcement,
+): SandboxCallReport {
+  return { mode: policy.mode, denied: false, enforcement, failure: null, note: null };
 }
 
 export interface SandboxStructuredField {

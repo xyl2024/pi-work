@@ -6,6 +6,7 @@ import {
   type BackgroundShellJob,
   type BackgroundShellJobs,
 } from "@/lib/server/background-shell-jobs";
+import { applySandboxReport } from "@/lib/server/sandbox/outcome";
 import {
   WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS,
   WAIT_COMMAND_MAX_TIMEOUT_SECONDS,
@@ -39,6 +40,14 @@ const WaitCommandParams = Type.Object(
 
 function textResult(text: string) {
   return { content: [{ type: "text" as const, text }], details: undefined };
+}
+
+function jobResult(job: BackgroundShellJob, text: string) {
+  const result = {
+    content: [{ type: "text" as const, text }],
+    details: detailsOf(job),
+  };
+  return applySandboxReport(result, job.sandboxReport());
 }
 
 function describeStatus(job: BackgroundShellJob): string {
@@ -156,24 +165,17 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
 
       if (params.cancel) {
         await jobs.cancel(job);
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, job.takeUnreadIncrement())}`,
-            },
-          ],
-          details: detailsOf(job),
-        };
+        return jobResult(
+          job,
+          `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, job.takeUnreadIncrement())}`,
+        );
       }
 
       const output = await readIncrement(job, clampTimeoutMs(params.timeout), signal);
-      return {
-        content: [
-          { type: "text" as const, text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}` },
-        ],
-        details: detailsOf(job),
-      };
+      return jobResult(
+        job,
+        `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}`,
+      );
     },
   });
 }
