@@ -42,6 +42,8 @@ export interface SessionPendingPermission {
   toolCallId: string;
   ruleName: string;
   command: string;
+  targetMode?: string;
+  justification?: string;
 }
 
 export interface SessionSourceState {

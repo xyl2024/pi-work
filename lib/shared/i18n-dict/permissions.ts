@@ -1,5 +1,9 @@
 export const permissions = {
   "Permission required": "需要确认",
+  "One call with a wider sandbox": "这一次调用需要更宽的沙箱",
+  "Allow {mode} for this call only": "本次允许 {mode}(仅此一次)",
+  "Reason: {reason}": "理由:{reason}",
+  "Agent wants to run this now:": "Agent 想现在就执行:",
   "Rule: {name}": "规则:{name}",
   "Agent wants to run a potentially dangerous command:": "Agent 想执行一条可能危险的命令:",
   "Allow once": "允许一次",

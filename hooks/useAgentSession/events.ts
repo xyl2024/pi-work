@@ -34,6 +34,8 @@ type PermissionRef = {
       toolCallId: string;
       ruleName: string;
       command: string;
+      targetMode?: string;
+      justification?: string;
       sessionId: string;
     }) => void;
     removeSessionRequests: (sessionId: string) => void;
@@ -124,6 +126,8 @@ function performEffect(
         toolCallId: effect.toolCallId,
         ruleName: effect.ruleName,
         command: effect.command,
+        ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
+        ...(effect.justification ? { justification: effect.justification } : {}),
         sessionId: sid,
       });
       return;
