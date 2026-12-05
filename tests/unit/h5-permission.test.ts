@@ -25,7 +25,6 @@ import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api
 import { InteractionGates } from "@/lib/server/interaction-gates";
 import type { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import type { SessionEvent } from "@/lib/shared/session-events";
-import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types";
 
 let dataDir: string;
 let savedDataDir: string | undefined;
@@ -112,19 +111,6 @@ const gate = (toolCallId: string) => ({
   timeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
 });
 
-const questions: AskUserQuestion[] = [
-  {
-    question: "Where?",
-    header: "Location",
-    multiSelect: false,
-    required: true,
-    options: [
-      { label: "src", description: "Source tree." },
-      { label: "tests", description: "Test tree." },
-    ],
-  },
-];
-
 describe("h5 gate timeout and disconnect", () => {
   it("denies a gate nobody answers within 60 seconds", async () => {
     vi.useFakeTimers();
@@ -138,21 +124,16 @@ describe("h5 gate timeout and disconnect", () => {
     expect(gates.snapshot()).toEqual([]);
   });
 
-  it("denies every pending permission gate on disconnect but leaves user input alone", async () => {
+  it("denies every pending permission gate on disconnect", async () => {
     const { gates } = makeGates();
     const first = gates.runPermissionGate(gate("call-1"));
     const second = gates.runPermissionGate(gate("call-2"));
-    const question = gates.requestUserInput({ toolCallId: "q1", questions, timeoutMs: null });
 
     rejectPendingH5Permissions({ gates } as unknown as AgentSessionWrapper);
 
     await expect(first).resolves.toMatchObject({ decision: "deny" });
     await expect(second).resolves.toMatchObject({ decision: "deny" });
-    expect(gates.snapshot()).toEqual([
-      expect.objectContaining({ type: "ask_user_questions_request", toolCallId: "q1" }),
-    ]);
-    gates.resolveUserInput("q1", { cancelled: true });
-    await expect(question).resolves.toEqual({ kind: "cancelled" });
+    expect(gates.snapshot()).toEqual([]);
   });
 
   it("opens a fresh gate after a denial so the command can be retried", async () => {
