@@ -82,7 +82,7 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
   const lightbox = useImageLightbox(imageGallery);
 
   const time = formatTime(message.timestamp);
-  const originDisplay = messageOriginDisplay(message.origin);
+  const originDisplay = messageOriginDisplay(message.origin, t);
   const OriginIcon = originDisplay.icon !== undefined ? ORIGIN_ICON_COMPONENTS[originDisplay.icon as keyof typeof ORIGIN_ICON_COMPONENTS] : undefined;
   const canNavigate = !!branchAnchorEntryId && !!onNavigate;
   const hasMetadata = !!time || canNavigate || !!content;
@@ -152,7 +152,7 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
             </svg>
           )}
         </div>
-        {originDisplay.hover !== undefined && (originDisplay.label !== undefined || originDisplay.labelKey !== undefined) ? (
+        {originDisplay.hover !== undefined && originDisplay.label !== undefined ? (
           <Tooltip content={t(originDisplay.hover.key, originDisplay.hover.params)}>
             <span
               style={{
@@ -163,7 +163,7 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
                 color: "var(--text-muted)",
               }}
             >
-              {originDisplay.labelKey !== undefined ? t(originDisplay.labelKey) : originDisplay.label}
+              {originDisplay.label}
             </span>
           </Tooltip>
         ) : (

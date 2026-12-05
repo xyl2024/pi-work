@@ -14,6 +14,7 @@ import {
   clearAskUserQuestionPending,
   syncSessionAskUserQuestions,
 } from "../askUserQuestionsPendingStore";
+import { unansweredToolCallIds } from "@/lib/shared/ask-user-questions-pending";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
@@ -196,7 +197,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       for (const card of cards) next.set(card.toolCallId, card);
       return next;
     });
-    syncSessionAskUserQuestions(sid, cards);
+    syncSessionAskUserQuestions(sid, unansweredToolCallIds(cards));
   }, [patchRuntime]);
   const handleAskUserQuestionsSubmit = useCallback(async (
     toolCallId: string,
