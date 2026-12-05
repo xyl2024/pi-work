@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import {
   findSubagentSessionOwner,
   stopSubagentTaskForChildSession,
-  submitSubagentManualPrompt,
+  submitManualPrompt,
   SubagentManualInputError,
 } from "@/lib/server/subagent-manual-input";
 
@@ -22,7 +22,7 @@ const MANUAL_ERROR_STATUS: Record<SubagentManualInputError["code"], number> = {
 function handleSubagentChildCommand(
   id: string,
   body: { type: string; [key: string]: unknown },
-): Response | null {
+): Promise<Response> | null {
   if (body.type !== "prompt" && body.type !== "abort") return null;
   const owner = findSubagentSessionOwner(id);
   if (!owner) return null;
@@ -30,16 +30,15 @@ function handleSubagentChildCommand(
   if (body.type === "abort") {
     const stopped = stopSubagentTaskForChildSession(id);
     if (!stopped) return null;
-    return NextResponse.json({ success: true, data: { stopped: true, ...stopped } });
+    return Promise.resolve(NextResponse.json({ success: true, data: { stopped: true, ...stopped } }));
   }
 
-  const submitted = submitSubagentManualPrompt({
+  return submitManualPrompt({
     childSessionId: id,
     message: typeof body.message === "string" ? body.message : "",
     requestId: typeof body.request_id === "string" ? body.request_id : null,
     hasImages: Array.isArray(body.images) && body.images.length > 0,
-  });
-  return NextResponse.json({ success: true, data: submitted });
+  }).then((submitted) => NextResponse.json({ success: true, data: submitted }));
 }
 
 export async function POST(
@@ -56,12 +55,13 @@ export async function POST(
 
     const manual = handleSubagentChildCommand(id, body);
     if (manual) {
+      const response = await manual;
       log.info("agent command handled as subagent task", {
         id,
         commandType,
         durationMs: elapsedMs(startedAt),
       });
-      return manual;
+      return response;
     }
 
     const existing = getRpcSession(id);

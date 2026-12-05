@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   startRpcSession: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: mocks.getRpcSession,
   startRpcSession: mocks.startRpcSession,
 }));
@@ -319,7 +319,15 @@ describe("POST /api/open-api-credential", () => {
     it("does not terminate the session when the saved config is unchanged", async () => {
       await POST(configReq(CWD, { permissionMode: "auto_deny" }));
       const destroy = vi.fn();
-      mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy, isRunning: () => false, inner: {}, snapshotPendingGates: () => [], getContextUsage: () => undefined });
+      mocks.getRpcSession.mockReturnValue({
+        isAlive: () => true,
+        destroy,
+        isRunning: () => false,
+        isCompacting: () => false,
+        lastAssistantMessage: () => null,
+        snapshotPendingGates: () => [],
+        getContextUsage: () => undefined,
+      });
       writeMapping(CWD, "session-1");
 
       await POST(configReq(CWD, { permissionMode: "auto_deny" }));
@@ -345,7 +353,8 @@ describe("POST /api/open-api-credential", () => {
         destroy: vi.fn(),
         isRunning: () => isRunning,
         snapshotPendingGates: () => (phase === "permission_gate" ? [{}] : []),
-        inner: { isCompacting: phase === "compacting", agent: { state: { messages: [] } } },
+        isCompacting: () => phase === "compacting",
+        lastAssistantMessage: () => null,
         getContextUsage: () => undefined,
         send: vi.fn(),
       };

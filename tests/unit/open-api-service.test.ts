@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpcMocks = vi.hoisted(() => ({
   getRpcSession: vi.fn(),
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: rpcMocks.startSessionRuntime,
+}));
+
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: rpcMocks.getRpcSession,
-  startRpcSession: rpcMocks.startRpcSession,
 }));
 
 import {
@@ -391,7 +394,8 @@ describe("open api session lifecycle", () => {
     return {
       isAlive: () => overrides.isAlive ?? false,
       isRunning: () => false,
-      inner: { isCompacting: false, agent: { state: { messages: [] } } },
+      isCompacting: () => false,
+      lastAssistantMessage: () => null,
       snapshotPendingGates: () => [],
       getContextUsage: () => undefined,
       sessionFile: "",
@@ -406,7 +410,7 @@ describe("open api session lifecycle", () => {
     return JSON.parse(readFileSync(file, "utf8"));
   }
 
-  it("passes the saved four-field config to startRpcSession options", async () => {
+  it("passes the saved four-field config to the session runtime start", async () => {
     saveOpenApiExecutionConfig("/work", {
       model: { provider: "openai", modelId: "gpt-5" },
       toolNames: ["read", "edit"],
@@ -414,29 +418,29 @@ describe("open api session lifecycle", () => {
       thinkingLevel: "high",
     });
     const wrapper = fakeWrapper();
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
     const res = await prompt(rpcOpenApiPort, { prompt: "hi" }, tokenFor("/work"));
 
     expect(res.status).toBe(202);
-    expect(rpcMocks.startRpcSession).toHaveBeenCalledWith(
-      expect.anything(),
-      "",
-      "/work",
-      ["read", "edit"],
-      "scheduled",
-      {
+    expect(rpcMocks.startSessionRuntime).toHaveBeenCalledWith({
+      sessionId: expect.anything(),
+      sessionFile: "",
+      cwd: "/work",
+      toolNames: ["read", "edit"],
+      source: "scheduled",
+      options: {
         permissionMode: "auto_deny",
         model: { provider: "openai", modelId: "gpt-5" },
         thinkingLevel: "high",
       },
-    );
+    });
   });
 
   it("terminating after a config change clears the mapping so the next prompt rebuilds", async () => {
     saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
     const wrapper = fakeWrapper({ isAlive: true });
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     await prompt(rpcOpenApiPort, { prompt: "first" }, tokenFor("/work"));
     expect(sessionMapping()["/work"]?.sessionId).toBe("real-1");
 
@@ -448,10 +452,10 @@ describe("open api session lifecycle", () => {
     expect(wrapper.destroy).toHaveBeenCalledTimes(1);
     expect(sessionMapping()["/work"]).toBeUndefined();
 
-    rpcMocks.startRpcSession.mockResolvedValue({ session: fakeWrapper(), realSessionId: "real-2" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: fakeWrapper(), realSessionId: "real-2" });
     await prompt(rpcOpenApiPort, { prompt: "second" }, tokenFor("/work"));
 
-    expect(rpcMocks.startRpcSession).toHaveBeenCalledTimes(2);
+    expect(rpcMocks.startSessionRuntime).toHaveBeenCalledTimes(2);
   });
 
   it("terminating also clears a stale mapping whose session is no longer alive", () => {
@@ -487,7 +491,7 @@ describe("open api session lifecycle", () => {
     const res = await prompt(rpcOpenApiPort, { prompt: "hi" }, tokenFor("/work"));
 
     expect(res.status).toBe(202);
-    expect(rpcMocks.startRpcSession).not.toHaveBeenCalled();
+    expect(rpcMocks.startSessionRuntime).not.toHaveBeenCalled();
     expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 });

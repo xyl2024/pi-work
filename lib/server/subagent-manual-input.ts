@@ -1,5 +1,11 @@
 import type { SubagentTaskOrigin, SubagentTaskStatus } from "../shared/types";
 import type { MessageOrigin } from "../shared/message-origin";
+import type {
+  AgentHostActionCommand,
+  AgentHostSubagentManualInputResult,
+} from "../shared/agent-host-protocol";
+import { AgentHostUnavailableError, askAgentHost } from "./agent-host/action-client";
+import type { AgentHostCallOptions } from "./agent-host/host-link";
 import { readSessionName } from "./session-names";
 import {
   getSubagentTaskByChildSessionId,
@@ -85,8 +91,8 @@ function manualRequestId(requestId: string | null | undefined): string | null {
 
 export function submitSubagentManualPrompt(
   input: SubmitSubagentManualPromptInput,
+  manager: SubagentTaskManager = getSubagentTaskManager(),
 ): SubagentManualTaskResult {
-  const manager = getSubagentTaskManager();
   const owner = findSubagentSessionOwner(input.childSessionId);
   if (!owner) {
     throw new SubagentManualInputError(
@@ -181,6 +187,67 @@ export function submitSubagentManualPrompt(
 export interface SubagentManualStopResult {
   taskId: string;
   status: SubagentTaskStatus;
+}
+
+export async function submitManualPrompt(
+  input: SubmitSubagentManualPromptInput,
+  options: AgentHostCallOptions = {},
+): Promise<SubagentManualTaskResult> {
+  const forwarded = await forwardManualPrompt(input, options);
+  if (forwarded) return forwarded;
+  return submitSubagentManualPrompt(input);
+}
+
+async function forwardManualPrompt(
+  input: SubmitSubagentManualPromptInput,
+  options: AgentHostCallOptions,
+): Promise<SubagentManualTaskResult | null> {
+  const command: AgentHostActionCommand = {
+    kind: "action",
+    sessionId: input.childSessionId,
+    action: "subagent_manual_input",
+    message: input.message ?? "",
+    requestId: input.requestId ?? null,
+    hasImages: input.hasImages === true,
+  };
+  let answer: unknown;
+  try {
+    answer = await askAgentHost(command, options);
+  } catch (error) {
+    if (error instanceof AgentHostUnavailableError) return null;
+    throw error;
+  }
+
+  const detail = answer as AgentHostSubagentManualInputResult | null;
+  if (!detail) return null;
+  if (detail.ok) {
+    return {
+      taskId: detail.taskId,
+      childSessionId: detail.childSessionId,
+      status: detail.status,
+      subagentName: detail.subagentName,
+      description: detail.description,
+      origin: "manual",
+      parentSessionId: detail.parentSessionId,
+      deduped: detail.deduped,
+    };
+  }
+  throw new SubagentManualInputError(
+    isSubagentManualInputErrorCode(detail.code) ? detail.code : "unavailable",
+    detail.message,
+  );
+}
+
+const MANUAL_INPUT_ERROR_CODES: ReadonlySet<string> = new Set([
+  "not-subagent",
+  "busy",
+  "stopping",
+  "invalid",
+  "unavailable",
+]);
+
+function isSubagentManualInputErrorCode(code: string): code is SubagentManualInputErrorCode {
+  return MANUAL_INPUT_ERROR_CODES.has(code);
 }
 
 export function stopSubagentTaskForChildSession(

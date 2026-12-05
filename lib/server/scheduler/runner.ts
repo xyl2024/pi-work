@@ -1,5 +1,5 @@
 import { existsSync } from "fs";
-import { runTurnRpcSession, type RunTurnRpcSpec } from "@/lib/server/rpc-manager";
+import { runTurnRpcSession, type RunTurnRpcSpec } from "@/lib/server/turn/rpc-factory";
 import type { MessageOrigin } from "@/lib/shared/message-origin";
 import { runSerial } from "@/lib/server/serial-chain";
 import { recordRunEnd, type ScheduledTask } from "./store";

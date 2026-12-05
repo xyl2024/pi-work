@@ -4,6 +4,7 @@ import { mkdirSync } from "fs";
 import { randomUUID } from "crypto";
 import type { ChannelProvider, ChannelRecord, ChannelStatus } from "@/lib/shared/channels/types";
 import { dataPath } from "../data-dir";
+import { ownsSchemaMigrations } from "../schema-ownership";
 
 declare global {
   var __piChannelsDb: Database.Database | undefined;
@@ -20,6 +21,12 @@ export function db(): Database.Database {
   const handle = new Database(file);
   handle.pragma("journal_mode = WAL");
   handle.pragma("foreign_keys = ON");
+  if (ownsSchemaMigrations()) applySchema(handle);
+  globalThis.__piChannelsDb = handle;
+  return handle;
+}
+
+function applySchema(handle: Database.Database): void {
   handle.exec(`CREATE TABLE IF NOT EXISTS channels (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -44,8 +51,6 @@ export function db(): Database.Database {
   const columns = handle.prepare("PRAGMA table_info(channels)").all() as Array<{ name: string }>;
   if (!columns.some((column) => column.name === "current_session_id")) handle.exec("ALTER TABLE channels ADD COLUMN current_session_id TEXT");
   if (!columns.some((column) => column.name === "sync_buf")) handle.exec("ALTER TABLE channels ADD COLUMN sync_buf TEXT NOT NULL DEFAULT ''");
-  globalThis.__piChannelsDb = handle;
-  return handle;
 }
 
 function rowToChannel(row: Record<string, unknown>): ChannelRecord {

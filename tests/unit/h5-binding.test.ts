@@ -14,7 +14,7 @@ const subagentMocks = vi.hoisted(() => ({
 
 const rpcMocks = vi.hoisted(() => ({
   getRpcSession: vi.fn(),
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
 }));
 
 vi.mock("@/lib/server/session-reader", () => ({
@@ -26,9 +26,12 @@ vi.mock("@/lib/server/subagent-store", () => ({
   listSubagentChildSessionIds: subagentMocks.listSubagentChildSessionIds,
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: rpcMocks.startSessionRuntime,
+}));
+
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: rpcMocks.getRpcSession,
-  startRpcSession: rpcMocks.startRpcSession,
 }));
 
 import {
@@ -60,7 +63,7 @@ beforeEach(() => {
   readerMocks.resolveSessionPath.mockReset().mockImplementation(async (id: string) => `/sessions/${id}.jsonl`);
   subagentMocks.listSubagentChildSessionIds.mockReset().mockReturnValue([]);
   rpcMocks.getRpcSession.mockReset().mockReturnValue(undefined);
-  rpcMocks.startRpcSession.mockReset();
+  rpcMocks.startSessionRuntime.mockReset();
 });
 
 afterEach(() => {
@@ -295,17 +298,17 @@ describe("h5 new conversation", () => {
     const slug = channelFor(cwd);
     saveH5Config(cwd, { toolNames: ["read"], permissionMode: "confirm" });
     const created = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
-    rpcMocks.startRpcSession.mockResolvedValue({ session: created, realSessionId: "new-1" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: created, realSessionId: "new-1" });
 
     const res = await handleH5NewSession(post(`/api/h5/${slug}/new`, { instance: "i1" }), slug);
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ sessionId: "new-1" });
-    const args = rpcMocks.startRpcSession.mock.calls[0];
-    expect(args[1]).toBe("");
-    expect(args[2]).toBe(cwd);
-    expect(args[3]).toEqual(["read"]);
-    expect(args[4]).toBe("h5");
+    const args = rpcMocks.startSessionRuntime.mock.calls[0][0];
+    expect(args.sessionFile).toBe("");
+    expect(args.cwd).toBe(cwd);
+    expect(args.toolNames).toEqual(["read"]);
+    expect(args.source).toBe("h5");
     expect(readH5SessionMapping(slug, "i1")).toMatchObject({
       sessionId: "new-1",
       sessionFile: "/sessions/new.jsonl",
@@ -320,7 +323,7 @@ describe("h5 new conversation", () => {
     const previous = fakeWrapper();
     const created = fakeWrapper();
     rpcMocks.getRpcSession.mockImplementation((id: string) => (id === "old" ? previous : undefined));
-    rpcMocks.startRpcSession.mockResolvedValue({ session: created, realSessionId: "new-1" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: created, realSessionId: "new-1" });
 
     await handleH5NewSession(post(`/api/h5/${slug}/new`, { instance: "i1" }), slug);
 
@@ -337,7 +340,7 @@ describe("h5 new conversation", () => {
 
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "busy" });
-    expect(rpcMocks.startRpcSession).not.toHaveBeenCalled();
+    expect(rpcMocks.startSessionRuntime).not.toHaveBeenCalled();
   });
 });
 

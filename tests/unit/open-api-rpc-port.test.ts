@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getRpcSession: vi.fn(),
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: mocks.getRpcSession,
-  startRpcSession: mocks.startRpcSession,
+}));
+
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: mocks.startSessionRuntime,
 }));
 
 import { rpcOpenApiPort } from "@/lib/server/open-api/open-api-service";
@@ -26,7 +29,7 @@ beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "open-api-rpc-port-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
   mocks.getRpcSession.mockReturnValue(undefined);
-  mocks.startRpcSession.mockReset();
+  mocks.startSessionRuntime.mockReset();
 });
 
 afterEach(() => {
@@ -34,6 +37,12 @@ afterEach(() => {
   else process.env.PI_WORK_DATA_DIR = savedDataDir;
   rmSync(dataDir, { recursive: true, force: true });
 });
+
+function lastAssistantOf(messages: unknown[]): unknown {
+  return [...messages].reverse().find(
+    (message) => !!message && typeof message === "object" && (message as { role?: unknown }).role === "assistant",
+  ) ?? null;
+}
 
 function fakeWrapper(overrides: {
   isAlive?: boolean;
@@ -47,11 +56,8 @@ function fakeWrapper(overrides: {
   return {
     isAlive: () => overrides.isAlive ?? false,
     isRunning: () => overrides.isRunning ?? false,
-    inner: {
-      isCompacting: overrides.isCompacting ?? false,
-      agent: { state: { messages: overrides.messages ?? [] } },
-      getContextUsage: () => overrides.contextUsage,
-    },
+    isCompacting: () => overrides.isCompacting ?? false,
+    lastAssistantMessage: () => lastAssistantOf(overrides.messages ?? []),
     snapshotPendingGates: () => overrides.pendingGates ?? [],
     getContextUsage: () => overrides.contextUsage,
     sessionFile: overrides.sessionFile ?? "/sessions/open.jsonl",
@@ -74,19 +80,18 @@ function readMapping(): Record<string, { sessionId: string; sessionFile: string 
 describe("rpc open api port session creation", () => {
   it("starts a new session with the highest permissive mode and scheduled source", async () => {
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
     const session = await rpcOpenApiPort.ensureSession("/work");
 
     expect(session).toBeDefined();
-    expect(mocks.startRpcSession).toHaveBeenCalledWith(
-      expect.stringMatching(/^__open_api__/),
-      "",
-      "/work",
-      undefined,
-      "scheduled",
-      { permissionMode: "full_access" },
-    );
+    expect(mocks.startSessionRuntime).toHaveBeenCalledWith({
+      sessionId: expect.stringMatching(/^__open_api__/),
+      sessionFile: "",
+      cwd: "/work",
+      source: "scheduled",
+      options: { permissionMode: "full_access" },
+    });
     expect(readMapping()["/work"]).toEqual({
       sessionId: "real-1",
       sessionFile: "/sessions/new.jsonl",
@@ -99,18 +104,17 @@ describe("rpc open api port session creation", () => {
     writeMapping("/work", { sessionId: "real-9", sessionFile: keptFile });
     mkdirSync(dataDir, { recursive: true });
     const reused = fakeWrapper({ sessionFile: "/sessions/kept.jsonl" });
-    mocks.startRpcSession.mockResolvedValue({ session: reused, realSessionId: "real-9" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: reused, realSessionId: "real-9" });
 
     await rpcOpenApiPort.ensureSession("/work");
 
-    expect(mocks.startRpcSession).toHaveBeenCalledWith(
-      "real-9",
-      keptFile,
-      "/work",
-      undefined,
-      "scheduled",
-      { permissionMode: "full_access" },
-    );
+    expect(mocks.startSessionRuntime).toHaveBeenCalledWith({
+      sessionId: "real-9",
+      sessionFile: keptFile,
+      cwd: "/work",
+      source: "scheduled",
+      options: { permissionMode: "full_access" },
+    });
   });
 
   it("applies the saved execution config when starting a session", async () => {
@@ -121,39 +125,38 @@ describe("rpc open api port session creation", () => {
       thinkingLevel: "high",
     });
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
     await rpcOpenApiPort.ensureSession("/work");
 
-    expect(mocks.startRpcSession).toHaveBeenCalledWith(
-      expect.stringMatching(/^__open_api__/),
-      "",
-      "/work",
-      ["read", "edit"],
-      "scheduled",
-      {
+    expect(mocks.startSessionRuntime).toHaveBeenCalledWith({
+      sessionId: expect.stringMatching(/^__open_api__/),
+      sessionFile: "",
+      cwd: "/work",
+      toolNames: ["read", "edit"],
+      source: "scheduled",
+      options: {
         permissionMode: "auto_deny",
         model: { provider: "openai", modelId: "gpt-5" },
         thinkingLevel: "high",
       },
-    );
+    });
   });
 
   it("inherits the session default for unspecified model, tools, and thinking level", async () => {
     saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
     await rpcOpenApiPort.ensureSession("/work");
 
-    expect(mocks.startRpcSession).toHaveBeenCalledWith(
-      expect.anything(),
-      "",
-      "/work",
-      undefined,
-      "scheduled",
-      { permissionMode: "auto_deny" },
-    );
+    expect(mocks.startSessionRuntime).toHaveBeenCalledWith({
+      sessionId: expect.anything(),
+      sessionFile: "",
+      cwd: "/work",
+      source: "scheduled",
+      options: { permissionMode: "auto_deny" },
+    });
   });
 
   it("returns the live session without touching the rpc manager start path", async () => {
@@ -163,7 +166,7 @@ describe("rpc open api port session creation", () => {
 
     await rpcOpenApiPort.ensureSession("/work");
 
-    expect(mocks.startRpcSession).not.toHaveBeenCalled();
+    expect(mocks.startSessionRuntime).not.toHaveBeenCalled();
   });
 });
 
@@ -176,7 +179,7 @@ describe("rpc open api port session lookup", () => {
     const session = await rpcOpenApiPort.findSession("/work");
 
     expect(session).toBeDefined();
-    expect(mocks.startRpcSession).not.toHaveBeenCalled();
+    expect(mocks.startSessionRuntime).not.toHaveBeenCalled();
   });
 
   it("returns null when the mapped session is not live, without starting anything", async () => {
@@ -187,7 +190,7 @@ describe("rpc open api port session lookup", () => {
     const session = await rpcOpenApiPort.findSession("/work");
 
     expect(session).toBeNull();
-    expect(mocks.startRpcSession).not.toHaveBeenCalled();
+    expect(mocks.startSessionRuntime).not.toHaveBeenCalled();
   });
 
   it("returns null for a cwd without a mapping", async () => {
@@ -197,7 +200,7 @@ describe("rpc open api port session lookup", () => {
 
 describe("rpc open api port session state", () => {
   function portFor(wrapper: ReturnType<typeof fakeWrapper>) {
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     return rpcOpenApiPort;
   }
 
@@ -262,7 +265,7 @@ describe("rpc open api port commands", () => {
   it("sends prompt, steer, follow_up and abort commands through the wrapper", async () => {
     const wrapper = fakeWrapper();
     const session = await (() => {
-      mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+      mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
       return rpcOpenApiPort.ensureSession("/work");
     })();
 
@@ -292,7 +295,7 @@ describe("rpc open api port commands", () => {
   it("snapshots the cwd alias as the open api origin name", async () => {
     writeConfig({ ...readConfig(), cwd_aliases: { "/work": "我的项目" } });
     const wrapper = fakeWrapper();
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     const session = await rpcOpenApiPort.ensureSession("/work");
 
     await session.dispatchPrompt("go");
@@ -306,14 +309,14 @@ describe("rpc open api port commands", () => {
 
   it("resolves waitTurnEnd immediately when the session is idle", async () => {
     const wrapper = fakeWrapper({ isRunning: false });
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     const session = await rpcOpenApiPort.ensureSession("/work");
     await expect(session.waitTurnEnd(50)).resolves.toBe(true);
   });
 
   it("times out waitTurnEnd while the turn keeps running", async () => {
     const wrapper = fakeWrapper({ isRunning: true });
-    mocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "real-1" });
+    mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     const session = await rpcOpenApiPort.ensureSession("/work");
     await expect(session.waitTurnEnd(20)).resolves.toBe(false);
   });

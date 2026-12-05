@@ -18,7 +18,7 @@ import {
   type TurnSessionPolicy,
 } from "./turn";
 import { toSubagentEnd } from "./subagent-run-end";
-import type { AgentSessionWrapper } from "./rpc-manager";
+import type { SessionRuntime } from "../shared/session-runtime";
 import { readSessionDetails, resolveSessionPath } from "./session-reader";
 import { writeSessionName } from "./session-names";
 import type { MessageOrigin } from "../shared/message-origin";
@@ -161,16 +161,13 @@ export interface SubagentTaskManager {
   isStopping(parentSessionId: string): boolean;
   get(parentSessionId: string, taskId: string): SubagentTask | null;
   liveStatus(parentSessionId: string, taskId: string): SubagentTaskStatus | null;
+  unfinishedCount(parentSessionId?: string): number;
   idle(): Promise<void>;
 }
 
 export interface SubagentChildSession extends TurnSession {
-  inner: {
-    sessionManager: {
-      appendSessionInfo(name: string): unknown;
-      appendCustomEntry(customType: string, data?: unknown): unknown;
-    };
-  };
+  appendSessionInfo(name: string): void;
+  appendCustomEntry(customType: string, data?: unknown): void;
 }
 
 export type SubagentChildSessionFactory = (input: {
@@ -291,9 +288,13 @@ function asWaitResult(task: SubagentTask, waitExpired: boolean): SubagentTaskWai
   };
 }
 
+function childSessionOf(session: SessionRuntime): SubagentChildSession & SessionRuntime {
+  return session as SubagentChildSession & SessionRuntime;
+}
+
 export async function openSubagentChildSession(
   sessionId: string,
-): Promise<AgentSessionWrapper | null> {
+): Promise<SessionRuntime | null> {
   const { getRpcSession, startRpcSession } = await import("./rpc-manager");
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) return live;
@@ -347,7 +348,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
     const sessionId = input.session.sessionId;
     const live = getRpcSession(sessionId);
     if (live?.isAlive()) {
-      return { session: live, sessionId, realSessionId: sessionId };
+      return { session: childSessionOf(live), sessionId, realSessionId: sessionId };
     }
     const sessionFile = await resolveSessionPath(sessionId);
     if (!sessionFile) throw new Error(`Session not found: ${sessionId}`);
@@ -361,7 +362,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
       "subagent",
       options,
     );
-    return { session, sessionId, realSessionId };
+    return { session: childSessionOf(session), sessionId, realSessionId };
   }
 
   const { session, realSessionId } = await startRpcSession(
@@ -372,7 +373,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
     "subagent",
     options,
   );
-  return { session, sessionId: realSessionId, realSessionId };
+  return { session: childSessionOf(session), sessionId: realSessionId, realSessionId };
 };
 
 export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): SubagentTaskManager {
@@ -537,7 +538,7 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
       markSubagentRunning(task.parentSessionId, task.taskId, acquired.realSessionId);
       setStatus(task, "running");
       if (!task.reusedSessionId) {
-        acquired.session.inner.sessionManager.appendSessionInfo(displayName);
+        acquired.session.appendSessionInfo(displayName);
         writeSessionName(acquired.realSessionId, displayName);
       }
       return {
@@ -569,7 +570,7 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
       );
 
       if (result.status === "completed" && childRun.session) {
-        childRun.session.inner.sessionManager.appendCustomEntry(SUBAGENT_CUSTOM_ENTRY, {
+        childRun.session.appendCustomEntry(SUBAGENT_CUSTOM_ENTRY, {
           taskId: task.taskId,
           parentSessionId: task.parentSessionId,
           description: task.description,
@@ -854,6 +855,15 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
     isStopping: (parentSessionId) => stoppingParents.has(parentSessionId),
     get: (parentSessionId, taskId) => getSubagentTask(parentSessionId, taskId),
     liveStatus: (parentSessionId, taskId) => running.get(taskKey(parentSessionId, taskId))?.status ?? null,
+    unfinishedCount: (parentSessionId) => {
+      let unfinished = 0;
+      for (const task of running.values()) {
+        if (task.finished) continue;
+        if (parentSessionId !== undefined && task.parentSessionId !== parentSessionId) continue;
+        unfinished += 1;
+      }
+      return unfinished;
+    },
     idle,
   };
 }

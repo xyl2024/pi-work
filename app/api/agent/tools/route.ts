@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { existsSync } from "fs";
-import { startRpcSession } from "@/lib/server/rpc-manager";
+import { resolveAgentRuntimeMode } from "@/lib/server/agent-host/mode";
+import { readAgentHostToolCatalog } from "@/lib/server/agent-host/catalog";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import { normalizeProbeSource } from "@/lib/shared/web-tools";
 
@@ -19,26 +20,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Directory does not exist: ${cwd}` }, { status: 400 });
     }
 
-    const tempKey = `__tools_probe__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const { session } = await startRpcSession(tempKey, "", cwd, "all", source);
-    try {
-      const tools = (await session.send({ type: "get_tools" })) as Array<{
-        name: string;
-        description: string;
-        parameters?: unknown;
-      }>;
-      log.info("ephemeral tools listed", {
-        cwd,
-        source,
-        count: tools.length,
-        durationMs: elapsedMs(startedAt),
-      });
-      return NextResponse.json({ success: true, data: { available: tools } });
-    } finally {
-      session.destroy();
-    }
+    const available = resolveAgentRuntimeMode() === "in-process"
+      ? (await import("@/lib/server/tool-catalog")).listDeclarableTools({ cwd, source })
+      : await readAgentHostToolCatalog({ cwd, source });
+
+    log.info("tool catalog listed", {
+      cwd,
+      source,
+      count: available.length,
+      durationMs: elapsedMs(startedAt),
+    });
+    return NextResponse.json({ success: true, data: { available } });
   } catch (error) {
-    log.error("ephemeral tools list failed", {
+    log.error("tool catalog failed", {
       error: String(error),
       durationMs: elapsedMs(startedAt),
     });

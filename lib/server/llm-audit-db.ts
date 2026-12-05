@@ -3,6 +3,7 @@ import { dirname } from "path";
 import { mkdirSync } from "fs";
 import { createLogger } from "./logger";
 import { dataPath } from "./data-dir";
+import { ownsSchemaMigrations } from "./schema-ownership";
 import type {
   AuditedSession,
   LlmAuditSource,
@@ -16,6 +17,11 @@ const log = createLogger("llm-audit-db");
 declare global {
   var __piLlmAuditDb: Database.Database | undefined;
   var __piLlmAuditLastPrune: number | undefined;
+  var __piLlmAuditMigrate: boolean | undefined;
+}
+
+export interface LlmAuditDbOpenOptions {
+  migrate?: boolean;
 }
 
 function resolveDbPath(): string {
@@ -86,10 +92,7 @@ function ensureSchema(db: Database.Database): void {
 }
 
 export function getLlmAuditDb(): Database.Database {
-  if (globalThis.__piLlmAuditDb) {
-    ensureSchema(globalThis.__piLlmAuditDb);
-    return globalThis.__piLlmAuditDb;
-  }
+  if (globalThis.__piLlmAuditDb) return globalThis.__piLlmAuditDb;
 
   const dbPath = resolveDbPath();
   mkdirSync(dirname(dbPath), { recursive: true });
@@ -97,12 +100,26 @@ export function getLlmAuditDb(): Database.Database {
   const db = new Database(dbPath);
   db.pragma("journal_mode = WAL");
   db.pragma("synchronous = NORMAL");
-  ensureSchema(db);
+  if (migratesSchema()) ensureSchema(db);
 
   globalThis.__piLlmAuditDb = db;
-  schedulePrune();
+  if (migratesSchema()) schedulePrune();
   log.info("llm-audit db opened", { dbPath });
   return db;
+}
+
+function migratesSchema(): boolean {
+  return globalThis.__piLlmAuditMigrate !== false && ownsSchemaMigrations();
+}
+
+export function openLlmAuditDb(options: LlmAuditDbOpenOptions = {}): Database.Database {
+  globalThis.__piLlmAuditMigrate = options.migrate !== false;
+  const existing = globalThis.__piLlmAuditDb;
+  if (existing) {
+    if (migratesSchema()) ensureSchema(existing);
+    return existing;
+  }
+  return getLlmAuditDb();
 }
 
 const DEFAULT_RETENTION_DAYS = 30;
@@ -219,7 +236,7 @@ const INSERT_SQL = `
 export function insertProviderCall(input: ProviderCallInsert): number {
   const db = getLlmAuditDb();
   const res = db.prepare(INSERT_SQL).run(input);
-  schedulePrune();
+  if (migratesSchema()) schedulePrune();
   return Number(res.lastInsertRowid);
 }
 

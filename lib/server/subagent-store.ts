@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { dirname } from "node:path";
 import { existsSync, mkdirSync } from "node:fs";
 import { dataPath } from "./data-dir";
+import { ownsSchemaMigrations } from "./schema-ownership";
 import {
   SUBAGENT_TERMINAL_STATUSES,
   isSubagentTerminalStatus,
@@ -34,6 +35,11 @@ export interface SubagentTask {
 
 declare global {
   var __piSubagentsDb: Database.Database | undefined;
+  var __piSubagentsMigrate: boolean | undefined;
+}
+
+export interface SubagentDbOpenOptions {
+  migrate?: boolean;
 }
 
 function resolveDbPath(): string {
@@ -217,6 +223,26 @@ export function getSubagentDb(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("synchronous = NORMAL");
   db.pragma("foreign_keys = ON");
+  if (migratesSchema()) applySchema(db);
+  globalThis.__piSubagentsDb = db;
+  return db;
+}
+
+export function openSubagentDb(options: SubagentDbOpenOptions = {}): Database.Database {
+  globalThis.__piSubagentsMigrate = options.migrate !== false;
+  const existing = globalThis.__piSubagentsDb;
+  if (existing) {
+    if (migratesSchema()) applySchema(existing);
+    return existing;
+  }
+  return getSubagentDb();
+}
+
+function migratesSchema(): boolean {
+  return globalThis.__piSubagentsMigrate !== false && ownsSchemaMigrations();
+}
+
+function applySchema(db: Database.Database): void {
   db.exec(SCHEMA);
   migrateTaskColumns(db);
   migrateTaskConfigColumn(db);
@@ -225,8 +251,6 @@ export function getSubagentDb(): Database.Database {
   migrateProfileColumns(db);
   migrateTaskSequenceTable(db);
   migrateTaskPrimaryKey(db);
-  globalThis.__piSubagentsDb = db;
-  return db;
 }
 
 function mapRow(row: Record<string, unknown>): SubagentTask {

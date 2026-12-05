@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "fs";
 import { api } from "@/lib/server/wechat";
-import { runTurnRpcSession } from "@/lib/server/rpc-manager";
+import { runTurnRpcSession } from "@/lib/server/turn/rpc-factory";
 import { runSerial } from "@/lib/server/serial-chain";
 import { logSessionEvent } from "./sessions-log";
 import { toInboundReply } from "./inbound-reply";

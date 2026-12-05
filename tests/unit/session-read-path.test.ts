@@ -14,6 +14,7 @@ const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 
 const READER = "lib/server/sessions/reader.ts";
+const PATHS = "lib/server/sessions/paths.ts";
 
 function functionSource(file: string, marker: string): string {
   const source = read(file);
@@ -118,7 +119,7 @@ describe("readSessionDetails: no global session scan", () => {
   });
 
   it("resolves paths through the session index instead of a full rescan", () => {
-    const body = functionSource(READER, "export async function resolveSessionPath");
+    const body = functionSource(PATHS, "export async function resolveSessionPath");
     expect(body).toContain("sessionPathFromIndex(");
     expect(read(READER)).not.toContain("SessionManager.listAll()");
   });

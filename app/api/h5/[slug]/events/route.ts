@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { SessionEvent } from "@/lib/shared/session-events";
+import { SESSION_RUNTIME_LOST_MESSAGE, type SessionEvent } from "@/lib/shared/session-events";
 import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import {
@@ -14,7 +14,7 @@ import {
   rejectPendingH5Permissions,
 } from "@/lib/server/open-management/h5-service";
 import { releaseH5Instance, touchH5Instance } from "@/lib/server/open-management/h5-instances";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 
@@ -53,6 +53,7 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
     start(controller) {
       let closed = false;
       let heartbeat: ReturnType<typeof setInterval> | null = null;
+      let unsubscribeDestroy = () => {};
 
       const encode = (data: unknown) => {
         const text = `data: ${JSON.stringify(data)}\n\n`;
@@ -65,6 +66,7 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
         if (heartbeat !== null) clearInterval(heartbeat);
         unsubscribe();
         unsubscribeEnded();
+        unsubscribeDestroy();
         releaseH5Instance(slug, instanceId);
         releaseH5InstanceBinding(slug, instanceId);
         try {
@@ -83,6 +85,14 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
         try {
           encode(event);
         } catch {}
+      });
+
+      unsubscribeDestroy = session.onDestroy(() => {
+        if (closed) return;
+        try {
+          encode({ type: "prompt_failed", error: SESSION_RUNTIME_LOST_MESSAGE });
+        } catch {}
+        cleanup();
       });
 
       const unsubscribeEnded = onH5SessionEnded(sessionId, (reason) => {

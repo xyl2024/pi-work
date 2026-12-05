@@ -95,6 +95,9 @@ function fakeManager(waitResult: SubagentTaskWaitResult): { manager: SubagentTas
     get() {
       return null;
     },
+    unfinishedCount() {
+      return 0;
+    },
     liveStatus(_parentSessionId, taskId) {
       return state.live.get(taskId) ?? null;
     },

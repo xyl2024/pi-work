@@ -1,0 +1,130 @@
+import type { AgentSessionLike, ContextUsage, ToolInfo } from "@/lib/server/pi-types";
+import type { SessionEvent } from "@/lib/shared/session-events";
+
+export const FAKE_TOOLS: ToolInfo[] = [
+  { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+  { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
+];
+
+export const FAKE_MODELS = [
+  { id: "model-1", provider: "provider-1" },
+  { id: "model-2", provider: "provider-2" },
+];
+
+export interface FakeAgentSession {
+  inner: AgentSessionLike;
+  push(event: SessionEvent): void;
+  setContextUsage(usage: ContextUsage | undefined): void;
+  prompts(): string[];
+  actions(): string[];
+  activeToolNames(): string[];
+}
+
+export function createFakeAgentSession(
+  options: { sessionId?: string; contextUsage?: ContextUsage } = {},
+): FakeAgentSession {
+  const listeners = new Set<(event: unknown) => void>();
+  const prompts: string[] = [];
+  const actions: string[] = [];
+  let activeTools: string[] = FAKE_TOOLS.map((tool) => tool.name);
+  let contextUsage = options.contextUsage;
+  let model: { id: string; provider: string } = FAKE_MODELS[0];
+  let autoRetryEnabled = true;
+
+  const sessionManager = {
+    getSessionName: () => null,
+    getTree: () => [],
+    getLeafId: () => null,
+    appendCustomEntry: (customType: string) => {
+      actions.push(`custom_entry:${customType}`);
+    },
+    appendSessionInfo: (name: string) => {
+      actions.push(`session_info:${name}`);
+    },
+  };
+
+  const inner = {
+    sessionId: options.sessionId ?? "session-1",
+    sessionFile: "/tmp/pi-work-contract/session-1.jsonl",
+    isStreaming: false,
+    isCompacting: false,
+    systemPrompt: "system prompt",
+    get model() {
+      return model;
+    },
+    modelRuntime: {
+      getModel: (provider: string, modelId: string) =>
+        FAKE_MODELS.find((candidate) => candidate.provider === provider && candidate.id === modelId),
+      getModels: () => FAKE_MODELS,
+    },
+    sessionManager,
+    settingsManager: {},
+    agent: { state: { messages: [], tools: [], thinkingLevel: "off" } },
+    subscribe: (listener: (event: unknown) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    prompt: async (text: string) => {
+      prompts.push(text);
+      actions.push(`prompt:${text}`);
+    },
+    abort: async () => {
+      actions.push("abort");
+    },
+    setModel: async (next: { id: string; provider: string }) => {
+      model = next;
+      actions.push(`set_model:${next.provider}/${next.id}`);
+    },
+    navigateTree: async (targetId: string, options?: { summarize?: boolean }) => {
+      actions.push(`navigate_tree:${targetId}${options?.summarize ? ":summary" : ""}`);
+      return { cancelled: false };
+    },
+    setThinkingLevel: (level: string) => {
+      if (inner.agent.state) inner.agent.state.thinkingLevel = level;
+      actions.push(`set_thinking_level:${level}`);
+    },
+    get autoRetryEnabled() {
+      return autoRetryEnabled;
+    },
+    setAutoRetryEnabled: (enabled: boolean) => {
+      autoRetryEnabled = enabled;
+      actions.push(`set_auto_retry:${enabled}`);
+    },
+    steer: async (text: string) => {
+      actions.push(`steer:${text}`);
+      return "queued";
+    },
+    followUp: async (text: string) => {
+      actions.push(`follow_up:${text}`);
+      return "queued";
+    },
+    getAllTools: () => FAKE_TOOLS,
+    getActiveToolNames: () => activeTools,
+    setActiveToolsByName: (names: string[]) => {
+      activeTools = names;
+    },
+    bindExtensions: async () => {},
+    getContextUsage: () => contextUsage,
+    compact: async () => ({
+      summary: "summary",
+      firstKeptEntryId: "entry-1",
+      tokensBefore: 10,
+      estimatedTokensAfter: 5,
+    }),
+  } as unknown as AgentSessionLike;
+
+  return {
+    inner,
+    push: (event) => {
+      for (const listener of [...listeners]) listener(event);
+    },
+    setContextUsage: (usage) => {
+      contextUsage = usage;
+    },
+    prompts: () => [...prompts],
+    actions: () => [...actions],
+    activeToolNames: () => [...activeTools],
+  };
+}

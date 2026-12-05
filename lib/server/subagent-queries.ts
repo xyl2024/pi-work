@@ -17,8 +17,21 @@ import {
   type SubagentTaskOrigin,
   type SubagentTaskStatus,
 } from "../shared/types";
-import { getSubagentTask, listSubagentTasks, listSubagentTasksForChildSession, type SubagentTask } from "./subagent-store";
+import type { AgentHostSubagentTasksDetail } from "../shared/agent-host-protocol";
+import {
+  getSubagentTask,
+  listSubagentTasks,
+  listSubagentTasksForChildSession,
+  type SubagentTask,
+} from "./subagent-store";
 import { getSubagentTaskManager } from "./subagent-tasks";
+import type { AgentRuntimeMode } from "./agent-host/mode";
+import { readHostDetailOrLocal } from "./agent-host/query";
+import {
+  readLocalSubagentLiveState,
+  subagentLiveStateOf,
+  type SubagentLiveState,
+} from "./subagent-live-state";
 import { readSessionDetails, readSubagentLiveInfo, summarizeToolInput } from "./sessions/reader";
 
 export class SubagentQueryError extends Error {}
@@ -46,10 +59,31 @@ export interface SubagentTaskView {
 
 export function resolveSubagentTaskStatus(
   task: Pick<SubagentTask, "parentSessionId" | "taskId" | "status">,
+  live?: ReadonlyMap<string, SubagentTaskStatus | null>,
 ): SubagentTaskStatus {
   if (isSubagentTerminalStatus(task.status)) return task.status;
-  const live = getSubagentTaskManager().liveStatus(task.parentSessionId, task.taskId);
-  return live ?? "interrupted";
+  const liveStatus = live
+    ? live.get(task.taskId) ?? null
+    : getSubagentTaskManager().liveStatus(task.parentSessionId, task.taskId);
+  return liveStatus ?? "interrupted";
+}
+
+export interface ReadSubagentLiveStateOptions {
+  query?: (sessionId: string) => Promise<AgentHostSubagentTasksDetail | null>;
+  mode?: AgentRuntimeMode;
+}
+
+export async function readSubagentLiveState(
+  parentSessionId: string,
+  options: ReadSubagentLiveStateOptions = {},
+): Promise<SubagentLiveState> {
+  return await readHostDetailOrLocal(
+    parentSessionId,
+    "subagent_tasks",
+    options,
+    () => readLocalSubagentLiveState(parentSessionId),
+    subagentLiveStateOf,
+  );
 }
 
 export function toSubagentTaskView(task: SubagentTask): SubagentTaskView {

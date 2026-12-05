@@ -88,6 +88,7 @@ beforeEach(() => {
     },
     get: (parentSessionId, taskId) => getSubagentTask(parentSessionId, taskId),
     liveStatus: (_parentSessionId, taskId) => live.get(taskId) ?? null,
+    unfinishedCount: () => 0,
     async idle() {},
   };
   setSubagentTaskManagerForTests(manager);

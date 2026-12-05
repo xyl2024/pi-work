@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpcMocks = vi.hoisted(() => ({
   getRpcSession: vi.fn(),
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/session-registry", () => ({
   getRpcSession: rpcMocks.getRpcSession,
-  startRpcSession: rpcMocks.startRpcSession,
+}));
+
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: rpcMocks.startSessionRuntime,
 }));
 
 import {
@@ -39,7 +42,7 @@ beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "h5-rpc-port-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
   rpcMocks.getRpcSession.mockReset();
-  rpcMocks.startRpcSession.mockReset();
+  rpcMocks.startSessionRuntime.mockReset();
 });
 
 afterEach(() => {
@@ -174,7 +177,7 @@ describe("h5 session reopening", () => {
       send: vi.fn(async () => ({})),
     };
     rpcMocks.getRpcSession.mockReturnValue(undefined);
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s1" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "s1" });
 
     const session = await rpcH5SessionPort.ensureSession({
       key: { slug, instanceId: "i1" },
@@ -182,8 +185,10 @@ describe("h5 session reopening", () => {
       config: readH5Config(cwd),
     });
 
-    expect(rpcMocks.startRpcSession.mock.calls[0][0]).toBe("s1");
-    expect(rpcMocks.startRpcSession.mock.calls[0][1]).toBe(sessionFile);
+    expect(rpcMocks.startSessionRuntime.mock.calls[0][0]).toMatchObject({
+      sessionId: "s1",
+      sessionFile,
+    });
     expect(session.sessionId).toBe("s1");
     expect(readH5SessionMapping(slug, "i1")?.sessionId).toBe("s1");
   });
@@ -233,7 +238,7 @@ describe("rpc h5 port", () => {
       send,
     };
     rpcMocks.getRpcSession.mockReturnValue(undefined);
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s9" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "s9" });
 
     const session = await rpcH5SessionPort.ensureSession({
       key: { slug, instanceId: "i1" },
@@ -241,11 +246,11 @@ describe("rpc h5 port", () => {
       config: readH5Config(cwd),
     });
 
-    const args = rpcMocks.startRpcSession.mock.calls[0];
-    expect(args[2]).toBe(cwd);
-    expect(args[3]).toEqual(["read"]);
-    expect(args[4]).toBe("h5");
-    expect(args[5]).toMatchObject({
+    const args = rpcMocks.startSessionRuntime.mock.calls[0][0];
+    expect(args.cwd).toBe(cwd);
+    expect(args.toolNames).toEqual(["read"]);
+    expect(args.source).toBe("h5");
+    expect(args.options).toMatchObject({
       permissionMode: "confirm",
       permissionGateTimeoutMs: 60_000,
       model: { provider: "anthropic", modelId: "claude" },
@@ -273,7 +278,7 @@ describe("rpc h5 port", () => {
       send: vi.fn(async () => ({})),
     };
     rpcMocks.getRpcSession.mockReturnValue(undefined);
-    rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s9" });
+    rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "s9" });
 
     await rpcH5SessionPort.ensureSession({
       key: { slug, instanceId: "i1" },
@@ -281,10 +286,10 @@ describe("rpc h5 port", () => {
       config: readH5Config(cwd),
     });
 
-    const options = rpcMocks.startRpcSession.mock.calls[0][5];
+    const options = rpcMocks.startSessionRuntime.mock.calls[0][0].options;
     expect(options).not.toHaveProperty("model");
     expect(options).not.toHaveProperty("thinkingLevel");
-    expect(rpcMocks.startRpcSession.mock.calls[0][3]).toEqual(["read", "bash"]);
+    expect(rpcMocks.startSessionRuntime.mock.calls[0][0].toolNames).toEqual(["read", "bash"]);
   });
 
   it("sends the model switch to the live rpc session", async () => {

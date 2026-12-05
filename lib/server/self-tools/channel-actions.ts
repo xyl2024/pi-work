@@ -1,4 +1,9 @@
 import { api } from "@/lib/server/wechat";
+import { askMother, isInsideAgentHost } from "@/lib/server/agent-host/action-client";
+import type {
+  AgentHostActionCommand,
+  AgentHostWechatSendResult,
+} from "@/lib/shared/agent-host-protocol";
 import { getChannel, listChannels, updateChannel } from "@/lib/server/channels/db";
 import { loadChannelAccount } from "@/lib/server/channels/credentials";
 import { listActivitySenders, pushActivity } from "@/lib/server/channels/activity";
@@ -176,6 +181,15 @@ function invalidText(text: string): string | null {
 export async function sendWechatMessage(
   params: SendWechatMessageParams,
   deps: ChannelActionDeps = channelActionDeps,
+  sessionId = "",
+): Promise<TextResult<SendWechatMessageDetails>> {
+  if (isInsideAgentHost()) return await sendWechatMessageThroughMother(params, sessionId);
+  return await sendWechatMessageLocally(params, deps);
+}
+
+export async function sendWechatMessageLocally(
+  params: SendWechatMessageParams,
+  deps: ChannelActionDeps = channelActionDeps,
 ): Promise<TextResult<SendWechatMessageDetails>> {
   const channelId = (params.channelId ?? "").trim();
   const recipientId = (params.recipientId ?? "").trim();
@@ -235,4 +249,21 @@ export async function sendWechatMessage(
     `Sent to ${recipientId} through channel "${channel.name}" (${text.length} chars).`,
     { ...base, sent: true },
   );
+}
+
+async function sendWechatMessageThroughMother(
+  params: SendWechatMessageParams,
+  sessionId: string,
+): Promise<TextResult<SendWechatMessageDetails>> {
+  const command: AgentHostActionCommand = {
+    kind: "action",
+    sessionId,
+    action: "send_wechat_message",
+    channelId: (params.channelId ?? "").trim(),
+    recipientId: (params.recipientId ?? "").trim(),
+    text: params.text ?? "",
+  };
+  const answer = await askMother(command) as AgentHostWechatSendResult | null;
+  if (!answer) throw new Error("The mother process did not answer the WeChat send");
+  return result(answer.text, answer.details as SendWechatMessageDetails);
 }

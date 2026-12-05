@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   recordRunEnd: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({
+vi.mock("@/lib/server/turn/rpc-factory", () => ({
   runTurnRpcSession: mocks.runTurnRpcSession,
 }));
 

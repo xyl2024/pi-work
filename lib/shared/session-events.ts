@@ -122,6 +122,8 @@ export type SessionEvent =
 
 export type SessionEventType = SessionEvent["type"];
 
+export const SESSION_RUNTIME_LOST_MESSAGE = "会话运行时已丢失，请重新打开该会话";
+
 export type ReducedSessionEventType =
   | "agent_start"
   | "agent_end"

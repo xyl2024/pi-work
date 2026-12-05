@@ -4,7 +4,7 @@ import {
   readSessionDetails,
   renameSession,
 } from "@/lib/server/sessions";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
 import { resolveSessionPermission, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
 import { createLogger, elapsedMs } from "@/lib/server/logger";

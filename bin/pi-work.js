@@ -53,7 +53,7 @@ if (hostname) nextArgs.push("-H", hostname);
 const child = spawn(process.execPath, [nextBin, ...nextArgs], {
   cwd: runtimeCwd,
   stdio: ["inherit", "pipe", "inherit"],
-  env: { ...process.env },
+  env: { ...process.env, PI_WORK_APP_ROOT: pkgDir },
 });
 
 const openBrowser = cliArgs["no-open"] !== true;

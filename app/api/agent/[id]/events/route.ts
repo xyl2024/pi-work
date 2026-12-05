@@ -1,6 +1,6 @@
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
-import type { SessionEvent } from "@/lib/shared/session-events";
+import { SESSION_RUNTIME_LOST_MESSAGE, type SessionEvent } from "@/lib/shared/session-events";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +41,20 @@ export async function GET(
       const connected: SessionEvent = { type: "connected", sessionId: id };
       encode(connected);
 
+      let closed = false;
+
       const unsubscribe = session.onEvent((event) => {
         encode(event);
+      });
+
+      const stopOnDestroy = session.onDestroy(() => {
+        if (closed) return;
+        closed = true;
+        try {
+          encode({ type: "prompt_failed", error: SESSION_RUNTIME_LOST_MESSAGE });
+        } catch {
+        }
+        cleanup();
       });
 
       try {
@@ -65,11 +77,15 @@ export async function GET(
       const cleanup = () => {
         clearInterval(heartbeat);
         unsubscribe();
+        stopOnDestroy();
         try { controller.close(); } catch {}
         log.info("agent event stream closed", { id, durationMs: elapsedMs(startedAt) });
       };
 
-      req.signal?.addEventListener("abort", cleanup);
+      req.signal?.addEventListener("abort", () => {
+        closed = true;
+        cleanup();
+      });
     },
   });
 

@@ -16,6 +16,7 @@ async function safeBootstrap(
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  await safeBootstrap("schema", () => import("@/lib/server/database-schema-startup"));
   await safeBootstrap("wechat",    () => import("@/lib/server/wechat/startup"));
   await safeBootstrap("network-proxy", () => import("@/lib/server/network-proxy"));
   await safeBootstrap("allowed-roots", () => import("@/lib/server/file-access-prewarm"));

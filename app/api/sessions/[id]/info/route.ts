@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isSessionIndexLoaded, listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { resolveSessionPermission, sessionPermissionFields } from "@/lib/server/session-permission-visibility";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 

@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   logSessionEvent: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({ runTurnRpcSession: mocks.runTurnRpcSession }));
+vi.mock("@/lib/server/turn/rpc-factory", () => ({ runTurnRpcSession: mocks.runTurnRpcSession }));
 vi.mock("@/lib/server/channels", () => ({
   getChannel: mocks.getChannel,
   updateChannel: mocks.updateChannel,

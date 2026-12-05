@@ -1,8 +1,9 @@
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { runTurn, type AcquiredTurnSession, type TurnResult } from "./orchestrate";
 import { acquireReusedSession } from "./reuse";
-import { getRpcSession, startRpcSession } from "../rpc-manager";
-import { resolveSessionPath } from "../session-reader";
+import { getRpcSession } from "../session-registry";
+import { resolveSessionPath } from "../sessions/paths";
+import { readSessionHeader } from "../sessions/header";
+import { startSessionRuntime } from "../session-runtime-open";
 import type { ToolSelection } from "../../shared/types";
 import type { MessageOrigin } from "../../shared/message-origin";
 import type { SessionPermissionMode } from "../../shared/permission-mode";
@@ -44,22 +45,22 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
             return session?.isAlive() ? session : undefined;
           },
           findSessionFile: (sessionId) => resolveSessionPath(sessionId),
-          readSessionCwd: (sessionFile) => SessionManager.open(sessionFile).getHeader()?.cwd ?? process.cwd(),
+          readSessionCwd: (sessionFile) => readSessionHeader(sessionFile)?.cwd ?? process.cwd(),
           reopenSession: (sessionId, sessionFile, sessionCwd) =>
             startExistingSession(sessionId, sessionFile, sessionCwd, toolNames, source as RpcSessionSource, permissionMode),
         });
       }
 
       const tempKey = `__turn__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const { session, realSessionId } = await startRpcSession(
-        tempKey,
-        "",
+      const started = await startSessionRuntime({
+        sessionId: tempKey,
+        sessionFile: "",
         cwd,
-        toolNames,
-        source as RpcSessionSource,
-        permissionMode ? { permissionMode } : {},
-      );
-      return { session, sessionId: tempKey, realSessionId };
+        ...(toolNames !== undefined ? { toolNames } : {}),
+        source: source as RpcSessionSource,
+        ...(permissionMode ? { options: { permissionMode } } : {}),
+      });
+      return { session: started.runtime, sessionId: tempKey, realSessionId: started.realSessionId };
     },
   );
 }
@@ -72,13 +73,13 @@ async function startExistingSession(
   source: RpcSessionSource,
   permissionMode?: SessionPermissionMode,
 ): Promise<AcquiredTurnSession> {
-  const { session, realSessionId } = await startRpcSession(
+  const started = await startSessionRuntime({
     sessionId,
     sessionFile,
     cwd,
-    toolNames,
+    ...(toolNames !== undefined ? { toolNames } : {}),
     source,
-    permissionMode ? { permissionMode } : {},
-  );
-  return { session, sessionId, realSessionId };
+    ...(permissionMode ? { options: { permissionMode } } : {}),
+  });
+  return { session: started.runtime, sessionId, realSessionId: started.realSessionId };
 }
