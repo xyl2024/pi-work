@@ -5,7 +5,7 @@ import {
   type SessionSourceKind,
 } from "@/lib/shared/session-source-marker";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 
 export type H5SessionSummary = {

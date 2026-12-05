@@ -1,9 +1,9 @@
 import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { SessionInfo } from "@/lib/shared/types";
 import { cleanFirstMessage } from "@/lib/shared/session-title";
 import { dataPath } from "../data-dir";
+import { resolveAgentDir } from "../agent-dir";
 import { createLogger } from "../logger";
 import { invalidateSessionNamesCache, listSessionNames } from "../session-names";
 import { scanSessionHeader, type SessionHeaderScan } from "./header";
@@ -37,7 +37,7 @@ const DISK_VERSION = 3;
 const log = createLogger("sessions/index");
 
 function getState(): IndexState {
-  const agentDir = getAgentDir();
+  const agentDir = resolveAgentDir();
   const existing = globalThis.__piSessionIndex;
   if (existing && existing.agentDir === agentDir) return existing;
   const state: IndexState = {

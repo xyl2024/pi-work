@@ -1,4 +1,4 @@
-import { getRpcSession } from "@/lib/server/rpc-manager";
+import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import { createLogger, elapsedMs } from "@/lib/server/logger";

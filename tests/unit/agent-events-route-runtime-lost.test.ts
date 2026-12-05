@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   openSessionForRuntime: vi.fn(),
 }));
 
-vi.mock("@/lib/server/rpc-manager", () => ({ getRpcSession: mocks.getRpcSession }));
+vi.mock("@/lib/server/session-registry", () => ({ getRpcSession: mocks.getRpcSession }));
 vi.mock("@/lib/server/session-runtime-open", () => ({ openSessionForRuntime: mocks.openSessionForRuntime }));
 
 import { GET } from "@/app/api/agent/[id]/events/route";

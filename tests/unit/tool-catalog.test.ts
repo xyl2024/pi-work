@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createAgentHost } from "@/lib/server/agent-host/host";
+import { listDeclarableTools } from "@/lib/server/tool-catalog";
+import { createMemoryLinkPair } from "./support/agent-host-memory-link";
+
+const mocks = vi.hoisted(() => ({
+  supervisor: { link: vi.fn() },
+}));
+
+vi.mock("@/lib/server/agent-host/supervisor", () => ({
+  getAgentHostSupervisor: () => mocks.supervisor,
+}));
+
+import { POST } from "@/app/api/agent/tools/route";
+
+const names = (tools: Array<{ name: string }>): string[] => tools.map((tool) => tool.name);
+const powershellExpected = process.platform === "win32";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  delete process.env.PI_WORK_AGENT_IN_PROCESS;
+  mocks.supervisor.link.mockReset();
+});
+
+describe("declarable tool catalog", () => {
+  it("offers bash everywhere and powershell only where the platform can run it", () => {
+    const tools = names(listDeclarableTools({ cwd: process.cwd(), source: "user" }));
+    expect(tools).toContain("bash");
+    expect(tools.includes("powershell")).toBe(powershellExpected);
+  });
+
+  it("leaves the removed filesystem tools out", () => {
+    const tools = names(listDeclarableTools({ cwd: process.cwd(), source: "user" }));
+    for (const removed of ["grep", "find", "ls"]) expect(tools).not.toContain(removed);
+  });
+
+  it("adds the web tools only for the subagent source", () => {
+    const user = names(listDeclarableTools({ cwd: process.cwd(), source: "user" }));
+    const subagent = names(listDeclarableTools({ cwd: process.cwd(), source: "subagent" }));
+    expect(user).not.toContain("web_search");
+    expect(subagent).toContain("web_search");
+    expect(subagent).toContain("web_fetch");
+  });
+
+  it("carries the tool schema and marks every catalog entry as usable", () => {
+    const bash = listDeclarableTools({ cwd: process.cwd(), source: "user" }).find((tool) => tool.name === "bash");
+    expect(bash?.active).toBe(true);
+    expect(bash?.parameters).toMatchObject({ type: "object", properties: { command: { type: "string" } } });
+  });
+});
+
+describe("POST /api/agent/tools", () => {
+  function wireHost(): void {
+    const pair = createMemoryLinkPair();
+    const host = createAgentHost({
+      link: pair.host,
+      idleExitMs: 60_000,
+      onStop: () => {},
+      openSession: async () => {
+        throw new Error("the tool catalog must not open a session");
+      },
+      toolCatalog: (input) => listDeclarableTools(input),
+    });
+    pair.host.onFrame((frame) => {
+      if (frame.type === "command") host.handleCommand(frame);
+    });
+    mocks.supervisor.link.mockReturnValue(pair.mother);
+  }
+
+  it("asks the agent host for the catalog instead of opening a session", async () => {
+    wireHost();
+    const response = await POST(new Request("http://localhost/api/agent/tools", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ cwd: process.cwd() }),
+    }));
+    const body = await response.json() as { success?: boolean; data?: { available: Array<{ name: string }> } };
+
+    expect(response.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(names(body.data?.available ?? [])).toEqual(
+      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
+    );
+  });
+
+  it("lists the same catalog in the in-process mode", async () => {
+    process.env.PI_WORK_AGENT_IN_PROCESS = "1";
+    const response = await POST(new Request("http://localhost/api/agent/tools", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ cwd: process.cwd() }),
+    }));
+    const body = await response.json() as { data?: { available: Array<{ name: string }> } };
+
+    expect(response.status).toBe(200);
+    expect(names(body.data?.available ?? [])).toEqual(
+      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
+    );
+    expect(mocks.supervisor.link).not.toHaveBeenCalled();
+  });
+});

@@ -143,6 +143,14 @@ export const AGENT_HOST_QUERY_ACTIONS = [
 
 export type AgentHostQueryAction = (typeof AGENT_HOST_QUERY_ACTIONS)[number];
 
+export interface AgentHostToolCatalogEntry {
+  name: string;
+  description: string;
+  parameters?: unknown;
+  active: boolean;
+  exposure?: string;
+}
+
 export type AgentHostBackgroundJobDetail = BackgroundJobView;
 
 export interface AgentHostSubagentTaskLive {
@@ -175,6 +183,7 @@ export type AgentHostCommand =
   | { kind: "work_status"; sessionId: string }
   | AgentHostActionCommand
   | { kind: "query"; sessionId: string; action: AgentHostQueryAction }
+  | { kind: "tool_catalog"; cwd: string; source: AgentHostSessionSource }
   | { kind: "ping" };
 
 export type AgentHostCommandKind = AgentHostCommand["kind"];
@@ -189,6 +198,7 @@ export const AGENT_HOST_COMMAND_KINDS = [
   "work_status",
   "action",
   "query",
+  "tool_catalog",
   "ping",
 ] as const;
 
@@ -327,6 +337,11 @@ function decodeCommand(value: unknown): AgentHostCommand | null {
   if (kind === "query") {
     if (!nonEmptyString(value.sessionId)) return null;
     if (typeof value.action !== "string" || !QUERY_ACTION_SET.has(value.action)) return null;
+    return value as unknown as AgentHostCommand;
+  }
+  if (kind === "tool_catalog") {
+    if (!nonEmptyString(value.cwd)) return null;
+    if (typeof value.source !== "string") return null;
     return value as unknown as AgentHostCommand;
   }
   if (!nonEmptyString(value.sessionId)) return null;
