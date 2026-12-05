@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpcMocks = vi.hoisted(() => ({
   getRpcSession: vi.fn(),
-  startRpcSession: vi.fn(),
+  startSessionRuntime: vi.fn(),
+}));
+
+vi.mock("@/lib/server/session-runtime-open", () => ({
+  startSessionRuntime: rpcMocks.startSessionRuntime,
 }));
 
 vi.mock("@/lib/server/rpc-manager", () => ({
   getRpcSession: rpcMocks.getRpcSession,
-  startRpcSession: rpcMocks.startRpcSession,
 }));
 
 import {
@@ -32,7 +35,7 @@ beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "h5-permission-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
   rpcMocks.getRpcSession.mockReset();
-  rpcMocks.startRpcSession.mockReset();
+  rpcMocks.startSessionRuntime.mockReset();
 });
 
 afterEach(() => {
@@ -58,7 +61,7 @@ function stubStart() {
     send,
   };
   rpcMocks.getRpcSession.mockReturnValue(undefined);
-  rpcMocks.startRpcSession.mockResolvedValue({ session: wrapper, realSessionId: "s1" });
+  rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "s1" });
   return send;
 }
 
@@ -70,7 +73,7 @@ async function startConfigured(cwd: string, permissionMode: "confirm" | "full_ac
     cwd,
     config: readH5Config(cwd),
   });
-  return { slug, args: rpcMocks.startRpcSession.mock.calls[0] };
+  return { slug, args: rpcMocks.startSessionRuntime.mock.calls[0][0] };
 }
 
 describe("h5 permission mode launch options", () => {
@@ -78,8 +81,8 @@ describe("h5 permission mode launch options", () => {
     stubStart();
     const { args } = await startConfigured("/work/confirm", "confirm");
 
-    expect(args[4]).toBe("h5");
-    expect(args[5]).toMatchObject({
+    expect(args.source).toBe("h5");
+    expect(args.options).toMatchObject({
       permissionMode: "confirm",
       permissionGateTimeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
     });
@@ -90,7 +93,7 @@ describe("h5 permission mode launch options", () => {
     const send = stubStart();
     const { args } = await startConfigured("/work/full", "full_access");
 
-    expect(args[5]).toMatchObject({ permissionMode: "full_access" });
+    expect(args.options).toMatchObject({ permissionMode: "full_access" });
     expect(send).not.toHaveBeenCalledWith({ type: "set_permission_mode", mode: "full_access" });
   });
 });
