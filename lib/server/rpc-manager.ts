@@ -954,7 +954,6 @@ export interface StartRpcSessionOptions {
   parentSessionId?: string;
   permissionMode?: SessionPermissionMode;
   sandboxPolicy?: SandboxPolicy;
-  permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
 
@@ -1047,7 +1046,6 @@ export async function startRpcSession(
         deniedSubject: sandboxEscalationSubject(ask.targetMode),
         targetMode: ask.targetMode,
         justification: ask.justification,
-        timeoutMs: null,
         ...(ask.signal ? { signal: ask.signal } : {}),
       });
     };

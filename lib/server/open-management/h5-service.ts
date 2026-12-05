@@ -11,11 +11,7 @@ import type { MessageOrigin } from "../../shared/message-origin";
 import type { SessionSourceKind } from "../../shared/session-source-marker";
 import { sessionSourceOf } from "../../shared/session-source-marker";
 import { registerH5Instance, clearH5Instances, isH5InstanceActive } from "./h5-instances";
-import {
-  H5_IDLE_RELEASE_MS,
-  H5_PERMISSION_GATE_TIMEOUT_MS,
-  H5_QUEUE_LIMIT,
-} from "../../shared/h5-limits";
+import { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT } from "../../shared/h5-limits";
 import { resolveSessionPath } from "../session-reader";
 import { readSessionSandboxPolicy } from "../session-sandbox-policy";
 import { listH5Sessions } from "./h5-session-list";
@@ -128,7 +124,6 @@ function h5RuntimeOptions(config: H5Config): StartRpcSessionOptions {
   const model = config.allowedModels?.[0];
   return {
     sandboxPolicy: config.sandboxPolicy,
-    permissionGateTimeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
     persistToolSelection: true,
     ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
     ...(config.thinkingLevel

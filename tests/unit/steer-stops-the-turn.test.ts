@@ -34,7 +34,6 @@ describe("steering during a running turn", () => {
       command: "make -C /opt/toolchain",
       targetMode: "full-access",
       justification: "the toolchain lives outside the project",
-      timeoutMs: null,
     });
 
     await wrapper.send({ type: "steer", message: "never mind" });

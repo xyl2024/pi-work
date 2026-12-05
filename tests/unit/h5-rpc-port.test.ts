@@ -252,7 +252,6 @@ describe("rpc h5 port", () => {
     expect(args.source).toBe("h5");
     expect(args.options).toMatchObject({
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      permissionGateTimeoutMs: 60_000,
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
       persistToolSelection: true,

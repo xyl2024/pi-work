@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { ModelRef } from "@/lib/shared/h5-config";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
+import { H5_PERMISSION_CARD_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 
 export type H5ChatPhase = "idle" | "streaming";
 
@@ -182,7 +182,7 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
     permissionTimer = setTimeout(() => {
       permissionTimer = null;
       setState({ pendingPermission: null, permissionTimedOut: true });
-    }, H5_PERMISSION_GATE_TIMEOUT_MS);
+    }, H5_PERMISSION_CARD_TIMEOUT_MS);
   };
 
   const resolvePermission = async (decision: H5PermissionDecision): Promise<void> => {

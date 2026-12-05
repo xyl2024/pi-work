@@ -26,7 +26,7 @@ import {
   type H5NoticeKind,
 } from "@/lib/shared/h5-blockage";
 import type { H5Surface } from "@/lib/shared/h5-surface";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
+import { H5_PERMISSION_CARD_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { THINKING_LEVEL_ORDER, type ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
@@ -255,7 +255,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       permissionTimedOut = true;
       notify();
       if (lapsed) void port.resolvePermission(lapsed.toolCallId, "rejected").catch(() => {});
-    }, H5_PERMISSION_GATE_TIMEOUT_MS);
+    }, H5_PERMISSION_CARD_TIMEOUT_MS);
   };
 
   const applyEffect = (effect: SessionEventEffect): void => {

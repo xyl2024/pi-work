@@ -42,7 +42,6 @@ export interface AgentHostSessionOptions {
   parentSessionId?: string;
   permissionMode?: SessionPermissionMode;
   sandboxPolicy?: SandboxPolicy;
-  permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
 

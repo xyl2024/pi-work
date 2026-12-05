@@ -20,7 +20,7 @@ import {
   rejectPendingH5Permissions,
   rpcH5SessionPort,
 } from "@/lib/server/open-management/h5-service";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
+import { H5_PERMISSION_CARD_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
 import { InteractionGates } from "@/lib/server/interaction-gates";
 import type { AgentSessionWrapper } from "@/lib/server/rpc-manager";
@@ -77,7 +77,7 @@ async function startConfigured(cwd: string, sandboxPolicy: SandboxPolicy) {
 }
 
 describe("h5 sandbox policy launch options", () => {
-  it("starts an asking channel with its policy and a 60 second gate", async () => {
+  it("starts an asking channel with its own policy", async () => {
     stubStart();
     const { args } = await startConfigured("/work/confirm", {
       mode: "workspace-write",
@@ -85,11 +85,10 @@ describe("h5 sandbox policy launch options", () => {
     });
 
     expect(args.source).toBe("h5");
-    expect(args.options).toMatchObject({
+    expect(args.options).toEqual({
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      permissionGateTimeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
+      persistToolSelection: true,
     });
-    expect(H5_PERMISSION_GATE_TIMEOUT_MS).toBe(60_000);
   });
 
   it("keeps a full-access channel in full access", async () => {
@@ -117,19 +116,19 @@ const gate = (toolCallId: string) => ({
   command: "make -C /opt/toolchain",
   targetMode: "full-access" as const,
   justification: "the toolchain lives outside the project",
-  timeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
 });
 
-describe("h5 gate timeout and disconnect", () => {
-  it("denies a gate nobody answers within 60 seconds", async () => {
+describe("h5 gate settlement", () => {
+  it("keeps a gate open until a person answers or the channel lets go", async () => {
     vi.useFakeTimers();
     const { gates } = makeGates();
     const pending = gates.runPermissionGate(gate("call-1"));
 
-    await vi.advanceTimersByTimeAsync(H5_PERMISSION_GATE_TIMEOUT_MS);
-    const outcome = await pending;
+    await vi.advanceTimersByTimeAsync(H5_PERMISSION_CARD_TIMEOUT_MS);
+    expect(gates.snapshot()).toHaveLength(1);
 
-    expect(outcome.decision).toBe("deny");
+    rejectPendingH5Permissions({ gates } as unknown as AgentSessionWrapper);
+    await expect(pending).resolves.toMatchObject({ decision: "deny" });
     expect(gates.snapshot()).toEqual([]);
   });
 

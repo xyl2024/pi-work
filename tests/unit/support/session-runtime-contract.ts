@@ -57,7 +57,6 @@ function gateRequest(toolCallId: string): PermissionGateRequest {
     command: "make -C /opt/toolchain",
     targetMode: "full-access",
     justification: "the toolchain lives outside the project",
-    timeoutMs: 60_000,
   };
 }
 
@@ -437,16 +436,12 @@ export function runSessionRuntimeContractTests(
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
-    it("denies a dangerous-command gate at its own deadline instead of waiting forever", async () => {
+    it("keeps a pending permission open until the runtime settles it", async () => {
       const probe = await take();
-      const outcome = probe.openPermissionGate({
-        toolCallId: "call-late",
-        kind: "escalation",
-        command: "make -C /opt/toolchain",
-        targetMode: "full-access",
-        justification: "the toolchain lives outside the project",
-        timeoutMs: 10,
-      });
+      const outcome = probe.openPermissionGate(gateRequest("call-late"));
+      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
+
+      probe.runtime.gates.invalidatePermissions();
       await expect(outcome).resolves.toMatchObject({ decision: "deny" });
     });
 
