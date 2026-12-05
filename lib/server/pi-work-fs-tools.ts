@@ -12,24 +12,71 @@ import {
   isSandboxDeniedError,
 } from "./sandbox/fs";
 import { applySandboxReport, sandboxDenialReport } from "./sandbox/outcome";
-import type { ResolvedSandboxPolicy } from "./sandbox/policy";
+import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "./sandbox/policy";
+import {
+  SANDBOX_ESCALATION_TOOL_NOTE,
+  escalationDenialReport,
+  resolveCallSandbox,
+  withEscalationParameters,
+  type EscalationAsker,
+} from "./sandbox/escalation";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FsToolDefinition = ToolDefinition<any, any, any>;
 
 type PolicyReader = () => ResolvedSandboxPolicy;
 
-function fenced(tool: FsToolDefinition, policy: PolicyReader): FsToolDefinition {
+export interface FsToolOptions {
+  escalation?: EscalationAsker | null;
+}
+
+function pathOf(params: unknown): string {
+  const path = (params as { path?: unknown } | null)?.path;
+  return typeof path === "string" ? path : "";
+}
+
+function fenced(
+  cwd: string,
+  policy: PolicyReader,
+  options: FsToolOptions,
+  build: (reader: PolicyReader) => FsToolDefinition,
+): FsToolDefinition {
+  const blueprint = build(policy);
+  const escalating = Boolean(options.escalation);
   return {
-    ...tool,
+    ...blueprint,
+    parameters: escalating ? withEscalationParameters(blueprint.parameters) : blueprint.parameters,
+    description: escalating ? `${blueprint.description}${SANDBOX_ESCALATION_TOOL_NOTE}` : blueprint.description,
     async execute(toolCallId, params, signal, onUpdate, ctx) {
-      const resolved = policy();
+      const base = policy();
+      const call = await resolveCallSandbox({
+        params,
+        toolCallId,
+        subject: pathOf(params),
+        baseMode: base.mode,
+        signal,
+        ask: options.escalation ?? null,
+      });
+      if (call.kind === "invalid") {
+        return { content: [{ type: "text" as const, text: call.text }], details: undefined, isError: true };
+      }
+      if (call.kind === "refused") {
+        return applySandboxReport(
+          { content: [], details: undefined, isError: true },
+          escalationDenialReport(call.mode, call.text),
+        );
+      }
+      const effective = (): ResolvedSandboxPolicy =>
+        call.mode === null || call.mode === base.mode
+          ? base
+          : resolveSandboxPolicy({ mode: call.mode, approval: base.approval }, cwd);
+      const tool = build(() => effective());
       try {
         const result = await tool.execute(toolCallId, params, signal, onUpdate, ctx);
         return applySandboxReport(result, {
-          mode: resolved.mode,
+          mode: effective().mode,
           denied: false,
-          enforcement: fsSandboxEnforcement(resolved),
+          enforcement: fsSandboxEnforcement(effective()),
           failure: null,
           note: null,
         });
@@ -38,8 +85,8 @@ function fenced(tool: FsToolDefinition, policy: PolicyReader): FsToolDefinition 
         return applySandboxReport(
           { content: [], details: undefined, isError: true },
           sandboxDenialReport({
-            mode: resolved.mode,
-            enforcement: fsSandboxEnforcement(resolved),
+            mode: effective().mode,
+            enforcement: fsSandboxEnforcement(effective()),
             detail: `Path: ${error.path}`,
           }),
         );
@@ -49,13 +96,27 @@ function fenced(tool: FsToolDefinition, policy: PolicyReader): FsToolDefinition 
 }
 
 export function createPiWorkReadTool(cwd: string, policy: PolicyReader): FsToolDefinition {
-  return fenced(createReadToolDefinition(cwd, { operations: createSandboxedReadOperations() }), policy);
+  return fenced(cwd, policy, {}, () =>
+    createReadToolDefinition(cwd, { operations: createSandboxedReadOperations() }),
+  );
 }
 
-export function createPiWorkEditTool(cwd: string, policy: PolicyReader): FsToolDefinition {
-  return fenced(createEditToolDefinition(cwd, { operations: createSandboxedEditOperations(policy) }), policy);
+export function createPiWorkEditTool(
+  cwd: string,
+  policy: PolicyReader,
+  options: FsToolOptions = {},
+): FsToolDefinition {
+  return fenced(cwd, policy, options, (reader) =>
+    createEditToolDefinition(cwd, { operations: createSandboxedEditOperations(reader) }),
+  );
 }
 
-export function createPiWorkWriteTool(cwd: string, policy: PolicyReader): FsToolDefinition {
-  return fenced(createWriteToolDefinition(cwd, { operations: createSandboxedWriteOperations(policy) }), policy);
+export function createPiWorkWriteTool(
+  cwd: string,
+  policy: PolicyReader,
+  options: FsToolOptions = {},
+): FsToolDefinition {
+  return fenced(cwd, policy, options, (reader) =>
+    createWriteToolDefinition(cwd, { operations: createSandboxedWriteOperations(reader) }),
+  );
 }

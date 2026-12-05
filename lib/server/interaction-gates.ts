@@ -26,6 +26,7 @@ export interface PermissionGateRequest {
   targetMode?: string;
   justification?: string;
   timeoutMs: number | null;
+  signal?: AbortSignal;
 }
 
 export type GateAuditEntry =
@@ -64,6 +65,8 @@ interface PendingGate {
   event: SessionEvent;
   context: GateContext;
   deadline: ReturnType<typeof setTimeout> | null;
+  signal: AbortSignal | null;
+  onAbort: (() => void) | null;
 }
 
 export class InteractionGates {
@@ -73,7 +76,7 @@ export class InteractionGates {
 
   async runPermissionGate(request: PermissionGateRequest): Promise<GateOutcome> {
     if (this.currentMode() === "auto_deny") {
-      return { decision: "deny", reason: autoDenyReason(request.what) };
+      return { decision: "deny", reason: autoDenyReason(request) };
     }
     const decision = await this.openGate(request);
     if (decision === "allowed_once") return { decision: "allow" };
@@ -160,11 +163,33 @@ export class InteractionGates {
         toolCallId: request.toolCallId,
         ruleName: request.rule,
         command: request.command,
+        ...(context.targetMode ? { targetMode: context.targetMode } : {}),
+        ...(context.justification ? { justification: context.justification } : {}),
       },
       context,
       deadline: null,
+      signal: request.signal ?? null,
+      onAbort: null,
     };
     this.pending.set(request.toolCallId, gate);
+
+    if (request.signal?.aborted) {
+      const taken = this.takeGate(request.toolCallId);
+      if (taken) this.settleGate(request.toolCallId, taken, "cancelled");
+      return promise;
+    }
+
+    const signal = request.signal;
+    if (signal) {
+      const onAbort = (): void => {
+        const taken = this.takeGate(request.toolCallId);
+        if (!taken) return;
+        log.info("gate cancelled by the call it belongs to", { toolCallId: request.toolCallId });
+        this.settleGate(request.toolCallId, taken, "cancelled");
+      };
+      gate.onAbort = onAbort;
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
 
     if (request.timeoutMs !== null) {
       const timeoutMs = request.timeoutMs;
@@ -204,12 +229,16 @@ export class InteractionGates {
     if (!gate) return null;
     this.pending.delete(toolCallId);
     if (gate.deadline) clearTimeout(gate.deadline);
+    if (gate.signal && gate.onAbort) gate.signal.removeEventListener("abort", gate.onAbort);
     return gate;
   }
 }
 
-function autoDenyReason(what: string): string {
-  return `Blocked: ${what} matches a dangerous-command rule, and this unattended session is configured to auto-deny dangerous commands. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+function autoDenyReason(request: PermissionGateRequest): string {
+  if (request.targetMode) {
+    return `Denied: this unattended session is configured to auto-deny approvals, so nobody could approve the one-shot escalation to ${request.targetMode} mode. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
+  }
+  return `Blocked: ${request.what} matches a dangerous-command rule, and this unattended session is configured to auto-deny dangerous commands. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {

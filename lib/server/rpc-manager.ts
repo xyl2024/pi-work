@@ -92,6 +92,8 @@ import {
 } from "../shared/sandbox-policy";
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
 import { resolveSandboxPolicy } from "./sandbox/policy";
+import { type EscalationAsker } from "./sandbox/escalation";
+import { SANDBOX_ESCALATION_RULE, sandboxEscalationSubject } from "../shared/sandbox-denial";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
 import { createPiWorkEditTool, createPiWorkReadTool, createPiWorkWriteTool } from "./pi-work-fs-tools";
 import { waitCommandTool } from "./wait-command-tool";
@@ -155,6 +157,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       permissionMode: () => legacyPermissionModeOf(this._sandboxPolicy, this.background),
+      audit: (entry) => log.info(`permission ${entry.phase}`, { ...entry }),
     });
   }
 
@@ -1035,6 +1038,21 @@ export async function startRpcSession(
     const wrapperRef: { current: AgentSessionWrapper | null } = { current: null };
     const shellPolicy = () => wrapperRef.current?.sandboxPolicy ?? null;
     const fencedPolicy = () => resolveSandboxPolicy(wrapperRef.current?.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY, cwd);
+    const askSandboxEscalation: EscalationAsker = async (ask) => {
+      const w = wrapperRef.current;
+      if (!w) return { decision: "deny", reason: "Denied: nobody could approve this request." };
+      return w.gates.runPermissionGate({
+        toolCallId: ask.toolCallId,
+        rule: SANDBOX_ESCALATION_RULE,
+        command: ask.subject,
+        what: sandboxEscalationSubject(ask.targetMode),
+        deniedSubject: sandboxEscalationSubject(ask.targetMode),
+        targetMode: ask.targetMode,
+        justification: ask.justification,
+        timeoutMs: null,
+        ...(ask.signal ? { signal: ask.signal } : {}),
+      });
+    };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
     let visualRepliesPromptBlock: string | null = null;
@@ -1264,11 +1282,11 @@ export async function startRpcSession(
       ...(requestedModel ? { model: requestedModel } : {}),
       ...(options.thinkingLevel ? { thinkingLevel: options.thinkingLevel } : {}),
       customTools: [
-        createPiWorkBashTool(cwd, { sandboxPolicy: shellPolicy }),
-        createPiWorkPowerShellTool(cwd, { sandboxPolicy: shellPolicy }),
+        createPiWorkBashTool(cwd, { sandboxPolicy: shellPolicy, escalation: askSandboxEscalation }),
+        createPiWorkPowerShellTool(cwd, { sandboxPolicy: shellPolicy, escalation: askSandboxEscalation }),
         createPiWorkReadTool(cwd, fencedPolicy),
-        createPiWorkEditTool(cwd, fencedPolicy),
-        createPiWorkWriteTool(cwd, fencedPolicy),
+        createPiWorkEditTool(cwd, fencedPolicy, { escalation: askSandboxEscalation }),
+        createPiWorkWriteTool(cwd, fencedPolicy, { escalation: askSandboxEscalation }),
         waitCommandTool,
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),

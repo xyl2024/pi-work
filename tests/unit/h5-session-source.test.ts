@@ -224,6 +224,27 @@ describe("h5 session source actions", () => {
     expect(source.getState().pendingPermission).toBeNull();
   });
 
+  it("carries the mode an escalation asks for and its reason to the dialog", async () => {
+    const { port, source } = await opened();
+
+    port.push({
+      type: "permission_request",
+      toolCallId: "tc9",
+      ruleName: "sandbox-escalation",
+      command: "make -C /opt/toolchain",
+      targetMode: "full-access",
+      justification: "the toolchain lives outside the project",
+    });
+
+    expect(source.getState().pendingPermission).toEqual({
+      toolCallId: "tc9",
+      ruleName: "sandbox-escalation",
+      command: "make -C /opt/toolchain",
+      targetMode: "full-access",
+      justification: "the toolchain lives outside the project",
+    });
+  });
+
   it("drops the confirmation and says so once nobody answers in time", async () => {
     vi.useFakeTimers();
     try {

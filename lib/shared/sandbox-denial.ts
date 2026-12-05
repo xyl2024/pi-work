@@ -10,3 +10,17 @@ export function sandboxDenialMarker(mode: SandboxMode): string {
 export function sandboxDenialText(mode: SandboxMode): string {
   return `${sandboxDenialMarker(mode)} ${SANDBOX_DENIAL_RETRY_HINT}`;
 }
+
+export const SANDBOX_ESCALATION_RULE = "sandbox-escalation";
+
+export function sandboxEscalationSubject(mode: SandboxMode): string {
+  return `the one-shot escalation to ${mode} mode`;
+}
+
+export function sandboxEscalationRefusedText(mode: SandboxMode, reason: string): string {
+  return `${sandboxDenialMarker(mode)} ${reason} — so this call did not run. Do not retry the same escalation: narrow the request, or tell the user what you need and let them decide.`;
+}
+
+export function sandboxEscalationParameterErrorText(reason: string): string {
+  return `Invalid sandbox escalation parameters: ${reason}. The call did not run.`;
+}

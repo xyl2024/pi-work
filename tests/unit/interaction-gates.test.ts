@@ -390,3 +390,75 @@ describe("tearing down with the session", () => {
     expect(gates.snapshot()).toEqual([]);
   });
 });
+
+const escalationGate = (over: Partial<PermissionGateRequest> = {}): PermissionGateRequest => ({
+  toolCallId: "call-esc",
+  rule: "sandbox-escalation",
+  command: "make -C /opt/toolchain",
+  what: "the one-shot escalation to full-access mode",
+  deniedSubject: "one-shot escalation to full-access mode",
+  targetMode: "full-access",
+  justification: "the toolchain lives outside the project",
+  timeoutMs: null,
+  ...over,
+});
+
+describe("an escalation gate", () => {
+  it("puts the requested mode and the reason on the wire", async () => {
+    const { gates, emitted } = makeGates();
+    const pending = gates.runPermissionGate(escalationGate());
+
+    expect(emitted).toEqual([
+      {
+        type: "permission_request",
+        toolCallId: "call-esc",
+        ruleName: "sandbox-escalation",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
+      },
+    ]);
+
+    gates.resolvePermission("call-esc", "allowed_once");
+    await expect(pending).resolves.toEqual({ decision: "allow" });
+  });
+
+  it("cancels instead of hanging when the tool call is aborted", async () => {
+    const { gates, audit } = makeGates();
+    const controller = new AbortController();
+    const pending = gates.runPermissionGate(escalationGate({ signal: controller.signal }));
+
+    controller.abort();
+
+    await expect(pending).resolves.toMatchObject({ decision: "deny" });
+    const outcome = await pending;
+    expect(outcome.decision === "deny" && outcome.reason).toContain("cancelled");
+    expect(gates.resolvePermission("call-esc", "allowed_once")).toBe(false);
+    expect(gates.snapshot()).toEqual([]);
+    expect(audit.at(-1)).toMatchObject({ phase: "decided", decision: "cancelled" });
+  });
+
+  it("does not let a late abort overrule the answer already given", async () => {
+    const { gates } = makeGates();
+    const controller = new AbortController();
+    const pending = gates.runPermissionGate(escalationGate({ signal: controller.signal }));
+
+    gates.resolvePermission("call-esc", "allowed_once");
+    controller.abort();
+
+    await expect(pending).resolves.toEqual({ decision: "allow" });
+  });
+
+  it("denies an escalation outright in a session that never asks, and says which mode", async () => {
+    const { gates, emitted } = makeGates(() => "auto_deny");
+
+    const outcome = await gates.runPermissionGate(escalationGate());
+
+    expect(outcome.decision).toBe("deny");
+    const reason = outcome.decision === "deny" ? outcome.reason : "";
+    expect(reason).toContain("full-access");
+    expect(reason).toContain("escalation");
+    expect(reason).toContain("auto-deny");
+    expect(emitted).toEqual([]);
+  });
+});

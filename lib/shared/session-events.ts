@@ -110,7 +110,14 @@ export type SessionEvent =
       tree: unknown;
       leafId: string | null;
     }
-  | { type: "permission_request"; toolCallId: string; ruleName: string; command: string }
+  | {
+      type: "permission_request";
+      toolCallId: string;
+      ruleName: string;
+      command: string;
+      targetMode?: string;
+      justification?: string;
+    }
   | ({ type: "ask_user_questions_request" } & AskUserQuestionsRequestPayload)
   | {
       type: "ask_user_questions_answer";
@@ -168,7 +175,7 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   auto_retry_start: "Shows the auto-retry counter.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
-  permission_request: "Hands the dangerous-command confirmation to the permission queue, once per tool call id, and rings.",
+  permission_request: "Hands the confirmation to the permission queue, once per tool call id, and rings. A sandbox escalation carries the mode it asks for and the reason, so the dialog can say what the one approval buys.",
   ask_user_questions_request:
     "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
   ask_user_questions_answer:
@@ -287,7 +294,14 @@ export function isClientSessionInput(input: SessionRuntimeInput): input is Clien
 }
 
 export type SessionEventEffect =
-  | { kind: "enqueue_permission_request"; toolCallId: string; ruleName: string; command: string }
+  | {
+      kind: "enqueue_permission_request";
+      toolCallId: string;
+      ruleName: string;
+      command: string;
+      targetMode?: string;
+      justification?: string;
+    }
   | { kind: "pending_ask_user_questions"; toolCallId: string }
   | { kind: "clear_pending_ask_user_questions"; toolCallId: string }
   | { kind: "play_ui_sound"; sound: UiSoundEventId }
@@ -557,6 +571,8 @@ function reduceReducedSessionEvent(
             toolCallId: event.toolCallId,
             ruleName: event.ruleName,
             command: event.command,
+            ...(event.targetMode ? { targetMode: event.targetMode } : {}),
+            ...(event.justification ? { justification: event.justification } : {}),
           },
           { kind: "play_ui_sound", sound: "permission_request" },
         ],

@@ -9,6 +9,8 @@ export interface PendingPermissionRequest {
   toolCallId: string;
   ruleName: string;
   command: string;
+  targetMode?: string;
+  justification?: string;
   sessionId: string;
 }
 

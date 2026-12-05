@@ -137,6 +137,8 @@ interface PendingPermission {
   toolCallId: string;
   ruleName: string;
   command: string;
+  targetMode?: string;
+  justification?: string;
 }
 
 export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
@@ -284,6 +286,8 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
           toolCallId: effect.toolCallId,
           ruleName: effect.ruleName,
           command: effect.command,
+          ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
+          ...(effect.justification ? { justification: effect.justification } : {}),
         });
         return;
       case "reload_session_after_turn":
