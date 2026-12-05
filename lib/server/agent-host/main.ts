@@ -13,7 +13,13 @@ import type { SessionRuntime } from "../../shared/session-runtime";
 
 const log = createLogger("agent-host-main");
 
-prepareAgentHostAuditDatabases();
+let auditDatabasesReady = false;
+
+function ensureAuditDatabases(): void {
+  if (auditDatabasesReady) return;
+  auditDatabasesReady = true;
+  prepareAgentHostAuditDatabases();
+}
 
 const duplex: AgentHostDuplex = {
   write(chunk) {
@@ -43,6 +49,7 @@ const duplex: AgentHostDuplex = {
 const link = createAgentHostLink(duplex);
 
 function openSession(request: AgentHostOpenSessionRequest): Promise<SessionRuntime> {
+  ensureAuditDatabases();
   return startRpcSession(
     request.sessionId,
     request.sessionFile ?? "",
@@ -62,6 +69,9 @@ function shutdown(reason: AgentHostStopReason): void {
   hostProtocolOut.writeProtocol("", () => process.exit(0));
 }
 
+link.send({ type: "host_status", status: "ready", at: Date.now() });
+log.info("agent host ready", { idleExitMs: resolveAgentHostIdleExitMs() });
+
 const host = createAgentHost({
   link,
   idleExitMs: resolveAgentHostIdleExitMs(),
@@ -80,6 +90,3 @@ link.onClose(() => {
 process.stdin.resume();
 process.on("SIGTERM", () => host.stop("shutdown"));
 process.on("SIGINT", () => host.stop("shutdown"));
-
-link.send({ type: "host_status", status: "ready", at: Date.now() });
-log.info("agent host ready", { idleExitMs: resolveAgentHostIdleExitMs() });
