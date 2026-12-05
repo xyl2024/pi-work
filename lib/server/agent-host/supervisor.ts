@@ -32,6 +32,20 @@ export interface AgentHostChildProcess {
 export interface AgentHostSupervisorDeps {
   launch?: () => AgentHostLaunchResult;
   spawnHost?: (launch: AgentHostLaunch) => AgentHostChildProcess;
+  listProcesses?: () => ProcessTreeEntry[];
+  sendSignal?: (pid: number, signal: NodeJS.Signals) => void;
+  gracefulMs?: number;
+  timers?: AgentHostSupervisorTimers;
+}
+
+export interface ProcessTreeEntry {
+  pid: number;
+  ppid: number;
+}
+
+export interface AgentHostSupervisorTimers {
+  set(callback: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
 }
 
 export interface AgentHostSupervisor {
@@ -40,6 +54,58 @@ export interface AgentHostSupervisor {
   readonly droppedHosts: number;
   onLost(listener: (reason: string) => void): () => void;
   shutdown(): void;
+}
+
+export const DEFAULT_AGENT_HOST_SHUTDOWN_MS = 3000;
+
+export function resolveAgentHostShutdownMs(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.PI_WORK_AGENT_SHUTDOWN_MS?.trim();
+  if (!raw) return DEFAULT_AGENT_HOST_SHUTDOWN_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_AGENT_HOST_SHUTDOWN_MS;
+}
+
+export function descendantPids(pid: number, processes: ProcessTreeEntry[]): number[] {
+  const children = new Map<number, number[]>();
+  for (const entry of processes) {
+    const siblings = children.get(entry.ppid);
+    if (siblings) siblings.push(entry.pid);
+    else children.set(entry.ppid, [entry.pid]);
+  }
+  const found: number[] = [];
+  const queue = [...(children.get(pid) ?? [])];
+  while (queue.length > 0) {
+    const next = queue.shift() as number;
+    if (next === pid || found.includes(next)) continue;
+    found.push(next);
+    queue.push(...(children.get(next) ?? []));
+  }
+  return found;
+}
+
+export function endProcessTree(options: {
+  pid: number;
+  listProcesses: () => ProcessTreeEntry[];
+  sendSignal: (pid: number, signal: NodeJS.Signals) => void;
+}): number[] {
+  let processes: ProcessTreeEntry[] = [];
+  try {
+    processes = options.listProcesses();
+  } catch {
+    processes = [];
+  }
+  const tree = [...descendantPids(options.pid, processes)].reverse();
+  for (const childPid of tree) {
+    try {
+      options.sendSignal(childPid, "SIGKILL");
+    } catch {
+    }
+  }
+  try {
+    options.sendSignal(options.pid, "SIGKILL");
+  } catch {
+  }
+  return [...tree, options.pid];
 }
 
 export function agentHostBundlePath(root: string, distDir: string): string {
@@ -165,6 +231,40 @@ function defaultRoot(): string {
   return (process.env.PI_WORK_APP_ROOT ?? "").trim() || process.cwd();
 }
 
+function readProcessTable(): ProcessTreeEntry[] {
+  const output = execFileSync("ps", ["-Ao", "pid=,ppid="], { encoding: "utf8" });
+  const entries: ProcessTreeEntry[] = [];
+  for (const line of output.split("\n")) {
+    const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+    if (Number.isFinite(pid) && Number.isFinite(ppid)) entries.push({ pid, ppid });
+  }
+  return entries;
+}
+
+function defaultEndProcessTree(pid: number): number[] {
+  if (process.platform === "win32") {
+    try {
+      execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
+    } catch {
+    }
+    return [pid];
+  }
+  return endProcessTree({
+    pid,
+    listProcesses: readProcessTable,
+    sendSignal: (target, signal) => process.kill(target, signal),
+  });
+}
+
+function pidIsAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function defaultSpawn(launch: AgentHostLaunch): AgentHostChildProcess {
   const child = spawn(launch.file, launch.args, {
     cwd: launch.cwd,
@@ -183,8 +283,18 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
     distDir: (process.env.NEXT_DIST_DIR ?? "").trim() || ".next",
   }));
   const spawnHost = deps.spawnHost ?? defaultSpawn;
+  const listProcesses = deps.listProcesses ?? readProcessTable;
+  const sendSignal = deps.sendSignal ?? ((pid: number, signal: NodeJS.Signals) => process.kill(pid, signal));
+  const endTree = deps.listProcesses || deps.sendSignal
+    ? (pid: number): number[] => endProcessTree({ pid, listProcesses, sendSignal })
+    : defaultEndProcessTree;
+  const gracefulMs = deps.gracefulMs ?? resolveAgentHostShutdownMs();
+  const timers = deps.timers ?? {
+    set: (callback, ms) => setTimeout(callback, ms),
+    clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  };
   const lostListeners = new Set<(reason: string) => void>();
-  let current: { child: AgentHostChildProcess; link: AgentHostLink } | null = null;
+  let current: { child: AgentHostChildProcess; link: AgentHostLink; graceful: boolean } | null = null;
   let droppedHosts = 0;
 
   const broadcastLost = (reason: string): void => {
@@ -202,14 +312,23 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
     if (!resolved.ok) throw new Error(resolved.reason);
     const child = spawnHost(resolved.launch);
     const link = createAgentHostLink(childDuplex(child));
-    const entry = { child, link };
+    const entry = { child, link, graceful: false };
     current = entry;
     log.info("agent host spawned", { pid: child.pid, file: resolved.launch.file });
+    const stopListening = link.onFrame((frame) => {
+      if (frame.type === "host_status" && frame.status === "shutdown") entry.graceful = true;
+    });
     const handleGone = (): void => {
       if (current !== entry) return;
       current = null;
-      droppedHosts += 1;
+      stopListening();
       link.close();
+      if (entry.graceful) {
+        log.info("agent host shut down", { pid: child.pid });
+        broadcastLost("agent host shut down");
+        return;
+      }
+      droppedHosts += 1;
       log.warn("agent host is gone", { pid: child.pid });
       broadcastLost("agent host process exited");
     };
@@ -240,7 +359,14 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
       if (!entry) return;
       current = null;
       entry.link.close();
-      entry.child.kill("SIGTERM");
+      const pid = entry.child.pid;
+      if (typeof pid !== "number") return;
+      const forceKill = timers.set(() => {
+        if (!pidIsAlive(pid)) return;
+        log.warn("agent host outlived the grace window, ending its process tree", { pid, gracefulMs });
+        endTree(pid);
+      }, gracefulMs);
+      entry.child.once("exit", () => timers.clear(forceKill));
     },
   };
 }
@@ -253,7 +379,18 @@ export function getAgentHostSupervisor(): AgentHostSupervisor {
   if (!globalThis.__piAgentHostSupervisor) {
     const supervisor = createAgentHostSupervisor();
     globalThis.__piAgentHostSupervisor = supervisor;
-    process.once("exit", () => supervisor.shutdown());
+    const stop = (): void => supervisor.shutdown();
+    process.once("exit", stop);
+    for (const signal of ["SIGINT", "SIGTERM"] as const) {
+      const handler = (): void => {
+        stop();
+        process.removeListener(signal, handler);
+        setTimeout(() => {
+          if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
+        }, resolveAgentHostShutdownMs() + 50);
+      };
+      process.once(signal, handler);
+    }
   }
   return globalThis.__piAgentHostSupervisor;
 }
