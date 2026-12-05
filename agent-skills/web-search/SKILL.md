@@ -1,6 +1,7 @@
 ---
 name: web-search
 description: 通过 DeepSeek Search / Fetch API 搜索网页和抓取页面全文。当需要联网获取最新信息、核实事实、查阅文档时使用。
+disable-model-invocation: true
 ---
 
 # DeepSeek Search & Fetch

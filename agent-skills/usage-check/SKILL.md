@@ -1,6 +1,7 @@
 ---
 name: usage-check
 description: 查询 OpenCode Go、MiniMax Token Plan 的订阅额度/用量与 DeepSeek 开放平台账户余额，并配置对应的 API key。当用户问“额度/余额/用量/还能用多少/什么时候重置”，或要配置 opencode、minimax、deepseek 的 key 时使用。
+disable-model-invocation: true
 ---
 
 # 额度查询
