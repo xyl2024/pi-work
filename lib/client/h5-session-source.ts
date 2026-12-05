@@ -135,7 +135,6 @@ function mergeTranscript(disk: readonly AgentMessage[], live: readonly AgentMess
 
 interface PendingPermission {
   toolCallId: string;
-  ruleName: string;
   command: string;
   targetMode?: string;
   justification?: string;
@@ -284,7 +283,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       case "enqueue_permission_request":
         askPermission({
           toolCallId: effect.toolCallId,
-          ruleName: effect.ruleName,
           command: effect.command,
           ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
           ...(effect.justification ? { justification: effect.justification } : {}),

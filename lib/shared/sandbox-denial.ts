@@ -11,8 +11,6 @@ export function sandboxDenialText(mode: SandboxMode): string {
   return `${sandboxDenialMarker(mode)} ${SANDBOX_DENIAL_RETRY_HINT}`;
 }
 
-export const SANDBOX_ESCALATION_RULE = "sandbox-escalation";
-
 export function sandboxEscalationSubject(mode: SandboxMode): string {
   return `the one-shot escalation to ${mode} mode`;
 }

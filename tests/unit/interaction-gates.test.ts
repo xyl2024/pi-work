@@ -21,9 +21,11 @@ function makeGates(
 
 const bashGate = (over: Partial<PermissionGateRequest> = {}): PermissionGateRequest => ({
   toolCallId: "call-1",
-  rule: "rm-rf",
-  command: "rm -rf /",
-  what: 'the dangerous-command rule "rm-rf"',
+  kind: "escalation",
+  command: "make -C /opt/toolchain",
+  targetMode: "full-access",
+  justification: "the toolchain lives outside the project",
+  deniedSubject: "one-shot escalation to full-access mode",
   timeoutMs: null,
   ...over,
 });
@@ -37,8 +39,9 @@ describe("opening and deciding a gate", () => {
       {
         type: "permission_request",
         toolCallId: "call-1",
-        ruleName: "rm-rf",
-        command: "rm -rf /",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
       },
     ]);
 
@@ -55,7 +58,7 @@ describe("opening and deciding a gate", () => {
 describe("a rejection is the only other way out", () => {
   it("turns the user's rejection into a reason", async () => {
     const { gates } = makeGates();
-    const pending = gates.runPermissionGate(bashGate());
+    const pending = gates.runPermissionGate(bashGate({ deniedSubject: undefined }));
 
     gates.resolvePermission("call-1", "rejected");
     await expect(pending).resolves.toEqual({
@@ -67,13 +70,13 @@ describe("a rejection is the only other way out", () => {
   it("names what was denied when the call site says so", async () => {
     const { gates } = makeGates();
     const pending = gates.runPermissionGate(
-      bashGate({ deniedSubject: "index creation" }),
+      bashGate({ deniedSubject: "one-shot escalation to read-only mode" }),
     );
 
     gates.resolvePermission("call-1", "rejected");
     await expect(pending).resolves.toEqual({
       decision: "deny",
-      reason: "Denied by user: index creation",
+      reason: "Denied by user: one-shot escalation to read-only mode",
     });
   });
 
@@ -141,11 +144,9 @@ describe("when nobody can answer", () => {
 
     expect(outcome.decision).toBe("deny");
     const reason = outcome.decision === "deny" ? outcome.reason : "";
-    expect(reason).toContain('the dangerous-command rule "rm-rf"');
+    expect(reason).toContain("one-shot escalation to full-access mode");
     expect(reason).toContain("unattended session");
     expect(reason).toContain("configured to auto-deny");
-    expect(reason).toContain("safe alternative");
-    expect(reason).toContain("run manually");
     expect(emitted).toEqual([]);
     expect(gates.snapshot()).toEqual([]);
     expect(gates.resolvePermission("call-1", "allowed_once")).toBe(false);
@@ -191,7 +192,7 @@ describe("no gate remembers another gate", () => {
     gates.resolvePermission("call-1", "allowed_once");
     await expect(first).resolves.toEqual({ decision: "allow" });
 
-    const second = gates.runPermissionGate(bashGate({ toolCallId: "call-2" }));
+    const second = gates.runPermissionGate(bashGate({ toolCallId: "call-2", deniedSubject: undefined }));
     expect(emitted).toHaveLength(2);
 
     gates.resolvePermission("call-2", "rejected");
@@ -295,7 +296,7 @@ describe("deadlines", () => {
   it("never reaps a gate that was given no deadline", async () => {
     vi.useFakeTimers();
     const { gates } = makeGates();
-    const pending = gates.runPermissionGate(bashGate({ timeoutMs: null }));
+    const pending = gates.runPermissionGate(bashGate({ timeoutMs: null, deniedSubject: undefined }));
 
     vi.advanceTimersByTime(24 * 60 * 60 * 1000);
     expect(gates.resolvePermission("call-1", "rejected")).toBe(true);
@@ -321,7 +322,7 @@ describe("questions are not a gate", () => {
     const { gates, emitted } = makeGates();
     const first = gates.runPermissionGate(bashGate());
     const second = gates.runPermissionGate(
-      bashGate({ toolCallId: "call-2", rule: "git-push" }),
+      bashGate({ toolCallId: "call-2" }),
     );
 
     expect(gates.snapshot()).toEqual(emitted);
@@ -336,8 +337,9 @@ describe("questions are not a gate", () => {
       {
         type: "permission_request",
         toolCallId: "call-2",
-        ruleName: "git-push",
-        command: "rm -rf /",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
       },
     ]);
 
@@ -356,10 +358,10 @@ describe("tearing down with the session", () => {
   it("invalidates every open gate", async () => {
     const { gates, emitted } = makeGates();
     const openA = gates.runPermissionGate(
-      bashGate({ toolCallId: "call-2", rule: "git-push" }),
+      bashGate({ toolCallId: "call-2" }),
     );
     const openB = gates.runPermissionGate(
-      bashGate({ toolCallId: "call-3", rule: "chmod-777", command: "chmod -R 777 ." }),
+      bashGate({ toolCallId: "call-3", command: "chmod -R 777 ." }),
     );
 
     gates.invalidateAll();
@@ -368,7 +370,7 @@ describe("tearing down with the session", () => {
     expect(gates.resolvePermission("call-2", "allowed_once")).toBe(false);
     expect(gates.snapshot()).toEqual([]);
 
-    const again = gates.runPermissionGate(bashGate({ toolCallId: "call-4" }));
+    const again = gates.runPermissionGate(bashGate({ toolCallId: "call-4", deniedSubject: undefined }));
     expect(emitted).toHaveLength(3);
     gates.resolvePermission("call-4", "rejected");
     await expect(again).resolves.toEqual({
@@ -393,9 +395,8 @@ describe("tearing down with the session", () => {
 
 const escalationGate = (over: Partial<PermissionGateRequest> = {}): PermissionGateRequest => ({
   toolCallId: "call-esc",
-  rule: "sandbox-escalation",
+  kind: "escalation",
   command: "make -C /opt/toolchain",
-  what: "the one-shot escalation to full-access mode",
   deniedSubject: "one-shot escalation to full-access mode",
   targetMode: "full-access",
   justification: "the toolchain lives outside the project",
@@ -412,7 +413,6 @@ describe("an escalation gate", () => {
       {
         type: "permission_request",
         toolCallId: "call-esc",
-        ruleName: "sandbox-escalation",
         command: "make -C /opt/toolchain",
         targetMode: "full-access",
         justification: "the toolchain lives outside the project",

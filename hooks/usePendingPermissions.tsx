@@ -7,7 +7,6 @@ import { useI18n } from "@/hooks/useI18n";
 
 export interface PendingPermissionRequest {
   toolCallId: string;
-  ruleName: string;
   command: string;
   targetMode?: string;
   justification?: string;

@@ -838,7 +838,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         <PermissionDialog
           request={{
             toolCallId: pendingPermission.toolCallId,
-            ruleName: pendingPermission.ruleName,
             command: pendingPermission.command,
             ...(pendingPermission.targetMode ? { targetMode: pendingPermission.targetMode } : {}),
             ...(pendingPermission.justification ? { justification: pendingPermission.justification } : {}),

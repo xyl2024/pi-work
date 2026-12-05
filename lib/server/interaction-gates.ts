@@ -3,6 +3,7 @@ import {
   DEFAULT_PERMISSION_MODE,
   type SessionPermissionMode,
 } from "../shared/permission-mode";
+import type { SandboxMode } from "../shared/sandbox-policy";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
@@ -19,12 +20,11 @@ export function isPermissionDecision(value: unknown): value is PermissionDecisio
 
 export interface PermissionGateRequest {
   toolCallId: string;
-  rule: string;
+  kind: "escalation";
   command: string;
-  what: string;
   deniedSubject?: string;
-  targetMode?: string;
-  justification?: string;
+  targetMode: SandboxMode;
+  justification: string;
   timeoutMs: number | null;
   signal?: AbortSignal;
 }
@@ -147,8 +147,8 @@ export class InteractionGates {
     if (existing) return existing.promise;
 
     const context: GateContext = {
-      targetMode: request.targetMode ?? null,
-      justification: request.justification ?? null,
+      targetMode: request.targetMode,
+      justification: request.justification,
     };
 
     let resolveWait!: (decision: PermissionDecision) => void;
@@ -161,10 +161,9 @@ export class InteractionGates {
       event: {
         type: "permission_request",
         toolCallId: request.toolCallId,
-        ruleName: request.rule,
         command: request.command,
-        ...(context.targetMode ? { targetMode: context.targetMode } : {}),
-        ...(context.justification ? { justification: context.justification } : {}),
+        targetMode: request.targetMode,
+        justification: request.justification,
       },
       context,
       deadline: null,
@@ -235,10 +234,7 @@ export class InteractionGates {
 }
 
 function autoDenyReason(request: PermissionGateRequest): string {
-  if (request.targetMode) {
-    return `Denied: this unattended session is configured to auto-deny approvals, so nobody could approve the one-shot escalation to ${request.targetMode} mode. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
-  }
-  return `Blocked: ${request.what} matches a dangerous-command rule, and this unattended session is configured to auto-deny dangerous commands. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+  return `Denied: this unattended session is configured to auto-deny approvals, so nobody could approve the one-shot escalation to ${request.targetMode} mode. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {

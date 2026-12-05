@@ -1,11 +1,8 @@
 export const permissions = {
-  "Permission required": "需要确认",
   "One call with a wider sandbox": "这一次调用需要更宽的沙箱",
   "Allow {mode} for this call only": "本次允许 {mode}(仅此一次)",
   "Reason: {reason}": "理由:{reason}",
   "Agent wants to run this now:": "Agent 想现在就执行:",
-  "Rule: {name}": "规则:{name}",
-  "Agent wants to run a potentially dangerous command:": "Agent 想执行一条可能危险的命令:",
   "Allow once": "允许一次",
   "Deny": "拒绝",
   "Permission denied": "已拒绝",
@@ -31,7 +28,4 @@ export const permissions = {
   "Dangerous commands": "危险命令",
   "Auto-deny": "自动拒绝",
   "Full access": "完全访问",
-  "Full access by default": "默认开启完全访问",
-  "New sessions start in full access: dangerous commands run without asking. Self-protection still blocks commands that would kill the Pi Work server.":
-    "新会话默认使用完全访问:危险命令不再询问,直接执行;自保护仍会拦下会杀掉 Pi Work 服务进程的命令。",
 } as const;

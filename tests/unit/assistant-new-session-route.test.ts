@@ -42,7 +42,7 @@ describe("POST /api/agent/new assistant flag", () => {
       sessionFile: "",
       cwd: process.cwd(),
       source: "user",
-      options: { sandboxPolicy: { mode: "full-access", approval: "never" }, assistant: true },
+      options: { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
     });
   });
 
@@ -50,7 +50,7 @@ describe("POST /api/agent/new assistant flag", () => {
     await POST(request({ cwd: process.cwd(), type: "prompt", message: "hi" }));
 
     expect(mocks.startSessionRuntime.mock.calls[0][0].options).toEqual({
-      sandboxPolicy: { mode: "full-access", approval: "never" },
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     });
   });
 

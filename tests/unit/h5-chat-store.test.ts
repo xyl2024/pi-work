@@ -176,7 +176,7 @@ describe("h5 chat store", () => {
   it("queues a permission request and sends the chosen decision", async () => {
     const adapter = new FakeAdapter();
     const store = createH5ChatStore(adapter, "inst-1");
-    const request = { toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" };
+    const request = { toolCallId: "call-1", command: "rm -rf build" };
 
     store.requestPermission(request);
     expect(store.getState().pendingPermission).toEqual(request);
@@ -194,7 +194,7 @@ describe("h5 chat store", () => {
     const adapter = new FakeAdapter();
     const store = createH5ChatStore(adapter, "inst-1");
 
-    store.requestPermission({ toolCallId: "call-2", ruleName: "rm -rf", command: "rm -rf /" });
+    store.requestPermission({ toolCallId: "call-2", command: "rm -rf /" });
     await store.resolvePermission("rejected");
 
     expect(adapter.permissions).toEqual([
@@ -208,7 +208,7 @@ describe("h5 chat store", () => {
     const adapter = new FakeAdapter();
     const store = createH5ChatStore(adapter, "inst-1");
 
-    store.requestPermission({ toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" });
+    store.requestPermission({ toolCallId: "call-1", command: "rm -rf build" });
     await vi.advanceTimersByTimeAsync(H5_PERMISSION_GATE_TIMEOUT_MS);
 
     expect(H5_PERMISSION_GATE_TIMEOUT_MS).toBe(60_000);
@@ -223,9 +223,9 @@ describe("h5 chat store", () => {
     const adapter = new FakeAdapter();
     const store = createH5ChatStore(adapter, "inst-1");
 
-    store.requestPermission({ toolCallId: "call-1", ruleName: "rm -rf", command: "rm -rf build" });
+    store.requestPermission({ toolCallId: "call-1", command: "rm -rf build" });
     await vi.advanceTimersByTimeAsync(H5_PERMISSION_GATE_TIMEOUT_MS);
-    store.requestPermission({ toolCallId: "call-2", ruleName: "rm -rf", command: "rm -rf dist" });
+    store.requestPermission({ toolCallId: "call-2", command: "rm -rf dist" });
 
     expect(store.getState().permissionTimedOut).toBe(false);
     expect(store.getState().pendingPermission?.toolCallId).toBe("call-2");

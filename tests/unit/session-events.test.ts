@@ -63,8 +63,9 @@ describe("session event protocol", () => {
 const permissionEvent = {
   type: "permission_request",
   toolCallId: "call-1",
-  ruleName: "rm",
-  command: "rm -rf /tmp/x",
+  command: "make -C /opt/toolchain",
+  targetMode: "full-access",
+  justification: "the toolchain lives outside the project",
 } satisfies SessionEvent;
 
 function askEvent(toolCallId: string, ts = 1_700_000_000_000): Extract<SessionEvent, { type: "ask_user_questions_request" }> {
@@ -114,8 +115,9 @@ describe("session event reducer", () => {
       {
         kind: "enqueue_permission_request",
         toolCallId: "call-1",
-        ruleName: "rm",
-        command: "rm -rf /tmp/x",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
       },
       { kind: "play_ui_sound", sound: "permission_request" },
     ]);

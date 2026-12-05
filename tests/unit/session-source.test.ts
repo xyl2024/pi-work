@@ -322,11 +322,10 @@ describe("createDesktopSessionSource", () => {
   it("权限应答带着工具调用与决策出去", async () => {
     const store = new FakeDesktopStore();
     const source = store.source();
-    store.update({ pendingPermission: { toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" } });
+    store.update({ pendingPermission: { toolCallId: "tc1", command: "rm -rf /" } });
 
     expect(source.getState().pendingPermission).toEqual({
       toolCallId: "tc1",
-      ruleName: "rm",
       command: "rm -rf /",
     });
 

@@ -1,123 +1,13 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   DEFAULT_BACKGROUND_PERMISSION_MODE,
   isBackgroundPermissionMode,
-  isPermissionMode,
   isBackgroundSessionSource,
+  isPermissionMode,
   isSessionPermissionMode,
   resolveBackgroundPermissionMode,
   resolveRequestedPermissionMode,
 } from "@/lib/shared/permission-mode";
-
-const root = mkdtempSync(join(tmpdir(), "pi-work-permission-mode-"));
-
-let evaluateDangerousCommand: typeof import("@/lib/server/dangerous-patterns")["evaluateDangerousCommand"];
-let readConfig: typeof import("@/lib/server/config")["readConfig"];
-let writeConfig: typeof import("@/lib/server/config")["writeConfig"];
-
-beforeAll(async () => {
-  process.env.PI_WORK_DATA_DIR = root;
-  vi.resetModules();
-  ({ evaluateDangerousCommand } = await import("@/lib/server/dangerous-patterns"));
-  ({ readConfig, writeConfig } = await import("@/lib/server/config"));
-}, 60_000);
-
-beforeEach(() => {
-  globalThis.__piWorkConfigCache = undefined;
-});
-
-afterAll(() => {
-  delete process.env.PI_WORK_DATA_DIR;
-  rmSync(root, { recursive: true, force: true });
-});
-
-function setUserRules(rules: { name: string; pattern: string }[]): void {
-  const base = readConfig();
-  writeConfig({
-    ...base,
-    dangerous_patterns: { ...base.dangerous_patterns, rules },
-  });
-}
-
-describe("evaluateDangerousCommand × permission mode", () => {
-  beforeEach(() => {
-    setUserRules([{ name: "run-pytest", pattern: "\\bpytest\\b" }]);
-  });
-
-  it("hard-blocks self-protection in confirm mode", () => {
-    expect(evaluateDangerousCommand("pkill node", "confirm")).toEqual({
-      kind: "self_protected",
-      reason: expect.any(String),
-    });
-  });
-
-  it("still hard-blocks self-protection in full access", () => {
-    expect(evaluateDangerousCommand("pkill node", "full_access")).toEqual({
-      kind: "self_protected",
-      reason: expect.any(String),
-    });
-    expect(evaluateDangerousCommand("shutdown -h now", "full_access").kind).toBe("self_protected");
-  });
-
-  it("asks on a user rule in confirm mode and stays quiet in full access", () => {
-    expect(evaluateDangerousCommand("pytest -q", "confirm")).toEqual({
-      kind: "matched",
-      ruleName: "run-pytest",
-      source: "user",
-    });
-    expect(evaluateDangerousCommand("pytest -q", "full_access")).toEqual({ kind: "none" });
-  });
-
-  it("asks on a built-in rule in confirm mode and stays quiet in full access", () => {
-    expect(evaluateDangerousCommand("rm -rf build", "confirm")).toEqual({
-      kind: "matched",
-      ruleName: "rm -rf",
-      source: "builtin",
-    });
-    expect(evaluateDangerousCommand("rm -rf build", "full_access")).toEqual({ kind: "none" });
-  });
-
-  it("never asks about a command no rule matches, in either mode", () => {
-    expect(evaluateDangerousCommand("git status", "confirm")).toEqual({ kind: "none" });
-    expect(evaluateDangerousCommand("git status", "full_access")).toEqual({ kind: "none" });
-  });
-
-  it("still reports the match in auto-deny so the gate decides", () => {
-    expect(evaluateDangerousCommand("pytest -q", "auto_deny")).toEqual({
-      kind: "matched",
-      ruleName: "run-pytest",
-      source: "user",
-    });
-    expect(evaluateDangerousCommand("rm -rf build", "auto_deny")).toEqual({
-      kind: "matched",
-      ruleName: "rm -rf",
-      source: "builtin",
-    });
-  });
-
-  it("hard-blocks self-protection in auto-deny too", () => {
-    expect(evaluateDangerousCommand("pkill no" + "de", "auto_deny")).toEqual({
-      kind: "self_protected",
-      reason: expect.any(String),
-    });
-    expect(evaluateDangerousCommand("shutdown -h now", "auto_deny").kind).toBe("self_protected");
-  });
-
-  it("never matches an empty command in auto-deny", () => {
-    expect(evaluateDangerousCommand("   ", "auto_deny")).toEqual({ kind: "none" });
-  });
-
-  it("defaults to confirm when the mode is omitted", () => {
-    expect(evaluateDangerousCommand("pytest -q").kind).toBe("matched");
-  });
-
-  it("treats an unknown mode as confirm, never as full access", () => {
-    expect(evaluateDangerousCommand("pytest -q", "yolo" as never).kind).toBe("matched");
-  });
-});
 
 describe("isPermissionMode", () => {
   it("accepts exactly the two modes", () => {
@@ -162,23 +52,6 @@ describe("isBackgroundSessionSource", () => {
     expect(isBackgroundSessionSource("user")).toBe(false);
     expect(isBackgroundSessionSource("scheduled")).toBe(true);
     expect(isBackgroundSessionSource("subagent")).toBe(true);
-  });
-});
-
-describe("h5 permission modes", () => {
-  it("accepts confirm and full access and rejects auto-deny", () => {
-    expect(isPermissionMode("confirm")).toBe(true);
-    expect(isPermissionMode("full_access")).toBe(true);
-    expect(isPermissionMode("auto_deny")).toBe(false);
-  });
-
-  it("still hard-blocks self-protection in both h5 modes", () => {
-    expect(evaluateDangerousCommand("pkill node", "confirm")).toMatchObject({
-      kind: "self_protected",
-    });
-    expect(evaluateDangerousCommand("shutdown -h now", "full_access")).toMatchObject({
-      kind: "self_protected",
-    });
   });
 });
 

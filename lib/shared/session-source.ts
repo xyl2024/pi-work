@@ -40,7 +40,6 @@ export type SessionPermissionDecision = "allowed_once" | "rejected";
 
 export interface SessionPendingPermission {
   toolCallId: string;
-  ruleName: string;
   command: string;
   targetMode?: string;
   justification?: string;

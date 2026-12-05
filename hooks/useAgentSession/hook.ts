@@ -9,7 +9,6 @@ import { useI18n } from "../useI18n";
 import { usePendingPermissionsRef } from "../usePendingPermissions";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
 import { setSessionSandboxPolicy } from "../sandboxPolicyStore";
-import { useSettings } from "../settingsStore";
 import {
   clearAskUserQuestionPending,
   syncSessionAskUserQuestions,
@@ -139,18 +138,13 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [modelThinkingLevels, setModelThinkingLevels] = useState<Record<string, string[]>>({});
   const [modelThinkingLevelMaps, setModelThinkingLevelMaps] = useState<Record<string, Record<string, string | null>>>({});
   const [newSessionModel, setNewSessionModelState] = useState<{ provider: string; modelId: string } | null>(null);
-  const settings = useSettings();
-  const defaultNewSessionSandboxMode: SandboxMode =
-    settings?.dangerous_patterns.full_access_by_default === true
-      ? "full-access"
-      : DEFAULT_SANDBOX_MODE;
   const [newSessionSandboxMode, setNewSessionSandboxMode] =
-    useState<SandboxMode>(defaultNewSessionSandboxMode);
+    useState<SandboxMode>(DEFAULT_SANDBOX_MODE);
   const newSessionSandboxModeChosenRef = useRef(false);
   useEffect(() => {
     if (!isNew || newSessionSandboxModeChosenRef.current) return;
-    setNewSessionSandboxMode(defaultNewSessionSandboxMode);
-  }, [isNew, defaultNewSessionSandboxMode]);
+    setNewSessionSandboxMode(DEFAULT_SANDBOX_MODE);
+  }, [isNew]);
   const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...DEFAULT_CWD_TOOL_NAMES]);
   useEffect(() => {
     if (!isNew || !newSessionCwd) return;

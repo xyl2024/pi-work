@@ -15,7 +15,6 @@ export type H5PermissionDecision = "allowed_once" | "rejected";
 
 export interface H5PendingPermission {
   toolCallId: string;
-  ruleName: string;
   command: string;
 }
 
