@@ -218,9 +218,9 @@ describe("h5 session source actions", () => {
       command: "rm -rf /",
     });
 
-    await source.respondPermission("tc1", "allow_once");
+    await source.respondPermission("tc1", "allowed_once");
 
-    expect(port.log).toEqual(["permission:tc1:allow_once"]);
+    expect(port.log).toEqual(["permission:tc1:allowed_once"]);
     expect(source.getState().pendingPermission).toBeNull();
   });
 
@@ -306,7 +306,7 @@ describe("h5 session source failure states", () => {
 
       vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
 
-      expect(port.log).toEqual(["permission:tc1:deny"]);
+      expect(port.log).toEqual(["permission:tc1:rejected"]);
       expect(source.getState().permissionTimedOut).toBe(true);
 
       port.status_ = { ...port.status_, running: false };
@@ -334,7 +334,7 @@ describe("h5 session source failure states", () => {
     source.denyPendingPermission();
     await Promise.resolve();
 
-    expect(port.log).toEqual(["permission:tc1:deny"]);
+    expect(port.log).toEqual(["permission:tc1:rejected"]);
     expect(source.getState().pendingPermission).toBeNull();
   });
 
@@ -418,7 +418,7 @@ describe("h5 session source failure states", () => {
     port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
     port.permissionResolved = false;
 
-    await source.respondPermission("tc1", "allow_once");
+    await source.respondPermission("tc1", "allowed_once");
 
     expect(source.notice()).toBe("permission_stale");
     expect(source.getState().pendingPermission).toBeNull();

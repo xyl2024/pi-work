@@ -25,7 +25,7 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     sessionId,
     realSessionId: "session-from-host",
     sessionFile: "/sessions/session-from-host.jsonl",
-    gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
     permissionMode: "confirm",
     isBackgroundSession: false,

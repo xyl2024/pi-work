@@ -12,7 +12,7 @@ export interface PendingPermissionRequest {
   sessionId: string;
 }
 
-export type Decision = "allow_once" | "allow_similar" | "deny";
+export type Decision = "allowed_once" | "rejected";
 
 interface PermissionActions {
   addRequest: (req: PendingPermissionRequest) => void;

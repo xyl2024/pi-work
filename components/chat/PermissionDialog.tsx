@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import type { PendingPermissionRequest, Decision } from "@/hooks/usePendingPermissions";
 
-const DEFAULT_DECISIONS: Decision[] = ["allow_once", "allow_similar", "deny"];
+const DEFAULT_DECISIONS: Decision[] = ["allowed_once", "rejected"];
 
 interface Props {
   request: PendingPermissionRequest;
@@ -28,10 +28,10 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onDecide("deny");
+        onDecide("rejected");
       } else if (e.key === "Enter") {
         e.preventDefault();
-        onDecide("allow_once");
+        onDecide("allowed_once");
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -50,7 +50,7 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
       role="dialog"
       aria-modal="true"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onDecide("deny");
+        if (e.target === e.currentTarget) onDecide("rejected");
       }}
       style={{
         position: "fixed",
@@ -106,9 +106,9 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
           {commandText}
         </pre>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-          {decisions.includes("deny") && (
+          {decisions.includes("rejected") && (
           <button
-            onClick={() => onDecide("deny")}
+            onClick={() => onDecide("rejected")}
             style={{
               padding: "6px 14px",
               background: "transparent",
@@ -122,26 +122,10 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
             {t("Deny")}
           </button>
           )}
-          {decisions.includes("allow_similar") && (
-          <button
-            onClick={() => onDecide("allow_similar")}
-            style={{
-              padding: "6px 14px",
-              background: "transparent",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-xs)",
-              color: "var(--text)",
-              cursor: "pointer",
-              fontSize: 12,
-            }}
-          >
-            {t("Allow similar for this session")}
-          </button>
-          )}
-          {decisions.includes("allow_once") && (
+          {decisions.includes("allowed_once") && (
           <button
             autoFocus
-            onClick={() => onDecide("allow_once")}
+            onClick={() => onDecide("allowed_once")}
             style={{
               padding: "6px 14px",
               background: "var(--accent)",

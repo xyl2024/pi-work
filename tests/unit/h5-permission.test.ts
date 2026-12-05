@@ -139,12 +139,12 @@ describe("h5 gate timeout and disconnect", () => {
   it("opens a fresh gate after a denial so the command can be retried", async () => {
     const { gates, emitted } = makeGates();
     const first = gates.runPermissionGate(gate("call-1"));
-    expect(gates.resolvePermission("call-1", "deny")).toBe(true);
+    expect(gates.resolvePermission("call-1", "rejected")).toBe(true);
     await expect(first).resolves.toMatchObject({ decision: "deny" });
 
     const retry = gates.runPermissionGate(gate("call-2"));
     expect(emitted.filter((event) => event.type === "permission_request")).toHaveLength(2);
-    expect(gates.resolvePermission("call-2", "allow_once")).toBe(true);
+    expect(gates.resolvePermission("call-2", "allowed_once")).toBe(true);
     await expect(retry).resolves.toEqual({ decision: "allow" });
   });
 });

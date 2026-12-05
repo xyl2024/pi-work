@@ -28,7 +28,7 @@
 - 这一刀**不是**行为冻结的搬移：它顺手修掉漂移 1（权限确认也会在重连时重播），因此 PR 必须显式列出这条行为变更，而不是声称「什么都没变」。漂移 2（提问的截止时间）与漂移 3（备忘命名空间）各自另开一刀：前者改 agent 的行为，后者改配置语义。
 - ADR-0001 的「子代理默认快速拒绝」与 ADR-0025 的无人值守档位从此有一个代码归属地；`ask_user_questions` 那条仍然靠工具集白名单排除（`lib/server/subagent-tool.ts` 的 profile 常量），是另一套机制，本 ADR 不合并它们。
 - 重播只有一条路径：route 调 `snapshot()` 并把返回的事件 encode 一遍。客户端侧无需新逻辑——提问靠 reducer 的 `seenAskUserQuestionsToolCallIds.claim` 幂等，权限靠 `hooks/usePendingPermissions.tsx:33-38` 按 `toolCallId` 去重，且 reducer 对 `permission_request` 不写状态（`lib/shared/session-events.ts:642-653`）。
-- 探查中发现的一条**未修**缺陷：`resolvePermission` 不校验决定载荷（`dispatch` 里是 `command.decision as PermissionDecision`，`:909`），而调用点只把 `"deny"` 当作拒绝（`:1363`）——一个未知字符串因此等价于**放行**。闸门的默认值不该是放行；本 ADR 只记录它，修它另开一刀。
+- 探查中发现的一条**未修**缺陷：`resolvePermission` 不校验决定载荷（`dispatch` 里是 `command.decision as PermissionDecision`，`:909`），而调用点只把 `"deny"` 当作拒绝（`:1363`）——一个未知字符串因此等价于**放行**。闸门的默认值不该是放行；本 ADR 只记录它，修它另开一刀。**已修（2026-12，ADR-0107）：词表换成闭集，载荷必须校验，未知值一律结算为 `unavailable` 即拒绝，`allow_similar` 与会话备忘连同 `clearSessionMemo` 一并删除。**
 - 「同一会话至多一个闸门」没有任何代码在守。以后 pi 若并行执行 `ask_user_questions`，两个闸门会同时挂在客户端的两个面上——这是本 ADR 明确接受的风险。
 
 ## 修订 2026-09-18（交付拆分：#67 / #68 / #69）

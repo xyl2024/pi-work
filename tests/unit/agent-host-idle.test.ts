@@ -29,7 +29,7 @@ function stubRuntime(sessionId: string): StubRuntime {
   const runtime = {
     sessionId,
     sessionFile: `/tmp/${sessionId}.jsonl`,
-    gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
     permissionMode: "confirm",
     isBackgroundSession: false,

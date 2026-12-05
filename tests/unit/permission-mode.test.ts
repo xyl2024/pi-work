@@ -185,15 +185,12 @@ describe("set_permission_mode", () => {
     expect(events.filter((e) => e.type === "permission_mode_changed")).toEqual([]);
   });
 
-  it("revokes the session memo when leaving full access", async () => {
+  it("asks again after a mode switch, since no approval outlives its call", async () => {
     const { wrapper } = fakeWrapper("toggling-session-3");
 
     const first = wrapper.gates.runPermissionGate(gateRequest("call-1", "rm -rf"));
-    wrapper.gates.resolvePermission("call-1", "allow_similar");
+    wrapper.gates.resolvePermission("call-1", "allowed_once");
     await expect(first).resolves.toEqual({ decision: "allow" });
-    await expect(wrapper.gates.runPermissionGate(gateRequest("call-2", "rm -rf"))).resolves.toEqual({
-      decision: "allow",
-    });
 
     await wrapper.send({ type: "set_permission_mode", mode: "full_access" });
     await wrapper.send({ type: "set_permission_mode", mode: "confirm" });
@@ -202,7 +199,7 @@ describe("set_permission_mode", () => {
     expect(wrapper.snapshotPendingGates()).toEqual([
       expect.objectContaining({ type: "permission_request", toolCallId: "call-3" }),
     ]);
-    wrapper.gates.resolvePermission("call-3", "deny");
+    wrapper.gates.resolvePermission("call-3", "rejected");
     await expect(third).resolves.toEqual({
       decision: "deny",
       reason: expect.any(String),
@@ -241,7 +238,7 @@ describe("set_permission_mode", () => {
     expect(settled).toBe(false);
     expect(wrapper.snapshotPendingGates()).toHaveLength(1);
 
-    wrapper.gates.resolvePermission("call-1", "allow_once");
+    wrapper.gates.resolvePermission("call-1", "allowed_once");
     await expect(pending).resolves.toEqual({ decision: "allow" });
   });
 });

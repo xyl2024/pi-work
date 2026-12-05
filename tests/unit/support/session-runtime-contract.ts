@@ -337,7 +337,7 @@ export function runSessionRuntimeContractTests(
       expect(probe.runtime.snapshotPendingGates()).toEqual([request]);
 
       await expect(
-        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "deny" }),
+        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "rejected" }),
       ).resolves.toEqual({ resolved: true });
       await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
@@ -396,21 +396,32 @@ export function runSessionRuntimeContractTests(
       ).rejects.toThrow(/already/i);
     });
 
-    it("remembers an allow-similar rule until the session memo is cleared", async () => {
+    it("asks again for the same rule, because an approval only lasts one call", async () => {
       const probe = await take();
       const received: SessionEvent[] = [];
       probe.runtime.onEvent((event) => received.push(event));
       const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
       await expect(first).resolves.toEqual({ decision: "allow" });
-      await expect(probe.openPermissionGate(gateRequest("call-2"))).resolves.toEqual({ decision: "allow" });
-      expect(received.filter((event) => event.type === "permission_request")).toHaveLength(1);
 
-      probe.runtime.gates.clearSessionMemo();
-      const again = probe.openPermissionGate(gateRequest("call-3"));
-      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-3", decision: "deny" });
-      await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      const second = probe.openPermissionGate(gateRequest("call-2"));
+      expect(received.filter((event) => event.type === "permission_request")).toHaveLength(2);
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "rejected" });
+      await expect(second).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+    });
+
+    it("settles a decision outside the closed set as a denial", async () => {
+      const probe = await take();
+      const outcome = probe.openPermissionGate(gateRequest("call-1"));
+
+      await expect(
+        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_once" }),
+      ).resolves.toEqual({ resolved: true });
+
+      const settled = await outcome;
+      expect(settled.decision).toBe("deny");
+      expect(settled.decision === "deny" && settled.reason).not.toBe("Denied by user");
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
     it("denies the permissions that were still waiting when they are invalidated", async () => {
@@ -419,7 +430,7 @@ export function runSessionRuntimeContractTests(
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
 
       probe.runtime.gates.invalidatePermissions();
-      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
       await probe.runtime.send({ type: "get_state" });
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
@@ -433,20 +444,16 @@ export function runSessionRuntimeContractTests(
         what: "rm -rf /",
         timeoutMs: 10,
       });
-      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
     });
 
-    it("voids the gates of a destroyed runtime instead of leaving them waiting", async () => {
+    it("denies the gates of a destroyed runtime instead of leaving them waiting", async () => {
       const probe = await take();
       const outcome = probe.openPermissionGate(gateRequest("call-9"));
-      const settled = outcome.then(
-        () => "resolved",
-        (reason: unknown) => String(reason),
-      );
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
 
       probe.runtime.destroy();
-      await expect(settled).resolves.toContain("destroyed");
+      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
@@ -610,10 +617,10 @@ export function runSessionRuntimeContractTests(
       expect(received).toEqual([{ type: "session_tree_update", tree: [], leafId: null }]);
     });
 
-    it("forgets the allow-similar memo when the permission mode goes back to confirm", async () => {
+    it("keeps asking after a mode switch, because no approval survives a call", async () => {
       const probe = await take();
       const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
       await expect(first).resolves.toEqual({ decision: "allow" });
 
       await probe.runtime.send({ type: "set_permission_mode", mode: "full_access" });
@@ -622,7 +629,7 @@ export function runSessionRuntimeContractTests(
       const again = probe.openPermissionGate(gateRequest("call-2"));
       await settle(() => probe.runtime.snapshotPendingGates().length === 1);
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "deny" });
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "rejected" });
       await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
     });
   });
