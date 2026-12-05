@@ -78,6 +78,7 @@ import { getContextTokenCounter, type TokenCounter } from "./context-tokenizer";
 import { getChannel } from "./channels/db";
 import type { NotificationPayload, TaskNotification } from "../shared/notifications";
 import { InteractionGates, type PermissionDecision } from "./interaction-gates";
+import { sessionIdleDestroyMs } from "./session-idle-ownership";
 
 const log = createLogger("rpc-manager");
 
@@ -487,12 +488,14 @@ export class AgentSessionWrapper implements SessionRuntime {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;
 
+    const idleDestroyMs = sessionIdleDestroyMs();
+    if (idleDestroyMs === null) return;
     if (this.isRunning()) return;
 
     this.idleTimer = setTimeout(() => {
       if (this.isRunning()) return;
       this.destroy();
-    }, 10 * 60 * 1000);
+    }, idleDestroyMs);
   }
 
   onEvent(listener: EventListener): () => void {

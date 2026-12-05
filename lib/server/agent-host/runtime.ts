@@ -183,8 +183,12 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       const entry = pending.get(frame.id);
       if (!entry) return;
       pending.delete(frame.id);
-      if (frame.ok) entry.resolve(frame.result ?? null);
-      else entry.reject(new Error(frame.error?.message ?? "agent host command failed"));
+      if (frame.ok) {
+        entry.resolve(frame.result ?? null);
+        return;
+      }
+      if (frame.error?.code === "unknown_session") markGone(`Session runtime is gone: ${sessionId}`);
+      entry.reject(new Error(frame.error?.message ?? "agent host command failed"));
       return;
     }
     if (frame.type !== "event" || frame.sessionId !== sessionId) return;
