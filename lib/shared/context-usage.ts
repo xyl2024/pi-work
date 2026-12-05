@@ -26,11 +26,11 @@ export function contextUsageSignal(tokens: number): ContextUsageSignal {
 }
 
 export function formatContextTokensK(tokens: number): string {
-  return `${(tokens / 1000).toFixed(1)}K`;
+  return `${(tokens / 1024).toFixed(1)}K`;
 }
 
 export function formatContextWindowCompact(contextWindow: number): string {
-  if (contextWindow >= 1_000_000) return `${(contextWindow / 1_000_000).toFixed(1)}M`;
-  if (contextWindow >= 1000) return `${(contextWindow / 1000).toFixed(0)}k`;
+  if (contextWindow >= 1_048_576) return `${(contextWindow / 1_048_576).toFixed(1)}M`;
+  if (contextWindow >= 1024) return `${(contextWindow / 1024).toFixed(0)}k`;
   return String(contextWindow);
 }

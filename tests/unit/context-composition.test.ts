@@ -346,7 +346,7 @@ describe("formatCompositionPercent", () => {
 
 describe("formatEstimatedTokens", () => {
   it("prefixes a local estimate with `≈`, the total's only tell apart", () => {
-    expect(formatEstimatedTokens(12_300)).toBe("≈ 12.3K");
+    expect(formatEstimatedTokens(12_300)).toBe("≈ 12.0K");
     expect(formatEstimatedTokens(0)).toBe("≈ 0.0K");
   });
 });

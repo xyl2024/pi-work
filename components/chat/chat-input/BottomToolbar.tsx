@@ -129,10 +129,10 @@ export function BottomToolbar(props: BottomToolbarProps) {
     ? modelList?.find((m) => m.id === model.modelId && m.provider === model.provider)
     : undefined;
   const formatTokens = (n: number): string =>
-    n >= 1_000_000
-      ? `${(n / 1_000_000).toFixed(1)}M`
-      : n >= 1000
-        ? `${(n / 1000).toFixed(0)}k`
+    n >= 1_048_576
+      ? `${(n / 1_048_576).toFixed(1)}M`
+      : n >= 1024
+        ? `${(n / 1024).toFixed(0)}k`
         : String(n);
   const formatCost = (n: number): string => `$${n.toLocaleString(undefined, { maximumFractionDigits: 3 })}`;
 

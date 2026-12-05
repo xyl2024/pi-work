@@ -48,8 +48,8 @@ export interface ShellStatusBarProps {
 
 function formatTokenCount(tokens: number): string {
   if (!Number.isFinite(tokens) || tokens <= 0) return "0";
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
-  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}k`;
+  if (tokens >= 1_048_576) return `${(tokens / 1_048_576).toFixed(2)}M`;
+  if (tokens >= 1024) return `${(tokens / 1024).toFixed(1)}k`;
   return String(Math.round(tokens));
 }
 

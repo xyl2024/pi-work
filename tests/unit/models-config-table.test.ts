@@ -9,20 +9,20 @@ import {
 
 describe("formatContextWindow", () => {
   it("renders a million tokens as a rounded million label", () => {
-    expect(formatContextWindow(1_000_000)).toBe("1M");
     expect(formatContextWindow(1_048_576)).toBe("1M");
-    expect(formatContextWindow(2_500_000)).toBe("2.5M");
+    expect(formatContextWindow(2_500_000)).toBe("2.4M");
   });
 
   it("renders thousands as a rounded thousand label", () => {
-    expect(formatContextWindow(200_000)).toBe("200K");
-    expect(formatContextWindow(128_000)).toBe("128K");
-    expect(formatContextWindow(1_500)).toBe("1.5K");
+    expect(formatContextWindow(1_000_000)).toBe("976.6K");
+    expect(formatContextWindow(200_000)).toBe("195.3K");
+    expect(formatContextWindow(128_000)).toBe("125K");
+    expect(formatContextWindow(1_524)).toBe("1.5K");
   });
 
   it("keeps small windows as plain numbers", () => {
     expect(formatContextWindow(512)).toBe("512");
-    expect(formatContextWindow(8192)).toBe("8.2K");
+    expect(formatContextWindow(8192)).toBe("8K");
   });
 
   it("marks a missing or nonsensical window as unknown", () => {
@@ -128,6 +128,6 @@ describe("modelTableRow", () => {
         contextWindow: 128_000,
         cost: { input: 2.5, output: 10, cacheRead: 1, cacheWrite: 0 },
       }),
-    ).toMatchObject({ context: "128K", inputPrice: "$2.5", outputPrice: "$10" });
+    ).toMatchObject({ context: "125K", inputPrice: "$2.5", outputPrice: "$10" });
   });
 });

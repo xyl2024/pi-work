@@ -40,8 +40,8 @@ function decimal(value: number): string {
 
 export function formatContextWindow(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return UNKNOWN_MODEL_VALUE;
-  if (value >= 1_000_000) return `${decimal(value / 1_000_000)}M`;
-  if (value >= 1_000) return `${decimal(value / 1_000)}K`;
+  if (value >= 1_048_576) return `${decimal(value / 1_048_576)}M`;
+  if (value >= 1024) return `${decimal(value / 1024)}K`;
   return String(value);
 }
 

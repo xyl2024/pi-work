@@ -30,8 +30,8 @@ const modelLabelKey = (bucket: SummaryBucket): string => bucket.key;
 
 function fmtNum(n: number, locale: "en" | "zh" = "en"): string {
   if (locale === "zh" && n >= 100_000_000) return `${(n / 100_000_000).toFixed(2)}亿`;
-  if (locale === "en" && n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  if (locale === "en" && n >= 1_048_576) return `${(n / 1_048_576).toFixed(2)}M`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)}k`;
   return String(Math.round(n));
 }
 
