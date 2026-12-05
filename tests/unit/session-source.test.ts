@@ -60,7 +60,6 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     contextUsage: null,
     sessionStats: null,
     contextComposition: null,
-    askUserQuestionsPending: false,
     askUserQuestions: new Map(),
     askUserQuestionAnswers: new Map(),
     queuedCount: 0,
@@ -184,7 +183,6 @@ describe("deriveDesktopSessionSourceState", () => {
         permissionMode: "full_access",
         isNew: false,
         queuedCount: 2,
-        askUserQuestionsPending: true,
       }),
     );
 
@@ -196,7 +194,6 @@ describe("deriveDesktopSessionSourceState", () => {
     expect(state.thinkingLevel).toBe("high");
     expect(state.permissionMode).toBe("full_access");
     expect(state.queuedCount).toBe(2);
-    expect(state.pendingAskUserQuestions).toBe(true);
     expect(state.ended).toBe(false);
     expect(state.pendingPermission).toBeNull();
     expect(state.permissionTimedOut).toBe(false);

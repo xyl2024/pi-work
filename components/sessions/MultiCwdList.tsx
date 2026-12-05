@@ -13,7 +13,7 @@ import { CwdToolsPicker } from "./CwdToolsPicker";
 import { CwdAliasDialog } from "./CwdAliasDialog";
 import { useCwdIcon, setCwdIcon, initCwdIcons } from "@/hooks/cwdIconStore";
 import { useCwdAlias, setCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
-import { useAllPendingAskUserQuestions } from "@/hooks/askUserQuestionsStore";
+import { usePendingAskUserQuestionSessionIds } from "@/hooks/askUserQuestionsPendingStore";
 import { usePendingPermissionSessionIds } from "@/hooks/usePendingPermissions";
 import { sessionAttentionById, type SessionAttention } from "@/lib/shared/session-attention";
 import { SESSION_PAGE_SIZE_GROUPED, insertActiveSession } from "@/lib/shared/sidebar-paging";
@@ -79,10 +79,10 @@ export function MultiCwdList({
 }: MultiCwdListProps) {
   const { t } = useI18n();
 
-  const pendingQuestions = useAllPendingAskUserQuestions();
+  const pendingQuestionSessionIds = usePendingAskUserQuestionSessionIds();
   const pendingPermissionSessionIds = usePendingPermissionSessionIds();
   const attentionBySessionId = sessionAttentionById(
-    pendingQuestions.map((pending) => pending.sessionId),
+    pendingQuestionSessionIds,
     pendingPermissionSessionIds,
   );
 

@@ -10,7 +10,10 @@ import { usePendingPermissionsRef } from "../usePendingPermissions";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
 import { setSessionPermissionMode } from "../permissionModeStore";
 import { useSettings } from "../settingsStore";
-import { getPendingAskUserQuestions, clearPendingAskUserQuestions } from "../askUserQuestionsStore";
+import {
+  clearAskUserQuestionPending,
+  syncSessionAskUserQuestions,
+} from "../askUserQuestionsPendingStore";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
@@ -79,17 +82,14 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const isNew = session === null;
 
   const [data, setData] = useState<SessionData | null>(null);
-  const [runtimeState, setRuntimeState] = useState<SessionRuntimeState>(() => {
-    const state = createSessionRuntimeState({
+  const [runtimeState, setRuntimeState] = useState<SessionRuntimeState>(() =>
+    createSessionRuntimeState({
       permissionMode: isSessionPermissionMode(session?.permissionMode)
         ? session.permissionMode
         : DEFAULT_PERMISSION_MODE,
       isBackgroundSession: session?.background === true,
-    });
-    const pending = session ? getPendingAskUserQuestions(session.id) : null;
-    if (pending) state.seenAskUserQuestionsToolCallIds.claim(pending.toolCallId);
-    return state;
-  });
+    }),
+  );
   const runtimeStateRef = useRef(runtimeState);
   const commitRuntime = useCallback((next: SessionRuntimeState) => {
     if (next === runtimeStateRef.current) return;
@@ -190,12 +190,13 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const reconnectAttemptRef = useRef(0);
   const disposedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(session?.id ?? null);
-  const setAskUserQuestions = useCallback((cards: AskUserQuestionsCardState[]) => {
+  const setAskUserQuestions = useCallback((sid: string, cards: AskUserQuestionsCardState[]) => {
     patchRuntime("askUserQuestions", () => {
       const next = new Map<string, AskUserQuestionsCardState>();
       for (const card of cards) next.set(card.toolCallId, card);
       return next;
     });
+    syncSessionAskUserQuestions(sid, cards);
   }, [patchRuntime]);
   const handleAskUserQuestionsSubmit = useCallback(async (
     toolCallId: string,
@@ -205,7 +206,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     if (!sid) throw new Error("No session to answer questions in");
     await sendAgentCommand(sid, { type: "ask_user_questions_answer", toolCallId, answers });
     patchRuntime("askUserQuestionAnswers", (previous) => new Map(previous).set(toolCallId, answers));
-    clearPendingAskUserQuestions(sid);
+    clearAskUserQuestionPending(toolCallId);
   }, [patchRuntime]);
   const compactInFlightRef = useRef(false);
   const botRevertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

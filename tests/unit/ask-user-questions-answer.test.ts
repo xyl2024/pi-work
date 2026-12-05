@@ -61,6 +61,19 @@ describe("asking a question posts it to the conversation", () => {
 });
 
 describe("ask_user_questions_answer", () => {
+  it("broadcasts the settlement so other clients drop the pending dot", async () => {
+    const { wrapper, events } = startWrapper();
+    wrapper.postQuestions("call-1", questions);
+
+    await wrapper.send({
+      type: "ask_user_questions_answer",
+      toolCallId: "call-1",
+      answers: [answer],
+    });
+
+    expect(events).toContainEqual({ type: "ask_user_questions_answer", toolCallId: "call-1" });
+  });
+
   it("records the answer and sends it as an ordinary user message", async () => {
     const { fake, wrapper } = startWrapper();
     wrapper.postQuestions("call-1", questions);

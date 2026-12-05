@@ -25,7 +25,7 @@ type UseAgentSessionDataOptions = {
   setEntryTimestamps: StateSetter<(number | undefined)[]>;
   setCompactionPoints: StateSetter<CompactionPoint[]>;
   setChangeMarkers: StateSetter<ChangeMarker[]>;
-  setAskUserQuestions: (cards: AskUserQuestionsCardState[]) => void;
+  setAskUserQuestions: (sessionId: string, cards: AskUserQuestionsCardState[]) => void;
   setCurrentModelOverride: StateSetter<{ provider: string; modelId: string } | null>;
   setThinkingLevel: StateSetter<ThinkingLevelOption>;
   applyRuntimeInput: (input: SessionRuntimeInput) => void;
@@ -96,7 +96,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setEntryTimestamps(d.context.entryTimestamps ?? []);
       setCompactionPoints(d.context.compactionPoints ?? []);
       setChangeMarkers(d.context.changeMarkers ?? []);
-      setAskUserQuestions(d.context.askUserQuestions ?? []);
+      setAskUserQuestions(d.sessionId, d.context.askUserQuestions ?? []);
       setCurrentModelOverride(null);
       setError(null);
       const migrateLegacyAuto = (raw: string | undefined): ThinkingLevelOption | null => {
@@ -146,7 +146,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setEntryTimestamps(d.context.entryTimestamps ?? []);
       setCompactionPoints(d.context.compactionPoints ?? []);
       setChangeMarkers(d.context.changeMarkers ?? []);
-      setAskUserQuestions(d.context.askUserQuestions ?? []);
+      setAskUserQuestions(sid, d.context.askUserQuestions ?? []);
     } catch (e) {
       console.error("Failed to load context:", e);
     }
