@@ -1,13 +1,11 @@
 import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
-import type { SessionEvent } from "@/lib/shared/session-events";
+import { SESSION_RUNTIME_LOST_MESSAGE, type SessionEvent } from "@/lib/shared/session-events";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 export const dynamic = "force-dynamic";
 
 const log = createLogger("api/agent/[id]/events");
-
-const RUNTIME_LOST_MESSAGE = "会话运行时已丢失，请重新打开该会话";
 
 export async function GET(
   req: Request,
@@ -53,7 +51,7 @@ export async function GET(
         if (closed) return;
         closed = true;
         try {
-          encode({ type: "prompt_failed", error: RUNTIME_LOST_MESSAGE });
+          encode({ type: "prompt_failed", error: SESSION_RUNTIME_LOST_MESSAGE });
         } catch {
         }
         cleanup();
