@@ -3,6 +3,7 @@ import { dirname } from "path";
 import { existsSync, mkdirSync } from "fs";
 import { createLogger } from "../logger";
 import { dataPath } from "../data-dir";
+import { ownsSchemaMigrations } from "../schema-ownership";
 
 const log = createLogger("scheduler-db");
 
@@ -109,11 +110,13 @@ export function getSchedulerDb(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("synchronous = NORMAL");
   db.pragma("foreign_keys = ON");
-  db.exec(SCHEMA);
+  if (ownsSchemaMigrations()) {
+    db.exec(SCHEMA);
 
-  if (!globalThis.__piSchedulerMigrated) {
-    globalThis.__piSchedulerMigrated = true;
-    runMigrations(db);
+    if (!globalThis.__piSchedulerMigrated) {
+      globalThis.__piSchedulerMigrated = true;
+      runMigrations(db);
+    }
   }
 
   globalThis.__piSchedulerDb = db;

@@ -3,6 +3,7 @@ import { dirname } from "path";
 import { mkdirSync } from "fs";
 import { createLogger } from "./logger";
 import { dataPath } from "./data-dir";
+import { ownsSchemaMigrations } from "./schema-ownership";
 
 const log = createLogger("token-audit-db");
 
@@ -94,7 +95,7 @@ export function getTokenAuditDb(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("synchronous = NORMAL");
   db.pragma("foreign_keys = ON");
-  if (globalThis.__piTokenAuditMigrate !== false) db.exec(SCHEMA);
+  if (migratesSchema()) db.exec(SCHEMA);
 
   globalThis.__piTokenAuditDb = db;
   log.info("token-audit db opened", { dbPath });
@@ -105,8 +106,12 @@ export function openTokenAuditDb(options: TokenAuditDbOpenOptions = {}): Databas
   globalThis.__piTokenAuditMigrate = options.migrate !== false;
   const existing = globalThis.__piTokenAuditDb;
   if (existing) {
-    if (globalThis.__piTokenAuditMigrate) existing.exec(SCHEMA);
+    if (migratesSchema()) existing.exec(SCHEMA);
     return existing;
   }
   return getTokenAuditDb();
+}
+
+function migratesSchema(): boolean {
+  return globalThis.__piTokenAuditMigrate !== false && ownsSchemaMigrations();
 }

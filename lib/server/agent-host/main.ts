@@ -7,11 +7,14 @@ import {
 import { createAgentHostLink, type AgentHostDuplex } from "./link";
 import { bindMotherLink } from "./action-client";
 import { prepareAgentHostAuditDatabases } from "./audit-databases";
+import { declineSchemaOwnership } from "../schema-ownership";
 import { startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
 import { createLogger } from "../logger";
 import type { AgentHostOpenSessionRequest } from "../../shared/agent-host-protocol";
 
 const log = createLogger("agent-host-main");
+
+declineSchemaOwnership();
 
 let auditDatabasesReady = false;
 
