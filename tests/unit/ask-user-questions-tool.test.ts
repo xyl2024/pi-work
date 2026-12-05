@@ -100,14 +100,14 @@ describe("ask_user_questions without a user", () => {
     expect(textOf(result)).toContain("unavailable in a subagent session");
   });
 
-  it("errors when no UI bridge is wired", async () => {
+  it("errors when no UI bridge is wired, without marking a batch as pending", async () => {
     const [tool] = buildAskUserQuestionsTool({ source: "user" });
 
     const result = await execute(tool);
 
     expect(textOf(result)).toContain("no UI bridge");
     expect(result.terminate).toBeUndefined();
-    expect(result.details).toMatchObject({ questions: [], pending: true });
+    expect(result.details).toEqual({ questions: [], pending: false, error: expect.any(String) });
   });
 
   it("keeps answering on h5", async () => {

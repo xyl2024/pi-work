@@ -13,7 +13,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { QuestionCard } from "./QuestionCard";
 import { useAskUserQuestionsForm } from "./useAskUserQuestionsForm";
 import { useAskUserQuestionsRuntime } from "./runtime";
-import { ASK_PANEL_STYLES, CARD_MAX_HEIGHT_PX } from "./constants";
+import { CARD_MAX_HEIGHT_PX } from "./constants";
 
 export function AskUserQuestionsCard({
   toolCallId,
@@ -41,7 +41,6 @@ export function AskUserQuestionsCard({
         overflow: "hidden",
       }}
     >
-      <style>{ASK_PANEL_STYLES}</style>
       {card.answer ? (
         <AnsweredQuestions questions={resolvedQuestions} answers={card.answer} />
       ) : (

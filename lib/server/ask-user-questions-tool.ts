@@ -116,7 +116,7 @@ function errorEnvelope(message: string): {
 } {
   return {
     content: [{ type: "text", text: `Error: ${message}` }],
-    details: { questions: [], pending: true, error: message },
+    details: { questions: [], pending: false, error: message },
   };
 }
 

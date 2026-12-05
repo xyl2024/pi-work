@@ -32,7 +32,7 @@ export function buildAskUserQuestionsAnswerEntryData(
   return { toolCallId, answers, timestamp };
 }
 
-function isAnswer(value: unknown): value is AskUserQuestionAnswer {
+export function isAskUserQuestionAnswer(value: unknown): value is AskUserQuestionAnswer {
   if (typeof value !== "object" || value === null) return false;
   const a = value as Record<string, unknown>;
   return (
@@ -43,7 +43,7 @@ function isAnswer(value: unknown): value is AskUserQuestionAnswer {
   );
 }
 
-function isQuestion(value: unknown): value is AskUserQuestion {
+export function isAskUserQuestion(value: unknown): value is AskUserQuestion {
   if (typeof value !== "object" || value === null) return false;
   const q = value as Record<string, unknown>;
   return (
@@ -60,7 +60,16 @@ function isQuestion(value: unknown): value is AskUserQuestion {
   );
 }
 
+export function readPostedQuestions(details: unknown): AskUserQuestion[] | null {
+  if (typeof details !== "object" || details === null) return null;
+  const value = details as { pending?: unknown; questions?: unknown };
+  if (value.pending !== true) return null;
+  if (!Array.isArray(value.questions) || value.questions.length === 0) return null;
+  return value.questions.every(isAskUserQuestion) ? value.questions : null;
+}
+
 export interface AskUserQuestionsEntryLike {
+  type?: string;
   customType?: string;
   data?: unknown;
 }
@@ -125,7 +134,7 @@ export function isAskUserQuestionsRequestEntryData(
     typeof data.toolCallId === "string" &&
     data.toolCallId !== "" &&
     Array.isArray(data.questions) &&
-    data.questions.every(isQuestion) &&
+    data.questions.every(isAskUserQuestion) &&
     typeof data.timestamp === "number" &&
     Number.isFinite(data.timestamp)
   );
@@ -140,7 +149,7 @@ export function isAskUserQuestionsAnswerEntryData(
     typeof data.toolCallId === "string" &&
     data.toolCallId !== "" &&
     Array.isArray(data.answers) &&
-    data.answers.every(isAnswer) &&
+    data.answers.every(isAskUserQuestionAnswer) &&
     typeof data.timestamp === "number" &&
     Number.isFinite(data.timestamp)
   );
