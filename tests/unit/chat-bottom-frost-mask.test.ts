@@ -6,18 +6,7 @@ import {
   CHAT_BOTTOM_FROST_MASK_GRADIENT_STOPS,
   getChatBottomFrostMaskGradientValue,
   getChatBottomFrostMaskStyle,
-  isChatBottomFrostMaskVisible,
 } from "@/lib/shared/chatBottomFrostMask";
-
-describe("isChatBottomFrostMaskVisible", () => {
-  it("is visible in the normal state", () => {
-    expect(isChatBottomFrostMaskVisible({ pendingAskUserQuestions: false })).toBe(true);
-  });
-
-  it("hides while an Ask User Questions panel is pending", () => {
-    expect(isChatBottomFrostMaskVisible({ pendingAskUserQuestions: true })).toBe(false);
-  });
-});
 
 describe("frost mask visual parameters", () => {
   it("peels ~110px off the bottom above the composer", () => {

@@ -1,25 +1,14 @@
-export const PANEL_HEIGHT_PX = 350;
+export const CARD_MAX_HEIGHT_PX = 440;
 
 export const AUTO_ADVANCE_MS = 450;
 
-export const AUTO_SUBMIT_MS = 700;
-
-export const SENT_VIEW_MS = 1400;
-
 export const ASK_PANEL_STYLES = `
-  @keyframes ask-panel-in {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
   @keyframes askq-fade-up {
     from { opacity: 0; transform: translateY(6px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-  .ask-panel-in { animation: ask-panel-in 180ms ease-out; }
   .askq-fade-up { animation: askq-fade-up 220ms ease-out; }
   .askq-fade-up-delayed { animation: askq-fade-up 350ms ease-out 120ms both; }
-  .askq-sent-pop { animation: saved-pop 0.45s ease; }
-  .askq-sent-check { animation: saved-check-draw 0.35s ease forwards; }
   .askq-icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
@@ -105,8 +94,7 @@ export const ASK_PANEL_STYLES = `
     to { stroke-dashoffset: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ask-panel-in, .askq-fade-up, .askq-fade-up-delayed,
-    .askq-sent-pop, .askq-sent-check,
+    .askq-fade-up, .askq-fade-up-delayed,
     .askq-radio, .askq-checkbox, .askq-checkbox-check {
       animation: none !important;
       transition: none !important;

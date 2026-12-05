@@ -12,7 +12,10 @@ export const MESSAGE_ORIGIN_ICONS = {
   "subagent-session": "Bot",
   "open-api": "Webhook",
   h5: "MonitorSmartphone",
+  "question-answer": "ListChecks",
 } as const;
+
+export type MessageOriginTranslator = (key: string) => string;
 
 export interface MessageOriginDisplay {
   icon: string | undefined;
@@ -48,6 +51,8 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
         typeof o.parentSessionTitle === "string" && o.parentSessionTitle !== "" &&
         typeof o.childSessionId === "string" && o.childSessionId !== ""
       );
+    case "question-answer":
+      return typeof o.toolCallId === "string" && o.toolCallId !== "";
     case "open-api":
     case "h5":
       return (
@@ -79,9 +84,19 @@ export function buildMessageOriginEntryData(
   return { origin, timestamp, messagePrefix };
 }
 
-export function messageOriginDisplay(origin: MessageOrigin | undefined | unknown): MessageOriginDisplay {
+export function messageOriginDisplay(
+  origin: MessageOrigin | undefined | unknown,
+  t: MessageOriginTranslator = (key) => key,
+): MessageOriginDisplay {
   const resolved = normalizeMessageOrigin(origin);
   if (resolved.kind === "web") return { icon: undefined, label: undefined, hover: undefined };
+  if (resolved.kind === "question-answer") {
+    return {
+      icon: MESSAGE_ORIGIN_ICONS["question-answer"],
+      label: t("Question answer"),
+      hover: { key: "Answer submitted from a question card", params: {} },
+    };
+  }
   if (resolved.kind === "channel") {
     return {
       icon: MESSAGE_ORIGIN_ICONS.channel,
@@ -128,4 +143,5 @@ export type MessageOrigin =
       childSessionId: string;
     }
   | { kind: "open-api"; cwd: string; name: string }
-  | { kind: "h5"; cwd: string; name: string };
+  | { kind: "h5"; cwd: string; name: string }
+  | { kind: "question-answer"; toolCallId: string };

@@ -1,4 +1,5 @@
-import type { AskUserQuestion, AskUserQuestionsRequestPayload } from "./ask-user-questions-tool-types";
+import type { AskUserQuestionAnswer, AskUserQuestionsRequestPayload } from "./ask-user-questions-tool-types";
+import { isAskUserQuestion, isAskUserQuestionAnswer } from "./ask-user-questions-session";
 import type { MessageOrigin } from "./message-origin";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
 import { CELEBRATE_TOOL_NAME, type CelebrateDetails } from "./celebrate-tool-types";
@@ -111,6 +112,11 @@ export type SessionEvent =
     }
   | { type: "permission_request"; toolCallId: string; ruleName: string; command: string }
   | ({ type: "ask_user_questions_request" } & AskUserQuestionsRequestPayload)
+  | {
+      type: "ask_user_questions_answer";
+      toolCallId: string;
+      answers: AskUserQuestionAnswer[];
+    }
   | { type: "prompt_failed"; error: string }
   | {
       type: "suggested_prompt";
@@ -140,6 +146,7 @@ export type ReducedSessionEventType =
   | "prompt_failed"
   | "permission_request"
   | "ask_user_questions_request"
+  | "ask_user_questions_answer"
   | "compaction_start"
   | "compaction_end"
   | "thinking_level_changed"
@@ -162,7 +169,10 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   auto_retry_end: "Clears the retry counter, or surfaces the final error.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
   permission_request: "Hands the dangerous-command confirmation to the permission queue, once per tool call id, and rings.",
-  ask_user_questions_request: "Opens the question card (once per tool call id) and rings.",
+  ask_user_questions_request:
+    "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
+  ask_user_questions_answer:
+    "Records the answers as an optimistic card state and clears the pending mark, so every client shows the batch as answered and the sidebar dot goes out.",
   compaction_start: "Marks the session as compacting; the turn keeps its own running state.",
   compaction_end: "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
@@ -213,6 +223,7 @@ export const SESSION_EVENT_TYPES = [
   "session_tree_update",
   "permission_request",
   "ask_user_questions_request",
+  "ask_user_questions_answer",
   "prompt_failed",
   "suggested_prompt",
   "connected",
@@ -277,7 +288,8 @@ export function isClientSessionInput(input: SessionRuntimeInput): input is Clien
 
 export type SessionEventEffect =
   | { kind: "enqueue_permission_request"; toolCallId: string; ruleName: string; command: string }
-  | { kind: "set_pending_ask_user_questions"; request: AskUserQuestionsRequestPayload }
+  | { kind: "pending_ask_user_questions"; toolCallId: string }
+  | { kind: "clear_pending_ask_user_questions"; toolCallId: string }
   | { kind: "play_ui_sound"; sound: UiSoundEventId }
   | { kind: "invalidate_git_status"; force: boolean }
   | { kind: "celebrate"; details: CelebrateDetails | undefined }
@@ -406,16 +418,6 @@ function partialToolResultPatch(partial: unknown): { content?: { type: "text"; t
     ...(content.length > 0 ? { content } : {}),
     ...(value.details !== undefined ? { details: value.details } : {}),
   };
-}
-
-function isValidAskUserQuestion(question: unknown): question is AskUserQuestion {
-  if (!question || typeof question !== "object") return false;
-  const value = question as Partial<AskUserQuestion>;
-  return typeof value.question === "string"
-    && typeof value.header === "string"
-    && typeof value.multiSelect === "boolean"
-    && typeof value.required === "boolean"
-    && Array.isArray(value.options);
 }
 
 function closeTurn(state: SessionRuntimeState): SessionRuntimeState {
@@ -622,7 +624,7 @@ function reduceReducedSessionEvent(
     }
     case "ask_user_questions_request": {
       const questions = Array.isArray(event.questions)
-        ? event.questions.filter(isValidAskUserQuestion)
+        ? event.questions.filter(isAskUserQuestion)
         : [];
       if (typeof event.toolCallId !== "string" || questions.length === 0) {
         return { state, effects: [] };
@@ -630,17 +632,25 @@ function reduceReducedSessionEvent(
       if (!state.seenAskUserQuestionsToolCallIds.claim(event.toolCallId)) {
         return { state, effects: [] };
       }
-      const request: AskUserQuestionsRequestPayload = {
-        toolCallId: event.toolCallId,
-        questions,
-        ts: event.ts,
-      };
       return {
         state,
         effects: [
-          { kind: "set_pending_ask_user_questions", request },
+          { kind: "pending_ask_user_questions", toolCallId: event.toolCallId },
           { kind: "play_ui_sound", sound: "ask_user_questions" },
         ],
+      };
+    }
+    case "ask_user_questions_answer": {
+      if (typeof event.toolCallId !== "string" || event.toolCallId === "") {
+        return { state, effects: [] };
+      }
+      const answers = Array.isArray(event.answers) ? event.answers.filter(isAskUserQuestionAnswer) : [];
+      return {
+        state: answers.length === 0
+          ? state
+          : patchSessionRuntimeState(state, "askUserQuestionAnswers", (previous) =>
+              new Map(previous).set(event.toolCallId, answers)),
+        effects: [{ kind: "clear_pending_ask_user_questions", toolCallId: event.toolCallId }],
       };
     }
     case "message_start": {

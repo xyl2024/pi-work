@@ -10,6 +10,8 @@ import type {
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { PermissionMode, SessionPermissionMode } from "@/lib/shared/permission-mode";
 import type { SessionEvent } from "@/lib/shared/session-events";
+import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
+import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 
 export type { AgentPhase, ContextUsage, RetryInfo } from "@/lib/shared/session-runtime-state";
 
@@ -27,6 +29,7 @@ export interface SessionData {
     model: { provider: string; modelId: string } | null;
     compactionPoints?: CompactionPoint[];
     changeMarkers?: ChangeMarker[];
+    askUserQuestions?: AskUserQuestionsCardState[];
   };
 }
 
@@ -183,4 +186,10 @@ export interface UseAgentSessionResult {
   handleThinkingLevelChange: (level: ThinkingLevelOption) => Promise<void>;
   handlePermissionModeChange: (mode: PermissionMode) => Promise<void>;
   handleCompact: () => Promise<void>;
+  askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
+  askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
+  handleAskUserQuestionsSubmit: (
+    toolCallId: string,
+    answers: AskUserQuestionAnswer[],
+  ) => Promise<void>;
 }

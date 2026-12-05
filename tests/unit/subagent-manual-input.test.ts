@@ -516,9 +516,8 @@ describe("subagent interaction gates", () => {
     let bridgeCalled = false;
     const [tool] = buildAskUserQuestionsTool({
       source: "subagent",
-      requestUserInput: () => {
+      postQuestions: () => {
         bridgeCalled = true;
-        return new Promise(() => {});
       },
     });
 

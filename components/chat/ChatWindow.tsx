@@ -15,10 +15,7 @@ import {
   streamingToolCallBlock,
 } from "@/lib/shared/streaming-snapshot";
 import { useSessionSourceState, useSessionStreaming } from "@/hooks/useSessionSource";
-import {
-  getChatBottomFrostMaskStyle,
-  isChatBottomFrostMaskVisible,
-} from "@/lib/shared/chatBottomFrostMask";
+import { getChatBottomFrostMaskStyle } from "@/lib/shared/chatBottomFrostMask";
 import { branchAnchorEntryId, buildChatTimeline, buildTimelineDividers, indexToolResults, isVisibleChatMessage } from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
@@ -42,7 +39,9 @@ import { BackgroundJobsButton } from "./BackgroundJobsButton";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { UsefulTips } from "./UsefulTips";
 import { MoreActionsRow } from "./chat-window/MoreActionsRow";
-import { AskUserQuestionsPanel } from "./AskUserQuestionsPanel";
+import { AskUserQuestionsRuntimeProvider, type AskUserQuestionsRuntime } from "./ask-user-questions-panel/runtime";
+import { ASK_PANEL_STYLES } from "./ask-user-questions-panel/constants";
+import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import LoadingState from "../ui/LoadingState";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
@@ -110,9 +109,10 @@ interface Props {
   dragDrop?: boolean;
   notifyChannels?: boolean;
   permissionCard?: boolean;
+  askUserQuestionsCards?: boolean;
 }
 
-function ChatWindowContent({ source, tabId, isActive = true, foreground = true, session, newSessionCwd, onFirstAssistantReady, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange, textSelectionEnabled = true, attachFiles = true, voiceInputEnabled = true, slashMenu = true, dragDrop = true, notifyChannels = true, permissionCard = false }: Props) {
+function ChatWindowContent({ source, tabId, isActive = true, foreground = true, session, newSessionCwd, onFirstAssistantReady, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange, textSelectionEnabled = true, attachFiles = true, voiceInputEnabled = true, slashMenu = true, dragDrop = true, notifyChannels = true, permissionCard = false, askUserQuestionsCards = true }: Props) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const isActiveRef = useRef(isActive);
@@ -132,8 +132,34 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
     permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
-    contextComposition, pendingAskUserQuestions, newSessionModel, pendingPermission, permissionTimedOut,
+    contextComposition, newSessionModel, pendingPermission, permissionTimedOut,
+    askUserQuestions, askUserQuestionAnswers,
   } = state;
+  const handleAskUserQuestionsSubmit = useCallback(
+    (toolCallId: string, answers: AskUserQuestionAnswer[]) =>
+      source.answerAskUserQuestions
+        ? source.answerAskUserQuestions(toolCallId, answers)
+        : Promise.reject(new Error("Question cards are unavailable here")),
+    [source],
+  );
+  const askUserQuestionsRuntime = useMemo<AskUserQuestionsRuntime>(
+    () => ({
+      sessionId: currentSessionId,
+      cardsEnabled: askUserQuestionsCards,
+      agentRunning,
+      cards: askUserQuestions,
+      optimisticAnswers: askUserQuestionAnswers,
+      submit: handleAskUserQuestionsSubmit,
+    }),
+    [
+      currentSessionId,
+      askUserQuestionsCards,
+      agentRunning,
+      askUserQuestions,
+      askUserQuestionAnswers,
+      handleAskUserQuestionsSubmit,
+    ],
+  );
   const {
     scrollContainer: scrollContainerRef,
     messagesEnd: messagesEndRef,
@@ -291,7 +317,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     isBackgroundSession,
   );
 
-  const frostMaskVisible = isChatBottomFrostMaskVisible({ pendingAskUserQuestions });
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
     (filePath: string, fileName: string, line?: number) => {
@@ -769,6 +794,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }
 
   return (
+    <AskUserQuestionsRuntimeProvider value={askUserQuestionsRuntime}>
+    {askUserQuestionsCards && <style>{ASK_PANEL_STYLES}</style>}
     <div
       className="relative flex h-full flex-col overflow-hidden"
       onDragEnter={handleDragEnter}
@@ -1143,13 +1170,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
               );
             })()}
 
-            <div style={{ margin: "0 -16px" }}>
-              <AskUserQuestionsPanel
-                sessionId={currentSessionId}
-                onAppear={handleToBottom}
-              />
-            </div>
-
             {!liveTurnActive && !streamingErrorAlreadyRendered && (
               <StreamingBubble
                 streaming={source.streaming}
@@ -1168,7 +1188,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           </div>
         </div>
 
-        {frostMaskVisible && <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />}
+        <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />
 
         <div
           className="pointer-events-none absolute bottom-4 z-10 flex items-center justify-between gap-2"
@@ -1178,81 +1198,79 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           }}
         >
           <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
-          {pendingAskUserQuestions ? null : (
-            <div className="flex items-center gap-2">
-              <MoreActionsRow />
-              <BackgroundJobsButton
-                sessionId={session?.id ?? currentSessionId}
-                busy={agentRunning}
-              />
-              <SubagentSessionsButton
-                parentSessionId={session?.id ?? currentSessionId}
-                refreshKey={subagentRefreshKey}
-                onOpenSession={onOpenSession}
-                modelNames={modelNames}
-                modelIcons={modelIcons}
-              />
-              <Tooltip content={t("Collapse all")}>
-                <button
-                  type="button"
-                  onClick={handleCollapseAll}
-                  disabled={!collapseAllEnabled}
-                  aria-label={t("Collapse all")}
-                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  style={{
-                    background: "var(--bg-panel)",
-                    borderColor: "var(--border)",
-                    color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
-                    opacity: collapseAllEnabled ? 1 : 0.45,
-                  }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="4 6 12 12 20 6" />
-                    <polyline points="4 12 12 18 20 12" />
-                    <polyline points="4 18 12 24 20 18" />
-                  </svg>
-                </button>
-              </Tooltip>
-              <Tooltip content={t("Scroll to bottom")}>
-                <button
-                  type="button"
-                  onClick={handleToBottom}
-                  disabled={!scrollFollow.showToBottom}
-                  aria-label={t("Scroll to bottom")}
-                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  style={{
-                    background: "var(--bg-panel)",
-                    borderColor: "var(--border)",
-                    color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
-                    opacity: scrollFollow.showToBottom ? 1 : 0.45,
-                  }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M4 6L8 10L12 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </button>
-              </Tooltip>
-              <Tooltip content={t("Scroll to top")}>
-                <button
-                  type="button"
-                  onClick={scrollFollow.handleToTop}
-                  disabled={scrollFollow.atTop}
-                  aria-label={t("Scroll to top")}
-                  className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  style={{
-                    background: "var(--bg-panel)",
-                    borderColor: "var(--border)",
-                    color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
-                    opacity: scrollFollow.atTop ? 0.45 : 1,
-                  }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M4 10L8 6L12 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </button>
-              </Tooltip>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            <MoreActionsRow />
+            <BackgroundJobsButton
+              sessionId={session?.id ?? currentSessionId}
+              busy={agentRunning}
+            />
+            <SubagentSessionsButton
+              parentSessionId={session?.id ?? currentSessionId}
+              refreshKey={subagentRefreshKey}
+              onOpenSession={onOpenSession}
+              modelNames={modelNames}
+              modelIcons={modelIcons}
+            />
+            <Tooltip content={t("Collapse all")}>
+              <button
+                type="button"
+                onClick={handleCollapseAll}
+                disabled={!collapseAllEnabled}
+                aria-label={t("Collapse all")}
+                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                style={{
+                  background: "var(--bg-panel)",
+                  borderColor: "var(--border)",
+                  color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
+                  opacity: collapseAllEnabled ? 1 : 0.45,
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="4 6 12 12 20 6" />
+                  <polyline points="4 12 12 18 20 12" />
+                  <polyline points="4 18 12 24 20 18" />
+                </svg>
+              </button>
+            </Tooltip>
+            <Tooltip content={t("Scroll to bottom")}>
+              <button
+                type="button"
+                onClick={handleToBottom}
+                disabled={!scrollFollow.showToBottom}
+                aria-label={t("Scroll to bottom")}
+                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                style={{
+                  background: "var(--bg-panel)",
+                  borderColor: "var(--border)",
+                  color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
+                  opacity: scrollFollow.showToBottom ? 1 : 0.45,
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M4 6L8 10L12 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            </Tooltip>
+            <Tooltip content={t("Scroll to top")}>
+              <button
+                type="button"
+                onClick={scrollFollow.handleToTop}
+                disabled={scrollFollow.atTop}
+                aria-label={t("Scroll to top")}
+                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                style={{
+                  background: "var(--bg-panel)",
+                  borderColor: "var(--border)",
+                  color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
+                  opacity: scrollFollow.atTop ? 0.45 : 1,
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M4 10L8 6L12 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            </Tooltip>
+          </div>
         </div>
 
       </div>
@@ -1287,6 +1305,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         }}
       />
     </div>
+    </AskUserQuestionsRuntimeProvider>
   );
 }
 

@@ -12,6 +12,8 @@ import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
 import type { PermissionMode, SessionPermissionMode } from "./permission-mode";
 import type { SessionStreamingReader } from "./streaming-snapshot";
+import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
+import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
 
 export interface SessionSourceModelRef {
   provider: string;
@@ -64,7 +66,8 @@ export interface SessionSourceState {
   ended: boolean;
   pendingPermission: SessionPendingPermission | null;
   permissionTimedOut: boolean;
-  pendingAskUserQuestions: boolean;
+  askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
+  askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
   displayModel: SessionSourceModelRef | null;
   currentModel: SessionSourceModelRef | null;
   newSessionModel: SessionSourceModelRef | null;
@@ -108,6 +111,7 @@ export interface SessionSource {
   sendQueued(text: string, images?: readonly SessionSourceImage[]): Promise<void>;
   abort(): Promise<void>;
   respondPermission(toolCallId: string, decision: SessionPermissionDecision): Promise<void>;
+  answerAskUserQuestions?(toolCallId: string, answers: AskUserQuestionAnswer[]): Promise<void>;
   selectModel(model: SessionSourceModelRef): Promise<void>;
   selectThinkingLevel?(level: ThinkingLevelOption): Promise<void>;
   selectTools?(selection: ToolSelection): Promise<void>;

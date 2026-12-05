@@ -14,19 +14,19 @@ export const ASK_USER_QUESTIONS_QUESTION_MAX = 500;
 
 export const ASK_USER_QUESTIONS_DESCRIPTION_MAX = 200;
 
-export const ASK_USER_QUESTIONS_REPLY_MAX = 4000;
-
 export const ASK_USER_QUESTIONS_OTHER_LABEL = "Other";
 
 export const ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK = `\
 ## Tool ask_user_questions guidelines
 - Use ask_user_questions when you need a decision from the user before continuing.
+- Calling it ends your turn: the questions are posted to the user as a card, and this turn stops there. Do not wait for a result and do not ask again redundantly.
+- The user's answers arrive later as an ordinary user message. Read that message on your next turn; there is no tool result to come back to.
+- Call it on its own, as the only tool call in your message, so your turn ends cleanly at the questions.
 - Each call can carry 1-5 questions; group related decisions in one call.
 - Each question must have 2-4 options.
 - Every question must mark at least one option as recommended: \`recommended: { reason: "..." }\`. A single-select question must mark exactly one; a multi-select question may mark several, each with its own reason. The tool returns an error when a question has no recommendation.
 - Put the reason in the \`recommended\` field, not in the label. A "(Recommended)" label suffix is only a compatibility channel for models that don't know the field: it is stripped from the rendered label and still counts as a recommendation.
 - A recommendation is a suggestion, not a selection: it is never preselected for the user.
-- The user may cancel instead of answering, and may attach a free-text note. When they do, the note is a comment on the whole batch — not an answer to any question. Read it and adjust instead of treating the cancel as an interruption.
 - Set multiSelect true when multiple options are valid.
 - Questions are required by default; use required false for optional questions.
 - An Other option is appended automatically; do not add one yourself.
@@ -57,25 +57,9 @@ export interface AskUserQuestionAnswer {
   otherText: string | null;
 }
 
-export interface AskUserQuestionsDetails {
-  answers: AskUserQuestionAnswer[];
-  cancelled: boolean;
-  reply?: string;
-}
-
-export interface AskUserQuestionsDecision {
-  answers: AskUserQuestionAnswer[];
-}
-
-export interface AskUserQuestionsCancel {
-  cancelled: true;
-  message?: string;
-}
-
-export type UserInputResolution =
-  | { kind: "answered"; answers: AskUserQuestionAnswer[] }
-  | { kind: "cancelled" }
-  | { kind: "replied"; message: string };
+export type AskUserQuestionsDetails =
+  | { questions: AskUserQuestion[]; pending: true }
+  | { questions: []; pending: false; error: string };
 
 export type AskUserQuestionsRequestPayload = {
   toolCallId: string;
@@ -218,56 +202,43 @@ export function isQuestionAnswered(
   return true;
 }
 
-function formatAnswersForAgent(
+export function sanitizeAskUserQuestionAnswers(
+  questions: readonly AskUserQuestion[],
+  answers: readonly AskUserQuestionAnswer[],
+): AskUserQuestionAnswer[] {
+  return questions.map((q, i) => {
+    const submitted = answers[i];
+    if (!submitted) {
+      return { questionIndex: i, selectedLabels: [], otherText: null };
+    }
+    const validLabels = new Set([...q.options.map((o) => o.label), ASK_USER_QUESTIONS_OTHER_LABEL]);
+    const selectedLabels = submitted.selectedLabels.filter((label) => validLabels.has(label));
+    const otherSelected = selectedLabels.some(isOtherOptionLabel);
+    return {
+      questionIndex: i,
+      selectedLabels,
+      otherText: otherSelected ? (submitted.otherText ?? "").trim() : null,
+    };
+  });
+}
+
+export function formatAnswersSummary(
   questions: readonly AskUserQuestion[],
   answers: readonly AskUserQuestionAnswer[],
 ): string {
-  const lines: string[] = ["User answered:"];
+  const lines: string[] = ["Answers to your questions:"];
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
     const a = answers[i];
-    if (!a) {
-      lines.push(`  ${q.header}: (no answer)`);
+    lines.push(`[${q.header}] ${q.question}`);
+    if (!a || a.selectedLabels.length === 0) {
+      lines.push("  → (skipped)");
       continue;
     }
-    if (a.selectedLabels.length === 0) {
-      lines.push(`  ${q.header}: (skipped)`);
-      continue;
-    }
-    const labelsFmt: string[] = [];
-    for (const lbl of a.selectedLabels) {
-      if (isOtherOptionLabel(lbl)) {
-        labelsFmt.push(`Other: "${a.otherText ?? ""}"`);
-      } else {
-        labelsFmt.push(lbl);
-      }
-    }
-    const suffix = q.multiSelect && a.selectedLabels.length > 1 ? " (multi-select)" : "";
-    lines.push(`  ${q.header}: ${labelsFmt.join(", ")}${suffix}`);
+    const picked = a.selectedLabels.map((label) =>
+      isOtherOptionLabel(label) ? `Other: "${a.otherText ?? ""}"` : label,
+    );
+    lines.push(`  → ${picked.join(", ")}`);
   }
   return lines.join("\n");
-}
-
-export function userInputToolResult(
-  questions: readonly AskUserQuestion[],
-  resolution: UserInputResolution,
-): { text: string; details: AskUserQuestionsDetails } {
-  if (resolution.kind === "cancelled") {
-    return {
-      text: "User cancelled the question.",
-      details: { answers: [], cancelled: true },
-    };
-  }
-  if (resolution.kind === "replied") {
-    return {
-      text:
-        `User did not answer any of the questions. ` +
-        `The user replied with this note instead: "${resolution.message}"`,
-      details: { answers: [], cancelled: true, reply: resolution.message },
-    };
-  }
-  return {
-    text: formatAnswersForAgent(questions, resolution.answers),
-    details: { answers: resolution.answers, cancelled: false },
-  };
 }

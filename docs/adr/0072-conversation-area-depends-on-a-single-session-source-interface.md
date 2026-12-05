@@ -30,3 +30,7 @@
 - 权限应答在桌面实现里仍是「发 `permission_decision` 到 `/api/agent/<id>`」，但桌面 UI 的确认卡片仍由全局权限队列渲染（多标签共用），对话区不参与；H5 实现在此位置上渲染自己的确认卡片与 60 秒超时。
 
 **参见**：ADR-0069「H5 页面复用完整外壳与由服务端下发的能力面」（本决策服务的 spec）、ADR-0024「client 模块契约测试用假 adapter 驱动 external interface」、ADR-0040「代码里不写注释」（本决策的取舍记在这里而不是源码里）。
+
+## 修订 2026-12（提问变成卡片）
+
+接口形状没变，但上面那三处提到提问的措辞已过期：`hooks/askUserQuestionsStore` 不再存在，待答只由 `hooks/askUserQuestionsPendingStore` 投影工具调用 id 与会话，问题本身来自会话历史归约；`SessionSourceState` 里对应的是两份映射（历史归约出的卡片、本地乐观答案），不再是一个「提问面板待答」布尔；动作多一个可选的「提交答案」，H5 实现给的是一个直接报错的实现（ADR-0100）。

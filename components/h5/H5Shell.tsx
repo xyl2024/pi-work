@@ -318,6 +318,7 @@ function H5Workspace({
                   dragDrop={h5ActionEnabled(config, "dragDrop")}
                   notifyChannels={false}
                   permissionCard
+                  askUserQuestionsCards={false}
                 />
                 {noticeKind && (
                   <button

@@ -1,6 +1,8 @@
 import type { AgentMessage, SessionTreeNode, ToolInfo, ToolSelection, ToolResultMessage } from "./types";
 import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
+import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
+import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
 import { DEFAULT_PERMISSION_MODE, type SessionPermissionMode } from "./permission-mode";
 
 export type StateUpdater<T> = T | ((previous: T) => T);
@@ -94,6 +96,8 @@ export interface SessionRuntimeState {
   seenAskUserQuestionsToolCallIds: SeenLedger;
   seenPermissionRequestToolCallIds: SeenLedger;
   awaitingFirstAssistant: boolean;
+  askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
+  askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
 }
 
 export function createSessionRuntimeState(
@@ -124,6 +128,8 @@ export function createSessionRuntimeState(
     seenAskUserQuestionsToolCallIds: createSeenLedger(),
     seenPermissionRequestToolCallIds: createSeenLedger(),
     awaitingFirstAssistant: false,
+    askUserQuestions: new Map(),
+    askUserQuestionAnswers: new Map(),
     ...overrides,
   };
 }

@@ -10,7 +10,11 @@ import { usePendingPermissionsRef } from "../usePendingPermissions";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
 import { setSessionPermissionMode } from "../permissionModeStore";
 import { useSettings } from "../settingsStore";
-import { getPendingAskUserQuestions } from "../askUserQuestionsStore";
+import {
+  clearAskUserQuestionPending,
+  syncSessionAskUserQuestions,
+} from "../askUserQuestionsPendingStore";
+import { unansweredToolCallIds } from "@/lib/shared/ask-user-questions-pending";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
@@ -30,6 +34,8 @@ import {
 import { useAgentSessionTransport } from "./transport";
 import { useAgentSessionData } from "./data";
 import type { SessionEvent, SessionRuntimeInput } from "@/lib/shared/session-events";
+import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
+import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import {
   DEFAULT_PERMISSION_MODE,
   isPermissionMode,
@@ -77,17 +83,14 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const isNew = session === null;
 
   const [data, setData] = useState<SessionData | null>(null);
-  const [runtimeState, setRuntimeState] = useState<SessionRuntimeState>(() => {
-    const state = createSessionRuntimeState({
+  const [runtimeState, setRuntimeState] = useState<SessionRuntimeState>(() =>
+    createSessionRuntimeState({
       permissionMode: isSessionPermissionMode(session?.permissionMode)
         ? session.permissionMode
         : DEFAULT_PERMISSION_MODE,
       isBackgroundSession: session?.background === true,
-    });
-    const pending = session ? getPendingAskUserQuestions(session.id) : null;
-    if (pending) state.seenAskUserQuestionsToolCallIds.claim(pending.toolCallId);
-    return state;
-  });
+    }),
+  );
   const runtimeStateRef = useRef(runtimeState);
   const commitRuntime = useCallback((next: SessionRuntimeState) => {
     if (next === runtimeStateRef.current) return;
@@ -188,6 +191,14 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const reconnectAttemptRef = useRef(0);
   const disposedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(session?.id ?? null);
+  const setAskUserQuestions = useCallback((sid: string, cards: AskUserQuestionsCardState[]) => {
+    patchRuntime("askUserQuestions", () => {
+      const next = new Map<string, AskUserQuestionsCardState>();
+      for (const card of cards) next.set(card.toolCallId, card);
+      return next;
+    });
+    syncSessionAskUserQuestions(sid, unansweredToolCallIds(cards));
+  }, [patchRuntime]);
   const compactInFlightRef = useRef(false);
   const botRevertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleAgentEventRef = useRef<((event: SessionEvent) => void) | null>(null);
@@ -268,6 +279,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     setEntryTimestamps,
     setCompactionPoints,
     setChangeMarkers,
+    setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
     applyRuntimeInput: (input) => applyRuntimeInputRef.current(input),
@@ -298,6 +310,27 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     onConnectionClosed: () => {},
     t,
   });
+
+  const handleAskUserQuestionsSubmit = useCallback(async (
+    toolCallId: string,
+    answers: AskUserQuestionAnswer[],
+  ) => {
+    const sid = sessionIdRef.current;
+    if (!sid) throw new Error("No session to answer questions in");
+    await ensureEventsConnected(sid);
+    setAgentRunningSync(true);
+    setAgentPhase({ kind: "waiting_model" });
+    try {
+      await sendAgentCommand(sid, { type: "ask_user_questions_answer", toolCallId, answers });
+    } catch (error) {
+      setAgentRunningSync(false);
+      setAgentPhase(null);
+      closeEvents();
+      throw error;
+    }
+    patchRuntime("askUserQuestionAnswers", (previous) => new Map(previous).set(toolCallId, answers));
+    clearAskUserQuestionPending(toolCallId);
+  }, [closeEvents, ensureEventsConnected, patchRuntime, setAgentPhase, setAgentRunningSync]);
 
   const refreshSystemPrompt = useCallback(() => {
     const sid = sessionIdRef.current;
@@ -785,5 +818,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     handleToolSelectionChange, ensureAvailableTools, handleThinkingLevelChange,
     handlePermissionModeChange,
     handleCompact,
+    askUserQuestions: runtimeState.askUserQuestions,
+    askUserQuestionAnswers: runtimeState.askUserQuestionAnswers,
+    handleAskUserQuestionsSubmit,
   };
 }

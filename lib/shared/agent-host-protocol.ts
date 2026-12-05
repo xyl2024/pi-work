@@ -211,17 +211,20 @@ export const AGENT_HOST_READ_ONLY_SEND_COMMANDS = [
   "get_context_composition",
 ] as const;
 
-export const AGENT_HOST_TURN_SEND_COMMANDS = ["prompt", "abort", "steer", "follow_up"] as const;
+export const AGENT_HOST_TURN_SEND_COMMANDS = [
+  "prompt",
+  "abort",
+  "steer",
+  "follow_up",
+  "ask_user_questions_answer",
+] as const;
 
 export const AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS = [
   "append_session_info",
   "append_custom_entry",
 ] as const;
 
-export const AGENT_HOST_GATE_SEND_COMMANDS = [
-  "permission_decision",
-  "ask_user_questions_decision",
-] as const;
+export const AGENT_HOST_GATE_SEND_COMMANDS = ["permission_decision"] as const;
 
 export const AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS = [
   "compact",

@@ -294,6 +294,8 @@ export const EN_TRANSLATIONS = {
   "Message from scheduled task {task}": "From scheduled task {task}",
   "Message from session {session}": "From session {session}",
   "Message from open API {project}": "From open API in {project}",
+  "Question answer": "Question answer",
+  "Answer submitted from a question card": "Answer submitted from a question card",
 
   "Suggested prompt": "Suggested prompt",
   "Enable suggested prompts": "Enable suggested prompts",

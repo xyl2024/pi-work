@@ -43,6 +43,7 @@ import {
 } from "./session-tools-config";
 import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
+import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
@@ -58,7 +59,21 @@ import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool, buildSubagentSystemPromptBlock } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
 import { SUBAGENT_TOOL_NAME, LEGACY_SPAWN_SUBAGENT_TOOL_NAME } from "../shared/subagent";
-import type { AskUserQuestionsCancel, AskUserQuestionsDecision } from "../shared/ask-user-questions-tool-types";
+import {
+  formatAnswersSummary,
+  hasUnansweredRequired,
+  sanitizeAskUserQuestionAnswers,
+  type AskUserQuestion,
+  type AskUserQuestionAnswer,
+} from "../shared/ask-user-questions-tool-types";
+import {
+  ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
+  ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE,
+  buildAskUserQuestionsAnswerEntryData,
+  buildAskUserQuestionsRequestEntryData,
+  reduceAskUserQuestions,
+  type AskUserQuestionsCardState,
+} from "../shared/ask-user-questions-session";
 import { evaluateDangerousCommand, getDangerousPatternTimeoutMs } from "./dangerous-patterns";
 import {
   DEFAULT_PERMISSION_MODE,
@@ -298,6 +313,72 @@ export class AgentSessionWrapper implements SessionRuntime {
     });
     this.scheduleContextCompositionRefresh();
     this.resetIdleTimer();
+  }
+
+  postQuestions(toolCallId: string, questions: AskUserQuestion[]): void {
+    this.appendCustomEntry(
+      ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE,
+      buildAskUserQuestionsRequestEntryData(toolCallId, questions),
+    );
+    this.emit({
+      type: "ask_user_questions_request",
+      toolCallId,
+      questions,
+      ts: Date.now(),
+    });
+  }
+
+  private questionCards(): Map<string, AskUserQuestionsCardState> {
+    return reduceAskUserQuestions(this.inner.sessionManager.getEntries());
+  }
+
+  private async answerQuestions(toolCallId: string, answers: unknown): Promise<{ ok: true }> {
+    if (typeof toolCallId !== "string" || toolCallId === "") {
+      throw new Error("ask_user_questions_answer requires a toolCallId");
+    }
+    if (!Array.isArray(answers)) {
+      throw new Error("ask_user_questions_answer requires an answers array");
+    }
+    const card = this.questionCards().get(toolCallId);
+    if (!card) {
+      throw new Error(`ask_user_questions was never asked with tool call id ${toolCallId}`);
+    }
+    if (card.answer !== null) {
+      throw new Error(`ask_user_questions ${toolCallId} is already answered`);
+    }
+    const sanitized = sanitizeAskUserQuestionAnswers(
+      card.questions,
+      answers as AskUserQuestionAnswer[],
+    );
+    if (hasUnansweredRequired(card.questions, sanitized)) {
+      throw new Error("A required question is unanswered");
+    }
+    const summary = formatAnswersSummary(card.questions, sanitized);
+    const origin = buildMessageOriginEntryData(summary, { kind: "question-answer", toolCallId });
+    this.pendingPromptOrigins.push(origin);
+    if (!(await this.deliverAnswerPrompt(summary))) {
+      this.pendingPromptOrigins = this.pendingPromptOrigins.filter((item) => item !== origin);
+      throw new Error(`The answer for ${toolCallId} could not be sent to the agent`);
+    }
+    this.appendCustomEntry(
+      ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
+      buildAskUserQuestionsAnswerEntryData(toolCallId, sanitized),
+    );
+    this.emit({ type: "ask_user_questions_answer", toolCallId, answers: sanitized });
+    log.info("ask_user_questions answered", { sessionId: this.sessionId, toolCallId });
+    return { ok: true };
+  }
+
+  private deliverAnswerPrompt(summary: string): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      this.inner
+        .prompt(summary, { preflightResult: (disposition) => resolve(disposition !== "handled") })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          log.warn("answer prompt failed", { sessionId: this.sessionId, error: message });
+          resolve(false);
+        });
+    });
   }
 
   private consumePromptOrigin(event: { message?: unknown }): void {
@@ -762,14 +843,8 @@ export class AgentSessionWrapper implements SessionRuntime {
         return { resolved };
       }
 
-      case "ask_user_questions_decision": {
-        const toolCallId = command.toolCallId as string;
-        const decision = command.decision as
-          | AskUserQuestionsDecision
-          | AskUserQuestionsCancel;
-        const resolved = this.gates.resolveUserInput(toolCallId, decision);
-        return { resolved };
-      }
+      case "ask_user_questions_answer":
+        return this.answerQuestions(command.toolCallId as string, command.answers);
 
       default:
         throw new Error(`Unsupported command: ${type}`);
@@ -937,7 +1012,6 @@ export async function startRpcSession(
     let capturedSessionId: string | null = null;
     const capturedSource: WebToolSource = source;
     const wrapperRef: { current: AgentSessionWrapper | null } = { current: null };
-    const requestUserInputRef: { current: AgentSessionWrapper | null } = { current: null };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
     let visualRepliesPromptBlock: string | null = null;
@@ -1074,6 +1148,25 @@ export async function startRpcSession(
           });
         },
         (pi) => {
+          pi.on("tool_result", (event) => {
+            const w = wrapperRef.current;
+            if (!w) return;
+            stopTurnAfterQuestions({
+              toolName: event.toolName,
+              isError: event.isError,
+              isTurnRunning: w.inner.isStreaming,
+              batchToolCallCount: countBatchToolCalls(w.inner.agent?.state?.messages),
+              abort: () => {
+                log.info("ask_user_questions stopped a mixed tool batch", {
+                  sessionId: capturedSessionId,
+                  toolCallId: event.toolCallId,
+                });
+                void w.inner.abort();
+              },
+            });
+          });
+        },
+        (pi) => {
           pi.on("message_end", (event) => {
             const ev = event as { message?: { role?: string; provider?: string; model?: string; api?: string; usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number; cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; total?: number } }; timestamp?: number; stopReason?: string; errorMessage?: string } };
             const msg = ev.message;
@@ -1152,14 +1245,12 @@ export async function startRpcSession(
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),
         ...buildAskUserQuestionsTool({
-          requestUserInput: (toolCallId, questions) => {
-            const w = requestUserInputRef.current;
+          postQuestions: (toolCallId, questions) => {
+            const w = wrapperRef.current;
             if (!w) {
-              return Promise.reject(
-                new Error("ask_user_questions wrapper not initialized"),
-              );
+              throw new Error("ask_user_questions wrapper not initialized");
             }
-            return w.gates.requestUserInput({ toolCallId, questions, timeoutMs: null });
+            w.postQuestions(toolCallId, questions);
           },
           source: capturedSource,
         }),
@@ -1216,7 +1307,6 @@ export async function startRpcSession(
     );
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;
-    requestUserInputRef.current = wrapper;
     wrapper.start();
 
     const realSessionId = inner.sessionId as string;

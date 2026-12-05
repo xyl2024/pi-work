@@ -199,7 +199,8 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       ended,
       pendingPermission: pending,
       permissionTimedOut,
-      pendingAskUserQuestions: false,
+      askUserQuestions: runtime.askUserQuestions,
+      askUserQuestionAnswers: runtime.askUserQuestionAnswers,
       displayModel: model,
       currentModel: model,
       newSessionModel: null,
@@ -540,6 +541,9 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
         error = h5SessionErrorMessage(caught);
         notify();
       }
+    },
+    answerAskUserQuestions: async () => {
+      throw new Error("Question cards are unavailable on h5");
     },
     selectModel: async (next) => {
       model = next;

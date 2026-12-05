@@ -6,7 +6,7 @@ import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { Tooltip } from "../../ui/Tooltip";
-import { MessageCircle, CalendarClock, Bot, Webhook, MonitorSmartphone } from "lucide-react";
+import { MessageCircle, CalendarClock, Bot, Webhook, MonitorSmartphone, ListChecks } from "lucide-react";
 import { messageOriginDisplay } from "@/lib/shared/message-origin";
 import { copyText } from "@/lib/client/clipboard";
 import { SmartImage } from "../../ui/SmartImage";
@@ -33,6 +33,7 @@ const ORIGIN_ICON_COMPONENTS = {
   Bot,
   Webhook,
   MonitorSmartphone,
+  ListChecks,
 } as const;
 const BUBBLE_VERTICAL_EXTRA = 20;
 
@@ -81,7 +82,7 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
   const lightbox = useImageLightbox(imageGallery);
 
   const time = formatTime(message.timestamp);
-  const originDisplay = messageOriginDisplay(message.origin);
+  const originDisplay = messageOriginDisplay(message.origin, t);
   const OriginIcon = originDisplay.icon !== undefined ? ORIGIN_ICON_COMPONENTS[originDisplay.icon as keyof typeof ORIGIN_ICON_COMPONENTS] : undefined;
   const canNavigate = !!branchAnchorEntryId && !!onNavigate;
   const hasMetadata = !!time || canNavigate || !!content;
@@ -151,7 +152,7 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
             </svg>
           )}
         </div>
-        {originDisplay.label !== undefined && originDisplay.hover !== undefined ? (
+        {originDisplay.hover !== undefined && originDisplay.label !== undefined ? (
           <Tooltip content={t(originDisplay.hover.key, originDisplay.hover.params)}>
             <span
               style={{

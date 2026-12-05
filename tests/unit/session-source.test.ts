@@ -60,7 +60,8 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     contextUsage: null,
     sessionStats: null,
     contextComposition: null,
-    askUserQuestionsPending: false,
+    askUserQuestions: new Map(),
+    askUserQuestionAnswers: new Map(),
     queuedCount: 0,
     ended: false,
     pendingPermission: null,
@@ -132,6 +133,9 @@ class FakeDesktopStore {
     respondPermission: async (toolCallId, decision) => {
       this.log.push(`permission:${toolCallId}:${decision}`);
     },
+    answerAskUserQuestions: async (toolCallId, answers) => {
+      this.log.push(`answers:${toolCallId}:${answers.length}`);
+    },
     setModel: async (model) => {
       this.log.push(`model:${model.provider}/${model.modelId}`);
     },
@@ -179,7 +183,6 @@ describe("deriveDesktopSessionSourceState", () => {
         permissionMode: "full_access",
         isNew: false,
         queuedCount: 2,
-        askUserQuestionsPending: true,
       }),
     );
 
@@ -191,10 +194,40 @@ describe("deriveDesktopSessionSourceState", () => {
     expect(state.thinkingLevel).toBe("high");
     expect(state.permissionMode).toBe("full_access");
     expect(state.queuedCount).toBe(2);
-    expect(state.pendingAskUserQuestions).toBe(true);
     expect(state.ended).toBe(false);
     expect(state.pendingPermission).toBeNull();
     expect(state.permissionTimedOut).toBe(false);
+  });
+
+  it("提问卡与乐观答案原样搬进接口状态", () => {
+    const card = {
+      toolCallId: "call-1",
+      questions: [
+        {
+          question: "Where?",
+          header: "Location",
+          multiSelect: false,
+          required: true,
+          options: [
+            { label: "src", description: "a" },
+            { label: "tests", description: "b" },
+          ],
+        },
+      ],
+      timestamp: 1,
+      answer: null,
+    };
+    const answer = { questionIndex: 0, selectedLabels: ["src"], otherText: null };
+    const store = new FakeDesktopStore();
+    store.update({
+      askUserQuestions: new Map([[card.toolCallId, card]]),
+      askUserQuestionAnswers: new Map([[card.toolCallId, [answer]]]),
+    });
+
+    const state = store.source().getState();
+
+    expect(state.askUserQuestions.get("call-1")).toEqual(card);
+    expect(state.askUserQuestionAnswers.get("call-1")).toEqual([answer]);
   });
 
   it("错误态先报载入错误再报运行错误", () => {

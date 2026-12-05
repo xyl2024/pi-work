@@ -17,6 +17,11 @@ import type {
 } from "@/lib/shared/types";
 import type { SessionEntry as PiSessionEntry } from "@earendil-works/pi-coding-agent";
 import { isMessageOriginEntryData, MESSAGE_ORIGIN_ENTRY_TYPE } from "@/lib/shared/message-origin";
+import {
+  ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
+  ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE,
+  reduceAskUserQuestions,
+} from "@/lib/shared/ask-user-questions-session";
 import { normalizeToolCalls } from "@/lib/shared/normalize";
 import { cleanFirstMessage } from "@/lib/shared/session-title";
 import {
@@ -95,12 +100,12 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
 
   let targetLeaf: SessionEntry | undefined;
   if (leafId === null) {
-    return { messages: [], entryIds: [], entryTimestamps: [], thinkingLevel: piCtx.thinkingLevel, model: piCtx.model, compactionPoints: [], changeMarkers: [] };
+    return { messages: [], entryIds: [], entryTimestamps: [], thinkingLevel: piCtx.thinkingLevel, model: piCtx.model, compactionPoints: [], changeMarkers: [], askUserQuestions: [] };
   }
   if (leafId) targetLeaf = byId.get(leafId);
   if (!targetLeaf) targetLeaf = entries[entries.length - 1];
   if (!targetLeaf) {
-    return { messages: [], entryIds: [], entryTimestamps: [], thinkingLevel: piCtx.thinkingLevel, model: piCtx.model, compactionPoints: [], changeMarkers: [] };
+    return { messages: [], entryIds: [], entryTimestamps: [], thinkingLevel: piCtx.thinkingLevel, model: piCtx.model, compactionPoints: [], changeMarkers: [], askUserQuestions: [] };
   }
 
   const path: SessionEntry[] = [];
@@ -156,6 +161,15 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       entryTimestamps.push(Number.isFinite(ts) ? ts : undefined);
     }
   }
+
+  const askUserQuestions = reduceAskUserQuestions(
+    path.slice(compactedBefore).filter(
+      (entry) =>
+        entry.type === "custom" &&
+        ((entry as unknown as { customType?: string }).customType === ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE ||
+          (entry as unknown as { customType?: string }).customType === ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE),
+    ) as unknown as { customType?: string; data?: unknown }[],
+  );
 
   const visibleEntryIds = new Set(entryIds);
   const compactionPoints: CompactionPoint[] = [];
@@ -222,6 +236,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     model: piCtx.model,
     compactionPoints,
     changeMarkers,
+    askUserQuestions: [...askUserQuestions.values()],
   };
 }
 

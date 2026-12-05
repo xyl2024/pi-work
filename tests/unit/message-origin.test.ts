@@ -8,6 +8,7 @@ import {
   messageOriginDisplay,
   normalizeMessageOrigin,
 } from "@/lib/shared/message-origin";
+import { ZH_TRANSLATIONS } from "@/lib/shared/i18n-dict";
 
 describe("normalizeMessageOrigin (缺省回退)", () => {
   it("无标记回落到网页端", () => {
@@ -60,6 +61,7 @@ describe("isMessageOrigin (类型守卫)", () => {
     ).toBe(true);
     expect(isMessageOrigin({ kind: "open-api", cwd: "/work", name: "work" })).toBe(true);
     expect(isMessageOrigin({ kind: "h5", cwd: "/work", name: "work" })).toBe(true);
+    expect(isMessageOrigin({ kind: "question-answer", toolCallId: "call-1" })).toBe(true);
   });
 
   it("拒绝非法形状（含字段缺失、类型不对）", () => {
@@ -71,6 +73,8 @@ describe("isMessageOrigin (类型守卫)", () => {
     expect(isMessageOrigin({ kind: "open-api", cwd: "", name: "work" })).toBe(false);
     expect(isMessageOrigin({ kind: "h5", cwd: "/work" })).toBe(false);
     expect(isMessageOrigin({ kind: "h5", cwd: "/work", name: "" })).toBe(false);
+    expect(isMessageOrigin({ kind: "question-answer" })).toBe(false);
+    expect(isMessageOrigin({ kind: "question-answer", toolCallId: "" })).toBe(false);
   });
 });
 
@@ -167,6 +171,27 @@ describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
       key: "Message from H5 {project}",
       params: { project: "demo" },
     });
+  });
+
+  it("提问答案：清单图标 + 提问答案标签 + 表单来源的悬停键", () => {
+    const d = messageOriginDisplay(
+      { kind: "question-answer", toolCallId: "call-1" },
+      (key) => ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key,
+    );
+    expect(d.icon).toBe("ListChecks");
+    expect(d.label).toBe("提问答案");
+    expect(d.hover).toEqual({
+      key: "Answer submitted from a question card",
+      params: {},
+    });
+  });
+
+  it("其它来源的名称原样显示，不当作 i18n 键处理", () => {
+    const d = messageOriginDisplay(
+      { kind: "channel", channelId: "c", provider: "wechat", name: "互助群" },
+      (key) => ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key,
+    );
+    expect(d.label).toBe("互助群");
   });
 
   it("网页端（含缺省）：无替换图标/名称/悬停，渲染走现有头像", () => {

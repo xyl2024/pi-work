@@ -1,12 +1,5 @@
 import type { SessionEvent } from "../shared/session-events";
 import {
-  ASK_USER_QUESTIONS_REPLY_MAX,
-  type AskUserQuestion,
-  type AskUserQuestionsCancel,
-  type AskUserQuestionsDecision,
-  type UserInputResolution,
-} from "../shared/ask-user-questions-tool-types";
-import {
   DEFAULT_PERMISSION_MODE,
   type SessionPermissionMode,
 } from "../shared/permission-mode";
@@ -25,12 +18,6 @@ export interface PermissionGateRequest {
   timeoutMs: number | null;
 }
 
-export interface UserInputGateRequest {
-  toolCallId: string;
-  questions: AskUserQuestion[];
-  timeoutMs: number | null;
-}
-
 export type GateOutcome =
   | { decision: "allow" }
   | { decision: "deny"; reason: string };
@@ -40,24 +27,13 @@ export interface InteractionGatesOptions {
   permissionMode?: () => SessionPermissionMode;
 }
 
-type GateKind = "permission" | "user_input";
-
 interface PendingGate {
-  kind: GateKind;
   promise: Promise<unknown>;
   settle(decision: unknown): void;
   reject(reason: string): void;
   memoKey: string | null;
   event: SessionEvent;
   deadline: ReturnType<typeof setTimeout> | null;
-}
-
-interface OpenGateParams<Decision> {
-  kind: GateKind;
-  toolCallId: string;
-  event: SessionEvent;
-  memoKey: string | null;
-  deadline: { timeoutMs: number; lapse: Decision } | null;
 }
 
 export class InteractionGates {
@@ -73,7 +49,6 @@ export class InteractionGates {
     }
     if (this.allowedRules.has(request.rule)) return { decision: "allow" };
     const decision = await this.openGate<PermissionDecision>({
-      kind: "permission",
       toolCallId: request.toolCallId,
       event: {
         type: "permission_request",
@@ -92,61 +67,11 @@ export class InteractionGates {
   }
 
   resolvePermission(toolCallId: string, decision: PermissionDecision): boolean {
-    const gate = this.takeGate(toolCallId, "permission");
+    const gate = this.takeGate(toolCallId);
     if (!gate) return false;
     if (decision === "allow_similar" && gate.memoKey) this.allowedRules.add(gate.memoKey);
     gate.settle(decision);
     log.info("permission resolved", { toolCallId, decision });
-    return true;
-  }
-
-  requestUserInput(request: UserInputGateRequest): Promise<UserInputResolution> {
-    return this.openGate<UserInputResolution>({
-      kind: "user_input",
-      toolCallId: request.toolCallId,
-      event: {
-        type: "ask_user_questions_request",
-        toolCallId: request.toolCallId,
-        questions: request.questions,
-        ts: Date.now(),
-      },
-      memoKey: null,
-      deadline:
-        request.timeoutMs === null
-          ? null
-          : { timeoutMs: request.timeoutMs, lapse: { kind: "cancelled" } },
-    });
-  }
-
-  resolveUserInput(
-    toolCallId: string,
-    decision: AskUserQuestionsDecision | AskUserQuestionsCancel,
-  ): boolean {
-    const gate = this.takeGate(toolCallId, "user_input");
-    if (!gate) return false;
-    if ("cancelled" in decision && decision.cancelled) {
-      const message = (decision.message ?? "")
-        .trim()
-        .slice(0, ASK_USER_QUESTIONS_REPLY_MAX);
-      if (message.length > 0) {
-        gate.settle({ kind: "replied", message });
-        log.info("ask_user_questions cancelled with a note", { toolCallId });
-      } else {
-        gate.settle({ kind: "cancelled" });
-        log.info("ask_user_questions cancelled", { toolCallId });
-      }
-    } else if ("answers" in decision) {
-      gate.settle({ kind: "answered", answers: decision.answers });
-      log.info("ask_user_questions answered", {
-        toolCallId,
-        answerCount: decision.answers.filter((a) => a.selectedLabels.length > 0).length,
-      });
-    } else {
-      gate.settle({ kind: "cancelled" });
-      log.warn("ask_user_questions unknown decision shape, treated as cancel", {
-        toolCallId,
-      });
-    }
     return true;
   }
 
@@ -155,9 +80,8 @@ export class InteractionGates {
   }
 
   invalidatePermissions(): void {
-    for (const [toolCallId, gate] of [...this.pending]) {
-      if (gate.kind !== "permission") continue;
-      const taken = this.takeGate(toolCallId, "permission");
+    for (const toolCallId of [...this.pending.keys()]) {
+      const taken = this.takeGate(toolCallId);
       if (!taken) continue;
       taken.settle("deny");
       log.info("pending permission denied on disconnect", { toolCallId });
@@ -180,7 +104,12 @@ export class InteractionGates {
     log.info("session permission memo cleared");
   }
 
-  private openGate<Decision>(params: OpenGateParams<Decision>): Promise<Decision> {
+  private openGate<Decision>(params: {
+    toolCallId: string;
+    event: SessionEvent;
+    memoKey: string | null;
+    deadline: { timeoutMs: number; lapse: Decision } | null;
+  }): Promise<Decision> {
     const existing = this.pending.get(params.toolCallId);
     if (existing) return existing.promise as Promise<Decision>;
 
@@ -191,7 +120,6 @@ export class InteractionGates {
       rejectWait = reject;
     });
     const gate: PendingGate = {
-      kind: params.kind,
       promise,
       settle: (decision) => resolveWait(decision as Decision),
       reject: rejectWait,
@@ -207,7 +135,6 @@ export class InteractionGates {
         if (!this.pending.delete(params.toolCallId)) return;
         log.warn("gate timed out, settling with its deadline decision", {
           toolCallId: params.toolCallId,
-          kind: params.kind,
           timeoutMs,
         });
         resolveWait(lapse);
@@ -217,16 +144,15 @@ export class InteractionGates {
     this.options.emit(gate.event);
     log.info("gate opened", {
       toolCallId: params.toolCallId,
-      kind: params.kind,
       event: params.event.type,
       timeoutMs: params.deadline?.timeoutMs ?? null,
     });
     return promise;
   }
 
-  private takeGate(toolCallId: string, kind: GateKind): PendingGate | null {
+  private takeGate(toolCallId: string): PendingGate | null {
     const gate = this.pending.get(toolCallId);
-    if (!gate || gate.kind !== kind) return null;
+    if (!gate) return null;
     this.pending.delete(toolCallId);
     if (gate.deadline) clearTimeout(gate.deadline);
     return gate;
