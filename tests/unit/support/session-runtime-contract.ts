@@ -53,9 +53,10 @@ const SECOND_QUESTION = {
 function gateRequest(toolCallId: string): PermissionGateRequest {
   return {
     toolCallId,
-    rule: "rm-rf",
-    command: "rm -rf /",
-    what: "rm -rf /",
+    kind: "escalation",
+    command: "make -C /opt/toolchain",
+    targetMode: "full-access",
+    justification: "the toolchain lives outside the project",
     timeoutMs: 60_000,
   };
 }
@@ -322,7 +323,7 @@ export function runSessionRuntimeContractTests(
       expect(runtime.snapshotPendingGates()).toEqual([]);
     });
 
-    it("carries a dangerous-command gate from the request to the decision", async () => {
+    it("carries an escalation gate from the request to the decision", async () => {
       const probe = await take();
       const received: SessionEvent[] = [];
       probe.runtime.onEvent((event) => received.push(event));
@@ -330,8 +331,9 @@ export function runSessionRuntimeContractTests(
       const request = {
         type: "permission_request",
         toolCallId: "call-1",
-        ruleName: "rm-rf",
-        command: "rm -rf /",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
       };
       expect(received).toEqual([request]);
       expect(probe.runtime.snapshotPendingGates()).toEqual([request]);
@@ -439,9 +441,10 @@ export function runSessionRuntimeContractTests(
       const probe = await take();
       const outcome = probe.openPermissionGate({
         toolCallId: "call-late",
-        rule: "rm-rf",
-        command: "rm -rf /",
-        what: "rm -rf /",
+        kind: "escalation",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
         timeoutMs: 10,
       });
       await expect(outcome).resolves.toMatchObject({ decision: "deny" });

@@ -113,9 +113,10 @@ function makeGates() {
 
 const gate = (toolCallId: string) => ({
   toolCallId,
-  rule: "rm -rf",
-  command: "rm -rf build",
-  what: 'the dangerous-command rule "rm -rf"',
+  kind: "escalation" as const,
+  command: "make -C /opt/toolchain",
+  targetMode: "full-access" as const,
+  justification: "the toolchain lives outside the project",
   timeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
 });
 

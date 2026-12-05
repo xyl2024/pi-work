@@ -161,7 +161,7 @@ describe("selectSectionLeave", () => {
   });
 
   it("stops asking on close once the left page was discarded", () => {
-    const afterDiscard = discardOnLeave(dirtyState("dangerous-commands"), "dangerous-commands", "profile");
+    const afterDiscard = discardOnLeave(dirtyState("network-proxy"), "network-proxy", "profile");
     expect(selectCloseConfirmKey(afterDiscard)).toBeNull();
   });
 });

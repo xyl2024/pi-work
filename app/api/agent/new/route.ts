@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { existsSync } from "fs";
 import { startSessionRuntime } from "@/lib/server/session-runtime-open";
-import { getFullAccessByDefault } from "@/lib/server/dangerous-patterns";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import {
   DEFAULT_APPROVAL_POLICY,
+  DEFAULT_SANDBOX_POLICY,
   isSandboxMode,
-  parseSandboxPolicy,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
 
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
 
     const sandboxPolicy: SandboxPolicy = isSandboxMode(sandboxMode)
       ? { mode: sandboxMode, approval: DEFAULT_APPROVAL_POLICY }
-      : parseSandboxPolicy(getFullAccessByDefault() ? "full_access" : undefined);
+      : { ...DEFAULT_SANDBOX_POLICY };
 
     const tempKey = `__new__${Date.now()}`;
     const { runtime: session, realSessionId } = await startSessionRuntime({

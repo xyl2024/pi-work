@@ -51,11 +51,12 @@ function fakeWrapper(
   return { wrapper, events };
 }
 
-const gateRequest = (toolCallId: string, rule: string) => ({
+const gateRequest = (toolCallId: string) => ({
   toolCallId,
-  rule,
-  command: "rm -rf build",
-  what: `the dangerous-command rule "${rule}"`,
+  kind: "escalation" as const,
+  command: "make -C /opt/toolchain",
+  targetMode: "full-access" as const,
+  justification: "the toolchain lives outside the project",
   timeoutMs: null,
 });
 
@@ -111,7 +112,7 @@ describe("set_sandbox_mode", () => {
     const { wrapper, events } = fakeWrapper("scheduled-escalation-1", "scheduled", WRITE_PROJECT_ASK, true);
 
     const outcome = await wrapper.gates.runPermissionGate({
-      ...gateRequest("call-esc", "sandbox-escalation"),
+      ...gateRequest("call-esc"),
       targetMode: "full-access",
       justification: "needs a toolchain outside the project",
     });
@@ -134,7 +135,7 @@ describe("set_sandbox_mode", () => {
     );
 
     const outcome = await wrapper.gates.runPermissionGate({
-      ...gateRequest("call-esc", "sandbox-escalation"),
+      ...gateRequest("call-esc"),
       targetMode: "full-access",
       justification: "needs a toolchain outside the project",
     });
@@ -150,7 +151,7 @@ describe("set_sandbox_mode", () => {
     const { wrapper, events } = fakeWrapper("attended-1");
 
     const pending = wrapper.gates.runPermissionGate({
-      ...gateRequest("call-esc", "sandbox-escalation"),
+      ...gateRequest("call-esc"),
       targetMode: "full-access",
       justification: "needs a toolchain outside the project",
     });
@@ -162,7 +163,7 @@ describe("set_sandbox_mode", () => {
 
   it("neither approves nor denies a gate that is already waiting", async () => {
     const { wrapper } = fakeWrapper("toggling-session-4");
-    const pending = wrapper.gates.runPermissionGate(gateRequest("call-1", "rm -rf"));
+    const pending = wrapper.gates.runPermissionGate(gateRequest("call-1"));
     let settled = false;
     void pending.then(() => {
       settled = true;

@@ -43,7 +43,7 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
   const commandText = truncated
     ? request.command.slice(0, COMMAND_PREVIEW_MAX) + "\n…"
     : request.command;
-  const targetMode = request.targetMode && isSandboxMode(request.targetMode) ? request.targetMode : null;
+  const targetMode = isSandboxMode(request.targetMode) ? request.targetMode : null;
   const allowLabel = targetMode
     ? t("Allow {mode} for this call only").replace("{mode}", t(SANDBOX_MODE_LABEL[targetMode]))
     : t("Allow once");
@@ -84,16 +84,11 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)" }}>
-          {targetMode ? t("One call with a wider sandbox") : t("Permission required")}
+          {t("One call with a wider sandbox")}
         </div>
         {targetMode && (
           <div style={{ fontSize: 12, color: "var(--text)" }}>
             {t("Allow {mode} for this call only").replace("{mode}", t(SANDBOX_MODE_LABEL[targetMode]))}
-          </div>
-        )}
-        {!targetMode && (
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {t("Rule: {name}").replace("{name}", request.ruleName)}
           </div>
         )}
         {request.justification && (
@@ -102,9 +97,7 @@ export function PermissionDialog({ request, decisions = DEFAULT_DECISIONS, onDec
           </div>
         )}
         <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          {targetMode
-            ? t("Agent wants to run this now:")
-            : t("Agent wants to run a potentially dangerous command:")}
+          {t("Agent wants to run this now:")}
         </div>
         <pre
           style={{

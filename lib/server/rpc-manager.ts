@@ -74,9 +74,8 @@ import {
   reduceAskUserQuestions,
   type AskUserQuestionsCardState,
 } from "../shared/ask-user-questions-session";
-import { evaluateDangerousCommand, getDangerousPatternTimeoutMs } from "./dangerous-patterns";
+import { matchSelfKillCommand } from "./self-protection";
 import {
-  DEFAULT_PERMISSION_MODE,
   isBackgroundSessionSource,
   resolveRequestedPermissionMode,
   type SessionPermissionMode,
@@ -85,7 +84,6 @@ import {
   DEFAULT_SANDBOX_POLICY,
   isSandboxMode,
   isSandboxPolicy,
-  legacyPermissionModeOf,
   parseSandboxPolicy,
   type SandboxMode,
   type SandboxPolicy,
@@ -93,7 +91,7 @@ import {
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
 import { resolveSandboxPolicy } from "./sandbox/policy";
 import { type EscalationAsker } from "./sandbox/escalation";
-import { SANDBOX_ESCALATION_RULE, sandboxEscalationSubject } from "../shared/sandbox-denial";
+import { sandboxEscalationSubject } from "../shared/sandbox-denial";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
 import { createPiWorkEditTool, createPiWorkReadTool, createPiWorkWriteTool } from "./pi-work-fs-tools";
 import { waitCommandTool } from "./wait-command-tool";
@@ -1044,9 +1042,8 @@ export async function startRpcSession(
       if (!w) return { decision: "deny", reason: "Denied: nobody could approve this request." };
       return w.gates.runPermissionGate({
         toolCallId: ask.toolCallId,
-        rule: SANDBOX_ESCALATION_RULE,
+        kind: "escalation",
         command: ask.subject,
-        what: sandboxEscalationSubject(ask.targetMode),
         deniedSubject: sandboxEscalationSubject(ask.targetMode),
         targetMode: ask.targetMode,
         justification: ask.justification,
@@ -1161,34 +1158,16 @@ export async function startRpcSession(
             const isShellCall =
               isToolCallEventType("bash", event) || isToolCallEventType("powershell", event);
             if (!isShellCall) return;
-            const command = event.input.command;
-            const verdict = evaluateDangerousCommand(
-              command,
-              wrapperRef.current?.sandboxPolicy
-              ? legacyPermissionModeOf(wrapperRef.current.sandboxPolicy, false)
-              : DEFAULT_PERMISSION_MODE,
-            );
-            if (verdict.kind === "self_protected") {
-              log.warn("self-protection blocked shell command", { command, reason: verdict.reason });
-              return {
-                block: true,
-                reason: `The command was blocked by self-protection: ${verdict.reason}. Don't try it again and tell the user what you want to do.`,
-              };
-            }
-            if (verdict.kind !== "matched") return;
-            const w = wrapperRef.current;
-            if (!w) return;
-            const outcome = await w.gates.runPermissionGate({
-              toolCallId: event.toolCallId,
-              rule: verdict.ruleName,
-              command,
-              what: `the dangerous-command rule "${verdict.ruleName}"`,
-              timeoutMs: options.permissionGateTimeoutMs ?? getDangerousPatternTimeoutMs(),
+            const selfKill = matchSelfKillCommand(event.input.command);
+            if (!selfKill) return;
+            log.warn("self-protection blocked shell command", {
+              command: event.input.command,
+              reason: selfKill.reason,
             });
-            if (outcome.decision === "deny") {
-              return { block: true, reason: outcome.reason };
-            }
-            return undefined;
+            return {
+              block: true,
+              reason: `The command was blocked by self-protection: ${selfKill.reason}. Don't try it again and tell the user what you want to do.`,
+            };
           });
         },
         (pi) => {

@@ -32,7 +32,6 @@ type PermissionRef = {
   current: {
     addRequest: (request: {
       toolCallId: string;
-      ruleName: string;
       command: string;
       targetMode?: string;
       justification?: string;
@@ -124,7 +123,6 @@ function performEffect(
       if (!sid) return;
       permissionsRef.current?.addRequest({
         toolCallId: effect.toolCallId,
-        ruleName: effect.ruleName,
         command: effect.command,
         ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
         ...(effect.justification ? { justification: effect.justification } : {}),

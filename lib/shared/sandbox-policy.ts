@@ -1,5 +1,3 @@
-import type { SessionPermissionMode } from "./permission-mode";
-
 export const SANDBOX_MODES = ["read-only", "workspace-write", "full-access"] as const;
 
 export type SandboxMode = (typeof SANDBOX_MODES)[number];
@@ -83,15 +81,6 @@ export function parseStoredSandboxPolicy(raw: string | null | undefined): Sandbo
 
 export function sameSandboxPolicy(a: SandboxPolicy, b: SandboxPolicy): boolean {
   return a.mode === b.mode && a.approval === b.approval;
-}
-
-export function legacyPermissionModeOf(
-  policy: SandboxPolicy,
-  background: boolean,
-): SessionPermissionMode {
-  if (policy.mode === "full-access") return "full_access";
-  if (policy.approval === "never" || background) return "auto_deny";
-  return "confirm";
 }
 
 export const SANDBOX_MODE_LABEL: Record<SandboxMode, string> = {

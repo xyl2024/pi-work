@@ -1,8 +1,5 @@
 import type { SessionEvent } from "../shared/session-events";
-import {
-  DEFAULT_SANDBOX_POLICY,
-  type SandboxPolicy,
-} from "../shared/sandbox-policy";
+import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "../shared/sandbox-policy";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
@@ -19,12 +16,11 @@ export function isPermissionDecision(value: unknown): value is PermissionDecisio
 
 export interface PermissionGateRequest {
   toolCallId: string;
-  rule: string;
+  kind: "escalation";
   command: string;
-  what: string;
   deniedSubject?: string;
-  targetMode?: string;
-  justification?: string;
+  targetMode: SandboxMode;
+  justification: string;
   timeoutMs: number | null;
   signal?: AbortSignal;
 }
@@ -90,8 +86,8 @@ export class InteractionGates {
 
   private noApproverOutcome(request: PermissionGateRequest): string {
     const context: GateContext = {
-      targetMode: request.targetMode ?? null,
-      justification: request.justification ?? null,
+      targetMode: request.targetMode,
+      justification: request.justification,
     };
     this.audit({ phase: "asked", requestId: request.toolCallId, ...context });
     this.audit({
@@ -176,8 +172,8 @@ export class InteractionGates {
     if (existing) return existing.promise;
 
     const context: GateContext = {
-      targetMode: request.targetMode ?? null,
-      justification: request.justification ?? null,
+      targetMode: request.targetMode,
+      justification: request.justification,
     };
 
     let resolveWait!: (decision: PermissionDecision) => void;
@@ -190,10 +186,9 @@ export class InteractionGates {
       event: {
         type: "permission_request",
         toolCallId: request.toolCallId,
-        ruleName: request.rule,
         command: request.command,
-        ...(context.targetMode ? { targetMode: context.targetMode } : {}),
-        ...(context.justification ? { justification: context.justification } : {}),
+        targetMode: request.targetMode,
+        justification: request.justification,
       },
       context,
       deadline: null,
@@ -264,17 +259,11 @@ export class InteractionGates {
 }
 
 function neverAsksReason(request: PermissionGateRequest): string {
-  if (request.targetMode) {
-    return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
-  }
-  return `Blocked: ${request.what} matches a dangerous-command rule, and this session never asks for approval. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+  return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
 }
 
 function noApproverReason(request: PermissionGateRequest): string {
-  if (request.targetMode) {
-    return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
-  }
-  return `Blocked: ${request.what} matches a dangerous-command rule, and nobody can approve it in this unattended session. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+  return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {

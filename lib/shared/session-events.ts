@@ -113,7 +113,6 @@ export type SessionEvent =
   | {
       type: "permission_request";
       toolCallId: string;
-      ruleName: string;
       command: string;
       targetMode?: string;
       justification?: string;
@@ -297,7 +296,6 @@ export type SessionEventEffect =
   | {
       kind: "enqueue_permission_request";
       toolCallId: string;
-      ruleName: string;
       command: string;
       targetMode?: string;
       justification?: string;
@@ -569,7 +567,6 @@ function reduceReducedSessionEvent(
           {
             kind: "enqueue_permission_request",
             toolCallId: event.toolCallId,
-            ruleName: event.ruleName,
             command: event.command,
             ...(event.targetMode ? { targetMode: event.targetMode } : {}),
             ...(event.justification ? { justification: event.justification } : {}),

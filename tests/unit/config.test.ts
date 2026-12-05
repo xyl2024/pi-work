@@ -61,6 +61,19 @@ describe("config: in-process cache", () => {
     expect(readFileSync(configPath, "utf8")).toContain("load_pi_docs: true");
   });
 
+  it("ignores a retired dangerous_patterns block instead of failing to start", () => {
+    writeFileSync(
+      configPath,
+      "dangerous_patterns:\n  rules:\n    - name: rm-rf\n      pattern: rm -rf\n  timeout_ms: 1000\n  full_access_by_default: true\nload_pi_docs: false\n",
+      "utf8",
+    );
+
+    const config = readConfig();
+
+    expect(config.load_pi_docs).toBe(false);
+    expect("dangerous_patterns" in config).toBe(false);
+  });
+
   it("defaults the text selection toolbar on and parses an explicit off", () => {
     rmSync(configPath, { force: true });
     expect(readConfig().text_selection_toolbar.enabled).toBe(true);

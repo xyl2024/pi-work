@@ -215,10 +215,9 @@ describe("h5 session source actions", () => {
   it("answers a permission request once and clears the card", async () => {
     const { port, source } = await opened();
 
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
     expect(source.getState().pendingPermission).toEqual({
       toolCallId: "tc1",
-      ruleName: "rm",
       command: "rm -rf /",
     });
 
@@ -234,7 +233,6 @@ describe("h5 session source actions", () => {
     port.push({
       type: "permission_request",
       toolCallId: "tc9",
-      ruleName: "sandbox-escalation",
       command: "make -C /opt/toolchain",
       targetMode: "full-access",
       justification: "the toolchain lives outside the project",
@@ -242,7 +240,6 @@ describe("h5 session source actions", () => {
 
     expect(source.getState().pendingPermission).toEqual({
       toolCallId: "tc9",
-      ruleName: "sandbox-escalation",
       command: "make -C /opt/toolchain",
       targetMode: "full-access",
       justification: "the toolchain lives outside the project",
@@ -253,7 +250,7 @@ describe("h5 session source actions", () => {
     vi.useFakeTimers();
     try {
       const { port, source } = await opened();
-      port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+      port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
       vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
 
@@ -327,7 +324,7 @@ describe("h5 session source failure states", () => {
     vi.useFakeTimers();
     try {
       const { port, source } = await opened();
-      port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+      port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
       vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
 
@@ -344,7 +341,7 @@ describe("h5 session source failure states", () => {
 
   it("denies the pending command when the stream drops", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
     port.push({ type: "h5_connection_lost" });
 
@@ -354,7 +351,7 @@ describe("h5 session source failure states", () => {
 
   it("denies the pending command when the page goes away", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
     source.denyPendingPermission();
     await Promise.resolve();
@@ -365,7 +362,7 @@ describe("h5 session source failure states", () => {
 
   it("says the confirmation lapsed when the visitor switches sessions", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
     await source.switchSession("s9");
 
@@ -440,7 +437,7 @@ describe("h5 session source failure states", () => {
 
   it("says the confirmation is stale when its gate is already gone", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
     port.permissionResolved = false;
 
     await source.respondPermission("tc1", "allowed_once");
