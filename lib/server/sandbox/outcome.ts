@@ -1,4 +1,5 @@
 import type { SandboxMode } from "../../shared/sandbox-policy";
+import { sandboxDenialText } from "../../shared/sandbox-denial";
 import type { ConfineResult, SandboxEnforcement } from "./contracts";
 
 interface BackendDialect {
@@ -49,11 +50,67 @@ export function sandboxRefusalReport(
   };
 }
 
-export function sandboxDenialMarker(mode: SandboxMode): string {
-  return [
-    `[sandbox: file access denied under ${mode} mode]`,
-    "The sandbox blocked this write. Retry once with a wider mode that is just enough for the command, and give a justification; otherwise choose a path the current mode allows.",
-  ].join("\n");
+export function sandboxDenialReport(input: {
+  mode: SandboxMode;
+  enforcement: SandboxEnforcement;
+  detail?: string;
+}): SandboxCallReport {
+  const detail = input.detail ? `\n${input.detail}` : "";
+  return {
+    mode: input.mode,
+    denied: true,
+    enforcement: input.enforcement,
+    failure: null,
+    note: `${sandboxDenialText(input.mode)}${detail}`,
+  };
+}
+
+export interface SandboxStructuredField {
+  readonly mode: SandboxMode;
+  readonly denied: boolean;
+  readonly enforcement: SandboxEnforcement;
+  readonly failure: SandboxFailureKind | null;
+}
+
+export function sandboxField(report: SandboxCallReport): SandboxStructuredField {
+  return {
+    mode: report.mode,
+    denied: report.denied,
+    enforcement: report.enforcement,
+    failure: report.failure,
+  };
+}
+
+export interface SandboxReportedResult {
+  content: readonly { type: string; text?: string }[];
+  isError?: boolean;
+  structuredContent?: unknown;
+}
+
+export function applySandboxReport<T extends SandboxReportedResult>(
+  result: T,
+  report: SandboxCallReport | null,
+): T {
+  if (!report) return result;
+  const structuredContent = {
+    ...((result.structuredContent as Record<string, unknown> | undefined) ?? {}),
+    sandbox: sandboxField(report),
+  };
+  const note = report.note;
+  if (note === null) return { ...result, structuredContent };
+  if (report.failure !== null) {
+    return { ...result, isError: true, content: [{ type: "text", text: note }], structuredContent };
+  }
+  if (report.denied) {
+    const text = result.content.map((part) => part.text ?? "").join("\n");
+    return {
+      ...result,
+      isError: true,
+      content: [{ type: "text", text: text ? `${text}\n\n${note}` : note }],
+      structuredContent,
+    };
+  }
+  return { ...result, structuredContent };
 }
 
 export function sandboxUnavailableMessage(reason: string): string {

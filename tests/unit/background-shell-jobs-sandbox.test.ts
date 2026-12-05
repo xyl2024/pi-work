@@ -8,6 +8,7 @@ import { waitCommandTool } from "@/lib/server/wait-command-tool";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import type { SandboxBackend, SandboxBackends, ShellArgv } from "@/lib/server/sandbox/backend";
 import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import { sandboxDenialText } from "@/lib/shared/sandbox-denial";
 
 interface TextResult {
   content: Array<{ type: string; text?: string }>;
@@ -187,7 +188,7 @@ describe("commands run through the sandbox backend", () => {
 
     const text = textOf(result);
     expect(text).toContain("[sandbox: file access denied under workspace-write mode]");
-    expect(text).toContain("Retry once with a wider mode");
+    expect(text).toContain(sandboxDenialText("workspace-write"));
     expect(result.isError).toBe(true);
     expect(result.structuredContent?.sandbox).toEqual({
       mode: "workspace-write",

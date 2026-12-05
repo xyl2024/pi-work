@@ -18,7 +18,7 @@ import {
 import {
   classifySandboxStderr,
   sandboxBackendFailedMessage,
-  sandboxDenialMarker,
+  sandboxDenialReport,
   sandboxRefusalReport,
   type SandboxCallReport,
 } from "@/lib/server/sandbox/outcome";
@@ -564,7 +564,7 @@ async function execInShell(input: {
       const mode = resolvedSandbox.mode;
       const verdict = classifySandboxStderr(backend, stderrTail.text());
       if (verdict === "denied") {
-        input.options.onSandbox?.({ mode, denied: true, enforcement, failure: null, note: sandboxDenialMarker(mode) });
+        input.options.onSandbox?.(sandboxDenialReport({ mode, enforcement }));
         return;
       }
       if (verdict === "backend-failed") {

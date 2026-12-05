@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   classifySandboxStderr,
   sandboxBackendFailedMessage,
-  sandboxDenialMarker,
+  sandboxDenialReport,
   sandboxUnavailableMessage,
 } from "@/lib/server/sandbox/outcome";
+import { SandboxDeniedError } from "@/lib/server/sandbox/fs";
+import { SANDBOX_DENIAL_RETRY_HINT, sandboxDenialMarker, sandboxDenialText } from "@/lib/shared/sandbox-denial";
 
 describe("sandbox stderr classification", () => {
   it("reads bubblewrap's read-only mount denial as a policy denial", () => {
@@ -35,12 +37,26 @@ describe("sandbox stderr classification", () => {
 
 describe("model-facing sandbox text", () => {
   it("says how to get past a denial once, with the marker naming this call's mode", () => {
-    const marker = sandboxDenialMarker("workspace-write");
+    const text = sandboxDenialText("workspace-write");
 
-    expect(marker.startsWith("[sandbox: file access denied under workspace-write mode]")).toBe(true);
-    expect(marker).toContain("wider mode");
-    expect(marker).toContain("justification");
-    expect(sandboxDenialMarker("read-only")).toContain("denied under read-only mode");
+    expect(text.startsWith("[sandbox: file access denied under workspace-write mode]")).toBe(true);
+    expect(text).toContain("wider sandbox mode");
+    expect(text).toContain("justification");
+    expect(sandboxDenialText("read-only")).toContain("denied under read-only mode");
+  });
+
+  it("keeps one denial text for both the shell and the file tools", () => {
+    const shellNote = sandboxDenialReport({ mode: "workspace-write", enforcement: "full" }).note;
+    const fileMessage = new SandboxDeniedError("workspace-write", "/etc/hosts").message;
+
+    expect(shellNote).toBe(sandboxDenialText("workspace-write"));
+    expect(fileMessage.startsWith(sandboxDenialText("workspace-write"))).toBe(true);
+    expect(sandboxDenialMarker("workspace-write")).toBe(
+      "[sandbox: file access denied under workspace-write mode]",
+    );
+    expect(sandboxDenialText("read-only")).toBe(
+      `${sandboxDenialMarker("read-only")} ${SANDBOX_DENIAL_RETRY_HINT}`,
+    );
   });
 
   it("refuses the command outright when the platform has no backend", () => {

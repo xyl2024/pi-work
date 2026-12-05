@@ -19,7 +19,7 @@ import {
 import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
 import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { SandboxBackends } from "@/lib/server/sandbox/backend";
-import type { SandboxCallReport } from "@/lib/server/sandbox/outcome";
+import { applySandboxReport, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ShellToolDefinition = ToolDefinition<any, any, any>;
@@ -86,7 +86,7 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
       const result = (await definition.execute(toolCallId, params, signal, onUpdate, ctx)) as ShellToolResult;
       const timeoutSeconds = (params as { timeout?: number }).timeout;
       const described = handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
-      return describeSandbox(described, sandbox);
+      return applySandboxReport(described, sandbox);
     },
   };
 }
@@ -118,32 +118,6 @@ function describeHandover(result: ShellToolResult, job: BackgroundShellJob, time
     isError: false,
     content: [{ type: "text", text: captured.content ? `${captured.content}${truncated}\n\n${note}` : note }],
   };
-}
-
-function describeSandbox(result: ShellToolResult, report: SandboxCallReport | null): ShellToolResult {
-  if (!report) return result;
-  const structured = {
-    ...((result.structuredContent as Record<string, unknown> | undefined) ?? {}),
-    sandbox: {
-      mode: report.mode,
-      denied: report.denied,
-      enforcement: report.enforcement,
-      failure: report.failure,
-    },
-  };
-  if (report.failure !== null && report.note !== null) {
-    return { ...result, isError: true, content: [{ type: "text", text: report.note }], structuredContent: structured };
-  }
-  if (report.denied && report.note !== null) {
-    const text = result.content.map((part) => ("text" in part ? (part.text ?? "") : "")).join("\n");
-    return {
-      ...result,
-      isError: true,
-      content: [{ type: "text", text: `${text}\n\n${report.note}` }],
-      structuredContent: structured,
-    };
-  }
-  return { ...result, structuredContent: structured };
 }
 
 export function createPiWorkBashTool(cwd: string, options: ShellToolOptions = {}): ShellToolDefinition {
