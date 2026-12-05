@@ -83,6 +83,25 @@ export const AGENT_HOST_ACTIONS = [
 
 export type AgentHostAction = (typeof AGENT_HOST_ACTIONS)[number];
 
+export type AgentHostActionCommand =
+  | { kind: "action"; sessionId: string; action: "rename_session"; name: string }
+  | {
+      kind: "action";
+      sessionId: string;
+      action: "subagent_manual_input";
+      message: string;
+      requestId?: string | null;
+      hasImages?: boolean;
+    }
+  | {
+      kind: "action";
+      sessionId: string;
+      action: "send_wechat_message";
+      channelId: string;
+      recipientId: string;
+      text: string;
+    };
+
 export interface AgentHostRenameResult {
   synced: boolean;
 }
@@ -127,23 +146,7 @@ export type AgentHostCommand =
   | { kind: "subscribe"; sessionId: string }
   | { kind: "unsubscribe"; sessionId: string }
   | { kind: "work_status"; sessionId: string }
-  | { kind: "action"; sessionId: string; action: "rename_session"; name: string }
-  | {
-      kind: "action";
-      sessionId: string;
-      action: "subagent_manual_input";
-      message: string;
-      requestId?: string | null;
-      hasImages?: boolean;
-    }
-  | {
-      kind: "action";
-      sessionId: string;
-      action: "send_wechat_message";
-      channelId: string;
-      recipientId: string;
-      text: string;
-    }
+  | AgentHostActionCommand
   | { kind: "ping" };
 
 export type AgentHostCommandKind = AgentHostCommand["kind"];

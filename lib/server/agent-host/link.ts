@@ -2,12 +2,19 @@ import {
   createAgentHostFrameSplitter,
   decodeAgentHostFrame,
   encodeAgentHostFrame,
+  type AgentHostCommandFrame,
   type AgentHostDecodeFailure,
   type AgentHostFrame,
 } from "../../shared/agent-host-protocol";
 import { createLogger } from "../logger";
 
 const log = createLogger("agent-host-link");
+
+const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+
+export interface AgentHostRequestOptions {
+  timeoutMs?: number;
+}
 
 export interface AgentHostDuplex {
   write(chunk: string): void;
@@ -23,6 +30,7 @@ export interface AgentHostBadFrame {
 
 export interface AgentHostLink {
   send(frame: AgentHostFrame): void;
+  request(frame: AgentHostCommandFrame, options?: AgentHostRequestOptions): Promise<unknown>;
   onFrame(listener: (frame: AgentHostFrame) => void): () => void;
   onClose(listener: () => void): () => void;
   close(): void;
@@ -84,10 +92,38 @@ export function createAgentHostLink(duplex: AgentHostDuplex, onBadFrame?: (bad: 
     closeListeners.clear();
   });
 
-  return {
+  const api: AgentHostLink = {
     send(frame: AgentHostFrame): void {
       if (!open) return;
       duplex.write(`${encodeAgentHostFrame(frame)}\n`);
+    },
+    request(frame: AgentHostCommandFrame, options: AgentHostRequestOptions = {}): Promise<unknown> {
+      const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+      return new Promise<unknown>((resolve, reject) => {
+        let settled = false;
+        const settle = (finish: () => void): void => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          stopFrames();
+          stopClose();
+          finish();
+        };
+        const timer = setTimeout(() => {
+          settle(() => reject(new Error(`The agent host did not answer ${frame.id} in ${timeoutMs}ms`)));
+        }, timeoutMs);
+        const stopFrames = api.onFrame((incoming) => {
+          if (incoming.type !== "response" || incoming.id !== frame.id) return;
+          settle(() => {
+            if (incoming.ok) resolve(incoming.result ?? null);
+            else reject(new Error(incoming.error?.message ?? "agent host refused the request"));
+          });
+        });
+        const stopClose = api.onClose(() => {
+          settle(() => reject(new Error(`The agent host link closed before answering ${frame.id}`)));
+        });
+        api.send(frame);
+      });
     },
     onFrame(listener) {
       frameListeners.add(listener);
@@ -121,4 +157,6 @@ export function createAgentHostLink(duplex: AgentHostDuplex, onBadFrame?: (bad: 
       return droppedFrames;
     },
   };
+
+  return api;
 }

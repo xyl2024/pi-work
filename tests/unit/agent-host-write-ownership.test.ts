@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { createSandbox } from "./sandbox";
+import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./support/subagent-runtime";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { createAgentHost } from "@/lib/server/agent-host/host";
 import { createAgentHostRuntime } from "@/lib/server/agent-host/runtime";
@@ -10,8 +11,26 @@ import { getRegistry } from "@/lib/server/session-registry";
 import { renameSession } from "@/lib/server/sessions/mutations";
 import { cacheSessionPath } from "@/lib/server/sessions/reader";
 import { readSessionName } from "@/lib/server/session-names";
+import {
+  completeSubagentTask,
+  createSubagentTask,
+  listSubagentTasksForChildSession,
+} from "@/lib/server/subagent-store";
+import {
+  createSubagentTaskManager,
+  setSubagentTaskManagerForTests,
+  type SubagentTaskManager,
+} from "@/lib/server/subagent-tasks";
+import {
+  SubagentManualInputError,
+  submitManualPrompt,
+  submitSubagentManualPrompt,
+} from "@/lib/server/subagent-manual-input";
+import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
+import type { AgentHostManualInput } from "@/lib/server/agent-host/host-actions";
 import { createFakeAgentSession } from "./support/fake-agent-session";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
+import type { AgentHostLink } from "@/lib/server/agent-host/link";
 
 const timestamp = "2026-01-02T03:04:05.000Z";
 
@@ -107,5 +126,120 @@ describe("rename crosses the process boundary", () => {
     expect(result?.filePath).toBe(filePath);
     expect(sessionInfoNames(filePath)).toEqual(["新名字"]);
     expect(readSessionName(sessionId)?.name).toBe("新名字");
+  });
+});
+
+const snapshot: SubagentTaskConfigSnapshot = {
+  subagentName: "codebase_explorer",
+  cwd: "/tmp/project",
+  model: { provider: "p", modelId: "m-snapshot" },
+  thinkingLevel: "high",
+  permissionMode: "auto_deny",
+  tools: ["read"],
+  systemPrompt: { kind: "prefix", text: "Explore only." },
+  timeoutMs: 12_345,
+};
+
+function seedChildTask(parent: string, child: string): void {
+  createSubagentTask({
+    taskId: `subagent:seed-${child}`,
+    parentSessionId: parent,
+    childSessionId: child,
+    subagentName: snapshot.subagentName,
+    description: "seeded task",
+    prompt: "first input",
+    configSnapshot: JSON.stringify(snapshot),
+  });
+  completeSubagentTask(parent, `subagent:seed-${child}`, "seeded result");
+}
+
+function idleManager(): SubagentTaskManager {
+  return createSubagentTaskManager({
+    runTurn: async () => {
+      throw new Error("the mother process must not run a subagent turn");
+    },
+  });
+}
+
+function scriptedManager(): SubagentTaskManager {
+  const runner = createScriptedRunner();
+  const timers = createFakeTimers();
+  const child = createChildSessionFactory();
+  return createSubagentTaskManager({
+    runTurn: runner.runTurn,
+    createChildSession: child.factory,
+    timers: timers.timers,
+  });
+}
+
+function hostedManualInput(hostManager: SubagentTaskManager): AgentHostLink {
+  const pair = createMemoryLinkPair();
+  const host = createAgentHost({
+    link: pair.host,
+    idleExitMs: 60_000,
+    openSession: async () => {
+      throw new Error("no session is opened in this test");
+    },
+    submitManualInput: (input: AgentHostManualInput) => submitSubagentManualPrompt(input, hostManager),
+    onStop: () => {},
+  });
+  pair.host.onFrame((frame) => {
+    if (frame.type === "command") host.handleCommand(frame);
+  });
+  return pair.mother;
+}
+
+describe("manual subagent input crosses the process boundary", () => {
+  afterEach(() => {
+    setSubagentTaskManagerForTests(null);
+  });
+
+  it("runs the follow-up in the host instead of the mother's empty task table", async () => {
+    createSandbox("pi-work-write-ownership-");
+    const mother = idleManager();
+    setSubagentTaskManagerForTests(mother);
+    const hostManager = scriptedManager();
+    const link = hostedManualInput(hostManager);
+    seedChildTask("parent-1", "child-1");
+
+    const submitted = await submitManualPrompt(
+      { childSessionId: "child-1", message: "也看一下测试\n然后说改了什么" },
+      { link },
+    );
+
+    expect(submitted).toMatchObject({ origin: "manual", parentSessionId: "parent-1", deduped: false });
+    expect(mother.unfinishedCount("parent-1")).toBe(0);
+    expect(hostManager.unfinishedCount("parent-1")).toBe(1);
+    const row = listSubagentTasksForChildSession("parent-1", "child-1").find(
+      (task) => task.taskId === submitted.taskId,
+    );
+    expect(row?.prompt).toBe("也看一下测试\n然后说改了什么");
+    expect(row?.origin).toBe("manual");
+  });
+
+  it("brings the host's refusal back with the code the caller already handles", async () => {
+    createSandbox("pi-work-write-ownership-");
+    setSubagentTaskManagerForTests(idleManager());
+    const hostManager = scriptedManager();
+    const link = hostedManualInput(hostManager);
+    seedChildTask("parent-2", "child-2");
+
+    await submitManualPrompt({ childSessionId: "child-2", message: "first" }, { link });
+    const busy = submitManualPrompt({ childSessionId: "child-2", message: "second" }, { link });
+
+    await expect(busy).rejects.toBeInstanceOf(SubagentManualInputError);
+    await expect(busy).rejects.toMatchObject({ code: "busy" });
+  });
+
+  it("keeps working in this process when no agent host is running", async () => {
+    createSandbox("pi-work-write-ownership-");
+    const mother = scriptedManager();
+    setSubagentTaskManagerForTests(mother);
+    seedChildTask("parent-3", "child-3");
+
+    const submitted = await submitManualPrompt({ childSessionId: "child-3", message: "本地也能用" });
+
+    expect(submitted.origin).toBe("manual");
+    expect(mother.unfinishedCount("parent-3")).toBe(1);
   });
 });
