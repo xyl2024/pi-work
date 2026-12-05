@@ -59,6 +59,11 @@ export interface CompactResult {
   };
 }
 
+export interface PromptOptionsLike {
+  images?: Array<{ type: "image"; data: string; mimeType: string }>;
+  preflightResult?: (disposition: "handled" | "queued" | "started") => void;
+}
+
 export interface AgentSessionLike {
   readonly sessionId: string;
   readonly sessionFile: string | undefined;
@@ -79,7 +84,7 @@ export interface AgentSessionLike {
   };
 
   subscribe(listener: (event: AgentSessionEvent) => void): () => void;
-  prompt(text: string, options?: { images?: Array<{ type: "image"; data: string; mimeType: string }> }): Promise<void>;
+  prompt(text: string, options?: PromptOptionsLike): Promise<void>;
   abort(): Promise<void>;
   readonly autoRetryEnabled: boolean;
   setAutoRetryEnabled(enabled: boolean): void;
