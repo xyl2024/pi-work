@@ -237,5 +237,37 @@ describe("commands run through the sandbox backend", () => {
     );
 
     expect(JSON.stringify(finished.content)).toContain("done");
+    expect((finished as TextResult).structuredContent?.sandbox).toEqual({
+      mode: "workspace-write",
+      denied: false,
+      enforcement: "full",
+      failure: null,
+    });
+  });
+
+  it("reports the mode a handed-off full-access job runs under", async () => {
+    const sessionId = session("handover-full");
+
+    const handed = await run(
+      { policy: { mode: "full-access", approval: "ask" }, backends: refusingBackends() },
+      { command: "sleep 0.4; echo done", timeout: 0.1, description: "slow" },
+      sessionId,
+    );
+    const jobId = /job-\d+/.exec(textOf(handed))?.[0];
+
+    const finished = await waitCommandTool.execute!(
+      "call",
+      { job_id: jobId, timeout: 5 },
+      undefined,
+      undefined,
+      toolContext(sessionId),
+    );
+
+    expect((finished as TextResult).structuredContent?.sandbox).toEqual({
+      mode: "full-access",
+      denied: false,
+      enforcement: "none",
+      failure: null,
+    });
   });
 });

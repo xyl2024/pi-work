@@ -22,7 +22,11 @@ export const DEFAULT_SANDBOX_POLICY: SandboxPolicy = {
   approval: DEFAULT_APPROVAL_POLICY,
 };
 
-const LEGACY_POLICIES: Record<string, SandboxPolicy> = {
+export const LEGACY_PERMISSION_MODES = ["confirm", "full_access", "auto_deny"] as const;
+
+export type LegacyPermissionMode = (typeof LEGACY_PERMISSION_MODES)[number];
+
+const LEGACY_POLICIES: Record<LegacyPermissionMode, SandboxPolicy> = {
   confirm: { mode: "workspace-write", approval: "ask" },
   full_access: { mode: "full-access", approval: "never" },
   auto_deny: { mode: "workspace-write", approval: "ask" },
@@ -42,9 +46,14 @@ export function isSandboxPolicy(value: unknown): value is SandboxPolicy {
   return isSandboxMode(candidate.mode) && isApprovalPolicy(candidate.approval);
 }
 
+export function isLegacyPermissionMode(value: unknown): value is LegacyPermissionMode {
+  return (
+    typeof value === "string" && (LEGACY_PERMISSION_MODES as readonly string[]).includes(value)
+  );
+}
+
 function legacyPolicy(value: unknown): SandboxPolicy | null {
-  if (typeof value !== "string") return null;
-  return LEGACY_POLICIES[value] ?? null;
+  return isLegacyPermissionMode(value) ? { ...LEGACY_POLICIES[value] } : null;
 }
 
 export function parseSandboxPolicyInput(value: unknown): SandboxPolicy | null {
@@ -95,6 +104,12 @@ export function nextSandboxMode(mode: SandboxMode): SandboxMode {
 }
 
 export type SandboxBadgeKind = "read-only" | "full-access";
+
+export function sandboxBadgeDescription(badge: SandboxBadgeKind): string {
+  return badge === "full-access"
+    ? "This session can write anywhere."
+    : "This session can read but not write.";
+}
 
 export function sandboxBadgeOf(policy: SandboxPolicy): SandboxBadgeKind | null {
   if (policy.mode === "full-access") return "full-access";

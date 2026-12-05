@@ -31,6 +31,14 @@ interface EscalationParameters {
   justification?: unknown;
 }
 
+export const NO_BASE_MODE_REASON =
+  "sandbox_permissions needs a sandbox mode to escalate from, and this call has none";
+
+function carriesEscalation(params: unknown): boolean {
+  const record = (params ?? {}) as EscalationParameters;
+  return record.sandbox_permissions !== undefined || record.justification !== undefined;
+}
+
 function isRequestableMode(value: unknown): value is (typeof REQUESTABLE_SANDBOX_MODES)[number] {
   return typeof value === "string" && (REQUESTABLE_SANDBOX_MODES as readonly string[]).includes(value);
 }
@@ -89,7 +97,10 @@ export async function resolveCallSandbox(input: {
   ask: EscalationAsker | null;
 }): Promise<CallSandbox> {
   const baseMode = input.baseMode;
-  if (baseMode === null) return { kind: "mode", mode: null };
+  if (baseMode === null) {
+    if (!carriesEscalation(input.params)) return { kind: "mode", mode: null };
+    return { kind: "invalid", text: sandboxEscalationParameterErrorText(NO_BASE_MODE_REASON) };
+  }
   const plan = planEscalation(input.params, baseMode);
   if (plan.kind === "none") return { kind: "mode", mode: null };
   if (plan.kind === "invalid") {

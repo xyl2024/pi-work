@@ -1,7 +1,7 @@
 import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
 import type { AgentMessage, ToolSelection } from "./types";
-import type { SandboxMode, SandboxPolicy } from "./sandbox-policy";
+import type { SandboxPolicy } from "./sandbox-policy";
 import type { LlmAuditSource } from "./llm-audit-types";
 import type { ModelCallCommandOptions } from "./token-audit-types";
 
@@ -55,7 +55,6 @@ export interface SessionRuntime {
   backgroundWork(): Promise<SessionRuntimeBackgroundWork>;
 
   setToolSelection(selection: unknown): void;
-  applyTransientSandboxMode(mode: SandboxMode): void;
   emitSuggestion(publication: SessionRuntimeSuggestion): void;
   emitTreeUpdate(): void;
 

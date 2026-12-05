@@ -29,7 +29,6 @@ const bashGate = (over: Partial<PermissionGateRequest> = {}): PermissionGateRequ
   targetMode: "full-access",
   justification: "the toolchain lives outside the project",
   deniedSubject: "one-shot escalation to full-access mode",
-  timeoutMs: null,
   ...over,
 });
 
@@ -280,21 +279,6 @@ describe("auditing is a pair", () => {
     ]);
   });
 
-  it("records the denial that the deadline caused", async () => {
-    vi.useFakeTimers();
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-    const { gates, audit } = makeGates();
-    const pending = gates.runPermissionGate(bashGate({ timeoutMs: 1000 }));
-
-    vi.advanceTimersByTime(1000);
-    await pending;
-
-    expect(audit.map((entry) => entry.phase)).toEqual(["asked", "decided"]);
-    expect(audit[1]).toMatchObject({ decision: "unavailable", requestId: "call-1" });
-  });
-
   it("keeps a throwing audit sink from breaking the gate", async () => {
     const emitted: SessionEvent[] = [];
     const gates = new InteractionGates({
@@ -310,27 +294,18 @@ describe("auditing is a pair", () => {
   });
 });
 
-describe("deadlines", () => {
+describe("waiting", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("auto-denies at the deadline and drops the gate", async () => {
+  it("never settles a gate on its own, however long nobody answers", async () => {
     vi.useFakeTimers();
     const { gates } = makeGates();
-    const pending = gates.runPermissionGate(bashGate({ timeoutMs: 300_000 }));
-
-    vi.advanceTimersByTime(300_000);
-    await expect(pending).resolves.toMatchObject({ decision: "deny" });
-    expect(gates.resolvePermission("call-1", "allowed_once")).toBe(false);
-  });
-
-  it("never reaps a gate that was given no deadline", async () => {
-    vi.useFakeTimers();
-    const { gates } = makeGates();
-    const pending = gates.runPermissionGate(bashGate({ timeoutMs: null, deniedSubject: undefined }));
+    const pending = gates.runPermissionGate(bashGate({ deniedSubject: undefined }));
 
     vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect(gates.snapshot()).toHaveLength(1);
     expect(gates.resolvePermission("call-1", "rejected")).toBe(true);
     await expect(pending).resolves.toEqual({
       decision: "deny",
@@ -432,7 +407,6 @@ const escalationGate = (over: Partial<PermissionGateRequest> = {}): PermissionGa
   deniedSubject: "one-shot escalation to full-access mode",
   targetMode: "full-access",
   justification: "the toolchain lives outside the project",
-  timeoutMs: null,
   ...over,
 });
 

@@ -14,6 +14,7 @@ import type { SandboxMode, SandboxPolicy } from "./sandbox-policy";
 import type { SessionStreamingReader } from "./streaming-snapshot";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
+import type { SessionPermissionDecision } from "./permission-decisions";
 
 export interface SessionSourceModelRef {
   provider: string;
@@ -36,7 +37,7 @@ export interface SessionSourceImage {
   mimeType: string;
 }
 
-export type SessionPermissionDecision = "allowed_once" | "rejected";
+export type { SessionPermissionDecision };
 
 export interface SessionPendingPermission {
   toolCallId: string;

@@ -843,7 +843,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
             ...(pendingPermission.justification ? { justification: pendingPermission.justification } : {}),
             sessionId: currentSessionId ?? "",
           }}
-          decisions={["allowed_once", "rejected"]}
           onDecide={(decision) => {
             void source.respondPermission(pendingPermission.toolCallId, decision);
           }}

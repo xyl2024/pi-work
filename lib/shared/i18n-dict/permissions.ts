@@ -16,7 +16,7 @@ export const permissions = {
   "Switch to": "切换到",
   "Read-only": "只读",
   "Write this project": "可写当前项目",
-  "This session can write anywhere and never asks.": "本会话可以写到任何位置,也不再询问。",
+  "This session can write anywhere.": "本会话可以写到任何位置。",
   "This session can read but not write.": "本会话可以读，但不会写。",
   "No sandbox on this device: commands do not run in this mode.": "此设备上没有沙箱，这一档的命令无法执行。",
   "Partial enforcement: writes outside this project can still get through.":

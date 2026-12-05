@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  NO_BASE_MODE_REASON,
   REQUESTABLE_SANDBOX_MODES,
   planEscalation,
   resolveCallSandbox,
@@ -166,10 +167,26 @@ describe("turning an escalation into the mode this call runs under", () => {
     expect(seen).toEqual([]);
   });
 
-  it("has nothing to escalate when no sandbox policy is in force", async () => {
+  it("has nothing to escalate when no sandbox policy is in force and the call asks for nothing", async () => {
     const { ask, seen } = askerOf({ decision: "allow" });
 
-    await expect(resolveCallSandbox(callOf({ ask, baseMode: null }))).resolves.toEqual({ kind: "mode", mode: null });
+    await expect(
+      resolveCallSandbox(callOf({ ask, baseMode: null, params: { command: "ls" } })),
+    ).resolves.toEqual({ kind: "mode", mode: null });
+    expect(seen).toEqual([]);
+  });
+
+  it("reports a parameter error instead of dropping escalation parameters nobody can judge", async () => {
+    const { ask, seen } = askerOf({ decision: "allow" });
+
+    for (const params of [WIDER, { sandbox_permissions: "full-access" }, { justification: "why not" }]) {
+      const outcome = await resolveCallSandbox(callOf({ ask, baseMode: null, params }));
+
+      expect(outcome).toEqual({
+        kind: "invalid",
+        text: sandboxEscalationParameterErrorText(NO_BASE_MODE_REASON),
+      });
+    }
     expect(seen).toEqual([]);
   });
 });

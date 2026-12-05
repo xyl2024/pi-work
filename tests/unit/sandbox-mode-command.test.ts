@@ -177,17 +177,4 @@ describe("set_sandbox_mode", () => {
     wrapper.gates.resolvePermission("call-1", "allowed_once");
     await expect(pending).resolves.toEqual({ decision: "allow" });
   });
-
-  it("applies a transient mode without persisting it", () => {
-    const { wrapper, events } = fakeWrapper("transient-session");
-
-    wrapper.applyTransientSandboxMode("full-access");
-
-    expect(wrapper.sandboxPolicy).toEqual({ mode: "full-access", approval: "ask" });
-    expect(events).toContainEqual({
-      type: "sandbox_policy_changed",
-      policy: { mode: "full-access", approval: "ask" },
-    });
-    expect(sidecar.readSessionSandboxPolicy("transient-session")).toEqual(WRITE_PROJECT_ASK);
-  });
 });

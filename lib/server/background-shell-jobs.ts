@@ -19,6 +19,7 @@ import {
   classifySandboxStderr,
   sandboxBackendFailedMessage,
   sandboxDenialReport,
+  sandboxHandedOffReport,
   sandboxRefusalReport,
   type SandboxCallReport,
 } from "@/lib/server/sandbox/outcome";
@@ -80,6 +81,7 @@ export class BackgroundShellJob {
   readonly outputFile: string;
   readonly pid: number | undefined;
   readonly sandbox: ResolvedSandboxPolicy | null;
+  readonly sandboxEnforcement: SandboxEnforcement;
   status: BackgroundCommandStatus = "running";
   exitCode: number | null = null;
   endedAt: number | null = null;
@@ -98,6 +100,7 @@ export class BackgroundShellJob {
     outputFile: string;
     pid: number | undefined;
     sandbox?: ResolvedSandboxPolicy | null;
+    sandboxEnforcement?: SandboxEnforcement;
   }) {
     this.id = input.id;
     this.sessionId = input.sessionId;
@@ -107,6 +110,11 @@ export class BackgroundShellJob {
     this.outputFile = input.outputFile;
     this.pid = input.pid;
     this.sandbox = input.sandbox ?? null;
+    this.sandboxEnforcement = input.sandboxEnforcement ?? "none";
+  }
+
+  sandboxReport(): SandboxCallReport | null {
+    return this.sandbox ? sandboxHandedOffReport(this.sandbox, this.sandboxEnforcement) : null;
   }
 
   get hasEnded(): boolean {
@@ -224,6 +232,7 @@ export class BackgroundShellJobs {
     pid?: number;
     captured?: readonly Buffer[];
     sandbox?: ResolvedSandboxPolicy | null;
+    sandboxEnforcement?: SandboxEnforcement;
   }): BackgroundShellJob {
     const session = this.sessionOf(input.sessionId);
     if (this.activeCount(session) >= MAX_CONCURRENT_JOBS) throw new BackgroundJobLimitError(MAX_CONCURRENT_JOBS);
@@ -237,6 +246,7 @@ export class BackgroundShellJobs {
       outputFile: join(tmpdir(), `pi-work-${id}-${randomBytes(8).toString("hex")}.log`),
       pid: input.pid,
       sandbox: input.sandbox ?? null,
+      sandboxEnforcement: input.sandboxEnforcement,
     });
     session.jobs.set(id, job);
     job.adopt(input.captured ?? []);
@@ -544,6 +554,7 @@ async function execInShell(input: {
           pid: child.pid,
           captured,
           sandbox: resolvedSandbox,
+          sandboxEnforcement: enforcement,
         });
       } catch (error) {
         killShellProcessTree(child.pid, "SIGKILL");
@@ -562,7 +573,7 @@ async function execInShell(input: {
     const reportSandboxExit = (): void => {
       if (!resolvedSandbox) return;
       const mode = resolvedSandbox.mode;
-      const verdict = classifySandboxStderr(backend, stderrTail.text());
+      const verdict = classifySandboxStderr(backend, stderrTail.text(), resolvedSandbox);
       if (verdict === "denied") {
         input.options.onSandbox?.(sandboxDenialReport({ mode, enforcement }));
         return;

@@ -1,18 +1,11 @@
 import type { SessionEvent } from "../shared/session-events";
 import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "../shared/sandbox-policy";
+import { isPermissionDecision, type PermissionDecision } from "../shared/permission-decisions";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
 
-const PERMISSION_DECISIONS = ["allowed_once", "rejected", "cancelled", "unavailable"] as const;
-
-export type PermissionDecision = (typeof PERMISSION_DECISIONS)[number];
-
-export function isPermissionDecision(value: unknown): value is PermissionDecision {
-  return (
-    typeof value === "string" && (PERMISSION_DECISIONS as readonly string[]).includes(value)
-  );
-}
+export { isPermissionDecision, type PermissionDecision };
 
 export interface PermissionGateRequest {
   toolCallId: string;
@@ -21,7 +14,6 @@ export interface PermissionGateRequest {
   deniedSubject?: string;
   targetMode: SandboxMode;
   justification: string;
-  timeoutMs: number | null;
   signal?: AbortSignal;
 }
 
@@ -61,7 +53,6 @@ interface PendingGate {
   settle(decision: PermissionDecision): void;
   event: SessionEvent;
   context: GateContext;
-  deadline: ReturnType<typeof setTimeout> | null;
   signal: AbortSignal | null;
   onAbort: (() => void) | null;
 }
@@ -191,7 +182,6 @@ export class InteractionGates {
         justification: request.justification,
       },
       context,
-      deadline: null,
       signal: request.signal ?? null,
       onAbort: null,
     };
@@ -215,19 +205,6 @@ export class InteractionGates {
       signal.addEventListener("abort", onAbort, { once: true });
     }
 
-    if (request.timeoutMs !== null) {
-      const timeoutMs = request.timeoutMs;
-      gate.deadline = setTimeout(() => {
-        const taken = this.takeGate(request.toolCallId);
-        if (!taken) return;
-        log.warn("gate timed out, settling as unavailable", {
-          toolCallId: request.toolCallId,
-          timeoutMs,
-        });
-        this.settleGate(request.toolCallId, taken, "unavailable");
-      }, timeoutMs);
-    }
-
     this.audit({ phase: "asked", requestId: request.toolCallId, ...context });
     try {
       this.options.emit(gate.event);
@@ -240,11 +217,7 @@ export class InteractionGates {
       if (taken) this.settleGate(request.toolCallId, taken, "unavailable");
       return promise;
     }
-    log.info("gate opened", {
-      toolCallId: request.toolCallId,
-      event: gate.event.type,
-      timeoutMs: request.timeoutMs,
-    });
+    log.info("gate opened", { toolCallId: request.toolCallId, event: gate.event.type });
     return promise;
   }
 
@@ -252,7 +225,6 @@ export class InteractionGates {
     const gate = this.pending.get(toolCallId);
     if (!gate) return null;
     this.pending.delete(toolCallId);
-    if (gate.deadline) clearTimeout(gate.deadline);
     if (gate.signal && gate.onAbort) gate.signal.removeEventListener("abort", gate.onAbort);
     return gate;
   }

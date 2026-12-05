@@ -189,6 +189,7 @@ describe("h5 session reopening", () => {
       sessionId: "s1",
       sessionFile,
     });
+    expect(rpcMocks.startSessionRuntime.mock.calls[0][0].options).not.toHaveProperty("sandboxPolicy");
     expect(session.sessionId).toBe("s1");
     expect(readH5SessionMapping(slug, "i1")?.sessionId).toBe("s1");
   });
@@ -252,7 +253,6 @@ describe("rpc h5 port", () => {
     expect(args.source).toBe("h5");
     expect(args.options).toMatchObject({
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      permissionGateTimeoutMs: 60_000,
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
       persistToolSelection: true,
@@ -301,7 +301,6 @@ describe("rpc h5 port", () => {
       isAlive: () => true,
       isRunning: () => false,
       snapshotPendingGates: () => [],
-      applyTransientSandboxMode: () => {},
       send,
     });
 

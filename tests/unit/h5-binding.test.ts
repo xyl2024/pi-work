@@ -114,9 +114,6 @@ function fakeWrapper(overrides: Record<string, unknown> = {}) {
     onEvent: () => () => {},
     send: vi.fn(async () => ({})),
     destroy: vi.fn(),
-    applyTransientSandboxMode: vi.fn((mode: string) => {
-      wrapper.sandboxMode = mode;
-    }),
     gates: { invalidatePermissions: vi.fn() },
     ...overrides,
   };
@@ -347,7 +344,7 @@ describe("h5 new conversation", () => {
 });
 
 describe("h5 permission mode on binding", () => {
-  it("runs a fully open session on the channel mode without writing the disk", async () => {
+  it("binds a fully open session on its own mode instead of the channel mode", async () => {
     const cwd = "/work/full-open";
     const slug = channelFor(cwd);
     saveH5Config(cwd, { permissionMode: "confirm", toolNames: ["read"] });
@@ -359,12 +356,12 @@ describe("h5 permission mode on binding", () => {
     const res = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "open" }), slug);
 
     expect(res.status).toBe(200);
-    expect(live.sandboxMode).toBe("workspace-write");
+    expect(live.sandboxMode).toBe("full-access");
     expect(live.send).not.toHaveBeenCalled();
     expect(readSessionSandboxPolicy("open")).toEqual(FULL_ACCESS);
   });
 
-  it("hands the session back to its stored mode when the page unbinds", async () => {
+  it("leaves the session on its own mode when the page unbinds", async () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
     listOf(session({ id: "session-1", cwd }));
@@ -372,11 +369,11 @@ describe("h5 permission mode on binding", () => {
     const live = fakeWrapper({ sandboxMode: "full-access" });
     rpcMocks.getRpcSession.mockReturnValue(live);
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "session-1" }), slug);
-    expect(live.sandboxMode).toBe("workspace-write");
 
     await handleH5Unbind(post(`/api/h5/${slug}/unbind`, { instance: "i1" }), slug);
 
     expect(live.sandboxMode).toBe("full-access");
+    expect(live.send).not.toHaveBeenCalled();
     expect(readSessionSandboxPolicy("session-1")).toEqual(FULL_ACCESS);
   });
 });
@@ -431,7 +428,7 @@ describe("h5 idle sweep", () => {
     expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 
-  it("unbinds an idle web session and hands it back its stored mode", () => {
+  it("unbinds an idle web session without touching its mode", () => {
     const slug = channelFor("/work/demo");
     listOf(session({ id: "web-one", cwd: "/work/demo" }));
     writeH5SessionMapping(slug, "i1", {
@@ -448,7 +445,7 @@ describe("h5 idle sweep", () => {
 
     expect(readH5SessionMapping(slug, "i1")).toBeNull();
     expect(wrapper.destroy).not.toHaveBeenCalled();
-    expect(wrapper.sandboxMode).toBe("full-access");
+    expect(wrapper.sandboxMode).toBe("workspace-write");
   });
 
   it("reads a mapping without a source as a web session", () => {
@@ -498,7 +495,7 @@ describe("h5 idle sweep", () => {
     expect(releaseH5InstanceBinding(slug, "i1")).toBe("session-1");
 
     expect(readH5SessionMapping(slug, "i1")).toBeNull();
-    expect(wrapper.sandboxMode).toBe("full-access");
+    expect(wrapper.sandboxMode).toBe("workspace-write");
     expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 

@@ -16,7 +16,7 @@ Accepted。
 
 **三分类，绝不合并。** 一次执行的结果只能是：策略拒绝（后端挡住了写，附固定 marker 与升级提示）、后端失败（沙箱本身坏了，命令没跑成）、无后端（整条命令拒绝）。后端失败与策略拒绝必须分开，否则运维问题会被当成模型该改策略。
 
-**拒绝签名按后端各一份，不做并集。** bwrap 报 `read-only file system`、seatbelt 报 `operation not permitted`——并集会声称某后端从不产生的拒绝，让模型按错误线索去改参数。
+**拒绝签名按后端各一份，不做并集。** bwrap 报 `read-only file system`，这是内核给它只读挂载的独家文案；seatbelt 没有独家文案——被 SBPL 挡住的写只让子进程拿到通用 EPERM（`operation not permitted`），和 `chmod` 撞上的普通权限错误长得一样。所以 seatbelt 的签名是「EPERM 且在文案里点名了策略不让写的那个路径」，判定时要用本次的解析后策略。并集或宽签名会声称某后端从不产生的拒绝，让模型按错误线索去改参数。
 
 **enforcement 如实上报。** 后端返回 `full` 或 `partial`（Windows ACL 后端永远 partial），这个事实一路透传到界面，不在界面上把 partial 说成 full。
 

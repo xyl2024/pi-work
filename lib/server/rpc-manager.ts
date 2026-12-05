@@ -75,17 +75,13 @@ import {
   type AskUserQuestionsCardState,
 } from "../shared/ask-user-questions-session";
 import { matchSelfKillCommand } from "./self-protection";
-import {
-  isBackgroundSessionSource,
-  resolveRequestedPermissionMode,
-  type SessionPermissionMode,
-} from "../shared/permission-mode";
+import { isBackgroundSessionSource } from "../shared/session-source-marker";
 import {
   DEFAULT_SANDBOX_POLICY,
   isSandboxMode,
   isSandboxPolicy,
-  parseSandboxPolicy,
-  type SandboxMode,
+  parseSandboxPolicyInput,
+  type LegacyPermissionMode,
   type SandboxPolicy,
 } from "../shared/sandbox-policy";
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
@@ -205,14 +201,6 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   get sandboxPolicy(): SandboxPolicy {
     return this._sandboxPolicy;
-  }
-
-  applyTransientSandboxMode(mode: SandboxMode): void {
-    if (this.background) return;
-    if (this._sandboxPolicy.mode === mode) return;
-    this._sandboxPolicy = { ...this._sandboxPolicy, mode };
-    this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
-    log.info("sandbox mode applied without persisting", { sessionId: this.sessionId, mode });
   }
 
   get isBackgroundSession(): boolean {
@@ -952,9 +940,8 @@ export interface StartRpcSessionOptions {
   stripDefaultSystemPromptSections?: boolean;
   persistToolSelection?: boolean;
   parentSessionId?: string;
-  permissionMode?: SessionPermissionMode;
+  permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;
-  permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
 
@@ -1047,7 +1034,6 @@ export async function startRpcSession(
         deniedSubject: sandboxEscalationSubject(ask.targetMode),
         targetMode: ask.targetMode,
         justification: ask.justification,
-        timeoutMs: null,
         ...(ask.signal ? { signal: ask.signal } : {}),
       });
     };
@@ -1323,12 +1309,10 @@ export async function startRpcSession(
     }
 
     const background = isBackgroundSessionSource(source);
-    const requestedPermissionMode = resolveRequestedPermissionMode(source, options.permissionMode);
+    const requestedPolicy = parseSandboxPolicyInput(options.permissionMode);
     const sandboxPolicy = isSandboxPolicy(options.sandboxPolicy)
       ? options.sandboxPolicy
-      : requestedPermissionMode
-        ? parseSandboxPolicy(requestedPermissionMode)
-        : readSessionSandboxPolicy(inner.sessionId);
+      : requestedPolicy ?? (background ? { ...DEFAULT_SANDBOX_POLICY } : readSessionSandboxPolicy(inner.sessionId));
     const wrapper = new AgentSessionWrapper(
       inner,
       source,

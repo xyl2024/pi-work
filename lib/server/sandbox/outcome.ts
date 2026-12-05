@@ -1,6 +1,7 @@
 import type { SandboxMode } from "../../shared/sandbox-policy";
 import { sandboxDenialText } from "../../shared/sandbox-denial";
 import type { ConfineResult, SandboxEnforcement } from "./contracts";
+import { writableRootsAllow, type ResolvedSandboxPolicy } from "./policy";
 
 interface BackendDialect {
   readonly denial: readonly string[];
@@ -9,19 +10,37 @@ interface BackendDialect {
 
 const DIALECTS: Record<string, BackendDialect> = {
   bwrap: { denial: ["read-only file system"], failure: ["bwrap:"] },
-  seatbelt: { denial: ["operation not permitted"], failure: ["sandbox-exec:"] },
+  seatbelt: { denial: [], failure: ["sandbox-exec:"] },
 };
+
+const SEATBELT_EPERM = "operation not permitted";
 
 export type SandboxStderrVerdict = "denied" | "backend-failed" | "none";
 
-export function classifySandboxStderr(backend: string | null, stderrTail: string): SandboxStderrVerdict {
+export function classifySandboxStderr(
+  backend: string | null,
+  stderrTail: string,
+  policy: ResolvedSandboxPolicy,
+): SandboxStderrVerdict {
   if (backend === null) return "none";
   const dialect = DIALECTS[backend];
   if (!dialect) return "none";
   const text = stderrTail.toLowerCase();
   if (dialect.denial.some((signature) => text.includes(signature))) return "denied";
   if (dialect.failure.some((signature) => text.includes(signature))) return "backend-failed";
+  if (backend === "seatbelt" && seatbeltDenied(stderrTail, policy)) return "denied";
   return "none";
+}
+
+function seatbeltDenied(stderrTail: string, policy: ResolvedSandboxPolicy): boolean {
+  return stderrTail
+    .split("\n")
+    .filter((line) => line.toLowerCase().includes(SEATBELT_EPERM))
+    .some((line) => pathsIn(line).some((path) => !writableRootsAllow(policy.writableRoots, path)));
+}
+
+function pathsIn(line: string): string[] {
+  return (line.match(/\/[^\s'"`:()]+/g) ?? []).map((path) => path.replace(/[.,;]+$/, ""));
 }
 
 export type SandboxFailureKind = "no-backend" | "backend-failed";
@@ -63,6 +82,13 @@ export function sandboxDenialReport(input: {
     failure: null,
     note: `${sandboxDenialText(input.mode)}${detail}`,
   };
+}
+
+export function sandboxHandedOffReport(
+  policy: ResolvedSandboxPolicy,
+  enforcement: SandboxEnforcement,
+): SandboxCallReport {
+  return { mode: policy.mode, denied: false, enforcement, failure: null, note: null };
 }
 
 export interface SandboxStructuredField {

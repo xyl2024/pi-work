@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { ApprovalPolicy, SandboxMode, SandboxPolicy } from "../../shared/sandbox-policy";
 
 export type WritableRoots =
@@ -12,6 +12,17 @@ export interface ResolvedSandboxPolicy {
   mode: SandboxMode;
   approval: ApprovalPolicy;
   writableRoots: WritableRoots;
+}
+
+export function isWithinPath(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+export function writableRootsAllow(roots: WritableRoots, canonicalTarget: string): boolean {
+  if (roots.kind === "anywhere") return true;
+  if (roots.kind !== "within") return false;
+  return roots.roots.some((root) => isWithinPath(root, canonicalTarget));
 }
 
 export function canonicalPath(path: string): string {

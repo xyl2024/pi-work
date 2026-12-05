@@ -166,6 +166,31 @@ describe("fenced writes", () => {
     expect(readFileSync(target, "utf-8")).toBe("free");
   });
 
+  it("refuses the write when the fence cannot resolve the path", async () => {
+    const root = tempDir("pi-work-fs-fence-root-");
+    const hidden = join(root, "hidden");
+    mkdirSync(hidden);
+    chmodSync(hidden, 0o000);
+    const operations = createSandboxedWriteOperations(() => within([root]));
+
+    const error = await denialOf(() => operations.writeFile(join(hidden, "note.md"), "nope"));
+
+    chmodSync(hidden, 0o700);
+    expect(error).toMatchObject({ code: FS_SANDBOX_DENIED });
+    expect(existsSync(join(hidden, "note.md"))).toBe(false);
+  });
+
+  it("refuses a write through a symbolic link loop instead of judging the unresolved path", async () => {
+    const root = tempDir("pi-work-fs-fence-root-");
+    symlinkSync(join(root, "b"), join(root, "a"));
+    symlinkSync(join(root, "a"), join(root, "b"));
+    const operations = createSandboxedWriteOperations(() => within([root]));
+
+    const error = await denialOf(() => operations.writeFile(join(root, "a"), "nope"));
+
+    expect(error).toMatchObject({ code: FS_SANDBOX_DENIED });
+  });
+
   it("keeps a system permission error apart from a policy denial", async () => {
     const root = tempDir("pi-work-fs-fence-root-");
     const locked = join(root, "locked");

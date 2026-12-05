@@ -5,8 +5,9 @@ import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import { SANDBOX_MODE_LABEL, isSandboxMode } from "@/lib/shared/sandbox-policy";
 import type { PendingPermissionRequest, Decision } from "@/hooks/usePendingPermissions";
+import { SESSION_PERMISSION_DECISIONS } from "@/lib/shared/permission-decisions";
 
-const DEFAULT_DECISIONS: Decision[] = ["allowed_once", "rejected"];
+const DEFAULT_DECISIONS: Decision[] = [...SESSION_PERMISSION_DECISIONS];
 
 interface Props {
   request: PendingPermissionRequest;

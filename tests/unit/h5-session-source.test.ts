@@ -12,7 +12,7 @@ import {
 import type { H5ChatStatus } from "@/lib/client/h5-chat-store";
 import { defaultH5Config } from "@/lib/shared/h5-config";
 import { deriveH5Surface, type H5Surface } from "@/lib/shared/h5-surface";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
+import { H5_PERMISSION_CARD_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { sessionSourceCanSend } from "@/lib/shared/session-source";
 import type { AgentMessage } from "@/lib/shared/types";
 
@@ -252,7 +252,7 @@ describe("h5 session source actions", () => {
       const { port, source } = await opened();
       port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
-      vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
+      vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
 
       expect(source.getState().pendingPermission).toBeNull();
       expect(source.getState().permissionTimedOut).toBe(true);
@@ -326,7 +326,7 @@ describe("h5 session source failure states", () => {
       const { port, source } = await opened();
       port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
-      vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
+      vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
 
       expect(port.log).toEqual(["permission:tc1:rejected"]);
       expect(source.getState().permissionTimedOut).toBe(true);
