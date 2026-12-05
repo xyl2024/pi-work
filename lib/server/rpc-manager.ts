@@ -3,6 +3,7 @@ import { cacheSessionPath, invalidateSessionListCache, stripSessionInfoNodes, fa
 import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
 import type {
   SessionRuntime,
+  SessionRuntimeBackgroundWork,
   SessionRuntimeModel,
   SessionRuntimeSuggestion,
 } from "../shared/session-runtime";
@@ -222,6 +223,11 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   appendCustomEntry(customType: string, data?: unknown): void {
     this.inner.sessionManager.appendCustomEntry(customType, data);
+  }
+
+  async backgroundWork(): Promise<SessionRuntimeBackgroundWork> {
+    const { countSessionBackgroundWork } = await import("./session-background-work");
+    return countSessionBackgroundWork(this.sessionId);
   }
 
   getContextComposition(): ContextComposition | null {

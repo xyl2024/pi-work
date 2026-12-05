@@ -161,6 +161,7 @@ export interface SubagentTaskManager {
   isStopping(parentSessionId: string): boolean;
   get(parentSessionId: string, taskId: string): SubagentTask | null;
   liveStatus(parentSessionId: string, taskId: string): SubagentTaskStatus | null;
+  unfinishedCount(parentSessionId?: string): number;
   idle(): Promise<void>;
 }
 
@@ -854,6 +855,15 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
     isStopping: (parentSessionId) => stoppingParents.has(parentSessionId),
     get: (parentSessionId, taskId) => getSubagentTask(parentSessionId, taskId),
     liveStatus: (parentSessionId, taskId) => running.get(taskKey(parentSessionId, taskId))?.status ?? null,
+    unfinishedCount: (parentSessionId) => {
+      let unfinished = 0;
+      for (const task of running.values()) {
+        if (task.finished) continue;
+        if (parentSessionId !== undefined && task.parentSessionId !== parentSessionId) continue;
+        unfinished += 1;
+      }
+      return unfinished;
+    },
     idle,
   };
 }

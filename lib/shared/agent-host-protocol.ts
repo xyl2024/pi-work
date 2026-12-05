@@ -84,6 +84,7 @@ export type AgentHostCommand =
   | { kind: "close_session"; sessionId: string }
   | { kind: "subscribe"; sessionId: string }
   | { kind: "unsubscribe"; sessionId: string }
+  | { kind: "work_status"; sessionId: string }
   | { kind: "ping" };
 
 export type AgentHostCommandKind = AgentHostCommand["kind"];
@@ -95,6 +96,7 @@ export const AGENT_HOST_COMMAND_KINDS = [
   "close_session",
   "subscribe",
   "unsubscribe",
+  "work_status",
   "ping",
 ] as const;
 

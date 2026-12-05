@@ -27,6 +27,11 @@ export interface SessionRuntimeSuggestion {
   generatedAt: number;
 }
 
+export interface SessionRuntimeBackgroundWork {
+  runningJobs: number;
+  unfinishedSubagentTasks: number;
+}
+
 export interface SessionRuntime {
   readonly sessionId: string;
   readonly sessionFile: string;
@@ -46,6 +51,7 @@ export interface SessionRuntime {
   lastAssistantMessage(): AgentMessage | null;
   appendSessionInfo(name: string): void;
   appendCustomEntry(customType: string, data?: unknown): void;
+  backgroundWork(): Promise<SessionRuntimeBackgroundWork>;
 
   setToolSelection(selection: unknown): void;
   applyTransientPermissionMode(mode: SessionPermissionMode): void;
