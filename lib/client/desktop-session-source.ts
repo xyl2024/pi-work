@@ -18,6 +18,8 @@ import {
   type SessionSourceState,
 } from "@/lib/shared/session-source";
 import type { SessionStreamingReader } from "@/lib/shared/streaming-snapshot";
+import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
+import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import { useAgentSession } from "@/hooks/useAgentSession";
 import type { AttachedImage, UseAgentSessionOptions, UseAgentSessionResult } from "@/hooks/useAgentSession/types";
 import { useSessionUiState, setAgentControls } from "@/hooks/sessionUiStore";
@@ -66,6 +68,8 @@ export interface DesktopSessionSnapshot {
   sessionStats: SessionStats;
   contextComposition: ContextComposition | null;
   askUserQuestionsPending: boolean;
+  askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
+  askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
   queuedCount: number;
   ended: boolean;
   pendingPermission: SessionPendingPermission | null;
@@ -96,6 +100,8 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     pendingPermission: input.pendingPermission,
     permissionTimedOut: input.permissionTimedOut,
     pendingAskUserQuestions: input.askUserQuestionsPending,
+    askUserQuestions: input.askUserQuestions,
+    askUserQuestionAnswers: input.askUserQuestionAnswers,
     displayModel: input.displayModel,
     currentModel: input.currentModel,
     newSessionModel: input.newSessionModel,
@@ -129,6 +135,7 @@ export interface DesktopSessionPort {
   steer(text: string, images?: readonly SessionSourceImage[]): Promise<void>;
   abort(): Promise<void>;
   respondPermission(toolCallId: string, decision: SessionPermissionDecision): Promise<void>;
+  answerAskUserQuestions(toolCallId: string, answers: AskUserQuestionAnswer[]): Promise<void>;
   setModel(model: SessionSourceModelRef): Promise<void>;
   setThinkingLevel(level: ThinkingLevelOption): Promise<void>;
   setTools(selection: ToolSelection): Promise<void>;
@@ -182,6 +189,9 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
     },
     async respondPermission(toolCallId, decision) {
       await settle(() => port.respondPermission(toolCallId, decision));
+    },
+    async answerAskUserQuestions(toolCallId, answers) {
+      await port.answerAskUserQuestions(toolCallId, answers);
     },
     async selectModel(model) {
       await settle(() => port.setModel(model));
@@ -268,6 +278,8 @@ function desktopSessionSnapshot(
     sessionStats: ui.sessionStats,
     contextComposition: ui.contextComposition,
     askUserQuestionsPending,
+    askUserQuestions: agent.askUserQuestions,
+    askUserQuestionAnswers: agent.askUserQuestionAnswers,
     queuedCount: 0,
     ended: false,
     pendingPermission: null,
@@ -358,6 +370,9 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type: "permission_decision", toolCallId, decision }),
         });
+      },
+      async answerAskUserQuestions(toolCallId, answers) {
+        await agentRef.current.handleAskUserQuestionsSubmit(toolCallId, answers);
       },
       async setModel(model) {
         await agentRef.current.handleModelChange(model.provider, model.modelId);

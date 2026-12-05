@@ -1,17 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import { useAskUserQuestionsAnswerSubmit } from "@/hooks/askUserQuestionsStore";
 import {
   hasUnansweredRequired,
   isOtherOptionLabel,
   type AskUserQuestion,
   type AskUserQuestionAnswer,
 } from "@/lib/shared/ask-user-questions-tool-types";
+import { useAskUserQuestionsRuntime } from "./runtime";
 import { AUTO_ADVANCE_MS } from "./constants";
 
 export interface AskUserQuestionsFormArgs {
-  sessionId: string | null;
   toolCallId: string;
   questions: AskUserQuestion[];
   submitDisabled: boolean;
@@ -36,12 +35,11 @@ export interface AskUserQuestionsForm {
 }
 
 export function useAskUserQuestionsForm({
-  sessionId,
   toolCallId,
   questions,
   submitDisabled,
 }: AskUserQuestionsFormArgs): AskUserQuestionsForm {
-  const submit = useAskUserQuestionsAnswerSubmit();
+  const { sessionId, submit } = useAskUserQuestionsRuntime();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<AskUserQuestionAnswer[]>(() =>
@@ -99,7 +97,7 @@ export function useAskUserQuestionsForm({
       setSubmitting(true);
       setSubmitError(null);
       try {
-        await submit(sessionId, toolCallId, finalAnswers);
+        await submit(toolCallId, finalAnswers);
       } catch (e) {
         setSubmitError(e instanceof Error ? e.message : String(e));
       } finally {
