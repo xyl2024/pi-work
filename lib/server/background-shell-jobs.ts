@@ -573,7 +573,7 @@ async function execInShell(input: {
     const reportSandboxExit = (): void => {
       if (!resolvedSandbox) return;
       const mode = resolvedSandbox.mode;
-      const verdict = classifySandboxStderr(backend, stderrTail.text());
+      const verdict = classifySandboxStderr(backend, stderrTail.text(), resolvedSandbox);
       if (verdict === "denied") {
         input.options.onSandbox?.(sandboxDenialReport({ mode, enforcement }));
         return;

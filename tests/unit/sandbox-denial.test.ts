@@ -6,32 +6,59 @@ import {
   sandboxUnavailableMessage,
 } from "@/lib/server/sandbox/outcome";
 import { SandboxDeniedError } from "@/lib/server/sandbox/fs";
+import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { SANDBOX_DENIAL_RETRY_HINT, sandboxDenialMarker, sandboxDenialText } from "@/lib/shared/sandbox-denial";
+
+const PROJECT = "/Users/me/project";
+const WORKSPACE_WRITE: ResolvedSandboxPolicy = resolveSandboxPolicy(
+  { mode: "workspace-write", approval: "ask" },
+  PROJECT,
+);
+const READ_ONLY: ResolvedSandboxPolicy = resolveSandboxPolicy(
+  { mode: "read-only", approval: "ask" },
+  PROJECT,
+);
+
+function verdict(backend: string | null, stderrTail: string, policy: ResolvedSandboxPolicy = WORKSPACE_WRITE) {
+  return classifySandboxStderr(backend, stderrTail, policy);
+}
 
 describe("sandbox stderr classification", () => {
   it("reads bubblewrap's read-only mount denial as a policy denial", () => {
-    expect(classifySandboxStderr("bwrap", "bash: /etc/hosts: Read-only file system\n")).toBe("denied");
+    expect(verdict("bwrap", "bash: /etc/hosts: Read-only file system\n")).toBe("denied");
+    expect(verdict("bwrap", "touch: cannot touch '/etc/pi': Read-only file system\n")).toBe("denied");
   });
 
-  it("reads seatbelt's permission denial as a policy denial", () => {
-    expect(classifySandboxStderr("seatbelt", "bash: /etc/hosts: Operation not permitted\n")).toBe("denied");
+  it("reads seatbelt's refusal to write outside the writable roots as a policy denial", () => {
+    expect(verdict("seatbelt", "bash: /etc/hosts: Operation not permitted\n")).toBe("denied");
+    expect(verdict("seatbelt", "bash: line 1: /opt/generated/app.conf: Operation not permitted\n")).toBe("denied");
+    expect(verdict("seatbelt", "touch: /etc/pi: Operation not permitted\n", READ_ONLY)).toBe("denied");
+  });
+
+  it("does not read a plain permission error as a seatbelt denial", () => {
+    expect(verdict("seatbelt", "chmod: changing permissions of '/Users/me/project/tool.sh': Operation not permitted\n"))
+      .toBe("none");
+    expect(verdict("seatbelt", "bash: fork: retry: Operation not permitted\n")).toBe("none");
+    expect(verdict("seatbelt", "git: 'push' is not a git command. See 'git --help'.\n")).toBe("none");
   });
 
   it("does not take one backend's denial signature for another's", () => {
-    expect(classifySandboxStderr("bwrap", "bash: /etc/hosts: Operation not permitted\n")).toBe("none");
-    expect(classifySandboxStderr("seatbelt", "bash: /etc/hosts: Read-only file system\n")).toBe("none");
+    expect(verdict("bwrap", "bash: /etc/hosts: Operation not permitted\n")).toBe("none");
+    expect(verdict("seatbelt", "bash: /etc/hosts: Read-only file system\n")).toBe("none");
   });
 
   it("tells a broken backend apart from a denial", () => {
-    expect(classifySandboxStderr("bwrap", "bwrap: Creating new namespace failed: Operation not permitted\n")).toBe(
+    expect(verdict("bwrap", "bwrap: Creating new namespace failed: Operation not permitted\n")).toBe(
       "backend-failed",
     );
-    expect(classifySandboxStderr("seatbelt", "sandbox-exec: profile could not be parsed\n")).toBe("backend-failed");
+    expect(verdict("seatbelt", "sandbox-exec: execvp() of '/bin/bash' failed: No such file or directory\n")).toBe(
+      "backend-failed",
+    );
   });
 
   it("stays silent for output from a command that was not sandboxed", () => {
-    expect(classifySandboxStderr(null, "ls: /root: Permission denied\n")).toBe("none");
-    expect(classifySandboxStderr("bwrap", "all good\n")).toBe("none");
+    expect(verdict(null, "ls: /root: Permission denied\n")).toBe("none");
+    expect(verdict("bwrap", "all good\n")).toBe("none");
   });
 });
 
