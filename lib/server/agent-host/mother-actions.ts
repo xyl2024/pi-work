@@ -5,11 +5,7 @@ import {
   type AgentHostWechatSendResult,
 } from "../../shared/agent-host-protocol";
 import { createLogger } from "../logger";
-import {
-  channelActionDeps,
-  sendWechatMessageLocally,
-  type ChannelActionDeps,
-} from "../self-tools/channel-actions";
+import type { ChannelActionDeps } from "../self-tools/channel-actions";
 import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host-mother-actions");
@@ -17,7 +13,7 @@ const log = createLogger("agent-host-mother-actions");
 const MOTHER_SIDE_ACTIONS: ReadonlySet<string> = new Set(AGENT_HOST_MOTHER_SIDE_ACTIONS);
 
 export interface AgentHostMotherActionDeps {
-  channels: ChannelActionDeps;
+  channels?: ChannelActionDeps;
 }
 
 function isMotherSideAction(command: AgentHostActionCommand): boolean {
@@ -29,16 +25,17 @@ async function runWechatSend(
   deps: AgentHostMotherActionDeps,
 ): Promise<AgentHostWechatSendResult> {
   if (action.action !== "send_wechat_message") throw new Error(`Not a WeChat send: ${action.action}`);
-  const result = await sendWechatMessageLocally(
+  const channels = await import("../self-tools/channel-actions");
+  const result = await channels.sendWechatMessageLocally(
     { channelId: action.channelId, recipientId: action.recipientId, text: action.text },
-    deps.channels,
+    deps.channels ?? channels.channelActionDeps,
   );
   return { text: result.content[0]?.text ?? "", details: result.details };
 }
 
 export function installMotherActionHandlers(
   link: AgentHostLink,
-  deps: AgentHostMotherActionDeps = { channels: channelActionDeps },
+  deps: AgentHostMotherActionDeps = {},
 ): () => void {
   return link.onFrame((frame) => {
     if (frame.type !== "command" || frame.command.kind !== "action") return;
