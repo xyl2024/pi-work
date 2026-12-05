@@ -5,6 +5,7 @@ export interface InteractiveShellInput {
 }
 
 const WINDOWS_POWERSHELL_CANDIDATES = ["pwsh.exe", "powershell.exe"];
+const POSIX_SHELL_CANDIDATES = ["zsh", "fish", "bash", "sh"];
 
 export function resolveInteractiveShell({
   platform,
@@ -18,7 +19,11 @@ export function resolveInteractiveShell({
     }
     return env.COMSPEC || "cmd.exe";
   }
-  return env.SHELL || "bash";
+  for (const candidate of POSIX_SHELL_CANDIDATES) {
+    const found = findCommand(candidate);
+    if (found) return found;
+  }
+  return env.SHELL || "sh";
 }
 
 export function shellDisplayName(shell: string): string {

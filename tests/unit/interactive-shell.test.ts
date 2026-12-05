@@ -10,6 +10,11 @@ function onPath(...commands: string[]): (command: string) => string | null {
   return (command) => (found.has(command) ? `C:\\fake\\${command}` : null);
 }
 
+function posixOnPath(...commands: string[]): (command: string) => string | null {
+  const found = new Set(commands);
+  return (command) => (found.has(command) ? `/usr/bin/${command}` : null);
+}
+
 const CMD = "C:\\Windows\\System32\\cmd.exe";
 
 describe("resolveInteractiveShell", () => {
@@ -53,7 +58,47 @@ describe("resolveInteractiveShell", () => {
     expect(shell).toBe("cmd.exe");
   });
 
-  it("keeps SHELL on Linux", () => {
+  it("prefers zsh on Linux", () => {
+    const shell = resolveInteractiveShell({
+      platform: "linux",
+      env: { SHELL: "/usr/bin/bash" },
+      findCommand: posixOnPath("zsh", "fish", "bash", "sh"),
+    });
+
+    expect(shell).toBe("/usr/bin/zsh");
+  });
+
+  it("takes fish when zsh is missing", () => {
+    const shell = resolveInteractiveShell({
+      platform: "linux",
+      env: {},
+      findCommand: posixOnPath("fish", "bash", "sh"),
+    });
+
+    expect(shell).toBe("/usr/bin/fish");
+  });
+
+  it("takes bash when neither zsh nor fish is on PATH", () => {
+    const shell = resolveInteractiveShell({
+      platform: "linux",
+      env: {},
+      findCommand: posixOnPath("bash", "sh"),
+    });
+
+    expect(shell).toBe("/usr/bin/bash");
+  });
+
+  it("takes sh when it is the only shell on PATH", () => {
+    const shell = resolveInteractiveShell({
+      platform: "linux",
+      env: {},
+      findCommand: posixOnPath("sh"),
+    });
+
+    expect(shell).toBe("/usr/bin/sh");
+  });
+
+  it("falls back to SHELL when nothing is on PATH", () => {
     const shell = resolveInteractiveShell({
       platform: "linux",
       env: { SHELL: "/usr/bin/fish" },
@@ -63,22 +108,10 @@ describe("resolveInteractiveShell", () => {
     expect(shell).toBe("/usr/bin/fish");
   });
 
-  it("falls back to bash on Linux when SHELL is unset", () => {
+  it("falls back to sh when SHELL is unset and PATH is empty", () => {
     const shell = resolveInteractiveShell({ platform: "linux", env: {}, findCommand: nothingOnPath });
 
-    expect(shell).toBe("bash");
-  });
-
-  it("never probes PATH off Windows", () => {
-    const shell = resolveInteractiveShell({
-      platform: "linux",
-      env: { SHELL: "/bin/zsh" },
-      findCommand: () => {
-        throw new Error("the probe must not run off Windows");
-      },
-    });
-
-    expect(shell).toBe("/bin/zsh");
+    expect(shell).toBe("sh");
   });
 });
 
