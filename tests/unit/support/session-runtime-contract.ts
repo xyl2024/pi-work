@@ -2,12 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ContextUsage } from "@/lib/shared/session-runtime-state";
 import type { SessionEvent, SessionEventMessage } from "@/lib/shared/session-events";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
-import type {
-  GateOutcome,
-  PermissionGateRequest,
-  UserInputGateRequest,
-} from "@/lib/server/interaction-gates";
-import type { UserInputResolution } from "@/lib/shared/ask-user-questions-tool-types";
+import type { GateOutcome, PermissionGateRequest } from "@/lib/server/interaction-gates";
+import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import { readSessionToolSelection } from "@/lib/server/session-tools-config";
@@ -24,7 +20,7 @@ export interface SessionRuntimeProbe {
   setContextUsage(usage: ContextUsage | undefined): void;
   actions(): string[];
   openPermissionGate(request: PermissionGateRequest): Promise<GateOutcome>;
-  openUserInput(request: UserInputGateRequest): Promise<UserInputResolution>;
+  askQuestion(toolCallId: string, questions: AskUserQuestion[]): void;
 }
 
 export type SessionRuntimeContractFactory = () => SessionRuntimeProbe | Promise<SessionRuntimeProbe>;
@@ -347,43 +343,57 @@ export function runSessionRuntimeContractTests(
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
-    it("carries an ask_user_questions gate from the request to the answers", async () => {
+    it("posts a question as a card without holding the runtime open", async () => {
       const probe = await take();
-      const questions = [QUESTION, SECOND_QUESTION];
-      const outcome = probe.openUserInput({ toolCallId: "ask-1", questions, timeoutMs: 60_000 });
-      expect(probe.runtime.snapshotPendingGates()).toEqual([
-        { type: "ask_user_questions_request", toolCallId: "ask-1", questions, ts: expect.any(Number) },
-      ]);
+      const received: SessionEvent[] = [];
+      probe.runtime.onEvent((event) => received.push(event));
 
-      const answers = [
-        { questionIndex: 0, selectedLabels: ["Ship it"], otherText: null },
-        { questionIndex: 1, selectedLabels: [], otherText: "both, honestly" },
-      ];
-      await expect(
-        probe.runtime.send({
-          type: "ask_user_questions_decision",
+      probe.askQuestion("ask-1", [QUESTION, SECOND_QUESTION]);
+
+      expect(received).toEqual([
+        {
+          type: "ask_user_questions_request",
           toolCallId: "ask-1",
-          decision: { answers },
-        }),
-      ).resolves.toEqual({ resolved: true });
-      await expect(outcome).resolves.toEqual({ kind: "answered", answers });
+          questions: [QUESTION, SECOND_QUESTION],
+          ts: expect.any(Number),
+        },
+      ]);
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
-    it("keeps the user's cancel note when a question gate is cancelled", async () => {
+    it("turns a submitted answer into an ordinary user message", async () => {
       const probe = await take();
-      const outcome = probe.openUserInput({
-        toolCallId: "ask-2",
-        questions: [QUESTION],
-        timeoutMs: 60_000,
-      });
+      probe.askQuestion("ask-1", [QUESTION]);
+
+      await expect(
+        probe.runtime.send({
+          type: "ask_user_questions_answer",
+          toolCallId: "ask-1",
+          answers: [{ questionIndex: 0, selectedLabels: ["Ship it"], otherText: null }],
+        }),
+      ).resolves.toEqual({ ok: true });
+
+      const prompt = probe.actions().find((action) => action.startsWith("prompt:"));
+      expect(prompt).toContain("Ship it");
+      expect(prompt).toContain("Ship the release?");
+    });
+
+    it("refuses a second answer for the same question", async () => {
+      const probe = await take();
+      probe.askQuestion("ask-1", [QUESTION]);
       await probe.runtime.send({
-        type: "ask_user_questions_decision",
-        toolCallId: "ask-2",
-        decision: { cancelled: true, message: "hold off for now" },
+        type: "ask_user_questions_answer",
+        toolCallId: "ask-1",
+        answers: [{ questionIndex: 0, selectedLabels: ["Ship it"], otherText: null }],
       });
-      await expect(outcome).resolves.toEqual({ kind: "replied", message: "hold off for now" });
-      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
+
+      await expect(
+        probe.runtime.send({
+          type: "ask_user_questions_answer",
+          toolCallId: "ask-1",
+          answers: [{ questionIndex: 0, selectedLabels: ["Hold"], otherText: null }],
+        }),
+      ).rejects.toThrow(/already/i);
     });
 
     it("remembers an allow-similar rule until the session memo is cleared", async () => {
@@ -428,7 +438,7 @@ export function runSessionRuntimeContractTests(
 
     it("voids the gates of a destroyed runtime instead of leaving them waiting", async () => {
       const probe = await take();
-      const outcome = probe.openUserInput({ toolCallId: "ask-9", questions: [QUESTION], timeoutMs: null });
+      const outcome = probe.openPermissionGate(gateRequest("call-9"));
       const settled = outcome.then(
         () => "resolved",
         (reason: unknown) => String(reason),

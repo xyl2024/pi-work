@@ -58,7 +58,21 @@ import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool, buildSubagentSystemPromptBlock } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
 import { SUBAGENT_TOOL_NAME, LEGACY_SPAWN_SUBAGENT_TOOL_NAME } from "../shared/subagent";
-import type { AskUserQuestionsCancel, AskUserQuestionsDecision } from "../shared/ask-user-questions-tool-types";
+import {
+  formatAnswersSummary,
+  hasUnansweredRequired,
+  sanitizeAskUserQuestionAnswers,
+  type AskUserQuestion,
+  type AskUserQuestionAnswer,
+} from "../shared/ask-user-questions-tool-types";
+import {
+  ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
+  ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE,
+  buildAskUserQuestionsAnswerEntryData,
+  buildAskUserQuestionsRequestEntryData,
+  isAskUserQuestionsAnswerEntryData,
+  isAskUserQuestionsRequestEntryData,
+} from "../shared/ask-user-questions-session";
 import { evaluateDangerousCommand, getDangerousPatternTimeoutMs } from "./dangerous-patterns";
 import {
   DEFAULT_PERMISSION_MODE,
@@ -298,6 +312,73 @@ export class AgentSessionWrapper implements SessionRuntime {
     });
     this.scheduleContextCompositionRefresh();
     this.resetIdleTimer();
+  }
+
+  postQuestions(toolCallId: string, questions: AskUserQuestion[]): void {
+    this.appendCustomEntry(
+      ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE,
+      buildAskUserQuestionsRequestEntryData(toolCallId, questions),
+    );
+    this.emit({
+      type: "ask_user_questions_request",
+      toolCallId,
+      questions,
+      ts: Date.now(),
+    });
+  }
+
+  private findAskedQuestions(toolCallId: string): AskUserQuestion[] {
+    for (const entry of this.inner.sessionManager.getEntries()) {
+      if (entry.type !== "custom" || entry.customType !== ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE) continue;
+      if (!isAskUserQuestionsRequestEntryData(entry.data)) continue;
+      if (entry.data.toolCallId === toolCallId) return entry.data.questions;
+    }
+    throw new Error(`ask_user_questions was never asked with tool call id ${toolCallId}`);
+  }
+
+  private hasAnsweredQuestion(toolCallId: string): boolean {
+    return this.inner.sessionManager.getEntries().some(
+      (entry) =>
+        entry.type === "custom" &&
+        entry.customType === ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE &&
+        isAskUserQuestionsAnswerEntryData(entry.data) &&
+        entry.data.toolCallId === toolCallId,
+    );
+  }
+
+  private answerQuestions(toolCallId: string, answers: unknown): { ok: true } {
+    if (typeof toolCallId !== "string" || toolCallId === "") {
+      throw new Error("ask_user_questions_answer requires a toolCallId");
+    }
+    if (!Array.isArray(answers)) {
+      throw new Error("ask_user_questions_answer requires an answers array");
+    }
+    const questions = this.findAskedQuestions(toolCallId);
+    if (this.hasAnsweredQuestion(toolCallId)) {
+      throw new Error(`ask_user_questions ${toolCallId} is already answered`);
+    }
+    const sanitized = sanitizeAskUserQuestionAnswers(
+      questions,
+      answers as AskUserQuestionAnswer[],
+    );
+    if (hasUnansweredRequired(questions, sanitized)) {
+      throw new Error("A required question is unanswered");
+    }
+    const summary = formatAnswersSummary(questions, sanitized);
+    this.appendCustomEntry(
+      ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE,
+      buildAskUserQuestionsAnswerEntryData(toolCallId, sanitized),
+    );
+    this.pendingPromptOrigins.push(
+      buildMessageOriginEntryData(summary, { kind: "question-answer", toolCallId }),
+    );
+    this.inner.prompt(summary).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      log.warn("answer prompt failed", { sessionId: this.sessionId, error: message });
+      this.pendingPromptOrigins = [];
+    });
+    log.info("ask_user_questions answered", { sessionId: this.sessionId, toolCallId });
+    return { ok: true };
   }
 
   private consumePromptOrigin(event: { message?: unknown }): void {
@@ -762,14 +843,8 @@ export class AgentSessionWrapper implements SessionRuntime {
         return { resolved };
       }
 
-      case "ask_user_questions_decision": {
-        const toolCallId = command.toolCallId as string;
-        const decision = command.decision as
-          | AskUserQuestionsDecision
-          | AskUserQuestionsCancel;
-        const resolved = this.gates.resolveUserInput(toolCallId, decision);
-        return { resolved };
-      }
+      case "ask_user_questions_answer":
+        return this.answerQuestions(command.toolCallId as string, command.answers);
 
       default:
         throw new Error(`Unsupported command: ${type}`);
@@ -937,7 +1012,6 @@ export async function startRpcSession(
     let capturedSessionId: string | null = null;
     const capturedSource: WebToolSource = source;
     const wrapperRef: { current: AgentSessionWrapper | null } = { current: null };
-    const requestUserInputRef: { current: AgentSessionWrapper | null } = { current: null };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
     let visualRepliesPromptBlock: string | null = null;
@@ -1152,14 +1226,12 @@ export async function startRpcSession(
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
         ...subagentWebTools(capturedSource),
         ...buildAskUserQuestionsTool({
-          requestUserInput: (toolCallId, questions) => {
-            const w = requestUserInputRef.current;
+          postQuestions: (toolCallId, questions) => {
+            const w = wrapperRef.current;
             if (!w) {
-              return Promise.reject(
-                new Error("ask_user_questions wrapper not initialized"),
-              );
+              throw new Error("ask_user_questions wrapper not initialized");
             }
-            return w.gates.requestUserInput({ toolCallId, questions, timeoutMs: null });
+            w.postQuestions(toolCallId, questions);
           },
           source: capturedSource,
         }),
@@ -1216,7 +1288,6 @@ export async function startRpcSession(
     );
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;
-    requestUserInputRef.current = wrapper;
     wrapper.start();
 
     const realSessionId = inner.sessionId as string;

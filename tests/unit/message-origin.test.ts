@@ -60,6 +60,7 @@ describe("isMessageOrigin (类型守卫)", () => {
     ).toBe(true);
     expect(isMessageOrigin({ kind: "open-api", cwd: "/work", name: "work" })).toBe(true);
     expect(isMessageOrigin({ kind: "h5", cwd: "/work", name: "work" })).toBe(true);
+    expect(isMessageOrigin({ kind: "question-answer", toolCallId: "call-1" })).toBe(true);
   });
 
   it("拒绝非法形状（含字段缺失、类型不对）", () => {
@@ -71,6 +72,8 @@ describe("isMessageOrigin (类型守卫)", () => {
     expect(isMessageOrigin({ kind: "open-api", cwd: "", name: "work" })).toBe(false);
     expect(isMessageOrigin({ kind: "h5", cwd: "/work" })).toBe(false);
     expect(isMessageOrigin({ kind: "h5", cwd: "/work", name: "" })).toBe(false);
+    expect(isMessageOrigin({ kind: "question-answer" })).toBe(false);
+    expect(isMessageOrigin({ kind: "question-answer", toolCallId: "" })).toBe(false);
   });
 });
 
@@ -166,6 +169,16 @@ describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
     expect(d.hover).toEqual({
       key: "Message from H5 {project}",
       params: { project: "demo" },
+    });
+  });
+
+  it("提问答案：清单图标 + 提问答案标签 + 表单来源的悬停键", () => {
+    const d = messageOriginDisplay({ kind: "question-answer", toolCallId: "call-1" });
+    expect(d.icon).toBe("ListChecks");
+    expect(d.labelKey).toBe("Question answer");
+    expect(d.hover).toEqual({
+      key: "Answer submitted from a question card",
+      params: {},
     });
   });
 

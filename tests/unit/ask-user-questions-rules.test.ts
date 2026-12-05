@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAnswersSummary,
   hasUnansweredRequired,
   optionIsRecommended,
   resolveOptionRecommendation,
+  sanitizeAskUserQuestionAnswers,
   stripRecommendedSuffix,
-  userInputToolResult,
   validateAskUserQuestions,
   type AskUserQuestion,
   type AskUserQuestionsParams,
@@ -143,43 +144,66 @@ describe("recommendation suffix normalization", () => {
   });
 });
 
-describe("resolution → tool result", () => {
-  const questions = [question()];
-
-  it("keeps the plain-cancel wording and details exactly as they were", () => {
-    const result = userInputToolResult(questions, { kind: "cancelled" });
-    expect(result.text).toBe("User cancelled the question.");
-    expect(result.details).toEqual({ answers: [], cancelled: true });
-    expect(result.details.reply).toBeUndefined();
+describe("sanitizeAskUserQuestionAnswers", () => {
+  it("keeps only labels the question actually offers", () => {
+    const sanitized = sanitizeAskUserQuestionAnswers(
+      [question()],
+      [{ questionIndex: 0, selectedLabels: ["src", "not-an-option"], otherText: null }],
+    );
+    expect(sanitized).toEqual([
+      { questionIndex: 0, selectedLabels: ["src"], otherText: null },
+    ]);
   });
 
-  it("turns a replied resolution into 'no answers, but a note'", () => {
-    const result = userInputToolResult(questions, {
-      kind: "replied",
-      message: "Neither fits; use a queue instead.",
-    });
-    expect(result.text).toContain("did not answer");
-    expect(result.text).toContain("The user replied with this note instead");
-    expect(result.text).toContain("Neither fits; use a queue instead.");
-    expect(result.details).toEqual({
-      answers: [],
-      cancelled: true,
-      reply: "Neither fits; use a queue instead.",
-    });
+  it("fills in a skipped question and trims the Other text", () => {
+    const sanitized = sanitizeAskUserQuestionAnswers(
+      [question(), question({ header: "Style" })],
+      [{ questionIndex: 0, selectedLabels: ["Other"], otherText: "  " + "x".repeat(10) + "  " }],
+    );
+    expect(sanitized).toEqual([
+      { questionIndex: 0, selectedLabels: ["Other"], otherText: "x".repeat(10) },
+      { questionIndex: 1, selectedLabels: [], otherText: null },
+    ]);
   });
 
-  it("formats answers unchanged", () => {
-    const answers = [{ questionIndex: 0, selectedLabels: ["src"], otherText: null }];
-    const result = userInputToolResult(questions, { kind: "answered", answers });
-    expect(result.details).toEqual({ answers, cancelled: false });
-    expect(result.text).toContain("Location: src");
+  it("drops the free text when Other is not selected", () => {
+    const sanitized = sanitizeAskUserQuestionAnswers(
+      [question()],
+      [{ questionIndex: 0, selectedLabels: ["src"], otherText: "ignored" }],
+    );
+    expect(sanitized[0].otherText).toBeNull();
   });
 
-  it("never puts a recommendation into the answer", () => {
-    const answers = [{ questionIndex: 0, selectedLabels: ["tests"], otherText: null }];
-    const result = userInputToolResult(questions, { kind: "answered", answers });
-    expect(result.details.answers[0].selectedLabels).toEqual(["tests"]);
-    expect(result.text).toContain("Location: tests");
-    expect(result.text).not.toContain("src");
+  it("caps the Other text at the reply limit", () => {
+    const sanitized = sanitizeAskUserQuestionAnswers(
+      [question()],
+      [{ questionIndex: 0, selectedLabels: ["Other"], otherText: "y".repeat(5000) }],
+    );
+    expect(sanitized[0].otherText).toHaveLength(4000);
+  });
+});
+
+describe("formatAnswersSummary", () => {
+  const questions = [question(), question({ header: "Style", question: "Which style?" })];
+
+  it("names each question and the picked labels", () => {
+    const summary = formatAnswersSummary(questions, [
+      { questionIndex: 0, selectedLabels: ["src"], otherText: null },
+      { questionIndex: 1, selectedLabels: ["tests"], otherText: null },
+    ]);
+    expect(summary).toContain("Where should the new file go?");
+    expect(summary).toContain("Which style?");
+    expect(summary).toContain("[Location]");
+    expect(summary).toContain("→ src");
+    expect(summary).toContain("→ tests");
+  });
+
+  it("expands Other into its free text", () => {
+    const summary = formatAnswersSummary(questions, [
+      { questionIndex: 0, selectedLabels: ["Other"], otherText: "a new folder" },
+      { questionIndex: 1, selectedLabels: [], otherText: null },
+    ]);
+    expect(summary).toContain('Other: "a new folder"');
+    expect(summary).toContain("(skipped)");
   });
 });
