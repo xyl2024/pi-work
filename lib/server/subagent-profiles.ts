@@ -1,9 +1,8 @@
 import {
   DEFAULT_SANDBOX_POLICY,
-  parseSandboxPolicyInput,
   parseStoredSandboxPolicy,
-  readSandboxPolicyField,
-  SANDBOX_POLICY_FIELD_SHAPE,
+  readSandboxPolicyChoice,
+  SANDBOX_POLICY_FIELD_ERROR,
   type SandboxPolicy,
 } from "../shared/sandbox-policy";
 import { getSubagentDb } from "./subagent-store";
@@ -283,15 +282,11 @@ export function normalizeSubagentProfileInput(raw: unknown): NormalizedSubagentP
         return "off" as const;
       })();
 
-  const requestedPolicy = readSandboxPolicyField(obj);
-  let sandboxPolicy: SandboxPolicy = { ...DEFAULT_SANDBOX_POLICY };
-  if (requestedPolicy !== undefined) {
-    const parsed = parseSandboxPolicyInput(requestedPolicy);
-    if (!parsed) {
-      throw new SubagentProfileError(`sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`);
-    }
-    sandboxPolicy = parsed;
+  const read = readSandboxPolicyChoice(obj);
+  if (read.kind === "invalid") {
+    throw new SubagentProfileError(SANDBOX_POLICY_FIELD_ERROR);
   }
+  const sandboxPolicy: SandboxPolicy = read.kind === "ok" ? read.policy : { ...DEFAULT_SANDBOX_POLICY };
 
   const timeoutMs = obj.timeoutMs === undefined
     ? DEFAULT_SUBAGENT_TIMEOUT_MS

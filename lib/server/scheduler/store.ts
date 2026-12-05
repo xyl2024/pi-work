@@ -8,9 +8,9 @@ import { createLogger } from "../logger";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import {
   DEFAULT_SANDBOX_POLICY,
-  parseSandboxPolicyInput,
   parseStoredSandboxPolicy,
-  SANDBOX_POLICY_FIELD_SHAPE,
+  readSandboxPolicyChoice,
+  SANDBOX_POLICY_FIELD_ERROR,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
 
@@ -190,14 +190,11 @@ function validateToolNames(raw: unknown): string[] | null {
 }
 
 function validateSandboxPolicy(raw: unknown): SandboxPolicy {
-  const policy = parseSandboxPolicyInput(raw);
-  if (!policy) {
-    throw new SchedulerValidationError(
-      "sandboxPolicy",
-      `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`,
-    );
+  const read = readSandboxPolicyChoice({ sandboxPolicy: raw });
+  if (read.kind !== "ok") {
+    throw new SchedulerValidationError("sandboxPolicy", SANDBOX_POLICY_FIELD_ERROR);
   }
-  return policy;
+  return read.policy;
 }
 
 function validateTimezone(raw: unknown): string {
