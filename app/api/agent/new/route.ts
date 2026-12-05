@@ -3,7 +3,12 @@ import { existsSync } from "fs";
 import { startSessionRuntime } from "@/lib/server/session-runtime-open";
 import { getFullAccessByDefault } from "@/lib/server/dangerous-patterns";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
-import { DEFAULT_PERMISSION_MODE, isPermissionMode } from "@/lib/shared/permission-mode";
+import {
+  DEFAULT_APPROVAL_POLICY,
+  isSandboxMode,
+  parseSandboxPolicy,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 
 const log = createLogger("api/agent/new");
 
@@ -20,7 +25,7 @@ export async function POST(req: Request) {
       modelId: typeof command.modelId === "string" ? command.modelId : undefined,
       toolCount: command.toolNames === "all" ? "all" : Array.isArray(command.toolNames) ? command.toolNames.length : undefined,
       thinkingLevel: typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined,
-      permissionMode: typeof command.permissionMode === "string" ? command.permissionMode : undefined,
+      sandboxMode: typeof command.sandboxMode === "string" ? command.sandboxMode : undefined,
     });
 
     if (!cwd || typeof cwd !== "string") {
@@ -31,12 +36,16 @@ export async function POST(req: Request) {
       log.warn("new agent session rejected", { cwd, reason: "cwd not found", durationMs: elapsedMs(startedAt) });
       return NextResponse.json({ error: `Directory does not exist: ${cwd}` }, { status: 400 });
     }
-    if (body.permissionMode !== undefined && !isPermissionMode(body.permissionMode)) {
-      log.warn("new agent session rejected", { cwd, reason: "unknown permission mode", durationMs: elapsedMs(startedAt) });
-      return NextResponse.json({ error: `Unknown permission mode: ${String(body.permissionMode)}` }, { status: 400 });
+    if (body.sandboxMode !== undefined && !isSandboxMode(body.sandboxMode)) {
+      log.warn("new agent session rejected", { cwd, reason: "unknown sandbox mode", durationMs: elapsedMs(startedAt) });
+      return NextResponse.json({ error: `Unknown sandbox mode: ${String(body.sandboxMode)}` }, { status: 400 });
     }
 
-    const { provider, modelId, toolNames, thinkingLevel, permissionMode, assistant, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | "all"; thinkingLevel?: string; permissionMode?: unknown; assistant?: unknown; [key: string]: unknown };
+    const { provider, modelId, toolNames, thinkingLevel, sandboxMode, assistant, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | "all"; thinkingLevel?: string; sandboxMode?: unknown; assistant?: unknown; [key: string]: unknown };
+
+    const sandboxPolicy: SandboxPolicy = isSandboxMode(sandboxMode)
+      ? { mode: sandboxMode, approval: DEFAULT_APPROVAL_POLICY }
+      : parseSandboxPolicy(getFullAccessByDefault() ? "full_access" : undefined);
 
     const tempKey = `__new__${Date.now()}`;
     const { runtime: session, realSessionId } = await startSessionRuntime({
@@ -45,7 +54,10 @@ export async function POST(req: Request) {
       cwd,
       ...(toolNames !== undefined ? { toolNames } : {}),
       source: "user",
-      options: assistant === true ? { assistant: true } : {},
+      options: {
+        sandboxPolicy,
+        ...(assistant === true ? { assistant: true } : {}),
+      },
     });
 
     globalThis.__piAllowedRootsCache?.roots.add(cwd);
@@ -56,12 +68,6 @@ export async function POST(req: Request) {
 
     if (thinkingLevel) {
       await session.send({ type: "set_thinking_level", level: thinkingLevel });
-    }
-
-    if (isPermissionMode(permissionMode) && permissionMode !== DEFAULT_PERMISSION_MODE) {
-      await session.send({ type: "set_permission_mode", mode: permissionMode });
-    } else if (!isPermissionMode(permissionMode) && getFullAccessByDefault()) {
-      await session.send({ type: "set_permission_mode", mode: "full_access" });
     }
 
     const result = await session.send(promptCommand);

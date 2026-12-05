@@ -1,7 +1,7 @@
 import { getRpcSession } from "./session-registry";
 import { resolveSessionPath } from "./sessions/paths";
 import { readSessionHeader } from "./sessions/header";
-import { resolveSessionPermission } from "./session-permission-visibility";
+import { resolveSessionSandboxPolicy } from "./session-permission-visibility";
 import { createAgentHostRuntime } from "./agent-host/runtime";
 import { adoptHostedRuntime } from "./agent-host/recovery";
 import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mode";
@@ -90,11 +90,11 @@ export async function openSessionForRuntime(
   const filePath = await resolveSessionPath(sessionId);
   if (!filePath) return null;
   const cwd = readSessionHeader(filePath)?.cwd ?? process.cwd();
-  const permission = resolveSessionPermission(sessionId);
+  const sandbox = resolveSessionSandboxPolicy(sessionId);
   const assistant = options.assistant === true;
-  const source = permission.background ? "scheduled" : "user";
+  const source = sandbox.background ? "scheduled" : "user";
   const sessionOptions = {
-    ...(permission.background ? { permissionMode: permission.permissionMode } : {}),
+    sandboxPolicy: sandbox.policy,
     ...(assistant ? { assistant: true } : {}),
   };
 
@@ -110,8 +110,8 @@ export async function openSessionForRuntime(
     log.info("started session", {
       sessionId,
       cwd,
-      background: permission.background,
-      permissionMode: permission.permissionMode,
+      background: sandbox.background,
+      sandboxMode: sandbox.policy.mode,
       assistant,
     });
   }

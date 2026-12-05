@@ -17,7 +17,8 @@ import {
   H5_QUEUE_LIMIT,
 } from "../../shared/h5-limits";
 import { resolveSessionPath } from "../session-reader";
-import { readSessionPermissionMode } from "../session-permission-mode";
+import { readSessionSandboxPolicy } from "../session-sandbox-policy";
+import { parseSandboxPolicy } from "../../shared/sandbox-policy";
 import { listH5Sessions } from "./h5-session-list";
 import {
   bindH5Session,
@@ -150,7 +151,7 @@ function holdChannelPermissionMode(
   wrapper: SessionRuntime,
   config: H5Config,
 ): void {
-  wrapper.applyTransientPermissionMode(config.permissionMode);
+  wrapper.applyTransientSandboxMode(parseSandboxPolicy(config.permissionMode).mode);
 }
 
 function adoptBoundSession(sessionId: string, config: H5Config): void {
@@ -163,7 +164,7 @@ function adoptBoundSession(sessionId: string, config: H5Config): void {
 function restoreSessionPermission(sessionId: string): void {
   const live = getRpcSession(sessionId);
   if (!live?.isAlive()) return;
-  live.applyTransientPermissionMode(readSessionPermissionMode(sessionId));
+  live.applyTransientSandboxMode(readSessionSandboxPolicy(sessionId).mode);
 }
 
 class RpcH5Session implements H5Session {

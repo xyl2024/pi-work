@@ -5,7 +5,7 @@ import type { AgentMessage, ChangeMarker, CompactionPoint, SessionInfo, ToolInfo
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
-import type { PermissionMode, SessionPermissionMode } from "@/lib/shared/permission-mode";
+import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import {
   sessionSourceCanSend,
   type SessionPermissionDecision,
@@ -23,7 +23,6 @@ import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool
 import { useAgentSession } from "@/hooks/useAgentSession";
 import type { AttachedImage, UseAgentSessionOptions, UseAgentSessionResult } from "@/hooks/useAgentSession/types";
 import { useSessionUiState, setAgentControls } from "@/hooks/sessionUiStore";
-import { canSwitchSessionPermissionMode } from "@/lib/shared/permission-mode";
 import { getStreamingSnapshot, subscribeStreaming } from "@/hooks/streamingMessageStore";
 import { useSuggestedPrompt, type SuggestedPromptPush } from "@/components/chat/chat-window/hooks/useSuggestedPrompt";
 
@@ -54,7 +53,7 @@ export interface DesktopSessionSnapshot {
   modelThinkingLevels: Record<string, string[]>;
   modelThinkingLevelMaps: Record<string, Record<string, string | null>>;
   thinkingLevel: ThinkingLevelOption;
-  permissionMode: SessionPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   toolSelection: ToolSelection;
   availableTools: ToolInfo[];
@@ -108,7 +107,7 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     modelThinkingLevels: input.modelThinkingLevels,
     modelThinkingLevelMaps: input.modelThinkingLevelMaps,
     thinkingLevel: input.thinkingLevel,
-    permissionMode: input.permissionMode,
+    sandboxPolicy: input.sandboxPolicy,
     isBackgroundSession: input.isBackgroundSession,
     toolSelection: input.toolSelection,
     availableTools: input.availableTools,
@@ -137,7 +136,7 @@ export interface DesktopSessionPort {
   setThinkingLevel(level: ThinkingLevelOption): Promise<void>;
   setTools(selection: ToolSelection): Promise<void>;
   ensureTools(): Promise<void>;
-  setPermissionMode(mode: PermissionMode): Promise<void>;
+  setSandboxMode(mode: SandboxMode): Promise<void>;
   navigate(entryId: string | null): Promise<void>;
   compact(): Promise<void>;
   openSession(sessionId: string): void;
@@ -202,8 +201,8 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
     async ensureTools() {
       await settle(() => port.ensureTools());
     },
-    async setPermissionMode(mode) {
-      await settle(() => port.setPermissionMode(mode));
+    async setSandboxMode(mode) {
+      await settle(() => port.setSandboxMode(mode));
     },
     async navigate(entryId) {
       await settle(() => port.navigate(entryId));
@@ -261,7 +260,7 @@ function desktopSessionSnapshot(
     modelThinkingLevels: agent.modelThinkingLevels,
     modelThinkingLevelMaps: agent.modelThinkingLevelMaps,
     thinkingLevel: agent.thinkingLevel,
-    permissionMode: agent.permissionMode,
+    sandboxPolicy: agent.sandboxPolicy,
     isBackgroundSession: agent.isBackgroundSession,
     toolSelection: agent.toolSelection,
     availableTools: agent.availableTools,
@@ -380,8 +379,8 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
       async ensureTools() {
         await agentRef.current.ensureAvailableTools();
       },
-      async setPermissionMode(mode) {
-        await agentRef.current.handlePermissionModeChange(mode);
+      async setSandboxMode(mode) {
+        await agentRef.current.handleSandboxModeChange(mode);
       },
       async navigate(entryId) {
         if (!entryId) return;
@@ -408,25 +407,25 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
   }, [snapshot]);
 
   const { isActive = true, controllerId } = options;
-  const permissionMode = agent.permissionMode;
-  const canSwitchPermissionMode = canSwitchSessionPermissionMode(permissionMode, agent.isBackgroundSession);
+  const sandboxPolicy = agent.sandboxPolicy;
+  const canSwitchSandboxMode = !agent.isBackgroundSession;
   const handleAbort = agent.handleAbort;
-  const handlePermissionModeChange = agent.handlePermissionModeChange;
+  const handleSandboxModeChange = agent.handleSandboxModeChange;
   useEffect(() => {
     if (!isActive) return;
     setAgentControls(
       {
         abortStreaming: handleAbort,
         isStreaming: agent.agentRunning,
-        permissionMode,
-        ...(canSwitchPermissionMode
-          ? { setPermissionMode: (mode: PermissionMode) => handlePermissionModeChange(mode) }
+        sandboxPolicy,
+        ...(canSwitchSandboxMode
+          ? { setSandboxMode: (mode: SandboxMode) => handleSandboxModeChange(mode) }
           : {}),
       },
       controllerId,
     );
     return () => setAgentControls(null, controllerId);
-  }, [isActive, agent.agentRunning, permissionMode, canSwitchPermissionMode, controllerId, handleAbort, handlePermissionModeChange]);
+  }, [isActive, agent.agentRunning, sandboxPolicy, canSwitchSandboxMode, controllerId, handleAbort, handleSandboxModeChange]);
 
   return source;
 }

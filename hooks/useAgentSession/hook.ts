@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useI18n } from "../useI18n";
 import { usePendingPermissionsRef } from "../usePendingPermissions";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
-import { setSessionPermissionMode } from "../permissionModeStore";
+import { setSessionSandboxPolicy } from "../sandboxPolicyStore";
 import { useSettings } from "../settingsStore";
 import {
   clearAskUserQuestionPending,
@@ -37,12 +37,11 @@ import type { SessionEvent, SessionRuntimeInput } from "@/lib/shared/session-eve
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import {
-  DEFAULT_PERMISSION_MODE,
-  isPermissionMode,
-  isSessionPermissionMode,
-  type PermissionMode,
-  type SessionPermissionMode,
-} from "@/lib/shared/permission-mode";
+  DEFAULT_SANDBOX_MODE,
+  DEFAULT_SANDBOX_POLICY,
+  type SandboxMode,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 import { parseSkillCommand } from "@/lib/shared/skill-block";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type {
@@ -85,9 +84,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [data, setData] = useState<SessionData | null>(null);
   const [runtimeState, setRuntimeState] = useState<SessionRuntimeState>(() =>
     createSessionRuntimeState({
-      permissionMode: isSessionPermissionMode(session?.permissionMode)
-        ? session.permissionMode
-        : DEFAULT_PERMISSION_MODE,
+      sandboxPolicy: session?.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY,
       isBackgroundSession: session?.background === true,
     }),
   );
@@ -143,17 +140,17 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [modelThinkingLevelMaps, setModelThinkingLevelMaps] = useState<Record<string, Record<string, string | null>>>({});
   const [newSessionModel, setNewSessionModelState] = useState<{ provider: string; modelId: string } | null>(null);
   const settings = useSettings();
-  const defaultNewSessionPermissionMode: PermissionMode =
+  const defaultNewSessionSandboxMode: SandboxMode =
     settings?.dangerous_patterns.full_access_by_default === true
-      ? "full_access"
-      : DEFAULT_PERMISSION_MODE;
-  const [newSessionPermissionMode, setNewSessionPermissionMode] =
-    useState<PermissionMode>(defaultNewSessionPermissionMode);
-  const newSessionPermissionModeChosenRef = useRef(false);
+      ? "full-access"
+      : DEFAULT_SANDBOX_MODE;
+  const [newSessionSandboxMode, setNewSessionSandboxMode] =
+    useState<SandboxMode>(defaultNewSessionSandboxMode);
+  const newSessionSandboxModeChosenRef = useRef(false);
   useEffect(() => {
-    if (!isNew || newSessionPermissionModeChosenRef.current) return;
-    setNewSessionPermissionMode(defaultNewSessionPermissionMode);
-  }, [isNew, defaultNewSessionPermissionMode]);
+    if (!isNew || newSessionSandboxModeChosenRef.current) return;
+    setNewSessionSandboxMode(defaultNewSessionSandboxMode);
+  }, [isNew, defaultNewSessionSandboxMode]);
   const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...DEFAULT_CWD_TOOL_NAMES]);
   useEffect(() => {
     if (!isNew || !newSessionCwd) return;
@@ -213,9 +210,9 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
 
   const currentModel = currentModelOverride ?? data?.context.model ?? pendingModel ?? null;
   const displayModel = isNew ? newSessionModel : currentModel;
-  const permissionMode: SessionPermissionMode = isNew
-    ? newSessionPermissionMode
-    : runtimeState.permissionMode;
+  const sandboxPolicy: SandboxPolicy = isNew
+    ? { ...runtimeState.sandboxPolicy, mode: newSessionSandboxMode }
+    : runtimeState.sandboxPolicy;
 
   const availableThinkingLevels = displayModel
     ? modelThinkingLevels[`${displayModel.provider}:${displayModel.modelId}`]
@@ -420,7 +417,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
             ...(piImages?.length ? { images: piImages } : {}),
             ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
             thinkingLevel: runtimeState.thinkingLevel,
-            permissionMode: newSessionPermissionMode,
+            sandboxMode: newSessionSandboxMode,
             ...(assistantSession ? { assistant: true } : {}),
           }),
         });
@@ -431,8 +428,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
         connectEvents(realId);
         refreshSystemPrompt();
         patchRuntime("awaitingFirstAssistant", true);
-        patchRuntime("permissionMode", newSessionPermissionMode);
-        permissionModeKnownRef.current = true;
+        patchRuntime("sandboxPolicy", { ...DEFAULT_SANDBOX_POLICY, mode: newSessionSandboxMode });
+        sandboxPolicyKnownRef.current = true;
         onSessionCreated?.({
           id: realId,
           path: "",
@@ -443,8 +440,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
           messageCount: 1,
           firstMessage: message,
           running: false,
-          ...(newSessionPermissionMode !== DEFAULT_PERMISSION_MODE
-            ? { permissionMode: newSessionPermissionMode }
+          ...(newSessionSandboxMode !== DEFAULT_SANDBOX_POLICY.mode
+            ? { sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY, mode: newSessionSandboxMode } }
             : {}),
         });
         if (parseSkillCommand(message)) void loadSession(realId);
@@ -473,7 +470,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       return false;
     }
     return true;
-  }, [isNew, newSessionCwd, newSessionModel, newSessionPermissionMode, currentModel, toolSelection, runtimeState.thinkingLevel, session, assistantSession, closeEvents, connectEvents, ensureEventsConnected, isAgentRunning, loadSession, onSessionCreated, patchRuntime, refreshSystemPrompt, setAgentPhase, setAgentRunningSync, setCompactingSync, setMessages, setRuntimeError, showToast, streamingKey, t]);
+  }, [isNew, newSessionCwd, newSessionModel, newSessionSandboxMode, currentModel, toolSelection, runtimeState.thinkingLevel, session, assistantSession, closeEvents, connectEvents, ensureEventsConnected, isAgentRunning, loadSession, onSessionCreated, patchRuntime, refreshSystemPrompt, setAgentPhase, setAgentRunningSync, setCompactingSync, setMessages, setRuntimeError, showToast, streamingKey, t]);
 
   const handleSteer = useCallback(async (message: string, images?: AttachedImage[]) => {
     const sid = sessionIdRef.current;
@@ -578,22 +575,23 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     }
   }, [isNew, newSessionModel, currentModel, modelThinkingLevels, loadSession, setThinkingLevel, showToast, t]);
 
-  const handlePermissionModeChange = useCallback(async (mode: PermissionMode) => {
+  const handleSandboxModeChange = useCallback(async (mode: SandboxMode) => {
     const sid = sessionIdRef.current;
     const current = runtimeStateRef.current;
     if (!sid) {
-      newSessionPermissionModeChosenRef.current = true;
-      setNewSessionPermissionMode(mode);
+      newSessionSandboxModeChosenRef.current = true;
+      setNewSessionSandboxMode(mode);
       return;
     }
-    if (current.isBackgroundSession || !isPermissionMode(current.permissionMode)) return;
+    if (current.isBackgroundSession) return;
+    const next: SandboxPolicy = { ...current.sandboxPolicy, mode };
     try {
-      await sendAgentCommand(sid, { type: "set_permission_mode", mode });
-      patchRuntime("permissionMode", mode);
-      setSessionPermissionMode(sid, mode, false);
+      await sendAgentCommand(sid, { type: "set_sandbox_mode", mode });
+      patchRuntime("sandboxPolicy", next);
+      setSessionSandboxPolicy(sid, next, false);
     } catch (e) {
-      console.error("Failed to set permission mode:", e);
-      showToast({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Failed to change permission mode") });
+      console.error("Failed to set sandbox mode:", e);
+      showToast({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Failed to change sandbox mode") });
     }
   }, [patchRuntime, showToast, t]);
 
@@ -660,11 +658,11 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     t,
   ]);
 
-  const permissionModeKnownRef = useRef(false);
+  const sandboxPolicyKnownRef = useRef(false);
 
   useEffect(() => {
     disposedRef.current = false;
-    permissionModeKnownRef.current = false;
+    sandboxPolicyKnownRef.current = false;
     const mounted = runtimeStateRef.current;
     mounted.seenSubagentToolCallIds.clear();
     mounted.seenSubagentToolStartIds.clear();
@@ -677,7 +675,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       sessionIdRef.current = session.id;
       loadSession(session.id, true, true).then(async (agentState) => {
         if (disposedRef.current) return;
-        permissionModeKnownRef.current = true;
+        sandboxPolicyKnownRef.current = true;
         applyRuntimeInputRef.current({ type: "client_snapshot", snapshot: agentState });
         if (agentState && !agentState.state) {
           refreshAgentRuntimeState(session.id).catch(() => {});
@@ -736,13 +734,13 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
 
   useEffect(() => {
     if (!currentSessionId) return;
-    if (!permissionModeKnownRef.current) return;
-    setSessionPermissionMode(
+    if (!sandboxPolicyKnownRef.current) return;
+    setSessionSandboxPolicy(
       currentSessionId,
-      runtimeState.permissionMode,
+      runtimeState.sandboxPolicy,
       runtimeState.isBackgroundSession,
     );
-  }, [currentSessionId, runtimeState.permissionMode, runtimeState.isBackgroundSession]);
+  }, [currentSessionId, runtimeState.sandboxPolicy, runtimeState.isBackgroundSession]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -805,7 +803,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     modelNames, modelIcons, modelList, modelThinkingLevels, modelThinkingLevelMaps, newSessionModel,
     toolSelection, availableTools, toolsLoading, toolsError,
     thinkingLevel: runtimeState.thinkingLevel,
-    permissionMode,
+    sandboxPolicy,
     isBackgroundSession: runtimeState.isBackgroundSession,
     systemPrompt,
     currentModel, displayModel, sessionStats,
@@ -816,7 +814,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     lastUserMsgRef, pendingScrollToUserRef, userJustSentRef,
     handleSend, handleAbort, handleSteer, handleNavigate, handleModelChange,
     handleToolSelectionChange, ensureAvailableTools, handleThinkingLevelChange,
-    handlePermissionModeChange,
+    handleSandboxModeChange,
     handleCompact,
     askUserQuestions: runtimeState.askUserQuestions,
     askUserQuestionAnswers: runtimeState.askUserQuestionAnswers,

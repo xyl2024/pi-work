@@ -1,4 +1,4 @@
-import type { SessionPermissionMode } from "./permission-mode";
+import type { SandboxPolicy } from "./sandbox-policy";
 import type { MessageOrigin } from "./message-origin";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { SessionSourceKind } from "./session-source-marker";
@@ -208,7 +208,7 @@ export interface SessionInfo {
   running: boolean;
   assistant?: boolean;
   source?: SessionSourceKind;
-  permissionMode?: SessionPermissionMode;
+  sandboxPolicy?: SandboxPolicy;
   background?: boolean;
 }
 

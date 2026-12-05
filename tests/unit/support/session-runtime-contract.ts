@@ -7,7 +7,7 @@ import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import { readSessionToolSelection } from "@/lib/server/session-tools-config";
-import { readSessionPermissionMode } from "@/lib/server/session-permission-mode";
+import { readSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import {
   createSubagentTaskManager,
   setSubagentTaskManagerForTests,
@@ -541,22 +541,25 @@ export function runSessionRuntimeContractTests(
       expect(readSessionToolSelection(runtime.sessionId)).toEqual(["read"]);
     });
 
-    it("switches the permission mode, announces it and persists it", async () => {
+    it("switches the sandbox mode, announces it and persists it", async () => {
       const { runtime } = await take();
       const received: SessionEvent[] = [];
       runtime.onEvent((event) => received.push(event));
-      await expect(runtime.send({ type: "set_permission_mode", mode: "full_access" })).resolves.toEqual({
-        mode: "full_access",
+      await expect(runtime.send({ type: "set_sandbox_mode", mode: "full-access" })).resolves.toEqual({
+        policy: { mode: "full-access", approval: "ask" },
       });
-      expect(runtime.permissionMode).toBe("full_access");
-      expect(received).toContainEqual({ type: "permission_mode_changed", mode: "full_access" });
-      expect(readSessionPermissionMode(runtime.sessionId)).toBe("full_access");
+      expect(runtime.sandboxPolicy.mode).toBe("full-access");
+      expect(received).toContainEqual({
+        type: "sandbox_policy_changed",
+        policy: { mode: "full-access", approval: "ask" },
+      });
+      expect(readSessionSandboxPolicy(runtime.sessionId).mode).toBe("full-access");
     });
 
-    it("refuses a permission mode it does not know", async () => {
+    it("refuses a sandbox mode it does not know", async () => {
       const { runtime } = await take();
-      await expect(runtime.send({ type: "set_permission_mode", mode: "yolo" })).rejects.toThrow(
-        "Unknown permission mode: yolo",
+      await expect(runtime.send({ type: "set_sandbox_mode", mode: "yolo" })).rejects.toThrow(
+        "Unknown sandbox mode: yolo",
       );
     });
 
@@ -610,20 +613,16 @@ export function runSessionRuntimeContractTests(
       expect(received).toEqual([{ type: "session_tree_update", tree: [], leafId: null }]);
     });
 
-    it("forgets the allow-similar memo when the permission mode goes back to confirm", async () => {
+    it("keeps a waiting gate open when the sandbox mode changes", async () => {
       const probe = await take();
-      const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
-      await expect(first).resolves.toEqual({ decision: "allow" });
+      const pending = probe.openPermissionGate(gateRequest("call-1"));
 
-      await probe.runtime.send({ type: "set_permission_mode", mode: "full_access" });
-      await probe.runtime.send({ type: "set_permission_mode", mode: "confirm" });
-
-      const again = probe.openPermissionGate(gateRequest("call-2"));
-      await settle(() => probe.runtime.snapshotPendingGates().length === 1);
+      await probe.runtime.send({ type: "set_sandbox_mode", mode: "full-access" });
+      await Promise.resolve();
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "deny" });
-      await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "deny" });
+      await expect(pending).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
     });
   });
 }

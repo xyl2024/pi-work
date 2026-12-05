@@ -2,9 +2,13 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
 let root: string;
 let seq = 0;
+
+const WRITE_PROJECT_ASK: SandboxPolicy = { mode: "workspace-write", approval: "ask" };
+const FULL_ACCESS_NEVER: SandboxPolicy = { mode: "full-access", approval: "never" };
 
 function resetGlobals(): void {
   const g = globalThis as Record<string, unknown>;
@@ -12,6 +16,7 @@ function resetGlobals(): void {
   delete g.__piSchedulerDb;
   delete g.__piSchedulerMigrated;
   delete g.__piSessions;
+  delete g.__piSessionSandboxPoliciesCache;
 }
 
 function useStores(): void {
@@ -39,28 +44,42 @@ afterAll(() => {
   delete process.env.PI_WORK_DATA_DIR;
 });
 
-describe("session permission visibility", () => {
-  it("reads a foreground session from the sidecar", async () => {
-    const { writeSessionPermissionMode } = await import("@/lib/server/session-permission-mode");
-    const { resolveSessionPermission, sessionPermissionFields } = await import(
+describe("session sandbox visibility", () => {
+  it("reads a foreground session's policy from the sidecar", async () => {
+    const { writeSessionSandboxPolicy } = await import("@/lib/server/session-sandbox-policy");
+    const { resolveSessionSandboxPolicy, sessionSandboxFields } = await import(
       "@/lib/server/session-permission-visibility"
     );
 
-    writeSessionPermissionMode("foreground-full", "full_access");
+    writeSessionSandboxPolicy("foreground-full", FULL_ACCESS_NEVER);
 
-    expect(resolveSessionPermission("foreground-full")).toEqual({
-      permissionMode: "full_access",
+    expect(resolveSessionSandboxPolicy("foreground-full")).toEqual({
+      policy: FULL_ACCESS_NEVER,
       background: false,
     });
-    expect(sessionPermissionFields(resolveSessionPermission("foreground-full"))).toEqual({
-      permissionMode: "full_access",
+    expect(sessionSandboxFields(resolveSessionSandboxPolicy("foreground-full"))).toEqual({
+      sandboxPolicy: FULL_ACCESS_NEVER,
     });
   });
 
-  it("prefers the live wrapper's runtime mode over any stored source", async () => {
+  it("leaves the default policy out of the session payload", async () => {
+    const { resolveSessionSandboxPolicy, sessionSandboxFields } = await import(
+      "@/lib/server/session-permission-visibility"
+    );
+
+    expect(resolveSessionSandboxPolicy("plain-session")).toEqual({
+      policy: WRITE_PROJECT_ASK,
+      background: false,
+    });
+    expect(sessionSandboxFields(resolveSessionSandboxPolicy("plain-session"))).toEqual({});
+  });
+
+  it("prefers the live wrapper's runtime policy over any stored source", async () => {
     const { AgentSessionWrapper } = await import("@/lib/server/rpc-manager");
     const { getRegistry } = await import("@/lib/server/session-registry");
-    const { resolveSessionPermission } = await import("@/lib/server/session-permission-visibility");
+    const { resolveSessionSandboxPolicy } = await import(
+      "@/lib/server/session-permission-visibility"
+    );
     const inner = {
       sessionId: "live-background",
       sessionFile: undefined,
@@ -74,18 +93,18 @@ describe("session permission visibility", () => {
     } as unknown as import("@/lib/server/pi-types").AgentSessionLike;
     getRegistry().set(
       "live-background",
-      new AgentSessionWrapper(inner, "scheduled", null, "auto_deny", { background: true }),
+      new AgentSessionWrapper(inner, "scheduled", null, WRITE_PROJECT_ASK, { background: true }),
     );
 
-    expect(resolveSessionPermission("live-background")).toEqual({
-      permissionMode: "auto_deny",
+    expect(resolveSessionSandboxPolicy("live-background")).toEqual({
+      policy: WRITE_PROJECT_ASK,
       background: true,
     });
   });
 
-  it("uses a subagent task snapshot for a cold background session", async () => {
+  it("maps a subagent task's legacy snapshot onto a policy", async () => {
     const { createSubagentTask, markSubagentRunning } = await import("@/lib/server/subagent-store");
-    const { resolveSessionPermission, sessionPermissionFields } = await import(
+    const { resolveSessionSandboxPolicy, sessionSandboxFields } = await import(
       "@/lib/server/session-permission-visibility"
     );
 
@@ -99,19 +118,21 @@ describe("session permission visibility", () => {
     });
     markSubagentRunning("parent-session", task.taskId, "child-session");
 
-    expect(resolveSessionPermission("child-session")).toEqual({
-      permissionMode: "full_access",
+    expect(resolveSessionSandboxPolicy("child-session")).toEqual({
+      policy: FULL_ACCESS_NEVER,
       background: true,
     });
-    expect(sessionPermissionFields(resolveSessionPermission("child-session"))).toEqual({
-      permissionMode: "full_access",
+    expect(sessionSandboxFields(resolveSessionSandboxPolicy("child-session"))).toEqual({
+      sandboxPolicy: FULL_ACCESS_NEVER,
       background: true,
     });
   });
 
-  it("reads a legacy subagent snapshot without a mode as auto-deny", async () => {
+  it("reads a legacy subagent snapshot without a mode as write-project and asking", async () => {
     const { createSubagentTask, markSubagentRunning } = await import("@/lib/server/subagent-store");
-    const { resolveSessionPermission } = await import("@/lib/server/session-permission-visibility");
+    const { resolveSessionSandboxPolicy } = await import(
+      "@/lib/server/session-permission-visibility"
+    );
 
     const task = createSubagentTask({
       taskId: "0001",
@@ -123,19 +144,18 @@ describe("session permission visibility", () => {
     });
     markSubagentRunning("parent-session", task.taskId, "legacy-child");
 
-    expect(resolveSessionPermission("legacy-child")).toEqual({
-      permissionMode: "auto_deny",
+    expect(resolveSessionSandboxPolicy("legacy-child")).toEqual({
+      policy: WRITE_PROJECT_ASK,
       background: true,
     });
   });
 
-  it("uses the scheduled task tier recorded when the run started", async () => {
+  it("uses the policy recorded when a scheduled run started", async () => {
     const { createTask, recordRunEnd, recordRunStart, updateTask } = await import(
       "@/lib/server/scheduler/store"
     );
-    const { resolveSessionPermission, resolveSessionPermissions, sessionPermissionFields } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy, resolveSessionSandboxPolicies, sessionSandboxFields } =
+      await import("@/lib/server/session-permission-visibility");
 
     const task = createTask({
       name: "Nightly",
@@ -148,25 +168,24 @@ describe("session permission visibility", () => {
     recordRunEnd(run.id, { status: "success", sessionId: "scheduled-session" });
     updateTask({ id: task.id, permissionMode: "full_access" });
 
-    expect(resolveSessionPermission("scheduled-session")).toEqual({
-      permissionMode: "auto_deny",
+    expect(resolveSessionSandboxPolicy("scheduled-session")).toEqual({
+      policy: WRITE_PROJECT_ASK,
       background: true,
     });
-    expect(resolveSessionPermissions(["scheduled-session"])).toEqual({
-      "scheduled-session": { permissionMode: "auto_deny", background: true },
+    expect(resolveSessionSandboxPolicies(["scheduled-session"])).toEqual({
+      "scheduled-session": { policy: WRITE_PROJECT_ASK, background: true },
     });
-    expect(sessionPermissionFields(resolveSessionPermission("scheduled-session"))).toEqual({
-      permissionMode: "auto_deny",
+    expect(sessionSandboxFields(resolveSessionSandboxPolicy("scheduled-session"))).toEqual({
       background: true,
     });
   });
 
-  it("reports an old run without a recorded tier as auto-deny", async () => {
+  it("reports an old run without a recorded policy as write-project and asking", async () => {
     const { createTask, recordRunEnd, recordRunStart } = await import(
       "@/lib/server/scheduler/store"
     );
     const { getSchedulerDb } = await import("@/lib/server/scheduler/db");
-    const { resolveSessionPermission } = await import(
+    const { resolveSessionSandboxPolicy } = await import(
       "@/lib/server/session-permission-visibility"
     );
 
@@ -181,15 +200,15 @@ describe("session permission visibility", () => {
     recordRunEnd(run.id, { status: "success", sessionId: "legacy-run" });
     getSchedulerDb().prepare("UPDATE task_runs SET permission_mode = NULL WHERE id = ?").run(run.id);
 
-    expect(resolveSessionPermission("legacy-run")).toEqual({
-      permissionMode: "auto_deny",
+    expect(resolveSessionSandboxPolicy("legacy-run")).toEqual({
+      policy: WRITE_PROJECT_ASK,
       background: true,
     });
   });
 
   it("resolves multiple subagent snapshots to the latest task in both single and batch paths", async () => {
     const { createSubagentTask, markSubagentRunning } = await import("@/lib/server/subagent-store");
-    const { resolveSessionPermission, resolveSessionPermissions } = await import(
+    const { resolveSessionSandboxPolicy, resolveSessionSandboxPolicies } = await import(
       "@/lib/server/session-permission-visibility"
     );
 
@@ -212,25 +231,25 @@ describe("session permission visibility", () => {
     });
     markSubagentRunning("parent-session", newer.taskId, "shared-child");
 
-    expect(resolveSessionPermission("shared-child")).toEqual({
-      permissionMode: "full_access",
+    expect(resolveSessionSandboxPolicy("shared-child")).toEqual({
+      policy: FULL_ACCESS_NEVER,
       background: true,
     });
-    expect(resolveSessionPermissions(["shared-child"])).toEqual({
-      "shared-child": { permissionMode: "full_access", background: true },
+    expect(resolveSessionSandboxPolicies(["shared-child"])).toEqual({
+      "shared-child": { policy: FULL_ACCESS_NEVER, background: true },
     });
   });
 
   it("resolves many sessions at once with the same precedence", async () => {
-    const { writeSessionPermissionMode } = await import("@/lib/server/session-permission-mode");
+    const { writeSessionSandboxPolicy } = await import("@/lib/server/session-sandbox-policy");
     const { createTask, recordRunEnd, recordRunStart } = await import(
       "@/lib/server/scheduler/store"
     );
-    const { resolveSessionPermissions } = await import(
+    const { resolveSessionSandboxPolicies } = await import(
       "@/lib/server/session-permission-visibility"
     );
 
-    writeSessionPermissionMode("foreground-full", "full_access");
+    writeSessionSandboxPolicy("foreground-full", FULL_ACCESS_NEVER);
     const task = createTask({
       name: "Nightly",
       cron: "0 9 * * *",
@@ -241,10 +260,12 @@ describe("session permission visibility", () => {
     const run = recordRunStart(task.id);
     recordRunEnd(run.id, { status: "success", sessionId: "scheduled-full" });
 
-    expect(resolveSessionPermissions(["foreground-full", "scheduled-full", "plain-session"])).toEqual({
-      "foreground-full": { permissionMode: "full_access", background: false },
-      "scheduled-full": { permissionMode: "full_access", background: true },
-      "plain-session": { permissionMode: "confirm", background: false },
+    expect(
+      resolveSessionSandboxPolicies(["foreground-full", "scheduled-full", "plain-session"]),
+    ).toEqual({
+      "foreground-full": { policy: FULL_ACCESS_NEVER, background: false },
+      "scheduled-full": { policy: FULL_ACCESS_NEVER, background: true },
+      "plain-session": { policy: WRITE_PROJECT_ASK, background: false },
     });
   });
 });

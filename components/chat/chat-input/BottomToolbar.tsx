@@ -22,11 +22,10 @@ import { VoiceInputButton } from "./VoiceInputButton";
 import type { VoiceInputPhase } from "@/lib/shared/voice-input";
 import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./metrics";
 import { useToolbarLayout } from "./hooks/useToolbarLayout";
-import { ICONS } from "../../ui/icons";
-import { FULL_ACCESS_RED } from "../../ui/permission-mode-colors";
 import { NewSessionNotifyPicker } from "../chat-window/NewSessionNotifyPicker";
+import { SandboxModePicker } from "../SandboxModePicker";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import type { SessionPermissionMode } from "@/lib/shared/permission-mode";
+import { DEFAULT_SANDBOX_MODE, type SandboxMode } from "@/lib/shared/sandbox-policy";
 import type { ComposerPicker as ComposerPickerStore } from "@/lib/client/composer-picker";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import type { ContextUsage, SessionStats } from "@/hooks/sessionUiStore";
@@ -57,8 +56,9 @@ export interface BottomToolbarProps {
   contextComposition: ContextComposition | null;
   sessionStats: SessionStats;
 
-  permissionMode?: SessionPermissionMode;
-  onPermissionModeToggle?: () => void;
+  sandboxMode?: SandboxMode;
+  canSwitchSandboxMode?: boolean;
+  onSandboxModeChange?: (mode: SandboxMode) => void;
 
   thinkingLevel?: ThinkingLevelOption;
   onThinkingLevelChange?: (level: ThinkingLevelOption) => void;
@@ -104,8 +104,9 @@ export function BottomToolbar(props: BottomToolbarProps) {
     model, modelNames, modelIcons, modelList, onModelChange,
     cwd, onCwdChange,
     contextUsage, sessionStats, contextComposition,
-    permissionMode = "confirm",
-    onPermissionModeToggle,
+    sandboxMode,
+    canSwitchSandboxMode = false,
+    onSandboxModeChange,
     thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
     toolSelection, availableTools, toolsLoading, toolsError,
     toolDropdownRef,
@@ -171,7 +172,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
     ? currentThinkingMapped
     : currentThinkingLevel;
 
-  const permissionFullAccess = permissionMode === "full_access";
+  const effectiveSandboxMode = sandboxMode ?? DEFAULT_SANDBOX_MODE;
+  const handleSandboxModeChange = onSandboxModeChange ?? (() => {});
 
   const { containerRef, layout, width } = useToolbarLayout();
 
@@ -412,54 +414,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
             onClose={() => setToolsPickerOpen(false)}
           />
         )}
-        {onPermissionModeToggle && (
-          <Tooltip
-            content={
-              <div style={{ display: "flex", flexDirection: "column", gap: 3, maxWidth: 240 }}>
-                <span style={{ fontWeight: 600 }}>
-                  {permissionFullAccess ? t("Allow full access") : t("Confirm dangerous commands")}
-                </span>
-                <span>
-                  {permissionFullAccess
-                    ? t("Dangerous commands in this session run without asking. Self-protection still blocks commands that would kill the Pi Work server.")
-                    : t("Dangerous commands in this session ask for confirmation before they run.")}
-                </span>
-              </div>
-            }
-          >
-            <button
-              type="button"
-              onClick={onPermissionModeToggle}
-              aria-label={permissionFullAccess ? t("Allow full access") : t("Confirm dangerous commands")}
-              aria-pressed={permissionFullAccess}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: chatInputMetrics.toolbarButton, height: chatInputMetrics.toolbarButton, padding: 0, flexShrink: 0,
-                background: permissionFullAccess
-                  ? `color-mix(in srgb, ${FULL_ACCESS_RED} 16%, transparent)`
-                  : "none",
-                border: "none",
-                borderRadius: "50%",
-                color: permissionFullAccess ? FULL_ACCESS_RED : "var(--text-muted)",
-                cursor: "pointer",
-                transition: "background var(--dur-base), color var(--dur-base)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = permissionFullAccess
-                  ? `color-mix(in srgb, ${FULL_ACCESS_RED} 24%, transparent)`
-                  : "var(--bg-hover)";
-                e.currentTarget.style.color = permissionFullAccess ? FULL_ACCESS_RED : "var(--text)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = permissionFullAccess
-                  ? `color-mix(in srgb, ${FULL_ACCESS_RED} 16%, transparent)`
-                  : "none";
-                e.currentTarget.style.color = permissionFullAccess ? FULL_ACCESS_RED : "var(--text-muted)";
-              }}
-            >
-              <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
-            </button>
-          </Tooltip>
+        {canSwitchSandboxMode && (
+          <SandboxModePicker value={effectiveSandboxMode} onChange={handleSandboxModeChange} />
         )}
         {showNotifyPicker && onNotifyChannelChange && (
           <NewSessionNotifyPicker

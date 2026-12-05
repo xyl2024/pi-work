@@ -1122,40 +1122,42 @@ describe("session event reducer: turn and phase", () => {
     expect(reduction.effects).toEqual([]);
   });
 
-  it("mirrors the session's permission mode", () => {
+  it("mirrors the session's sandbox policy", () => {
     const reduction = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "permission_mode_changed",
-      mode: "full_access",
+      type: "sandbox_policy_changed",
+      policy: { mode: "full-access", approval: "never" },
     });
 
-    expect(reduction.state.permissionMode).toBe("full_access");
+    expect(reduction.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
     expect(reduction.effects).toEqual([]);
   });
 
-  it("mirrors an unattended session's auto-deny mode", () => {
+  it("mirrors a read-only policy", () => {
     const reduction = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "permission_mode_changed",
-      mode: "auto_deny",
+      type: "sandbox_policy_changed",
+      policy: { mode: "read-only", approval: "ask" },
     });
 
-    expect(reduction.state.permissionMode).toBe("auto_deny");
+    expect(reduction.state.sandboxPolicy).toEqual({ mode: "read-only", approval: "ask" });
     expect(reduction.effects).toEqual([]);
   });
 
-  it("leaves the permission mode alone when the wire value is not a mode", () => {
-    const fullAccess = createSessionRuntimeState({ permissionMode: "full_access" });
+  it("leaves the sandbox policy alone when the wire value is not a policy", () => {
+    const fullAccess = createSessionRuntimeState({
+      sandboxPolicy: { mode: "full-access", approval: "never" },
+    });
     const reduction = reduceSessionEvent(fullAccess, {
-      type: "permission_mode_changed",
-      mode: "yolo" as never,
+      type: "sandbox_policy_changed",
+      policy: { mode: "yolo" } as never,
     });
 
     expect(reduction.state).toBe(fullAccess);
-    expect(reduction.state.permissionMode).toBe("full_access");
+    expect(reduction.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
 
     const missing = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "permission_mode_changed",
+      type: "sandbox_policy_changed",
     } as never);
-    expect(missing.state.permissionMode).toBe("confirm");
+    expect(missing.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
   });
 
   it("counts the turn and phase events among the reduced events", () => {
@@ -1164,7 +1166,12 @@ describe("session event reducer: turn and phase", () => {
     expect(isReducedSessionEvent(agentSettled)).toBe(true);
     expect(isReducedSessionEvent(compactionEnd())).toBe(true);
     expect(isReducedSessionEvent({ type: "thinking_level_changed", level: "off" })).toBe(true);
-    expect(isReducedSessionEvent({ type: "permission_mode_changed", mode: "confirm" })).toBe(true);
+    expect(
+      isReducedSessionEvent({
+        type: "sandbox_policy_changed",
+        policy: { mode: "workspace-write", approval: "ask" },
+      }),
+    ).toBe(true);
   });
 });
 
@@ -1262,9 +1269,12 @@ describe("session event reducer: replay idempotency", () => {
       },
       { name: "thinking_level_changed", state: midTurn(), event: { type: "thinking_level_changed", level: "high" } },
       {
-        name: "permission_mode_changed",
+        name: "sandbox_policy_changed",
         state: midTurn(),
-        event: { type: "permission_mode_changed", mode: "full_access" },
+        event: {
+          type: "sandbox_policy_changed",
+          policy: { mode: "full-access", approval: "never" },
+        },
       },
     ];
 

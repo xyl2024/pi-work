@@ -309,7 +309,7 @@ describe("the gate's wiring", () => {
 
   it("sends the gate through the evaluation the settings tester also calls", () => {
     expect(gate).toMatch(/evaluateDangerousCommand\(\s*command,/);
-    expect(gate).toContain("wrapperRef.current?.permissionMode");
+    expect(gate).toContain("legacyPermissionModeOf(");
   });
 
   it("hands the agent the plain reason self-protection blocked the command", () => {
@@ -318,10 +318,10 @@ describe("the gate's wiring", () => {
 
   it("keeps the mode out of every agent-reachable path", () => {
     const palette = readFileSync(join(process.cwd(), "lib/client/commands.tsx"), "utf8");
-    expect(palette).toContain('id: "session.permission_mode"');
+    expect(palette).toContain('id: "session.sandbox_mode"');
     expect(readFileSync(join(process.cwd(), "lib/shared/slash-commands.ts"), "utf8"))
-      .not.toContain("permission_mode");
+      .not.toContain("sandbox_mode");
     expect(readFileSync(join(process.cwd(), "lib/server/self-tools/pi-work-call.ts"), "utf8"))
-      .not.toContain("permission_mode");
+      .not.toContain("sandbox_mode");
   });
 });

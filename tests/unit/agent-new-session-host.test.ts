@@ -27,7 +27,7 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     sessionFile: "/sessions/session-from-host.jsonl",
     gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
     toolSelection: "all",
-    permissionMode: "confirm",
+    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
     model: null,
     source: "user",
@@ -42,7 +42,7 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     rename: async () => {},
     backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
     setToolSelection: () => {},
-    applyTransientPermissionMode: () => {},
+    applyTransientSandboxMode: () => {},
     emitSuggestion: () => {},
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
@@ -120,7 +120,7 @@ describe("POST /api/agent/new in the agent host mode", () => {
       provider: "deepseek",
       modelId: "deepseek-chat",
       thinkingLevel: "high",
-      permissionMode: "full_access",
+      sandboxMode: "full-access",
     }));
     expect(response.status).toBe(200);
 
@@ -132,9 +132,11 @@ describe("POST /api/agent/new in the agent host mode", () => {
       modelId: "deepseek-chat",
     });
     expect(commands[indexOf("set_thinking_level")]).toEqual({ type: "set_thinking_level", level: "high" });
-    expect(commands[indexOf("set_permission_mode")]).toEqual({ type: "set_permission_mode", mode: "full_access" });
+    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "ask",
+    });
     expect(indexOf("set_model")).toBeLessThan(indexOf("set_thinking_level"));
-    expect(indexOf("set_thinking_level")).toBeLessThan(indexOf("set_permission_mode"));
-    expect(indexOf("set_permission_mode")).toBeLessThan(indexOf("prompt"));
+    expect(indexOf("set_thinking_level")).toBeLessThan(indexOf("prompt"));
   });
 });

@@ -302,7 +302,7 @@ describe("rpc h5 port", () => {
       isAlive: () => true,
       isRunning: () => false,
       snapshotPendingGates: () => [],
-      applyTransientPermissionMode: () => {},
+      applyTransientSandboxMode: () => {},
       send,
     });
 

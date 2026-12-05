@@ -48,9 +48,11 @@ import {
 import { registerH5Instance } from "@/lib/server/open-management/h5-instances";
 import { releaseH5InstanceBinding } from "@/lib/server/open-management/h5-service";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
-import { readSessionPermissionMode, writeSessionPermissionMode } from "@/lib/server/session-permission-mode";
+import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { H5_IDLE_RELEASE_MS } from "@/lib/shared/h5-limits";
 import type { SessionInfo } from "@/lib/shared/types";
+
+const FULL_ACCESS = { mode: "full-access", approval: "ask" } as const;
 
 let dataDir: string;
 let savedDataDir: string | undefined;
@@ -105,15 +107,15 @@ function post(path: string, body?: unknown): Request {
 function fakeWrapper(overrides: Record<string, unknown> = {}) {
   const wrapper = {
     sessionFile: "/sessions/live.jsonl",
-    permissionMode: "full_access",
+    sandboxMode: "full-access",
     isAlive: () => true,
     isRunning: () => false,
     snapshotPendingGates: () => [],
     onEvent: () => () => {},
     send: vi.fn(async () => ({})),
     destroy: vi.fn(),
-    applyTransientPermissionMode: vi.fn((mode: string) => {
-      wrapper.permissionMode = mode;
+    applyTransientSandboxMode: vi.fn((mode: string) => {
+      wrapper.sandboxMode = mode;
     }),
     gates: { clearSessionMemo: vi.fn() },
     ...overrides,
@@ -350,23 +352,23 @@ describe("h5 permission mode on binding", () => {
     const slug = channelFor(cwd);
     saveH5Config(cwd, { permissionMode: "confirm", toolNames: ["read"] });
     listOf(session({ id: "open", cwd }));
-    writeSessionPermissionMode("open", "full_access");
-    const live = fakeWrapper({ permissionMode: "full_access" });
+    writeSessionSandboxPolicy("open", FULL_ACCESS);
+    const live = fakeWrapper({ sandboxMode: "full-access" });
     rpcMocks.getRpcSession.mockReturnValue(live);
 
     const res = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "open" }), slug);
 
     expect(res.status).toBe(200);
-    expect(live.permissionMode).toBe("confirm");
+    expect(live.sandboxMode).toBe("workspace-write");
     expect(live.send).not.toHaveBeenCalled();
-    expect(readSessionPermissionMode("open")).toBe("full_access");
+    expect(readSessionSandboxPolicy("open")).toEqual(FULL_ACCESS);
   });
 
   it("forgets the remembered allow-similar rules of the session it takes over", async () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
     listOf(session({ id: "s1", cwd }));
-    const live = fakeWrapper({ permissionMode: "confirm" });
+    const live = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(live);
 
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
@@ -378,16 +380,16 @@ describe("h5 permission mode on binding", () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
     listOf(session({ id: "session-1", cwd }));
-    writeSessionPermissionMode("session-1", "full_access");
-    const live = fakeWrapper({ permissionMode: "full_access" });
+    writeSessionSandboxPolicy("session-1", FULL_ACCESS);
+    const live = fakeWrapper({ sandboxMode: "full-access" });
     rpcMocks.getRpcSession.mockReturnValue(live);
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "session-1" }), slug);
-    expect(live.permissionMode).toBe("confirm");
+    expect(live.sandboxMode).toBe("workspace-write");
 
     await handleH5Unbind(post(`/api/h5/${slug}/unbind`, { instance: "i1" }), slug);
 
-    expect(live.permissionMode).toBe("full_access");
-    expect(readSessionPermissionMode("session-1")).toBe("full_access");
+    expect(live.sandboxMode).toBe("full-access");
+    expect(readSessionSandboxPolicy("session-1")).toEqual(FULL_ACCESS);
   });
 });
 
@@ -402,7 +404,7 @@ describe("h5 idle sweep", () => {
       source: "h5",
       lastActiveAt: stale,
     });
-    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    const wrapper = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     expect(releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS)).toEqual(["s1"]);
@@ -418,7 +420,7 @@ describe("h5 idle sweep", () => {
       lastActiveAt: stale,
     });
     registerH5Instance(slug, "i1", stale + H5_IDLE_RELEASE_MS - 1000);
-    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    const wrapper = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     expect(releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS)).toEqual([]);
@@ -434,7 +436,7 @@ describe("h5 idle sweep", () => {
       source: "web",
       lastActiveAt: stale,
     });
-    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    const wrapper = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     expect(releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS)).toEqual([]);
@@ -450,15 +452,15 @@ describe("h5 idle sweep", () => {
       source: "web",
       lastActiveAt: stale,
     });
-    writeSessionPermissionMode("web-one", "full_access");
-    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    writeSessionSandboxPolicy("web-one", FULL_ACCESS);
+    const wrapper = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS);
 
     expect(readH5SessionMapping(slug, "i1")).toBeNull();
     expect(wrapper.destroy).not.toHaveBeenCalled();
-    expect(wrapper.permissionMode).toBe("full_access");
+    expect(wrapper.sandboxMode).toBe("full-access");
   });
 
   it("reads a mapping without a source as a web session", () => {
@@ -469,7 +471,7 @@ describe("h5 idle sweep", () => {
       sessionFile: "/tmp/legacy.jsonl",
       lastActiveAt: stale,
     });
-    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    const wrapper = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     expect(releaseIdleH5Sessions(stale + H5_IDLE_RELEASE_MS)).toEqual([]);
@@ -501,14 +503,14 @@ describe("h5 idle sweep", () => {
       sessionFile: "/tmp/s1.jsonl",
       source: "web",
     });
-    writeSessionPermissionMode("session-1", "full_access");
-    const wrapper = fakeWrapper({ permissionMode: "confirm" });
+    writeSessionSandboxPolicy("session-1", FULL_ACCESS);
+    const wrapper = fakeWrapper({ sandboxMode: "workspace-write" });
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     expect(releaseH5InstanceBinding(slug, "i1")).toBe("session-1");
 
     expect(readH5SessionMapping(slug, "i1")).toBeNull();
-    expect(wrapper.permissionMode).toBe("full_access");
+    expect(wrapper.sandboxMode).toBe("full-access");
     expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 

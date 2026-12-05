@@ -5,11 +5,11 @@ import type { ThemePreset } from "@/hooks/useTheme";
 import { PRESETS } from "@/hooks/useTheme";
 import type { Locale } from "@/hooks/useI18n";
 import {
-  flippedPermissionMode,
-  isPermissionMode,
-  type PermissionMode,
-  type SessionPermissionMode,
-} from "@/lib/shared/permission-mode";
+  nextSandboxMode,
+  SANDBOX_MODE_LABEL,
+  type SandboxMode,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 import { ICONS } from "@/components/ui/icons";
 import { PANEL_TAB_SPECS, type PanelViewKind } from "@/lib/shared/panelTabs";
 import { MAIN_VIEW_SPECS, type MainViewKind } from "@/lib/shared/mainView";
@@ -23,8 +23,8 @@ import {
 export interface AgentControls {
   abortStreaming: () => void | Promise<void>;
   isStreaming: boolean;
-  permissionMode?: SessionPermissionMode;
-  setPermissionMode?: (mode: PermissionMode) => void | Promise<void>;
+  sandboxPolicy?: SandboxPolicy;
+  setSandboxMode?: (mode: SandboxMode) => void | Promise<void>;
 }
 
 const PlusIcon = ICONS.plus;
@@ -149,25 +149,24 @@ export function buildCommands(
     run: () => ctx.openCwdPicker(),
   });
 
-  const permissionMode = ctx.agentControls?.permissionMode;
+  const sandboxMode = ctx.agentControls?.sandboxPolicy?.mode;
+  const nextMode = sandboxMode ? nextSandboxMode(sandboxMode) : null;
   cmds.push({
-    id: "session.permission_mode",
-    title: permissionMode === "full_access"
-      ? t("Switch to confirm dangerous commands")
-      : t("Switch to allow full access"),
+    id: "session.sandbox_mode",
+    title: nextMode ? `${t("Switch to")}: ${t(SANDBOX_MODE_LABEL[nextMode])}` : t("Sandbox mode"),
     group: "Session",
     keywords: [
-      "permission", "permissions", "dangerous", "command", "confirm", "full", "access", "shield", "yolo",
-      "权限", "完全访问", "确认", "危险命令",
+      "sandbox", "permission", "permissions", "write", "full", "access", "read", "shield", "yolo",
+      "沙箱", "权限", "只读", "可写", "完全访问",
     ],
     icon: <ShieldIcon />,
     when: (c) =>
-      !!c.agentControls?.setPermissionMode
-      && isPermissionMode(c.agentControls.permissionMode),
+      !!c.agentControls?.setSandboxMode
+      && !!c.agentControls.sandboxPolicy,
     run: () => {
-      const mode = ctx.agentControls?.permissionMode;
-      if (!isPermissionMode(mode)) return;
-      return ctx.agentControls?.setPermissionMode?.(flippedPermissionMode(mode));
+      const mode = ctx.agentControls?.sandboxPolicy?.mode;
+      if (!mode) return;
+      return ctx.agentControls?.setSandboxMode?.(nextSandboxMode(mode));
     },
   });
 

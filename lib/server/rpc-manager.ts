@@ -78,11 +78,19 @@ import { evaluateDangerousCommand, getDangerousPatternTimeoutMs } from "./danger
 import {
   DEFAULT_PERMISSION_MODE,
   isBackgroundSessionSource,
-  isPermissionMode,
   resolveRequestedPermissionMode,
   type SessionPermissionMode,
 } from "../shared/permission-mode";
-import { readSessionPermissionMode, writeSessionPermissionMode } from "./session-permission-mode";
+import {
+  DEFAULT_SANDBOX_POLICY,
+  isSandboxMode,
+  isSandboxPolicy,
+  legacyPermissionModeOf,
+  parseSandboxPolicy,
+  type SandboxMode,
+  type SandboxPolicy,
+} from "../shared/sandbox-policy";
+import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
 import { waitCommandTool } from "./wait-command-tool";
 import { agentToolDenylist } from "./agent-tool-denylist";
@@ -115,7 +123,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   readonly gates: InteractionGates;
   private lastAssistantText = "";
   private _toolSelection: ToolSelection = "all";
-  private _permissionMode: SessionPermissionMode = DEFAULT_PERMISSION_MODE;
+  private _sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY;
   private readonly piDocsManaged: boolean;
   private readonly background: boolean;
   private contextComposition: ContextComposition | null = null;
@@ -133,18 +141,18 @@ export class AgentSessionWrapper implements SessionRuntime {
     public readonly inner: AgentSessionLike,
     public readonly source: LlmAuditSource = "user",
     public readonly cwd: string | null = null,
-    permissionMode: SessionPermissionMode = DEFAULT_PERMISSION_MODE,
+    sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY,
     options: {
       piDocsManaged?: boolean;
       background?: boolean;
     } = {},
   ) {
-    this._permissionMode = permissionMode;
+    this._sandboxPolicy = sandboxPolicy;
     this.piDocsManaged = options.piDocsManaged ?? false;
     this.background = options.background ?? false;
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
-      permissionMode: () => this._permissionMode,
+      permissionMode: () => legacyPermissionModeOf(this._sandboxPolicy, this.background),
     });
   }
 
@@ -191,17 +199,16 @@ export class AgentSessionWrapper implements SessionRuntime {
     );
   }
 
-  get permissionMode(): SessionPermissionMode {
-    return this._permissionMode;
+  get sandboxPolicy(): SandboxPolicy {
+    return this._sandboxPolicy;
   }
 
-  applyTransientPermissionMode(mode: SessionPermissionMode): void {
+  applyTransientSandboxMode(mode: SandboxMode): void {
     if (this.background) return;
-    if (this._permissionMode === mode) return;
-    this._permissionMode = mode;
-    if (mode === "confirm") this.gates.clearSessionMemo();
-    this.emit({ type: "permission_mode_changed", mode });
-    log.info("permission mode applied without persisting", { sessionId: this.sessionId, mode });
+    if (this._sandboxPolicy.mode === mode) return;
+    this._sandboxPolicy = { ...this._sandboxPolicy, mode };
+    this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
+    log.info("sandbox mode applied without persisting", { sessionId: this.sessionId, mode });
   }
 
   get isBackgroundSession(): boolean {
@@ -725,7 +732,7 @@ export class AgentSessionWrapper implements SessionRuntime {
           contextComposition: this.contextComposition,
           systemPrompt: this.displaySystemPrompt(),
           thinkingLevel: this.inner.agent.state?.thinkingLevel ?? "off",
-          permissionMode: this.permissionMode,
+          sandboxPolicy: this.sandboxPolicy,
           background: this.isBackgroundSession,
           toolNames: this.toolSelection,
           autoRetryEnabled: this.inner.autoRetryEnabled,
@@ -828,25 +835,24 @@ export class AgentSessionWrapper implements SessionRuntime {
         return null;
       }
 
-      case "set_permission_mode": {
+      case "set_sandbox_mode": {
         const mode = command.mode;
-        if (!isPermissionMode(mode)) {
-          throw new Error(`Unknown permission mode: ${String(mode)}`);
+        if (!isSandboxMode(mode)) {
+          throw new Error(`Unknown sandbox mode: ${String(mode)}`);
         }
         if (this.background) {
-          throw new Error("Permission mode is fixed for an unattended session");
+          throw new Error("Sandbox mode is fixed for an unattended session");
         }
-        this._permissionMode = mode;
-        if (mode === "confirm") this.gates.clearSessionMemo();
-        if (!writeSessionPermissionMode(this.sessionId, mode)) {
-          log.warn("failed to persist session permission mode", {
+        this._sandboxPolicy = { ...this._sandboxPolicy, mode };
+        if (!writeSessionSandboxPolicy(this.sessionId, this._sandboxPolicy)) {
+          log.warn("failed to persist session sandbox policy", {
             sessionId: this.sessionId,
             mode,
           });
         }
-        this.emit({ type: "permission_mode_changed", mode });
-        log.info("permission mode changed", { sessionId: this.sessionId, mode });
-        return { mode };
+        this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
+        log.info("sandbox mode changed", { sessionId: this.sessionId, mode });
+        return { policy: this._sandboxPolicy };
       }
 
       case "permission_decision": {
@@ -944,6 +950,7 @@ export interface StartRpcSessionOptions {
   persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: SessionPermissionMode;
+  sandboxPolicy?: SandboxPolicy;
   permissionGateTimeoutMs?: number;
   assistant?: boolean;
 }
@@ -1135,7 +1142,9 @@ export async function startRpcSession(
             const command = event.input.command;
             const verdict = evaluateDangerousCommand(
               command,
-              wrapperRef.current?.permissionMode ?? DEFAULT_PERMISSION_MODE,
+              wrapperRef.current?.sandboxPolicy
+              ? legacyPermissionModeOf(wrapperRef.current.sandboxPolicy, false)
+              : DEFAULT_PERMISSION_MODE,
             );
             if (verdict.kind === "self_protected") {
               log.warn("self-protection blocked shell command", { command, reason: verdict.reason });
@@ -1311,11 +1320,16 @@ export async function startRpcSession(
 
     const background = isBackgroundSessionSource(source);
     const requestedPermissionMode = resolveRequestedPermissionMode(source, options.permissionMode);
+    const sandboxPolicy = isSandboxPolicy(options.sandboxPolicy)
+      ? options.sandboxPolicy
+      : requestedPermissionMode
+        ? parseSandboxPolicy(requestedPermissionMode)
+        : readSessionSandboxPolicy(inner.sessionId);
     const wrapper = new AgentSessionWrapper(
       inner,
       source,
       cwd,
-      requestedPermissionMode ?? readSessionPermissionMode(inner.sessionId),
+      sandboxPolicy,
       { piDocsManaged, background },
     );
     wrapper.setToolSelection(effectiveToolNames);
@@ -1327,6 +1341,9 @@ export async function startRpcSession(
     if (realSessionFile) cacheSessionPath(realSessionId, realSessionFile);
     if (options.persistToolSelection !== false) {
       writeSessionToolSelection(realSessionId, effectiveToolNames);
+    }
+    if (!background && options.sandboxPolicy && !writeSessionSandboxPolicy(realSessionId, sandboxPolicy)) {
+      log.warn("failed to persist session sandbox policy", { sessionId: realSessionId });
     }
 
     wrapper.onDestroy(() => {
