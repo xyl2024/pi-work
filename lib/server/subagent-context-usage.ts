@@ -10,7 +10,9 @@ import {
   type SessionProjection,
 } from "@earendil-works/pi-coding-agent";
 import { getRpcSession } from "@/lib/server/session-registry";
+import { tryReadHostSessionDetail } from "@/lib/server/agent-host/query";
 import { fallbackSessionLeafId, resolveSessionPath } from "@/lib/server/sessions/reader";
+import type { ContextUsage } from "@/lib/shared/session-runtime-state";
 import type { SubagentSessionContextUsage } from "@/lib/shared/types";
 
 type AgentMessage = SessionProjection["messages"][number];
@@ -146,14 +148,17 @@ export async function readStoredSessionContextUsage(
 export async function readSubagentSessionContextUsage(
   sessionId: string,
 ): Promise<SubagentSessionContextUsage | null> {
-  const live = getRpcSession(sessionId)?.getContextUsage();
-  if (live) {
-    if (live.contextWindow <= 0) return null;
-    if (live.tokens === null) {
-      return { tokens: null, contextWindow: live.contextWindow, percent: null, stale: true, live: true };
-    }
-    const percent = live.percent ?? (live.tokens / live.contextWindow) * 100;
-    return { tokens: live.tokens, contextWindow: live.contextWindow, percent, stale: false, live: true };
-  }
+  const usage = getRpcSession(sessionId)?.getContextUsage()
+    ?? await tryReadHostSessionDetail(sessionId, "session_context_usage");
+  if (usage) return liveUsageOf(usage);
   return readStoredSessionContextUsage(sessionId);
+}
+
+function liveUsageOf(usage: ContextUsage): SubagentSessionContextUsage | null {
+  if (usage.contextWindow <= 0) return null;
+  if (usage.tokens === null) {
+    return { tokens: null, contextWindow: usage.contextWindow, percent: null, stale: true, live: true };
+  }
+  const percent = usage.percent ?? (usage.tokens / usage.contextWindow) * 100;
+  return { tokens: usage.tokens, contextWindow: usage.contextWindow, percent, stale: false, live: true };
 }
