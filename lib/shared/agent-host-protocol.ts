@@ -1,7 +1,7 @@
 import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
 import type { SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session-runtime";
-import type { ToolSelection } from "./types";
+import type { SubagentTaskOrigin, SubagentTaskStatus, ToolSelection } from "./types";
 import type { SessionPermissionMode } from "./permission-mode";
 import type { LlmAuditSource } from "./llm-audit-types";
 
@@ -72,6 +72,48 @@ export const AGENT_HOST_GATE_ACTIONS = ["clear_session_memo", "invalidate_permis
 
 export type AgentHostGateAction = (typeof AGENT_HOST_GATE_ACTIONS)[number];
 
+export const AGENT_HOST_HOST_SIDE_ACTIONS = ["rename_session", "subagent_manual_input"] as const;
+
+export const AGENT_HOST_MOTHER_SIDE_ACTIONS = ["send_wechat_message"] as const;
+
+export const AGENT_HOST_ACTIONS = [
+  ...AGENT_HOST_HOST_SIDE_ACTIONS,
+  ...AGENT_HOST_MOTHER_SIDE_ACTIONS,
+] as const;
+
+export type AgentHostAction = (typeof AGENT_HOST_ACTIONS)[number];
+
+export interface AgentHostRenameResult {
+  synced: boolean;
+}
+
+export type AgentHostSubagentManualInputResult =
+  | {
+      ok: true;
+      taskId: string;
+      childSessionId: string | null;
+      status: SubagentTaskStatus;
+      subagentName: string;
+      description: string;
+      origin: SubagentTaskOrigin;
+      parentSessionId: string;
+      deduped: boolean;
+    }
+  | { ok: false; code: string; message: string };
+
+export interface AgentHostWechatSendResult {
+  text: string;
+  details: {
+    capability: string;
+    channelId: string;
+    recipientId: string;
+    textLength: number;
+    sent: boolean;
+    error?: string;
+    errorMessage?: string;
+  };
+}
+
 export type AgentHostCommand =
   | { kind: "open_session"; request: AgentHostOpenSessionRequest }
   | {
@@ -85,6 +127,23 @@ export type AgentHostCommand =
   | { kind: "subscribe"; sessionId: string }
   | { kind: "unsubscribe"; sessionId: string }
   | { kind: "work_status"; sessionId: string }
+  | { kind: "action"; sessionId: string; action: "rename_session"; name: string }
+  | {
+      kind: "action";
+      sessionId: string;
+      action: "subagent_manual_input";
+      message: string;
+      requestId?: string | null;
+      hasImages?: boolean;
+    }
+  | {
+      kind: "action";
+      sessionId: string;
+      action: "send_wechat_message";
+      channelId: string;
+      recipientId: string;
+      text: string;
+    }
   | { kind: "ping" };
 
 export type AgentHostCommandKind = AgentHostCommand["kind"];
@@ -97,6 +156,7 @@ export const AGENT_HOST_COMMAND_KINDS = [
   "subscribe",
   "unsubscribe",
   "work_status",
+  "action",
   "ping",
 ] as const;
 
@@ -191,6 +251,7 @@ const FRAME_TYPE_SET: ReadonlySet<string> = new Set(AGENT_HOST_FRAME_TYPES);
 const STATUS_SET: ReadonlySet<string> = new Set(AGENT_HOST_HOST_STATUSES);
 const COMMAND_KIND_SET: ReadonlySet<string> = new Set(AGENT_HOST_COMMAND_KINDS);
 const GATE_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_GATE_ACTIONS);
+const ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_ACTIONS);
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(AGENT_HOST_ERROR_CODES);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -223,6 +284,11 @@ function decodeCommand(value: unknown): AgentHostCommand | null {
   if (kind === "gates") {
     if (!nonEmptyString(value.sessionId)) return null;
     if (typeof value.action !== "string" || !GATE_ACTION_SET.has(value.action)) return null;
+    return value as unknown as AgentHostCommand;
+  }
+  if (kind === "action") {
+    if (typeof value.sessionId !== "string") return null;
+    if (typeof value.action !== "string" || !ACTION_SET.has(value.action)) return null;
     return value as unknown as AgentHostCommand;
   }
   if (!nonEmptyString(value.sessionId)) return null;

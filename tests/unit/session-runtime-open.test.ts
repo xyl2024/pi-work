@@ -61,6 +61,7 @@ function stubRuntime(sessionId: string): SessionRuntime {
     lastAssistantMessage: () => null,
     appendSessionInfo: () => {},
     appendCustomEntry: () => {},
+    rename: async () => {},
     backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
     setToolSelection: () => {},
     applyTransientPermissionMode: () => {},

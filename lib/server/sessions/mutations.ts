@@ -7,6 +7,7 @@ import {
 } from "fs";
 import { join } from "path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { getRpcSession } from "@/lib/server/session-registry";
 import {
   deleteSessionName,
   writeSessionName,
@@ -61,6 +62,37 @@ export async function renameSession(
   if (!filePath) return null;
 
   const cleanName = name.replace(/[\r\n]+/g, " ").trim();
+  const synced = await renameThroughRuntime(sessionId, cleanName);
+  if (!synced) writeSessionInfoLine(filePath, cleanName);
+
+  invalidateSessionListCache();
+  try {
+    writeSessionName(sessionId, cleanName);
+  } catch (err) {
+    log.warn("failed to mirror session name to sidecar", {
+      sessionId,
+      error: String(err),
+    });
+  }
+  return { filePath };
+}
+
+async function renameThroughRuntime(sessionId: string, cleanName: string): Promise<boolean> {
+  const live = getRpcSession(sessionId);
+  if (!live || !live.isAlive()) return false;
+  try {
+    await live.rename(cleanName);
+    return true;
+  } catch (err) {
+    log.warn("renaming through the session runtime failed; writing the session file directly", {
+      sessionId,
+      error: String(err),
+    });
+    return false;
+  }
+}
+
+function writeSessionInfoLine(filePath: string, cleanName: string): void {
   const raw = readFileSync(filePath, "utf8");
   const lines = raw.split("\n");
   let lastInfoIdx = -1;
@@ -80,21 +112,11 @@ export async function renameSession(
     entry.name = cleanName;
     lines[lastInfoIdx] = JSON.stringify(entry);
     atomicReplace(filePath, lines.join("\n"), `${filePath}.rename.tmp`);
-  } else {
-    const sm = SessionManager.open(filePath);
-    sm.appendSessionInfo(cleanName);
+    return;
   }
 
-  invalidateSessionListCache();
-  try {
-    writeSessionName(sessionId, cleanName);
-  } catch (err) {
-    log.warn("failed to mirror session name to sidecar", {
-      sessionId,
-      error: String(err),
-    });
-  }
-  return { filePath };
+  const sm = SessionManager.open(filePath);
+  sm.appendSessionInfo(cleanName);
 }
 
 export async function deleteSession(

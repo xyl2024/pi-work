@@ -225,6 +225,10 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.inner.sessionManager.appendCustomEntry(customType, data);
   }
 
+  async rename(name: string): Promise<void> {
+    this.appendSessionInfo(name);
+  }
+
   async backgroundWork(): Promise<SessionRuntimeBackgroundWork> {
     const { countSessionBackgroundWork } = await import("./session-background-work");
     return countSessionBackgroundWork(this.sessionId);

@@ -23,6 +23,8 @@ import type {
 import { isSessionPermissionMode } from "../../shared/permission-mode";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
+import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
+import type { SubagentManualTaskResult } from "../subagent-manual-input";
 import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host");
@@ -60,6 +62,7 @@ export interface AgentHostOptions {
   idleExitMs: number;
   onStop(reason: AgentHostStopReason): void;
   countWork?: (sessionId: string) => SessionRuntimeBackgroundWork;
+  submitManualInput?: (input: AgentHostManualInput) => SubagentManualTaskResult;
   now?: () => number;
   timers?: AgentHostTimers;
 }
@@ -276,6 +279,14 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
         }
         applyGateAction(entry.runtime, command.action);
         respondOk(frame.id, { pendingGates: entry.runtime.snapshotPendingGates() });
+        return;
+      }
+      case "action": {
+        const result = await runAgentHostAction(command, {
+          runtime: (sessionId) => sessions.get(sessionId)?.runtime,
+          ...(options.submitManualInput ? { submitManualInput: options.submitManualInput } : {}),
+        });
+        respondOk(frame.id, result);
         return;
       }
       default:
