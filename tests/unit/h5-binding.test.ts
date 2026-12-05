@@ -117,7 +117,7 @@ function fakeWrapper(overrides: Record<string, unknown> = {}) {
     applyTransientSandboxMode: vi.fn((mode: string) => {
       wrapper.sandboxMode = mode;
     }),
-    gates: { clearSessionMemo: vi.fn() },
+    gates: { invalidatePermissions: vi.fn() },
     ...overrides,
   };
   return wrapper;
@@ -362,18 +362,6 @@ describe("h5 permission mode on binding", () => {
     expect(live.sandboxMode).toBe("workspace-write");
     expect(live.send).not.toHaveBeenCalled();
     expect(readSessionSandboxPolicy("open")).toEqual(FULL_ACCESS);
-  });
-
-  it("forgets the remembered allow-similar rules of the session it takes over", async () => {
-    const cwd = "/work/demo";
-    const slug = channelFor(cwd);
-    listOf(session({ id: "s1", cwd }));
-    const live = fakeWrapper({ sandboxMode: "workspace-write" });
-    rpcMocks.getRpcSession.mockReturnValue(live);
-
-    await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
-
-    expect(live.gates.clearSessionMemo).toHaveBeenCalled();
   });
 
   it("hands the session back to its stored mode when the page unbinds", async () => {

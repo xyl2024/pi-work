@@ -51,7 +51,7 @@ export interface H5StatusSnapshot {
   queuedFollowUps: number;
 }
 
-export type H5PermissionDecision = "allow_once" | "deny";
+export type H5PermissionDecision = "allowed_once" | "rejected";
 
 export interface H5Session {
   readonly sessionId?: string;
@@ -157,7 +157,6 @@ function holdChannelPermissionMode(
 function adoptBoundSession(sessionId: string, config: H5Config): void {
   const live = getRpcSession(sessionId);
   if (!live?.isAlive()) return;
-  live.gates.clearSessionMemo();
   holdChannelPermissionMode(live, config);
 }
 
@@ -550,7 +549,7 @@ export async function handleH5Permission(
     return json({ invalid_request: "toolCallId" }, 400);
   }
   const decision = payload.decision;
-  if (decision !== "allow_once" && decision !== "deny") {
+  if (decision !== "allowed_once" && decision !== "rejected") {
     return json({ invalid_request: "decision" }, 400);
   }
   const session = await port.findSession({ slug, instanceId });

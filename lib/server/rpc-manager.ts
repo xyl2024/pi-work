@@ -100,7 +100,7 @@ import { computeContextComposition, type ContextComposition } from "../shared/co
 import { getContextTokenCounter, type TokenCounter } from "./context-tokenizer";
 import { getChannel } from "./channels/db";
 import type { NotificationPayload, TaskNotification } from "../shared/notifications";
-import { InteractionGates, type PermissionDecision } from "./interaction-gates";
+import { InteractionGates } from "./interaction-gates";
 import { sessionIdleDestroyMs } from "./session-idle-ownership";
 
 const log = createLogger("rpc-manager");
@@ -857,8 +857,7 @@ export class AgentSessionWrapper implements SessionRuntime {
 
       case "permission_decision": {
         const toolCallId = command.toolCallId as string;
-        const decision = command.decision as PermissionDecision;
-        const resolved = this.gates.resolvePermission(toolCallId, decision);
+        const resolved = this.gates.resolvePermission(toolCallId, command.decision);
         return { resolved };
       }
 

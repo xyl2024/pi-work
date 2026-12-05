@@ -181,10 +181,10 @@ describe("h5 chat store", () => {
     store.requestPermission(request);
     expect(store.getState().pendingPermission).toEqual(request);
 
-    await store.resolvePermission("allow_once");
+    await store.resolvePermission("allowed_once");
 
     expect(adapter.permissions).toEqual([
-      { instanceId: "inst-1", toolCallId: "call-1", decision: "allow_once" },
+      { instanceId: "inst-1", toolCallId: "call-1", decision: "allowed_once" },
     ]);
     expect(store.getState().pendingPermission).toBeNull();
     expect(store.getState().permissionTimedOut).toBe(false);
@@ -195,10 +195,10 @@ describe("h5 chat store", () => {
     const store = createH5ChatStore(adapter, "inst-1");
 
     store.requestPermission({ toolCallId: "call-2", ruleName: "rm -rf", command: "rm -rf /" });
-    await store.resolvePermission("deny");
+    await store.resolvePermission("rejected");
 
     expect(adapter.permissions).toEqual([
-      { instanceId: "inst-1", toolCallId: "call-2", decision: "deny" },
+      { instanceId: "inst-1", toolCallId: "call-2", decision: "rejected" },
     ]);
     expect(store.getState().pendingPermission).toBeNull();
   });

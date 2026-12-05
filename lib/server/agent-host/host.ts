@@ -141,8 +141,7 @@ function eventStateOf(runtime: SessionRuntime): AgentHostEventState {
 }
 
 function applyGateAction(runtime: SessionRuntime, action: AgentHostGateAction): void {
-  if (action === "clear_session_memo") runtime.gates.clearSessionMemo();
-  else runtime.gates.invalidatePermissions();
+  if (action === "invalidate_permissions") runtime.gates.invalidatePermissions();
 }
 
 function applyLocalCommand(runtime: SessionRuntime, command: SessionRuntimeCommand): void {

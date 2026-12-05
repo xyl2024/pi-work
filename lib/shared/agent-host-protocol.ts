@@ -72,7 +72,7 @@ export interface AgentHostSessionSnapshot {
   pendingGates: SessionEvent[];
 }
 
-export const AGENT_HOST_GATE_ACTIONS = ["clear_session_memo", "invalidate_permissions"] as const;
+export const AGENT_HOST_GATE_ACTIONS = ["invalidate_permissions"] as const;
 
 export type AgentHostGateAction = (typeof AGENT_HOST_GATE_ACTIONS)[number];
 

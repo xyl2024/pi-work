@@ -12,7 +12,6 @@ let sidecar: typeof import("@/lib/server/session-sandbox-policy");
 let AgentSessionWrapper: typeof import("@/lib/server/rpc-manager")["AgentSessionWrapper"];
 
 const WRITE_PROJECT_ASK: SandboxPolicy = { mode: "workspace-write", approval: "ask" };
-const FULL_ACCESS_NEVER: SandboxPolicy = { mode: "full-access", approval: "never" };
 
 beforeAll(async () => {
   process.env.PI_WORK_DATA_DIR = root;
@@ -121,7 +120,7 @@ describe("set_sandbox_mode", () => {
     expect(settled).toBe(false);
     expect(wrapper.snapshotPendingGates()).toHaveLength(1);
 
-    wrapper.gates.resolvePermission("call-1", "allow_once");
+    wrapper.gates.resolvePermission("call-1", "allowed_once");
     await expect(pending).resolves.toEqual({ decision: "allow" });
   });
 

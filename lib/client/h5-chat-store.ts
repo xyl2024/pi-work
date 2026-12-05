@@ -11,7 +11,7 @@ export interface H5ChatStatus {
   sessionId: string | null;
 }
 
-export type H5PermissionDecision = "allow_once" | "deny";
+export type H5PermissionDecision = "allowed_once" | "rejected";
 
 export interface H5PendingPermission {
   toolCallId: string;

@@ -289,7 +289,7 @@ describe("agent host activity sources", () => {
     return {
       sessionId: "session-1",
       sessionFile: "/tmp/session-1.jsonl",
-      gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+      gates: { invalidatePermissions: () => {} },
       toolSelection: "all",
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       isBackgroundSession: source === "scheduled",

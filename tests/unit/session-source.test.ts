@@ -330,8 +330,8 @@ describe("createDesktopSessionSource", () => {
       command: "rm -rf /",
     });
 
-    await source.respondPermission("tc1", "allow_once");
-    expect(store.log).toEqual(["permission:tc1:allow_once"]);
+    await source.respondPermission("tc1", "allowed_once");
+    expect(store.log).toEqual(["permission:tc1:allowed_once"]);
 
     store.update({ pendingPermission: null });
     expect(source.getState().pendingPermission).toBeNull();

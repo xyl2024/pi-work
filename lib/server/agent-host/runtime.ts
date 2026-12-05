@@ -79,11 +79,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   };
 
   const gates: SessionRuntimeGates = {
-    clearSessionMemo() {
-      void requestCommand({ kind: "gates", sessionId, action: "clear_session_memo" }).catch((error: unknown) => {
-        log.warn("clearing the session memo in the agent host failed", { sessionId, error: String(error) });
-      });
-    },
     invalidatePermissions() {
       void requestCommand({ kind: "gates", sessionId, action: "invalidate_permissions" })
         .then((result) => adoptPendingGates(result), (error: unknown) => {

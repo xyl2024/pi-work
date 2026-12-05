@@ -842,9 +842,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
             command: pendingPermission.command,
             sessionId: currentSessionId ?? "",
           }}
-          decisions={["allow_once", "deny"]}
+          decisions={["allowed_once", "rejected"]}
           onDecide={(decision) => {
-            if (decision === "allow_similar") return;
             void source.respondPermission(pendingPermission.toolCallId, decision);
           }}
         />

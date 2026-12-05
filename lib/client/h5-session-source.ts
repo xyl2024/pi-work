@@ -254,7 +254,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       pending = null;
       permissionTimedOut = true;
       notify();
-      if (lapsed) void port.resolvePermission(lapsed.toolCallId, "deny").catch(() => {});
+      if (lapsed) void port.resolvePermission(lapsed.toolCallId, "rejected").catch(() => {});
     }, H5_PERMISSION_GATE_TIMEOUT_MS);
   };
 
@@ -498,7 +498,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       pending = null;
       permissionTimedOut = false;
       notify();
-      void port.resolvePermission(lapsed.toolCallId, "deny").catch(() => {});
+      void port.resolvePermission(lapsed.toolCallId, "rejected").catch(() => {});
     },
     sendQueued: async (text) => {
       if (ended) return;
@@ -530,10 +530,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       permissionTimedOut = false;
       notify();
       try {
-        const resolved = await port.resolvePermission(
-          toolCallId,
-          decision === "deny" ? "deny" : "allow_once",
-        );
+        const resolved = await port.resolvePermission(toolCallId, decision);
         if (!resolved) {
           notice = "permission_stale";
           notify();

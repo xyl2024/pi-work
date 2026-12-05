@@ -45,7 +45,7 @@ function stubRuntime(sessionId: string): SessionRuntime {
   return {
     sessionId,
     sessionFile: `/sessions/${sessionId}.jsonl`,
-    gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
     sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,

@@ -499,7 +499,7 @@ describe("h5 permission decisions", () => {
       request("POST", `/api/h5/${slug}/permission`, {
         instance: "i1",
         toolCallId: "call-1",
-        decision: "allow_once",
+        decision: "allowed_once",
       }),
       slug,
       port,
@@ -508,11 +508,11 @@ describe("h5 permission decisions", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ resolved: true });
     expect(port.sessionOf({ slug, instanceId: "i1" }).permissionDecisions).toEqual([
-      { toolCallId: "call-1", decision: "allow_once" },
+      { toolCallId: "call-1", decision: "allowed_once" },
     ]);
   });
 
-  it("forwards a deny decision", async () => {
+  it("forwards a rejection", async () => {
     const slug = channelFor("/work/demo");
     const port = new FakePort();
     await prompt(port, slug, { prompt: "hello", instance: "i1" });
@@ -521,7 +521,7 @@ describe("h5 permission decisions", () => {
       request("POST", `/api/h5/${slug}/permission`, {
         instance: "i1",
         toolCallId: "call-2",
-        decision: "deny",
+        decision: "rejected",
       }),
       slug,
       port,
@@ -529,27 +529,29 @@ describe("h5 permission decisions", () => {
 
     expect(await res.json()).toEqual({ resolved: true });
     expect(port.sessionOf({ slug, instanceId: "i1" }).permissionDecisions).toEqual([
-      { toolCallId: "call-2", decision: "deny" },
+      { toolCallId: "call-2", decision: "rejected" },
     ]);
   });
 
-  it("refuses allow-similar without touching the session", async () => {
+  it("refuses any decision outside the closed set without touching the session", async () => {
     const slug = channelFor("/work/demo");
     const port = new FakePort();
     await prompt(port, slug, { prompt: "hello", instance: "i1" });
 
-    const res = await handleH5Permission(
-      request("POST", `/api/h5/${slug}/permission`, {
-        instance: "i1",
-        toolCallId: "call-1",
-        decision: "allow_similar",
-      }),
-      slug,
-      port,
-    );
+    for (const decision of ["allow_similar", "allow_once", "deny", "cancelled", ""]) {
+      const res = await handleH5Permission(
+        request("POST", `/api/h5/${slug}/permission`, {
+          instance: "i1",
+          toolCallId: "call-1",
+          decision,
+        }),
+        slug,
+        port,
+      );
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ invalid_request: "decision" });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ invalid_request: "decision" });
+    }
     expect(port.sessionOf({ slug, instanceId: "i1" }).permissionDecisions).toEqual([]);
   });
 
@@ -558,7 +560,7 @@ describe("h5 permission decisions", () => {
       request("POST", "/api/h5/nope/permission", {
         instance: "i1",
         toolCallId: "call-1",
-        decision: "deny",
+        decision: "rejected",
       }),
       "nope",
       new FakePort(),

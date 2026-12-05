@@ -36,7 +36,7 @@ export interface SessionSourceImage {
   mimeType: string;
 }
 
-export type SessionPermissionDecision = "allow_once" | "allow_similar" | "deny";
+export type SessionPermissionDecision = "allowed_once" | "rejected";
 
 export interface SessionPendingPermission {
   toolCallId: string;

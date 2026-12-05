@@ -12,7 +12,6 @@ export type SessionRuntimeSendOptions = ModelCallCommandOptions;
 export type SessionRuntimeListener = (event: SessionEvent) => void;
 
 export interface SessionRuntimeGates {
-  clearSessionMemo(): void;
   invalidatePermissions(): void;
 }
 
