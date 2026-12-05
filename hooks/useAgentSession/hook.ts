@@ -140,11 +140,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [newSessionModel, setNewSessionModelState] = useState<{ provider: string; modelId: string } | null>(null);
   const [newSessionSandboxMode, setNewSessionSandboxMode] =
     useState<SandboxMode>(DEFAULT_SANDBOX_MODE);
-  const newSessionSandboxModeChosenRef = useRef(false);
-  useEffect(() => {
-    if (!isNew || newSessionSandboxModeChosenRef.current) return;
-    setNewSessionSandboxMode(DEFAULT_SANDBOX_MODE);
-  }, [isNew]);
   const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...DEFAULT_CWD_TOOL_NAMES]);
   useEffect(() => {
     if (!isNew || !newSessionCwd) return;
@@ -573,7 +568,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     const sid = sessionIdRef.current;
     const current = runtimeStateRef.current;
     if (!sid) {
-      newSessionSandboxModeChosenRef.current = true;
       setNewSessionSandboxMode(mode);
       return;
     }

@@ -258,12 +258,15 @@ export class InteractionGates {
   }
 }
 
+const ESCALATION_REFUSAL_TAIL =
+  "Don't retry the escalation; narrow the request or stop and tell the user what the call needs.";
+
 function neverAsksReason(request: PermissionGateRequest): string {
-  return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
+  return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. ${ESCALATION_REFUSAL_TAIL}`;
 }
 
 function noApproverReason(request: PermissionGateRequest): string {
-  return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). Don't retry the escalation; narrow the request or stop and tell the user what the call needs.`;
+  return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). ${ESCALATION_REFUSAL_TAIL}`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {
