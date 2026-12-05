@@ -95,18 +95,15 @@ export interface SandboxToolRefusal {
   content: { type: "text"; text: string }[];
   details: undefined;
   isError: true;
+  structuredContent?: { sandbox: SandboxStructuredField };
 }
 
-export function sandboxParameterErrorResult(text: string): SandboxToolRefusal {
-  return { content: [{ type: "text", text }], details: undefined, isError: true };
-}
-
-export interface SandboxStructuredField {
+export type SandboxStructuredField = {
   readonly mode: SandboxMode;
   readonly denied: boolean;
   readonly enforcement: SandboxEnforcement;
   readonly failure: SandboxFailureKind | null;
-}
+};
 
 export function sandboxField(report: SandboxCallReport): SandboxStructuredField {
   return {
@@ -115,6 +112,14 @@ export function sandboxField(report: SandboxCallReport): SandboxStructuredField 
     enforcement: report.enforcement,
     failure: report.failure,
   };
+}
+
+function refusal(text: string): SandboxToolRefusal {
+  return { content: [{ type: "text", text }], details: undefined, isError: true };
+}
+
+export function sandboxParameterErrorResult(text: string): SandboxToolRefusal {
+  return refusal(text);
 }
 
 export interface SandboxReportedResult {
@@ -149,11 +154,8 @@ export function applySandboxReport<T extends SandboxReportedResult>(
   return { ...result, structuredContent };
 }
 
-export function sandboxRefusalResult(report: SandboxCallReport) {
-  return applySandboxReport(
-    { content: [] as { type: "text"; text: string }[], details: undefined, isError: true },
-    report,
-  );
+export function sandboxRefusalResult(report: SandboxCallReport): SandboxToolRefusal {
+  return { ...refusal(report.note ?? ""), structuredContent: { sandbox: sandboxField(report) } };
 }
 
 export function sandboxUnavailableMessage(reason: string): string {
