@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAgentHost } from "@/lib/server/agent-host/host";
-import { queryAgentHost, readSessionDetail } from "@/lib/server/agent-host/query";
+import { queryAgentHost, tryReadHostSessionDetail } from "@/lib/server/agent-host/query";
 import { readBackgroundJobViewsForSession } from "@/lib/server/background-jobs-view";
 import { readSubagentLiveState, resolveSubagentTaskStatus } from "@/lib/server/subagent-queries";
 import { stopAllSubagentTasks } from "@/lib/server/subagent-stop-all";
@@ -89,7 +89,7 @@ describe("session detail query channel", () => {
 
     await expect(
       queryAgentHost("session-1", "subagent_tasks", { link: pair.mother, timeoutMs: 5 }),
-    ).rejects.toThrow(/did not answer subagent_tasks/);
+    ).rejects.toThrow(/did not answer query/);
   });
 });
 
@@ -164,7 +164,7 @@ describe("reading session detail without forcing a host to start", () => {
   it("stays in this process when the host is not running", async () => {
     supervisorMock.isRunning.mockReturnValue(false);
 
-    await expect(readSessionDetail("session-1", "background_jobs")).resolves.toBeNull();
+    await expect(tryReadHostSessionDetail("session-1", "background_jobs")).resolves.toBeNull();
     expect(supervisorMock.link).not.toHaveBeenCalled();
   });
 
@@ -173,7 +173,7 @@ describe("reading session detail without forcing a host to start", () => {
     supervisorMock.isRunning.mockReturnValue(true);
     supervisorMock.link.mockReturnValue(link);
 
-    await expect(readSessionDetail("session-1", "subagent_tasks")).resolves.toEqual(subagentDetail);
+    await expect(tryReadHostSessionDetail("session-1", "subagent_tasks")).resolves.toEqual(subagentDetail);
     expect(queries).toEqual([{ sessionId: "session-1", action: "subagent_tasks" }]);
   });
 
@@ -182,7 +182,7 @@ describe("reading session detail without forcing a host to start", () => {
     supervisorMock.isRunning.mockReturnValue(true);
     supervisorMock.link.mockReturnValue(pair.mother);
 
-    await expect(readSessionDetail("session-1", "background_jobs", { timeoutMs: 5 })).resolves.toBeNull();
+    await expect(tryReadHostSessionDetail("session-1", "background_jobs", { timeoutMs: 5 })).resolves.toBeNull();
   });
 
   it("falls back to this process's job table when the host has nothing to report", async () => {

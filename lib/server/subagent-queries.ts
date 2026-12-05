@@ -21,7 +21,7 @@ import type { AgentHostSubagentTasksDetail } from "../shared/agent-host-protocol
 import { getSubagentTask, listSubagentTasks, listSubagentTasksForChildSession, type SubagentTask } from "./subagent-store";
 import { getExistingSubagentTaskManager, getSubagentTaskManager } from "./subagent-tasks";
 import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mode";
-import { readSessionDetail } from "./agent-host/query";
+import { tryReadHostSessionDetail } from "./agent-host/query";
 import { readSessionDetails, readSubagentLiveInfo, summarizeToolInput } from "./sessions/reader";
 
 export class SubagentQueryError extends Error {}
@@ -83,7 +83,7 @@ export async function readSubagentLiveState(
 ): Promise<SubagentLiveState> {
   const mode = options.mode ?? resolveAgentRuntimeMode();
   if (mode === "in-process") return readLocalSubagentLiveState(parentSessionId);
-  const query = options.query ?? ((id: string) => readSessionDetail(id, "subagent_tasks"));
+  const query = options.query ?? ((id: string) => tryReadHostSessionDetail(id, "subagent_tasks"));
   const detail = await query(parentSessionId);
   if (!detail) return readLocalSubagentLiveState(parentSessionId);
   const tasks = new Map<string, SubagentTaskStatus | null>();

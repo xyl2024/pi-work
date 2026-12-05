@@ -70,7 +70,7 @@ function createHarness(): Harness {
   });
   const host = createAgentHost({
     link: pair.host,
-    openSession: async () => wrapper,
+    openSession: async () => ({ runtime: wrapper }),
     idleExitMs: 5_000,
     timers: clock.timers,
     onStop: (reason) => stops.push(reason),
@@ -325,7 +325,7 @@ describe("agent host activity sources", () => {
       idleExitMs: 60_000,
       onStop: () => {},
       activity: registry,
-      openSession: async () => stubRuntime(source, isRunning),
+      openSession: async () => ({ runtime: stubRuntime(source, isRunning) }),
     });
     pair.host.onFrame((frame) => {
       if (frame.type === "command") host.handleCommand(frame);

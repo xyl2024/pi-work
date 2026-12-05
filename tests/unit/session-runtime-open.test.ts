@@ -84,7 +84,7 @@ function wireHostLink(): { link: AgentHostLink; opened: string[]; requests: Agen
     openSession: async (request) => {
       opened.push(request.sessionId);
       requests.push(request);
-      return stubRuntime(request.sessionId);
+      return { runtime: stubRuntime(request.sessionId) };
     },
   });
   pair.host.onFrame((frame) => {

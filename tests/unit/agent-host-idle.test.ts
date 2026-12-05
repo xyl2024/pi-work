@@ -128,7 +128,7 @@ function createHarness(): Harness {
     openSession: async (request) => {
       const runtime = stubRuntime(request.sessionId);
       runtimes.set(request.sessionId, runtime);
-      return runtime;
+      return { runtime };
     },
     onStop: (reason) => stops.push(reason),
   });

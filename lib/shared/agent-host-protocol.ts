@@ -139,6 +139,7 @@ export const AGENT_HOST_QUERY_ACTIONS = [
   "background_jobs",
   "subagent_tasks",
   "stop_all_subagent_tasks",
+  "session_context_usage",
 ] as const;
 
 export type AgentHostQueryAction = (typeof AGENT_HOST_QUERY_ACTIONS)[number];
@@ -167,6 +168,8 @@ export interface AgentHostStopAllSubagentsDetail {
   stopped: number;
   stopping: boolean;
 }
+
+export type AgentHostSessionContextUsageDetail = ContextUsage | null;
 
 export type AgentHostCommand =
   | { kind: "open_session"; request: AgentHostOpenSessionRequest }
