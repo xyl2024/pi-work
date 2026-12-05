@@ -33,6 +33,8 @@
   "files": [
     "bin",
     "scripts/copy-pdf-worker.mjs",
+    "scripts/build-agent-host.mjs",
+    "scripts/ts-transpile-loader.cjs",
     ".next",
     "!.next/cache",
     "!.next/dev",
