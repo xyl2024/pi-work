@@ -18,10 +18,20 @@ import {
   type SubagentTaskStatus,
 } from "../shared/types";
 import type { AgentHostSubagentTasksDetail } from "../shared/agent-host-protocol";
-import { getSubagentTask, listSubagentTasks, listSubagentTasksForChildSession, type SubagentTask } from "./subagent-store";
-import { getExistingSubagentTaskManager, getSubagentTaskManager } from "./subagent-tasks";
-import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mode";
-import { tryReadHostSessionDetail } from "./agent-host/query";
+import {
+  getSubagentTask,
+  listSubagentTasks,
+  listSubagentTasksForChildSession,
+  type SubagentTask,
+} from "./subagent-store";
+import { getSubagentTaskManager } from "./subagent-tasks";
+import type { AgentRuntimeMode } from "./agent-host/mode";
+import { readHostDetailOrLocal } from "./agent-host/query";
+import {
+  readLocalSubagentLiveState,
+  subagentLiveStateOf,
+  type SubagentLiveState,
+} from "./subagent-live-state";
 import { readSessionDetails, readSubagentLiveInfo, summarizeToolInput } from "./sessions/reader";
 
 export class SubagentQueryError extends Error {}
@@ -58,39 +68,22 @@ export function resolveSubagentTaskStatus(
   return liveStatus ?? "interrupted";
 }
 
-export interface SubagentLiveState {
-  isStopping: boolean;
-  tasks: ReadonlyMap<string, SubagentTaskStatus | null>;
-}
-
 export interface ReadSubagentLiveStateOptions {
   query?: (sessionId: string) => Promise<AgentHostSubagentTasksDetail | null>;
   mode?: AgentRuntimeMode;
-}
-
-export function readLocalSubagentLiveState(parentSessionId: string): SubagentLiveState {
-  const manager = getExistingSubagentTaskManager();
-  const tasks = new Map<string, SubagentTaskStatus | null>();
-  for (const task of listSubagentTasks(parentSessionId)) {
-    tasks.set(task.taskId, manager?.liveStatus(parentSessionId, task.taskId) ?? null);
-  }
-  return { isStopping: manager?.isStopping(parentSessionId) ?? false, tasks };
 }
 
 export async function readSubagentLiveState(
   parentSessionId: string,
   options: ReadSubagentLiveStateOptions = {},
 ): Promise<SubagentLiveState> {
-  const mode = options.mode ?? resolveAgentRuntimeMode();
-  if (mode === "in-process") return readLocalSubagentLiveState(parentSessionId);
-  const query = options.query ?? ((id: string) => tryReadHostSessionDetail(id, "subagent_tasks"));
-  const detail = await query(parentSessionId);
-  if (!detail) return readLocalSubagentLiveState(parentSessionId);
-  const tasks = new Map<string, SubagentTaskStatus | null>();
-  for (const task of detail.tasks) {
-    tasks.set(task.taskId, (task.status as SubagentTaskStatus | null) ?? null);
-  }
-  return { isStopping: detail.isStopping, tasks };
+  return await readHostDetailOrLocal(
+    parentSessionId,
+    "subagent_tasks",
+    options,
+    () => readLocalSubagentLiveState(parentSessionId),
+    subagentLiveStateOf,
+  );
 }
 
 export function toSubagentTaskView(task: SubagentTask): SubagentTaskView {

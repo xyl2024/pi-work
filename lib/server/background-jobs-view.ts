@@ -5,8 +5,8 @@ import {
 } from "@/lib/server/background-shell-jobs";
 import { BACKGROUND_JOB_OUTPUT_TAIL_BYTES, type BackgroundJobView } from "@/lib/shared/background-jobs";
 import type { AgentHostBackgroundJobDetail } from "@/lib/shared/agent-host-protocol";
-import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mode";
-import { tryReadHostSessionDetail } from "./agent-host/query";
+import type { AgentRuntimeMode } from "./agent-host/mode";
+import { readHostDetailOrLocal } from "./agent-host/query";
 
 export interface ReadBackgroundJobViewsOptions {
   jobs?: BackgroundShellJobs;
@@ -46,11 +46,7 @@ export async function readBackgroundJobViewsForSession(
   sessionId: string,
   options: ReadBackgroundJobViewsForSessionOptions = {},
 ): Promise<BackgroundJobView[]> {
-  if (options.jobs) return readBackgroundJobViews(sessionId, options);
-  const mode = options.mode ?? resolveAgentRuntimeMode();
-  if (mode === "in-process") return readBackgroundJobViews(sessionId, options);
-  const query = options.query ?? ((id: string) => tryReadHostSessionDetail(id, "background_jobs"));
-  const detail = await query(sessionId);
-  if (detail) return detail;
-  return readBackgroundJobViews(sessionId, options);
+  const local = () => readBackgroundJobViews(sessionId, options);
+  if (options.jobs) return local();
+  return await readHostDetailOrLocal(sessionId, "background_jobs", options, local, (detail) => detail);
 }

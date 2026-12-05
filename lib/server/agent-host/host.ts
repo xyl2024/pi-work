@@ -32,9 +32,9 @@ import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
 import type { SubagentManualTaskResult } from "../subagent-manual-input";
 import { readBackgroundJobViews } from "../background-jobs-view";
 import type { AgentHostLink } from "./link";
-import { listSubagentTasks } from "../subagent-store";
+import { readLocalSubagentLiveState, subagentTasksDetailOf } from "../subagent-live-state";
 import { getRpcSession } from "../session-registry";
-import { getExistingSubagentTaskManager, stopAllSubagentTasksForParent } from "../subagent-tasks";
+import { stopAllSubagentTasksForParent } from "../subagent-tasks";
 import {
   AGENT_HOST_ACTIVITY_COMPACTING,
   AGENT_HOST_ACTIVITY_PENDING_GATES,
@@ -169,12 +169,7 @@ export function readBackgroundJobDetails(sessionId: string): AgentHostBackground
 }
 
 export function readSubagentTasksDetail(sessionId: string): AgentHostSubagentTasksDetail {
-  const manager = getExistingSubagentTaskManager();
-  const tasks = listSubagentTasks(sessionId).map((task) => ({
-    taskId: task.taskId,
-    status: manager?.liveStatus(sessionId, task.taskId) ?? null,
-  }));
-  return { isStopping: manager?.isStopping(sessionId) ?? false, tasks };
+  return subagentTasksDetailOf(readLocalSubagentLiveState(sessionId));
 }
 
 export function stopAllSubagentTasks(sessionId: string): AgentHostStopAllSubagentsDetail {

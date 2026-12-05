@@ -6,6 +6,7 @@ import type {
   AgentHostSubagentTasksDetail,
 } from "../../shared/agent-host-protocol";
 import { createLogger } from "../logger";
+import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./mode";
 import { nextAgentHostRequestId, runningHostLink, type AgentHostCallOptions } from "./host-link";
 import { getAgentHostSupervisor } from "./supervisor";
 
@@ -19,6 +20,25 @@ export interface AgentHostQueryResultByAction {
 }
 
 const DEFAULT_QUERY_TIMEOUT_MS = 10_000;
+
+export interface HostDetailQuery<Detail> {
+  mode?: AgentRuntimeMode;
+  query?: (sessionId: string) => Promise<Detail | null>;
+}
+
+export async function readHostDetailOrLocal<A extends AgentHostQueryAction, Value>(
+  sessionId: string,
+  action: A,
+  query: HostDetailQuery<AgentHostQueryResultByAction[A]>,
+  local: () => Value,
+  fromDetail: (detail: AgentHostQueryResultByAction[A]) => Value,
+): Promise<Value> {
+  const mode = query.mode ?? resolveAgentRuntimeMode();
+  if (mode === "in-process") return local();
+  const ask = query.query ?? ((id: string) => tryReadHostSessionDetail(id, action));
+  const detail = await ask(sessionId);
+  return detail === null ? local() : fromDetail(detail);
+}
 
 export async function tryReadHostSessionDetail<A extends AgentHostQueryAction>(
   sessionId: string,
