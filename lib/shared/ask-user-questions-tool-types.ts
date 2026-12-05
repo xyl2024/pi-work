@@ -14,8 +14,6 @@ export const ASK_USER_QUESTIONS_QUESTION_MAX = 500;
 
 export const ASK_USER_QUESTIONS_DESCRIPTION_MAX = 200;
 
-export const ASK_USER_QUESTIONS_REPLY_MAX = 4000;
-
 export const ASK_USER_QUESTIONS_OTHER_LABEL = "Other";
 
 export const ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK = `\
@@ -64,20 +62,6 @@ export interface AskUserQuestionsDetails {
   pending: true;
   error?: string;
 }
-
-export interface AskUserQuestionsDecision {
-  answers: AskUserQuestionAnswer[];
-}
-
-export interface AskUserQuestionsCancel {
-  cancelled: true;
-  message?: string;
-}
-
-export type UserInputResolution =
-  | { kind: "answered"; answers: AskUserQuestionAnswer[] }
-  | { kind: "cancelled" }
-  | { kind: "replied"; message: string };
 
 export type AskUserQuestionsRequestPayload = {
   toolCallId: string;
@@ -235,9 +219,7 @@ export function sanitizeAskUserQuestionAnswers(
     return {
       questionIndex: i,
       selectedLabels,
-      otherText: otherSelected
-        ? (submitted.otherText ?? "").trim().slice(0, ASK_USER_QUESTIONS_REPLY_MAX)
-        : null,
+      otherText: otherSelected ? (submitted.otherText ?? "").trim() : null,
     };
   });
 }

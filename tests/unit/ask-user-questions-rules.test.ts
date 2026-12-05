@@ -173,14 +173,6 @@ describe("sanitizeAskUserQuestionAnswers", () => {
     );
     expect(sanitized[0].otherText).toBeNull();
   });
-
-  it("caps the Other text at the reply limit", () => {
-    const sanitized = sanitizeAskUserQuestionAnswers(
-      [question()],
-      [{ questionIndex: 0, selectedLabels: ["Other"], otherText: "y".repeat(5000) }],
-    );
-    expect(sanitized[0].otherText).toHaveLength(4000);
-  });
 });
 
 describe("formatAnswersSummary", () => {
