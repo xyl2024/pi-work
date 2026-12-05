@@ -17,6 +17,9 @@ import {
   type BackgroundShellJob,
 } from "@/lib/server/background-shell-jobs";
 import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import type { SandboxBackends } from "@/lib/server/sandbox/backend";
+import type { SandboxCallReport } from "@/lib/server/sandbox/outcome";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ShellToolDefinition = ToolDefinition<any, any, any>;
@@ -49,9 +52,15 @@ const SHELL_PROMPT_GUIDELINES = [
 type ShellOperationsFactory = (input: {
   sessionId: string | null;
   onHandover: (job: BackgroundShellJob) => void;
+  onSandbox: (report: SandboxCallReport) => void;
 }) => BashOperations;
 
 type ShellDefinitionBuilder = (operations?: BashOperations) => ShellToolDefinition;
+
+export interface ShellToolOptions {
+  sandboxPolicy?: () => SandboxPolicy | null;
+  sandboxBackends?: SandboxBackends;
+}
 
 function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOperationsFactory): ShellToolDefinition {
   const blueprint = builder();
@@ -62,17 +71,22 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
     promptGuidelines: [...(blueprint.promptGuidelines ?? []), ...SHELL_PROMPT_GUIDELINES],
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       let handedOff: BackgroundShellJob | null = null;
+      let sandbox: SandboxCallReport | null = null;
       const definition = builder(
         createOperations({
           sessionId: ctx?.sessionManager.getSessionId() ?? null,
           onHandover: (job) => {
             handedOff = job;
           },
+          onSandbox: (report) => {
+            sandbox = report;
+          },
         }),
       );
       const result = (await definition.execute(toolCallId, params, signal, onUpdate, ctx)) as ShellToolResult;
       const timeoutSeconds = (params as { timeout?: number }).timeout;
-      return handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
+      const described = handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
+      return describeSandbox(described, sandbox);
     },
   };
 }
@@ -106,16 +120,62 @@ function describeHandover(result: ShellToolResult, job: BackgroundShellJob, time
   };
 }
 
-export function createPiWorkBashTool(cwd: string): ShellToolDefinition {
+function describeSandbox(result: ShellToolResult, report: SandboxCallReport | null): ShellToolResult {
+  if (!report) return result;
+  const structured = {
+    ...((result.structuredContent as Record<string, unknown> | undefined) ?? {}),
+    sandbox: {
+      mode: report.mode,
+      denied: report.denied,
+      enforcement: report.enforcement,
+      failure: report.failure,
+    },
+  };
+  if (report.failure !== null && report.note !== null) {
+    return { ...result, isError: true, content: [{ type: "text", text: report.note }], structuredContent: structured };
+  }
+  if (report.denied && report.note !== null) {
+    const text = result.content.map((part) => ("text" in part ? (part.text ?? "") : "")).join("\n");
+    return {
+      ...result,
+      isError: true,
+      content: [{ type: "text", text: `${text}\n\n${report.note}` }],
+      structuredContent: structured,
+    };
+  }
+  return { ...result, structuredContent: structured };
+}
+
+export function createPiWorkBashTool(cwd: string, options: ShellToolOptions = {}): ShellToolDefinition {
   return withHandover(
     (operations) => createBashToolDefinition(cwd, { spawnHook: privateEnv, operations }),
-    ({ sessionId, onHandover }) => createBackgroundShellBashOperations({ sessionId, onHandover }),
+    ({ sessionId, onHandover, onSandbox }) =>
+      createBackgroundShellBashOperations({
+        sessionId,
+        onHandover,
+        onSandbox,
+        ...shellSandbox(options),
+      }),
   );
 }
 
-export function createPiWorkPowerShellTool(cwd: string): ShellToolDefinition {
+export function createPiWorkPowerShellTool(cwd: string, options: ShellToolOptions = {}): ShellToolDefinition {
   return withHandover(
     (operations) => createPowerShellToolDefinition(cwd, { spawnHook: privateEnv, operations }),
-    ({ sessionId, onHandover }) => createBackgroundShellPowerShellOperations({ sessionId, onHandover }),
+    ({ sessionId, onHandover, onSandbox }) =>
+      createBackgroundShellPowerShellOperations({
+        sessionId,
+        onHandover,
+        onSandbox,
+        ...shellSandbox(options),
+      }),
   );
+}
+
+function shellSandbox(options: ShellToolOptions) {
+  const policy = options.sandboxPolicy;
+  return {
+    ...(policy ? { sandbox: policy } : {}),
+    ...(options.sandboxBackends ? { sandboxBackends: options.sandboxBackends } : {}),
+  };
 }
