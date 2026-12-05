@@ -26,14 +26,12 @@ import type {
   SessionRuntimeCommand,
 } from "../../shared/session-runtime";
 import { isSessionPermissionMode } from "../../shared/permission-mode";
+import { readBackgroundJobViews } from "../background-jobs-view";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
-import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
-import type { SubagentManualTaskResult } from "../subagent-manual-input";
-import { readBackgroundJobViews } from "../background-jobs-view";
-import type { AgentHostLink } from "./link";
-import { readLocalSubagentLiveState, subagentTasksDetailOf } from "../subagent-live-state";
 import { getRpcSession } from "../session-registry";
+import type { SubagentManualTaskResult } from "../subagent-manual-input";
+import { readLocalSubagentLiveState, subagentTasksDetailOf } from "../subagent-live-state";
 import { stopAllSubagentTasksForParent } from "../subagent-tasks";
 import {
   AGENT_HOST_ACTIVITY_COMPACTING,
@@ -43,6 +41,8 @@ import {
   getAgentHostActivityRegistry,
   type AgentHostActivityRegistry,
 } from "./activity";
+import { runAgentHostAction, type AgentHostManualInput } from "./host-actions";
+import type { AgentHostLink } from "./link";
 
 const log = createLogger("agent-host");
 
