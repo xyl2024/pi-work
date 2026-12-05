@@ -23,3 +23,13 @@ The scheduler, kanban, wechat and subagent paths migrate in four separate slices
 - `rpc-manager.ts` remains the seam that creates and disposes sessions; the turn module calls `startRpcSession` rather than reimplementing session acquisition, and does not own the session registry.
 - Because the migration fixes three bugs, it is not a behaviour-frozen refactor: each slice's PR carries an explicit list of the intended behaviour changes, and the pure logic (terminal classification, text extraction) is unit-tested directly while the orchestration takes its session factory as a parameter so a fake session can drive the ordering and settle semantics.
 - Timeouts are deliberately not centralized: a new caller must choose its own `deadlineMs` (or pass none and wait for the session to settle on its own), while what the deadline *does* is fixed — it destroys the session and settles the wait as `timeout`. Deciding the outcome before that teardown is load-bearing: the wrapper runs its `onDestroy` callbacks synchronously, so a caller that wires one of its own `abortSources` to the session's destruction (the subagent path does, for a child session closed from outside) would otherwise settle the wait as `cancelled` first and report a timeout as a cancel.
+
+## 修订 2026-12（agent 运行时移出 Next 进程）
+
+回合执行的 seam 没变（`lib/server/turn/orchestrate.ts` 的 `runTurn` 仍是唯一一处），但它下面那条「取得一个活会话」的路现在**跨进程**：
+
+- `runTurnRpcSession` 不再自己拿 `AgentSessionWrapper`，而是调 `lib/server/session-runtime-open.ts` 的 `startSessionRuntime()`——它在进程内模式下走 `startRpcSession`（就是本文说的那条路），在默认形态下发 `open_session` 命令让宿主创建会话、拿回一个实现了 `SessionRuntime` 的跨进程运行时（ADR-0095）。
+- 因此「取得会话 + 建立订阅」从「拿到 wrapper 并 `onEvent`」变成了「取到运行时 + `runtime.ready()` + `runtime.onEvent()`」。事件仍然是今天的会话事件线协议（ADR-0007），只是以 `event` 帧穿过宿主链路；`watchSettled` 等终止事件的方式完全不变。
+- `agent_settled` 仍是终态，`agent_end` 仍不是回合边界：这个判定跑在宿主里，母进程只是从事件帧里看到同一串事件。
+- 超时、销毁与中止的语义不变，但有一条实现差异要说清：进程内实现销毁时同步跑 `onDestroy` 回调，跨进程实现的 `destroy()` 只是发 `close_session` 并**立刻**在本地判定「运行时没了」（同时触发 `onDestroy`）。本文强调的那条顺序（先决定 `timeout` 再拆会话）因此在两种模式下都成立。
+- 会话工厂仍是参数注入的：`runTurn` 的 `acquire` 回调、子代理的 `createChildSession` 都没改签名，改动只落在 `startSessionRuntime` 里选哪种实现。
