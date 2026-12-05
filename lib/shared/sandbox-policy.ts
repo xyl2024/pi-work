@@ -13,6 +13,11 @@ export interface SandboxPolicy {
   approval: ApprovalPolicy;
 }
 
+export interface SessionSandboxState {
+  policy: SandboxPolicy;
+  background: boolean;
+}
+
 export const DEFAULT_SANDBOX_MODE: SandboxMode = "workspace-write";
 
 export const DEFAULT_APPROVAL_POLICY: ApprovalPolicy = "ask";

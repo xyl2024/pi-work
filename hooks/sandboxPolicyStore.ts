@@ -3,13 +3,10 @@
 import { useSyncExternalStore } from "react";
 import {
   DEFAULT_SANDBOX_POLICY,
+  sameSandboxPolicy,
   type SandboxPolicy,
+  type SessionSandboxState,
 } from "@/lib/shared/sandbox-policy";
-
-export interface SessionSandboxState {
-  policy: SandboxPolicy;
-  background: boolean;
-}
 
 type State = ReadonlyMap<string, SessionSandboxState>;
 
@@ -45,8 +42,7 @@ export function setSessionSandboxPolicy(
   const existing = state.get(sessionId);
   if (
     existing
-    && existing.policy.mode === policy.mode
-    && existing.policy.approval === policy.approval
+    && sameSandboxPolicy(existing.policy, policy)
     && existing.background === background
   ) return;
   const next = new Map(state);

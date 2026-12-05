@@ -3,17 +3,13 @@ import {
   parseSandboxPolicy,
   sameSandboxPolicy,
   type SandboxPolicy,
+  type SessionSandboxState,
 } from "../shared/sandbox-policy";
 import { getRpcSession } from "./session-registry";
 import { readSessionSandboxPolicy, readSessionSandboxPolicies } from "./session-sandbox-policy";
 import { resolveBackgroundSessionIdentity } from "./session-identity";
 import { listSubagentChildConfigSnapshots } from "./subagent-store";
 import { listRunSessionSandboxPolicies } from "./scheduler/store";
-
-export interface SessionSandboxState {
-  policy: SandboxPolicy;
-  background: boolean;
-}
 
 function snapshotPolicy(configSnapshot: string | null): SandboxPolicy {
   if (!configSnapshot) return { ...DEFAULT_SANDBOX_POLICY };
