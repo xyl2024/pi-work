@@ -3,6 +3,7 @@ import { dirname } from "path";
 import { mkdirSync } from "fs";
 import { createLogger } from "./logger";
 import { dataPath } from "./data-dir";
+import { ownsSchemaMigrations } from "./schema-ownership";
 import type {
   AuditedSession,
   LlmAuditSource,
@@ -108,7 +109,7 @@ export function getLlmAuditDb(): Database.Database {
 }
 
 function migratesSchema(): boolean {
-  return globalThis.__piLlmAuditMigrate !== false;
+  return globalThis.__piLlmAuditMigrate !== false && ownsSchemaMigrations();
 }
 
 export function openLlmAuditDb(options: LlmAuditDbOpenOptions = {}): Database.Database {

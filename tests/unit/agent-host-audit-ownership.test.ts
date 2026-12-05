@@ -251,6 +251,18 @@ describe("llm audit on the turn path", () => {
     });
   });
 
+  it("reads audit rows through a second connection", async () => {
+    const written = await turnProviderRow("host");
+    expect(written).not.toBeNull();
+
+    globals.__piLlmAuditDb?.close();
+    delete globals.__piLlmAuditDb;
+
+    const reopened = listProviderCalls({ limit: 10, offset: 0 });
+    expect(reopened.total).toBe(1);
+    expect(reopened.rows[0] ? providerRow(reopened.rows[0]) : null).toEqual(written);
+  });
+
   it("leaves the fetch intercept to the side that runs the turn", async () => {
     const pair = createMemoryLinkPair();
     pair.host.onFrame((frame) => {
