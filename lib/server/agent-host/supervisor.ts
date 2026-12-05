@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { nodeCommandArgs } from "../../../bin/node-args.js";
 import { createLogger } from "../logger";
 import { createAgentHostLink, type AgentHostDuplex, type AgentHostLink } from "./link";
@@ -10,13 +11,15 @@ const log = createLogger("agent-host-supervisor");
 
 const HOST_BUNDLE_DIR = "agent-host";
 const HOST_BUNDLE_NAME = "host.mjs";
-const BUILD_SCRIPT = path.join("scripts", "build-agent-host.mjs");
+const HOST_SOURCE_ENTRY = path.join("lib", "server", "agent-host", "main.ts");
+const SOURCE_HOOKS = path.join("scripts", "ts-source-hooks.mjs");
 
 export interface AgentHostLaunch {
   file: string;
   args: string[];
   cwd: string;
   env: NodeJS.ProcessEnv;
+  fromSource: boolean;
 }
 
 export type AgentHostLaunchResult = { ok: true; launch: AgentHostLaunch } | { ok: false; reason: string };
@@ -163,43 +166,34 @@ export function resolveAgentHostLaunch(options: {
   execPath?: string;
   env?: NodeJS.ProcessEnv;
   exists?: (target: string) => boolean;
-  build?: () => void;
 }): AgentHostLaunchResult {
   const bundlePath = agentHostBundlePath(options.root, options.distDir);
   const exists = options.exists ?? existsSync;
-  if (agentHostBundleIsStale({ root: options.root, bundlePath, exists })) {
-    const buildScript = path.join(options.root, BUILD_SCRIPT);
-    if (exists(buildScript)) {
-      try {
-        (options.build ?? runBuildScript)(options.root);
-      } catch (error) {
-        log.warn("agent host bundle build failed", { error: String(error) });
-      }
-    }
+  const file = options.execPath ?? process.execPath;
+  const cwd = options.root;
+  const env = { ...(options.env ?? process.env) };
+  if (exists(bundlePath) && !agentHostBundleIsStale({ root: options.root, bundlePath, exists })) {
+    return { ok: true, launch: { file, args: nodeCommandArgs([bundlePath]), cwd, env, fromSource: false } };
   }
-  if (!exists(bundlePath)) {
+  const sourceEntry = path.join(cwd, HOST_SOURCE_ENTRY);
+  const hooks = path.join(cwd, SOURCE_HOOKS);
+  if (exists(sourceEntry) && exists(hooks)) {
+    log.info("running the agent host from source", { sourceEntry, bundlePath });
     return {
-      ok: false,
-      reason: `agent host bundle is missing: ${bundlePath}`,
+      ok: true,
+      launch: {
+        file,
+        args: nodeCommandArgs(["--import", pathToFileURL(hooks).href, sourceEntry]),
+        cwd,
+        env,
+        fromSource: true,
+      },
     };
   }
   return {
-    ok: true,
-    launch: {
-      file: options.execPath ?? process.execPath,
-      args: nodeCommandArgs([bundlePath]),
-      cwd: options.root,
-      env: { ...(options.env ?? process.env) },
-    },
+    ok: false,
+    reason: `agent host bundle is missing and this checkout has no source entry to run: ${bundlePath}`,
   };
-}
-
-function runBuildScript(root: string): void {
-  execFileSync(process.execPath, [path.join(root, BUILD_SCRIPT)], {
-    cwd: root,
-    stdio: "pipe",
-    encoding: "utf8",
-  });
 }
 
 function childDuplex(child: AgentHostChildProcess): AgentHostDuplex {
