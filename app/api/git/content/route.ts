@@ -14,7 +14,7 @@ export async function GET(req: Request) {
 
   if (!cwd || !file) {
     log.warn("get head content rejected", { reason: "missing cwd or file", durationMs: elapsedMs(startedAt) });
-    return NextResponse.json({ content: null });
+    return NextResponse.json({ error: "cwd and file required" }, { status: 400 });
   }
 
   let content: string | null = null;
