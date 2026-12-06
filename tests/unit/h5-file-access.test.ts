@@ -69,6 +69,14 @@ describe("h5 file access", () => {
       "/api/h5/slug-1/git",
     ]);
   });
+
+  it("reads the HEAD baseline through the h5 route, rooted at the channel cwd", async () => {
+    const access = createH5FileAccess("slug-1");
+
+    expect(await access.readHeadText(null, "/src/a.ts")).toBe("x");
+
+    expect(requested).toEqual(["/api/h5/slug-1/git/content?file=src%2Fa.ts"]);
+  });
 });
 
 describe("desktop file access", () => {
@@ -81,5 +89,14 @@ describe("desktop file access", () => {
     await DESKTOP_FILE_ACCESS.listDir("/work/demo");
 
     expect(requested).toEqual(["/api/files/work/demo?type=list"]);
+  });
+
+  it("reads the HEAD baseline through the desktop route and skips a missing cwd", async () => {
+    expect(await DESKTOP_FILE_ACCESS.readHeadText("/work/demo", "/work/demo/src/a.ts")).toBe("x");
+    expect(await DESKTOP_FILE_ACCESS.readHeadText(null, "/work/demo/src/a.ts")).toBeNull();
+
+    expect(requested).toEqual([
+      "/api/git/content?cwd=%2Fwork%2Fdemo&file=%2Fwork%2Fdemo%2Fsrc%2Fa.ts",
+    ]);
   });
 });

@@ -9,11 +9,14 @@ import { PI_WORK_DARK_THEME_NAME } from "@/lib/client/monaco-theme";
 import { getFileName } from "@/lib/shared/file-paths";
 import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { getFileLanguage } from "@/lib/shared/monaco-language-map";
+import { planDiffDecorations } from "@/lib/shared/diff-decoration-plan";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { formatSize, toggleBtnStyle, type FileViewerProps } from "./utils";
 
 const FILE_SIZE_WARN_BYTES = 5 * 1024 * 1024;
 const FILE_SIZE_DEGRADE_BYTES = 50 * 1024 * 1024;
+const DIFF_PAINT_DEBOUNCE_MS = 200;
+const DIFF_ZONE_TEXT_INSET_PX = 8;
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -23,6 +26,7 @@ export interface MonacoViewerHandle {
 
 export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(function MonacoViewer({
 	filePath,
+	cwd,
 	rightPanelState = "normal",
 	initialEditMode = false,
 	line,
@@ -38,7 +42,8 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	const { monaco, loading: monacoLoading, error: monacoError, retry: retryMonaco } =
 		useMonacoLoader();
 
-	const [content, setContent] = useState<string | null>(null);
+	const [loaded, setLoaded] = useState<{ path: string; text: string } | null>(null);
+	const content = loaded !== null && loaded.path === filePath ? loaded.text : null;
 	const [size, setSize] = useState<number>(0);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -56,10 +61,35 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 
 	const minimapEnabled = rightPanelState === "expanded" && !degraded;
 
+	const editModeRef = useRef(editMode);
+	const degradedRef = useRef(degraded);
+	const saveStateRef = useRef(saveState);
+	const lockedRef = useRef(locked);
+
+	useEffect(() => {
+		editModeRef.current = editMode;
+	}, [editMode]);
+
+	useEffect(() => {
+		degradedRef.current = degraded;
+	}, [degraded]);
+
+	useEffect(() => {
+		saveStateRef.current = saveState;
+	}, [saveState]);
+
+	useEffect(() => {
+		lockedRef.current = locked;
+	}, [locked]);
+
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const sourceEditorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
 	const modelRef = useRef<Monaco.editor.ITextModel | null>(null);
 	const baselineRef = useRef<string | null>(null);
+	const headTextRef = useRef<string | null>(null);
+	const decorationsRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
+	const viewZoneIdsRef = useRef<string[]>([]);
+	const diffPaintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recentlySavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
@@ -74,7 +104,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 
 		setLoading(true);
 		setError(null);
-		setContent(null);
+		setLoaded(null);
 		setSize(0);
 		setLineCount(0);
 		setEditMode(!locked && initialEditMode);
@@ -84,6 +114,11 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		setSaveErrorMsg(null);
 		setLargeWarned(false);
 		setDegraded(false);
+		headTextRef.current = null;
+		if (diffPaintTimerRef.current) {
+			clearTimeout(diffPaintTimerRef.current);
+			diffPaintTimerRef.current = null;
+		}
 		setReloadKey((k) => k + 1);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [filePath]);
@@ -95,7 +130,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		access
 			.readText(filePath)
 			.then((d) => {
-				setContent(d.content);
+				setLoaded({ path: filePath, text: d.content });
 				setSize(d.size);
 				setLoading(false);
 				const lc = d.content.length === 0 ? 0 : d.content.split("\n").length;
@@ -113,6 +148,94 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 			});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [filePath, reloadKey, access]);
+
+	const clearDiffDecorations = useCallback(() => {
+		const editor = sourceEditorRef.current;
+		decorationsRef.current?.clear();
+		decorationsRef.current = null;
+		const ids = viewZoneIdsRef.current;
+		viewZoneIdsRef.current = [];
+		if (!editor || ids.length === 0) return;
+		editor.changeViewZones((accessor) => {
+			for (const id of ids) accessor.removeZone(id);
+		});
+	}, []);
+
+	const paintDiffDecorations = useCallback(() => {
+		const editor = sourceEditorRef.current;
+		const model = editor?.getModel();
+		if (!editor || !model || !monaco) return;
+		clearDiffDecorations();
+		try {
+			const plan = planDiffDecorations(headTextRef.current, model.getValue());
+			if (plan.addLineNumbers.length === 0 && plan.deletionZones.length === 0) return;
+
+			const computed = getComputedStyle(editor.getDomNode() ?? document.documentElement);
+			const addColor = computed.getPropertyValue("--diff-add-text").trim();
+			const delColor = computed.getPropertyValue("--diff-del-text").trim();
+
+			const decorations: Monaco.editor.IModelDeltaDecoration[] = plan.addLineNumbers.map(
+				(lineNumber) => ({
+					range: new monaco.Range(lineNumber, 1, lineNumber, 1),
+					options: {
+						isWholeLine: true,
+						className: "pi-diff-line-add",
+						linesDecorationsClassName: "pi-diff-gutter-add",
+						overviewRuler: { color: addColor, position: monaco.editor.OverviewRulerLane.Left },
+					},
+				}),
+			);
+
+			for (const zone of plan.deletionZones) {
+				const anchor = zone.gutterLine;
+				decorations.push({
+					range: new monaco.Range(anchor, 1, anchor, 1),
+					options: {
+						linesDecorationsClassName: "pi-diff-gutter-del",
+						overviewRuler: { color: delColor, position: monaco.editor.OverviewRulerLane.Left },
+					},
+				});
+			}
+
+			decorationsRef.current = editor.createDecorationsCollection(decorations);
+
+			const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
+			const fontSize = editor.getOption(monaco.editor.EditorOption.fontSize);
+			const textLeft = editor.getLayoutInfo().contentLeft + DIFF_ZONE_TEXT_INSET_PX;
+			editor.changeViewZones((accessor) => {
+				for (const zone of plan.deletionZones) {
+					const node = document.createElement("div");
+					node.className = "pi-diff-zone";
+					node.style.fontSize = `${fontSize}px`;
+					node.style.lineHeight = `${lineHeight}px`;
+					node.style.paddingLeft = `${textLeft}px`;
+					for (const text of zone.lines) {
+						const row = document.createElement("div");
+						row.className = "pi-diff-zone-line";
+						row.textContent = text;
+						node.appendChild(row);
+					}
+					viewZoneIdsRef.current.push(
+						accessor.addZone({
+							afterLineNumber: zone.afterLineNumber,
+							heightInLines: zone.lines.length,
+							domNode: node,
+						}),
+					);
+				}
+			});
+		} catch {
+			clearDiffDecorations();
+		}
+	}, [monaco, clearDiffDecorations]);
+
+	function scheduleDiffPaint() {
+		if (diffPaintTimerRef.current) clearTimeout(diffPaintTimerRef.current);
+		diffPaintTimerRef.current = setTimeout(() => {
+			diffPaintTimerRef.current = null;
+			paintDiffDecorations();
+		}, DIFF_PAINT_DEBOUNCE_MS);
+	}
 
 	useEffect(() => {
 	if (!monaco || !containerRef.current) return;
@@ -150,19 +273,11 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	sourceEditorRef.current = editor;
 	editor.setModel(modelRef.current);
 	bindEditorEvents(editor);
+	decorationsRef.current = null;
+	viewZoneIdsRef.current = [];
+	paintDiffDecorations();
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-}, [
-	monaco,
-	filePath,
-	langInfo.id,
-	content,
-	editMode,
-	isDark,
-	wrapLines,
-	degraded,
-	minimapEnabled,
-	locked,
-]);
+}, [monaco, filePath, langInfo.id, content]);
 
 useEffect(() => {
 	if (!sourceEditorRef.current) return;
@@ -173,6 +288,29 @@ useEffect(() => {
 		wordWrap: wrapLines ? "on" : "off",
 	});
 }, [editMode, isDark, wrapLines, degraded, minimapEnabled, locked]);
+
+useEffect(() => {
+	paintDiffDecorations();
+}, [isDark, paintDiffDecorations]);
+
+	useEffect(() => {
+		let cancelled = false;
+		void access
+			.readHeadText(cwd ?? null, filePath)
+			.then((text) => {
+				if (cancelled) return;
+				headTextRef.current = text;
+				paintDiffDecorations();
+			})
+			.catch(() => {
+				if (cancelled) return;
+				headTextRef.current = null;
+				paintDiffDecorations();
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [access, cwd, filePath, reloadKey, paintDiffDecorations]);
 
 	useEffect(() => {
 		const editor = sourceEditorRef.current;
@@ -185,22 +323,26 @@ useEffect(() => {
 
 	useEffect(() => {
 		return () => {
+			clearDiffDecorations();
 			sourceEditorRef.current?.dispose();
 			modelRef.current?.dispose();
 			if (recentlySavedTimerRef.current) {
 				clearTimeout(recentlySavedTimerRef.current);
 			}
+			if (diffPaintTimerRef.current) {
+				clearTimeout(diffPaintTimerRef.current);
+			}
 		};
-	}, []);
+	}, [clearDiffDecorations]);
 
 	function bindEditorEvents(editor: Monaco.editor.IStandaloneCodeEditor) {
 		if (!monaco) return;
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-			if (!editMode) return;
+			if (!editModeRef.current) return;
 			void save();
 		});
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE, () => {
-			if (degraded || locked) return;
+			if (degradedRef.current || lockedRef.current) return;
 			setEditMode((v) => !v);
 		});
 		editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => {
@@ -211,7 +353,8 @@ useEffect(() => {
 			const current = editor.getValue();
 			const isDirty = current !== (baselineRef.current ?? "");
 			setDirty(isDirty);
-			if (isDirty && saveState === "saved") setSaveState("idle");
+			if (isDirty && saveStateRef.current === "saved") setSaveState("idle");
+			scheduleDiffPaint();
 		});
 	}
 
@@ -226,6 +369,7 @@ useEffect(() => {
 			setSaveState("saved");
 			baselineRef.current = value;
 			setDirty(false);
+			paintDiffDecorations();
 			if (recentlySavedTimerRef.current) clearTimeout(recentlySavedTimerRef.current);
 			recentlySavedTimerRef.current = setTimeout(() => {
 				setSaveState("idle");
@@ -236,7 +380,7 @@ useEffect(() => {
 			setSaveErrorMsg(e instanceof Error ? e.message : String(e));
 			return false;
 		}
-	}, [monaco, filePath, access]);
+	}, [monaco, filePath, access, paintDiffDecorations]);
 
 	useImperativeHandle(ref, () => ({ save }), [save]);
 
@@ -312,7 +456,7 @@ useEffect(() => {
 		);
 	}
 
-	if (!content || !monaco) return null;
+	if (content === null || !monaco) return null;
 
 	const showSave = dirty || saveState !== "idle";
 

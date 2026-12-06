@@ -14,7 +14,8 @@ const execFileAsync = promisify(execFile);
 
 const log = createLogger("git-diff");
 
-const GIT_TIMEOUT_MS = 10_000;
+export const GIT_TIMEOUT_MS = 10_000;
+export const GIT_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 const REPO_ROOT_TTL_MS = 5_000;
 const REPO_STATUS_TTL_MS = 2_000;
 
@@ -31,7 +32,7 @@ export async function runGit(cwd: string, args: string[]): Promise<GitResult | n
     const { stdout } = await execFileAsync("git", args, {
       cwd,
       timeout: GIT_TIMEOUT_MS,
-      maxBuffer: 16 * 1024 * 1024,
+      maxBuffer: GIT_MAX_BUFFER_BYTES,
       windowsHide: true,
     });
     return { stdout };

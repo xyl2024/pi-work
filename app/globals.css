@@ -1699,3 +1699,34 @@ span.linenumber {
 .open-api-credential__danger:hover:not(:disabled) {
   background: var(--danger-bg);
 }
+
+.pi-diff-line-add {
+  background: var(--diff-add-bg);
+}
+
+.pi-diff-gutter-add,
+.pi-diff-gutter-del {
+  border-left: 3px solid;
+}
+
+.pi-diff-gutter-add {
+  border-left-color: var(--diff-add-text);
+}
+
+.pi-diff-gutter-del {
+  border-left-color: var(--diff-del-text);
+}
+
+.pi-diff-zone {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-text);
+  font-family: var(--font-mono-stack);
+  white-space: pre;
+  overflow: hidden;
+}
+
+.pi-diff-zone-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
