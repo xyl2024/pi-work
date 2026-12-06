@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { type SubagentSessionStatsView, type SubagentTaskSummary } from "@/lib/shared/types";
 import { projectSubagentSessionGroups } from "@/lib/shared/subagent-sessions";
 import { hasUnfinishedSubagentTask } from "@/lib/shared/subagent-task-duration";
@@ -44,27 +45,28 @@ export function SubagentSessionsPopover({
           {t("Subagent sessions")}
         </span>
         {hasUnfinishedTask && (
-          <button
-            type="button"
-            onClick={onStopAll}
-            disabled={stoppingAll}
-            title={t("Stop all subagent tasks")}
-            style={{
-              flexShrink: 0,
-              padding: "2px 8px",
-              border: "1px solid color-mix(in srgb, var(--error) 35%, transparent)",
-              borderRadius: "var(--radius-xs)",
-              background: "transparent",
-              color: stoppingAll ? "var(--text-dim)" : "var(--error)",
-              font: "inherit",
-              fontSize: 10,
-              fontWeight: 600,
-              lineHeight: 1.6,
-              cursor: stoppingAll ? "default" : "pointer",
-            }}
-          >
-            {stoppingAll ? t("Stopping") : t("Stop all")}
-          </button>
+          <Tooltip content={t("Stop all subagent tasks")}>
+            <button
+              type="button"
+              onClick={onStopAll}
+              disabled={stoppingAll}
+              style={{
+                flexShrink: 0,
+                padding: "2px 8px",
+                border: "1px solid color-mix(in srgb, var(--error) 35%, transparent)",
+                borderRadius: "var(--radius-xs)",
+                background: "transparent",
+                color: stoppingAll ? "var(--text-dim)" : "var(--error)",
+                font: "inherit",
+                fontSize: 10,
+                fontWeight: 600,
+                lineHeight: 1.6,
+                cursor: stoppingAll ? "default" : "pointer",
+              }}
+            >
+              {stoppingAll ? t("Stopping") : t("Stop all")}
+            </button>
+          </Tooltip>
         )}
       </div>
       <div style={{ minHeight: 0, overflowY: "auto", padding: "0 2px 2px" }}>

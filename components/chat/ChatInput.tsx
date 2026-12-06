@@ -6,6 +6,7 @@ import { ChatInputAttachments, type PendingFollowUp } from "./ChatInputAttachmen
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { FileMentionMenu } from "./FileMentionMenu";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { SendModeActions } from "./SendModeActions";
 import { formatSkillMessage, parseSlashPrefix, type SlashResource } from "@/lib/shared/slash-commands";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
@@ -663,33 +664,34 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               />
             )}
             {isStreaming ? (
-              <button
-                type="button"
-                onClick={onAbort}
-                disabled={disabled}
-                aria-label={t("Stop")}
-                title={t("Stop")}
-                style={{
-                  flexShrink: 0,
-                  alignSelf: "flex-end",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
-                  background: "var(--error)",
-                  border: "none",
-                  borderRadius: "50%",
-                  color: "#fff",
-                  cursor: disabled ? "not-allowed" : "pointer",
-                  opacity: disabled ? 0.6 : 1,
-                  boxShadow: "var(--elevation-1)",
-                  transition: "background var(--dur-base), box-shadow var(--dur-base)",
-                }}
-                onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.background = "color-mix(in srgb, var(--error) 85%, #000)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "var(--error)"; }}
-              >
-                <svg width={chatInputMetrics.stopIcon} height={chatInputMetrics.stopIcon} viewBox="0 0 10 10" fill="none">
-                  <rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" />
-                </svg>
-              </button>
+              <Tooltip content={t("Stop")}>
+                <button
+                  type="button"
+                  onClick={onAbort}
+                  disabled={disabled}
+                  aria-label={t("Stop")}
+                  style={{
+                    flexShrink: 0,
+                    alignSelf: "flex-end",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
+                    background: "var(--error)",
+                    border: "none",
+                    borderRadius: "50%",
+                    color: "#fff",
+                    cursor: disabled ? "not-allowed" : "pointer",
+                    opacity: disabled ? 0.6 : 1,
+                    boxShadow: "var(--elevation-1)",
+                    transition: "background var(--dur-base), box-shadow var(--dur-base)",
+                  }}
+                  onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.background = "color-mix(in srgb, var(--error) 85%, #000)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "var(--error)"; }}
+                >
+                  <svg width={chatInputMetrics.stopIcon} height={chatInputMetrics.stopIcon} viewBox="0 0 10 10" fill="none">
+                    <rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" />
+                  </svg>
+                </button>
+              </Tooltip>
             ) : (
               <button
                 onClick={handleSend}

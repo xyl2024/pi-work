@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   chatInputMetrics,
   VOICE_INPUT_ACCENT_COLOR,
@@ -62,82 +63,83 @@ export function VoiceInputButton({ phase, elapsedMs, level, onClick, disabled = 
   const inputLevel = Math.min(1, Math.max(0, level));
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled || phase === "transcribing"}
-      aria-label={label}
-      aria-keyshortcuts="Meta+Shift+M Control+Shift+M"
-      title={title}
-      style={{
-        flexShrink: 0,
-        alignSelf: "flex-end",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        position: "relative",
-        width: size,
-        height: size,
-        padding: 0,
-        background: active ? voiceInputMetrics.activeBackground : "var(--bg-panel)",
-        border: "none",
-        borderRadius: "50%",
-        color: active ? VOICE_INPUT_ACCENT_COLOR : "var(--text-dim)",
-        cursor: disabled || phase === "transcribing" ? "default" : "pointer",
-        opacity: disabled ? 0.6 : 1,
-        overflow: "hidden",
-        transition: "background var(--dur-base), color var(--dur-base)",
-      }}
-    >
-      {phase === "idle" && <MicIcon />}
-      {phase === "recording" && (
-        <span
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 1,
-          }}
-        >
+    <Tooltip content={title}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled || phase === "transcribing"}
+        aria-label={label}
+        aria-keyshortcuts="Meta+Shift+M Control+Shift+M"
+        style={{
+          flexShrink: 0,
+          alignSelf: "flex-end",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          position: "relative",
+          width: size,
+          height: size,
+          padding: 0,
+          background: active ? voiceInputMetrics.activeBackground : "var(--bg-panel)",
+          border: "none",
+          borderRadius: "50%",
+          color: active ? VOICE_INPUT_ACCENT_COLOR : "var(--text-dim)",
+          cursor: disabled || phase === "transcribing" ? "default" : "pointer",
+          opacity: disabled ? 0.6 : 1,
+          overflow: "hidden",
+          transition: "background var(--dur-base), color var(--dur-base)",
+        }}
+      >
+        {phase === "idle" && <MicIcon />}
+        {phase === "recording" && (
           <span
             style={{
-              width: voiceInputMetrics.dot,
-              height: voiceInputMetrics.dot,
-              borderRadius: "50%",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 1,
+            }}
+          >
+            <span
+              style={{
+                width: voiceInputMetrics.dot,
+                height: voiceInputMetrics.dot,
+                borderRadius: "50%",
+                background: VOICE_INPUT_ACCENT_COLOR,
+              }}
+            />
+            <span
+              aria-label={nearLimit ? t("Voice input nearing limit") : undefined}
+              style={{
+                fontSize: voiceInputMetrics.timerFont,
+                lineHeight: voiceInputMetrics.timerLineHeight,
+                fontVariantNumeric: "tabular-nums",
+                color: nearLimit ? VOICE_INPUT_WARNING_COLOR : VOICE_INPUT_ACCENT_COLOR,
+              }}
+            >
+              {formatElapsed(elapsedMs)}
+            </span>
+          </span>
+        )}
+        {phase === "transcribing" && <SpinnerIcon />}
+        {active && (
+          <span
+            role="progressbar"
+            aria-label={t("Input level")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(inputLevel * 100)}
+            style={{
+              position: "absolute",
+              left: 0,
+              bottom: 0,
+              height: voiceInputMetrics.levelBarHeight,
+              width: `${inputLevel * 100}%`,
               background: VOICE_INPUT_ACCENT_COLOR,
             }}
           />
-          <span
-            aria-label={nearLimit ? t("Voice input nearing limit") : undefined}
-            style={{
-              fontSize: voiceInputMetrics.timerFont,
-              lineHeight: voiceInputMetrics.timerLineHeight,
-              fontVariantNumeric: "tabular-nums",
-              color: nearLimit ? VOICE_INPUT_WARNING_COLOR : VOICE_INPUT_ACCENT_COLOR,
-            }}
-          >
-            {formatElapsed(elapsedMs)}
-          </span>
-        </span>
-      )}
-      {phase === "transcribing" && <SpinnerIcon />}
-      {active && (
-        <span
-          role="progressbar"
-          aria-label={t("Input level")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(inputLevel * 100)}
-          style={{
-            position: "absolute",
-            left: 0,
-            bottom: 0,
-            height: voiceInputMetrics.levelBarHeight,
-            width: `${inputLevel * 100}%`,
-            background: VOICE_INPUT_ACCENT_COLOR,
-          }}
-        />
-      )}
-    </button>
+        )}
+      </button>
+    </Tooltip>
   );
 }

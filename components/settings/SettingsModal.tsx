@@ -5,6 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import { setSettings, useSettings } from "@/hooks/settingsStore";
 import { ICONS } from "@/components/ui/icons";
+import { Tooltip } from "@/components/ui/Tooltip";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { UNSAVED_CHANGES_CONFIRM_KEY, selectIsDirty, selectSectionLeave } from "@/lib/shared/settings-unsaved";
 import {
@@ -136,11 +137,12 @@ export function SettingsModal({
                       </span>
                       <span className={styles.navLabel}>{t(section.labelKey)}</span>
                       {dirtyDot && (
-                        <span
-                          title={t("Unsaved changes")}
-                          aria-hidden="true"
-                          className={styles.dirtyDot}
-                        />
+                        <Tooltip content={t("Unsaved changes")}>
+                          <span
+                            aria-hidden="true"
+                            className={styles.dirtyDot}
+                          />
+                        </Tooltip>
                       )}
                     </button>
                   );

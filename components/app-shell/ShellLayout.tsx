@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useI18n } from "@/hooks/useI18n";
 import { useShellCompactLayout } from "@/hooks/useShellCompactLayout";
 import {
@@ -68,22 +69,23 @@ export function ShellLayout({
 
   const terminalRegion = (
     <Fragment key="terminal">
-      <div
-        onMouseDown={(event) => {
-          event.preventDefault();
-          onTerminalDragStart(event.clientY);
-        }}
-        title={t("Drag to resize")}
-        aria-hidden
-        style={{
-          flexShrink: 0,
-          height: terminalResizable ? 5 : 0,
-          cursor: terminalResizable ? "ns-resize" : "default",
-          pointerEvents: terminalResizable ? "auto" : "none",
-          background: "transparent",
-          transition: "height 0.2s ease",
-        }}
-      />
+      <Tooltip content={t("Drag to resize")}>
+        <div
+          onMouseDown={(event) => {
+            event.preventDefault();
+            onTerminalDragStart(event.clientY);
+          }}
+          aria-hidden
+          style={{
+            flexShrink: 0,
+            height: terminalResizable ? 5 : 0,
+            cursor: terminalResizable ? "ns-resize" : "default",
+            pointerEvents: terminalResizable ? "auto" : "none",
+            background: "transparent",
+            transition: "height 0.2s ease",
+          }}
+        />
+      </Tooltip>
       <div
         data-shell-region="terminal"
         style={{

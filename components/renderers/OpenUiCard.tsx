@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { OpenUIError, ParseResult, RendererProps } from "@openuidev/react-lang";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 type OpenUiRenderer = typeof import("@openuidev/react-lang").Renderer;
 type OpenUiLibrary = typeof import("@openuidev/react-ui/genui-lib").openuiLibrary;
@@ -103,16 +104,17 @@ function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState,
       className="pi-work-card"
     >
       <div className="pi-work-card__tools" data-open={sourceOpen ? "true" : undefined}>
-        <button
-          type="button"
-          className="pi-work-card__source-trigger"
-          aria-expanded={sourceOpen}
-          aria-label={t("View source")}
-          title={t("View source")}
-          onClick={() => setSourceOpen((open) => !open)}
-        >
-          {"</>"}
-        </button>
+        <Tooltip content={t("View source")}>
+          <button
+            type="button"
+            className="pi-work-card__source-trigger"
+            aria-expanded={sourceOpen}
+            aria-label={t("View source")}
+            onClick={() => setSourceOpen((open) => !open)}
+          >
+            {"</>"}
+          </button>
+        </Tooltip>
       </div>
       <div hidden={!drawn}>
         <Renderer

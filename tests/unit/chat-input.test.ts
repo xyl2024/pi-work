@@ -773,7 +773,6 @@ describe("ChatInput voice input", () => {
     const { textarea } = renderInput(recorder);
 
     expect(ariaLabelMatches(findButton("Start voice input"), "Start voice input")).toBe(true);
-    expect(findButton("Start voice input")?.getAttribute("title")).toContain("⌘⇧M");
     expect(findButton("Start voice input")?.getAttribute("aria-keyshortcuts")).toBe("Meta+Shift+M Control+Shift+M");
 
     dispatchShortcut(textarea, { metaKey: true });

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ArrowLeftIcon, SearchIcon } from "@/components/ui/icons";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { filterComposerSkills } from "@/lib/client/composer-picker";
 import { useComposerPicker } from "./useComposerPicker";
 import { isInteractiveKeyboardTarget } from "./keyboard-target";
@@ -213,26 +214,27 @@ export function SkillPickerView({
 
 function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: 22,
-        height: 22,
-        padding: 0,
-        background: "none",
-        border: "none",
-        borderRadius: "var(--radius-sm)",
-        color: "var(--text-muted)",
-        cursor: "pointer",
-      }}
-    >
-      <ArrowLeftIcon size={14} strokeWidth={1.8} />
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 22,
+          height: 22,
+          padding: 0,
+          background: "none",
+          border: "none",
+          borderRadius: "var(--radius-sm)",
+          color: "var(--text-muted)",
+          cursor: "pointer",
+        }}
+      >
+        <ArrowLeftIcon size={14} strokeWidth={1.8} />
+      </button>
+    </Tooltip>
   );
 }

@@ -384,12 +384,11 @@ function DiffToolCallContent({ panel, copyText, images }: {
     <ToolCodePanel
       copyText={copyText}
       header={
-        <span
-          title={panel.path || undefined}
-          style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}
-        >
-          {panel.path}
-        </span>
+        <Tooltip content={panel.path || undefined}>
+          <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}>
+            {panel.path}
+          </span>
+        </Tooltip>
       }
     >
       {panel.lines.length > 0 ? (
@@ -701,12 +700,11 @@ function TextToolCallContent({ panel, status, copyText, images }: {
       header={
         <>
           {panel.headerLabel && (
-            <span
-              title={panel.headerTitle ?? undefined}
-              style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0, maxWidth: "60%" }}
-            >
-              {panel.headerLabel}
-            </span>
+            <Tooltip content={panel.headerTitle ?? undefined}>
+              <span style={{ ...PANEL_HEADER_TEXT_STYLE, flexShrink: 0, maxWidth: "60%" }}>
+                {panel.headerLabel}
+              </span>
+            </Tooltip>
           )}
           <span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1, color: "var(--text-dim)" }}>
             {panel.headerSub ?? ""}
@@ -757,10 +755,14 @@ function SubagentToolCallContent({ panel, status, copyText, images }: {
           {hasFacts && (
             <span style={SUBAGENT_FACT_COLUMN_STYLE}>
               {panel.headerLabel !== "" && (
-                <span title={panel.headerLabel} style={PANEL_HEADER_TEXT_STYLE}>{panel.headerLabel}</span>
+                <Tooltip content={panel.headerLabel}>
+                  <span style={PANEL_HEADER_TEXT_STYLE}>{panel.headerLabel}</span>
+                </Tooltip>
               )}
               {panel.headerSub !== null && (
-                <span title={panel.headerSub} style={PANEL_HEADER_TEXT_STYLE}>{panel.headerSub}</span>
+                <Tooltip content={panel.headerSub}>
+                  <span style={PANEL_HEADER_TEXT_STYLE}>{panel.headerSub}</span>
+                </Tooltip>
               )}
               {panel.timeout !== null && (
                 <span style={PANEL_HEADER_TEXT_STYLE}>{t("(timeout: {seconds})", { seconds: panel.timeout })}</span>

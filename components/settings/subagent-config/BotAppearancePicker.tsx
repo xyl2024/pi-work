@@ -14,6 +14,7 @@ import {
   type GrokPoint,
 } from "@/lib/client/grokbot-data";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import type { SubagentBotAppearance } from "@/lib/shared/subagent";
 
 const EXPR_PER_PAGE = 5;
@@ -179,26 +180,27 @@ export function BotAppearancePicker({
               const exprIndex = exprPage * EXPR_PER_PAGE + index;
               const active = value.expression === exprIndex;
               return (
-                <button
-                  key={exprIndex}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => patch({ expression: exprIndex })}
-                  title={`${exprIndex}`}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    padding: 0,
-                    borderRadius: 6,
-                    cursor: "pointer",
-                    border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
-                    background: active ? "var(--bg-hover)" : "transparent",
-                  }}
-                >
-                  <svg viewBox="0 0 229 229" width="38" height="38" aria-hidden="true">
-                    <path d={ringPreviewPath(expr)} fill="var(--accent)" />
-                  </svg>
-                </button>
+                <Tooltip key={exprIndex} content={`${exprIndex}`}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`${exprIndex}`}
+                    onClick={() => patch({ expression: exprIndex })}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      padding: 0,
+                      borderRadius: 6,
+                      cursor: "pointer",
+                      border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
+                      background: active ? "var(--bg-hover)" : "transparent",
+                    }}
+                  >
+                    <svg viewBox="0 0 229 229" width="38" height="38" aria-hidden="true">
+                      <path d={ringPreviewPath(expr)} fill="var(--accent)" />
+                    </svg>
+                  </button>
+                </Tooltip>
               );
             })}
           </div>

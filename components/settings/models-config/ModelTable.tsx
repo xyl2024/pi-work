@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   UNKNOWN_MODEL_VALUE,
   modelTableRow,
@@ -86,68 +87,72 @@ export function ModelTableRow({
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.outputPrice)}`}>{row.outputPrice}</td>
       <td className={`${styles.cell} ${styles.actionCell}`}>
         {onSetDefault && (isDefault ? (
-          <span
-            className={`${styles.defaultMark}`}
-            role="img"
-            aria-label={t("Default model")}
-            title={t("Default model")}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
-            </svg>
-          </span>
+          <Tooltip content={t("Default model")}>
+            <span
+              className={`${styles.defaultMark}`}
+              role="img"
+              aria-label={t("Default model")}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
+              </svg>
+            </span>
+          </Tooltip>
         ) : (
-          <button
-            type="button"
-            className={styles.defaultButton}
-            aria-label={t("Set as default")}
-            title={t("Set as default")}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSetDefault();
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
-            </svg>
-          </button>
+          <Tooltip content={t("Set as default")}>
+            <button
+              type="button"
+              className={styles.defaultButton}
+              aria-label={t("Set as default")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSetDefault();
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
+              </svg>
+            </button>
+          </Tooltip>
         ))}
         {onTest && (
-          <button
-            type="button"
-            className={styles.testButton}
-            aria-label={t("Test connection")}
-            title={t("Test connection")}
-            onClick={(event) => {
-              event.stopPropagation();
-              onTest();
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" />
-            </svg>
-          </button>
+          <Tooltip content={t("Test connection")}>
+            <button
+              type="button"
+              className={styles.testButton}
+              aria-label={t("Test connection")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onTest();
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" />
+              </svg>
+            </button>
+          </Tooltip>
         )}
         {onRemove && (
-          <button
-            type="button"
-            className={styles.removeButton}
-            aria-label={t("Delete")}
-            title={t("Delete")}
-            onClick={(event) => {
-              event.stopPropagation();
-              onRemove();
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 6h18" />
-              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
-              <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
-            </svg>
-          </button>
+          <Tooltip content={t("Delete")}>
+            <button
+              type="button"
+              className={styles.removeButton}
+              aria-label={t("Delete")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onRemove();
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 6h18" />
+                <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
+              </svg>
+            </button>
+          </Tooltip>
         )}
       </td>
     </tr>

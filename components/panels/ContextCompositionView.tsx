@@ -11,6 +11,7 @@ import {
 import { contextBucketRows, type ContextCompositionRow } from "@/lib/shared/context-composition-rows";
 import { formatContextTokensK, formatContextWindowCompact } from "@/lib/shared/context-usage";
 import { getToolPreview } from "@/lib/shared/tool-call-display";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   CONTEXT_BUCKET_COLORS,
   CONTEXT_BUCKET_LABELS,
@@ -60,11 +61,14 @@ function StackedBar({ segments, height, weight }: { segments: Segment[]; height:
     >
       {segments.map((segment) =>
         segment.value > 0 ? (
-          <div
+          <Tooltip
             key={segment.id}
-            title={`${segment.label} ${formatEstimatedTokens(segment.value)}`}
-            style={{ width: `${(segment.value / weight) * 100}%`, background: segment.color, opacity: segment.opacity }}
-          />
+            content={`${segment.label} ${formatEstimatedTokens(segment.value)}`}
+          >
+            <div
+              style={{ width: `${(segment.value / weight) * 100}%`, background: segment.color, opacity: segment.opacity }}
+            />
+          </Tooltip>
         ) : null,
       )}
     </div>
@@ -321,25 +325,25 @@ function TopToolResults({
         );
 
         return toolCallId !== null && onJump ? (
-          <button
-            key={entry.id}
-            type="button"
-            title={t("Jump to the message that issued this call")}
-            onClick={() => onJump(toolCallId)}
-            style={{ ...rowStyle, cursor: "pointer" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "none"; }}
-          >
-            {content}
-          </button>
+          <Tooltip key={entry.id} content={t("Jump to the message that issued this call")}>
+            <button
+              type="button"
+              onClick={() => onJump(toolCallId)}
+              style={{ ...rowStyle, cursor: "pointer" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "none"; }}
+            >
+              {content}
+            </button>
+          </Tooltip>
         ) : (
-          <div
-            key={entry.id}
-            title={t("This tool result cannot be located in the conversation")}
-            style={{ ...rowStyle, cursor: "default", opacity: 0.6 }}
-          >
-            {content}
-          </div>
+          <Tooltip key={entry.id} content={t("This tool result cannot be located in the conversation")}>
+            <div
+              style={{ ...rowStyle, cursor: "default", opacity: 0.6 }}
+            >
+              {content}
+            </div>
+          </Tooltip>
         );
       })}
     </div>

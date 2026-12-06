@@ -153,7 +153,7 @@ export function CwdToolsPicker({ cwd, open, onClose }: { cwd: string; open: bool
           </button>
         </div>
         <div style={{ padding: "0 14px 10px", flexShrink: 0 }}>
-          <div title={cwd} style={{ color: "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cwd}</div>
+          <Tooltip content={cwd}><div style={{ color: "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cwd}</div></Tooltip>
         </div>
 
         {loading ? (

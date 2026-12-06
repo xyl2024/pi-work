@@ -278,33 +278,35 @@ interface ButtonProps {
 
 export function PrimaryButton({ children, onClick, disabled, title, ariaLabel, type = "button", style }: ButtonProps) {
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={ariaLabel}
-      className={`${styles.button} ${styles.primary}`}
-      style={style}
-    >
-      {children}
-    </button>
+    <Tooltip content={title}>
+      <button
+        type={type}
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        className={`${styles.button} ${styles.primary}`}
+        style={style}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
 export function SecondaryButton({ children, onClick, disabled, title, ariaLabel, type = "button", style }: ButtonProps) {
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={ariaLabel}
-      className={`${styles.button} ${styles.secondary}`}
-      style={style}
-    >
-      {children}
-    </button>
+    <Tooltip content={title}>
+      <button
+        type={type}
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        className={`${styles.button} ${styles.secondary}`}
+        style={style}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -319,17 +321,18 @@ export function DangerButton({
   size = "default",
 }: ButtonProps & { size?: "default" | "compact" }) {
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={ariaLabel}
-      className={[styles.button, styles.danger, size === "compact" ? styles.compact : ""].filter(Boolean).join(" ")}
-      style={style}
-    >
-      {children}
-    </button>
+    <Tooltip content={title}>
+      <button
+        type={type}
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        className={[styles.button, styles.danger, size === "compact" ? styles.compact : ""].filter(Boolean).join(" ")}
+        style={style}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -349,17 +352,17 @@ export function SegmentedControl({
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            title={option.title}
-            onClick={() => onChange(option.value)}
-            className={[styles.segment, active ? styles.segmentActive : ""].filter(Boolean).join(" ")}
-          >
-            {option.label}
-          </button>
+          <Tooltip key={option.value} content={option.title}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(option.value)}
+              className={[styles.segment, active ? styles.segmentActive : ""].filter(Boolean).join(" ")}
+            >
+              {option.label}
+            </button>
+          </Tooltip>
         );
       })}
     </div>

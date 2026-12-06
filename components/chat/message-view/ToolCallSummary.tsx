@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { fitStartEllipsis } from "@/lib/client/summary-ellipsis";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 const SUMMARY_STYLE: React.CSSProperties = {
   flex: "0 1 auto",
@@ -67,9 +68,11 @@ export function ToolCallSummary({ text, overflow, title }: {
   }, [text, overflow]);
 
   return (
-    <span ref={selfRef} title={title} style={SUMMARY_STYLE}>
-      <span ref={measureRef} aria-hidden style={MEASURE_STYLE} />
-      {display}
-    </span>
+    <Tooltip content={title}>
+      <span ref={selfRef} style={SUMMARY_STYLE}>
+        <span ref={measureRef} aria-hidden style={MEASURE_STYLE} />
+        {display}
+      </span>
+    </Tooltip>
   );
 }

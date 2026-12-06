@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { SmartImage } from "../ui/SmartImage";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export interface ImageItem {
   alt: string;
@@ -207,33 +208,35 @@ export function ImageLightbox({ images, index, onClose, onIndexChange }: {
         flexDirection: "column",
       }}
     >
-      <button
-        onClick={onClose}
-        title={t("Close")}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = "rgba(255,255,255,0.28)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = "rgba(255,255,255,0.18)";
-        }}
-        style={{
-          ...btnBase,
-          position: "absolute",
-          top: 12,
-          right: 12,
-          width: 36,
-          height: 36,
-          padding: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: 16,
-          background: "rgba(255,255,255,0.18)",
-          border: "1px solid rgba(255,255,255,0.35)",
-        }}
-      >
-        ✕
-      </button>
+      <Tooltip content={t("Close")}>
+        <button
+          onClick={onClose}
+          aria-label={t("Close")}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = "rgba(255,255,255,0.28)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = "rgba(255,255,255,0.18)";
+          }}
+          style={{
+            ...btnBase,
+            position: "absolute",
+            top: 12,
+            right: 12,
+            width: 36,
+            height: 36,
+            padding: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 16,
+            background: "rgba(255,255,255,0.18)",
+            border: "1px solid rgba(255,255,255,0.35)",
+          }}
+        >
+          ✕
+        </button>
+      </Tooltip>
 
       <div
         ref={containerRef}

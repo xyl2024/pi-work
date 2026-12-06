@@ -11,6 +11,7 @@ import type {
 } from "@/lib/shared/git-log-types";
 import { GitDiffViewer } from "./GitDiffViewer";
 import { DatePicker } from "../ui/DatePicker";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { GIT_STATUS_COLOR, GIT_STATUS_LABEL } from "./GitDiffView";
 
 interface Props {
@@ -286,19 +287,21 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
             align="end"
           />
           {dateFilterDirty && (
-            <button
-              onClick={handleReset}
-              title={t("Show all")}
-              style={{
-                padding: "2px 7px", fontSize: 11,
-                background: "var(--bg)", color: "var(--text-muted)",
-                border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
-                cursor: "pointer", flexShrink: 0,
-                fontFamily: "inherit",
-              }}
-            >
-              ✕
-            </button>
+            <Tooltip content={t("Show all")}>
+              <button
+                onClick={handleReset}
+                aria-label={t("Show all")}
+                style={{
+                  padding: "2px 7px", fontSize: 11,
+                  background: "var(--bg)", color: "var(--text-muted)",
+                  border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
+                  cursor: "pointer", flexShrink: 0,
+                  fontFamily: "inherit",
+                }}
+              >
+                ✕
+              </button>
+            </Tooltip>
           )}
         </div>
         {listError ? (

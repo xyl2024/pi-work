@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import type { AgentMessage, CompactionEntry, CompactionEntryDetails, SessionTreeNode } from "@/lib/shared/types";
 import { MessageView } from "../chat/MessageView";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useToast } from "../ui/Toast";
 import { exportMessageAsPng } from "@/lib/client/export-message-card";
 
@@ -178,94 +179,96 @@ export function BranchMessageViewer({ entryId, branchTree, onClose }: Props) {
               {ts}
             </span>
           </div>
-          <button
-            onClick={handleExport}
-            disabled={exporting}
-            title={exporting ? t("Exporting…") : t("Export as PNG")}
-            aria-label={t("Export as PNG")}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "var(--bg-hover)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "transparent";
-            }}
-            style={{
-              width: 28,
-              height: 28,
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "transparent",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-sm)",
-              color: exporting ? "var(--text-dim)" : "var(--text-muted)",
-              cursor: exporting ? "wait" : "pointer",
-              flexShrink: 0,
-              transition: "background var(--dur-base)",
-            }}
-          >
-            {exporting ? (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                style={{ animation: "spin 0.8s linear infinite" }}
-                aria-hidden="true"
-              >
-                <path d="M12 2a10 10 0 0 1 10 10" />
-              </svg>
-            ) : (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-            )}
-          </button>
-          <button
-            onClick={onClose}
-            title={t("Close")}
-            aria-label={t("Close")}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "var(--bg-hover)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "transparent";
-            }}
-            style={{
-              width: 28,
-              height: 28,
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "transparent",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-sm)",
-              color: "var(--text-muted)",
-              cursor: "pointer",
-              fontSize: 14,
-              flexShrink: 0,
-              transition: "background var(--dur-base)",
-            }}
-          >
-            ✕
-          </button>
+          <Tooltip content={exporting ? t("Exporting…") : t("Export as PNG")}>
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              aria-label={t("Export as PNG")}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                padding: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "transparent",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                color: exporting ? "var(--text-dim)" : "var(--text-muted)",
+                cursor: exporting ? "wait" : "pointer",
+                flexShrink: 0,
+                transition: "background var(--dur-base)",
+              }}
+            >
+              {exporting ? (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  style={{ animation: "spin 0.8s linear infinite" }}
+                  aria-hidden="true"
+                >
+                  <path d="M12 2a10 10 0 0 1 10 10" />
+                </svg>
+              ) : (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              )}
+            </button>
+          </Tooltip>
+          <Tooltip content={t("Close")}>
+            <button
+              onClick={onClose}
+              aria-label={t("Close")}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                padding: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "transparent",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+                fontSize: 14,
+                flexShrink: 0,
+                transition: "background var(--dur-base)",
+              }}
+            >
+              ✕
+            </button>
+          </Tooltip>
         </div>
 
         <div
@@ -401,35 +404,36 @@ function CompactionSummaryView({
               </span>
             )}
           </div>
-          <button
-            onClick={onClose}
-            title={t("Close")}
-            aria-label={t("Close")}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "var(--bg-hover)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "transparent";
-            }}
-            style={{
-              width: 28,
-              height: 28,
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "transparent",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-sm)",
-              color: "var(--text-muted)",
-              cursor: "pointer",
-              fontSize: 14,
-              flexShrink: 0,
-              transition: "background var(--dur-base)",
-            }}
-          >
-            ✕
-          </button>
+          <Tooltip content={t("Close")}>
+            <button
+              onClick={onClose}
+              aria-label={t("Close")}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                padding: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "transparent",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+                fontSize: 14,
+                flexShrink: 0,
+                transition: "background var(--dur-base)",
+              }}
+            >
+              ✕
+            </button>
+          </Tooltip>
         </div>
 
         <div

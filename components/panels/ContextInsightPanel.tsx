@@ -8,6 +8,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { useToolCallScroll } from "@/hooks/toolCallScrollStore";
 import { ChevronDownIcon, ChevronRightIcon } from "../ui/icons/primitives";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { ContextCompositionView } from "./ContextCompositionView";
 
 interface ContextInsightData {
@@ -103,18 +104,19 @@ function CollapsibleRow({
           {expanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
         </span>
         {color && <span style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", flexShrink: 0, background: color }} />}
-        <span
-          title={label}
-          style={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            fontFamily: monoLabel ? "var(--font-mono)" : "inherit",
-            color: color ?? "var(--text-muted)",
-          }}
-        >
-          {label}
-        </span>
+        <Tooltip content={label}>
+          <span
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontFamily: monoLabel ? "var(--font-mono)" : "inherit",
+              color: color ?? "var(--text-muted)",
+            }}
+          >
+            {label}
+          </span>
+        </Tooltip>
       </button>
       {expanded && <div style={{ padding: "0 0 10px 20px" }}>{children}</div>}
     </div>

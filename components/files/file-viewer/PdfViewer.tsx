@@ -284,18 +284,19 @@ export function PdfViewer({ filePath }: FileViewerProps) {
         >
           −
         </button>
-        <button
-          onClick={resetFitWidth}
-          style={{
-            ...btnBase,
-            minWidth: 46,
-            fontWeight: fitWidth ? 700 : 400,
-            color: fitWidth ? "var(--accent)" : "var(--text-dim)",
-          }}
-          title={fitWidth ? t("Fit to width") : t("Reset to fit width")}
-        >
-          {displayPercent}%
-        </button>
+        <Tooltip content={fitWidth ? t("Fit to width") : t("Reset to fit width")}>
+          <button
+            onClick={resetFitWidth}
+            style={{
+              ...btnBase,
+              minWidth: 46,
+              fontWeight: fitWidth ? 700 : 400,
+              color: fitWidth ? "var(--accent)" : "var(--text-dim)",
+            }}
+          >
+            {displayPercent}%
+          </button>
+        </Tooltip>
         <button
           onClick={() => changeScale(0.25)}
           disabled={!fitWidth && manualScale >= 3}
@@ -307,14 +308,16 @@ export function PdfViewer({ filePath }: FileViewerProps) {
         {outline.length > 0 && (
           <span style={{ position: "relative" }}>
             <span style={{ width: 1, height: 18, background: "var(--border)", margin: "0 4px", display: "inline-block" }} />
-            <button
-              ref={outlineBtnRef}
-              onClick={() => setShowOutline((s) => !s)}
-              style={{ ...btnBase }}
-              title={t("Table of contents")}
-            >
-              ☰
-            </button>
+            <Tooltip content={t("Table of contents")}>
+              <button
+                ref={outlineBtnRef}
+                onClick={() => setShowOutline((s) => !s)}
+                aria-label={t("Table of contents")}
+                style={{ ...btnBase }}
+              >
+                ☰
+              </button>
+            </Tooltip>
             {showOutline && (
               <div
                 style={{
@@ -335,24 +338,24 @@ export function PdfViewer({ filePath }: FileViewerProps) {
                 }}
               >
                 {outline.map((item, i) => (
-                  <div
-                    key={i}
-                    onClick={() => handleOutlineClick(item.pageNumber)}
-                    style={{
-                      padding: "3px 10px",
-                      paddingLeft: 10 + item.depth * 16,
-                      fontSize: 11,
-                      cursor: "pointer",
-                      color: item.pageNumber === pageNumber ? "var(--accent)" : "var(--text)",
-                      background: item.pageNumber === pageNumber ? "var(--bg-hover)" : "transparent",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                    title={item.title}
-                  >
-                    {item.title}
-                  </div>
+                  <Tooltip key={i} content={item.title}>
+                    <div
+                      onClick={() => handleOutlineClick(item.pageNumber)}
+                      style={{
+                        padding: "3px 10px",
+                        paddingLeft: 10 + item.depth * 16,
+                        fontSize: 11,
+                        cursor: "pointer",
+                        color: item.pageNumber === pageNumber ? "var(--accent)" : "var(--text)",
+                        background: item.pageNumber === pageNumber ? "var(--bg-hover)" : "transparent",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {item.title}
+                    </div>
+                  </Tooltip>
                 ))}
               </div>
             )}

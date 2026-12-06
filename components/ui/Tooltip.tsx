@@ -29,6 +29,10 @@ export function Tooltip({ content, children, side, align, delayDuration = 500, o
       }
     : undefined;
 
+  if (content === null || content === undefined || content === "") {
+    return <>{children}</>;
+  }
+
   return (
     <TooltipPrimitive.Provider delayDuration={delayDuration}>
       <TooltipPrimitive.Root

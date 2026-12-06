@@ -6,6 +6,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { TrashIcon } from "@/components/ui/icons";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewDangerIconButton } from "@/components/main-view/MainViewDangerIconButton";
@@ -245,10 +246,12 @@ export function ChannelDetailPage({
             <span style={{ color: "var(--text-muted)" }}>{t("channels.boundUser")}</span>
             <code style={{ fontFamily: "var(--font-mono)", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{userId ?? t("channels.notScanned")}</code>
             <span style={{ color: "var(--text-muted)" }}>{t("channels.currentWorkspace")}</span>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: workspaceBroken ? "var(--error)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={workspace ?? undefined}>
-              {workspace ? shortenPath(workspace) : t("channels.notSet")}
-              {workspaceBroken ? ` (${t("channels.workspaceUnavailable")})` : ""}
-            </span>
+            <Tooltip content={workspace ?? undefined}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: workspaceBroken ? "var(--error)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {workspace ? shortenPath(workspace) : t("channels.notSet")}
+                {workspaceBroken ? ` (${t("channels.workspaceUnavailable")})` : ""}
+              </span>
+            </Tooltip>
           </div>
         </section>
 
@@ -289,15 +292,15 @@ export function ChannelDetailPage({
                 <div style={{ padding: 12, fontSize: 12, color: "var(--text-muted)" }}>{t("channels.noWorkspaces")}</div>
               ) : (
                 recentCwds.map((cwd) => (
-                  <button
-                    key={cwd}
-                    type="button"
-                    onClick={() => void switchWorkspace(cwd)}
-                    title={cwd}
-                    style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspace ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspace ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                  >
-                    {shortenPath(cwd, 40)}
-                  </button>
+                  <Tooltip key={cwd} content={cwd}>
+                    <button
+                      type="button"
+                      onClick={() => void switchWorkspace(cwd)}
+                      style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspace ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspace ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                    >
+                      {shortenPath(cwd, 40)}
+                    </button>
+                  </Tooltip>
                 ))
               )}
             </div>

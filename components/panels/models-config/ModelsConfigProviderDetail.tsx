@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui/ProviderIcon";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewDot } from "@/components/main-view/MainViewDot";
 import { ModelTable } from "@/components/settings/models-config/ModelTable";
@@ -118,21 +119,22 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
               >
                 {t("Settings")}
               </button>
-              <button
-                type="button"
-                className={styles.dangerIconButton}
-                aria-label={t("Delete provider")}
-                title={t("Delete provider")}
-                onClick={() => {
-                  void confirmDelete(() => requestModelsConfigProviderDelete(selectedProvider));
-                }}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M3 6h18" />
-                  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
-                  <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
-                </svg>
-              </button>
+              <Tooltip content={t("Delete provider")}>
+                <button
+                  type="button"
+                  className={styles.dangerIconButton}
+                  aria-label={t("Delete provider")}
+                  onClick={() => {
+                    void confirmDelete(() => requestModelsConfigProviderDelete(selectedProvider));
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 6h18" />
+                    <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                    <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
+                  </svg>
+                </button>
+              </Tooltip>
             </>
           ) : null
         }

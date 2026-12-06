@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { decideLoadMoreOnScroll } from "@/lib/shared/sidebar-paging";
@@ -270,21 +271,22 @@ export function CwdSessionsModal({ cwd, onClose, onSelectSession }: Props) {
           >
             {t("View more sessions")}
           </h2>
-          <span
-            style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: 11,
-              color: "var(--text-dim)",
-              fontFamily: "var(--font-mono)",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-            title={cwd}
-          >
-            {basenameOf(cwd)}
-          </span>
+          <Tooltip content={cwd}>
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                fontSize: 11,
+                color: "var(--text-dim)",
+                fontFamily: "var(--font-mono)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {basenameOf(cwd)}
+            </span>
+          </Tooltip>
           <button
             type="button"
             onClick={requestClose}

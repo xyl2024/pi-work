@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { MainViewBackButton } from "@/components/panels/MainViewBackButton";
+import { Tooltip } from "@/components/ui/Tooltip";
 import styles from "./main-view.module.css";
 
 export interface MainViewDetailHeaderProps {
@@ -28,12 +29,13 @@ export function MainViewDetailHeader({
       <div className={styles.detailRow}>
         {onBack !== null && <MainViewBackButton onBack={onBack} />}
         {icon !== null && <span className={styles.detailIcon}>{icon}</span>}
-        <span
-          className={mono ? `${styles.detailTitle} ${styles.detailMono}` : styles.detailTitle}
-          title={title}
-        >
-          {title}
-        </span>
+        <Tooltip content={title}>
+          <span
+            className={mono ? `${styles.detailTitle} ${styles.detailMono}` : styles.detailTitle}
+          >
+            {title}
+          </span>
+        </Tooltip>
         {badge !== null && <span className={styles.detailBadge}>{badge}</span>}
         {actions !== null && <div className={styles.detailActions}>{actions}</div>}
       </div>

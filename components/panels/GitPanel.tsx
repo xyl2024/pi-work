@@ -7,6 +7,7 @@ import { RefreshIconButton } from "../ui/RefreshIconButton";
 import type { GitStatusResponse } from "@/lib/shared/git-diff-types";
 import { GitDiffView } from "./GitDiffView";
 import { GitLogView } from "./GitLogView";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface Props {
   cwd: string | null;
@@ -131,23 +132,25 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
         <div style={{ flex: 1 }} />
 
         {mode === "log" && status?.repoRoot && (
-          <select
-            value={activeBranch ?? ""}
-            onChange={(e) => setBranch(e.target.value || null)}
-            disabled={branchLoading || !branches}
-            title={t("Branch")}
-            style={{
-              maxWidth: 120, fontSize: 11, padding: "2px 4px",
-              background: "var(--bg)", color: "var(--text)",
-              border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
-              cursor: (branchLoading || !branches) ? "not-allowed" : "pointer",
-            }}
-          >
-            {!status.branch && <option value="">(HEAD)</option>}
-            {(branches ?? []).map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
+          <Tooltip content={t("Branch")}>
+            <select
+              value={activeBranch ?? ""}
+              onChange={(e) => setBranch(e.target.value || null)}
+              disabled={branchLoading || !branches}
+              aria-label={t("Branch")}
+              style={{
+                maxWidth: 120, fontSize: 11, padding: "2px 4px",
+                background: "var(--bg)", color: "var(--text)",
+                border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
+                cursor: (branchLoading || !branches) ? "not-allowed" : "pointer",
+              }}
+            >
+              {!status.branch && <option value="">(HEAD)</option>}
+              {(branches ?? []).map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+          </Tooltip>
         )}
 
         {(["diff", "log"] as const).map((m) => (

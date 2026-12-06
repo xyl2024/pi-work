@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { resolveSubagentTaskDuration } from "@/lib/shared/subagent-task-duration";
 import { SUBAGENT_STATUS_COLORS, SUBAGENT_STATUS_LABEL_KEYS } from "@/lib/shared/subagent-status";
 import type { SubagentTaskSummary } from "@/lib/shared/types";
@@ -42,20 +43,21 @@ export function SubagentTaskRow({ task }: Props) {
       >
         #{task.taskId}
       </span>
-      <span
-        title={task.description}
-        style={{
-          minWidth: 0,
-          flex: 1,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          fontSize: 11,
-          lineHeight: 1.5,
-        }}
-      >
-        {task.description}
-      </span>
+      <Tooltip content={task.description}>
+        <span
+          style={{
+            minWidth: 0,
+            flex: 1,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontSize: 11,
+            lineHeight: 1.5,
+          }}
+        >
+          {task.description}
+        </span>
+      </Tooltip>
       <span style={{ flexShrink: 0, color: statusColor, fontSize: 10, lineHeight: 1.5 }}>
         {t(SUBAGENT_STATUS_LABEL_KEYS[task.status])}
       </span>

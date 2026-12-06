@@ -728,32 +728,33 @@ function CwdMenuRow({
 }) {
   const [hover, setHover] = useState(false);
   return (
-    <div
-      role="menuitem"
-      tabIndex={-1}
-      title={title}
-      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); if (!disabled) onClick(); }}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        padding: "6px 9px",
-        borderRadius: "var(--radius-sm)",
-        cursor: disabled ? "default" : "pointer",
-        userSelect: "none",
-        color: disabled ? "var(--text-dim)" : "var(--text)",
-        background: hover && !disabled ? "var(--bg-hover)" : "transparent",
-        animation: "pi-menu-row-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both",
-        animationDelay: `${40 + index * 28}ms`,
-      }}
-    >
-      <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 14, height: 14, color: disabled ? "var(--text-dim)" : "var(--text-muted)", opacity: 0.85 }}>
-        {icon}
-      </span>
-      <span style={{ flex: 1 }}>{label}</span>
-    </div>
+    <Tooltip content={title}>
+      <div
+        role="menuitem"
+        tabIndex={-1}
+        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); if (!disabled) onClick(); }}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "6px 9px",
+          borderRadius: "var(--radius-sm)",
+          cursor: disabled ? "default" : "pointer",
+          userSelect: "none",
+          color: disabled ? "var(--text-dim)" : "var(--text)",
+          background: hover && !disabled ? "var(--bg-hover)" : "transparent",
+          animation: "pi-menu-row-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both",
+          animationDelay: `${40 + index * 28}ms`,
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 14, height: 14, color: disabled ? "var(--text-dim)" : "var(--text-muted)", opacity: 0.85 }}>
+          {icon}
+        </span>
+        <span style={{ flex: 1 }}>{label}</span>
+      </div>
+    </Tooltip>
   );
 }
 

@@ -7,6 +7,7 @@ import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { ConversationTreeCard } from "./ConversationTreeCard";
 import { BranchMessageViewer } from "./BranchMessageViewer";
 import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import { MaximizeIcon as FitIcon, MinusIcon, PlusIcon } from "../ui/icons";
 import { buildConversationTree } from "@/lib/shared/buildConversationTree";
 import { layoutConversationTree } from "@/lib/shared/conversationTreeLayout";
@@ -463,25 +464,26 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
         >
           <MinusIcon />
         </IconButton>
-        <button
-          type="button"
-          onClick={() => applyScale(1)}
-          title={t("Reset zoom to 100%")}
-          style={{
-            minWidth: 40,
-            padding: "2px 4px",
-            background: "transparent",
-            border: "none",
-            borderRadius: "var(--radius-xs)",
-            color: "var(--text-muted)",
-            fontFamily: "var(--font-mono)",
-            fontSize: 10,
-            lineHeight: 1,
-            cursor: "pointer",
-          }}
-        >
-          {Math.round(scale * 100)}%
-        </button>
+        <Tooltip content={t("Reset zoom to 100%")}>
+          <button
+            type="button"
+            onClick={() => applyScale(1)}
+            style={{
+              minWidth: 40,
+              padding: "2px 4px",
+              background: "transparent",
+              border: "none",
+              borderRadius: "var(--radius-xs)",
+              color: "var(--text-muted)",
+              fontFamily: "var(--font-mono)",
+              fontSize: 10,
+              lineHeight: 1,
+              cursor: "pointer",
+            }}
+          >
+            {Math.round(scale * 100)}%
+          </button>
+        </Tooltip>
         <IconButton
           label={t("Zoom in")}
           size="xs"

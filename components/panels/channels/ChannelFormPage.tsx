@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "@/components/ui/Toast";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { fetchRecentCwds } from "@/lib/client/channels-io";
 import {
   createChannelInStore,
@@ -67,14 +68,15 @@ export function ChannelFormPage() {
 
       <div ref={workspaceMenuRef} style={{ width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: 8, position: "relative" }}>
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("channels.workspace")}</span>
-        <button
-          type="button"
-          onClick={() => setWorkspaceMenuOpen((v) => !v)}
-          title={workspaceDraft ?? undefined}
-          style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 10px", fontSize: 13, border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--bg)", color: workspaceDraft ? "var(--text)" : "var(--text-muted)", fontFamily: "var(--font-mono)", textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-        >
-          {workspaceDraft ? shortenPath(workspaceDraft) : t("channels.notSet")}
-        </button>
+        <Tooltip content={workspaceDraft ?? undefined}>
+          <button
+            type="button"
+            onClick={() => setWorkspaceMenuOpen((v) => !v)}
+            style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 10px", fontSize: 13, border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--bg)", color: workspaceDraft ? "var(--text)" : "var(--text-muted)", fontFamily: "var(--font-mono)", textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          >
+            {workspaceDraft ? shortenPath(workspaceDraft) : t("channels.notSet")}
+          </button>
+        </Tooltip>
         {workspaceMenuOpen && (
           <div
             data-scroll-inset
@@ -84,18 +86,18 @@ export function ChannelFormPage() {
               <div style={{ padding: 12, fontSize: 12, color: "var(--text-muted)" }}>{t("channels.noWorkspaces")}</div>
             ) : (
               recentCwds.map((cwd) => (
-                <button
-                  key={cwd}
-                  type="button"
-                  onClick={() => {
-                    setChannelWorkspaceDraft(cwd);
-                    setWorkspaceMenuOpen(false);
-                  }}
-                  title={cwd}
-                  style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspaceDraft ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspaceDraft ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                >
-                  {shortenPath(cwd, 44)}
-                </button>
+                <Tooltip key={cwd} content={cwd}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChannelWorkspaceDraft(cwd);
+                      setWorkspaceMenuOpen(false);
+                    }}
+                    style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspaceDraft ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspaceDraft ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                  >
+                    {shortenPath(cwd, 44)}
+                  </button>
+                </Tooltip>
               ))
             )}
           </div>

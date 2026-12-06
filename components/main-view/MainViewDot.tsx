@@ -1,6 +1,7 @@
 "use client";
 
 import styles from "./main-view.module.css";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export type MainViewDotTone = "on" | "off" | "unsaved";
 
@@ -17,12 +18,13 @@ const TONE_CLASS: Record<MainViewDotTone, string> = {
 
 export function MainViewDot({ tone = "on", label }: MainViewDotProps) {
   return (
-    <span
-      role={label === undefined ? undefined : "img"}
-      aria-label={label}
-      aria-hidden={label === undefined ? true : undefined}
-      title={label}
-      className={`${styles.dot} ${TONE_CLASS[tone]}`}
-    />
+    <Tooltip content={label}>
+      <span
+        role={label === undefined ? undefined : "img"}
+        aria-label={label}
+        aria-hidden={label === undefined ? true : undefined}
+        className={`${styles.dot} ${TONE_CLASS[tone]}`}
+      />
+    </Tooltip>
   );
 }

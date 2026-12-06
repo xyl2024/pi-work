@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowUp, Square } from "lucide-react";
 import { useAgentSession } from "@/hooks/useAgentSession";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useI18n } from "@/hooks/useI18n";
 import {
   projectAssistantConversation,
@@ -301,31 +302,32 @@ function AssistantChat({ tabId, isActive, cwd, session, history, onAgentStatusCh
               fontFamily: "inherit",
             }}
           />
-          <button
-            type="button"
-            aria-label={agentRunning ? t("Stop") : t("Send")}
-            title={agentRunning ? t("Stop") : t("Send")}
-            onClick={() => {
-              if (agentRunning) void handleAbort();
-              else void send();
-            }}
-            disabled={!agentRunning && !draft.trim()}
-            style={{
-              flexShrink: 0,
-              width: 32,
-              height: 32,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "var(--radius-lg)",
-              border: "none",
-              cursor: agentRunning || draft.trim() ? "pointer" : "default",
-              background: agentRunning || draft.trim() ? "var(--accent)" : "var(--bg-hover)",
-              color: agentRunning || draft.trim() ? "#fff" : "var(--text-muted)",
-            }}
-          >
-            {agentRunning ? <Square size={14} fill="currentColor" /> : <ArrowUp size={18} />}
-          </button>
+          <Tooltip content={agentRunning ? t("Stop") : t("Send")}>
+            <button
+              type="button"
+              aria-label={agentRunning ? t("Stop") : t("Send")}
+              onClick={() => {
+                if (agentRunning) void handleAbort();
+                else void send();
+              }}
+              disabled={!agentRunning && !draft.trim()}
+              style={{
+                flexShrink: 0,
+                width: 32,
+                height: 32,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: "var(--radius-lg)",
+                border: "none",
+                cursor: agentRunning || draft.trim() ? "pointer" : "default",
+                background: agentRunning || draft.trim() ? "var(--accent)" : "var(--bg-hover)",
+                color: agentRunning || draft.trim() ? "#fff" : "var(--text-muted)",
+              }}
+            >
+              {agentRunning ? <Square size={14} fill="currentColor" /> : <ArrowUp size={18} />}
+            </button>
+          </Tooltip>
         </div>
       </div>
     </div>

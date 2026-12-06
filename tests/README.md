@@ -18,6 +18,8 @@
   再找注释语法，模板里形如 CSS 的片段与 `.css` 文件另外扫块注释；除 `eslint-disable`、`@ts-*`、
   `@vitest-environment`、`/** @type */` 这类工具指令外，全仓不许有注释（ADR-0040，样式约束见 ADR-0041）；
   守卫不扫自身文件，夹具里的注释语法字符串不必绕着写。
+  `native-tooltip.test.ts` 是另一处源码守卫：内建元素上的 `title` 属性（原生 tooltip）一律不许，
+  悬浮文字只走 `components/ui/Tooltip`，`<iframe title>` 才是例外（ADR-0119）。
 - **client 模块契约测试**：直接 import `lib/client` 里的无渲染 module，用假 adapter
   驱动它的 external interface，如 `panel-view-store.test.ts` 驱动
   `createPanelViewStore` 的页栈、保活 / 释放、加载策略与关闭确认。这类测试不渲染

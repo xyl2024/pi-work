@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { LayoutCard } from "@/lib/shared/conversationTreeLayout";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface Props {
   card: LayoutCard;
@@ -147,62 +148,63 @@ export function ConversationTreeCard({
           <span>×{card.imageCount}</span>
         </span>
       )}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onZoom(card);
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
-        disabled={disabled}
-        aria-label={t("Expand card to view full message")}
-        title={t("Expand card to view full message")}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = isUser ? "rgba(99,102,241,0.55)" : "var(--accent)";
-          e.currentTarget.style.color = "#fff";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = isUser ? "rgba(99,102,241,0.4)" : "var(--bg-hover)";
-          e.currentTarget.style.color = isUser ? "#c7d2fe" : "var(--text)";
-        }}
-        style={{
-          position: "absolute",
-          top: 3,
-          right: 3,
-          width: 20,
-          height: 20,
-          padding: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: isUser ? "rgba(99,102,241,0.4)" : "var(--bg-hover)",
-          color: isUser ? "#c7d2fe" : "var(--text)",
-          border: "none",
-          borderRadius: "var(--radius-xs)",
-          cursor: disabled ? "not-allowed" : "pointer",
-          opacity: hovered && !disabled ? 1 : 0,
-          pointerEvents: hovered && !disabled ? "auto" : "none",
-          transition: "opacity var(--dur-base), background var(--dur-base), color var(--dur-base)",
-          zIndex: 2,
-        }}
-      >
-        <svg
-          width="11"
-          height="11"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+      <Tooltip content={t("Expand card to view full message")}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onZoom(card);
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+          disabled={disabled}
+          aria-label={t("Expand card to view full message")}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = isUser ? "rgba(99,102,241,0.55)" : "var(--accent)";
+            e.currentTarget.style.color = "#fff";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = isUser ? "rgba(99,102,241,0.4)" : "var(--bg-hover)";
+            e.currentTarget.style.color = isUser ? "#c7d2fe" : "var(--text)";
+          }}
+          style={{
+            position: "absolute",
+            top: 3,
+            right: 3,
+            width: 20,
+            height: 20,
+            padding: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: isUser ? "rgba(99,102,241,0.4)" : "var(--bg-hover)",
+            color: isUser ? "#c7d2fe" : "var(--text)",
+            border: "none",
+            borderRadius: "var(--radius-xs)",
+            cursor: disabled ? "not-allowed" : "pointer",
+            opacity: hovered && !disabled ? 1 : 0,
+            pointerEvents: hovered && !disabled ? "auto" : "none",
+            transition: "opacity var(--dur-base), background var(--dur-base), color var(--dur-base)",
+            zIndex: 2,
+          }}
         >
-          <polyline points="15 3 21 3 21 9" />
-          <polyline points="9 21 3 21 3 15" />
-          <line x1="21" y1="3" x2="14" y2="10" />
-          <line x1="3" y1="21" x2="10" y2="14" />
-        </svg>
-      </button>
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+        </button>
+      </Tooltip>
     </div>
   );
 }

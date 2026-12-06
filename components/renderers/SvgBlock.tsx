@@ -6,6 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { copyText } from "@/lib/client/clipboard";
 import { FullscreenOverlay } from "@/components/ui/FullscreenOverlay";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface Props {
   code: string;
@@ -265,25 +266,26 @@ function HeaderButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      title={title}
-      style={{
-        background: "none",
-        border: "none",
-        color: disabled ? "var(--text-dim)" : "var(--text-muted)",
-        cursor: disabled ? "default" : "pointer",
-        fontSize: 11,
-        padding: "2px 6px",
-        borderRadius: "var(--radius-xs)",
-        fontFamily: "var(--font-mono)",
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
+    <Tooltip content={title}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        style={{
+          background: "none",
+          border: "none",
+          color: disabled ? "var(--text-dim)" : "var(--text-muted)",
+          cursor: disabled ? "default" : "pointer",
+          fontSize: 11,
+          padding: "2px 6px",
+          borderRadius: "var(--radius-xs)",
+          fontFamily: "var(--font-mono)",
+          opacity: disabled ? 0.5 : 1,
+        }}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }

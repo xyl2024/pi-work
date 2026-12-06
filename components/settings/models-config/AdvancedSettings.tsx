@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   advancedSettingRows,
   parseAdvancedSettingInput,
@@ -115,7 +116,9 @@ export function AdvancedSettings({ title, groups, emptyLabel }: AdvancedSettings
               <div className={styles.rows}>
                 {rows.map((row) => (
                   <div key={row.path} className={styles.row}>
-                    <span className={styles.path} title={row.path}>{row.path}</span>
+                    <Tooltip content={row.path}>
+                      <span className={styles.path}>{row.path}</span>
+                    </Tooltip>
                     <SettingValueEditor
                       row={row}
                       onCommit={(value) => group.onChange(setAdvancedSetting(group.value, row.path, value))}

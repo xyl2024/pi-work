@@ -187,7 +187,7 @@ function CwdPickerModal({ open, cwd, cwds, aliasMap, onCwdChange, onDefaultCwd, 
               {filtered.map((item, index) => {
                 const isCurrent = item === cwd;
                 return (
-                  <button key={item} ref={(el) => { rowRefs.current[index] = el; }} type="button" onClick={() => { onCwdChange(item); requestClose(); }} onMouseEnter={() => setActiveIndex(index)} title={item} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", textAlign: "left", background: index === activeIndex ? "var(--bg-selected)" : "none", border: `1px solid ${isCurrent ? "var(--accent)" : "transparent"}`, borderRadius: "var(--radius-sm)", color: "var(--text)", cursor: "pointer" }}>
+                  <Tooltip key={item} content={item}><button ref={(el) => { rowRefs.current[index] = el; }} type="button" onClick={() => { onCwdChange(item); requestClose(); }} onMouseEnter={() => setActiveIndex(index)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", textAlign: "left", background: index === activeIndex ? "var(--bg-selected)" : "none", border: `1px solid ${isCurrent ? "var(--accent)" : "transparent"}`, borderRadius: "var(--radius-sm)", color: "var(--text)", cursor: "pointer" }}>
                     <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 16, flexShrink: 0, color: "var(--accent)" }}>
                       {isCurrent
                         ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
@@ -197,7 +197,7 @@ function CwdPickerModal({ open, cwd, cwds, aliasMap, onCwdChange, onDefaultCwd, 
                       <span style={{ display: "block", fontSize: 13, color: index === activeIndex ? "var(--text)" : "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{aliasMap?.[item] ?? basenameOf(item)}</span>
                       <span style={{ display: "block", color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item}</span>
                     </span>
-                  </button>
+                  </button></Tooltip>
                 );
               })}
             </div>

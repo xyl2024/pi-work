@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { GrokBot } from "@/components/grokbot/GrokBot";
 import { SUBAGENT_STATUS_COLORS } from "@/lib/shared/subagent-status";
 import type { SubagentBotAppearance } from "@/lib/shared/subagent";
@@ -48,44 +49,46 @@ export function SubagentSessionHeader({
           {profileName || t("SubAgent")}
         </span>
         {title && (
-          <span
-            title={title}
-            style={{
-              display: "block",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              color: "var(--text-muted)",
-              fontSize: 10,
-              lineHeight: 1.4,
-            }}
-          >
-            {title}
-          </span>
+          <Tooltip content={title}>
+            <span
+              style={{
+                display: "block",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                color: "var(--text-muted)",
+                fontSize: 10,
+                lineHeight: 1.4,
+              }}
+            >
+              {title}
+            </span>
+          </Tooltip>
         )}
       </span>
       {childSessionId && (
-        <button
-          type="button"
-          onClick={() => onOpenSession(childSessionId)}
-          aria-label={t("Open subagent session")}
-          title={t("Open subagent session")}
-          style={{
-            flexShrink: 0,
-            padding: "3px 8px",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-xs)",
-            background: "transparent",
-            color: "var(--accent)",
-            font: "inherit",
-            fontSize: 10,
-            fontWeight: 600,
-            lineHeight: 1.6,
-            cursor: "pointer",
-          }}
-        >
-          {t("Open session")}
-        </button>
+        <Tooltip content={t("Open subagent session")}>
+          <button
+            type="button"
+            onClick={() => onOpenSession(childSessionId)}
+            aria-label={t("Open subagent session")}
+            style={{
+              flexShrink: 0,
+              padding: "3px 8px",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-xs)",
+              background: "transparent",
+              color: "var(--accent)",
+              font: "inherit",
+              fontSize: 10,
+              fontWeight: 600,
+              lineHeight: 1.6,
+              cursor: "pointer",
+            }}
+          >
+            {t("Open session")}
+          </button>
+        </Tooltip>
       )}
     </div>
   );

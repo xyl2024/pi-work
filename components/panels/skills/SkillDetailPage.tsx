@@ -16,6 +16,7 @@ import { toggleSkillInvocation, useSkillsPanel } from "@/lib/client/skills-panel
 import { SkillFileRow } from "./SkillFileRow";
 import { ManualCallBadge } from "./ManualCallBadge";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack?: () => void }) {
   const { t } = useI18n();
@@ -118,17 +119,18 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
               >
                 {t(skillGroup(skill))}
               </span>
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-                title={skill.filePath}
-              >
-                {shortenPath(skill.filePath)}
-              </span>
+              <Tooltip content={skill.filePath}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {shortenPath(skill.filePath)}
+                </span>
+              </Tooltip>
             </>
           ) : null
         }

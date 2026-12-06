@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { CWD_ICON_NAMES } from "@/lib/shared/lucide-names";
 import { CWD_EMOJI_OPTIONS } from "./cwd-emoji-list";
 import { CWD_ICON_MAP } from "./cwd-icon-map";
@@ -214,26 +215,26 @@ export function CwdIconPicker({
                 const Icon = CWD_ICON_MAP[name];
                 const selected = current === name;
                 return (
-                  <button
-                    key={name}
-                    aria-label={name}
-                    title={name}
-                    onClick={() => onSelect(name)}
-                    style={{
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      height: 40, padding: 0,
-                      background: selected ? "var(--bg-selected)" : "transparent",
-                      border: selected ? "1px solid var(--accent)" : "1px solid transparent",
-                      borderRadius: "var(--radius-sm)",
-                      color: selected ? "var(--accent)" : "var(--text-muted)",
-                      cursor: "pointer",
-                      transition: "background var(--dur-base), color var(--dur-base)",
-                    }}
-                    onMouseEnter={(e) => { if (!selected) { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; } }}
-                    onMouseLeave={(e) => { if (!selected) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--text-muted)"; } }}
-                  >
-                    <Icon size={18} strokeWidth={1.8} />
-                  </button>
+                  <Tooltip key={name} content={name}>
+                    <button
+                      aria-label={name}
+                      onClick={() => onSelect(name)}
+                      style={{
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        height: 40, padding: 0,
+                        background: selected ? "var(--bg-selected)" : "transparent",
+                        border: selected ? "1px solid var(--accent)" : "1px solid transparent",
+                        borderRadius: "var(--radius-sm)",
+                        color: selected ? "var(--accent)" : "var(--text-muted)",
+                        cursor: "pointer",
+                        transition: "background var(--dur-base), color var(--dur-base)",
+                      }}
+                      onMouseEnter={(e) => { if (!selected) { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; } }}
+                      onMouseLeave={(e) => { if (!selected) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--text-muted)"; } }}
+                    >
+                      <Icon size={18} strokeWidth={1.8} />
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -243,26 +244,26 @@ export function CwdIconPicker({
                 const value = encodeEmojiValue(o.emoji);
                 const selected = current === value;
                 return (
-                  <button
-                    key={value}
-                    aria-label={o.label}
-                    title={o.label}
-                    onClick={() => onSelect(value)}
-                    style={{
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      height: 40, padding: 0,
-                      background: selected ? "var(--bg-selected)" : "transparent",
-                      border: selected ? "1px solid var(--accent)" : "1px solid transparent",
-                      borderRadius: "var(--radius-sm)",
-                      cursor: "pointer",
-                      fontSize: 20,
-                      transition: "background var(--dur-base)",
-                    }}
-                    onMouseEnter={(e) => { if (!selected) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                    onMouseLeave={(e) => { if (!selected) e.currentTarget.style.background = "transparent"; }}
-                  >
-                    {o.emoji}
-                  </button>
+                  <Tooltip key={value} content={o.label}>
+                    <button
+                      aria-label={o.label}
+                      onClick={() => onSelect(value)}
+                      style={{
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        height: 40, padding: 0,
+                        background: selected ? "var(--bg-selected)" : "transparent",
+                        border: selected ? "1px solid var(--accent)" : "1px solid transparent",
+                        borderRadius: "var(--radius-sm)",
+                        cursor: "pointer",
+                        fontSize: 20,
+                        transition: "background var(--dur-base)",
+                      }}
+                      onMouseEnter={(e) => { if (!selected) e.currentTarget.style.background = "var(--bg-hover)"; }}
+                      onMouseLeave={(e) => { if (!selected) e.currentTarget.style.background = "transparent"; }}
+                    >
+                      {o.emoji}
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
