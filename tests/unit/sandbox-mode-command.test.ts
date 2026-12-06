@@ -34,6 +34,8 @@ function fakeWrapper(
   policy: SandboxPolicy = WRITE_PROJECT_ASK,
   background = false,
 ) {
+  let activeTools = ["bash"];
+  let systemPromptRebuilds = 0;
   const inner = {
     sessionId,
     sessionFile: undefined,
@@ -44,11 +46,21 @@ function fakeWrapper(
     agent: { state: { messages: [] } },
     sessionManager: { getSessionName: () => null },
     getContextUsage: () => undefined,
+    getActiveToolNames: () => [...activeTools],
+    setActiveToolsByName: (names: string[]) => {
+      activeTools = names;
+      systemPromptRebuilds += 1;
+    },
   } as unknown as AgentSessionLike;
   const wrapper = new AgentSessionWrapper(inner, source, null, policy, { background });
   const events: SessionEvent[] = [];
   wrapper.onEvent((event) => events.push(event));
-  return { wrapper, events };
+  return {
+    wrapper,
+    events,
+    systemPromptRebuilds: () => systemPromptRebuilds,
+    activeTools: () => [...activeTools],
+  };
 }
 
 const gateRequest = (toolCallId: string) => ({
@@ -78,6 +90,16 @@ describe("set_sandbox_mode", () => {
       type: "sandbox_policy_changed",
       policy: { mode: "read-only", approval: "ask" },
     });
+  });
+
+  it("asks the session to rebuild its prompt so the fence follows the new mode", async () => {
+    const { wrapper, systemPromptRebuilds, activeTools } = fakeWrapper("toggling-session-5");
+    const before = systemPromptRebuilds();
+
+    await wrapper.send({ type: "set_sandbox_mode", mode: "read-only" });
+
+    expect(systemPromptRebuilds()).toBe(before + 1);
+    expect(activeTools()).toEqual(["bash"]);
   });
 
   it("rejects an unknown mode and leaves the current mode alone", async () => {

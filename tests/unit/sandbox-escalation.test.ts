@@ -4,6 +4,7 @@ import {
   REQUESTABLE_SANDBOX_MODES,
   planEscalation,
   resolveCallSandbox,
+  sessionSwitchNotice,
   type EscalationAsk,
   type EscalationAsker,
 } from "@/lib/server/sandbox/escalation";
@@ -124,7 +125,11 @@ describe("turning an escalation into the mode this call runs under", () => {
   it("runs the call at the wider mode once the user allows it", async () => {
     const { ask, seen } = askerOf({ decision: "allow" });
 
-    await expect(resolveCallSandbox(callOf({ ask }))).resolves.toEqual({ kind: "mode", mode: "full-access" });
+    await expect(resolveCallSandbox(callOf({ ask }))).resolves.toEqual({
+      kind: "widened",
+      mode: "full-access",
+      scope: "once",
+    });
     expect(seen).toEqual([
       {
         toolCallId: "call-1",
@@ -140,14 +145,14 @@ describe("turning an escalation into the mode this call runs under", () => {
     const { ask } = askerOf({ decision: "allow", scope: "session" });
 
     await expect(resolveCallSandbox(callOf({ ask }))).resolves.toEqual({
-      kind: "mode",
+      kind: "widened",
       mode: "full-access",
-      switchedTo: "full-access",
+      scope: "session",
     });
   });
 
   it("refuses the call in the session's own mode when the user rejects it", async () => {
-    const { ask } = askerOf({ decision: "deny", reason: "Denied by user: one-shot escalation to full-access mode" });
+    const { ask } = askerOf({ decision: "deny", reason: "Denied by user: the escalation to full-access mode" });
 
     const outcome = await resolveCallSandbox(callOf({ ask }));
 
@@ -203,12 +208,11 @@ describe("turning an escalation into the mode this call runs under", () => {
     const { ask, seen } = askerOf({ decision: "allow" });
 
     await expect(resolveCallSandbox(callOf({ ask, params: { command: "ls" } }))).resolves.toEqual({
-      kind: "mode",
-      mode: null,
+      kind: "session-mode",
     });
     await expect(
       resolveCallSandbox(callOf({ ask, baseMode: "full-access", params: { sandbox_permissions: "workspace-write", justification: "one file" } })),
-    ).resolves.toEqual({ kind: "mode", mode: "full-access" });
+    ).resolves.toEqual({ kind: "session-mode" });
     expect(seen).toEqual([]);
   });
 
@@ -217,7 +221,7 @@ describe("turning an escalation into the mode this call runs under", () => {
 
     await expect(
       resolveCallSandbox(callOf({ ask, baseMode: null, params: { command: "ls" } })),
-    ).resolves.toEqual({ kind: "mode", mode: null });
+    ).resolves.toEqual({ kind: "session-mode" });
     expect(seen).toEqual([]);
   });
 
@@ -236,7 +240,7 @@ describe("turning an escalation into the mode this call runs under", () => {
 
     await expect(
       resolveCallSandbox(callOf({ ask, baseMode: null, params: { justification: "why not" } })),
-    ).resolves.toEqual({ kind: "mode", mode: null });
+    ).resolves.toEqual({ kind: "session-mode" });
     expect(seen).toEqual([]);
   });
 });
@@ -255,5 +259,19 @@ describe("the refusal text both tool families share", () => {
     expect(sandboxEscalationParameterErrorText("justification must be a non-empty reason")).toContain(
       "justification must be a non-empty reason",
     );
+  });
+});
+
+describe("the note a widened call carries", () => {
+  it("tells the model the whole session moved when the approval covered it", () => {
+    const note = sessionSwitchNotice({ kind: "widened", mode: "full-access", scope: "session" });
+
+    expect(note).toContain("this session is now full-access");
+    expect(note).toContain("do not ask again");
+  });
+
+  it("says nothing for a call that only widened itself, or for one that ran as the session does", () => {
+    expect(sessionSwitchNotice({ kind: "widened", mode: "full-access", scope: "once" })).toBeNull();
+    expect(sessionSwitchNotice({ kind: "session-mode" })).toBeNull();
   });
 });

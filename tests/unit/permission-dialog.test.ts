@@ -75,10 +75,12 @@ describe("PermissionDialog", () => {
     expect(document.body.textContent).not.toContain("Full access");
   });
 
-  it("says the session stops asking once the person allows it", () => {
+  it("says the third button covers this session and not just this call", () => {
     render(REQUEST);
 
-    expect(document.body.textContent).toContain("This session stops asking after this call.");
+    expect(document.body.textContent).toContain(
+      "This session runs at this mode from now on, without asking again.",
+    );
   });
 
   it("offers no session-wide approval when the request names no mode", () => {
@@ -86,7 +88,7 @@ describe("PermissionDialog", () => {
 
     expect(buttons().map((button) => button.textContent)).toEqual(["Deny", "Allow once"]);
     expect(document.body.textContent).not.toContain("for this session");
-    expect(document.body.textContent).not.toContain("stops asking");
+    expect(document.body.textContent).not.toContain("from now on");
   });
 
   it("puts the default focus on allowing this call only", () => {

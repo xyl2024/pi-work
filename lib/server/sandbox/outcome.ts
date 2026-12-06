@@ -156,8 +156,7 @@ export function applySandboxReport<T extends SandboxReportedResult>(
 
 export function withSandboxNotice<T extends SandboxReportedResult>(result: T, notice: string | null): T {
   if (notice === null) return result;
-  const text = result.content.map((part) => part.text ?? "").join("\n");
-  return { ...result, content: [{ type: "text", text: text ? `${text}\n\n${notice}` : notice }] };
+  return { ...result, content: [...result.content, { type: "text", text: notice }] };
 }
 
 export function sandboxRefusalResult(report: SandboxCallReport): SandboxToolRefusal {

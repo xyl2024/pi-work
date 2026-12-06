@@ -39,7 +39,7 @@ export type GateOutcome =
 export interface InteractionGatesOptions {
   emit: (event: SessionEvent) => void;
   sandboxPolicy?: () => SandboxPolicy;
-  grantSessionMode?: (mode: SandboxMode) => void;
+  grantSessionMode?: (mode: SandboxMode) => boolean;
   unattended?: () => boolean;
   audit?: (entry: GateAuditEntry) => void;
 }
@@ -74,8 +74,7 @@ export class InteractionGates {
     const decision = await this.openGate(request);
     if (decision === "allowed_once") return { decision: "allow", scope: "once" };
     if (decision === "allowed_session") {
-      this.grantSessionMode(request.targetMode);
-      return { decision: "allow", scope: "session" };
+      return { decision: "allow", scope: this.grantSessionMode(request.targetMode) ? "session" : "once" };
     }
     return { decision: "deny", reason: denialReason(request, decision) };
   }
@@ -135,11 +134,12 @@ export class InteractionGates {
     }
   }
 
-  private grantSessionMode(mode: SandboxMode): void {
+  private grantSessionMode(mode: SandboxMode): boolean {
     try {
-      this.options.grantSessionMode?.(mode);
+      return this.options.grantSessionMode?.(mode) === true;
     } catch (error) {
       log.warn("session-wide approval could not be recorded", { mode, error: String(error) });
+      return false;
     }
   }
 
@@ -247,11 +247,11 @@ const ESCALATION_REFUSAL_TAIL =
   "Don't retry the escalation; narrow the request or stop and tell the user what the call needs.";
 
 function neverAsksReason(request: PermissionGateRequest): string {
-  return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. ${ESCALATION_REFUSAL_TAIL}`;
+  return `Denied: this session never asks for approval, so the escalation to ${request.targetMode} mode was refused. ${ESCALATION_REFUSAL_TAIL}`;
 }
 
 function noApproverReason(request: PermissionGateRequest): string {
-  return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). ${ESCALATION_REFUSAL_TAIL}`;
+  return `Denied: nobody can approve the escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). ${ESCALATION_REFUSAL_TAIL}`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {

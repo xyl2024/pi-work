@@ -1,4 +1,3 @@
-import type { ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import {
   WEB_FETCH_SYSTEM_PROMPT_BLOCK,
@@ -40,20 +39,6 @@ export function webToolGuidanceBlocks(sessionHasTool: (name: string) => boolean)
   return blocks;
 }
 
-export function composeAppendSandboxSegment(policy: ResolvedSandboxPolicy): string {
-  const { writableRoots } = policy;
-  if (writableRoots.kind === "none") {
-    return "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.";
-  }
-  if (writableRoots.kind === "anywhere") {
-    return "Sandbox mode: full-access. You can write to any directory.";
-  }
-  return [
-    "Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:",
-    ...writableRoots.roots.map((root) => `- ${root}`),
-  ].join("\n");
-}
-
 export function composeAppendSystemPrompt(input: {
   mode: SystemPromptAppendMode;
   baseAppend: string[];
@@ -64,9 +49,11 @@ export function composeAppendSystemPrompt(input: {
   uiBlock?: string | null;
 }): string[] {
   const uiBlocks = input.uiBlock ? [input.uiBlock] : [];
-  if (input.mode === "override") return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...uiBlocks];
   const memoryBlocks = input.memoryBlock ? [input.memoryBlock] : [];
   const sandboxBlocks = input.sandboxBlock ? [input.sandboxBlock] : [];
+  if (input.mode === "override") {
+    return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...sandboxBlocks, ...uiBlocks];
+  }
   if (input.mode === "prefix")
     return [
       PI_WORK_ROLE_PROMPT_BLOCK,
@@ -92,8 +79,14 @@ export function composeOverrideSystemPrompt(
   webBlocks: string[],
   memoryBlock?: string | null,
   uiBlock?: string | null,
+  sandboxBlock?: string | null,
 ): string {
-  const blocks = [...webBlocks, ...(memoryBlock ? [memoryBlock] : []), ...(uiBlock ? [uiBlock] : [])];
+  const blocks = [
+    ...(sandboxBlock ? [sandboxBlock] : []),
+    ...webBlocks,
+    ...(memoryBlock ? [memoryBlock] : []),
+    ...(uiBlock ? [uiBlock] : []),
+  ];
   if (blocks.length === 0) return `${PI_WORK_ROLE_PROMPT_BLOCK}\n\n${overrideText}`;
   return `${PI_WORK_ROLE_PROMPT_BLOCK}\n\n${overrideText}\n\n${blocks.join("\n\n")}`;
 }

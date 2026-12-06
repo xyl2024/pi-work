@@ -64,10 +64,9 @@ function fenced(
       if (call.kind === "refused") {
         return sandboxRefusalResult(escalationDenialReport(call.mode, call.text));
       }
+      const widenedMode = call.kind === "widened" ? call.mode : null;
       const effective = (): ResolvedSandboxPolicy =>
-        call.mode === null || call.mode === base.mode
-          ? base
-          : resolveSandboxPolicy({ mode: call.mode, approval: base.approval }, cwd);
+        widenedMode === null ? base : resolveSandboxPolicy({ mode: widenedMode, approval: base.approval }, cwd);
       const tool = build(() => effective());
       try {
         const result = await tool.execute(toolCallId, params, signal, onUpdate, ctx);
