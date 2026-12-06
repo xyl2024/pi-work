@@ -5,7 +5,12 @@ import {
   PI_WORK_UI_REPLY_MARKER,
   PI_WORK_UI_SYSTEM_PROMPT_BLOCK,
 } from "@/lib/shared/pi-work-ui";
-import { composeAppendSystemPrompt, PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
+import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import {
+  composeAppendSystemPrompt,
+  PI_WORK_ROLE_PROMPT_BLOCK,
+  visualRepliesPromptBlock,
+} from "@/lib/server/web-tool-guidance";
 
 describe("pi-work-ui replies", () => {
   it("builds a choice reply", () => {
@@ -31,16 +36,23 @@ describe("pi-work-ui replies", () => {
 });
 
 describe("visual replies prompt injection", () => {
-  it("appends the ui block for default sessions", () => {
+  it("appends the ui block last for default sessions", () => {
     const out = composeAppendSystemPrompt({
       mode: "default",
       baseAppend: ["base"],
       sessionBlocks: ["session"],
-      webBlocks: [],
-      memoryBlock: null,
-      uiBlock: PI_WORK_UI_SYSTEM_PROMPT_BLOCK,
+      webBlocks: ["web"],
+      memoryBlock: "memory",
+      uiBlock: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     });
-    expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "session", PI_WORK_UI_SYSTEM_PROMPT_BLOCK]);
+    expect(out).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "base",
+      "session",
+      "web",
+      "memory",
+      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    ]);
   });
 
   it("omits the ui block when disabled", () => {
@@ -50,8 +62,55 @@ describe("visual replies prompt injection", () => {
       sessionBlocks: [],
       webBlocks: [],
       memoryBlock: "memory",
-      uiBlock: null,
+      uiBlock: visualRepliesPromptBlock(false, () => true),
     });
     expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "memory"]);
+  });
+
+  it("omits the ui block when the tool is not in the session", () => {
+    expect(visualRepliesPromptBlock(true, (name) => name !== "pi-work_ui")).toBeNull();
+  });
+
+  it("injects the ui block when the switch is on and the tool is present", () => {
+    expect(visualRepliesPromptBlock(true, (name) => name === "pi-work_ui")).toBe(
+      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    );
+  });
+
+  it("injects the tool block instead of the legacy fence block", () => {
+    const block = visualRepliesPromptBlock(true, () => true)!;
+    expect(block).not.toBe(PI_WORK_UI_SYSTEM_PROMPT_BLOCK);
+    expect(block).not.toContain("fenced");
+    expect(block).toContain("`pi-work_ui` tool");
+  });
+});
+
+describe("pi-work_ui tool prompt block", () => {
+  const block = PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK;
+
+  it("spells out the call order", () => {
+    const list = block.indexOf("action: \"list\"");
+    const search = block.indexOf("`search`");
+    const schema = block.indexOf("`get_schema`");
+    const render = block.indexOf("`render`");
+    expect(list).toBeGreaterThan(-1);
+    expect(search).toBeGreaterThan(list);
+    expect(schema).toBeGreaterThan(search);
+    expect(render).toBeGreaterThan(schema);
+  });
+
+  it("asks for one card instead of several and for self-repair on failure", () => {
+    expect(block).toContain("one card");
+    expect(block).toMatch(/fix the program/);
+    expect(block).toMatch(/Never stop to ask the user/);
+  });
+
+  it("names the root component and the confirmation shape", () => {
+    expect(block).toContain("Stack");
+    expect(block).toContain("one line of confirmation");
+  });
+
+  it("stays english only", () => {
+    expect(/\p{Script=Han}/u.test(block)).toBe(false);
   });
 });
