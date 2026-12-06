@@ -12,7 +12,7 @@ export const LINE_DIFF_MAX_CELLS = 4_000_000;
 
 const emptyResult = (): LineDiffResult => ({ addedLines: [], deletions: [] });
 
-function splitLines(text: string): string[] {
+export function splitLines(text: string): string[] {
   const lines = text.split("\n").map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
   if (lines[lines.length - 1] === "") lines.pop();
   return lines;
