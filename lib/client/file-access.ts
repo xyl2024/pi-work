@@ -34,6 +34,7 @@ export interface FileAccess {
   readUrl(filePath: string, version?: number): string;
   watchUrl(filePath: string): string | null;
   loadFileDiff(cwd: string, repoPath: string, staged: boolean): Promise<FileDiffPayload>;
+  readHeadText(cwd: string, filePath: string): Promise<string | null>;
   loadGitStatus(cwd: string, force: boolean): Promise<GitStatusResponse | null>;
 }
 
@@ -95,6 +96,17 @@ export const DESKTOP_FILE_ACCESS: FileAccess = {
         `/api/git/diff?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(repoPath)}&staged=${staged ? "1" : "0"}`,
       ),
     );
+  },
+
+  async readHeadText(cwd, filePath) {
+    const res = await fetch(
+      `/api/git/content?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(filePath)}`,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => ({ content: null }))) as {
+      content?: string | null;
+    };
+    return data.content ?? null;
   },
 
   async loadGitStatus(cwd, force) {

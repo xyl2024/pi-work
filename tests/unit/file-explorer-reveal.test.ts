@@ -42,6 +42,9 @@ const stubAccess = vi.hoisted(
       async loadFileDiff() {
         return { diff: null, truncated: false };
       },
+      async readHeadText() {
+        return null;
+      },
       async loadGitStatus() {
         return null;
       },
