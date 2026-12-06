@@ -27,13 +27,31 @@ describe("what a call is asking for", () => {
     expect(planEscalation({ sandbox_permissions: null, justification: " null " }, "workspace-write")).toEqual({
       kind: "none",
     });
+    expect(planEscalation({ sandbox_permissions: "use_null", justification: null }, "workspace-write")).toEqual({
+      kind: "none",
+    });
   });
 
-  it("rejects a placeholder that hides the real target", () => {
+  it("asks for nothing when only a justification arrives, because no target mode was named", () => {
     expect(planEscalation({ sandbox_permissions: "undefined", justification: "needs /etc" }, "workspace-write")).toEqual({
-      kind: "invalid",
-      reason: expect.stringContaining("must be passed together"),
+      kind: "none",
     });
+    expect(planEscalation({ justification: "reach a toolchain outside" }, "workspace-write")).toEqual({ kind: "none" });
+  });
+
+  it("reads the permission-mode names other harnesses use for the same two targets", () => {
+    expect(planEscalation({ sandbox_permissions: "acceptEdits", justification: "edit in the project" }, "read-only")).toEqual({
+      kind: "ask",
+      mode: "workspace-write",
+      justification: "edit in the project",
+    });
+    for (const target of ["require_escalated", "bypassPermissions", "danger-full-access", "full_access"]) {
+      expect(planEscalation({ sandbox_permissions: target, justification: "reach the toolchain" }, "workspace-write")).toEqual({
+        kind: "ask",
+        mode: "full-access",
+        justification: "reach the toolchain",
+      });
+    }
   });
 
   it("asks for the wider mode when the target outranks the session's mode", () => {
@@ -64,16 +82,17 @@ describe("what a call is asking for", () => {
   });
 
   it("rejects a target outside the requestable set", () => {
-    for (const target of ["read-only", "yolo", "", 42, null, { mode: "full-access" }]) {
+    for (const target of ["read-only", "yolo", "", 42, { mode: "full-access" }]) {
       const plan = planEscalation({ sandbox_permissions: target, justification: "why not" }, "workspace-write");
       expect(plan.kind).toBe("invalid");
     }
     expect(REQUESTABLE_SANDBOX_MODES).toEqual(["workspace-write", "full-access"]);
   });
 
-  it("rejects a pair with one half missing", () => {
-    expect(planEscalation({ sandbox_permissions: "full-access" }, "workspace-write").kind).toBe("invalid");
-    expect(planEscalation({ justification: "reach a toolchain outside" }, "workspace-write").kind).toBe("invalid");
+  it("rejects a target that arrives without its justification", () => {
+    const plan = planEscalation({ sandbox_permissions: "full-access" }, "workspace-write");
+
+    expect(plan).toEqual({ kind: "invalid", reason: expect.stringContaining("needs a justification") });
   });
 
   it("rejects an empty or non-text justification", () => {
@@ -195,7 +214,7 @@ describe("turning an escalation into the mode this call runs under", () => {
   it("reports a parameter error instead of dropping escalation parameters nobody can judge", async () => {
     const { ask, seen } = askerOf({ decision: "allow" });
 
-    for (const params of [WIDER, { sandbox_permissions: "full-access" }, { justification: "why not" }]) {
+    for (const params of [WIDER, { sandbox_permissions: "full-access" }]) {
       const outcome = await resolveCallSandbox(callOf({ ask, baseMode: null, params }));
 
       expect(outcome).toEqual({
@@ -203,6 +222,11 @@ describe("turning an escalation into the mode this call runs under", () => {
         text: sandboxEscalationParameterErrorText(NO_BASE_MODE_REASON),
       });
     }
+    expect(seen).toEqual([]);
+
+    await expect(
+      resolveCallSandbox(callOf({ ask, baseMode: null, params: { justification: "why not" } })),
+    ).resolves.toEqual({ kind: "mode", mode: null });
     expect(seen).toEqual([]);
   });
 });

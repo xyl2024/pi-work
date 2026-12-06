@@ -19,6 +19,9 @@ export function sandboxEscalationRefusedText(mode: SandboxMode, reason: string):
   return `${sandboxDenialMarker(mode)} ${reason} — so this call did not run. Do not retry the same escalation: narrow the request, or tell the user what you need and let them decide.`;
 }
 
+export const SANDBOX_ESCALATION_PARAMETER_HINT =
+  'Retry once with both parameters — sandbox_permissions "workspace-write" or "full-access", plus a justification a user can judge — or drop both.';
+
 export function sandboxEscalationParameterErrorText(reason: string): string {
-  return `Invalid sandbox escalation parameters: ${reason}. The call did not run.`;
+  return `Invalid sandbox escalation parameters: ${reason}. ${SANDBOX_ESCALATION_PARAMETER_HINT} The call did not run.`;
 }

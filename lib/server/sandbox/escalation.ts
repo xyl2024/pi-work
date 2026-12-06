@@ -34,23 +34,50 @@ interface EscalationParameters {
 export const NO_BASE_MODE_REASON =
   "sandbox_permissions needs a sandbox mode to escalate from, and this call has none";
 
-function present(value: unknown): unknown {
+function absentToken(token: string, extra: readonly string[]): boolean {
+  return token === "null" || token === "undefined" || extra.includes(token);
+}
+
+const NO_TARGET_TOKENS = ["none", "use_null", "use_default", "default", "session", "inherit"];
+
+const SANDBOX_TARGET_ALIASES: Record<string, SandboxMode> = {
+  "workspace-write": "workspace-write",
+  workspace_write: "workspace-write",
+  workspacewrite: "workspace-write",
+  "accept-edits": "workspace-write",
+  acceptedits: "workspace-write",
+  "full-access": "full-access",
+  full_access: "full-access",
+  fullaccess: "full-access",
+  "danger-full-access": "full-access",
+  "bypass-permissions": "full-access",
+  bypasspermissions: "full-access",
+  "require-escalated": "full-access",
+  require_escalated: "full-access",
+  escalate: "full-access",
+  escalated: "full-access",
+};
+
+function targetOf(value: unknown): unknown {
   if (value === null) return undefined;
   if (typeof value !== "string") return value;
-  const trimmed = value.trim();
-  return trimmed === "null" || trimmed === "undefined" ? undefined : value;
+  const token = value.trim().toLowerCase();
+  if (absentToken(token, NO_TARGET_TOKENS)) return undefined;
+  return SANDBOX_TARGET_ALIASES[token] ?? value;
+}
+
+function justificationOf(value: unknown): unknown {
+  if (value === null) return undefined;
+  if (typeof value !== "string") return value;
+  return absentToken(value.trim().toLowerCase(), []) ? undefined : value;
 }
 
 function escalationParametersOf(params: unknown): EscalationParameters {
   const record = (params ?? {}) as EscalationParameters;
   return {
-    sandbox_permissions: present(record.sandbox_permissions),
-    justification: present(record.justification),
+    sandbox_permissions: targetOf(record.sandbox_permissions),
+    justification: justificationOf(record.justification),
   };
-}
-
-function carriesEscalation(record: EscalationParameters): boolean {
-  return record.sandbox_permissions !== undefined || record.justification !== undefined;
 }
 
 function isRequestableMode(value: unknown): value is (typeof REQUESTABLE_SANDBOX_MODES)[number] {
@@ -65,14 +92,17 @@ export function planEscalation(params: unknown, current: SandboxMode): Escalatio
   const record = escalationParametersOf(params);
   const target = record.sandbox_permissions;
   const justification = record.justification;
-  if (!carriesEscalation(record)) return { kind: "none" };
-  if (target === undefined || justification === undefined) {
-    return { kind: "invalid", reason: "sandbox_permissions and justification must be passed together" };
-  }
+  if (target === undefined) return { kind: "none" };
   if (!isRequestableMode(target)) {
     return {
       kind: "invalid",
       reason: `sandbox_permissions must be one of ${REQUESTABLE_SANDBOX_MODES.join(", ")}`,
+    };
+  }
+  if (justification === undefined) {
+    return {
+      kind: "invalid",
+      reason: `sandbox_permissions "${target}" needs a justification in the same call`,
     };
   }
   if (typeof justification !== "string" || justification.trim().length === 0) {
@@ -112,7 +142,8 @@ export async function resolveCallSandbox(input: {
 }): Promise<CallSandbox> {
   const baseMode = input.baseMode;
   if (baseMode === null) {
-    if (!carriesEscalation(escalationParametersOf(input.params))) return { kind: "mode", mode: null };
+    const target = escalationParametersOf(input.params).sandbox_permissions;
+    if (target === undefined) return { kind: "mode", mode: null };
     return { kind: "invalid", text: sandboxEscalationParameterErrorText(NO_BASE_MODE_REASON) };
   }
   const plan = planEscalation(input.params, baseMode);
@@ -160,13 +191,13 @@ export const SANDBOX_ESCALATION_PARAMETERS = {
   sandbox_permissions: Type.Optional(
     Type.String({
       description:
-        'Wider sandbox mode to use for this one call only: "workspace-write" (write this project) or "full-access" (write anywhere). Ask for it only when the call genuinely needs it, and always together with justification. The user approves it once; the next call is back to the session\'s mode. A mode equal to or weaker than the session\'s own runs without asking.',
+        'Wider sandbox mode to use for this one call only: exactly "workspace-write" (write this project) or "full-access" (write anywhere). Omit both parameters unless a sandbox denial made you escalate. Pass it only together with justification; the user approves it once and the next call is back to the session\'s mode. A mode equal to or weaker than the session\'s own runs without asking.',
     }),
   ),
   justification: Type.Optional(
     Type.String({
       description:
-        "Why this call needs the wider sandbox mode, in one sentence the user can judge. Required whenever sandbox_permissions is passed; an empty reason is a parameter error and the call does not run.",
+        "Why this call needs the wider sandbox mode, in one sentence the user can judge. Required whenever sandbox_permissions is passed; a missing or empty reason is a parameter error and the call does not run.",
     }),
   ),
 };

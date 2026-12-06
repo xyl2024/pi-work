@@ -213,7 +213,7 @@ describe("a bash call that asks for a wider mode", () => {
 
     expect(seen).toEqual([]);
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain("sandbox_permissions and justification must be passed together");
+    expect(textOf(result)).toContain('sandbox_permissions "full-access" needs a justification in the same call');
     expect(textOf(result)).not.toContain(sandboxDenialMarker("workspace-write"));
   });
 });
