@@ -29,6 +29,8 @@ import { AskUserQuestionsCard } from "@/components/chat/ask-user-questions-panel
 import { useAskUserQuestionsRuntime } from "@/components/chat/ask-user-questions-panel/runtime";
 import { readPostedQuestions } from "@/lib/shared/ask-user-questions-session";
 import { ASK_USER_QUESTIONS_TOOL_NAME } from "@/lib/shared/ask-user-questions-tool-types";
+import { readPiWorkUiRenderProgram } from "@/lib/shared/pi-work-ui-tool-types";
+import { OpenUiCard } from "@/components/renderers/OpenUiCard";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
 export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
@@ -185,6 +187,8 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { cardsEnabled } = useAskUserQuestionsRuntime();
+  const program = readPiWorkUiRenderProgram(block.toolName, block.input);
+  if (program !== null) return <OpenUiCard program={program} isStreaming={result === undefined} />;
   const questions = cardsEnabled && block.toolName === ASK_USER_QUESTIONS_TOOL_NAME
     ? readPostedQuestions(result?.details)
     : null;

@@ -1,4 +1,7 @@
+@layer theme, base, openui, components, utilities;
+
 @import "tailwindcss";
+@import "@openuidev/react-ui/layered/styles/index.css";
 
 :root {
   --panel-padding: 10px;
@@ -43,6 +46,166 @@
   --focus-ring-width: 2px;
 
   --sandbox-full-access: #ef4444;
+}
+
+:root {
+  --openui-background: var(--bg);
+  --openui-foreground: var(--bg);
+  --openui-popover-background: var(--bg-elevated);
+  --openui-inverted-background: var(--text);
+  --openui-overlay: rgba(0, 0, 0, 0.5);
+
+  --openui-sunk-light: var(--bg-subtle);
+  --openui-sunk: var(--bg-hover);
+  --openui-sunk-deep: var(--bg-selected);
+  --openui-elevated-light: var(--bg-subtle);
+  --openui-elevated: var(--bg-hover);
+  --openui-elevated-strong: var(--bg-selected);
+  --openui-elevated-intense: color-mix(in srgb, var(--text) 30%, transparent);
+  --openui-highlight-subtle: var(--bg-subtle);
+  --openui-highlight: var(--bg-hover);
+  --openui-highlight-strong: var(--bg-selected);
+  --openui-highlight-intense: color-mix(in srgb, var(--text) 30%, transparent);
+
+  --openui-text-neutral-primary: var(--text);
+  --openui-text-neutral-secondary: var(--text-muted);
+  --openui-text-neutral-tertiary: var(--text-dim);
+  --openui-text-neutral-link: var(--accent);
+  --openui-text-brand: var(--accent);
+  --openui-text-white: #ffffff;
+  --openui-text-black: #000000;
+  --openui-text-accent-primary: var(--on-accent);
+  --openui-text-accent-secondary: color-mix(in srgb, var(--on-accent) 60%, transparent);
+  --openui-text-accent-tertiary: color-mix(in srgb, var(--on-accent) 30%, transparent);
+  --openui-text-success-primary: var(--success);
+  --openui-text-success-inverted: var(--on-accent);
+  --openui-text-alert-primary: var(--warning);
+  --openui-text-alert-inverted: var(--on-accent);
+  --openui-text-danger-primary: var(--error);
+  --openui-text-danger-secondary: color-mix(in srgb, var(--error) 75%, transparent);
+  --openui-text-danger-tertiary: color-mix(in srgb, var(--error) 55%, transparent);
+  --openui-text-danger-inverted-primary: var(--on-accent);
+  --openui-text-danger-inverted-secondary: color-mix(in srgb, var(--on-accent) 60%, transparent);
+  --openui-text-danger-inverted-tertiary: color-mix(in srgb, var(--on-accent) 35%, transparent);
+  --openui-text-info-primary: var(--info);
+  --openui-text-info-inverted: var(--on-accent);
+  --openui-text-pink-primary: var(--accent);
+  --openui-text-pink-inverted: var(--on-accent);
+  --openui-text-purple-primary: var(--accent);
+  --openui-text-purple-inverted: var(--on-accent);
+
+  --openui-interactive-accent-default: var(--accent);
+  --openui-interactive-accent-hover: var(--accent-hover);
+  --openui-interactive-accent-pressed: var(--accent-hover);
+  --openui-interactive-accent-disabled: color-mix(in srgb, var(--accent) 40%, transparent);
+  --openui-interactive-destructive-default: color-mix(in srgb, var(--error) 6%, transparent);
+  --openui-interactive-destructive-hover: var(--error-bg);
+  --openui-interactive-destructive-pressed: color-mix(in srgb, var(--error) 16%, transparent);
+  --openui-interactive-destructive-disabled: color-mix(in srgb, var(--error) 6%, transparent);
+  --openui-interactive-destructive-accent-default: var(--error);
+  --openui-interactive-destructive-accent-hover: var(--error);
+  --openui-interactive-destructive-accent-pressed: var(--error);
+  --openui-interactive-destructive-accent-disabled: color-mix(in srgb, var(--error) 40%, transparent);
+
+  --openui-info-background: var(--info-bg);
+  --openui-success-background: var(--success-bg);
+  --openui-alert-background: var(--warning-bg);
+  --openui-danger-background: var(--error-bg);
+  --openui-purple-background: var(--accent-soft);
+  --openui-pink-background: var(--accent-soft);
+
+  --openui-border-default: var(--panel-border);
+  --openui-border-interactive: var(--border);
+  --openui-border-interactive-emphasis: var(--text-dim);
+  --openui-border-interactive-selected: var(--text);
+  --openui-border-accent: var(--accent-soft);
+  --openui-border-accent-emphasis: var(--accent);
+  --openui-border-info: var(--info-bg);
+  --openui-border-info-emphasis: var(--info);
+  --openui-border-alert: var(--warning-bg);
+  --openui-border-alert-emphasis: var(--warning);
+  --openui-border-success: var(--success-bg);
+  --openui-border-success-emphasis: var(--success);
+  --openui-border-danger: var(--error-bg);
+  --openui-border-danger-emphasis: var(--error);
+
+  --openui-chat-user-response-bg: var(--user-bg);
+  --openui-chat-user-response-text: var(--text);
+
+  --openui-font-body: var(--font-ui-stack);
+  --openui-font-heading: var(--font-ui-stack);
+  --openui-font-label: var(--font-ui-stack);
+  --openui-font-numbers: var(--font-ui-stack);
+  --openui-font-code: var(--font-mono-stack);
+  --openui-font-weight-regular: 400;
+  --openui-font-weight-medium: 500;
+  --openui-font-weight-bold: 600;
+  --openui-font-weight-heavy: 700;
+  --openui-font-size-2xs: var(--fs-11);
+  --openui-font-size-xs: var(--fs-12);
+  --openui-font-size-sm: var(--fs-14);
+  --openui-font-size-md: var(--fs-16);
+  --openui-font-size-lg: var(--fs-18);
+  --openui-font-size-xl: var(--fs-20);
+  --openui-font-size-2xl: var(--fs-24);
+  --openui-font-size-3xl: 28px;
+  --openui-font-size-4xl: 32px;
+  --openui-font-size-5xl: 36px;
+  --openui-text-body-xs: 400 12px/1.5 var(--font-ui-stack);
+  --openui-text-body-xs-heavy: 500 12px/1.5 var(--font-ui-stack);
+  --openui-text-body-sm: 400 14px/1.5 var(--font-ui-stack);
+  --openui-text-body-sm-heavy: 500 14px/1.5 var(--font-ui-stack);
+  --openui-text-body-default: 400 16px/1.5 var(--font-ui-stack);
+  --openui-text-body-default-heavy: 500 16px/1.5 var(--font-ui-stack);
+  --openui-text-body-lg: 400 18px/1.5 var(--font-ui-stack);
+  --openui-text-body-lg-heavy: 500 18px/1.5 var(--font-ui-stack);
+  --openui-text-heading-xs: 600 16px/1.25 var(--font-ui-stack);
+  --openui-text-heading-sm: 600 18px/1.25 var(--font-ui-stack);
+  --openui-text-heading-md: 600 24px/1.1 var(--font-ui-stack);
+  --openui-text-heading-lg: 600 28px/1.1 var(--font-ui-stack);
+  --openui-text-heading-xl: 700 32px/1.1 var(--font-ui-stack);
+  --openui-text-label-xs: 400 12px/1.25 var(--font-ui-stack);
+  --openui-text-label-xs-heavy: 500 12px/1.25 var(--font-ui-stack);
+  --openui-text-label-sm: 400 14px/1.25 var(--font-ui-stack);
+  --openui-text-label-sm-heavy: 500 14px/1.25 var(--font-ui-stack);
+  --openui-text-label-default: 400 16px/1.25 var(--font-ui-stack);
+  --openui-text-label-default-heavy: 500 16px/1.25 var(--font-ui-stack);
+  --openui-text-label-lg: 400 18px/1.25 var(--font-ui-stack);
+  --openui-text-label-lg-heavy: 500 18px/1.25 var(--font-ui-stack);
+  --openui-text-numbers-xs: 400 12px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-xs-heavy: 500 12px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-sm: 400 14px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-sm-heavy: 500 14px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-default: 400 16px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-default-heavy: 500 16px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-lg: 400 18px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-lg-heavy: 500 18px/1.5 var(--font-ui-stack);
+  --openui-text-numbers-heading-sm: 600 18px/1.25 var(--font-ui-stack);
+  --openui-text-numbers-heading-md: 600 24px/1.1 var(--font-ui-stack);
+  --openui-text-numbers-heading-lg: 600 28px/1.1 var(--font-ui-stack);
+  --openui-text-numbers-heading-xl: 600 32px/1.1 var(--font-ui-stack);
+  --openui-text-code-sm: 400 12px/1.5 var(--font-mono-stack);
+  --openui-text-code-sm-heavy: 700 12px/1.5 var(--font-mono-stack);
+  --openui-text-code-default: 400 14px/1.5 var(--font-mono-stack);
+  --openui-text-code-default-heavy: 700 14px/1.5 var(--font-mono-stack);
+
+  --openui-radius-none: 0;
+  --openui-radius-3xs: 2px;
+  --openui-radius-2xs: 2px;
+  --openui-radius-xs: var(--radius-xs);
+  --openui-radius-s: var(--radius-xs);
+  --openui-radius-m: var(--radius-sm);
+  --openui-radius-l: var(--radius-sm);
+  --openui-radius-xl: var(--radius-md);
+  --openui-radius-2xl: var(--radius-md);
+  --openui-radius-3xl: var(--radius-lg);
+  --openui-radius-4xl: var(--radius-xl);
+  --openui-radius-5xl: var(--radius-xl);
+  --openui-radius-6xl: var(--radius-xl);
+  --openui-radius-7xl: var(--radius-xl);
+  --openui-radius-8xl: var(--radius-xl);
+  --openui-radius-9xl: var(--radius-xl);
+  --openui-radius-full: var(--radius-pill);
 }
 
 [data-streaming-message-viewport] > .streaming-message-viewport-content > .streaming-message-item:last-child > div > div {
