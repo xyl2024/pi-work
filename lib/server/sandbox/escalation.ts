@@ -5,9 +5,9 @@ import {
   type SandboxPolicy,
 } from "../../shared/sandbox-policy";
 import {
+  SANDBOX_APPROVAL_OUTCOMES,
   sandboxEscalationParameterErrorText,
   sandboxEscalationRefusedText,
-  sandboxSessionSwitchNote,
 } from "../../shared/sandbox-denial";
 import type { ApprovalScope } from "../../shared/permission-decisions";
 import type { SandboxCallReport } from "./outcome";
@@ -132,13 +132,14 @@ export type EscalationVerdict =
 export type EscalationAsker = (ask: EscalationAsk) => Promise<EscalationVerdict>;
 
 export type CallSandbox =
-  | { kind: "mode"; mode: SandboxMode | null; switchedTo?: SandboxMode }
+  | { kind: "session-mode" }
+  | { kind: "widened"; mode: SandboxMode; scope: ApprovalScope }
   | { kind: "invalid"; text: string }
   | { kind: "refused"; mode: SandboxMode; text: string };
 
 export function sessionSwitchNotice(call: CallSandbox): string | null {
-  if (call.kind !== "mode" || call.switchedTo === undefined) return null;
-  return sandboxSessionSwitchNote(call.switchedTo);
+  if (call.kind !== "widened" || call.scope !== "session") return null;
+  return `Sandbox mode for this session is now ${call.mode}: the approval switched the whole session, so later calls already run at this mode — do not ask again.`;
 }
 
 export async function resolveCallSandbox(input: {
@@ -152,21 +153,19 @@ export async function resolveCallSandbox(input: {
   const baseMode = input.baseMode;
   if (baseMode === null) {
     const target = escalationParametersOf(input.params).sandbox_permissions;
-    if (target === undefined) return { kind: "mode", mode: null };
+    if (target === undefined) return { kind: "session-mode" };
     return { kind: "invalid", text: sandboxEscalationParameterErrorText(NO_BASE_MODE_REASON) };
   }
   const plan = planEscalation(input.params, baseMode);
-  if (plan.kind === "none") return { kind: "mode", mode: null };
+  if (plan.kind === "none") return { kind: "session-mode" };
   if (plan.kind === "invalid") {
     return { kind: "invalid", text: sandboxEscalationParameterErrorText(plan.reason) };
   }
-  if (plan.kind === "settled") return { kind: "mode", mode: plan.mode };
+  if (plan.kind === "settled") return { kind: "session-mode" };
 
   const verdict = await verdictOf(input, plan.mode, plan.justification);
   if (verdict.decision === "allow") {
-    return verdict.scope === "session"
-      ? { kind: "mode", mode: plan.mode, switchedTo: plan.mode }
-      : { kind: "mode", mode: plan.mode };
+    return { kind: "widened", mode: plan.mode, scope: verdict.scope };
   }
   return { kind: "refused", mode: baseMode, text: sandboxEscalationRefusedText(baseMode, verdict.reason) };
 }
@@ -198,13 +197,13 @@ export function escalationDenialReport(mode: SandboxMode, text: string): Sandbox
   return { mode, denied: true, enforcement: "none", failure: null, note: text };
 }
 
-export const SANDBOX_ESCALATION_TOOL_NOTE = ` A call that needs more than the session's mode allows can ask for it: pass sandbox_permissions ("workspace-write" or "full-access") together with a justification, and the user picks one of two outcomes — allow this call alone, or switch the whole session to that mode. Either way, do not ask again for the same access: the call runs now, or the session already runs at that mode. Never pass one without the other.`;
+export const SANDBOX_ESCALATION_TOOL_NOTE = ` A call that needs more than the session's mode allows can ask for it: pass sandbox_permissions ("workspace-write" or "full-access") together with a justification, and the user decides whether to ${SANDBOX_APPROVAL_OUTCOMES}. Either way, do not ask again for the same access: the call runs now, or the session already runs at that mode. Never pass one without the other.`;
 
 export const SANDBOX_ESCALATION_PARAMETERS = {
   sandbox_permissions: Type.Optional(
     Type.String({
       description:
-        'Wider sandbox mode for a call the session\'s mode blocks: exactly "workspace-write" (write this project) or "full-access" (write anywhere). Omit both parameters unless a sandbox denial made you escalate. Pass it only together with justification; the user approves it either for this call alone or for the whole session, and once approved there is no need to ask again. A mode equal to or weaker than the session\'s own runs without asking.',
+        `Wider sandbox mode for a call the session's mode blocks: exactly "workspace-write" (write this project) or "full-access" (write anywhere). Omit both parameters unless a sandbox denial made you escalate. Pass it only together with justification; the user decides whether to ${SANDBOX_APPROVAL_OUTCOMES}, and once approved there is no need to ask again. A mode equal to or weaker than the session's own runs without asking.`,
     }),
   ),
   justification: Type.Optional(

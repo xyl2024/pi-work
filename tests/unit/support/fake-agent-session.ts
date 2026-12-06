@@ -25,6 +25,7 @@ export interface FakeAgentSession {
   failPrompts(message: string | undefined): void;
   actions(): string[];
   activeToolNames(): string[];
+  systemPromptRebuilds(): number;
   customEntries(): FakeCustomEntry[];
   beginTurn(): void;
 }
@@ -35,6 +36,7 @@ export function createFakeAgentSession(
   const listeners = new Set<(event: unknown) => void>();
   const prompts: string[] = [];
   const actions: string[] = [];
+  let systemPromptRebuilds = 0;
   let activeTools: string[] = FAKE_TOOLS.map((tool) => tool.name);
   let contextUsage = options.contextUsage;
   let model: { id: string; provider: string } = FAKE_MODELS[0];
@@ -127,6 +129,7 @@ export function createFakeAgentSession(
     getActiveToolNames: () => activeTools,
     setActiveToolsByName: (names: string[]) => {
       activeTools = names;
+      systemPromptRebuilds += 1;
     },
     bindExtensions: async () => {},
     getContextUsage: () => contextUsage,
@@ -152,6 +155,7 @@ export function createFakeAgentSession(
     },
     actions: () => [...actions],
     activeToolNames: () => [...activeTools],
+    systemPromptRebuilds: () => systemPromptRebuilds,
     customEntries: () => [...customEntries],
     beginTurn: () => {
       streaming = true;

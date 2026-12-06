@@ -5,12 +5,18 @@ import {
   type PermissionGateRequest,
 } from "@/lib/server/interaction-gates";
 import type { SessionEvent } from "@/lib/shared/session-events";
-import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
 const ASK: SandboxPolicy = { mode: "workspace-write", approval: "ask" };
 const NEVER_ASK: SandboxPolicy = { mode: "workspace-write", approval: "never" };
 
-function makeGates(session: { policy?: SandboxPolicy; unattended?: boolean } = {}) {
+function makeGates(
+  session: {
+    policy?: SandboxPolicy;
+    unattended?: boolean;
+    grantSessionMode?: (mode: SandboxMode) => boolean;
+  } = {},
+) {
   const emitted: SessionEvent[] = [];
   const audit: GateAuditEntry[] = [];
   const gates = new InteractionGates({
@@ -18,6 +24,7 @@ function makeGates(session: { policy?: SandboxPolicy; unattended?: boolean } = {
     audit: (entry) => audit.push(entry),
     sandboxPolicy: () => session.policy ?? ASK,
     unattended: () => session.unattended === true,
+    grantSessionMode: session.grantSessionMode ?? (() => true),
   });
   return { gates, emitted, audit };
 }
@@ -28,7 +35,7 @@ const bashGate = (over: Partial<PermissionGateRequest> = {}): PermissionGateRequ
   command: "make -C /opt/toolchain",
   targetMode: "full-access",
   justification: "the toolchain lives outside the project",
-  deniedSubject: "one-shot escalation to full-access mode",
+  deniedSubject: "the escalation to full-access mode",
   ...over,
 });
 
@@ -66,6 +73,28 @@ describe("an approval that covers the whole session", () => {
     await expect(pending).resolves.toEqual({ decision: "allow", scope: "session" });
     expect(audit.at(-1)).toMatchObject({ phase: "decided", decision: "allowed_session" });
   });
+
+  it("lets the call through without claiming the session moved when the mode cannot be recorded", async () => {
+    const { gates } = makeGates({ grantSessionMode: () => false });
+    const pending = gates.runPermissionGate(escalationGate());
+
+    gates.resolvePermission("call-esc", "allowed_session");
+
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
+  });
+
+  it("still lets the call through when recording the mode throws", async () => {
+    const { gates } = makeGates({
+      grantSessionMode: () => {
+        throw new Error("session policy store is down");
+      },
+    });
+    const pending = gates.runPermissionGate(escalationGate());
+
+    gates.resolvePermission("call-esc", "allowed_session");
+
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
+  });
 });
 
 describe("a rejection is the only other way out", () => {
@@ -83,13 +112,13 @@ describe("a rejection is the only other way out", () => {
   it("names what was denied when the call site says so", async () => {
     const { gates } = makeGates();
     const pending = gates.runPermissionGate(
-      bashGate({ deniedSubject: "one-shot escalation to read-only mode" }),
+      bashGate({ deniedSubject: "the escalation to read-only mode" }),
     );
 
     gates.resolvePermission("call-1", "rejected");
     await expect(pending).resolves.toEqual({
       decision: "deny",
-      reason: "Denied by user: one-shot escalation to read-only mode",
+      reason: "Denied by user: the escalation to read-only mode",
     });
   });
 
@@ -157,7 +186,7 @@ describe("when nobody can answer", () => {
 
     expect(outcome.decision).toBe("deny");
     const reason = outcome.decision === "deny" ? outcome.reason : "";
-    expect(reason).toContain("one-shot escalation to full-access mode");
+    expect(reason).toContain("the escalation to full-access mode");
     expect(reason).toContain("nobody can approve");
     expect(reason).not.toContain("Denied by user");
     expect(emitted).toEqual([]);
@@ -415,7 +444,7 @@ const escalationGate = (over: Partial<PermissionGateRequest> = {}): PermissionGa
   toolCallId: "call-esc",
   kind: "escalation",
   command: "make -C /opt/toolchain",
-  deniedSubject: "one-shot escalation to full-access mode",
+  deniedSubject: "the escalation to full-access mode",
   targetMode: "full-access",
   justification: "the toolchain lives outside the project",
   ...over,

@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
+import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
 import {
-  composeAppendSandboxSegment,
   composeAppendSystemPrompt,
+  composeOverrideSystemPrompt,
   PI_WORK_ROLE_PROMPT_BLOCK,
 } from "@/lib/server/web-tool-guidance";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
@@ -101,7 +102,7 @@ describe("sandbox prompt segment", () => {
     ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "SANDBOX", "web", "memory", "ui"]);
   });
 
-  it("stays out of override mode, where the session prompt is replaced wholesale", () => {
+  it("keeps its slot in override mode, where those sessions still run fenced tools", () => {
     expect(
       composeAppendSystemPrompt({
         mode: "override",
@@ -110,7 +111,13 @@ describe("sandbox prompt segment", () => {
         sessionBlocks: ["session"],
         webBlocks: ["web"],
       }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base"]);
+    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "SANDBOX"]);
+  });
+
+  it("reaches a session whose prompt is replaced wholesale", () => {
+    expect(composeOverrideSystemPrompt("profile prompt", ["WEB"], "MEMORY", null, "SANDBOX")).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\nSANDBOX\n\nWEB\n\nMEMORY`,
+    );
   });
 });
 

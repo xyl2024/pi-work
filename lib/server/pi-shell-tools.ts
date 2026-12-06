@@ -101,7 +101,7 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
       const definition = builder(
         createOperations({
           sessionId: ctx?.sessionManager.getSessionId() ?? null,
-          mode: call.mode,
+          mode: call.kind === "widened" ? call.mode : null,
           onHandover: (job) => {
             handedOff = job;
           },

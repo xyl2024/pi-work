@@ -4,6 +4,7 @@ import {
   sandboxBackendFailedMessage,
   sandboxDenialReport,
   sandboxUnavailableMessage,
+  withSandboxNotice,
 } from "@/lib/server/sandbox/outcome";
 import { SandboxDeniedError } from "@/lib/server/sandbox/fs";
 import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
@@ -102,5 +103,29 @@ describe("model-facing sandbox text", () => {
     expect(message).toContain("Creating new namespace failed");
     expect(message).toContain("was not executed");
     expect(message).toMatch(/do not change the command/i);
+  });
+});
+
+describe("adding the session-switch notice to a tool result", () => {
+  const IMAGE = { type: "image", data: "AAAA", mimeType: "image/png" };
+  const NOTICE = "Sandbox mode for this session is now full-access.";
+
+  it("keeps every part the tool returned and appends the notice", () => {
+    const noticed = withSandboxNotice(
+      { content: [{ type: "text", text: "here is the screenshot" }, IMAGE], isError: false },
+      NOTICE,
+    );
+
+    expect(noticed.content).toEqual([
+      { type: "text", text: "here is the screenshot" },
+      IMAGE,
+      { type: "text", text: NOTICE },
+    ]);
+  });
+
+  it("leaves the result alone when the call has no notice to add", () => {
+    const result = { content: [IMAGE] };
+
+    expect(withSandboxNotice(result, null)).toBe(result);
   });
 });

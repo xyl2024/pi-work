@@ -79,7 +79,7 @@ function recordingAsker(verdict: "allow" | "allow-session" | "reject" | "cancel"
     seen.push(request);
     if (verdict === "allow") return { decision: "allow", scope: "once" };
     if (verdict === "allow-session") return { decision: "allow", scope: "session" };
-    if (verdict === "reject") return { decision: "deny", reason: "Denied by user: one-shot escalation to full-access mode" };
+    if (verdict === "reject") return { decision: "deny", reason: "Denied by user: the escalation to full-access mode" };
     return { decision: "deny", reason: "Denied: the approval request was cancelled before anyone answered." };
   };
   return { ask, seen };
@@ -142,7 +142,7 @@ describe("a bash call that asks for a wider mode", () => {
     expect(existsSync(marker)).toBe(false);
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain(sandboxDenialMarker("workspace-write"));
-    expect(textOf(result)).toContain("Denied by user: one-shot escalation to full-access mode");
+    expect(textOf(result)).toContain("Denied by user: the escalation to full-access mode");
     expect(result.structuredContent?.sandbox).toEqual({
       mode: "workspace-write",
       denied: true,
@@ -267,7 +267,7 @@ describe("a file call that asks for a wider mode", () => {
     expect(existsSync(target)).toBe(false);
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain(sandboxDenialMarker("workspace-write"));
-    expect(textOf(result)).toContain("Denied by user: one-shot escalation to full-access mode");
+    expect(textOf(result)).toContain("Denied by user: the escalation to full-access mode");
     expect(result.structuredContent?.sandbox).toMatchObject({ mode: "workspace-write", denied: true });
   });
 
