@@ -12,14 +12,14 @@ describe("cwd default tool set", () => {
     const cwd = join(sandbox.root, "project");
     mkdirSync(cwd, { recursive: true });
 
-    expect(DEFAULT_CWD_TOOL_NAMES).toEqual(["bash", "read", "edit", "write", "wait_command", "pi-work_ui"]);
+    expect(DEFAULT_CWD_TOOL_NAMES).toEqual(["bash", "read", "edit", "write", "wait_command", "pi_work_ui"]);
     expect(resolveCwdToolSelection(cwd)).toEqual([
       "bash",
       "read",
       "edit",
       "write",
       "wait_command",
-      "pi-work_ui",
+      "pi_work_ui",
     ]);
   });
 

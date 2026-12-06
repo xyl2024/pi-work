@@ -6,7 +6,7 @@ export const DEFAULT_CWD_TOOL_NAMES: readonly string[] = [
   "edit",
   "write",
   "wait_command",
-  "pi-work_ui",
+  "pi_work_ui",
 ];
 
 export function expandToolPatterns(patterns: readonly string[], allToolNames: readonly string[]): string[] {

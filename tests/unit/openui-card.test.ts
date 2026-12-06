@@ -34,7 +34,7 @@ function uiCall(input: Record<string, unknown>): ToolCallContent {
   return {
     type: "toolCall",
     toolCallId: "call-1",
-    toolName: "pi-work_ui",
+    toolName: "pi_work_ui",
     input,
   } as unknown as ToolCallContent;
 }
@@ -96,9 +96,9 @@ async function mount(block: ToolCallContent, options: MountOptions = {}): Promis
   await render(block, options);
 }
 
-function recordingReply(): { sent: string[]; reply: PiWorkUiReplyHandler } {
-  const sent: string[] = [];
-  return { sent, reply: { send: (text) => sent.push(text), fill: (text) => sent.push(text) } };
+function recordingReply(): { filled: string[]; reply: PiWorkUiReplyHandler } {
+  const filled: string[] = [];
+  return { filled, reply: { send: (text) => filled.push(text), fill: (text) => filled.push(text) } };
 }
 
 function clickButton(label: string): void {  const target = [...container.querySelectorAll("button")].find((button) => button.textContent === label);
@@ -130,20 +130,20 @@ function openSource(): void {
   });
 }
 
-describe("the pi-work_ui render call", () => {
+describe("the pi_work_ui render call", () => {
   it("shows the submitted interface instead of a tool row", async () => {
     await mount(uiCall({ action: "render", ui: PROGRAM }));
 
     expect(container.textContent).toContain("Deploy summary");
     expect(container.textContent).toContain("Deploy to staging");
-    expect(container.textContent).not.toContain("pi-work_ui");
+    expect(container.textContent).not.toContain("Visual reply");
   });
 
   it("keeps a plain tool row for the other actions", async () => {
     await mount(uiCall({ action: "list" }));
 
     expect(container.textContent).not.toContain("Deploy summary");
-    expect(container.textContent).toContain("pi-work_ui");
+    expect(container.textContent).toContain("Visual reply");
   });
 
   it("falls back to the tool row when the render was rejected", async () => {
@@ -151,7 +151,7 @@ describe("the pi-work_ui render call", () => {
 
     expect(container.querySelector("[data-openui-card]")).toBeNull();
     expect(container.textContent).not.toContain("Deploy summary");
-    expect(container.textContent).toContain("pi-work_ui");
+    expect(container.textContent).toContain("Visual reply");
   });
 
   it("keeps a plain tool row for a call that is not the ui tool", async () => {
@@ -199,29 +199,29 @@ describe("the interface card", () => {
     expect(container.textContent).not.toContain("This card could not be displayed");
   });
 
-  it("stays inert where nothing can be sent", async () => {
+  it("stays inert where nothing can be filled", async () => {
     await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true });
 
     expect(container.querySelector("[data-openui-card]")?.hasAttribute("inert")).toBe(true);
   });
 
-  it("replies with the button label once a reply can be sent", async () => {
-    const { sent, reply } = recordingReply();
+  it("fills the composer with the button label without sending it", async () => {
+    const { filled, reply } = recordingReply();
     await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true, reply });
 
     expect(container.querySelector("[data-openui-card]")?.hasAttribute("inert")).toBe(false);
     clickButton("Deploy to staging");
 
-    expect(sent).toEqual(["[pi-work-ui reply]\nDeploy to staging"]);
+    expect(filled).toEqual(["[pi-work-ui reply]\nDeploy to staging"]);
   });
 
-  it("replies with every filled field and the label last", async () => {
-    const { sent, reply } = recordingReply();
+  it("fills every filled field with the label last", async () => {
+    const { filled, reply } = recordingReply();
     await mount(uiCall({ action: "render", ui: FORM_PROGRAM }), { settled: true, reply });
     typeInto("destination", "Paris");
     clickButton("Book");
 
-    expect(sent).toEqual(["[pi-work-ui reply]\ndestination: Paris\nBook"]);
+    expect(filled).toEqual(["[pi-work-ui reply]\ndestination: Paris\nBook"]);
   });
 });
 

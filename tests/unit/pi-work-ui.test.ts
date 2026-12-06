@@ -67,11 +67,11 @@ describe("visual replies prompt injection", () => {
   });
 
   it("omits the ui block when the tool is not in the session", () => {
-    expect(visualRepliesPromptBlock(true, (name) => name !== "pi-work_ui")).toBeNull();
+    expect(visualRepliesPromptBlock(true, (name) => name !== "pi_work_ui")).toBeNull();
   });
 
   it("injects the ui block when the switch is on and the tool is present", () => {
-    expect(visualRepliesPromptBlock(true, (name) => name === "pi-work_ui")).toBe(
+    expect(visualRepliesPromptBlock(true, (name) => name === "pi_work_ui")).toBe(
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     );
   });
@@ -79,11 +79,11 @@ describe("visual replies prompt injection", () => {
   it("injects the tool block and no fence protocol", () => {
     const block = visualRepliesPromptBlock(true, () => true)!;
     expect(block).not.toContain("fenced");
-    expect(block).toContain("`pi-work_ui` tool");
+    expect(block).toContain("`pi_work_ui` tool");
   });
 });
 
-describe("pi-work_ui tool prompt block", () => {
+describe("pi_work_ui tool prompt block", () => {
   const block = PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK;
 
   it("spells out the call order", () => {

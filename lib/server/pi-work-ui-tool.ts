@@ -111,7 +111,7 @@ export const piWorkUiTool = defineTool<typeof PiWorkUiParams, PiWorkUiToolDetail
   promptSnippet:
     "Draw a card, chart, table or form in the conversation: list the components, read the schema you need, then render an OpenUI Lang program.",
   promptGuidelines: [
-    "Call pi-work_ui list once at the start of the session before the first card; after that, search + get_schema are enough.",
+    "Call pi_work_ui list once at the start of the session before the first card; after that, search + get_schema are enough.",
     "If render returns validation errors, fix the program and call render again instead of describing the failure in your reply.",
   ],
   async execute(_toolCallId, params) {

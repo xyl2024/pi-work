@@ -274,6 +274,7 @@ export const EN_TRANSLATIONS = {
   "Celebrate": "Celebrate",
   "Ask user questions": "Ask user questions",
   "Call platform capability": "Call platform capability",
+  "Visual reply": "Visual reply",
   "List background jobs": "List background jobs",
   "Background jobs": "Background jobs",
   "Failed to load background jobs": "Failed to load background jobs",

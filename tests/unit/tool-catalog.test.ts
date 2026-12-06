@@ -45,7 +45,7 @@ describe("declarable tool catalog", () => {
 
   it("offers the visual replies tool with its action schema when the switch is on", () => {
     const tool = listDeclarableTools({ cwd: process.cwd(), source: "user", visualRepliesEnabled: true }).find(
-      (entry) => entry.name === "pi-work_ui",
+      (entry) => entry.name === "pi_work_ui",
     );
     expect(tool?.active).toBe(true);
     expect(tool?.parameters).toMatchObject({ type: "object", properties: { action: {} } });
@@ -53,7 +53,7 @@ describe("declarable tool catalog", () => {
 
   it("hides the visual replies tool when the switch is off", () => {
     const tools = names(listDeclarableTools({ cwd: process.cwd(), source: "user", visualRepliesEnabled: false }));
-    expect(tools).not.toContain("pi-work_ui");
+    expect(tools).not.toContain("pi_work_ui");
     expect(tools).toContain("ask_user_questions");
   });
 

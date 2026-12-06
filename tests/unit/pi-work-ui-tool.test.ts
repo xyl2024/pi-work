@@ -26,10 +26,10 @@ const run = async (params: Params) =>
 const textOf = (result: { content: unknown }): string =>
   (result.content as Array<{ type: string; text?: string }>).map((part) => part.text ?? "").join("");
 
-describe("pi-work_ui identity", () => {
+describe("pi_work_ui identity", () => {
   it("is named like the other pi-work tools", () => {
-    expect(piWorkUiTool.name).toBe("pi-work_ui");
-    expect(PI_WORK_UI_TOOL_NAME).toBe("pi-work_ui");
+    expect(piWorkUiTool.name).toBe("pi_work_ui");
+    expect(PI_WORK_UI_TOOL_NAME).toBe("pi_work_ui");
   });
 
   it("declares the four actions and their arguments in the parameter schema", () => {
@@ -43,7 +43,7 @@ describe("pi-work_ui identity", () => {
   });
 });
 
-describe("pi-work_ui list", () => {
+describe("pi_work_ui list", () => {
   it("returns every component grouped, without echoing the schema", async () => {
     const text = textOf(await run({ action: PI_WORK_UI_LIST_ACTION }));
 
@@ -55,7 +55,7 @@ describe("pi-work_ui list", () => {
   });
 });
 
-describe("pi-work_ui search", () => {
+describe("pi_work_ui search", () => {
   it("finds components by an English keyword and by a Chinese one", async () => {
     const english = textOf(await run({ action: PI_WORK_UI_SEARCH_ACTION, query: "chart" }));
     const chinese = textOf(await run({ action: PI_WORK_UI_SEARCH_ACTION, query: "图表" }));
@@ -73,7 +73,7 @@ describe("pi-work_ui search", () => {
   });
 });
 
-describe("pi-work_ui get_schema", () => {
+describe("pi_work_ui get_schema", () => {
   it("returns the requested signatures in one call", async () => {
     const text = textOf(
       await run({ action: PI_WORK_UI_GET_SCHEMA_ACTION, names: ["Table", "BarChart"] }),
@@ -95,7 +95,7 @@ describe("pi-work_ui get_schema", () => {
   });
 });
 
-describe("pi-work_ui render", () => {
+describe("pi_work_ui render", () => {
   it("accepts a valid program with a one-line confirmation and no program echo", async () => {
     const result = await run({ action: PI_WORK_UI_RENDER_ACTION, ui: validProgram });
     const text = textOf(result);

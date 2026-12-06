@@ -208,7 +208,7 @@ function PiWorkUiCardBlock({ program, isStreaming, reply }: { program: string; i
     if (!reply) return;
     const text = composePiWorkUiReply({ actionLabel: event.humanFriendlyMessage, formState: event.formState ?? stateRef.current });
     if (text === PI_WORK_UI_REPLY_MARKER) return;
-    reply.send(text);
+    reply.fill(text);
   };
 
   const trackState = (state: Record<string, unknown>) => {

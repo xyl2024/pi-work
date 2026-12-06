@@ -99,7 +99,7 @@ describe("translateSystemPrompt", () => {
     }
   });
 
-  it("keeps the pi-work_ui tool block in english", () => {
+  it("keeps the pi_work_ui tool block in english", () => {
     expect(translateSystemPrompt(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK, "zh")).toBe(
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     );

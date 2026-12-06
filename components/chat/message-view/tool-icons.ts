@@ -1,4 +1,4 @@
-import { Blocks, CircleStop, Globe, Hourglass, List, MessageCircleQuestion, PartyPopper, Puzzle, Search, Bot, FilePen, FilePlus, FileText, SquareTerminal } from "lucide-react";
+import { Blocks, CircleStop, Globe, Hourglass, LayoutDashboard, List, MessageCircleQuestion, PartyPopper, Puzzle, Search, Bot, FilePen, FilePlus, FileText, SquareTerminal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ToolIconName } from "@/lib/shared/tool-call-display";
 
@@ -16,5 +16,6 @@ export const TOOL_ICON_MAP: Record<ToolIconName, LucideIcon> = {
   hourglass: Hourglass,
   "circle-stop": CircleStop,
   list: List,
+  "layout-dashboard": LayoutDashboard,
   blocks: Blocks,
 };
