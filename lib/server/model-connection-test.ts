@@ -1,4 +1,5 @@
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { randomUUID } from "crypto";
 import type { ModelConnectionTestResult } from "@/lib/shared/model-connection-test";
 
 const PROMPT = "Reply with exactly: OK";
@@ -57,6 +58,7 @@ export async function testModelConnection(
       messages: [{ role: "user", content: PROMPT, timestamp: Date.now() }],
     }, {
       signal, timeoutMs: 60_000, maxRetries: 0, maxTokens: 128,
+      sessionId: `pi-work-model-test-${randomUUID()}`,
       transformHeaders(headers) {
         for (const [key, value] of Object.entries(headers)) {
           if (typeof value === "string" && /authorization|cookie|key|token|secret/i.test(key)) secrets.push(value);

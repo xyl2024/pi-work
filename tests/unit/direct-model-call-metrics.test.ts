@@ -309,7 +309,19 @@ describe("translate direct calls", () => {
 
 describe("auto-name direct calls", () => {
   it("keeps the one-shot result behaviour and records one auto-name call", async () => {
-    mocks.create.mockResolvedValue(scriptedRuntime());
+    const base = scriptedRuntime() as unknown as {
+      stream: (model: unknown, context: unknown, options?: { sessionId?: string }) => AssistantMessageEventStream;
+      streamSimple: (model: unknown, context: unknown, options?: { sessionId?: string }) => AssistantMessageEventStream;
+    };
+    const routingIds: (string | undefined)[] = [];
+    const record = (call: typeof base.stream) =>
+      (model: unknown, context: unknown, options?: { sessionId?: string }) => {
+        routingIds.push(options?.sessionId);
+        return call(model, context, options);
+      };
+    base.stream = record(base.stream.bind(base));
+    base.streamSimple = record(base.streamSimple.bind(base));
+    mocks.create.mockResolvedValue(base as unknown as ModelRuntime);
 
     const sessionId = "auto-name-session";
     const file = join(dir, `${sessionId}.jsonl`);
@@ -331,6 +343,7 @@ describe("auto-name direct calls", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ name: `${SAMPLE.firstText}${SAMPLE.secondText}` });
+    expect(routingIds).toEqual([sessionId]);
 
     const { rows, total } = await queryCalls();
     expect(total).toBe(1);

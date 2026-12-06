@@ -144,6 +144,7 @@ export async function POST(
             systemPrompt: AUTO_NAME_SYSTEM_PROMPT,
             thinkingLevel: "off",
             timeoutMs: 50_000,
+            sessionId: id,
             ...(provider && modelId ? { provider, modelId } : {}),
           }),
       );

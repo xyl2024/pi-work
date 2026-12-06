@@ -53,6 +53,7 @@ export interface SuggestedPromptGenerationOptions {
   timeoutMs: number;
   provider?: string;
   modelId?: string;
+  sessionId?: string;
 }
 
 export type SuggestedPromptGenerator = (
@@ -147,6 +148,7 @@ export async function suggestForSession(
     systemPrompt: SUGGESTED_PROMPT_SYSTEM_PROMPT,
     thinkingLevel: "off",
     timeoutMs: SUGGESTED_PROMPT_TIMEOUT_MS,
+    sessionId: input.sessionId,
     ...(provider && modelId ? { provider, modelId } : {}),
   };
 

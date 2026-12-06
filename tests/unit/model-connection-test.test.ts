@@ -7,6 +7,8 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({ ModelRuntime: { create: mock
 import { redactConnectionDiagnostics, testModelConnection } from "@/lib/server/model-connection-test";
 import { POST } from "@/app/api/models-config/test/route";
 
+const OPENCODE_SESSION_ID = /^pi-work-model-test-[0-9a-f-]{36}$/;
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.create.mockResolvedValue(mocks);
@@ -47,6 +49,19 @@ describe("model connection diagnostics", () => {
     expect(result.diagnostics).not.toContain("custom-secret");
     expect(result.diagnostics).not.toContain("private");
     expect(mocks.streamSimple.mock.calls[0][2]).toMatchObject({ maxRetries: 0, maxTokens: 128 });
+    expect(mocks.streamSimple.mock.calls[0][2].sessionId).toMatch(OPENCODE_SESSION_ID);
+  });
+
+  it("gives every probe its own routing session id", async () => {
+    mocks.streamSimple.mockReturnValue({
+      async *[Symbol.asyncIterator]() {},
+      result: async () => ({ stopReason: "stop", content: [] }),
+    });
+    await testModelConnection("test", "model", new AbortController().signal);
+    await testModelConnection("test", "model", new AbortController().signal);
+    const [first, second] = mocks.streamSimple.mock.calls.map((call) => call[2].sessionId);
+    expect(first).toMatch(OPENCODE_SESSION_ID);
+    expect(second).not.toBe(first);
   });
 
   it("treats upstream error messages as failure and redacts echoed credentials", async () => {

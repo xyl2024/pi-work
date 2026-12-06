@@ -23,6 +23,7 @@ export interface DirectPromptOptions {
   modelId?: string;
   thinkingLevel?: ThinkingLevel;
   timeoutMs?: number;
+  sessionId?: string;
 }
 
 function buildEmptyResourceLoader(systemPrompt: string): ResourceLoader {
@@ -74,13 +75,14 @@ export async function createDirectLlmSession(
   modelId: string,
   systemPrompt: string,
   thinkingLevel: ThinkingLevel = "off",
+  sessionId?: string,
 ): Promise<AgentSession> {
   const runtime = await getDirectRuntime();
   const model = runtime.getModel(provider, modelId);
   if (!model) throw new Error(`Model not available: ${provider}/${modelId}`);
 
   const { session } = await createAgentSession({
-    sessionManager: SessionManager.inMemory(),
+    sessionManager: SessionManager.inMemory(undefined, sessionId ? { id: sessionId } : undefined),
     settingsManager: SettingsManager.inMemory({}),
     resourceLoader: buildEmptyResourceLoader(systemPrompt),
     modelRuntime: runtime,
@@ -101,6 +103,7 @@ export async function directPrompt(promptText: string, opts: DirectPromptOptions
     resolved.modelId,
     opts.systemPrompt,
     thinkingLevel,
+    opts.sessionId,
   );
 
   let fullText = "";
