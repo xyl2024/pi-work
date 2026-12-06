@@ -6,7 +6,7 @@ import { CELEBRATE_TOOL_NAME, type CelebrateDetails } from "./celebrate-tool-typ
 import type { UiSoundEventId } from "./config-types";
 import { normalizeToolCalls } from "./normalize";
 import { extractMessageText } from "./message-content";
-import { parseSkillBlock, parseSkillCommand } from "./skill-block";
+import { parseSkillBlocks, parseSkillCommands } from "./skill-block";
 import {
   mergeInFlightToolPartialResult,
   patchSessionRuntimeState,
@@ -699,16 +699,16 @@ function reduceReducedSessionEvent(
             : [...previous, normalized]);
       }
       if (completed?.role === "user") {
-        const skillBlock = parseSkillBlock(extractMessageText(completed));
+        const skillBlocks = parseSkillBlocks(extractMessageText(completed));
         next = patchSessionRuntimeState(next, "messages", (previous) => {
           const idx = previous.findLastIndex((m) => m.role === "user");
           if (idx === -1) return previous;
           const existing = previous[idx];
           if (existing.role !== "user") return previous;
-          const command = skillBlock ? parseSkillCommand(extractMessageText(existing)) : null;
-          const replaceContent = command && skillBlock
-            && command.name === skillBlock.name
-            && command.userMessage === skillBlock.userMessage;
+          const command = skillBlocks ? parseSkillCommands(extractMessageText(existing)) : null;
+          const replaceContent = command && skillBlocks
+            && command.names.join("\u0000") === skillBlocks.skills.map((skill) => skill.name).join("\u0000")
+            && command.userMessage === skillBlocks.userMessage;
           const mergeOrigin = event.origin && existing.origin === undefined;
           if (!replaceContent && !mergeOrigin) return previous;
           const merged = {

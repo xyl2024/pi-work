@@ -41,7 +41,7 @@ import {
   type SandboxMode,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
-import { parseSkillCommand } from "@/lib/shared/skill-block";
+import { parseSkillCommands } from "@/lib/shared/skill-block";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type {
   AgentPhase,
@@ -433,7 +433,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
             ? { sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY, mode: newSessionSandboxMode } }
             : {}),
         });
-        if (parseSkillCommand(message)) void loadSession(realId);
+        if (parseSkillCommands(message)) void loadSession(realId);
       } else if (session) {
         await ensureEventsConnected(session.id);
         await sendAgentCommand(session.id, {

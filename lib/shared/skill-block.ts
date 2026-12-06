@@ -2,25 +2,41 @@ export interface ParsedSkillBlock {
   name: string;
   location: string;
   content: string;
-  userMessage?: string;
 }
 
-export function parseSkillCommand(text: string): { name: string; userMessage?: string } | null {
-  const match = text.match(/^\/skill:([^\s]+)(?: ([\s\S]*))?$/);
-  if (!match) return null;
-  return { name: match[1], userMessage: match[2]?.trim() || undefined };
+const SKILL_COMMAND_RE = /^\/skill:([^\s]+)(?: |$)/;
+const SKILL_BLOCK_RE = /^<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>/;
+
+export function parseSkillCommands(
+  text: string,
+): { names: string[]; userMessage?: string } | null {
+  const names: string[] = [];
+  let rest = text;
+
+  while (rest) {
+    const match = rest.match(SKILL_COMMAND_RE);
+    if (!match) break;
+    if (!names.includes(match[1])) names.push(match[1]);
+    rest = rest.slice(match[0].length).trimStart();
+  }
+
+  if (names.length === 0) return null;
+  return { names, userMessage: rest.trim() || undefined };
 }
 
-const SKILL_BLOCK_RE =
-  /^<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>(?:\n\n([\s\S]+))?$/;
+export function parseSkillBlocks(
+  text: string,
+): { skills: ParsedSkillBlock[]; userMessage?: string } | null {
+  const skills: ParsedSkillBlock[] = [];
+  let rest = text;
 
-export function parseSkillBlock(text: string): ParsedSkillBlock | null {
-  const match = text.match(SKILL_BLOCK_RE);
-  if (!match) return null;
-  return {
-    name: match[1],
-    location: match[2],
-    content: match[3],
-    userMessage: match[4]?.trim() || undefined,
-  };
+  while (rest.startsWith("<skill ")) {
+    const match = rest.match(SKILL_BLOCK_RE);
+    if (!match) break;
+    skills.push({ name: match[1], location: match[2], content: match[3] });
+    rest = rest.slice(match[0].length).replace(/^\n\n/, "");
+  }
+
+  if (skills.length === 0) return null;
+  return { skills, userMessage: rest.trim() || undefined };
 }

@@ -13,7 +13,7 @@ import { SmartImage } from "../../ui/SmartImage";
 import { type ImageItem } from "@/components/renderers/ImageLightbox";
 import { highlightKeywords, formatTime } from "./utils";
 import { extractMessageImages, extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
-import { parseSkillBlock, parseSkillCommand } from "@/lib/shared/skill-block";
+import { parseSkillBlocks, parseSkillCommands } from "@/lib/shared/skill-block";
 import { PuzzleIcon } from "../../ui/icons";
 import type { ImageContent, UserMessage } from "@/lib/shared/types";
 
@@ -72,8 +72,11 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
   }, []);
 
   const content = extractMessageText(message);
-  const skillBlock = parseSkillBlock(content);
-  const skillInvocation = skillBlock ?? parseSkillCommand(content);
+  const skillBlocks = parseSkillBlocks(content);
+  const skillCommands = skillBlocks ? null : parseSkillCommands(content);
+  const skillNames = skillBlocks?.skills.map((skill) => skill.name) ?? skillCommands?.names ?? [];
+  const skillContent = skillBlocks ? skillBlocks.skills.map((skill) => skill.content).join("\n\n") : content;
+  const skillUserMessage = skillBlocks?.userMessage ?? skillCommands?.userMessage;
   const imageBlocks: ImageContent[] = extractMessageImages(message);
   const imageGallery: ImageItem[] = imageBlocks.map((image) => ({
     alt: "",
@@ -206,19 +209,22 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
               </div>
             )}
 
-            {skillInvocation ? (
+            {skillNames.length > 0 ? (
               <>
-                <div style={{ marginBottom: skillInvocation.userMessage ? 8 : 0 }}>
-                  <SkillInvocationPill
-                    name={skillInvocation.name}
-                    expanded={skillExpanded}
-                    onToggle={() => setSkillExpanded((v) => !v)}
-                  />
+                <div style={{ marginBottom: skillUserMessage ? 8 : 0, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {skillNames.map((name, index) => (
+                    <SkillInvocationPill
+                      key={`${name}-${index}`}
+                      name={name}
+                      expanded={skillExpanded}
+                      onToggle={() => setSkillExpanded((v) => !v)}
+                    />
+                  ))}
                 </div>
                 {skillExpanded && (
                   <div
                     style={{
-                      marginBottom: skillInvocation.userMessage ? 8 : 0,
+                      marginBottom: skillUserMessage ? 8 : 0,
                       padding: "8px 10px",
                       background: "color-mix(in srgb, var(--accent) 6%, transparent)",
                       borderLeft: "3px solid color-mix(in srgb, var(--accent) 35%, transparent)",
@@ -231,12 +237,12 @@ function UserMessageViewInner({ message, isFocused, onNavigate, branchAnchorEntr
                       wordBreak: "break-word",
                     }}
                   >
-                    {skillBlock?.content ?? content}
+                    {skillContent}
                   </div>
                 )}
-                {skillInvocation.userMessage && (
+                {skillUserMessage && (
                   <div style={USER_TEXT_STYLE}>
-                    {highlightKeywords(skillInvocation.userMessage, keywords, isSearchMatch)}
+                    {highlightKeywords(skillUserMessage, keywords, isSearchMatch)}
                   </div>
                 )}
               </>

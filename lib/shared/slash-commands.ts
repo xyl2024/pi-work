@@ -54,18 +54,37 @@ function slashMatchScore(item: SlashResource, q: string): number | null {
   return null;
 }
 
-export function formatSlashContent(item: SlashResource, argsString = ""): string {
+export function formatSkillMessage(items: readonly SlashResource[], argsString = ""): string {
+  const commands = uniqueByCommand(items).map((item) => `/skill:${item.name}`);
   const args = argsString.trim();
-  return args ? `/skill:${item.name} ${args}` : `/skill:${item.name}`;
+  return args ? [...commands, args].join(" ") : commands.join(" ");
 }
 
-export function findDirectSlashResource(message: string, resources: SlashResource[]): { item: SlashResource; args: string } | null {
-  const match = message.trim().match(/^\/([^\s]+)(?:\s+([\s\S]*))?$/);
-  if (!match) return null;
+export function parseSlashPrefix(
+  message: string,
+  resources: readonly SlashResource[],
+): { items: SlashResource[]; args: string } | null {
+  const text = message.trimStart();
+  const items: SlashResource[] = [];
+  let rest = text;
 
-  const command = match[1];
-  const item = resources.find((resource) => resource.command === command);
-  if (!item) return null;
+  while (rest.startsWith("/")) {
+    const token = rest.slice(1).match(/^[^\s]+/)?.[0];
+    if (!token) break;
+    const item = resources.find((resource) => resource.command === token);
+    if (!item) break;
+    if (!items.some((picked) => picked.command === item.command)) items.push(item);
+    rest = rest.slice(token.length + 1).trimStart();
+  }
 
-  return { item, args: match[2] ?? "" };
+  return items.length > 0 ? { items, args: rest.trim() } : null;
+}
+
+function uniqueByCommand(items: readonly SlashResource[]): SlashResource[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.command)) return false;
+    seen.add(item.command);
+    return true;
+  });
 }

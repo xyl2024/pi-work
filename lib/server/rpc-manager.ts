@@ -29,6 +29,8 @@ import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
 import { loadPiWorkSkillsSafety } from "./pi-work-skills";
+import { expandMessageSkillCommands } from "./expand-message-skill-commands";
+import type { SkillSource } from "@/lib/shared/expand-skill-commands";
 import path from "node:path";
 
 import { recordCall } from "./token-audit-store";
@@ -124,6 +126,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private _sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY;
   private readonly piDocsManaged: boolean;
   private readonly background: boolean;
+  private readonly skillSources: readonly SkillSource[];
   private contextComposition: ContextComposition | null = null;
   private compositionRefreshId = 0;
   private pendingPromptOrigins: ReturnType<typeof buildMessageOriginEntryData>[] = [];
@@ -143,11 +146,13 @@ export class AgentSessionWrapper implements SessionRuntime {
     options: {
       piDocsManaged?: boolean;
       background?: boolean;
+      skillSources?: readonly SkillSource[];
     } = {},
   ) {
     this._sandboxPolicy = sandboxPolicy;
     this.piDocsManaged = options.piDocsManaged ?? false;
     this.background = options.background ?? false;
+    this.skillSources = options.skillSources ?? [];
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       sandboxPolicy: () => this._sandboxPolicy,
@@ -615,9 +620,13 @@ export class AgentSessionWrapper implements SessionRuntime {
     log.info("steer stopped the running turn", { sessionId: this.sessionId });
   }
 
+  private promptText(message: unknown): string {
+    return expandMessageSkillCommands(message as string, this.skillSources);
+  }
+
   private startPrompt(command: Record<string, unknown>): void {
     const images = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
-    this.inner.prompt(command.message as string, images?.length ? { images } : undefined).catch((error: unknown) => {
+    this.inner.prompt(this.promptText(command.message), images?.length ? { images } : undefined).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       log.warn("prompt failed", { sessionId: this.sessionId, error });
       this.pendingPromptOrigins = [];
@@ -782,14 +791,14 @@ export class AgentSessionWrapper implements SessionRuntime {
           this.startPrompt(command);
           return null;
         }
-        await this.inner.steer(command.message as string, steerImages?.length ? steerImages : undefined);
+        await this.inner.steer(this.promptText(command.message), steerImages?.length ? steerImages : undefined);
         return null;
       }
 
       case "follow_up": {
         const followImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
         this.recordPromptOrigin(command);
-        await this.inner.followUp(command.message as string, followImages?.length ? followImages : undefined);
+        await this.inner.followUp(this.promptText(command.message), followImages?.length ? followImages : undefined);
         return null;
       }
 
@@ -1318,7 +1327,7 @@ export async function startRpcSession(
       source,
       cwd,
       sandboxPolicy,
-      { piDocsManaged, background },
+      { piDocsManaged, background, skillSources: resourceLoader.getSkills().skills },
     );
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;

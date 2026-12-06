@@ -7,7 +7,7 @@ import { SlashCommandMenu } from "./SlashCommandMenu";
 import { FileMentionMenu } from "./FileMentionMenu";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
 import { SendModeActions } from "./SendModeActions";
-import { findDirectSlashResource, formatSlashContent, type SlashResource } from "@/lib/shared/slash-commands";
+import { formatSkillMessage, parseSlashPrefix, type SlashResource } from "@/lib/shared/slash-commands";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import type { ContextUsage, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
@@ -148,13 +148,14 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   } = useImageAttachments();
 
   const {
-    selectedSlashResource,
+    selectedSlashResources,
     slashMenuOpen,
     slashActiveIndex,
     slashQuery,
     visibleSlashResources,
     setSlashMenuOpen,
-    setSelectedSlashResource,
+    clearSelectedSlashResources,
+    removeSelectedSlashResource,
     selectSlashResource,
     handleSlashKeyDown,
     syncSlashMenuForEdit,
@@ -297,26 +298,26 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
 
   useEffect(() => {
     onDraftChange?.({
-      dirty: Boolean(value.trim() || attachedImages.length || selectedSlashResource),
+      dirty: Boolean(value.trim() || attachedImages.length || selectedSlashResources.length),
       text: value,
       imageCount: attachedImages.length,
       cursorPosition,
     });
-  }, [value, attachedImages.length, selectedSlashResource, cursorPosition, onDraftChange]);
+  }, [value, attachedImages.length, selectedSlashResources.length, cursorPosition, onDraftChange]);
 
   const buildMessage = useCallback(
     (rawMessage: string) => {
       const msg = rawMessage.trim();
-      if (selectedSlashResource) {
-        return formatSlashContent(selectedSlashResource, msg);
+      if (selectedSlashResources.length > 0) {
+        return formatSkillMessage(selectedSlashResources, msg);
       }
-      const directSlash = findDirectSlashResource(msg, slashResources);
+      const directSlash = parseSlashPrefix(msg, slashResources);
       if (directSlash) {
-        return formatSlashContent(directSlash.item, directSlash.args);
+        return formatSkillMessage(directSlash.items, directSlash.args);
       }
       return msg;
     },
-    [selectedSlashResource, slashResources],
+    [selectedSlashResources, slashResources],
   );
 
   const handleSend = useCallback(() => {
@@ -328,13 +329,13 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     exitHistoryMode();
     setValue("");
     setCursorPosition(0);
-    setSelectedSlashResource(null);
+    clearSelectedSlashResources();
     setSlashMenuOpen(false);
     clearImages();
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-  }, [value, attachedImages, isStreaming, onSend, clearImages, buildMessage, exitHistoryMode, setSelectedSlashResource, setSlashMenuOpen, voiceInputPhase, cancelVoiceInput]);
+  }, [value, attachedImages, isStreaming, onSend, clearImages, buildMessage, exitHistoryMode, clearSelectedSlashResources, setSlashMenuOpen, voiceInputPhase, cancelVoiceInput]);
 
   const [pendingFollowUps, setPendingFollowUps] = useState<PendingFollowUp[]>([]);
   const followUpIdRef = useRef(0);
@@ -362,11 +363,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     }
     setValue("");
     setCursorPosition(0);
-    setSelectedSlashResource(null);
+    clearSelectedSlashResources();
     setSlashMenuOpen(false);
     clearImages();
     if (textareaRef.current) textareaRef.current.style.height = "auto";
-  }, [value, attachedImages, onSteer, clearImages, buildMessage, setSelectedSlashResource, setSlashMenuOpen]);
+  }, [value, attachedImages, onSteer, clearImages, buildMessage, clearSelectedSlashResources, setSlashMenuOpen]);
 
   const handleInput = useCallback(() => {
     const ta = textareaRef.current;
@@ -386,7 +387,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
         onSlashAction?.(builtinAction.command);
         setValue("");
         setCursorPosition(0);
-        setSelectedSlashResource(null);
+        clearSelectedSlashResources();
         setSlashMenuOpen(false);
         if (textareaRef.current) textareaRef.current.style.height = "auto";
         return true;
@@ -399,17 +400,17 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       }
       return true;
     },
-    [value, onSlashAction, handleSend, sendQueued, isStreaming, onSteer, setSelectedSlashResource, setSlashMenuOpen, enterToSend],
+    [value, onSlashAction, handleSend, sendQueued, isStreaming, onSteer, clearSelectedSlashResources, setSlashMenuOpen, enterToSend],
   );
 
   const handleShiftBackspaceClear = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-      if (!(selectedSlashResource && e.shiftKey && e.key === "Backspace")) return false;
+      if (!(selectedSlashResources.length > 0 && e.shiftKey && e.key === "Backspace")) return false;
       e.preventDefault();
-      setSelectedSlashResource(null);
+      clearSelectedSlashResources();
       return true;
     },
-    [selectedSlashResource, setSelectedSlashResource],
+    [selectedSlashResources, clearSelectedSlashResources],
   );
 
   const handleThinkingTab = useCallback(
@@ -518,7 +519,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     },
   }));
 
-  const canQueue = !disabled && (!!value.trim() || attachedImages.length > 0 || !!selectedSlashResource);
+  const canQueue = !disabled && (!!value.trim() || attachedImages.length > 0 || selectedSlashResources.length > 0);
   const canSend = canQueue && !sessionBusy;
 
   return (
@@ -576,11 +577,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
         {!hideToolbar && attachFiles && (
           <ChatInputAttachments
             images={attachedImages}
-            selectedSlashResource={selectedSlashResource}
+            selectedSlashResources={selectedSlashResources}
             pendingFollowUps={pendingFollowUps}
             onRemoveFollowUp={(id) => setPendingFollowUps((prev) => prev.filter((entry) => entry.id !== id))}
             onRemoveImage={removeImage}
-            onRemoveSlashResource={() => setSelectedSlashResource(null)}
+            onRemoveSlashResource={removeSelectedSlashResource}
           />
         )}
 

@@ -55,7 +55,7 @@ describe("ChatInputAttachments", () => {
     container?.remove();
   });
 
-  function render(images: typeof image[] = [], selectedSlashResource: SlashResource | null = null) {
+  function render(images: typeof image[] = [], selectedSlashResources: SlashResource[] = []) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -66,7 +66,7 @@ describe("ChatInputAttachments", () => {
           null,
           createElement(ChatInputAttachments, {
             images,
-            selectedSlashResource,
+            selectedSlashResources,
             onRemoveImage: () => undefined,
             onRemoveSlashResource: () => undefined,
           }),
@@ -75,8 +75,8 @@ describe("ChatInputAttachments", () => {
     });
   }
 
-  it("renders images before the selected skill chip", () => {
-    render([image], skill);
+  it("renders images before the selected skill chips", () => {
+    render([image], [skill]);
 
     const sections = Array.from(container.firstElementChild?.children ?? []);
     expect(sections[0]?.querySelector("img")).toBeTruthy();
@@ -89,8 +89,8 @@ describe("ChatInputAttachments", () => {
     expect(row?.getAttribute("style")).toContain("overflow-x: auto");
   });
 
-  it("renders only the selected skill chip without an image list", () => {
-    render([], skill);
+  it("renders only the selected skill chips without an image list", () => {
+    render([], [skill]);
 
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toContain("/skill:code-review");
@@ -101,6 +101,13 @@ describe("ChatInputAttachments", () => {
 
     expect(container.querySelector("img")).not.toBeNull();
     expect(container.textContent).not.toContain("/skill:");
+  });
+
+  it("renders one chip per selected skill", () => {
+    render([], [skill, { ...skill, name: "tdd", command: "skill:tdd" }]);
+
+    expect(container.textContent).toContain("/skill:code-review");
+    expect(container.textContent).toContain("/skill:tdd");
   });
 
   it("renders nothing without attachments", () => {
