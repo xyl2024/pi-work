@@ -198,6 +198,13 @@ function TreeNode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey]);
 
+  const rowRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    rowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
   const handleClick = useCallback(() => {
     if (renaming) return;
     if (node.isDir) {
@@ -412,6 +419,7 @@ function TreeNode({
   return (
     <div>
       <div
+        ref={rowRef}
         draggable={!renaming && !readOnly}
         onDragStart={(e) => {
           if (readOnly) { e.preventDefault(); return; }
