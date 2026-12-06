@@ -484,7 +484,7 @@ _Avoid_: 用它指代系统提示词本身；用「记忆」指它
 _Avoid_: 把它当成第三种资源
 
 **技能（Skill）**：
-一个 SKILL.md 目录。运行时会加载的来源有三处：`~/.pi/agent/skills/`（全局）、`<cwd>/.pi/skills/`（项目）、`~/.pi-work/skills/`（Pi Work 自有，pi 的 loader 不扫描）；仓库内 `agent-skills/` 只是平台维护的分发源，需用户自行拷贝到 `~/.pi-work/skills/` 后才会生效；Docker 镜像打包时把它装进镜像内的 `~/.pi-work/skills/`，但挂载覆盖 HOME 时以宿主目录为准。它在界面上是一个**主视图**：左列按来源分组的技能列表，右列是选中技能的来源、文件清单与模型调用开关，安装是占满整块的表单；技能状态按工作目录分桶，切换目录即重载，跨目录不混。启用状态同样按工作目录分桶（`config.yaml` 的 `disabled_skills`），是 Pi Work 对来源的覆盖项。
+一个 SKILL.md 目录。运行时会加载的来源有三处：`~/.pi/agent/skills/`（全局）、`<cwd>/.pi/skills/`（项目）、`~/.pi-work/skills/`（Pi Work 自有，pi 的 loader 不扫描）；仓库内 `agent-skills/` 只是平台维护的分发源，需用户自行拷贝到 `~/.pi-work/skills/` 后才会生效；Docker 镜像打包时把它装进镜像内的 `~/.pi-work/skills/`，但挂载覆盖 HOME 时以宿主目录为准。它在界面上是一个**主视图**：左列按来源分组的技能列表，右列是选中技能的 name、description、来源、文件清单与模型调用开关，安装是占满整块的表单；技能状态按工作目录分桶，切换目录即重载，跨目录不混。模型调用只有两态：**允许模型调用**（frontmatter 无 `disable-model-invocation`）、**仅手动调用**（frontmatter 写 `disable-model-invocation: true`，pi 不列入系统提示词但可 `/skill:name` 调用）。开关写回 SKILL.md，并清掉旧版的 `disabled_skills` 覆盖项；后者仅作为读取兜底保留（ADR-0109）。
 _Avoid_: 与 `.agents/skills/`（跨仓库共享技能）混用；把 `agent-skills/` 当作会被自动加载的目录；与聊天里「这次用哪个技能」的入口（输入框 `/skill:...` 菜单、SKILL.md 文件 chip）混用；把它当作**面板视图**或右侧按钮列上的按钮（那些是右栏的会话相关视图）
 
 **技能安装（Skill install）**：

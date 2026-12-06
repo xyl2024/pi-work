@@ -1,3 +1,5 @@
+import type { SkillFrontmatterMeta } from "./skill-frontmatter";
+
 export type SkillsPage = { kind: "browse" };
 
 export interface Skill {
@@ -6,7 +8,6 @@ export interface Skill {
   filePath: string;
   baseDir: string;
   disableModelInvocation: boolean;
-  frontmatterDisabled?: boolean;
   sourceInfo: {
     source?: string;
     scope?: string;
@@ -42,6 +43,7 @@ export interface SkillDetailData {
   content: string;
   directory: string;
   files: SkillDetailFile[];
+  meta: SkillFrontmatterMeta;
 }
 
 export interface SkillSubFileResponse {

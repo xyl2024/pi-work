@@ -16,6 +16,7 @@ import {
   toggleSkillInvocation,
   useSkillsPanel,
 } from "@/lib/client/skills-panel";
+import { ManualCallBadge } from "./ManualCallBadge";
 
 export function SkillsList() {
   const { t } = useI18n();
@@ -41,13 +42,17 @@ export function SkillsList() {
         mono
         tooltip={skill.description || skill.name}
         trailing={
-          <ToggleSwitch
-            size="sm"
-            on={!skill.disableModelInvocation}
-            disabled={toggleBusy.includes(skill.filePath)}
-            label={skill.disableModelInvocation ? t("Enable") : t("Disable")}
-            onChange={(enabled) => void toggleSkillInvocation(skill.filePath, !enabled)}
-          />
+          skill.disableModelInvocation ? (
+            <ManualCallBadge />
+          ) : (
+            <ToggleSwitch
+              size="sm"
+              on
+              disabled={toggleBusy.includes(skill.filePath)}
+              label={t("Disable")}
+              onChange={() => void toggleSkillInvocation(skill.filePath, true)}
+            />
+          )
         }
       />
     )),

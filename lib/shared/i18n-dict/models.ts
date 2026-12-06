@@ -159,8 +159,7 @@ export const models = {
   "Search skills...": "搜索技能...",
   "Select a skill": "选择一个技能",
 
-  "Human Call": "人工调用",
-  "Locked": "已锁定",
+  "Manual call": "手动调用",
   "This skill sets disable-model-invocation: true in its frontmatter, so pi never lists it in the system prompt. It can still be invoked explicitly via /skill:name.": "该技能在 frontmatter 中声明了 disable-model-invocation: true，pi 不会将其列入系统提示词，只能通过 /skill:name 手动调用。",
 
   "DeepSeek thinking compat": "DeepSeek 思考兼容模式",

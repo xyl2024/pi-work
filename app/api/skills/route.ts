@@ -1,7 +1,9 @@
+import { readFileSync, writeFileSync } from "fs";
 import { NextResponse } from "next/server";
 import { DefaultResourceLoader, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { readConfig, writeConfig } from "@/lib/server/config";
 import { loadPiWorkSkills } from "@/lib/server/pi-work-skills";
+import { setFrontmatterEntry } from "@/lib/shared/skill-frontmatter";
 import type {
   Skill,
   SkillListResponse,
@@ -36,7 +38,6 @@ export async function GET(req: Request) {
     const mapped: Skill[] = allSkills.map((skill) => ({
       ...skill,
       disableModelInvocation: skill.disableModelInvocation || disabled.has(skill.filePath),
-      frontmatterDisabled: skill.disableModelInvocation === true,
     }));
     const body: SkillListResponse = { skills: mapped, diagnostics };
     return NextResponse.json(body);
@@ -61,22 +62,22 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "skill is not loaded for this cwd" }, { status: 404 });
     }
 
-    if (!disableModelInvocation && loaderSkill.disableModelInvocation) {
-      return NextResponse.json(
-        { error: "Disabled by SKILL.md frontmatter (disable-model-invocation: true); edit the frontmatter to enable it." },
-        { status: 409 },
-      );
-    }
+    const content = readFileSync(filePath, "utf-8");
+    const next = setFrontmatterEntry(
+      content,
+      "disable-model-invocation",
+      disableModelInvocation ? true : null,
+    );
+    if (next !== content) writeFileSync(filePath, next, "utf-8");
 
     const config = readConfig();
     const current = new Set(config.disabled_skills[cwd] ?? []);
-    if (disableModelInvocation) current.add(filePath);
-    else current.delete(filePath);
-
-    const disabledSkills = { ...config.disabled_skills };
-    if (current.size > 0) disabledSkills[cwd] = [...current].sort();
-    else delete disabledSkills[cwd];
-    writeConfig({ ...config, disabled_skills: disabledSkills });
+    if (current.delete(filePath)) {
+      const disabledSkills = { ...config.disabled_skills };
+      if (current.size > 0) disabledSkills[cwd] = [...current].sort();
+      else delete disabledSkills[cwd];
+      writeConfig({ ...config, disabled_skills: disabledSkills });
+    }
 
     const response: SkillToggleResponse = { success: true, disableModelInvocation };
     return NextResponse.json(response);

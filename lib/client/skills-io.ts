@@ -34,7 +34,12 @@ export async function fetchSkillDetail(filePath: string): Promise<SkillDetailDat
   const res = await fetch(`/api/skills/detail?filePath=${encodeURIComponent(filePath)}`);
   const body = (await res.json().catch(() => ({}))) as Partial<SkillDetailData> & { error?: string };
   if (!res.ok || body.error) throw new Error(body.error ?? `HTTP ${res.status}`);
-  return { content: body.content ?? "", directory: body.directory ?? "", files: body.files ?? [] };
+  return {
+    content: body.content ?? "",
+    directory: body.directory ?? "",
+    files: body.files ?? [],
+    meta: body.meta ?? { name: null, description: null },
+  };
 }
 
 export async function fetchSkillSubFile(filePath: string, subFilePath: string): Promise<string> {

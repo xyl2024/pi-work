@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { existsSync, readFileSync, readdirSync, statSync } from "fs";
 import { join, relative, extname } from "path";
 import type { SkillDetailData, SkillDetailFile, SkillSubFileResponse } from "@/lib/shared/skills";
+import { parseFrontmatter } from "@/lib/shared/skill-frontmatter";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +126,6 @@ export async function GET(req: NextRequest) {
 
   const { files } = parseDir(skillDir);
 
-  const body: SkillDetailData = { content, directory: skillDir, files };
+  const body: SkillDetailData = { content, directory: skillDir, files, meta: parseFrontmatter(content) };
   return NextResponse.json(body);
 }

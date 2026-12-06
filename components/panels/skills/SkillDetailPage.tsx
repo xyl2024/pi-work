@@ -14,7 +14,7 @@ import { skillGroup, type SkillDetailData } from "@/lib/shared/skills";
 import { fetchSkillDetail } from "@/lib/client/skills-io";
 import { toggleSkillInvocation, useSkillsPanel } from "@/lib/client/skills-panel";
 import { SkillFileRow } from "./SkillFileRow";
-import { HumanCallBadge } from "./HumanCallBadge";
+import { ManualCallBadge } from "./ManualCallBadge";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 
 export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack?: () => void }) {
@@ -67,7 +67,6 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
     });
   }, []);
 
-  const frontmatterLocked = skill?.frontmatterDisabled === true;
   const toggleLoading = toggleBusy.includes(filePath);
 
   const handleToggle = useCallback(
@@ -82,11 +81,13 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
   const toggleNode = skill ? (
     <ToggleSwitch
       on={!skill.disableModelInvocation}
-      disabled={toggleLoading || frontmatterLocked}
+      disabled={toggleLoading}
       onChange={(next) => void handleToggle(next)}
       label={skill.disableModelInvocation ? t("Enable") : t("Disable")}
     />
   ) : null;
+
+  const description = detail?.meta.description ?? skill?.description ?? null;
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
@@ -94,8 +95,8 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
         title={skill?.name ?? filePath}
         mono
         onBack={onBack ?? null}
-        badge={skill !== null && frontmatterLocked ? <HumanCallBadge /> : null}
-        actions={toggleNode !== null && !frontmatterLocked ? toggleNode : null}
+        badge={skill?.disableModelInvocation === true ? <ManualCallBadge /> : null}
+        actions={toggleNode}
         meta={
           skill !== null ? (
             <>
@@ -137,25 +138,6 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
         data-scroll-side
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 18px" }}
       >
-        {frontmatterLocked && (
-          <div
-            style={{
-              marginBottom: 12,
-              fontSize: 12,
-              lineHeight: 1.5,
-              color: "var(--text-muted)",
-              background: "var(--bg-selected)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-sm)",
-              padding: "8px 10px",
-            }}
-          >
-            {t(
-              "This skill sets disable-model-invocation: true in its frontmatter, so pi never lists it in the system prompt. It can still be invoked explicitly via /skill:name.",
-            )}
-          </div>
-        )}
-
         {toggleError && (
           <div style={{ marginBottom: 12, fontSize: 12, color: "var(--error)", wordBreak: "break-word" }}>
             {toggleError}
@@ -168,6 +150,19 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
           <div style={{ fontSize: 12, color: "var(--error)", wordBreak: "break-word" }}>{loadError}</div>
         ) : (
           <>
+            {description !== null && (
+              <p
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: 12.5,
+                  lineHeight: 1.6,
+                  color: "var(--text-muted)",
+                }}
+              >
+                {description}
+              </p>
+            )}
+
             {skillBody != null && (
               <div
                 className="markdown-body"
