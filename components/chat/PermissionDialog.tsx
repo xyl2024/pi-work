@@ -44,6 +44,9 @@ export function PermissionDialog({ request, onDecide }: Props) {
   const allowLabel = targetMode === null
     ? t("Allow once")
     : t("Allow {mode} for this call only", { mode: t(SANDBOX_MODE_LABEL[targetMode]) });
+  const allowSessionLabel = targetMode === null
+    ? null
+    : t("Allow {mode} for this session", { mode: t(SANDBOX_MODE_LABEL[targetMode]) });
 
   if (!portalEl) return null;
 
@@ -81,7 +84,7 @@ export function PermissionDialog({ request, onDecide }: Props) {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)" }}>
-          {t("One call with a wider sandbox")}
+          {t("A call needs a wider sandbox")}
         </div>
         {targetMode !== null && (
           <div style={{ fontSize: 12, color: "var(--text)" }}>{allowLabel}</div>
@@ -143,7 +146,28 @@ export function PermissionDialog({ request, onDecide }: Props) {
           >
             {allowLabel}
           </button>
+          {allowSessionLabel && (
+            <button
+              onClick={() => onDecide("allowed_session")}
+              style={{
+                padding: "6px 14px",
+                background: "transparent",
+                border: "1px solid var(--accent)",
+                borderRadius: "var(--radius-xs)",
+                color: "var(--text)",
+                cursor: "pointer",
+                fontSize: 12,
+              }}
+            >
+              {allowSessionLabel}
+            </button>
+          )}
         </div>
+        {allowSessionLabel && (
+          <div style={{ fontSize: 12, color: "var(--text-muted)", textAlign: "right" }}>
+            {t("This session stops asking after this call.")}
+          </div>
+        )}
       </div>
     </div>,
     portalEl

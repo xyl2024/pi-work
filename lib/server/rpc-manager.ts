@@ -85,6 +85,7 @@ import {
   isSandboxPolicy,
   parseSandboxPolicyInput,
   type LegacyPermissionMode,
+  type SandboxMode,
   type SandboxPolicy,
 } from "../shared/sandbox-policy";
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
@@ -157,9 +158,26 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       sandboxPolicy: () => this._sandboxPolicy,
+      grantSessionMode: (mode) => this.applySandboxMode(mode),
       unattended: () => this.background,
       audit: (entry) => log.info(`permission ${entry.phase}`, { ...entry }),
     });
+  }
+
+  private applySandboxMode(mode: SandboxMode): SandboxPolicy {
+    if (this.background) {
+      throw new Error("Sandbox mode is fixed for an unattended session");
+    }
+    this._sandboxPolicy = { ...this._sandboxPolicy, mode };
+    if (!writeSessionSandboxPolicy(this.sessionId, this._sandboxPolicy)) {
+      log.warn("failed to persist session sandbox policy", {
+        sessionId: this.sessionId,
+        mode,
+      });
+    }
+    this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
+    log.info("sandbox mode changed", { sessionId: this.sessionId, mode });
+    return this._sandboxPolicy;
   }
 
   private emit(event: SessionEvent): void {
@@ -842,19 +860,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         if (!isSandboxMode(mode)) {
           throw new Error(`Unknown sandbox mode: ${String(mode)}`);
         }
-        if (this.background) {
-          throw new Error("Sandbox mode is fixed for an unattended session");
-        }
-        this._sandboxPolicy = { ...this._sandboxPolicy, mode };
-        if (!writeSessionSandboxPolicy(this.sessionId, this._sandboxPolicy)) {
-          log.warn("failed to persist session sandbox policy", {
-            sessionId: this.sessionId,
-            mode,
-          });
-        }
-        this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
-        log.info("sandbox mode changed", { sessionId: this.sessionId, mode });
-        return { policy: this._sandboxPolicy };
+        return { policy: this.applySandboxMode(mode) };
       }
 
       case "permission_decision": {

@@ -57,6 +57,17 @@ describe("opening and deciding a gate", () => {
   });
 });
 
+describe("an approval that covers the whole session", () => {
+  it("lets the waiting call through and records the answer the person gave", async () => {
+    const { gates, audit } = makeGates();
+    const pending = gates.runPermissionGate(escalationGate());
+
+    expect(gates.resolvePermission("call-esc", "allowed_session")).toBe(true);
+    await expect(pending).resolves.toEqual({ decision: "allow" });
+    expect(audit.at(-1)).toMatchObject({ phase: "decided", decision: "allowed_session" });
+  });
+});
+
 describe("a rejection is the only other way out", () => {
   it("turns the user's rejection into a reason", async () => {
     const { gates } = makeGates();
