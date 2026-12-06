@@ -1,3 +1,5 @@
+import { parseSkillBlocks } from "./skill-block";
+
 export type AutoNameMode = "manual" | "auto";
 
 export type AutoNameAbandonReason =
@@ -34,6 +36,15 @@ export function decideAutoNameStart(input: AutoNameStartInput): AutoNameStartDec
     return { kind: "abandon", reason: "name-already-set" };
   }
   return { kind: "proceed", sessionId: input.sessionId };
+}
+
+export function buildAutoNameSourceText(firstUserMessageText: string): string {
+  const blocks = parseSkillBlocks(firstUserMessageText.trim());
+  if (!blocks) return firstUserMessageText;
+  const names = blocks.skills.map((skill) => `skill:${skill.name}`).join("、");
+  return blocks.userMessage
+    ? `用户调用了 ${names}，并发出请求或提问：${blocks.userMessage}`
+    : `用户调用了 ${names}`;
 }
 
 export interface AutoNamePromptInput {
