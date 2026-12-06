@@ -17,7 +17,7 @@
 - **全局 keyframes 的名字是跨文件契约。** `AudioPlayer`、`SessionItem`、`ToastCard`、`ThinkingPicker`、`TranslatePanel`、`TextSelectionToolbar`、`SaveButton`、`GrokBot` 以 inline style 引用这些名字，重命名等于静默废掉动画；`prefers-reduced-motion` 的抑制统一在全局声明，不在各组件各写一份。
 - **两处第三方撞名必须由全局规则兜住。** Tailwind 生成的 `.table` 工具类与 Prism 的 markdown `.table` token 同名，会把源码摊成一列，所以有专门的复位类（聊天、文件预览、SkillConfig 预览共用）；Radix Tooltip 的 `data-radix-popper-content-wrapper` 默认可命中，会吞掉底下的 hover/click，全局把它及其子树置为 `pointer-events: none`，交互式 tooltip 用 `data-interactive-tooltip` 显式 opt-out。
 - **CodeMirror 的内容层必须保持透明。** `drawSelection` 的选区层 z-index 是 -1（非 overlay 时），不透明背景会把整段选区一起藏掉；可见背景由 `.cm-editor` / `.cm-scroller` 提供。`::selection` 在 CodeMirror 内不生效（`drawSelection` 关掉了原生选区），所以在那层重放同一份 accent 水洗，且 `!important` 不能删——`oneDark` 主题在本文档之后注入且特异性更高。
-- **Monaco 的 git gutter 用整行 `border-left` 装饰类。** 目的是贴近旧 Prism 渲染的观感，同时不去和 Monaco 自己的选中/当前行样式打架。
+- **文件预览的行内差异只有四个类：`.pi-diff-line-add`、`.pi-diff-gutter-add` / `.pi-diff-gutter-del`、`.pi-diff-zone`。** Monaco 的装饰不接受 inline style，颜色只能经 class 落到 `--diff-*` token 上，所以这些类必须在全局样式表里定义；`--diff-add-bg` 只铺底、不改字色，语法高亮才不会被盖掉。`.pi-diff-gutter-*` 用整行 `border-left`，是为了不和 Monaco 自己的选中/当前行样式打架。overview ruler 只吃色值、不吃 class，颜色在绘制时用 `getComputedStyle` 从 `--diff-add-text` / `--diff-del-text` 读出，不要在 JS 里写死。删除行的 view zone 是 Monaco 布局之外的 DOM，行高与字号取自编辑器选项、左内边距取自 `contentLeft`，不写 CSS 里的固定像素。
 
 ## Considered options
 

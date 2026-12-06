@@ -68,6 +68,18 @@ export function createH5FileAccess(slug: string): FileAccess {
       );
     },
 
+    async readHeadText(_cwd, filePath) {
+      const res = await fetch(
+        `${base}/git/content?file=${encodeURIComponent(toRelative(filePath))}`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => ({ content: null }))) as {
+        content?: string | null;
+      };
+      return data.content ?? null;
+    },
+
     async loadGitStatus(): Promise<GitStatusResponse | null> {
       const res = await fetch(`${base}/git`, { cache: "no-store" });
       if (!res.ok) return null;
