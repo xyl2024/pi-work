@@ -1,6 +1,8 @@
 export const permissions = {
-  "One call with a wider sandbox": "这一次调用需要更宽的沙箱",
+  "A call needs a wider sandbox": "这次调用需要更宽的沙箱",
   "Allow {mode} for this call only": "本次允许 {mode}(仅此一次)",
+  "Allow {mode} for this session": "本会话都允许 {mode}",
+  "This session stops asking after this call.": "此后本会话不再询问。",
   "Reason: {reason}": "理由:{reason}",
   "Agent wants to run this now:": "Agent 想现在就执行:",
   "Allow once": "允许一次",

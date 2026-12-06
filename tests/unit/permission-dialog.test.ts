@@ -47,42 +47,78 @@ function buttonLabelled(label: string): HTMLButtonElement {
   return found;
 }
 
+function press(key: string): void {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
+}
+
 describe("PermissionDialog", () => {
-  it("offers exactly allowing this call and denying it", () => {
+  it("offers denying, allowing this call, and allowing the whole session", () => {
     render(REQUEST);
 
     expect(buttons().map((button) => button.textContent)).toEqual([
       "Deny",
       "Allow Full access for this call only",
+      "Allow Full access for this session",
     ]);
   });
 
-  it("names the wider mode once in the body and once on the button", () => {
-    render(REQUEST);
+  it("names the mode the session approval really grants", () => {
+    render({ ...REQUEST, targetMode: "workspace-write" });
 
-    expect(document.body.textContent).toContain("Allow Full access for this call only");
+    expect(buttons().map((button) => button.textContent)).toEqual([
+      "Deny",
+      "Allow Write this project for this call only",
+      "Allow Write this project for this session",
+    ]);
+    expect(document.body.textContent).not.toContain("Full access");
   });
 
-  it("falls back to allowing once when the request names no mode", () => {
+  it("says the session stops asking once the person allows it", () => {
+    render(REQUEST);
+
+    expect(document.body.textContent).toContain("This session stops asking after this call.");
+  });
+
+  it("offers no session-wide approval when the request names no mode", () => {
     render({ ...REQUEST, targetMode: undefined });
 
-    expect(buttonLabelled("Allow once")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("for this call only");
+    expect(buttons().map((button) => button.textContent)).toEqual(["Deny", "Allow once"]);
+    expect(document.body.textContent).not.toContain("for this session");
+    expect(document.body.textContent).not.toContain("stops asking");
+  });
+
+  it("puts the default focus on allowing this call only", () => {
+    render(REQUEST);
+
+    expect(document.activeElement).toBe(buttonLabelled("Allow Full access for this call only"));
+  });
+
+  it("keeps Escape on denying and Enter on allowing this call only", () => {
+    const onDecide = vi.fn();
+    render(REQUEST, onDecide);
+
+    press("Escape");
+    press("Enter");
+
+    expect(onDecide.mock.calls).toEqual([["rejected"], ["allowed_once"]]);
+  });
+
+  it("reports all three decisions", () => {
+    const onDecide = vi.fn();
+    render(REQUEST, onDecide);
+
+    act(() => buttonLabelled("Deny").click());
+    act(() => buttonLabelled("Allow Full access for this call only").click());
+    act(() => buttonLabelled("Allow Full access for this session").click());
+
+    expect(onDecide.mock.calls).toEqual([["rejected"], ["allowed_once"], ["allowed_session"]]);
   });
 
   it("spells out the reason the call gave", () => {
     render(REQUEST);
 
     expect(document.body.textContent).toContain("Reason: the toolchain lives outside the project");
-  });
-
-  it("reports both decisions", () => {
-    const onDecide = vi.fn();
-    render(REQUEST, onDecide);
-
-    act(() => buttonLabelled("Deny").click());
-    act(() => buttonLabelled("Allow Full access for this call only").click());
-
-    expect(onDecide.mock.calls).toEqual([["rejected"], ["allowed_once"]]);
   });
 });
