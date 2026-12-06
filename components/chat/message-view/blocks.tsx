@@ -24,13 +24,15 @@ import { MARKDOWN_COMPONENTS, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
 import { ToolCallSummary } from "./ToolCallSummary";
-import { MarkdownRuntimeProvider, useCollapseNonce, type MarkdownRuntime } from "./context";
+import { MarkdownRuntimeProvider, useCollapseNonce, usePiWorkUiReply, type MarkdownRuntime, type PiWorkUiReplyHandler } from "./context";
 import { AskUserQuestionsCard } from "@/components/chat/ask-user-questions-panel/AskUserQuestionsCard";
 import { useAskUserQuestionsRuntime } from "@/components/chat/ask-user-questions-panel/runtime";
 import { readPostedQuestions } from "@/lib/shared/ask-user-questions-session";
 import { ASK_USER_QUESTIONS_TOOL_NAME } from "@/lib/shared/ask-user-questions-tool-types";
 import { readPiWorkUiRenderProgram } from "@/lib/shared/pi-work-ui-tool-types";
-import { OpenUiCard } from "@/components/renderers/OpenUiCard";
+import { composePiWorkUiReply } from "@/lib/shared/pi-work-ui-reply";
+import { PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
+import { OpenUiCard, type OpenUiActionEvent } from "@/components/renderers/OpenUiCard";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
 export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
@@ -187,13 +189,39 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
 
 function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
   const { cardsEnabled } = useAskUserQuestionsRuntime();
+  const reply = usePiWorkUiReply();
   const program = readPiWorkUiRenderProgram(block.toolName, block.input);
-  if (program !== null) return <OpenUiCard program={program} isStreaming={result === undefined} />;
+  if (program !== null) return <PiWorkUiCardBlock program={program} isStreaming={result === undefined} reply={reply} />;
   const questions = cardsEnabled && block.toolName === ASK_USER_QUESTIONS_TOOL_NAME
     ? readPostedQuestions(result?.details)
     : null;
   if (questions) return <AskUserQuestionsCard toolCallId={block.toolCallId} questions={questions} />;
   return <GenericToolCallBlock block={block} result={result} cwd={cwd} />;
+}
+
+function PiWorkUiCardBlock({ program, isStreaming, reply }: { program: string; isStreaming: boolean; reply: PiWorkUiReplyHandler | null }) {
+  const stateRef = useRef<Record<string, unknown> | null>(null);
+
+  const handleAction = (event: OpenUiActionEvent) => {
+    if (!reply) return;
+    const text = composePiWorkUiReply({ actionLabel: event.humanFriendlyMessage, formState: event.formState ?? stateRef.current });
+    if (text === PI_WORK_UI_REPLY_MARKER) return;
+    reply.send(text);
+  };
+
+  const trackState = (state: Record<string, unknown>) => {
+    stateRef.current = state;
+  };
+
+  return (
+    <OpenUiCard
+      program={program}
+      isStreaming={isStreaming}
+      disabled={!reply}
+      onAction={reply ? handleAction : undefined}
+      onStateUpdate={reply ? trackState : undefined}
+    />
+  );
 }
 
 function GenericToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
