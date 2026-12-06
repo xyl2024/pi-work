@@ -22,7 +22,7 @@ export function ChatInputAttachments({ images, selectedSlashResources, pendingFo
 }) {
   if (images.length === 0 && selectedSlashResources.length === 0 && !(pendingFollowUps?.length)) return null;
   return (
-    <div style={{ position: "absolute", zIndex: 10, bottom: "100%", left: 0, right: "min(320px, 50%)", marginBottom: 12, display: "flex", alignItems: "center", gap: 8, overflowX: "auto", padding: "4px 4px 0" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "2px 2px 0" }}>
       <AttachmentList images={images} onRemove={onRemoveImage} />
       {selectedSlashResources.map((resource) => (
         <SlashCommandHint

@@ -574,23 +574,13 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             {t(voiceInputErrorMessageKey(voiceInput.error))}
           </div>
         )}
-        {!hideToolbar && attachFiles && (
-          <ChatInputAttachments
-            images={attachedImages}
-            selectedSlashResources={selectedSlashResources}
-            pendingFollowUps={pendingFollowUps}
-            onRemoveFollowUp={(id) => setPendingFollowUps((prev) => prev.filter((entry) => entry.id !== id))}
-            onRemoveImage={removeImage}
-            onRemoveSlashResource={removeSelectedSlashResource}
-          />
-        )}
-
         <CollapsiblePanel open={true}>
         <div
+          data-chat-input-box
           style={{
             display: "flex",
+            flexDirection: "column",
             gap: chatInputMetrics.boxGap,
-            alignItems: "center",
             background: "var(--bg)",
             border: `1.5px solid ${isStreaming
               ? "color-mix(in srgb, var(--warning) 45%, transparent)"
@@ -602,118 +592,130 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             position: "relative",
           } as React.CSSProperties}
         >
-          <textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              const pos = e.target.selectionStart ?? e.target.value.length;
-              setCursorPosition(pos);
-              syncInputMenus(e.target.value, pos);
-              if (isInHistoryMode) {
-                exitHistoryMode();
-              }
-            }}
-            onKeyDown={handleKeyDown}
-            onInput={handleInput}
-            onPaste={hideToolbar || !attachFiles ? undefined : handlePaste}
-            onSelect={(e) => {
-              const pos = e.currentTarget.selectionStart ?? value.length;
-              setCursorPosition(pos);
-              syncInputMenus(e.currentTarget.value, pos);
-            }}
-            onFocus={(e) => {
-              const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
-              setCursorPosition(pos);
-              syncInputMenus(e.currentTarget.value, pos);
-            }}
-            rows={1}
-            placeholder={selectSuggestedPromptPlaceholder({
-              suggestion: suggestedPrompt,
-              inputText: value,
-              fallback: isStreaming
-                ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
-                : slashMenu
-                  ? t("Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level")
-                  : t("⌘/Ctrl+Enter to send"),
-            })}
-            disabled={disabled}
-            style={{
-              flex: 1,
-              background: "none",
-              border: "none",
-              resize: "none",
-              color: "var(--text)",
-              fontSize: chatInputMetrics.font,
-              lineHeight: chatInputMetrics.lineHeight,
-              fontFamily: "inherit",
-              minHeight: chatInputMetrics.textAreaMinHeight,
-              maxHeight: chatInputMetrics.textAreaMaxHeight,
-              overflow: "auto",
-            }}
-            data-hide-v-scrollbar
-          />
-
-          {isStreaming && (
-            <SendModeActions
-              enabled={canQueue}
-              onSteer={onSteer ? () => sendQueued("steer") : undefined}
-              onQueue={() => sendQueued("followup")}
+          {!hideToolbar && attachFiles && (
+            <ChatInputAttachments
+              images={attachedImages}
+              selectedSlashResources={selectedSlashResources}
+              pendingFollowUps={pendingFollowUps}
+              onRemoveFollowUp={(id) => setPendingFollowUps((prev) => prev.filter((entry) => entry.id !== id))}
+              onRemoveImage={removeImage}
+              onRemoveSlashResource={removeSelectedSlashResource}
             />
           )}
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={onAbort}
+          <div style={{ display: "flex", gap: chatInputMetrics.boxGap, alignItems: "center" }}>
+            <textarea
+              ref={textareaRef}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                const pos = e.target.selectionStart ?? e.target.value.length;
+                setCursorPosition(pos);
+                syncInputMenus(e.target.value, pos);
+                if (isInHistoryMode) {
+                  exitHistoryMode();
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              onInput={handleInput}
+              onPaste={hideToolbar || !attachFiles ? undefined : handlePaste}
+              onSelect={(e) => {
+                const pos = e.currentTarget.selectionStart ?? value.length;
+                setCursorPosition(pos);
+                syncInputMenus(e.currentTarget.value, pos);
+              }}
+              onFocus={(e) => {
+                const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+                setCursorPosition(pos);
+                syncInputMenus(e.currentTarget.value, pos);
+              }}
+              rows={1}
+              placeholder={selectSuggestedPromptPlaceholder({
+                suggestion: suggestedPrompt,
+                inputText: value,
+                fallback: isStreaming
+                  ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
+                  : slashMenu
+                    ? t("Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level")
+                    : t("⌘/Ctrl+Enter to send"),
+              })}
               disabled={disabled}
-              aria-label={t("Stop")}
-              title={t("Stop")}
               style={{
-                flexShrink: 0,
-                alignSelf: "flex-end",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
-                background: "var(--error)",
+                flex: 1,
+                background: "none",
                 border: "none",
-                borderRadius: "50%",
-                color: "#fff",
-                cursor: disabled ? "not-allowed" : "pointer",
-                opacity: disabled ? 0.6 : 1,
-                boxShadow: "var(--elevation-1)",
-                transition: "background var(--dur-base), box-shadow var(--dur-base)",
+                resize: "none",
+                color: "var(--text)",
+                fontSize: chatInputMetrics.font,
+                lineHeight: chatInputMetrics.lineHeight,
+                fontFamily: "inherit",
+                minHeight: chatInputMetrics.textAreaMinHeight,
+                maxHeight: chatInputMetrics.textAreaMaxHeight,
+                overflow: "auto",
               }}
-              onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.background = "color-mix(in srgb, var(--error) 85%, #000)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "var(--error)"; }}
-            >
-              <svg width={chatInputMetrics.stopIcon} height={chatInputMetrics.stopIcon} viewBox="0 0 10 10" fill="none">
-                <rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" />
-              </svg>
-            </button>
-          ) : (
-            <button
-              onClick={handleSend}
-              disabled={!canSend}
-              aria-label={t("Send")}
-              style={{
-                flexShrink: 0,
-                alignSelf: "flex-end",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
-                background: canSend ? "var(--accent)" : "var(--bg-panel)",
-                border: "none",
-                borderRadius: "50%",
-                color: canSend ? "#fff" : "var(--text-dim)",
-                cursor: canSend ? "pointer" : "not-allowed",
-                boxShadow: canSend ? "var(--elevation-1)" : "none",
-                transition: "background var(--dur-base), box-shadow var(--dur-base)",
-              }}
-            >
-              <svg width={chatInputMetrics.sendIcon} height={chatInputMetrics.sendIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="8" y1="13" x2="8" y2="4" />
-                <polyline points="4 7.5 8 3.5 12 7.5" />
-              </svg>
-            </button>
-          )}
+              data-hide-v-scrollbar
+            />
+
+            {isStreaming && (
+              <SendModeActions
+                enabled={canQueue}
+                onSteer={onSteer ? () => sendQueued("steer") : undefined}
+                onQueue={() => sendQueued("followup")}
+              />
+            )}
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={onAbort}
+                disabled={disabled}
+                aria-label={t("Stop")}
+                title={t("Stop")}
+                style={{
+                  flexShrink: 0,
+                  alignSelf: "flex-end",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
+                  background: "var(--error)",
+                  border: "none",
+                  borderRadius: "50%",
+                  color: "#fff",
+                  cursor: disabled ? "not-allowed" : "pointer",
+                  opacity: disabled ? 0.6 : 1,
+                  boxShadow: "var(--elevation-1)",
+                  transition: "background var(--dur-base), box-shadow var(--dur-base)",
+                }}
+                onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.background = "color-mix(in srgb, var(--error) 85%, #000)"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "var(--error)"; }}
+              >
+                <svg width={chatInputMetrics.stopIcon} height={chatInputMetrics.stopIcon} viewBox="0 0 10 10" fill="none">
+                  <rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" />
+                </svg>
+              </button>
+            ) : (
+              <button
+                onClick={handleSend}
+                disabled={!canSend}
+                aria-label={t("Send")}
+                style={{
+                  flexShrink: 0,
+                  alignSelf: "flex-end",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
+                  background: canSend ? "var(--accent)" : "var(--bg-panel)",
+                  border: "none",
+                  borderRadius: "50%",
+                  color: canSend ? "#fff" : "var(--text-dim)",
+                  cursor: canSend ? "pointer" : "not-allowed",
+                  boxShadow: canSend ? "var(--elevation-1)" : "none",
+                  transition: "background var(--dur-base), box-shadow var(--dur-base)",
+                }}
+              >
+                <svg width={chatInputMetrics.sendIcon} height={chatInputMetrics.sendIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="8" y1="13" x2="8" y2="4" />
+                  <polyline points="4 7.5 8 3.5 12 7.5" />
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
         </CollapsiblePanel>
         {slashMenu && (slashMenuOpen && slashQuery || mentionMenuOpen && mentionQuery) && !hideToolbar && (

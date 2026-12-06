@@ -81,12 +81,6 @@ describe("ChatInputAttachments", () => {
     const sections = Array.from(container.firstElementChild?.children ?? []);
     expect(sections[0]?.querySelector("img")).toBeTruthy();
     expect(sections[1]?.textContent).toContain("/skill:code-review");
-    const row = container.firstElementChild;
-    expect(row?.getAttribute("style")).toContain("position: absolute");
-    expect(row?.getAttribute("style")).toContain("z-index: 10");
-    expect(row?.getAttribute("style")).toContain("display: flex");
-    expect(row?.getAttribute("style")).toContain("margin-bottom: 12px");
-    expect(row?.getAttribute("style")).toContain("overflow-x: auto");
   });
 
   it("renders only the selected skill chips without an image list", () => {
@@ -244,6 +238,21 @@ describe("ChatInput builtin slash actions", () => {
     act(() => render(false));
 
     expect(onSend).toHaveBeenCalledWith("next step", undefined);
+  });
+
+  it("keeps the queued follow-up chip inside the input box, above the textarea", () => {
+    const { textarea, onSend } = renderInput({ streaming: true, enterToSend: true });
+    typeInto(textarea, "next step");
+
+    act(() => findButtonByText("Follow-up")!.click());
+
+    const chip = Array.from(container.querySelectorAll("span")).find((node) => node.textContent?.trim() === "next step");
+    expect(chip).toBeTruthy();
+    const box = chip!.closest("[data-chat-input-box]");
+    expect(box).toBeTruthy();
+    expect(box!.contains(textarea)).toBe(true);
+    expect(chip!.compareDocumentPosition(textarea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("drops a queued follow-up when its chip is removed", () => {
