@@ -47,6 +47,7 @@ import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
+import { piWorkUiTool } from "./pi-work-ui-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
 import { subagentWebTools } from "./web-tools";
@@ -1049,6 +1050,7 @@ export async function startRpcSession(
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
     let visualRepliesPromptBlock: string | null = null;
+    let visualRepliesEnabled = false;
     let disabledSkillPaths = new Set<string>();
     let agentLanguage: "en" | "zh" = "en";
     try {
@@ -1057,7 +1059,8 @@ export async function startRpcSession(
       disabledSkillPaths = new Set(cfg.disabled_skills[cwd] ?? []);
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
-      visualRepliesPromptBlock = cfg.visual_replies.enabled === true ? PI_WORK_UI_SYSTEM_PROMPT_BLOCK : null;
+      visualRepliesEnabled = cfg.visual_replies.enabled === true;
+      visualRepliesPromptBlock = visualRepliesEnabled ? PI_WORK_UI_SYSTEM_PROMPT_BLOCK : null;
       if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
         appendSystemPromptLoaderOption = [];
       }
@@ -1277,6 +1280,7 @@ export async function startRpcSession(
         }),
         celebrateTool,
         piWorkCallTool,
+        ...(visualRepliesEnabled ? [piWorkUiTool] : []),
       ],
       ...(options.allowedToolNames ? { tools: options.allowedToolNames } : {}),
       excludeTools: [...agentToolDenylist(process.platform)],
