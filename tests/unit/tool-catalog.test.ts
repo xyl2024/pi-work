@@ -43,6 +43,14 @@ describe("declarable tool catalog", () => {
     expect(subagent).toContain("web_fetch");
   });
 
+  it("offers the visual replies tool with its action schema", () => {
+    const tool = listDeclarableTools({ cwd: process.cwd(), source: "user" }).find(
+      (entry) => entry.name === "pi-work_ui",
+    );
+    expect(tool?.active).toBe(true);
+    expect(tool?.parameters).toMatchObject({ type: "object", properties: { action: {} } });
+  });
+
   it("carries the tool schema and marks every catalog entry as usable", () => {
     const bash = listDeclarableTools({ cwd: process.cwd(), source: "user" }).find((tool) => tool.name === "bash");
     expect(bash?.active).toBe(true);
