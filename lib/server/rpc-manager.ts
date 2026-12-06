@@ -1,4 +1,4 @@
-import { createAgentSession, DefaultResourceLoader, isToolCallEventType, ModelRuntime, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { createAgentSession, isToolCallEventType, ModelRuntime, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { cacheSessionPath, invalidateSessionListCache, stripSessionInfoNodes, fallbackSessionLeafId } from "./session-reader";
 import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
 import type {
@@ -58,6 +58,8 @@ import {
   webToolGuidanceBlocks,
   type SystemPromptAppendMode,
 } from "./web-tool-guidance";
+import { composeAppendSandboxSegment, LiveAppendSystemPrompt } from "./sandbox/prompt-segment";
+import { SandboxAwareResourceLoader, type ResourceLoaderOptions } from "./sandbox/append-prompt-loader";
 import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool, buildSubagentSystemPromptBlock } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
@@ -85,6 +87,7 @@ import {
   isSandboxPolicy,
   parseSandboxPolicyInput,
   type LegacyPermissionMode,
+  type SandboxMode,
   type SandboxPolicy,
 } from "../shared/sandbox-policy";
 import { readSessionSandboxPolicy, writeSessionSandboxPolicy } from "./session-sandbox-policy";
@@ -157,9 +160,50 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       sandboxPolicy: () => this._sandboxPolicy,
+      grantSessionMode: (mode) => this.recordSessionMode(mode),
       unattended: () => this.background,
       audit: (entry) => log.info(`permission ${entry.phase}`, { ...entry }),
     });
+  }
+
+  private applySandboxMode(mode: SandboxMode): SandboxPolicy {
+    if (this.background) {
+      throw new Error("Sandbox mode is fixed for an unattended session");
+    }
+    const policy = { ...this._sandboxPolicy, mode };
+    if (!writeSessionSandboxPolicy(this.sessionId, policy)) {
+      log.warn("failed to persist session sandbox policy", {
+        sessionId: this.sessionId,
+        mode,
+      });
+    }
+    this.adoptSandboxPolicy(policy);
+    return this._sandboxPolicy;
+  }
+
+  private recordSessionMode(mode: SandboxMode): boolean {
+    if (this.background) return false;
+    const policy = { ...this._sandboxPolicy, mode };
+    if (!writeSessionSandboxPolicy(this.sessionId, policy)) {
+      log.warn("session-wide approval could not be persisted", {
+        sessionId: this.sessionId,
+        mode,
+      });
+      return false;
+    }
+    this.adoptSandboxPolicy(policy);
+    return true;
+  }
+
+  private adoptSandboxPolicy(policy: SandboxPolicy): void {
+    this._sandboxPolicy = policy;
+    this.refreshSandboxPrompt();
+    this.emit({ type: "sandbox_policy_changed", policy });
+    log.info("sandbox mode changed", { sessionId: this.sessionId, mode: policy.mode });
+  }
+
+  private refreshSandboxPrompt(): void {
+    this.inner.setActiveToolsByName(this.inner.getActiveToolNames());
   }
 
   private emit(event: SessionEvent): void {
@@ -268,6 +312,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   start(): void {
+    this.refreshSandboxPrompt();
     log.info("agent wrapper started", {
       sessionId: this.sessionId,
       sessionFile: this.sessionFile || undefined,
@@ -842,19 +887,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         if (!isSandboxMode(mode)) {
           throw new Error(`Unknown sandbox mode: ${String(mode)}`);
         }
-        if (this.background) {
-          throw new Error("Sandbox mode is fixed for an unattended session");
-        }
-        this._sandboxPolicy = { ...this._sandboxPolicy, mode };
-        if (!writeSessionSandboxPolicy(this.sessionId, this._sandboxPolicy)) {
-          log.warn("failed to persist session sandbox policy", {
-            sessionId: this.sessionId,
-            mode,
-          });
-        }
-        this.emit({ type: "sandbox_policy_changed", policy: this._sandboxPolicy });
-        log.info("sandbox mode changed", { sessionId: this.sessionId, mode });
-        return { policy: this._sandboxPolicy };
+        return { policy: this.applySandboxMode(mode) };
       }
 
       case "permission_decision": {
@@ -1077,29 +1110,33 @@ export async function startRpcSession(
         ));
     const visualRepliesUiBlock = visualRepliesPromptBlock(visualRepliesEnabled, sessionHasTool);
     const webPromptBlocks = source === "subagent" ? webToolGuidanceBlocks(sessionHasTool) : [];
-    const resourceLoader = new DefaultResourceLoader({
+    const sessionPromptBlocks = (): string[] => {
+      const sessionBlocks: string[] = [];
+      if (promptAppendMode === "default") {
+        if (sessionHasTool("ask_user_questions")) sessionBlocks.push(ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK);
+        if (sessionHasTool(SUBAGENT_TOOL_NAME) || sessionHasTool(LEGACY_SPAWN_SUBAGENT_TOOL_NAME)) {
+          sessionBlocks.push(buildSubagentSystemPromptBlock());
+        }
+      }
+      return sessionBlocks;
+    };
+    const appendPrompt = new LiveAppendSystemPrompt(fencedPolicy, (baseAppend, sandboxBlock) =>
+      composeAppendSystemPrompt({
+        mode: promptAppendMode,
+        baseAppend,
+        sandboxBlock,
+        sessionBlocks: sessionPromptBlocks(),
+        webBlocks: webPromptBlocks,
+        memoryBlock: memoryPromptBlock,
+        uiBlock: visualRepliesUiBlock,
+      }),
+    );
+    const loaderOptions: ResourceLoaderOptions = {
       cwd,
       agentDir,
       ...(appendSystemPromptLoaderOption !== undefined
         ? { appendSystemPrompt: appendSystemPromptLoaderOption }
         : {}),
-      appendSystemPromptOverride: (baseAppend) => {
-        const sessionBlocks: string[] = [];
-        if (promptAppendMode === "default") {
-          if (sessionHasTool("ask_user_questions")) sessionBlocks.push(ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK);
-          if (sessionHasTool(SUBAGENT_TOOL_NAME) || sessionHasTool(LEGACY_SPAWN_SUBAGENT_TOOL_NAME)) {
-            sessionBlocks.push(buildSubagentSystemPromptBlock());
-          }
-        }
-        return composeAppendSystemPrompt({
-          mode: promptAppendMode,
-          baseAppend,
-          sessionBlocks,
-          webBlocks: webPromptBlocks,
-          memoryBlock: memoryPromptBlock,
-          uiBlock: visualRepliesUiBlock,
-        });
-      },
       noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
       skillsOverride: (base) => ({
         ...base,
@@ -1131,6 +1168,7 @@ export async function startRpcSession(
                   webPromptBlocks,
                   memoryPromptBlock,
                   visualRepliesUiBlock,
+                  composeAppendSandboxSegment(fencedPolicy()),
                 ),
               }));
             }]
@@ -1247,7 +1285,8 @@ export async function startRpcSession(
           });
         },
       ],
-    });
+    };
+    const resourceLoader = new SandboxAwareResourceLoader(loaderOptions, appendPrompt);
     await resourceLoader.reload();
 
     const { session: inner } = await createAgentSession({

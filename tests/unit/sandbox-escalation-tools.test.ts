@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { createPiWorkBashTool } from "@/lib/server/pi-shell-tools";
-import { createPiWorkReadTool, createPiWorkWriteTool } from "@/lib/server/pi-work-fs-tools";
+import { createPiWorkEditTool, createPiWorkReadTool, createPiWorkWriteTool } from "@/lib/server/pi-work-fs-tools";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import type { SandboxBackend, SandboxBackends, ShellArgv } from "@/lib/server/sandbox/backend";
 import type { ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
@@ -73,12 +73,13 @@ function wrappingBackend(seen: ShellArgv[]): SandboxBackend {
   };
 }
 
-function recordingAsker(verdict: "allow" | "reject" | "cancel") {
+function recordingAsker(verdict: "allow" | "allow-session" | "reject" | "cancel") {
   const seen: EscalationAsk[] = [];
   const ask: EscalationAsker = async (request) => {
     seen.push(request);
-    if (verdict === "allow") return { decision: "allow" };
-    if (verdict === "reject") return { decision: "deny", reason: "Denied by user: one-shot escalation to full-access mode" };
+    if (verdict === "allow") return { decision: "allow", scope: "once" };
+    if (verdict === "allow-session") return { decision: "allow", scope: "session" };
+    if (verdict === "reject") return { decision: "deny", reason: "Denied by user: the escalation to full-access mode" };
     return { decision: "deny", reason: "Denied: the approval request was cancelled before anyone answered." };
   };
   return { ask, seen };
@@ -141,7 +142,7 @@ describe("a bash call that asks for a wider mode", () => {
     expect(existsSync(marker)).toBe(false);
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain(sandboxDenialMarker("workspace-write"));
-    expect(textOf(result)).toContain("Denied by user: one-shot escalation to full-access mode");
+    expect(textOf(result)).toContain("Denied by user: the escalation to full-access mode");
     expect(result.structuredContent?.sandbox).toEqual({
       mode: "workspace-write",
       denied: true,
@@ -266,7 +267,7 @@ describe("a file call that asks for a wider mode", () => {
     expect(existsSync(target)).toBe(false);
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain(sandboxDenialMarker("workspace-write"));
-    expect(textOf(result)).toContain("Denied by user: one-shot escalation to full-access mode");
+    expect(textOf(result)).toContain("Denied by user: the escalation to full-access mode");
     expect(result.structuredContent?.sandbox).toMatchObject({ mode: "workspace-write", denied: true });
   });
 
@@ -317,5 +318,125 @@ describe("a file call that asks for a wider mode", () => {
 
     expect(readFileSync(target, "utf-8")).toBe("after");
     expect(seen).toEqual([]);
+  });
+});
+
+const STALE_APPROVAL_WORDING = ["nothing is remembered", "for that call only", "approves it once"];
+
+function modelFacingTextOf(tool: {
+  description: string;
+  promptGuidelines?: readonly string[];
+  parameters: unknown;
+}): string {
+  const properties = (tool.parameters as { properties: Record<string, { description?: string }> }).properties;
+  return [
+    tool.description,
+    ...(tool.promptGuidelines ?? []),
+    ...Object.values(properties).map((property) => property?.description ?? ""),
+  ].join("\n");
+}
+
+function bothFamiliesText(): Record<string, string> {
+  const cwd = tempDir("pi-work-escalation-wording-");
+  const policy = () => fsPolicy([cwd]);
+  const { ask } = recordingAsker("allow");
+  return {
+    bash: modelFacingTextOf(createPiWorkBashTool(CWD, { escalation: ask })),
+    write: modelFacingTextOf(createPiWorkWriteTool(cwd, policy, { escalation: ask })),
+    edit: modelFacingTextOf(createPiWorkEditTool(cwd, policy, { escalation: ask })),
+  };
+}
+
+describe("what the tools tell the model about an approval", () => {
+  it("stops claiming an approval is forgotten once the call is over", () => {
+    for (const [family, text] of Object.entries(bothFamiliesText())) {
+      for (const stale of STALE_APPROVAL_WORDING) {
+        expect(text.toLowerCase(), family).not.toContain(stale);
+      }
+    }
+  });
+
+  it("names both outcomes of an approval and says a repeat request is pointless", () => {
+    for (const [family, text] of Object.entries(bothFamiliesText())) {
+      expect(text, family).toMatch(/this call alone/i);
+      expect(text, family).toMatch(/whole session/i);
+      expect(text, family).toMatch(/no need to ask again|do not ask again|without asking again/i);
+    }
+  });
+});
+
+const SESSION_SWITCH_NOTICE = /this session[^.]*full-access[^.]*|full-access[^.]*this session[^.]*/i;
+
+describe("what the result of a session-wide approval carries", () => {
+  it("tells the model the whole session now runs at the widened mode", async () => {
+    const { ask } = recordingAsker("allow-session");
+
+    const result = (await bashTool({ ask, backends: refusingBackends() }).execute!(
+      "call-20",
+      { ...ESCALATE, command: "echo escalated", description: "greet" },
+      undefined,
+      undefined,
+      toolContext(CWD),
+    )) as TextResult;
+
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)).toContain("escalated");
+    expect(textOf(result)).toMatch(SESSION_SWITCH_NOTICE);
+    expect(textOf(result)).toMatch(/do not ask again|no need to ask again/i);
+    expect(result.structuredContent?.sandbox).toMatchObject({ mode: "full-access", denied: false });
+  });
+
+  it("leaves a one-call approval without any session-wide notice", async () => {
+    const { ask } = recordingAsker("allow");
+
+    const result = (await bashTool({ ask, backends: refusingBackends() }).execute!(
+      "call-21",
+      { ...ESCALATE, command: "echo escalated", description: "greet" },
+      undefined,
+      undefined,
+      toolContext(CWD),
+    )) as TextResult;
+
+    expect(textOf(result)).toContain("escalated");
+    expect(textOf(result)).not.toMatch(/do not ask again|no need to ask again/i);
+  });
+
+  it("carries the same notice on a file call the whole session may now write", async () => {
+    const cwd = tempDir("pi-work-escalation-cwd-");
+    const outside = tempDir("pi-work-escalation-outside-");
+    const target = join(outside, "session-wide.md");
+    const { ask } = recordingAsker("allow-session");
+    const tool = createPiWorkWriteTool(cwd, () => fsPolicy([cwd]), { escalation: ask });
+
+    const result = (await tool.execute(
+      "call-22",
+      { path: target, content: "free", ...ESCALATE },
+      undefined,
+      undefined,
+      toolContext(cwd),
+    )) as TextResult;
+
+    expect(readFileSync(target, "utf-8")).toBe("free");
+    expect(textOf(result)).toMatch(SESSION_SWITCH_NOTICE);
+    expect(textOf(result)).toMatch(/do not ask again|no need to ask again/i);
+  });
+
+  it("leaves a one-call file approval without the notice", async () => {
+    const cwd = tempDir("pi-work-escalation-cwd-");
+    const outside = tempDir("pi-work-escalation-outside-");
+    const target = join(outside, "one-call.md");
+    const { ask } = recordingAsker("allow");
+    const tool = createPiWorkWriteTool(cwd, () => fsPolicy([cwd]), { escalation: ask });
+
+    const result = (await tool.execute(
+      "call-23",
+      { path: target, content: "free", ...ESCALATE },
+      undefined,
+      undefined,
+      toolContext(cwd),
+    )) as TextResult;
+
+    expect(readFileSync(target, "utf-8")).toBe("free");
+    expect(textOf(result)).not.toMatch(/do not ask again|no need to ask again/i);
   });
 });

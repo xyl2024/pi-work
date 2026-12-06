@@ -154,6 +154,11 @@ export function applySandboxReport<T extends SandboxReportedResult>(
   return { ...result, structuredContent };
 }
 
+export function withSandboxNotice<T extends SandboxReportedResult>(result: T, notice: string | null): T {
+  if (notice === null) return result;
+  return { ...result, content: [...result.content, { type: "text", text: notice }] };
+}
+
 export function sandboxRefusalResult(report: SandboxCallReport): SandboxToolRefusal {
   return { ...refusal(report.note ?? ""), structuredContent: { sandbox: sandboxField(report) } };
 }

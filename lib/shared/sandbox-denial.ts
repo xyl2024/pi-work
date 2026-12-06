@@ -1,7 +1,9 @@
 import type { SandboxMode } from "./sandbox-policy";
 
-export const SANDBOX_DENIAL_RETRY_HINT =
-  "If this access is genuinely needed, retry once with the narrowest wider sandbox mode that still suffices, passing sandbox_permissions and a justification; the user approves it for that call only.";
+export const SANDBOX_APPROVAL_OUTCOMES =
+  "allow this call alone or switch the whole session to that mode";
+
+export const SANDBOX_DENIAL_RETRY_HINT = `If this access is genuinely needed, retry once with the narrowest wider sandbox mode that still suffices, passing sandbox_permissions and a justification; the user decides whether to ${SANDBOX_APPROVAL_OUTCOMES}.`;
 
 export function sandboxDenialMarker(mode: SandboxMode): string {
   return `[sandbox: file access denied under ${mode} mode]`;
@@ -12,7 +14,7 @@ export function sandboxDenialText(mode: SandboxMode): string {
 }
 
 export function sandboxEscalationSubject(mode: SandboxMode): string {
-  return `the one-shot escalation to ${mode} mode`;
+  return `the escalation to ${mode} mode`;
 }
 
 export function sandboxEscalationRefusedText(mode: SandboxMode, reason: string): string {

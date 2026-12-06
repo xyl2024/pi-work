@@ -1,6 +1,6 @@
 import type { SessionEvent } from "../shared/session-events";
 import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "../shared/sandbox-policy";
-import { isPermissionDecision, type PermissionDecision } from "../shared/permission-decisions";
+import { isPermissionDecision, type ApprovalScope, type PermissionDecision } from "../shared/permission-decisions";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
@@ -33,12 +33,13 @@ export type GateAuditEntry =
     };
 
 export type GateOutcome =
-  | { decision: "allow" }
+  | { decision: "allow"; scope: ApprovalScope }
   | { decision: "deny"; reason: string };
 
 export interface InteractionGatesOptions {
   emit: (event: SessionEvent) => void;
   sandboxPolicy?: () => SandboxPolicy;
+  grantSessionMode?: (mode: SandboxMode) => boolean;
   unattended?: () => boolean;
   audit?: (entry: GateAuditEntry) => void;
 }
@@ -71,7 +72,10 @@ export class InteractionGates {
       return { decision: "deny", reason: this.noApproverOutcome(request) };
     }
     const decision = await this.openGate(request);
-    if (decision === "allowed_once") return { decision: "allow" };
+    if (decision === "allowed_once") return { decision: "allow", scope: "once" };
+    if (decision === "allowed_session") {
+      return { decision: "allow", scope: this.grantSessionMode(request.targetMode) ? "session" : "once" };
+    }
     return { decision: "deny", reason: denialReason(request, decision) };
   }
 
@@ -127,6 +131,15 @@ export class InteractionGates {
       return this.options.unattended?.() === true;
     } catch {
       return true;
+    }
+  }
+
+  private grantSessionMode(mode: SandboxMode): boolean {
+    try {
+      return this.options.grantSessionMode?.(mode) === true;
+    } catch (error) {
+      log.warn("session-wide approval could not be recorded", { mode, error: String(error) });
+      return false;
     }
   }
 
@@ -234,11 +247,11 @@ const ESCALATION_REFUSAL_TAIL =
   "Don't retry the escalation; narrow the request or stop and tell the user what the call needs.";
 
 function neverAsksReason(request: PermissionGateRequest): string {
-  return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. ${ESCALATION_REFUSAL_TAIL}`;
+  return `Denied: this session never asks for approval, so the escalation to ${request.targetMode} mode was refused. ${ESCALATION_REFUSAL_TAIL}`;
 }
 
 function noApproverReason(request: PermissionGateRequest): string {
-  return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). ${ESCALATION_REFUSAL_TAIL}`;
+  return `Denied: nobody can approve the escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). ${ESCALATION_REFUSAL_TAIL}`;
 }
 
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {

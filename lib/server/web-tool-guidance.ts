@@ -42,19 +42,31 @@ export function webToolGuidanceBlocks(sessionHasTool: (name: string) => boolean)
 export function composeAppendSystemPrompt(input: {
   mode: SystemPromptAppendMode;
   baseAppend: string[];
+  sandboxBlock?: string | null;
   sessionBlocks: string[];
   webBlocks: string[];
   memoryBlock?: string | null;
   uiBlock?: string | null;
 }): string[] {
   const uiBlocks = input.uiBlock ? [input.uiBlock] : [];
-  if (input.mode === "override") return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...uiBlocks];
   const memoryBlocks = input.memoryBlock ? [input.memoryBlock] : [];
+  const sandboxBlocks = input.sandboxBlock ? [input.sandboxBlock] : [];
+  if (input.mode === "override") {
+    return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...sandboxBlocks, ...uiBlocks];
+  }
   if (input.mode === "prefix")
-    return [PI_WORK_ROLE_PROMPT_BLOCK, ...input.baseAppend, ...input.webBlocks, ...memoryBlocks, ...uiBlocks];
+    return [
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      ...input.baseAppend,
+      ...sandboxBlocks,
+      ...input.webBlocks,
+      ...memoryBlocks,
+      ...uiBlocks,
+    ];
   return [
     PI_WORK_ROLE_PROMPT_BLOCK,
     ...input.baseAppend,
+    ...sandboxBlocks,
     ...input.sessionBlocks,
     ...input.webBlocks,
     ...memoryBlocks,
@@ -67,8 +79,14 @@ export function composeOverrideSystemPrompt(
   webBlocks: string[],
   memoryBlock?: string | null,
   uiBlock?: string | null,
+  sandboxBlock?: string | null,
 ): string {
-  const blocks = [...webBlocks, ...(memoryBlock ? [memoryBlock] : []), ...(uiBlock ? [uiBlock] : [])];
+  const blocks = [
+    ...(sandboxBlock ? [sandboxBlock] : []),
+    ...webBlocks,
+    ...(memoryBlock ? [memoryBlock] : []),
+    ...(uiBlock ? [uiBlock] : []),
+  ];
   if (blocks.length === 0) return `${PI_WORK_ROLE_PROMPT_BLOCK}\n\n${overrideText}`;
   return `${PI_WORK_ROLE_PROMPT_BLOCK}\n\n${overrideText}\n\n${blocks.join("\n\n")}`;
 }

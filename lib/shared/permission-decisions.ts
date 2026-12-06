@@ -1,4 +1,6 @@
-export const SESSION_PERMISSION_DECISIONS = ["allowed_once", "rejected"] as const;
+export type ApprovalScope = "once" | "session";
+
+export const SESSION_PERMISSION_DECISIONS = ["allowed_once", "allowed_session", "rejected"] as const;
 
 export type SessionPermissionDecision = (typeof SESSION_PERMISSION_DECISIONS)[number];
 

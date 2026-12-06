@@ -210,6 +210,18 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "除了上述工具之外，根据项目不同，你还可能拥有其他自定义工具。",
   },
   {
+    en: "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
+    zh: "沙箱模式：只读。你可以读文件，但不能写、修改或删除任何东西。",
+  },
+  {
+    en: "Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:",
+    zh: "沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：",
+  },
+  {
+    en: "Sandbox mode: full-access. You can write to any directory.",
+    zh: "沙箱模式：完全访问。任何目录都可以写。",
+  },
+  {
     en: "指导 pi agent 在 Pi Work 前端中输出合法的 echarts 围栏代码块。当用户要求画图、绘图、做可视化、plot、chart、画一个图、出个图、散点图、柱状图、饼图、折线图、热力图、桑基图等等，或你即将在 pi work 聊天消息中输出 echarts 代码块时，都应使用本 skill。涵盖 3 种合法形态（裸表达式 / 语句体带 `option =` / 显式 `return`）、`await` 异步取数，以及会静默失败的功能（echarts-gl 3D、`echarts.registerMap` 外部 geoJson、事件处理器、顶层 `import`）。",
     zh: "指导 pi agent 在 Pi Work 前端中输出合法的 echarts 围栏代码块。当用户要求画图、绘图、做可视化、plot、chart、画一个图、出个图、散点图、柱状图、饼图、折线图、热力图、桑基图等等，或你即将在 pi work 聊天消息中输出 echarts 代码块时，都应使用本 skill。涵盖 3 种合法形态（裸表达式 / 语句体带 `option =` / 显式 `return`）、`await` 异步取数，以及会静默失败的功能（echarts-gl 3D、`echarts.registerMap` 外部 geoJson、事件处理器、顶层 `import`）。",
   },

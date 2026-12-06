@@ -11,12 +11,13 @@ import {
   fsSandboxEnforcement,
   isSandboxDeniedError,
 } from "./sandbox/fs";
-import { applySandboxReport, sandboxDenialReport, sandboxParameterErrorResult, sandboxRefusalResult } from "./sandbox/outcome";
+import { applySandboxReport, sandboxDenialReport, sandboxParameterErrorResult, sandboxRefusalResult, withSandboxNotice } from "./sandbox/outcome";
 import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "./sandbox/policy";
 import {
   SANDBOX_ESCALATION_TOOL_NOTE,
   escalationDenialReport,
   resolveCallSandbox,
+  sessionSwitchNotice,
   withEscalationParameters,
   type EscalationAsker,
 } from "./sandbox/escalation";
@@ -63,20 +64,22 @@ function fenced(
       if (call.kind === "refused") {
         return sandboxRefusalResult(escalationDenialReport(call.mode, call.text));
       }
+      const widenedMode = call.kind === "widened" ? call.mode : null;
       const effective = (): ResolvedSandboxPolicy =>
-        call.mode === null || call.mode === base.mode
-          ? base
-          : resolveSandboxPolicy({ mode: call.mode, approval: base.approval }, cwd);
+        widenedMode === null ? base : resolveSandboxPolicy({ mode: widenedMode, approval: base.approval }, cwd);
       const tool = build(() => effective());
       try {
         const result = await tool.execute(toolCallId, params, signal, onUpdate, ctx);
-        return applySandboxReport(result, {
-          mode: effective().mode,
-          denied: false,
-          enforcement: fsSandboxEnforcement(effective()),
-          failure: null,
-          note: null,
-        });
+        return withSandboxNotice(
+          applySandboxReport(result, {
+            mode: effective().mode,
+            denied: false,
+            enforcement: fsSandboxEnforcement(effective()),
+            failure: null,
+            note: null,
+          }),
+          sessionSwitchNotice(call),
+        );
       } catch (error) {
         if (!isSandboxDeniedError(error)) throw error;
         return applySandboxReport(

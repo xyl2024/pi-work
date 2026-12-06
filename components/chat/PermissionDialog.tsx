@@ -13,6 +13,23 @@ interface Props {
 
 const COMMAND_PREVIEW_MAX = 600;
 
+const quietButtonStyle = {
+  padding: "6px 14px",
+  background: "transparent",
+  borderRadius: "var(--radius-xs)",
+  color: "var(--text)",
+  cursor: "pointer",
+  fontSize: 12,
+} as const;
+
+const primaryButtonStyle = {
+  ...quietButtonStyle,
+  background: "var(--accent)",
+  border: "1px solid var(--accent)",
+  color: "var(--bg)",
+  fontWeight: 600,
+} as const;
+
 export function PermissionDialog({ request, onDecide }: Props) {
   const { t } = useI18n();
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
@@ -44,6 +61,9 @@ export function PermissionDialog({ request, onDecide }: Props) {
   const allowLabel = targetMode === null
     ? t("Allow once")
     : t("Allow {mode} for this call only", { mode: t(SANDBOX_MODE_LABEL[targetMode]) });
+  const allowSessionLabel = targetMode === null
+    ? null
+    : t("Allow {mode} for this session", { mode: t(SANDBOX_MODE_LABEL[targetMode]) });
 
   if (!portalEl) return null;
 
@@ -81,7 +101,7 @@ export function PermissionDialog({ request, onDecide }: Props) {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)" }}>
-          {t("One call with a wider sandbox")}
+          {t("A call needs a wider sandbox")}
         </div>
         {targetMode !== null && (
           <div style={{ fontSize: 12, color: "var(--text)" }}>{allowLabel}</div>
@@ -115,35 +135,31 @@ export function PermissionDialog({ request, onDecide }: Props) {
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
           <button
             onClick={() => onDecide("rejected")}
-            style={{
-              padding: "6px 14px",
-              background: "transparent",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-xs)",
-              color: "var(--text)",
-              cursor: "pointer",
-              fontSize: 12,
-            }}
+            style={{ ...quietButtonStyle, border: "1px solid var(--border)" }}
           >
             {t("Deny")}
           </button>
           <button
             autoFocus
             onClick={() => onDecide("allowed_once")}
-            style={{
-              padding: "6px 14px",
-              background: "var(--accent)",
-              border: "1px solid var(--accent)",
-              borderRadius: "var(--radius-xs)",
-              color: "var(--bg)",
-              cursor: "pointer",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
+            style={primaryButtonStyle}
           >
             {allowLabel}
           </button>
+          {allowSessionLabel && (
+            <button
+              onClick={() => onDecide("allowed_session")}
+              style={{ ...quietButtonStyle, border: "1px solid var(--accent)" }}
+            >
+              {allowSessionLabel}
+            </button>
+          )}
         </div>
+        {allowSessionLabel && (
+          <div style={{ fontSize: 12, color: "var(--text-muted)", textAlign: "right" }}>
+            {t("This session runs at this mode from now on, without asking again.")}
+          </div>
+        )}
       </div>
     </div>,
     portalEl
