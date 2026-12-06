@@ -10,11 +10,17 @@ import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/ask-user-qu
 import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
 import { piWorkCallTool } from "@/lib/server/self-tools/pi-work-call";
+import { buildAskUserQuestionsTool } from "@/lib/server/ask-user-questions-tool";
+import { piWorkUiTool } from "@/lib/server/pi-work-ui-tool";
+import { celebrateTool } from "@/lib/server/celebrate-tool";
+import { subagentTool } from "@/lib/server/subagent-tool";
+import { webFetchTool, webSearchTool } from "@/lib/server/web-tools";
 
-const ENGLISH_LINE = /^[-\s]*[A-Za-z][A-Za-z0-9 ,.;:'"()\-/*_`#]*$/;
+const ENGLISH_LINE = /^[-\s`]*[A-Za-z][A-Za-z0-9 ,.;:'"()\-/*_`#]*$/;
 
 const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
   ["ask_user_questions", ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK],
+  ["pi_work_ui", PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK],
   ["subagent", buildSubagentSystemPromptBlock()],
   ["role", PI_WORK_ROLE_PROMPT_BLOCK],
   ...webToolGuidanceBlocks(() => true).map((block, i): [string, string] => [`web[${i}]`, block]),
@@ -89,6 +95,12 @@ describe("translateSystemPrompt", () => {
       createPiWorkBashTool("/tmp"),
       createPiWorkPowerShellTool("/tmp"),
       piWorkCallTool,
+      ...buildAskUserQuestionsTool({ source: "user" }),
+      piWorkUiTool,
+      celebrateTool,
+      subagentTool,
+      webSearchTool,
+      webFetchTool,
     ];
     const snippets = tools.map((tool) => tool.promptSnippet).filter((snippet): snippet is string => !!snippet);
     const guidelines = tools.flatMap((tool) => tool.promptGuidelines ?? []);
@@ -99,10 +111,10 @@ describe("translateSystemPrompt", () => {
     }
   });
 
-  it("keeps the pi_work_ui tool block in english", () => {
-    expect(translateSystemPrompt(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK, "zh")).toBe(
-      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
-    );
+  it("translates the pi_work_ui tool block", () => {
+    const translated = translateSystemPrompt(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK, "zh");
+    expect(/\p{Script=Han}/u.test(translated)).toBe(true);
+    expect(translated).not.toContain("Prefer one card that says it whole");
   });
 
   it("translates every pi-work prompt block without leaving english lines", () => {

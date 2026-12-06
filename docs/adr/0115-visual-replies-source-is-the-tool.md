@@ -16,7 +16,7 @@ Accepted。取代 ADR-0064 中「真源是围栏协议与 `lib/shared/pi-work-ui
 
 ## 决策
 
-- **新真源**：`pi_work_ui` 工具 + `render` 的 OpenUI Lang 程序。组件目录、签名与校验各自只有一份定义（`lib/shared/pi-work-ui-catalog/`），系统提示只描述调用顺序，不再复制字段表。提示块是 `PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK`（`lib/shared/pi-work-ui-tool-types.ts`），英文原文、不进 `system-prompt-i18n` 词典。
+- **新真源**：`pi_work_ui` 工具 + `render` 的 OpenUI Lang 程序。组件目录、签名与校验各自只有一份定义（`lib/shared/pi-work-ui-catalog/`），系统提示只描述调用顺序，不再复制字段表。提示块是 `PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK`（`lib/shared/pi-work-ui-tool-types.ts`），和该工具的 snippet 与 guidelines 一样，英文原文写在这里、译文放在 `system-prompt-i18n` 词典里，中文界面下整块替换。
 - **围栏路径是 legacy**：解析器与渲染器带 `Legacy` 命名（ADR-0113），旧提示常量 `PI_WORK_UI_SYSTEM_PROMPT_BLOCK` 与它的两条 i18n 译条一并删除。ADR-0064 里「真源是 `lib/shared/pi-work-ui.ts`」「提示块内自带字段表」的表述已失效，只作为历史记录保留。
 - **门控只有一个来源**：`visual_replies.enabled` 同时决定三件事——是否注册 `pi_work_ui` 工具、是否注入可视化提示块、是否在可声明工具目录里列出它。三者必须一起开关，否则用户会在工具清单里勾到一个永远不会存在的工具。关掉开关不影响前端渲染历史会话里的旧围栏块与新工具卡片。
 - **被拒的 render 不出卡片**：工具结果已到且 `isError`（校验失败或超 16 KiB）时，这个调用回落到普通工具行，不裸渲染卡片——用户看到的应当是模型最终改成的那张卡，而不是中间那几次失败。结果未到（流式中）继续按卡片 / 骨架渲染；结果正常但前端渲染失败仍走卡片的一行提示（ADR-0114）。

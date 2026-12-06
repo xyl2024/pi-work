@@ -74,8 +74,36 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "在界面中播放彩带/礼炮庆祝动画。",
   },
   {
-    en: "Ask the user structured multiple-choice questions.",
-    zh: "向用户提出结构化的选择题。",
+    en: "Ask the user structured multiple-choice questions; your turn ends at the questions.",
+    zh: "向用户提出结构化的选择题；这一轮会停在问题上。",
+  },
+  {
+    en: "Draw a card, chart, table or form in the conversation: list the components, read the schema you need, then render an OpenUI Lang program.",
+    zh: "在对话里画卡片、图表、表格或表单：先列出组件，读你需要的 schema，再渲染一段 OpenUI Lang 程序。",
+  },
+  {
+    en: "Call pi_work_ui list once at the start of the session before the first card; after that, search + get_schema are enough.",
+    zh: "会话开始、画第一张卡片之前先调一次 pi_work_ui 的 list；之后用 search + get_schema 就够了。",
+  },
+  {
+    en: "If render returns validation errors, fix the program and call render again instead of describing the failure in your reply.",
+    zh: "render 返回校验错误时，改好程序再调一次 render，不要在回复里描述这个失败。",
+  },
+  {
+    en: "Read-only codebase exploration and reporting.",
+    zh: "只读的代码库探索与汇报。",
+  },
+  {
+    en: "Review code or a diff and report evidence-backed findings.",
+    zh: "审阅代码或 diff，报告有证据支撑的问题。",
+  },
+  {
+    en: "Implement a small task in one session and report what was done.",
+    zh: "在一次会话里实现一个小任务，并汇报做了什么。",
+  },
+  {
+    en: "Search the web and report findings with source links.",
+    zh: "搜索网页，带来源链接汇报发现。",
   },
   {
     en: "Pi Work platform capabilities: search one to read its parameter shape and usage rules, then call it with its name and `arguments`.",
@@ -192,5 +220,9 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
   {
     en: "通过 DeepSeek Search / Fetch API 搜索网页和抓取页面全文。当需要联网获取最新信息、核实事实、查阅文档时使用。",
     zh: "通过 DeepSeek Search / Fetch API 搜索网页和抓取页面全文。当需要联网获取最新信息、核实事实、查阅文档时使用。",
+  },
+  {
+    en: "## Visual replies (pi_work_ui)\n\n- When a real answer fits a chart, table, form or card, call the `pi_work_ui` tool instead of writing markup into the reply; plain conversation stays plain text.\n- Before the first card of a session, call `pi_work_ui` once with `action: \"list\"` to see every component by group. Then work card by card: `search` for a keyword, `get_schema` for the signatures of the names you picked, `render` to submit.\n- `render` takes OpenUI Lang, not JSON: `root = Stack([TextContent(\"headline\"), table])`, one statement per component, with `root` as a `Stack`.\n- Prefer one card that says it whole over several small cards, and do not repeat in prose what the card already shows.\n- If `render` returns an error, read it, fix the program and call `render` again in the same turn. Never stop to ask the user about it.\n- A successful `render` returns one line of confirmation. Do not paste the program back into the reply.",
+    zh: "## 可视化回复（pi_work_ui）\n\n- 当真正的答案适合用图表、表格、表单或卡片表达时，调用 `pi_work_ui` 工具，而不是把标记写进回复里；普通对话保持纯文本。\n- 会话里画第一张卡片之前，先用 `action: \"list\"` 调一次 `pi_work_ui`，看按分组列出的全部组件。然后一张卡一张卡地走：`search` 找关键词，`get_schema` 读你挑中组件的签名，`render` 提交。\n- `render` 接受的是 OpenUI Lang，不是 JSON：`root = Stack([TextContent(\"headline\"), table])`，一个组件一条语句，`root` 必须是 `Stack`。\n- 优先一张把话说全的卡片，而不是好几张小卡片；卡片已经展示的内容不要在正文里重复。\n- `render` 返回错误时，读错误、改程序，在同一轮里再次调用 `render`。绝不要停下来问用户。\n- `render` 成功只返回一行确认。不要把程序贴回回复里。",
   },
 ];
