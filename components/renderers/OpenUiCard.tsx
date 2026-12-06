@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { OpenUIError, ParseResult, RendererProps } from "@openuidev/react-lang";
+import { useI18n } from "@/hooks/useI18n";
 
 type OpenUiRenderer = typeof import("@openuidev/react-lang").Renderer;
 type OpenUiLibrary = typeof import("@openuidev/react-ui/genui-lib").openuiLibrary;
@@ -67,12 +68,17 @@ function useOpenUiRuntime(): OpenUiRuntime | null {
 }
 
 function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState, onAction, onStateUpdate, onRenderError }: OpenUiCardProps & { runtime: OpenUiRuntime }) {
+  const { t } = useI18n();
   const [drawn, setDrawn] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const { Renderer, library } = runtime;
 
   const reportErrors = useCallback(
     (errors: OpenUIError[]) => {
-      if (!isStreaming) onRenderError?.(errors);
+      if (isStreaming) return;
+      setFailed(errors.length > 0);
+      onRenderError?.(errors);
     },
     [isStreaming, onRenderError],
   );
@@ -82,7 +88,25 @@ function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState,
   }, []);
 
   return (
-    <div data-openui-card="" data-openui-card-disabled={disabled ? "" : undefined} inert={disabled ? true : undefined} style={cardStyle}>
+    <div
+      data-openui-card=""
+      data-openui-card-disabled={disabled ? "" : undefined}
+      inert={disabled ? true : undefined}
+      className="pi-work-card"
+      style={cardStyle}
+    >
+      <div className="pi-work-card__tools" data-open={sourceOpen ? "true" : undefined}>
+        <button
+          type="button"
+          className="pi-work-card__source-trigger"
+          aria-expanded={sourceOpen}
+          aria-label={t("View source")}
+          title={t("View source")}
+          onClick={() => setSourceOpen((open) => !open)}
+        >
+          {"</>"}
+        </button>
+      </div>
       <div hidden={!drawn}>
         <Renderer
           response={program}
@@ -95,7 +119,16 @@ function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState,
           onParseResult={trackParse}
         />
       </div>
-      {drawn ? null : <OpenUiCardSkeleton />}
+      {drawn ? null : failed ? (
+        <p className="pi-work-card__failure">{t("This card could not be displayed")}</p>
+      ) : (
+        <OpenUiCardSkeleton />
+      )}
+      {sourceOpen ? (
+        <pre data-openui-card-source="" className="pi-work-card__source">
+          {program}
+        </pre>
+      ) : null}
     </div>
   );
 }
