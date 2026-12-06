@@ -143,7 +143,7 @@ export interface ContinueSubagentTaskInput {
 
 export interface WaitSubagentTaskOptions {
   timeoutMs?: number;
-  stopOnAbort?: { signal: AbortSignal; reason: string };
+  stopOnAbort?: { signal: AbortSignal; reason: string; isStopRequest?: () => boolean };
   observeAbort?: AbortSignal;
 }
 
@@ -776,10 +776,11 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
     }
     const stopSignal = options.stopOnAbort?.signal;
     if (stopSignal) {
-      outcomes.push(new Promise<"stopped">((resolve) => {
-        abortListener = () => resolve("stopped");
+      const stopOnAbort = options.stopOnAbort as { isStopRequest?: () => boolean };
+      outcomes.push(new Promise<"stopped" | "observed">((resolve) => {
+        abortListener = () => resolve(stopOnAbort.isStopRequest?.() === false ? "observed" : "stopped");
         stopSignal.addEventListener("abort", abortListener, { once: true });
-        if (stopSignal.aborted) resolve("stopped");
+        if (stopSignal.aborted) abortListener();
       }));
     }
     const observeSignal = options.observeAbort;

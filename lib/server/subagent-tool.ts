@@ -20,6 +20,7 @@ import {
   type SubagentActivityItem,
   type SubagentTaskStatus,
 } from "../shared/types";
+import { isSteerAbort } from "./steer-abort";
 import {
   getSubagentTaskManager,
   resolveSubagentTaskConfig,
@@ -869,6 +870,17 @@ ${catalog}
 `;
 }
 
+function stopOnAbortFor(parentSessionId: string, signal: AbortSignal | undefined) {
+  if (!signal) return {};
+  return {
+    stopOnAbort: {
+      signal,
+      reason: SUBAGENT_CANCELLED,
+      isStopRequest: () => !isSteerAbort(parentSessionId),
+    },
+  };
+}
+
 const TOOL_DESCRIPTION =
   "Manage subagent tasks: spawn, wait, continue, list, get or cancel one persistent child session.";
 
@@ -909,7 +921,7 @@ export const subagentTool = defineTool<typeof SubagentParams, SubagentToolDetail
         const manager = getSubagentTaskManager();
         const result = await manager.wait(existing.parentSessionId, existing.taskId, {
           timeoutMs: input.waitMs,
-          ...(signal ? { stopOnAbort: { signal, reason: SUBAGENT_CANCELLED } } : {}),
+          ...stopOnAbortFor(parentSessionId, signal),
         });
         return waitResultEnvelope("spawn", result, input.waitMs);
       }
@@ -931,7 +943,7 @@ export const subagentTool = defineTool<typeof SubagentParams, SubagentToolDetail
         });
         const result = await manager.wait(parentSessionId, task.taskId, {
           timeoutMs: input.waitMs,
-          ...(signal ? { stopOnAbort: { signal, reason: SUBAGENT_CANCELLED } } : {}),
+          ...stopOnAbortFor(parentSessionId, signal),
         });
         return waitResultEnvelope("continue", result, input.waitMs);
       } catch (error) {
@@ -1047,7 +1059,7 @@ export const subagentTool = defineTool<typeof SubagentParams, SubagentToolDetail
 
       const result = await manager.wait(parentSessionId, task.taskId, {
         timeoutMs: waitMs,
-        ...(signal ? { stopOnAbort: { signal, reason: SUBAGENT_CANCELLED } } : {}),
+        ...stopOnAbortFor(parentSessionId, signal),
       });
 
       return waitResultEnvelope("spawn", result, waitMs);

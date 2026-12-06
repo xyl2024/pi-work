@@ -63,6 +63,7 @@ import { SandboxAwareResourceLoader, type ResourceLoaderOptions } from "./sandbo
 import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool, buildSubagentSystemPromptBlock } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
+import { beginSteerAbort } from "./steer-abort";
 import { SUBAGENT_TOOL_NAME, LEGACY_SPAWN_SUBAGENT_TOOL_NAME } from "../shared/subagent";
 import {
   formatAnswersSummary,
@@ -662,7 +663,12 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   private async stopTurnForSteer(): Promise<void> {
     this.gates.denyPending();
-    await this.inner.abort();
+    const endSteer = beginSteerAbort(this.sessionId);
+    try {
+      await this.inner.abort();
+    } finally {
+      endSteer();
+    }
     log.info("steer stopped the running turn", { sessionId: this.sessionId });
   }
 

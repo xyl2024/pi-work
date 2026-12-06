@@ -288,6 +288,30 @@ describe("stops and persistence", () => {
     expect(getSubagentTask("parent-abort", task.taskId)!.status).toBe("cancelled");
   });
 
+  it("only ends the observation when the abort is not a stop request", async () => {
+    const runner = createScriptedRunner();
+    const child = createChildSessionFactory();
+    const manager = makeManager({ runTurn: runner.runTurn, createChildSession: child.factory });
+    const task = manager.spawn({ parentSessionId: "parent-steer", description: "d", prompt: "p", config: configFor() });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await runner.turns[0].acquire();
+
+    const controller = new AbortController();
+    const waiting = manager.wait("parent-steer", task.taskId, {
+      timeoutMs: DEFAULT_SUBAGENT_WAIT_MS,
+      stopOnAbort: { signal: controller.signal, reason: "Subagent cancelled", isStopRequest: () => false },
+    });
+    controller.abort();
+    const observed = await waiting;
+
+    expect(observed.status).toBe("running");
+    expect(observed.waitExpired).toBe(false);
+    expect(getSubagentTask("parent-steer", task.taskId)!.status).toBe("running");
+    manager.stop("parent-steer", task.taskId, "cleanup");
+    await runner.turns[0].settle({ status: "cancelled", text: "", hasReply: false, error: "cleanup", realSessionId: child.created[0] });
+    await manager.idle();
+  });
+
   it("marks stale rows interrupted when the manager starts after a restart", () => {
     const stale = createSubagentTask({
       taskId: "subagent:stale",

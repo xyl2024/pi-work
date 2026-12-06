@@ -21,6 +21,7 @@ import {
   markSubagentRunning,
 } from "@/lib/server/subagent-store";
 import { DEFAULT_SUBAGENT_WAIT_MS, SUBAGENT_RESULT_WINDOW_DEFAULT } from "@/lib/shared/subagent";
+import { beginSteerAbort } from "@/lib/server/steer-abort";
 import type { SubagentTaskStatus } from "@/lib/shared/types";
 
 let dir: string;
@@ -201,6 +202,26 @@ describe("subagent tool — spawn action", () => {
     expect(state.waits[0].options?.timeoutMs).toBe(0);
     expect(state.waits[0].options?.stopOnAbort?.signal).toBe(controller.signal);
     expect(state.waits[0].options?.stopOnAbort?.reason).toBeTruthy();
+    expect(state.waits[0].options?.stopOnAbort?.isStopRequest?.()).toBe(true);
+  });
+
+  it("turns the tool abort into an observation while the turn is being steered", async () => {
+    setSubagentParentResolverForTests(async () => parentContext());
+    const { manager, state } = fakeManager(waitResult({ status: "running" }));
+    setSubagentTaskManagerForTests(manager);
+    const endSteer = beginSteerAbort("parent-1");
+
+    await subagentTool.execute!(
+      "call-1",
+      { action: "spawn", subagent_name: "codebase_explorer", description: "d", prompt: "p", wait_ms: 0 },
+      new AbortController().signal,
+      undefined,
+      fakeContext(),
+    );
+
+    expect(state.waits[0].options?.stopOnAbort?.isStopRequest?.()).toBe(false);
+    endSteer();
+    expect(state.waits[0].options?.stopOnAbort?.isStopRequest?.()).toBe(true);
   });
 
   it("reports a completed task's result text", async () => {
