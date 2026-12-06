@@ -7,7 +7,7 @@ import { EchartsBlock } from "@/components/renderers/EchartsBlock";
 import { SvgBlock } from "@/components/renderers/SvgBlock";
 import { CodeBlock } from "@/components/renderers/CodeBlock";
 import { DiffBlock } from "@/components/renderers/DiffBlock";
-import { PiWorkUiBlock } from "@/components/renderers/PiWorkUiBlock";
+import { PiWorkUiLegacyBlock } from "@/components/renderers/legacy/PiWorkUiLegacyBlock";
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { FileKindIcon } from "@/components/files/FileKindIcon";
@@ -101,7 +101,7 @@ function MarkdownCode({ className, children, ...props }: { className?: string; c
       return <DiffBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
     }
     if (lang === "pi-work-ui") {
-      return <PiWorkUiBlock key={raw} source={raw.replace(/\n$/, "")} isStreaming={isStreaming} onReply={piWorkUiReply ?? undefined} />;
+      return <PiWorkUiLegacyBlock key={raw} source={raw.replace(/\n$/, "")} isStreaming={isStreaming} onReply={piWorkUiReply ?? undefined} />;
     }
     return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} isStreaming={isStreaming} />;
   }

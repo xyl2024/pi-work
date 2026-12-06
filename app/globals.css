@@ -208,6 +208,70 @@
   --openui-radius-full: var(--radius-pill);
 }
 
+.pi-work-card {
+  position: relative;
+}
+
+.pi-work-card__tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.pi-work-card:hover .pi-work-card__tools,
+.pi-work-card:focus-within .pi-work-card__tools,
+.pi-work-card__tools[data-open] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .pi-work-card__tools {
+    opacity: 1;
+  }
+}
+
+.pi-work-card__source-trigger {
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pi-work-card__source-trigger:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.pi-work-card__source {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.pi-work-card__failure {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 [data-streaming-message-viewport] > .streaming-message-viewport-content > .streaming-message-item:last-child > div > div {
   margin-bottom: 0 !important;
 }

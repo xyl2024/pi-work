@@ -2,15 +2,14 @@
 
 import { useMemo, useState } from "react";
 import {
-  parsePiWorkUi,
-  piWorkUiReplyChoice,
-  piWorkUiReplyConfirm,
-  type PiWorkUiNode,
-  type PiWorkUiTone,
-  type PiWorkUiChartSeries,
-} from "@/lib/shared/pi-work-ui";
+  parseLegacyPiWorkUi,
+  type LegacyPiWorkUiNode,
+  type LegacyPiWorkUiTone,
+  type LegacyPiWorkUiChartSeries,
+} from "@/lib/shared/pi-work-ui-legacy";
+import { piWorkUiReplyChoice, piWorkUiReplyConfirm } from "@/lib/shared/pi-work-ui";
 import { useI18n } from "@/hooks/useI18n";
-import type { PiWorkUiReplyHandler } from "../chat/message-view/context";
+import type { PiWorkUiReplyHandler } from "../../chat/message-view/context";
 
 interface Props {
   source: string;
@@ -18,7 +17,7 @@ interface Props {
   onReply?: PiWorkUiReplyHandler;
 }
 
-const TONE_COLOR: Record<PiWorkUiTone, string> = {
+const TONE_COLOR: Record<LegacyPiWorkUiTone, string> = {
   good: "var(--success)",
   warn: "var(--warning)",
   bad: "var(--error)",
@@ -26,7 +25,7 @@ const TONE_COLOR: Record<PiWorkUiTone, string> = {
   muted: "var(--text-muted)",
 };
 
-const TONE_BG: Record<PiWorkUiTone, string> = {
+const TONE_BG: Record<LegacyPiWorkUiTone, string> = {
   good: "var(--success-bg)",
   warn: "var(--warning-bg)",
   bad: "var(--error-bg)",
@@ -63,11 +62,11 @@ const buttonBase: React.CSSProperties = {
   color: "var(--text)",
 };
 
-export function PiWorkUiBlock({ source, isStreaming, onReply }: Props) {
+export function PiWorkUiLegacyBlock({ source, isStreaming, onReply }: Props) {
   const [answered, setAnswered] = useState(false);
   const canReply = Boolean(onReply) && !isStreaming && !answered;
   const { t } = useI18n();
-  const result = useMemo(() => parsePiWorkUi(source), [source]);
+  const result = useMemo(() => parseLegacyPiWorkUi(source), [source]);
 
   if (isStreaming && result.ok === false && (result.error.reason === "empty" || result.error.reason === "invalidJson")) {
     return (
@@ -97,7 +96,7 @@ export function PiWorkUiBlock({ source, isStreaming, onReply }: Props) {
 }
 
 type NodeViewProps = {
-  node: PiWorkUiNode;
+  node: LegacyPiWorkUiNode;
   canReply: boolean;
   onReply?: PiWorkUiReplyHandler;
   onSent?: () => void;
@@ -143,7 +142,7 @@ function NodeView({ node, canReply, onReply, onSent }: NodeViewProps) {
   return null;
 }
 
-function MetricView({ node }: { node: Extract<PiWorkUiNode, { kind: "metric" }> }) {
+function MetricView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "metric" }> }) {
   return (
     <div>
       <div style={mutedStyle}>{node.label}</div>
@@ -175,7 +174,7 @@ function tipPosition({ leftPercent, topPercent }: TipAnchor): React.CSSPropertie
 
 function pointTopPercent(
   index: number,
-  series: PiWorkUiChartSeries[],
+  series: LegacyPiWorkUiChartSeries[],
   min: number,
   max: number,
   height: number,
@@ -198,7 +197,7 @@ function ChartTip({
   anchor,
 }: {
   categories: string[];
-  series: PiWorkUiChartSeries[];
+  series: LegacyPiWorkUiChartSeries[];
   unit: string | null;
   index: number;
   anchor: TipAnchor;
@@ -240,7 +239,7 @@ function ChartTip({
   );
 }
 
-function ChartView({ node }: { node: Extract<PiWorkUiNode, { kind: "chart" }> }) {
+function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart" }> }) {
   const palette = ["var(--accent)", "var(--success)", "var(--warning)", "#9a5cf5", "#e64980", "var(--text-muted)"];
   const categories = node.categories;
   const series = node.series.filter((s) => s.values.length > 0);
@@ -526,7 +525,7 @@ function ChartShell({ caption, children }: { caption: string | null; children: R
   );
 }
 
-function CompareView({ node }: { node: Extract<PiWorkUiNode, { kind: "compare" }> }) {
+function CompareView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "compare" }> }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${node.items.length}, minmax(0, 1fr))`, gap: 10 }}>
       {node.items.map((item, i) => (
@@ -558,7 +557,7 @@ const STEP_DOT: Record<string, { color: string; fill: string }> = {
   failed: { color: "var(--error)", fill: "var(--error)" },
 };
 
-function StepsView({ node }: { node: Extract<PiWorkUiNode, { kind: "steps" }> }) {
+function StepsView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "steps" }> }) {
   return (
     <div style={{ display: "grid", gap: 8 }}>
       {node.items.map((item, i) => {
@@ -577,7 +576,7 @@ function StepsView({ node }: { node: Extract<PiWorkUiNode, { kind: "steps" }> })
   );
 }
 
-function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extract<PiWorkUiNode, { kind: "options" }> }) {
+function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extract<LegacyPiWorkUiNode, { kind: "options" }> }) {
   const { t } = useI18n();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [freetext, setFreetext] = useState("");
@@ -660,7 +659,7 @@ function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extrac
   );
 }
 
-function ConfirmView({ node, canReply, onReply }: NodeViewProps & { node: Extract<PiWorkUiNode, { kind: "confirm" }> }) {
+function ConfirmView({ node, canReply, onReply }: NodeViewProps & { node: Extract<LegacyPiWorkUiNode, { kind: "confirm" }> }) {
   const { t } = useI18n();
   const canTap = canReply && Boolean(onReply);
   const confirmLabel = node.confirmLabel ?? t("Confirm");
