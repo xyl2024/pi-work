@@ -11,11 +11,12 @@ interface OpenUiRuntime {
   library: OpenUiLibrary;
 }
 
-type OpenUiActionEvent = Parameters<NonNullable<RendererProps["onAction"]>>[0];
+export type OpenUiActionEvent = Parameters<NonNullable<RendererProps["onAction"]>>[0];
 
 export interface OpenUiCardProps {
   program: string;
   isStreaming?: boolean;
+  disabled?: boolean;
   initialState?: Record<string, unknown>;
   onAction?: (event: OpenUiActionEvent) => void;
   onStateUpdate?: (state: Record<string, unknown>) => void;
@@ -65,7 +66,7 @@ function useOpenUiRuntime(): OpenUiRuntime | null {
   return runtime;
 }
 
-function OpenUiCardView({ runtime, program, isStreaming, initialState, onAction, onStateUpdate, onRenderError }: OpenUiCardProps & { runtime: OpenUiRuntime }) {
+function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState, onAction, onStateUpdate, onRenderError }: OpenUiCardProps & { runtime: OpenUiRuntime }) {
   const [drawn, setDrawn] = useState(false);
   const { Renderer, library } = runtime;
 
@@ -81,7 +82,7 @@ function OpenUiCardView({ runtime, program, isStreaming, initialState, onAction,
   }, []);
 
   return (
-    <div data-openui-card="" style={cardStyle}>
+    <div data-openui-card="" data-openui-card-disabled={disabled ? "" : undefined} inert={disabled ? true : undefined} style={cardStyle}>
       <div hidden={!drawn}>
         <Renderer
           response={program}

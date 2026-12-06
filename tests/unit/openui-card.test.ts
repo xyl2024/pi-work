@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BlockView } from "@/components/chat/message-view/blocks";
+import { PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "@/components/chat/message-view/context";
 import { I18nProvider } from "@/hooks/useI18n";
-import type { ToolCallContent } from "@/lib/shared/types";
+import type { ToolCallContent, ToolResultMessage } from "@/lib/shared/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,6 +21,13 @@ const PROGRAM = [
   "root = Stack([title, actions])",
   'title = TextContent("Deploy summary")',
   'actions = Buttons([Button("Deploy to staging")])',
+].join("\n");
+
+const FORM_PROGRAM = [
+  "root = Stack([form])",
+  'form = Form("booking", buttons, [field])',
+  'field = FormControl("Destination", Input("destination"))',
+  'buttons = Buttons([Button("Book")])',
 ].join("\n");
 
 function uiCall(input: Record<string, unknown>): ToolCallContent {
@@ -54,11 +62,39 @@ async function settle(): Promise<void> {
   }
 }
 
-async function mount(block: ToolCallContent, isStreaming = false): Promise<void> {
+async function mount(block: ToolCallContent, options: { isStreaming?: boolean; settled?: boolean; reply?: PiWorkUiReplyHandler } = {}): Promise<void> {
+  const toolResults = options.settled
+    ? new Map<string, ToolResultMessage>([[block.toolCallId, { role: "toolResult", toolCallId: block.toolCallId, content: [] }]])
+    : undefined;
+  const view = createElement(BlockView, { block, isStreaming: options.isStreaming, toolResults });
+  const tree = options.reply ? createElement(PiWorkUiReplyProvider, { value: options.reply }, view) : view;
   await act(async () => {
-    root.render(createElement(I18nProvider, null, createElement(BlockView, { block, isStreaming })));
+    root.render(createElement(I18nProvider, null, tree));
   });
   await settle();
+}
+
+function recordingReply(): { sent: string[]; reply: PiWorkUiReplyHandler } {
+  const sent: string[] = [];
+  return { sent, reply: { send: (text) => sent.push(text), fill: (text) => sent.push(text) } };
+}
+
+function clickButton(label: string): void {
+  const target = [...container.querySelectorAll("button")].find((button) => button.textContent === label);
+  if (!target) throw new Error(`no button labelled ${label}`);
+  act(() => {
+    target.click();
+  });
+}
+
+function typeInto(name: string, value: string): void {
+  const input = container.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+  if (!input) throw new Error(`no input named ${name}`);
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 
 describe("the pi-work_ui render call", () => {
@@ -91,7 +127,7 @@ describe("the pi-work_ui render call", () => {
 
 describe("the interface card", () => {
   it("holds a skeleton while a streaming program has nothing to draw yet", async () => {
-    await mount(uiCall({ action: "render", ui: "" }), true);
+    await mount(uiCall({ action: "render", ui: "" }), { isStreaming: true });
 
     expect(container.querySelector('[data-openui-card-state="skeleton"]')).not.toBeNull();
   });
@@ -100,5 +136,30 @@ describe("the interface card", () => {
     await mount(uiCall({ action: "render", ui: "root = Nope([1])" }));
 
     expect(container.querySelector('[data-openui-card-state="skeleton"]')).not.toBeNull();
+  });
+
+  it("stays inert where nothing can be sent", async () => {
+    await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true });
+
+    expect(container.querySelector("[data-openui-card]")?.hasAttribute("inert")).toBe(true);
+  });
+
+  it("replies with the button label once a reply can be sent", async () => {
+    const { sent, reply } = recordingReply();
+    await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true, reply });
+
+    expect(container.querySelector("[data-openui-card]")?.hasAttribute("inert")).toBe(false);
+    clickButton("Deploy to staging");
+
+    expect(sent).toEqual(["[pi-work-ui reply]\nDeploy to staging"]);
+  });
+
+  it("replies with every filled field and the label last", async () => {
+    const { sent, reply } = recordingReply();
+    await mount(uiCall({ action: "render", ui: FORM_PROGRAM }), { settled: true, reply });
+    typeInto("destination", "Paris");
+    clickButton("Book");
+
+    expect(sent).toEqual(["[pi-work-ui reply]\ndestination: Paris\nBook"]);
   });
 });
