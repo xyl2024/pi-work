@@ -19,12 +19,13 @@ import {
 import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { SandboxBackends } from "@/lib/server/sandbox/backend";
-import { applySandboxReport, sandboxParameterErrorResult, sandboxRefusalResult, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
+import { applySandboxReport, sandboxParameterErrorResult, sandboxRefusalResult, withSandboxNotice, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
 import {
   SANDBOX_ESCALATION_PARAMETERS,
   SANDBOX_ESCALATION_TOOL_NOTE,
   escalationDenialReport,
   resolveCallSandbox,
+  sessionSwitchNotice,
   withCallMode,
   type EscalationAsker,
 } from "@/lib/server/sandbox/escalation";
@@ -112,7 +113,7 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
       const result = (await definition.execute(toolCallId, params, signal, onUpdate, ctx)) as ShellToolResult;
       const timeoutSeconds = (params as { timeout?: number }).timeout;
       const described = handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
-      return applySandboxReport(described, sandbox);
+      return withSandboxNotice(applySandboxReport(described, sandbox), sessionSwitchNotice(call));
     },
   };
 }

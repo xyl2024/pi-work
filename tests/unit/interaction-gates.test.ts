@@ -48,7 +48,7 @@ describe("opening and deciding a gate", () => {
     ]);
 
     expect(gates.resolvePermission("call-1", "allowed_once")).toBe(true);
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 
   it("returns false for a gate that does not exist instead of throwing", () => {
@@ -63,7 +63,7 @@ describe("an approval that covers the whole session", () => {
     const pending = gates.runPermissionGate(escalationGate());
 
     expect(gates.resolvePermission("call-esc", "allowed_session")).toBe(true);
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "session" });
     expect(audit.at(-1)).toMatchObject({ phase: "decided", decision: "allowed_session" });
   });
 });
@@ -200,7 +200,7 @@ describe("when nobody can answer", () => {
 
     expect(confirm.emitted).toHaveLength(1);
     confirm.gates.resolvePermission("call-1", "allowed_once");
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 
   it("denies instead of hanging when the approver blows up", async () => {
@@ -232,7 +232,7 @@ describe("no gate remembers another gate", () => {
 
     const first = gates.runPermissionGate(bashGate());
     gates.resolvePermission("call-1", "allowed_once");
-    await expect(first).resolves.toEqual({ decision: "allow" });
+    await expect(first).resolves.toEqual({ decision: "allow", scope: "once" });
 
     const second = gates.runPermissionGate(bashGate({ toolCallId: "call-2", deniedSubject: undefined }));
     expect(emitted).toHaveLength(2);
@@ -301,7 +301,7 @@ describe("auditing is a pair", () => {
     const pending = gates.runPermissionGate(bashGate());
 
     expect(gates.resolvePermission("call-1", "allowed_once")).toBe(true);
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 });
 
@@ -437,7 +437,7 @@ describe("an escalation gate", () => {
     ]);
 
     gates.resolvePermission("call-esc", "allowed_once");
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 
   it("cancels instead of hanging when the tool call is aborted", async () => {
@@ -463,7 +463,7 @@ describe("an escalation gate", () => {
     gates.resolvePermission("call-esc", "allowed_once");
     controller.abort();
 
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 
   it("denies an escalation outright in a session that never asks, and says which mode", async () => {

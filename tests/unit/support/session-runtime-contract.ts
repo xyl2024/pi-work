@@ -403,7 +403,7 @@ export function runSessionRuntimeContractTests(
       probe.runtime.onEvent((event) => received.push(event));
       const first = probe.openPermissionGate(gateRequest("call-1"));
       await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
-      await expect(first).resolves.toEqual({ decision: "allow" });
+      await expect(first).resolves.toEqual({ decision: "allow", scope: "once" });
 
       const second = probe.openPermissionGate(gateRequest("call-2"));
       expect(received.filter((event) => event.type === "permission_request")).toHaveLength(2);
@@ -622,7 +622,7 @@ export function runSessionRuntimeContractTests(
       const probe = await take();
       const first = probe.openPermissionGate(gateRequest("call-1"));
       await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
-      await expect(first).resolves.toEqual({ decision: "allow" });
+      await expect(first).resolves.toEqual({ decision: "allow", scope: "once" });
 
       const pending = probe.openPermissionGate(gateRequest("call-2"));
       await probe.runtime.send({ type: "set_sandbox_mode", mode: "full-access" });

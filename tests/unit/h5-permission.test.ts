@@ -153,6 +153,6 @@ describe("h5 gate settlement", () => {
     const retry = gates.runPermissionGate(gate("call-2"));
     expect(emitted.filter((event) => event.type === "permission_request")).toHaveLength(2);
     expect(gates.resolvePermission("call-2", "allowed_once")).toBe(true);
-    await expect(retry).resolves.toEqual({ decision: "allow" });
+    await expect(retry).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 });

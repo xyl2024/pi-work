@@ -102,11 +102,11 @@ describe("what a call is asking for", () => {
   });
 });
 
-function askerOf(verdict: { decision: "allow" } | { decision: "deny"; reason: string }) {
+function askerOf(verdict: { decision: "allow"; scope?: "once" | "session" } | { decision: "deny"; reason: string }) {
   const seen: EscalationAsk[] = [];
   const ask: EscalationAsker = async (request) => {
     seen.push(request);
-    return verdict;
+    return verdict.decision === "allow" ? { decision: "allow", scope: verdict.scope ?? "once" } : verdict;
   };
   return { ask, seen };
 }
@@ -134,6 +134,16 @@ describe("turning an escalation into the mode this call runs under", () => {
         justification: "the toolchain lives outside the project",
       },
     ]);
+  });
+
+  it("marks the call as the one that switched the whole session", async () => {
+    const { ask } = askerOf({ decision: "allow", scope: "session" });
+
+    await expect(resolveCallSandbox(callOf({ ask }))).resolves.toEqual({
+      kind: "mode",
+      mode: "full-access",
+      switchedTo: "full-access",
+    });
   });
 
   it("refuses the call in the session's own mode when the user rejects it", async () => {

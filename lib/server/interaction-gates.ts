@@ -1,6 +1,6 @@
 import type { SessionEvent } from "../shared/session-events";
 import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "../shared/sandbox-policy";
-import { isPermissionDecision, type PermissionDecision } from "../shared/permission-decisions";
+import { isPermissionDecision, type ApprovalScope, type PermissionDecision } from "../shared/permission-decisions";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
@@ -33,7 +33,7 @@ export type GateAuditEntry =
     };
 
 export type GateOutcome =
-  | { decision: "allow" }
+  | { decision: "allow"; scope: ApprovalScope }
   | { decision: "deny"; reason: string };
 
 export interface InteractionGatesOptions {
@@ -72,10 +72,10 @@ export class InteractionGates {
       return { decision: "deny", reason: this.noApproverOutcome(request) };
     }
     const decision = await this.openGate(request);
-    if (decision === "allowed_once") return { decision: "allow" };
+    if (decision === "allowed_once") return { decision: "allow", scope: "once" };
     if (decision === "allowed_session") {
       this.grantSessionMode(request.targetMode);
-      return { decision: "allow" };
+      return { decision: "allow", scope: "session" };
     }
     return { decision: "deny", reason: denialReason(request, decision) };
   }
