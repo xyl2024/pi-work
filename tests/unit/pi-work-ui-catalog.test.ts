@@ -110,14 +110,14 @@ describe("pi-work ui catalog get_schema", () => {
     expect(getPiWorkUiComponentSchemas([""])).toContain("No component names");
 
     const unknown = getPiWorkUiComponentSchemas(["BarChat"]);
-    expect(unknown).toContain('Unknown component: "BarChat"');
+    expect(unknown).toContain('Unknown component "BarChat"');
     expect(unknown).toContain("BarChart");
   });
 
   it("still answers known names when some are unknown", () => {
     const result = getPiWorkUiComponentSchemas(["Table", "Nope"]);
     expect(result).toContain("### Table");
-    expect(result).toContain('Unknown component: "Nope"');
+    expect(result).toContain('Unknown component "Nope"');
   });
 });
 

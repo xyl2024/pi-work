@@ -4,6 +4,7 @@ import {
   PI_WORK_UI_CATALOG_ROOT,
 } from "./catalog.generated";
 import { PI_WORK_UI_COMPONENT_TERMS, PI_WORK_UI_GROUP_TERMS } from "./chinese-terms";
+import { describeUnknownPiWorkUiComponent } from "./similar";
 import type { PiWorkUiCatalogComponent } from "./types";
 
 export {
@@ -79,28 +80,6 @@ export function searchPiWorkUiComponents(query: string): string {
 
 export const PI_WORK_UI_SCHEMA_NAME_LIMIT = 12;
 
-function commonPrefixLength(a: string, b: string): number {
-  let index = 0;
-  while (index < a.length && index < b.length && a[index] === b[index]) index += 1;
-  return index;
-}
-
-function similarComponentNames(name: string): string[] {
-  const needle = name.trim().toLowerCase();
-  const minPrefix = Math.min(4, needle.length);
-  return PI_WORK_UI_CATALOG_COMPONENTS.filter(
-    (component) => commonPrefixLength(needle, component.name.toLowerCase()) >= minPrefix,
-  )
-    .slice(0, 3)
-    .map((component) => component.name);
-}
-
-function unknownComponentLine(name: string): string {
-  const suggestions = similarComponentNames(name);
-  const hint = suggestions.length > 0 ? ` Did you mean ${suggestions.join(" or ")}?` : "";
-  return `Unknown component: "${name}".${hint} Call list for all ${PI_WORK_UI_COMPONENT_COUNT} names.`;
-}
-
 export function getPiWorkUiComponentSchemas(names: readonly string[]): string {
   const requested: string[] = [];
   for (const raw of names) {
@@ -131,7 +110,7 @@ export function getPiWorkUiComponentSchemas(names: readonly string[]): string {
     );
   }
 
-  for (const name of unknown) lines.push("", unknownComponentLine(name));
+  for (const name of unknown) lines.push("", describeUnknownPiWorkUiComponent(name).message);
 
   return lines.join("\n");
 }
