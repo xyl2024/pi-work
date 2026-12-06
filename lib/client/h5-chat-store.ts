@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { ModelRef } from "@/lib/shared/h5-config";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
+import type { SessionPermissionDecision } from "@/lib/shared/permission-decisions";
+import { createPermissionCardTimer } from "./permission-card-timer";
 
 export type H5ChatPhase = "idle" | "streaming";
 
@@ -11,11 +12,10 @@ export interface H5ChatStatus {
   sessionId: string | null;
 }
 
-export type H5PermissionDecision = "allow_once" | "deny";
+export type H5PermissionDecision = SessionPermissionDecision;
 
 export interface H5PendingPermission {
   toolCallId: string;
-  ruleName: string;
   command: string;
 }
 
@@ -40,7 +40,6 @@ export interface H5ChatState {
   error: string | null;
   errorCode: H5ChatErrorCode | null;
   pendingPermission: H5PendingPermission | null;
-  permissionTimedOut: boolean;
   ended: boolean;
 }
 
@@ -66,7 +65,6 @@ const INITIAL_STATE: H5ChatState = {
   error: null,
   errorCode: null,
   pendingPermission: null,
-  permissionTimedOut: false,
   ended: false,
 };
 
@@ -104,7 +102,6 @@ async function responseErrorCode(res: Response): Promise<string> {
 
 export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H5ChatStore {
   let state = INITIAL_STATE;
-  let permissionTimer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
 
   const notify = (): void => {
@@ -171,25 +168,19 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
     setState({ queuedFollowUps: followUp.length });
   };
 
-  const clearPermissionTimer = (): void => {
-    if (permissionTimer === null) return;
-    clearTimeout(permissionTimer);
-    permissionTimer = null;
-  };
+  const permissionCard = createPermissionCardTimer(() => {
+    setState({ pendingPermission: null });
+  });
 
   const requestPermission = (request: H5PendingPermission): void => {
-    clearPermissionTimer();
-    setState({ pendingPermission: request, permissionTimedOut: false });
-    permissionTimer = setTimeout(() => {
-      permissionTimer = null;
-      setState({ pendingPermission: null, permissionTimedOut: true });
-    }, H5_PERMISSION_GATE_TIMEOUT_MS);
+    setState({ pendingPermission: request });
+    permissionCard.start();
   };
 
   const resolvePermission = async (decision: H5PermissionDecision): Promise<void> => {
     const pending = state.pendingPermission;
     if (!pending) return;
-    clearPermissionTimer();
+    permissionCard.clear();
     try {
       await adapter.permission(instanceId, pending.toolCallId, decision);
       setState({ pendingPermission: null, error: null, errorCode: null });
@@ -199,14 +190,13 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
   };
 
   const markEnded = (): void => {
-    clearPermissionTimer();
+    permissionCard.clear();
     setState({
       ended: true,
       phase: "idle",
       sending: false,
       queuedFollowUps: 0,
       pendingPermission: null,
-      permissionTimedOut: false,
       error: null,
       errorCode: null,
     });

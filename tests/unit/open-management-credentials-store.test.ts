@@ -108,7 +108,7 @@ describe("open management credentials store", () => {
     const config: OpenApiExecutionConfig = {
       model: { provider: "anthropic", modelId: "claude-x" },
       toolNames: ["read", "bash"],
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       thinkingLevel: "low",
     };
 
@@ -122,13 +122,13 @@ describe("open management credentials store", () => {
     const adapter = fakeAdapter();
     const store = await ready(adapter);
     adapter.saveConfig = vi.fn(async () => {
-      throw new Error("permissionMode must be one of: full_access, auto_deny");
+      throw new Error("sandboxPolicy must be { mode, approval }");
     });
     store.markCopied("token");
 
     await expect(store.saveConfig(DEFAULT_OPEN_API_EXECUTION_CONFIG)).resolves.toBe(false);
 
-    expect(store.get().configError).toContain("permissionMode");
+    expect(store.get().configError).toContain("sandboxPolicy");
     expect(store.get().copied).toBe("token");
     expect(store.get().phase).toBe("ready");
   });

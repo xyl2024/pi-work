@@ -25,9 +25,9 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     sessionId,
     realSessionId: "session-from-host",
     sessionFile: "/sessions/session-from-host.jsonl",
-    gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
-    permissionMode: "confirm",
+    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
     model: null,
     source: "user",
@@ -42,7 +42,6 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     rename: async () => {},
     backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
     setToolSelection: () => {},
-    applyTransientPermissionMode: () => {},
     emitSuggestion: () => {},
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
@@ -120,7 +119,7 @@ describe("POST /api/agent/new in the agent host mode", () => {
       provider: "deepseek",
       modelId: "deepseek-chat",
       thinkingLevel: "high",
-      permissionMode: "full_access",
+      sandboxMode: "full-access",
     }));
     expect(response.status).toBe(200);
 
@@ -132,9 +131,41 @@ describe("POST /api/agent/new in the agent host mode", () => {
       modelId: "deepseek-chat",
     });
     expect(commands[indexOf("set_thinking_level")]).toEqual({ type: "set_thinking_level", level: "high" });
-    expect(commands[indexOf("set_permission_mode")]).toEqual({ type: "set_permission_mode", mode: "full_access" });
+    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
+      mode: "full-access",
+      approval: "ask",
+    });
     expect(indexOf("set_model")).toBeLessThan(indexOf("set_thinking_level"));
-    expect(indexOf("set_thinking_level")).toBeLessThan(indexOf("set_permission_mode"));
-    expect(indexOf("set_permission_mode")).toBeLessThan(indexOf("prompt"));
+    expect(indexOf("set_thinking_level")).toBeLessThan(indexOf("prompt"));
+  });
+
+  it("rejects a sandbox mode that is not one of the three", async () => {
+    const wired = wireHost();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+
+    const response = await POST(newSessionRequest({
+      cwd: process.cwd(),
+      type: "get_state",
+      sandboxMode: "yolo",
+    }));
+    const body = await response.json() as { error?: string; sessionId?: string };
+
+    expect(response.status).toBe(400);
+    expect(body.error).toBe("Unknown sandbox mode: yolo");
+    expect(body.sessionId).toBeUndefined();
+    expect(wired.sessions).toHaveLength(0);
+  });
+
+  it("starts on the default policy when the draft picks no mode", async () => {
+    const wired = wireHost();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+
+    const response = await POST(newSessionRequest({ cwd: process.cwd(), type: "get_state" }));
+    expect(response.status).toBe(200);
+
+    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
+      mode: "workspace-write",
+      approval: "ask",
+    });
   });
 });

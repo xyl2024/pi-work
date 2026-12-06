@@ -42,14 +42,16 @@ describe("POST /api/agent/new assistant flag", () => {
       sessionFile: "",
       cwd: process.cwd(),
       source: "user",
-      options: { assistant: true },
+      options: { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
     });
   });
 
   it("keeps ordinary new sessions unmarked", async () => {
     await POST(request({ cwd: process.cwd(), type: "prompt", message: "hi" }));
 
-    expect(mocks.startSessionRuntime.mock.calls[0][0].options).toEqual({});
+    expect(mocks.startSessionRuntime.mock.calls[0][0].options).toEqual({
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
+    });
   });
 
   it("passes the tool selection through to the runtime", async () => {

@@ -59,7 +59,11 @@ describe("h5 shell layout", () => {
       canRenameSession: true,
       canDeleteSession: false,
     });
-    expect(config.session).toEqual({ permissionMode: "confirm", allowedModels: null, thinkingLevel: null });
+    expect(config.session).toEqual({
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
+      allowedModels: null,
+      thinkingLevel: null,
+    });
   });
 
   it("offers only machine, git and usage on the status bar, in that order", () => {

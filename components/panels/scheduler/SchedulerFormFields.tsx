@@ -4,14 +4,13 @@ import type { ReactNode } from "react";
 import {
   ExecutionFieldShell,
   ExecutionModelSelect,
-  ExecutionPermissionModeSelect,
+  ExecutionSandboxPolicySelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
-import { inputStyle } from "@/components/scheduler/styles";
 import type { SchedulerModelMeta, SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
-import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
 export function Field({
   label,
@@ -118,12 +117,17 @@ export function SchedulerToolsSelect({
   );
 }
 
-export function SchedulerPermissionModeSelect({
+export function SchedulerSandboxPolicySelect({
   value,
   update,
 }: {
-  value: BackgroundPermissionMode;
+  value: SandboxPolicy;
   update: (partial: Partial<SchedulerTaskForm>) => void;
 }) {
-  return <ExecutionPermissionModeSelect value={value} onChange={(mode) => update({ permissionMode: mode })} style={inputStyle} />;
+  return (
+    <ExecutionSandboxPolicySelect
+      value={value}
+      onChange={(sandboxPolicy) => update({ sandboxPolicy })}
+    />
+  );
 }

@@ -12,7 +12,6 @@ import { MemorySection } from "./sections/MemorySection";
 import { VisualRepliesSection } from "./sections/VisualRepliesSection";
 import { TipsSection } from "./sections/TipsSection";
 import { CompactionSection } from "./sections/CompactionSection";
-import { DangerousCommandsSection } from "./sections/DangerousCommandsSection";
 import { AppearanceSection } from "./sections/AppearanceSection";
 import { RightBarSection } from "./sections/RightBarSection";
 import { AssistantSection } from "./sections/AssistantSection";
@@ -61,13 +60,6 @@ export const SETTINGS_PAGES = {
   memory: ({ config, apply }) => <MemorySection config={config} apply={apply} />,
   "visual-replies": ({ config, apply }) => <VisualRepliesSection config={config} apply={apply} />,
   "useful-tips": ({ config, apply }) => <TipsSection config={config} apply={apply} />,
-  "dangerous-commands": ({ config, pageCache, reportDirty }) => (
-    <DangerousCommandsSection
-      config={config}
-      pageCache={pageCache}
-      onDirtyChange={reportDirty}
-    />
-  ),
   subagent: ({ pageCache }) => <SubagentSection pageCache={pageCache} />,
   compaction: ({ pageCache }) => <CompactionSection pageCache={pageCache} />,
   retry: ({ pageCache }) => <RetrySection pageCache={pageCache} />,

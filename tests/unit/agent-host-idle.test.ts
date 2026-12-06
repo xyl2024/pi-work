@@ -29,7 +29,7 @@ function stubRuntime(sessionId: string): StubRuntime {
   const runtime = {
     sessionId,
     sessionFile: `/tmp/${sessionId}.jsonl`,
-    gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
     permissionMode: "confirm",
     isBackgroundSession: false,
@@ -49,7 +49,6 @@ function stubRuntime(sessionId: string): StubRuntime {
     appendCustomEntry: () => {},
     backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
     setToolSelection: () => {},
-    applyTransientPermissionMode: () => {},
     emitSuggestion: () => {},
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
@@ -214,7 +213,7 @@ describe("agent host idle sources", () => {
     const runtime = harness.runtime();
     runtime.running = true;
     runtime.compacting = true;
-    runtime.pending = [{ type: "permission_request", toolCallId: "call-1", ruleName: "bash", command: "rm -rf /" }];
+    runtime.pending = [{ type: "permission_request", toolCallId: "call-1", command: "make -C /opt/toolchain" }];
     harness.counts.jobs = 2;
     harness.counts.tasks = 1;
     harness.counts.customSource = 1;
@@ -236,7 +235,7 @@ describe("agent host idle sources", () => {
     const runtime = harness.runtime();
     runtime.running = true;
     runtime.compacting = true;
-    runtime.pending = [{ type: "permission_request", toolCallId: "call-1", ruleName: "bash", command: "rm -rf /" }];
+    runtime.pending = [{ type: "permission_request", toolCallId: "call-1", command: "make -C /opt/toolchain" }];
     harness.counts.jobs = 1;
     harness.counts.tasks = 1;
     harness.counts.customSource = 1;

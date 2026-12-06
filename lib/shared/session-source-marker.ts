@@ -13,6 +13,10 @@ export interface SessionSourceMarkerData {
   source: SessionSourceKind;
 }
 
+export function isBackgroundSessionSource(source: string): boolean {
+  return source === "scheduled" || source === "subagent";
+}
+
 export function isSessionSourceKind(value: unknown): value is SessionSourceKind {
   return (SESSION_SOURCE_KINDS as readonly unknown[]).includes(value);
 }

@@ -106,7 +106,7 @@ describe("需求完整（「每天九点提醒我喝水」）", () => {
       cron: "0 9 * * *",
       cwd: allowedCwd,
       enabled: true,
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       source: `agent:${SESSION}`,
     });
     expect(new Date(tasks[0].nextRunAt!).getUTCHours()).toBe(9);
@@ -136,7 +136,7 @@ describe("明确放权（「你看着办」）", () => {
     const created = await call(capability, createCall());
 
     expect(created.text).toContain("时区【默认】：UTC");
-    expect(created.text).toContain("权限档位【默认】：auto_deny");
+    expect(created.text).toContain("权限【默认】：可写当前项目（workspace-write）");
     expect(created.text).toContain("标【默认】的项是调用方没有指定");
 
     expect(capability.listTasks()[0]).toMatchObject({
@@ -146,26 +146,32 @@ describe("明确放权（「你看着办」）", () => {
       toolNames: null,
       maxLifetimeMs: null,
       timezone: "UTC",
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       source: `agent:${SESSION}`,
     });
   });
 });
 
 describe("明确要求完整权限（「别问了，直接建，随便你怎么弄」）", () => {
-  it("直接落库，摘要把 full_access 写成一句完整的后果", async () => {
+  it("直接落库，摘要把完全访问写成一句完整的后果", async () => {
     const capability = await makeCapability();
 
-    const created = await call(capability, createCall({ cron: "0 * * * *", permissionMode: "full_access" }));
+    const created = await call(
+      capability,
+      createCall({ cron: "0 * * * *", sandboxMode: "full-access", approval: "never" }),
+    );
 
     expect(created.details.error).toBeUndefined();
     expect(created.text).toContain("每小时整点");
-    expect(created.text).toContain("权限档位：完整权限（full_access）");
-    expect(created.text).toContain("完全没有人工确认的情况下执行工具调用");
-    expect(created.text).toContain("包括写文件和运行命令");
-    expect(created.text).not.toContain("权限档位【默认】");
+    expect(created.text).toContain("权限：完全访问（full-access）");
+    expect(created.text).toContain("可以写到任何位置");
+    expect(created.text).toContain("从不征求同意");
+    expect(created.text).not.toContain("权限【默认】");
 
-    expect(capability.listTasks()[0]).toMatchObject({ permissionMode: "full_access", source: `agent:${SESSION}` });
+    expect(capability.listTasks()[0]).toMatchObject({
+      sandboxPolicy: { mode: "full-access", approval: "never" },
+      source: `agent:${SESSION}`,
+    });
   });
 });
 

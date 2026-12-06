@@ -30,10 +30,10 @@ describe("steering during a running turn", () => {
     fake.beginTurn();
     const gate = wrapper.gates.runPermissionGate({
       toolCallId: "call-1",
-      rule: "rm-rf",
-      command: "rm -rf /",
-      what: "rm -rf /",
-      timeoutMs: null,
+      kind: "escalation",
+      command: "make -C /opt/toolchain",
+      targetMode: "full-access",
+      justification: "the toolchain lives outside the project",
     });
 
     await wrapper.send({ type: "steer", message: "never mind" });

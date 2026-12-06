@@ -1,42 +1,39 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
-import { useSessionPermission } from "@/hooks/permissionModeStore";
+import { useSandboxCapability } from "@/hooks/useSandboxCapability";
+import { useSessionSandboxPolicy } from "@/hooks/sandboxPolicyStore";
 import {
-  sessionPermissionBadge,
-  type SessionPermissionMode,
-} from "@/lib/shared/permission-mode";
+  SANDBOX_MODE_LABEL,
+  sandboxBadgeDescription,
+  sandboxBadgeOf,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
+import { sandboxModeChoice } from "@/lib/shared/sandbox-capability";
 import { ICONS } from "./icons";
 import { Tooltip } from "./Tooltip";
-import { AUTO_DENY_AMBER, FULL_ACCESS_RED } from "./permission-mode-colors";
 
 interface Props {
   sessionId: string | null;
-  fallbackMode?: SessionPermissionMode;
+  fallbackPolicy?: SandboxPolicy;
   fallbackBackground?: boolean;
 }
 
 export function SessionPermissionBadge({
   sessionId,
-  fallbackMode,
+  fallbackPolicy,
   fallbackBackground,
 }: Props) {
   const { t } = useI18n();
-  const { permissionMode, background } = useSessionPermission(
-    sessionId,
-    fallbackMode,
-    fallbackBackground,
-  );
-  const badge = sessionPermissionBadge(permissionMode, background);
+  const capability = useSandboxCapability();
+  const { policy } = useSessionSandboxPolicy(sessionId, fallbackPolicy, fallbackBackground);
+  const badge = sandboxBadgeOf(policy);
   if (!badge) return null;
 
-  const color = badge === "auto_deny" ? AUTO_DENY_AMBER : FULL_ACCESS_RED;
-  const label = badge === "auto_deny"
-    ? t("Auto-deny dangerous commands")
-    : t("Full access to dangerous commands");
-  const description = badge === "auto_deny"
-    ? t("This unattended session denies dangerous commands instead of asking.")
-    : t("This background session runs dangerous commands without asking.");
+  const color = badge === "full-access" ? "var(--sandbox-full-access)" : "var(--text-muted)";
+  const label = t(SANDBOX_MODE_LABEL[policy.mode]);
+  const description = t(sandboxBadgeDescription(badge));
+  const note = sandboxModeChoice(capability, policy.mode).note;
 
   return (
     <Tooltip
@@ -44,6 +41,7 @@ export function SessionPermissionBadge({
         <div style={{ display: "flex", flexDirection: "column", gap: 3, maxWidth: 240 }}>
           <span style={{ fontWeight: 600 }}>{label}</span>
           <span>{description}</span>
+          {note !== null && <span>{t(note)}</span>}
         </div>
       }
     >

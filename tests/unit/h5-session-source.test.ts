@@ -12,7 +12,7 @@ import {
 import type { H5ChatStatus } from "@/lib/client/h5-chat-store";
 import { defaultH5Config } from "@/lib/shared/h5-config";
 import { deriveH5Surface, type H5Surface } from "@/lib/shared/h5-surface";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
+import { H5_PERMISSION_CARD_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { sessionSourceCanSend } from "@/lib/shared/session-source";
 import type { AgentMessage } from "@/lib/shared/types";
 
@@ -114,13 +114,17 @@ describe("h5 session source surface", () => {
   it("takes the permission dials and the thinking level from the surface", async () => {
     const port = new FakeH5Port();
     port.surface = surface({
-      session: { permissionMode: "full_access", allowedModels: null, thinkingLevel: "high" },
+      session: {
+        sandboxPolicy: { mode: "full-access", approval: "never" },
+        allowedModels: null,
+        thinkingLevel: "high",
+      },
     });
     const source = createH5SessionSource(port);
 
     await source.initialize();
 
-    expect(source.getState().permissionMode).toBe("full_access");
+    expect(source.getState().sandboxPolicy.mode).toBe("full-access");
     expect(source.getState().thinkingLevel).toBe("high");
     expect(source.getState().modelList.map((model) => model.id)).toEqual(["claude", "gpt"]);
     expect(source.getState().displayModel).toEqual({ provider: "anthropic", modelId: "claude" });
@@ -211,29 +215,47 @@ describe("h5 session source actions", () => {
   it("answers a permission request once and clears the card", async () => {
     const { port, source } = await opened();
 
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
     expect(source.getState().pendingPermission).toEqual({
       toolCallId: "tc1",
-      ruleName: "rm",
       command: "rm -rf /",
     });
 
-    await source.respondPermission("tc1", "allow_once");
+    await source.respondPermission("tc1", "allowed_once");
 
-    expect(port.log).toEqual(["permission:tc1:allow_once"]);
+    expect(port.log).toEqual(["permission:tc1:allowed_once"]);
     expect(source.getState().pendingPermission).toBeNull();
   });
 
-  it("drops the confirmation and says so once nobody answers in time", async () => {
+  it("carries the mode an escalation asks for and its reason to the dialog", async () => {
+    const { port, source } = await opened();
+
+    port.push({
+      type: "permission_request",
+      toolCallId: "tc9",
+      command: "make -C /opt/toolchain",
+      targetMode: "full-access",
+      justification: "the toolchain lives outside the project",
+    });
+
+    expect(source.getState().pendingPermission).toEqual({
+      toolCallId: "tc9",
+      command: "make -C /opt/toolchain",
+      targetMode: "full-access",
+      justification: "the toolchain lives outside the project",
+    });
+  });
+
+  it("collapses the card once nobody answers in time without deciding for them", async () => {
     vi.useFakeTimers();
     try {
       const { port, source } = await opened();
-      port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+      port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
-      vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
+      vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
 
       expect(source.getState().pendingPermission).toBeNull();
-      expect(source.getState().permissionTimedOut).toBe(true);
+      expect(port.log).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
@@ -298,16 +320,23 @@ describe("h5 session source actions", () => {
 });
 
 describe("h5 session source failure states", () => {
-  it("denies the command once nobody answers in time, and can be retried", async () => {
+  it("leaves the lapsed confirmation to abort and the dropped stream, and can be retried", async () => {
     vi.useFakeTimers();
     try {
       const { port, source } = await opened();
-      port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+      port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
-      vi.advanceTimersByTime(H5_PERMISSION_GATE_TIMEOUT_MS + 1);
+      vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
+      await source.abort();
 
-      expect(port.log).toEqual(["permission:tc1:deny"]);
-      expect(source.getState().permissionTimedOut).toBe(true);
+      expect(port.log).toEqual(["abort"]);
+
+      port.push({ type: "permission_request", toolCallId: "tc2", command: "rm -rf /" });
+      vi.advanceTimersByTime(H5_PERMISSION_CARD_TIMEOUT_MS + 1);
+      port.push({ type: "h5_connection_lost" });
+
+      expect(source.getState().pendingPermission).toBeNull();
+      expect(port.log.filter((entry) => entry.startsWith("permission:"))).toEqual([]);
 
       port.status_ = { ...port.status_, running: false };
       await expect(source.send("try another way")).resolves.toBe(true);
@@ -319,7 +348,7 @@ describe("h5 session source failure states", () => {
 
   it("denies the pending command when the stream drops", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
     port.push({ type: "h5_connection_lost" });
 
@@ -329,18 +358,18 @@ describe("h5 session source failure states", () => {
 
   it("denies the pending command when the page goes away", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
     source.denyPendingPermission();
     await Promise.resolve();
 
-    expect(port.log).toEqual(["permission:tc1:deny"]);
+    expect(port.log).toEqual(["permission:tc1:rejected"]);
     expect(source.getState().pendingPermission).toBeNull();
   });
 
   it("says the confirmation lapsed when the visitor switches sessions", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
 
     await source.switchSession("s9");
 
@@ -415,10 +444,10 @@ describe("h5 session source failure states", () => {
 
   it("says the confirmation is stale when its gate is already gone", async () => {
     const { port, source } = await opened();
-    port.push({ type: "permission_request", toolCallId: "tc1", ruleName: "rm", command: "rm -rf /" });
+    port.push({ type: "permission_request", toolCallId: "tc1", command: "rm -rf /" });
     port.permissionResolved = false;
 
-    await source.respondPermission("tc1", "allow_once");
+    await source.respondPermission("tc1", "allowed_once");
 
     expect(source.notice()).toBe("permission_stale");
     expect(source.getState().pendingPermission).toBeNull();

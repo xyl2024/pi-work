@@ -34,7 +34,7 @@ const task = {
   modelId: null,
   thinkingLevel: null,
   toolNames: null,
-  permissionMode: "auto_deny",
+  sandboxPolicy: { mode: "workspace-write", approval: "ask" },
   maxLifetimeMs: null,
   timezone: "UTC",
   notification: null,

@@ -5,6 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { AnimatedPopover } from "@/components/ui/AnimatedPopover";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "@/components/ui/icons";
 import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
+import { SandboxPolicySelect } from "@/components/sandbox/SandboxPolicySelect";
 import { ToolsPickerModal } from "@/components/chat/ToolsPickerModal";
 import {
   pickClosestAvailableThinkingLevel,
@@ -14,7 +15,7 @@ import {
 import { expandToolPatterns } from "@/lib/shared/tool-selection";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import type { BackgroundPermissionMode, PermissionMode } from "@/lib/shared/permission-mode";
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ModelRef } from "@/lib/shared/h5-config";
 import { CheckIcon, LightbulbIcon, PuzzleIcon } from "@/components/ui/icons";
 import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
@@ -321,42 +322,17 @@ export function ExecutionToolsSelect({
   );
 }
 
-export function ExecutionPermissionModeSelect({
+export function ExecutionSandboxPolicySelect({
   value,
   onChange,
-  style,
 }: {
-  value: BackgroundPermissionMode;
-  onChange: (mode: BackgroundPermissionMode) => void;
-  style?: CSSProperties;
+  value: SandboxPolicy;
+  onChange: (policy: SandboxPolicy) => void;
 }) {
   const { t } = useI18n();
   return (
-    <ExecutionFieldShell label={t("Dangerous commands")}>
-      <select value={value} onChange={(e) => onChange(e.target.value === "full_access" ? "full_access" : "auto_deny")} style={style}>
-        <option value="auto_deny">{t("Auto-deny")}</option>
-        <option value="full_access">{t("Full access")}</option>
-      </select>
-    </ExecutionFieldShell>
-  );
-}
-
-export function ExecutionForegroundPermissionModeSelect({
-  value,
-  onChange,
-  style,
-}: {
-  value: PermissionMode;
-  onChange: (mode: PermissionMode) => void;
-  style?: CSSProperties;
-}) {
-  const { t } = useI18n();
-  return (
-    <ExecutionFieldShell label={t("Dangerous commands")}>
-      <select value={value} onChange={(e) => onChange(e.target.value === "full_access" ? "full_access" : "confirm")} style={style}>
-        <option value="confirm">{t("Confirm dangerous commands")}</option>
-        <option value="full_access">{t("Full access")}</option>
-      </select>
+    <ExecutionFieldShell label={t("Sandbox mode")}>
+      <SandboxPolicySelect variant="field" value={value} onChange={onChange} />
     </ExecutionFieldShell>
   );
 }

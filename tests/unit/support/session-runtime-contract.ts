@@ -7,7 +7,7 @@ import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import { readSessionToolSelection } from "@/lib/server/session-tools-config";
-import { readSessionPermissionMode } from "@/lib/server/session-permission-mode";
+import { readSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import {
   createSubagentTaskManager,
   setSubagentTaskManagerForTests,
@@ -53,10 +53,10 @@ const SECOND_QUESTION = {
 function gateRequest(toolCallId: string): PermissionGateRequest {
   return {
     toolCallId,
-    rule: "rm-rf",
-    command: "rm -rf /",
-    what: "rm -rf /",
-    timeoutMs: 60_000,
+    kind: "escalation",
+    command: "make -C /opt/toolchain",
+    targetMode: "full-access",
+    justification: "the toolchain lives outside the project",
   };
 }
 
@@ -78,7 +78,7 @@ function subagentConfig(): SubagentTaskConfigSnapshot {
     cwd: "/tmp/work",
     model: { provider: "provider-1", modelId: "model-1" },
     thinkingLevel: "low",
-    permissionMode: "full_access",
+    sandboxPolicy: { mode: "full-access", approval: "never" },
     tools: ["read"],
     systemPrompt: { kind: "prefix", text: "Explore only." },
     timeoutMs: 60_000,
@@ -322,7 +322,7 @@ export function runSessionRuntimeContractTests(
       expect(runtime.snapshotPendingGates()).toEqual([]);
     });
 
-    it("carries a dangerous-command gate from the request to the decision", async () => {
+    it("carries an escalation gate from the request to the decision", async () => {
       const probe = await take();
       const received: SessionEvent[] = [];
       probe.runtime.onEvent((event) => received.push(event));
@@ -330,14 +330,15 @@ export function runSessionRuntimeContractTests(
       const request = {
         type: "permission_request",
         toolCallId: "call-1",
-        ruleName: "rm-rf",
-        command: "rm -rf /",
+        command: "make -C /opt/toolchain",
+        targetMode: "full-access",
+        justification: "the toolchain lives outside the project",
       };
       expect(received).toEqual([request]);
       expect(probe.runtime.snapshotPendingGates()).toEqual([request]);
 
       await expect(
-        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "deny" }),
+        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "rejected" }),
       ).resolves.toEqual({ resolved: true });
       await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
@@ -396,21 +397,32 @@ export function runSessionRuntimeContractTests(
       ).rejects.toThrow(/already/i);
     });
 
-    it("remembers an allow-similar rule until the session memo is cleared", async () => {
+    it("asks again for the same rule, because an approval only lasts one call", async () => {
       const probe = await take();
       const received: SessionEvent[] = [];
       probe.runtime.onEvent((event) => received.push(event));
       const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
       await expect(first).resolves.toEqual({ decision: "allow" });
-      await expect(probe.openPermissionGate(gateRequest("call-2"))).resolves.toEqual({ decision: "allow" });
-      expect(received.filter((event) => event.type === "permission_request")).toHaveLength(1);
 
-      probe.runtime.gates.clearSessionMemo();
-      const again = probe.openPermissionGate(gateRequest("call-3"));
-      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-3", decision: "deny" });
-      await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      const second = probe.openPermissionGate(gateRequest("call-2"));
+      expect(received.filter((event) => event.type === "permission_request")).toHaveLength(2);
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "rejected" });
+      await expect(second).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+    });
+
+    it("settles a decision outside the closed set as a denial", async () => {
+      const probe = await take();
+      const outcome = probe.openPermissionGate(gateRequest("call-1"));
+
+      await expect(
+        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_once" }),
+      ).resolves.toEqual({ resolved: true });
+
+      const settled = await outcome;
+      expect(settled.decision).toBe("deny");
+      expect(settled.decision === "deny" && settled.reason).not.toBe("Denied by user");
+      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
     it("denies the permissions that were still waiting when they are invalidated", async () => {
@@ -419,34 +431,27 @@ export function runSessionRuntimeContractTests(
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
 
       probe.runtime.gates.invalidatePermissions();
-      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
       await probe.runtime.send({ type: "get_state" });
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
-    it("denies a dangerous-command gate at its own deadline instead of waiting forever", async () => {
+    it("keeps a pending permission open until the runtime settles it", async () => {
       const probe = await take();
-      const outcome = probe.openPermissionGate({
-        toolCallId: "call-late",
-        rule: "rm-rf",
-        command: "rm -rf /",
-        what: "rm -rf /",
-        timeoutMs: 10,
-      });
-      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+      const outcome = probe.openPermissionGate(gateRequest("call-late"));
+      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
+
+      probe.runtime.gates.invalidatePermissions();
+      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
     });
 
-    it("voids the gates of a destroyed runtime instead of leaving them waiting", async () => {
+    it("denies the gates of a destroyed runtime instead of leaving them waiting", async () => {
       const probe = await take();
       const outcome = probe.openPermissionGate(gateRequest("call-9"));
-      const settled = outcome.then(
-        () => "resolved",
-        (reason: unknown) => String(reason),
-      );
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
 
       probe.runtime.destroy();
-      await expect(settled).resolves.toContain("destroyed");
+      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
       expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
@@ -541,22 +546,25 @@ export function runSessionRuntimeContractTests(
       expect(readSessionToolSelection(runtime.sessionId)).toEqual(["read"]);
     });
 
-    it("switches the permission mode, announces it and persists it", async () => {
+    it("switches the sandbox mode, announces it and persists it", async () => {
       const { runtime } = await take();
       const received: SessionEvent[] = [];
       runtime.onEvent((event) => received.push(event));
-      await expect(runtime.send({ type: "set_permission_mode", mode: "full_access" })).resolves.toEqual({
-        mode: "full_access",
+      await expect(runtime.send({ type: "set_sandbox_mode", mode: "full-access" })).resolves.toEqual({
+        policy: { mode: "full-access", approval: "ask" },
       });
-      expect(runtime.permissionMode).toBe("full_access");
-      expect(received).toContainEqual({ type: "permission_mode_changed", mode: "full_access" });
-      expect(readSessionPermissionMode(runtime.sessionId)).toBe("full_access");
+      expect(runtime.sandboxPolicy.mode).toBe("full-access");
+      expect(received).toContainEqual({
+        type: "sandbox_policy_changed",
+        policy: { mode: "full-access", approval: "ask" },
+      });
+      expect(readSessionSandboxPolicy(runtime.sessionId).mode).toBe("full-access");
     });
 
-    it("refuses a permission mode it does not know", async () => {
+    it("refuses a sandbox mode it does not know", async () => {
       const { runtime } = await take();
-      await expect(runtime.send({ type: "set_permission_mode", mode: "yolo" })).rejects.toThrow(
-        "Unknown permission mode: yolo",
+      await expect(runtime.send({ type: "set_sandbox_mode", mode: "yolo" })).rejects.toThrow(
+        "Unknown sandbox mode: yolo",
       );
     });
 
@@ -610,20 +618,19 @@ export function runSessionRuntimeContractTests(
       expect(received).toEqual([{ type: "session_tree_update", tree: [], leafId: null }]);
     });
 
-    it("forgets the allow-similar memo when the permission mode goes back to confirm", async () => {
+    it("keeps a waiting gate open across a sandbox mode change, with no approval carried over", async () => {
       const probe = await take();
       const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_similar" });
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
       await expect(first).resolves.toEqual({ decision: "allow" });
 
-      await probe.runtime.send({ type: "set_permission_mode", mode: "full_access" });
-      await probe.runtime.send({ type: "set_permission_mode", mode: "confirm" });
-
-      const again = probe.openPermissionGate(gateRequest("call-2"));
-      await settle(() => probe.runtime.snapshotPendingGates().length === 1);
+      const pending = probe.openPermissionGate(gateRequest("call-2"));
+      await probe.runtime.send({ type: "set_sandbox_mode", mode: "full-access" });
+      await Promise.resolve();
       expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "deny" });
-      await expect(again).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
+
+      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "rejected" });
+      await expect(pending).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
     });
   });
 }

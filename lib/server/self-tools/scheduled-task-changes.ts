@@ -2,6 +2,12 @@ import type { ChangeKind, SchedulerCapability } from "@/lib/server/scheduler/cap
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/errors";
 import { CHANGE_KINDS } from "@/lib/server/scheduler/changes";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
+import {
+  DEFAULT_SANDBOX_POLICY,
+  isApprovalPolicy,
+  isSandboxMode,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 
 export interface PiWorkCallTurn {
   sessionId: string;
@@ -30,7 +36,8 @@ export interface ScheduledTaskChangeParams {
   modelId?: string;
   thinkingLevel?: string;
   toolNames?: string[];
-  permissionMode?: string;
+  sandboxMode?: string;
+  approval?: string;
   maxLifetimeMs?: number;
   timezone?: string;
   enabled?: boolean;
@@ -69,9 +76,13 @@ function capabilityErrorCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function asPermissionMode(raw: string | undefined): "full_access" | "auto_deny" | undefined {
-  if (raw === "full_access" || raw === "auto_deny") return raw;
-  return undefined;
+function asSandboxPolicy(params: ScheduledTaskChangeParams): SandboxPolicy | undefined {
+  if (params.sandboxMode === undefined && params.approval === undefined) return undefined;
+  const policy = {
+    mode: isSandboxMode(params.sandboxMode) ? params.sandboxMode : DEFAULT_SANDBOX_POLICY.mode,
+    approval: isApprovalPolicy(params.approval) ? params.approval : DEFAULT_SANDBOX_POLICY.approval,
+  };
+  return policy;
 }
 
 function createPayload(params: ScheduledTaskChangeParams) {
@@ -85,7 +96,7 @@ function createPayload(params: ScheduledTaskChangeParams) {
     modelId: params.modelId ?? null,
     thinkingLevel: params.thinkingLevel ?? null,
     toolNames: params.toolNames ?? null,
-    permissionMode: asPermissionMode(params.permissionMode),
+    sandboxPolicy: asSandboxPolicy(params),
     maxLifetimeMs: params.maxLifetimeMs ?? null,
     timezone: params.timezone,
     notification: params.notification,
@@ -103,7 +114,7 @@ function updatePayload(params: ScheduledTaskChangeParams) {
   if (params.modelId !== undefined) patch.modelId = params.modelId;
   if (params.thinkingLevel !== undefined) patch.thinkingLevel = params.thinkingLevel;
   if (params.toolNames !== undefined) patch.toolNames = params.toolNames;
-  if (params.permissionMode !== undefined) patch.permissionMode = asPermissionMode(params.permissionMode);
+  if (params.sandboxMode !== undefined || params.approval !== undefined) patch.sandboxPolicy = asSandboxPolicy(params);
   if (params.maxLifetimeMs !== undefined) patch.maxLifetimeMs = params.maxLifetimeMs;
   if (params.timezone !== undefined) patch.timezone = params.timezone;
   if (params.notification !== undefined) patch.notification = params.notification;

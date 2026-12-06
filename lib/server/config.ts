@@ -7,8 +7,6 @@ import {
   UI_SOUND_EVENT_IDS,
   type AgentLanguageConfig,
   type AppendSystemConfig,
-  type DangerousPatternRule,
-  type DangerousPatternsConfig,
   type PiWorkConfig,
   type TextSelectionToolbarConfig,
   type AssistantConfig,
@@ -39,12 +37,6 @@ import type { RightBarButtonId, RightSideBarConfig } from "../shared/right-bar";
 import { resolveSessionBoundAlignment } from "../shared/right-bar";
 import { parseTips } from "../shared/useful-tips";
 import { PANEL_TAB_SPEC_BY_KIND } from "../shared/panelTabs";
-
-const DEFAULT_DANGEROUS_PATTERNS: DangerousPatternsConfig = {
-  rules: [],
-  timeout_ms: 300_000,
-  full_access_by_default: false,
-};
 
 const CONFIGURABLE_BUTTON_IDS: readonly RightBarButtonId[] = Object.keys(
   PANEL_TAB_SPEC_BY_KIND,
@@ -115,7 +107,6 @@ function parseExperimental(raw: unknown): ExperimentalConfig {
 
 const DEFAULT_CONFIG: PiWorkConfig = {
   agent_language: { language: "en" },
-  dangerous_patterns: DEFAULT_DANGEROUS_PATTERNS,
   right_side_bar: { ...DEFAULT_RIGHT_SIDE_BAR },
   append_system: { enabled: true },
   load_pi_docs: true,
@@ -139,33 +130,6 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   experimental: { ...DEFAULT_EXPERIMENTAL },
   tips: null,
 };
-
-function parseDangerousPatterns(raw: unknown): DangerousPatternsConfig {
-  if (!raw || typeof raw !== "object") return { ...DEFAULT_DANGEROUS_PATTERNS };
-  const obj = raw as Record<string, unknown>;
-  const rulesRaw = Array.isArray(obj.rules) ? obj.rules : [];
-  const rules: DangerousPatternRule[] = [];
-  for (const r of rulesRaw) {
-    if (!r || typeof r !== "object") continue;
-    const rule = r as Record<string, unknown>;
-    if (typeof rule.name === "string" && typeof rule.pattern === "string") {
-      rules.push({
-        name: rule.name,
-        pattern: rule.pattern,
-        ...(typeof rule.ignoreCase === "boolean" ? { ignoreCase: rule.ignoreCase } : {}),
-      });
-    }
-  }
-  const timeoutRaw = obj.timeout_ms;
-  const timeout_ms = typeof timeoutRaw === "number" && Number.isFinite(timeoutRaw) && timeoutRaw > 0
-    ? timeoutRaw
-    : DEFAULT_DANGEROUS_PATTERNS.timeout_ms;
-  const full_access_by_default =
-    typeof obj.full_access_by_default === "boolean"
-      ? obj.full_access_by_default
-      : DEFAULT_DANGEROUS_PATTERNS.full_access_by_default;
-  return { rules, timeout_ms, full_access_by_default };
-}
 
 const RESERVED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set([
   "order",
@@ -394,7 +358,6 @@ export function readConfig(): PiWorkConfig {
 
     return cacheConfig(
       {
-        dangerous_patterns: parseDangerousPatterns(cfg.dangerous_patterns),
         right_side_bar: parseRightSideBar(cfg.right_side_bar),
         agent_language: parseAgentLanguage(cfg.agent_language),
         append_system: parseAppendSystem(cfg.append_system),

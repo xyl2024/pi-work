@@ -295,7 +295,7 @@ export function SessionTabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onNe
             <StatusMark status={tab.status} />
             <SessionPermissionBadge
               sessionId={tab.sessionId}
-              fallbackMode={tab.session?.permissionMode}
+              fallbackPolicy={tab.session?.sandboxPolicy}
               fallbackBackground={tab.session?.background}
             />
             {tab.dirty && (

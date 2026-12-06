@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   startRpcSession: vi.fn(),
   resolveSessionPath: vi.fn(),
   openSubagentChildSession: vi.fn(),
-  resolveSessionPermission: vi.fn(),
+  resolveSessionSandboxPolicy: vi.fn(),
   readSessionHeader: vi.fn(),
   supervisor: { link: vi.fn() },
 }));
@@ -36,7 +36,7 @@ vi.mock("@/lib/server/agent-host/supervisor", () => ({
 }));
 
 vi.mock("@/lib/server/session-permission-visibility", () => ({
-  resolveSessionPermission: mocks.resolveSessionPermission,
+  resolveSessionSandboxPolicy: mocks.resolveSessionSandboxPolicy,
 }));
 
 import { openSessionForRuntime, startSessionRuntime } from "@/lib/server/session-runtime-open";
@@ -45,9 +45,9 @@ function stubRuntime(sessionId: string): SessionRuntime {
   return {
     sessionId,
     sessionFile: `/sessions/${sessionId}.jsonl`,
-    gates: { clearSessionMemo: () => {}, invalidatePermissions: () => {} },
+    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
-    permissionMode: "confirm",
+    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
     model: null,
     source: "user",
@@ -62,7 +62,6 @@ function stubRuntime(sessionId: string): SessionRuntime {
     rename: async () => {},
     backgroundWork: async () => ({ runningJobs: 0, unfinishedSubagentTasks: 0 }),
     setToolSelection: () => {},
-    applyTransientPermissionMode: () => {},
     emitSuggestion: () => {},
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
@@ -101,7 +100,10 @@ beforeEach(() => {
   mocks.openSubagentChildSession.mockResolvedValue(null);
   mocks.resolveSessionPath.mockResolvedValue("/sessions/child.jsonl");
   mocks.readSessionHeader.mockReturnValue({ cwd: "/work" });
-  mocks.resolveSessionPermission.mockReturnValue({ permissionMode: "confirm", background: false });
+  mocks.resolveSessionSandboxPolicy.mockReturnValue({
+    policy: { mode: "workspace-write", approval: "ask" },
+    background: false,
+  });
   mocks.startRpcSession.mockResolvedValue({ session: { source: "user" } });
 });
 
@@ -130,8 +132,8 @@ describe("opening a session for runtime in process", () => {
 
   it("starts a background session with its recorded tier", async () => {
     const started = { source: "scheduled" };
-    mocks.resolveSessionPermission.mockReturnValue({
-      permissionMode: "full_access",
+    mocks.resolveSessionSandboxPolicy.mockReturnValue({
+      policy: { mode: "full-access", approval: "never" },
       background: true,
     });
     mocks.startRpcSession.mockResolvedValue({ session: started });
@@ -143,7 +145,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "scheduled",
-      { permissionMode: "full_access" },
+      { sandboxPolicy: { mode: "full-access", approval: "never" } },
     );
   });
 
@@ -155,7 +157,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "user",
-      {},
+      { sandboxPolicy: { mode: "workspace-write", approval: "ask" } },
     );
   });
 
@@ -168,7 +170,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "user",
-      {},
+      { sandboxPolicy: { mode: "workspace-write", approval: "ask" } },
     );
   });
 
@@ -181,7 +183,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "user",
-      { assistant: true },
+      { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
     );
   });
 
@@ -225,7 +227,7 @@ describe("opening a session for runtime in the agent host", () => {
         sessionFile: "/sessions/child.jsonl",
         cwd: "/work",
         source: "user",
-        options: { assistant: true },
+        options: { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
       },
     ]);
   });

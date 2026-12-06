@@ -4,15 +4,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { PermissionDialog } from "@/components/chat/PermissionDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useI18n } from "@/hooks/useI18n";
+import type { SessionPermissionDecision } from "@/lib/shared/permission-decisions";
 
 export interface PendingPermissionRequest {
   toolCallId: string;
-  ruleName: string;
   command: string;
+  targetMode?: string;
+  justification?: string;
   sessionId: string;
 }
 
-export type Decision = "allow_once" | "allow_similar" | "deny";
+export type Decision = SessionPermissionDecision;
 
 interface PermissionActions {
   addRequest: (req: PendingPermissionRequest) => void;

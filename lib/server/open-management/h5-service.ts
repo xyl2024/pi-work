@@ -11,13 +11,13 @@ import type { MessageOrigin } from "../../shared/message-origin";
 import type { SessionSourceKind } from "../../shared/session-source-marker";
 import { sessionSourceOf } from "../../shared/session-source-marker";
 import { registerH5Instance, clearH5Instances, isH5InstanceActive } from "./h5-instances";
-import {
-  H5_IDLE_RELEASE_MS,
-  H5_PERMISSION_GATE_TIMEOUT_MS,
-  H5_QUEUE_LIMIT,
-} from "../../shared/h5-limits";
+import { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT } from "../../shared/h5-limits";
 import { resolveSessionPath } from "../session-reader";
-import { readSessionPermissionMode } from "../session-permission-mode";
+import type { SandboxPolicy } from "../../shared/sandbox-policy";
+import {
+  isSessionPermissionDecision,
+  type SessionPermissionDecision,
+} from "../../shared/permission-decisions";
 import { listH5Sessions } from "./h5-session-list";
 import {
   bindH5Session,
@@ -50,7 +50,7 @@ export interface H5StatusSnapshot {
   queuedFollowUps: number;
 }
 
-export type H5PermissionDecision = "allow_once" | "deny";
+export type H5PermissionDecision = SessionPermissionDecision;
 
 export interface H5Session {
   readonly sessionId?: string;
@@ -124,11 +124,10 @@ function json(body: unknown, status: number): Response {
   return Response.json(body, { status });
 }
 
-function h5RuntimeOptions(config: H5Config): StartRpcSessionOptions {
+function h5RuntimeOptions(config: H5Config, sandboxPolicy: SandboxPolicy | null): StartRpcSessionOptions {
   const model = config.allowedModels?.[0];
   return {
-    permissionMode: config.permissionMode,
-    permissionGateTimeoutMs: H5_PERMISSION_GATE_TIMEOUT_MS,
+    ...(sandboxPolicy ? { sandboxPolicy } : {}),
     persistToolSelection: true,
     ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
     ...(config.thinkingLevel
@@ -144,26 +143,6 @@ function h5Origin(cwd: string): MessageOrigin {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function holdChannelPermissionMode(
-  wrapper: SessionRuntime,
-  config: H5Config,
-): void {
-  wrapper.applyTransientPermissionMode(config.permissionMode);
-}
-
-function adoptBoundSession(sessionId: string, config: H5Config): void {
-  const live = getRpcSession(sessionId);
-  if (!live?.isAlive()) return;
-  live.gates.clearSessionMemo();
-  holdChannelPermissionMode(live, config);
-}
-
-function restoreSessionPermission(sessionId: string): void {
-  const live = getRpcSession(sessionId);
-  if (!live?.isAlive()) return;
-  live.applyTransientPermissionMode(readSessionPermissionMode(sessionId));
 }
 
 class RpcH5Session implements H5Session {
@@ -264,6 +243,7 @@ async function startH5RpcSession(
   sessionFile: string,
   cwd: string,
   config: H5Config,
+  sandboxPolicy: SandboxPolicy | null,
 ) {
   return await startSessionRuntime({
     sessionId,
@@ -271,7 +251,7 @@ async function startH5RpcSession(
     cwd,
     ...(config.toolNames !== undefined ? { toolNames: config.toolNames } : {}),
     source: SESSION_SOURCE,
-    options: h5RuntimeOptions(config),
+    options: h5RuntimeOptions(config, sandboxPolicy),
   });
 }
 
@@ -279,10 +259,7 @@ function liveSessionOf(input: H5SessionInput): H5Session | null {
   const mapping = readH5SessionMapping(input.key.slug, input.key.instanceId);
   if (!mapping) return null;
   const live = getRpcSession(mapping.sessionId);
-  if (live?.isAlive()) {
-    holdChannelPermissionMode(live, input.config);
-    return new RpcH5Session(live, mapping.sessionId, input.cwd);
-  }
+  if (live?.isAlive()) return new RpcH5Session(live, mapping.sessionId, input.cwd);
   return null;
 }
 
@@ -297,6 +274,7 @@ export const rpcH5SessionPort: H5SessionPort = {
         mapping.sessionFile,
         input.cwd,
         input.config,
+        null,
       );
       if (opened.realSessionId !== mapping.sessionId) {
         writeH5SessionMapping(input.key.slug, input.key.instanceId, {
@@ -308,7 +286,7 @@ export const rpcH5SessionPort: H5SessionPort = {
       return new RpcH5Session(opened.runtime, opened.realSessionId, input.cwd);
     }
     const tempKey = `__h5__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const opened = await startH5RpcSession(tempKey, "", input.cwd, input.config);
+    const opened = await startH5RpcSession(tempKey, "", input.cwd, input.config, input.config.sandboxPolicy);
     writeH5SessionMapping(input.key.slug, input.key.instanceId, {
       sessionId: opened.realSessionId,
       sessionFile: opened.runtime.sessionFile ?? "",
@@ -359,7 +337,6 @@ export async function handleH5Bind(req: Request, slug: string): Promise<Response
   const sessionFile = await resolveSessionPath(target.id);
   if (!sessionFile) return json({ error: "session_not_found" }, 404);
 
-  const previous = readH5SessionMapping(slug, instanceId);
   const bound = bindH5Session(slug, instanceId, {
     sessionId: target.id,
     sessionFile,
@@ -367,8 +344,6 @@ export async function handleH5Bind(req: Request, slug: string): Promise<Response
   });
   if (!bound.ok) return json({ error: bound.conflict }, 409);
   registerH5Instance(slug, instanceId);
-  if (previous && previous.sessionId !== target.id) restoreSessionPermission(previous.sessionId);
-  adoptBoundSession(target.id, resolved.config);
   return json({ sessionId: target.id }, 200);
 }
 
@@ -383,9 +358,7 @@ export async function handleH5Unbind(req: Request, slug: string): Promise<Respon
 
 export function releaseH5InstanceBinding(slug: string, instanceId: string): string | null {
   const previous = unbindH5Session(slug, instanceId);
-  if (!previous) return null;
-  restoreSessionPermission(previous.sessionId);
-  return previous.sessionId;
+  return previous ? previous.sessionId : null;
 }
 
 export async function handleH5NewSession(req: Request, slug: string): Promise<Response> {
@@ -398,11 +371,10 @@ export async function handleH5NewSession(req: Request, slug: string): Promise<Re
   const registration = registerH5Instance(slug, instanceId);
   if (!registration.ok) return json({ error: "busy" }, 503);
 
-  const previous = readH5SessionMapping(slug, instanceId);
   const tempKey = `__h5__${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   let started: Awaited<ReturnType<typeof startH5RpcSession>>;
   try {
-    started = await startH5RpcSession(tempKey, "", resolved.cwd, resolved.config);
+    started = await startH5RpcSession(tempKey, "", resolved.cwd, resolved.config, resolved.config.sandboxPolicy);
   } catch {
     return json({ error: "session_start_failed" }, 500);
   }
@@ -414,9 +386,6 @@ export async function handleH5NewSession(req: Request, slug: string): Promise<Re
   if (!bound.ok) {
     started.runtime.destroy();
     return json({ error: bound.conflict }, 409);
-  }
-  if (previous && previous.sessionId !== started.realSessionId) {
-    restoreSessionPermission(previous.sessionId);
   }
   return json({ sessionId: started.realSessionId }, 200);
 }
@@ -549,7 +518,7 @@ export async function handleH5Permission(
     return json({ invalid_request: "toolCallId" }, 400);
   }
   const decision = payload.decision;
-  if (decision !== "allow_once" && decision !== "deny") {
+  if (!isSessionPermissionDecision(decision)) {
     return json({ invalid_request: "decision" }, 400);
   }
   const session = await port.findSession({ slug, instanceId });

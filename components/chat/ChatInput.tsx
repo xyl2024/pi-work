@@ -27,7 +27,7 @@ import { availableThinkingLevelsOf, nextThinkingLevel, type ThinkingLevel } from
 import { selectSuggestedPromptPlaceholder } from "@/lib/client/suggested-prompt-state";
 import { createComposerPicker } from "@/lib/client/composer-picker";
 import { createFileMentionAdapter } from "@/lib/client/file-mentions-io";
-import type { SessionPermissionMode } from "@/lib/shared/permission-mode";
+import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
 export type { SlashResource } from "@/lib/shared/slash-commands";
 export type { AttachedImage } from "./chat-input/types";
@@ -55,8 +55,8 @@ interface Props {
   onThinkingLevelChange?: (level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") => void;
   availableThinkingLevels?: string[] | null;
   thinkingLevelMap?: Record<string, string | null> | null;
-  permissionMode?: SessionPermissionMode;
-  onPermissionModeToggle?: () => void;
+  sandboxPolicy?: SandboxPolicy;
+  onSandboxModeChange?: (mode: SandboxMode) => void;
   retryInfo?: { attempt: number; maxAttempts: number; errorMessage?: string } | null;
   suggestedPrompt?: string | null;
   slashResources?: SlashResource[];
@@ -102,7 +102,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   toolSelection = "all", onToolSelectionChange,
   availableTools = [], toolsLoading = false, toolsError = null, onEnsureAvailableTools,
   thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
-  permissionMode = "confirm", onPermissionModeToggle,
+  sandboxPolicy, onSandboxModeChange,
   retryInfo,
   suggestedPrompt = null,
   slashResources = [], slashResourceKey,
@@ -776,8 +776,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             contextUsage={contextUsage}
             sessionStats={sessionStats}
             contextComposition={contextComposition}
-            permissionMode={permissionMode}
-            onPermissionModeToggle={onPermissionModeToggle}
+            sandboxPolicy={sandboxPolicy}
+            onSandboxModeChange={onSandboxModeChange}
             thinkingLevel={thinkingLevel}
             onThinkingLevelChange={onThinkingLevelChange}
             availableThinkingLevels={availableThinkingLevels}

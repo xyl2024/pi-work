@@ -16,11 +16,13 @@ import type {
 import type { ContextUsage } from "../../shared/session-runtime-state";
 import type { SessionEvent } from "../../shared/session-events";
 import type { AgentMessage, ToolSelection } from "../../shared/types";
+import { isBackgroundSessionSource } from "../../shared/session-source-marker";
 import {
-  DEFAULT_PERMISSION_MODE,
-  isBackgroundSessionSource,
-  type SessionPermissionMode,
-} from "../../shared/permission-mode";
+  isSandboxMode,
+  isSandboxPolicy,
+  parseSandboxPolicy,
+  type SandboxPolicy,
+} from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
 import type { AgentHostLink } from "./link";
 import { getAgentHostSupervisor } from "./supervisor";
@@ -61,7 +63,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   let compacting = false;
   let contextUsage: ContextUsage | undefined;
   let toolSelection: ToolSelection = request.toolNames ?? "all";
-  let permissionMode: SessionPermissionMode = request.options?.permissionMode ?? DEFAULT_PERMISSION_MODE;
+  let sandboxPolicy: SandboxPolicy =
+    request.options?.sandboxPolicy ?? parseSandboxPolicy(request.options?.permissionMode);
   let model: SessionRuntimeModel | null = null;
   let systemPrompt = "";
   let lastAssistant: AgentMessage | null = null;
@@ -75,11 +78,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   };
 
   const gates: SessionRuntimeGates = {
-    clearSessionMemo() {
-      void requestCommand({ kind: "gates", sessionId, action: "clear_session_memo" }).catch((error: unknown) => {
-        log.warn("clearing the session memo in the agent host failed", { sessionId, error: String(error) });
-      });
-    },
     invalidatePermissions() {
       void requestCommand({ kind: "gates", sessionId, action: "invalidate_permissions" })
         .then((result) => adoptPendingGates(result), (error: unknown) => {
@@ -141,7 +139,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     if (snapshot.realSessionId) realSessionId = snapshot.realSessionId;
     if (snapshot.sessionFile) sessionFile = snapshot.sessionFile;
     toolSelection = snapshot.toolSelection;
-    permissionMode = snapshot.permissionMode;
+    sandboxPolicy = snapshot.sandboxPolicy;
     model = snapshot.model;
     systemPrompt = snapshot.systemPrompt ?? systemPrompt;
     running = snapshot.isRunning;
@@ -155,9 +153,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     if (typeof state.systemPrompt === "string") systemPrompt = state.systemPrompt;
     if (state.model && typeof state.model === "object") model = state.model as SessionRuntimeModel;
     if (state.toolNames === "all" || Array.isArray(state.toolNames)) toolSelection = state.toolNames;
-    if (typeof state.permissionMode === "string") {
-      permissionMode = state.permissionMode as SessionPermissionMode;
-    }
+    if (isSandboxPolicy(state.sandboxPolicy)) sandboxPolicy = state.sandboxPolicy;
   };
 
   const adoptCommandResult = (command: SessionRuntimeCommand, result: unknown): void => {
@@ -172,8 +168,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
         if (command.toolNames === "all") toolSelection = "all";
         else if (Array.isArray(command.toolNames)) toolSelection = [...command.toolNames as string[]];
         return;
-      case "set_permission_mode":
-        if (typeof command.mode === "string") permissionMode = command.mode as SessionPermissionMode;
+      case "set_sandbox_mode":
+        if (isSandboxMode(command.mode)) sandboxPolicy = { ...sandboxPolicy, mode: command.mode };
         return;
     }
   };
@@ -198,8 +194,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       contextUsage = frame.state.contextUsage;
       if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
     }
-    if (frame.event.type === "permission_mode_changed") {
-      permissionMode = frame.event.mode;
+    if (frame.event.type === "sandbox_policy_changed") {
+      sandboxPolicy = frame.event.policy;
     }
     if (frame.event.type === "message_end") {
       const message = frame.event.message as AgentMessage | undefined;
@@ -242,8 +238,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     get toolSelection() {
       return toolSelection;
     },
-    get permissionMode() {
-      return permissionMode;
+    get sandboxPolicy() {
+      return sandboxPolicy;
     },
     get isBackgroundSession() {
       return background;
@@ -298,19 +294,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       else if (Array.isArray(selection) && selection.every((name) => typeof name === "string")) {
         toolSelection = [...(selection as string[])];
       }
-    },
-    applyTransientPermissionMode(mode: SessionPermissionMode) {
-      if (permissionMode === mode) return;
-      void requestCommand({
-        kind: "send",
-        sessionId,
-        command: { type: "apply_transient_permission_mode", mode },
-      }).catch((error: unknown) => {
-        log.warn("applying a transient permission mode in the agent host failed", {
-          sessionId,
-          error: String(error),
-        });
-      });
     },
     emitSuggestion(publication: SessionRuntimeSuggestion) {
       emitLocal({ type: "suggested_prompt", ...publication });

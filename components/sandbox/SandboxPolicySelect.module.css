@@ -1,0 +1,204 @@
+.root {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.fieldWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldNote {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard);
+}
+
+.fieldTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background var(--dur-base) var(--ease-standard);
+}
+
+.open {
+  background: var(--bg-hover);
+}
+
+.danger {
+  background: color-mix(in srgb, var(--sandbox-full-access) 16%, transparent);
+  color: var(--sandbox-full-access);
+}
+
+.fieldLabel {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  position: absolute;
+  z-index: 120;
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-prominent);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+
+.panelToolbar {
+  bottom: calc(100% + 6px);
+  right: 0;
+  min-width: 180px;
+}
+
+.panelField {
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 1100;
+  background: var(--bg);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 2px;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.optionSelected {
+  background: var(--bg-selected);
+}
+
+.optionUnavailable {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.optionDanger {
+  color: var(--sandbox-full-access);
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.optionLabel {
+  flex: 1;
+}
+
+.check {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.checkGap {
+  display: inline-block;
+  width: 10px;
+  flex-shrink: 0;
+}
+
+.note {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-soft);
+}
+
+.approval {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .trigger:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+
+  .danger:hover {
+    background: color-mix(in srgb, var(--sandbox-full-access) 24%, transparent);
+    color: var(--sandbox-full-access);
+  }
+
+  .fieldTrigger:hover {
+    background: var(--bg-hover);
+  }
+
+  .option:not(:disabled):hover {
+    background: var(--bg-hover);
+  }
+
+  .approval:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}

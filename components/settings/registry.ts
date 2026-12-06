@@ -21,7 +21,6 @@ export type SettingsSectionId =
   | "visual-replies"
   | "useful-tips"
   | "compaction"
-  | "dangerous-commands"
   | "subagent"
   | "retry"
   | "suggested-prompt"
@@ -68,7 +67,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   { id: "visual-replies", labelKey: "Visual replies", group: "agent", icon: "tokens" },
   { id: "useful-tips", labelKey: "Useful tips", group: "appearance", icon: "lightbulb" },
   { id: "compaction", labelKey: "Context compaction", group: "agent", icon: "compress" },
-  { id: "dangerous-commands", labelKey: "Dangerous commands", group: "agent", icon: "shield" },
   { id: "subagent", labelKey: "Subagent settings", group: "agent", icon: "conversationTree" },
   { id: "retry", labelKey: "Agent retry", group: "agent", icon: "refresh" },
   { id: "suggested-prompt", labelKey: "Suggested prompt", group: "agent", icon: "star" },

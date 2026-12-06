@@ -3,7 +3,7 @@ import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
-import { DEFAULT_PERMISSION_MODE, type SessionPermissionMode } from "./permission-mode";
+import { DEFAULT_SANDBOX_POLICY, type SandboxPolicy } from "./sandbox-policy";
 
 export type StateUpdater<T> = T | ((previous: T) => T);
 
@@ -30,7 +30,7 @@ export interface SessionSnapshotPayload {
     contextComposition?: ContextComposition | null;
     systemPrompt?: string;
     thinkingLevel?: string;
-    permissionMode?: SessionPermissionMode;
+    sandboxPolicy?: SandboxPolicy;
     background?: boolean;
     toolNames?: ToolSelection;
   };
@@ -82,7 +82,7 @@ export interface SessionRuntimeState {
   inFlightTools: Map<string, InFlightToolCall>;
   subagentRefreshKey: number;
   thinkingLevel: ThinkingLevelOption;
-  permissionMode: SessionPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   retryInfo: RetryInfo | null;
   contextUsage: ContextUsage | null;
@@ -114,7 +114,7 @@ export function createSessionRuntimeState(
     inFlightTools: new Map(),
     subagentRefreshKey: 0,
     thinkingLevel: "off",
-    permissionMode: DEFAULT_PERMISSION_MODE,
+    sandboxPolicy: DEFAULT_SANDBOX_POLICY,
     isBackgroundSession: false,
     retryInfo: null,
     contextUsage: null,

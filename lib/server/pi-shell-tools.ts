@@ -17,6 +17,17 @@ import {
   type BackgroundShellJob,
 } from "@/lib/server/background-shell-jobs";
 import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
+import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import type { SandboxBackends } from "@/lib/server/sandbox/backend";
+import { applySandboxReport, sandboxParameterErrorResult, sandboxRefusalResult, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
+import {
+  SANDBOX_ESCALATION_PARAMETERS,
+  SANDBOX_ESCALATION_TOOL_NOTE,
+  escalationDenialReport,
+  resolveCallSandbox,
+  withCallMode,
+  type EscalationAsker,
+} from "@/lib/server/sandbox/escalation";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ShellToolDefinition = ToolDefinition<any, any, any>;
@@ -28,6 +39,7 @@ function privateEnv(context: BashSpawnContext): BashSpawnContext {
 }
 
 const SHELL_PARAMETERS = Type.Object({
+  ...SANDBOX_ESCALATION_PARAMETERS,
   command: Type.String({ description: "Shell command to execute" }),
   timeout: Type.Optional(
     Type.Number({
@@ -40,7 +52,7 @@ const SHELL_PARAMETERS = Type.Object({
   }),
 });
 
-const SHELL_DESCRIPTION_SUFFIX = ` A \`timeout\` caps how long this call waits synchronously; when it elapses the command is not killed — it keeps running as a background job that \`${WAIT_COMMAND_TOOL_NAME}\` reads.`;
+const SHELL_DESCRIPTION_SUFFIX = ` A \`timeout\` caps how long this call waits synchronously; when it elapses the command is not killed — it keeps running as a background job that \`${WAIT_COMMAND_TOOL_NAME}\` reads.${SANDBOX_ESCALATION_TOOL_NOTE}`;
 
 const SHELL_PROMPT_GUIDELINES = [
   `Long-running commands: pass \`timeout\` as the synchronous wait budget. Hitting it hands the command off to a background job instead of failing; call \`${WAIT_COMMAND_TOOL_NAME}\` with the reported job id to read new output and get the exit code instead of rerunning the command.`,
@@ -48,12 +60,20 @@ const SHELL_PROMPT_GUIDELINES = [
 
 type ShellOperationsFactory = (input: {
   sessionId: string | null;
+  mode: SandboxMode | null;
   onHandover: (job: BackgroundShellJob) => void;
+  onSandbox: (report: SandboxCallReport) => void;
 }) => BashOperations;
 
 type ShellDefinitionBuilder = (operations?: BashOperations) => ShellToolDefinition;
 
-function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOperationsFactory): ShellToolDefinition {
+export interface ShellToolOptions {
+  sandboxPolicy?: () => SandboxPolicy | null;
+  sandboxBackends?: SandboxBackends;
+  escalation?: EscalationAsker | null;
+}
+
+function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOperationsFactory, options: ShellToolOptions): ShellToolDefinition {
   const blueprint = builder();
   return {
     ...blueprint,
@@ -61,20 +81,45 @@ function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOp
     description: `${blueprint.description}${SHELL_DESCRIPTION_SUFFIX}`,
     promptGuidelines: [...(blueprint.promptGuidelines ?? []), ...SHELL_PROMPT_GUIDELINES],
     async execute(toolCallId, params, signal, onUpdate, ctx) {
+      const call = await resolveCallSandbox({
+        params,
+        toolCallId,
+        subject: commandOf(params),
+        baseMode: (options.sandboxPolicy?.() ?? null)?.mode ?? null,
+        signal,
+        ask: options.escalation ?? null,
+      });
+      if (call.kind === "invalid") {
+        return sandboxParameterErrorResult(call.text);
+      }
+      if (call.kind === "refused") {
+        return sandboxRefusalResult(escalationDenialReport(call.mode, call.text));
+      }
       let handedOff: BackgroundShellJob | null = null;
+      let sandbox: SandboxCallReport | null = null;
       const definition = builder(
         createOperations({
           sessionId: ctx?.sessionManager.getSessionId() ?? null,
+          mode: call.mode,
           onHandover: (job) => {
             handedOff = job;
+          },
+          onSandbox: (report) => {
+            sandbox = report;
           },
         }),
       );
       const result = (await definition.execute(toolCallId, params, signal, onUpdate, ctx)) as ShellToolResult;
       const timeoutSeconds = (params as { timeout?: number }).timeout;
-      return handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
+      const described = handedOff ? describeHandover(result, handedOff, timeoutSeconds) : result;
+      return applySandboxReport(described, sandbox);
     },
   };
+}
+
+function commandOf(params: unknown): string {
+  const command = (params as { command?: unknown } | null)?.command;
+  return typeof command === "string" ? command : "";
 }
 
 interface HandedOffShellOutput {
@@ -106,16 +151,38 @@ function describeHandover(result: ShellToolResult, job: BackgroundShellJob, time
   };
 }
 
-export function createPiWorkBashTool(cwd: string): ShellToolDefinition {
+export function createPiWorkBashTool(cwd: string, options: ShellToolOptions = {}): ShellToolDefinition {
   return withHandover(
     (operations) => createBashToolDefinition(cwd, { spawnHook: privateEnv, operations }),
-    ({ sessionId, onHandover }) => createBackgroundShellBashOperations({ sessionId, onHandover }),
+    ({ sessionId, mode, onHandover, onSandbox }) =>
+      createBackgroundShellBashOperations({
+        sessionId,
+        onHandover,
+        onSandbox,
+        ...shellSandbox(options, mode),
+      }),
+    options,
   );
 }
 
-export function createPiWorkPowerShellTool(cwd: string): ShellToolDefinition {
+export function createPiWorkPowerShellTool(cwd: string, options: ShellToolOptions = {}): ShellToolDefinition {
   return withHandover(
     (operations) => createPowerShellToolDefinition(cwd, { spawnHook: privateEnv, operations }),
-    ({ sessionId, onHandover }) => createBackgroundShellPowerShellOperations({ sessionId, onHandover }),
+    ({ sessionId, mode, onHandover, onSandbox }) =>
+      createBackgroundShellPowerShellOperations({
+        sessionId,
+        onHandover,
+        onSandbox,
+        ...shellSandbox(options, mode),
+      }),
+    options,
   );
+}
+
+function shellSandbox(options: ShellToolOptions, mode: SandboxMode | null) {
+  const policy = options.sandboxPolicy;
+  return {
+    ...(policy ? { sandbox: () => withCallMode(policy(), mode) } : {}),
+    ...(options.sandboxBackends ? { sandboxBackends: options.sandboxBackends } : {}),
+  };
 }

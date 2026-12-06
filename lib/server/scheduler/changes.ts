@@ -1,7 +1,13 @@
 import { Cron } from "croner";
 import { cronNextRuns, describeCron } from "@/lib/shared/cron-human";
-import { DEFAULT_BACKGROUND_PERMISSION_MODE, isBackgroundPermissionMode } from "@/lib/shared/permission-mode";
-import type { BackgroundPermissionMode } from "@/lib/shared/permission-mode";
+import {
+  DEFAULT_SANDBOX_POLICY,
+  readSandboxPolicyChoice,
+  SANDBOX_POLICY_FIELD_ERROR,
+  type ApprovalPolicy,
+  type SandboxMode,
+  type SandboxPolicy,
+} from "@/lib/shared/sandbox-policy";
 import { describeNotification } from "@/lib/shared/notification-text";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import { sanitizeNotification } from "../notifications";
@@ -50,11 +56,20 @@ export function agentTaskSource(sessionId: string): string {
   return `agent:${sessionId}`;
 }
 
-const PERMISSION_MODE_TEXT: Record<BackgroundPermissionMode, string> = {
-  auto_deny: "auto_deny —— 不授予完整权限，遇到需要授权的操作会自动拒绝。",
-  full_access:
-    "完整权限（full_access）—— 这个任务会在完全没有人工确认的情况下执行工具调用，包括写文件和运行命令。",
+const SANDBOX_MODE_TEXT: Record<SandboxMode, string> = {
+  "read-only": "只读（read-only）—— 能读，不能写文件。",
+  "workspace-write": "可写当前项目（workspace-write）—— 只能写会话工作目录和系统临时目录。",
+  "full-access": "完全访问（full-access）—— 可以写到任何位置。",
 };
+
+const APPROVAL_TEXT: Record<ApprovalPolicy, string> = {
+  ask: "需要更宽权限时先征求同意；无人可问时该次申请直接拒绝。",
+  never: "从不征求同意，超出当前档位的申请直接拒绝。",
+};
+
+function sandboxPolicyText(policy: SandboxPolicy): string {
+  return `${SANDBOX_MODE_TEXT[policy.mode]} ${APPROVAL_TEXT[policy.approval]}`;
+}
 
 function validation(field: string, message: string): never {
   throw new SchedulerCapabilityError("validation", message, field);
@@ -87,10 +102,10 @@ function optionalInteger(raw: unknown, field: string): number | null {
   return raw as number;
 }
 
-function permissionModeOrNull(raw: unknown): BackgroundPermissionMode | null {
-  if (raw === undefined || raw === null) return null;
-  if (!isBackgroundPermissionMode(raw)) validation("permissionMode", "permissionMode must be one of: full_access, auto_deny");
-  return raw as BackgroundPermissionMode;
+function sandboxPolicyOrNull(payload: Record<string, unknown>): SandboxPolicy | null {
+  const read = readSandboxPolicyChoice(payload);
+  if (read.kind === "invalid") validation("sandboxPolicy", SANDBOX_POLICY_FIELD_ERROR);
+  return read.kind === "ok" ? read.policy : null;
 }
 
 function timezoneOrUndefined(raw: unknown): string | undefined {
@@ -144,7 +159,7 @@ export function normalizeCreate(payload: unknown): CreateTaskInput {
     modelId,
     thinkingLevel: optionalText(raw.thinkingLevel, "thinkingLevel"),
     toolNames: optionalToolNames(raw.toolNames),
-    permissionMode: permissionModeOrNull(raw.permissionMode) ?? undefined,
+    sandboxPolicy: sandboxPolicyOrNull(raw) ?? undefined,
     maxLifetimeMs: optionalInteger(raw.maxLifetimeMs, "maxLifetimeMs"),
     timezone: timezoneOrUndefined(raw.timezone),
     notification: notificationOrNull(raw.notification),
@@ -171,7 +186,8 @@ export function normalizeUpdate(payload: unknown): UpdateTaskInput {
   if (modelId !== undefined) patch.modelId = modelId;
   if (raw.thinkingLevel !== undefined) patch.thinkingLevel = optionalText(raw.thinkingLevel, "thinkingLevel");
   if (raw.toolNames !== undefined) patch.toolNames = optionalToolNames(raw.toolNames);
-  if (raw.permissionMode !== undefined) patch.permissionMode = permissionModeOrNull(raw.permissionMode) ?? undefined;
+  const sandboxPolicy = sandboxPolicyOrNull(raw);
+  if (sandboxPolicy) patch.sandboxPolicy = sandboxPolicy;
   if (raw.maxLifetimeMs !== undefined) patch.maxLifetimeMs = optionalInteger(raw.maxLifetimeMs, "maxLifetimeMs");
   if (raw.timezone !== undefined) patch.timezone = timezoneOrUndefined(raw.timezone);
   if (raw.notification !== undefined) patch.notification = notificationOrNull(raw.notification);
@@ -325,13 +341,13 @@ function describeCreate(payload: CreateTaskInput, now: number): Described {
   const timezone = payload.timezone ?? "UTC";
   const nextRunAt = payload.enabled === false ? null : cronNextRuns(payload.cron, 1, timezone, new Date(now))[0] ?? null;
   const nextRunText = nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, timezone, now);
-  const permissionMode = payload.permissionMode ?? DEFAULT_BACKGROUND_PERMISSION_MODE;
+  const sandboxPolicy = payload.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY;
   const defaults = {
     timezone: payload.timezone === undefined,
     model: payload.provider == null && payload.modelId == null,
     thinkingLevel: payload.thinkingLevel == null,
     toolNames: payload.toolNames == null,
-    permissionMode: payload.permissionMode === undefined,
+    sandboxPolicy: payload.sandboxPolicy === undefined,
     maxLifetimeMs: payload.maxLifetimeMs == null,
     notification: payload.notification == null,
   };
@@ -344,7 +360,7 @@ function describeCreate(payload: CreateTaskInput, now: number): Described {
     `工作目录：${payload.cwd}`,
     `${factLabel("模型", defaults.model)}：${modelLine(payload.provider ?? null, payload.modelId ?? null, payload.thinkingLevel ?? null)}`,
     `${factLabel("工具集", defaults.toolNames)}：${toolNamesText(payload.toolNames ?? null)}`,
-    `${factLabel("权限档位", defaults.permissionMode)}：${PERMISSION_MODE_TEXT[permissionMode]}`,
+    `${factLabel("权限", defaults.sandboxPolicy)}：${sandboxPolicyText(sandboxPolicy)}`,
     `${factLabel("超时", defaults.maxLifetimeMs)}：${payload.maxLifetimeMs == null ? "2 小时" : lifetimeText(payload.maxLifetimeMs)}`,
     `${factLabel("通知", defaults.notification)}：${notificationText(payload.notification ?? null)}`,
     `任务内容：${clipForSummary(payload.prompt)}`,
@@ -377,8 +393,8 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   if (payload.toolNames !== undefined) {
     changed.push(`工具集：${toolNamesText(task.toolNames)} → ${toolNamesTarget(payload.toolNames)}`);
   }
-  if (payload.permissionMode !== undefined) {
-    changed.push(`权限档位：${task.permissionMode} → ${PERMISSION_MODE_TEXT[payload.permissionMode]}`);
+  if (payload.sandboxPolicy !== undefined) {
+    changed.push(`权限：${sandboxPolicyText(task.sandboxPolicy)} → ${sandboxPolicyText(payload.sandboxPolicy)}`);
   }
   if (payload.maxLifetimeMs !== undefined) {
     changed.push(`超时：${lifetimeText(task.maxLifetimeMs)} → ${lifetimeTarget(payload.maxLifetimeMs)}`);

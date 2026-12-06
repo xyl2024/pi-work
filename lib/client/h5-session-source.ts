@@ -26,7 +26,6 @@ import {
   type H5NoticeKind,
 } from "@/lib/shared/h5-blockage";
 import type { H5Surface } from "@/lib/shared/h5-surface";
-import { H5_PERMISSION_GATE_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { THINKING_LEVEL_ORDER, type ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
@@ -36,6 +35,7 @@ import {
   type H5ChatStatus,
   type H5PermissionDecision,
 } from "./h5-chat-store";
+import { createPermissionCardTimer } from "./permission-card-timer";
 import { readH5ModelPreference, writeH5ModelPreference } from "./h5-model-preference";
 import {
   endStreaming,
@@ -134,8 +134,9 @@ function mergeTranscript(disk: readonly AgentMessage[], live: readonly AgentMess
 
 interface PendingPermission {
   toolCallId: string;
-  ruleName: string;
   command: string;
+  targetMode?: string;
+  justification?: string;
 }
 
 export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
@@ -148,7 +149,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
 
   const initialRuntime = (): SessionRuntimeState =>
     createSessionRuntimeState({
-      permissionMode: port.surface.session.permissionMode,
+      sandboxPolicy: port.surface.session.sandboxPolicy,
       thinkingLevel: h5ThinkingLevelOf(port.surface),
     });
 
@@ -163,12 +164,10 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   let endedDismissed = false;
   let bindError: string | null = null;
   let notice: H5NoticeKind | null = null;
-  let permissionTimedOut = false;
   let pending: PendingPermission | null = null;
   let queuedFollowUps = 0;
   let model: SessionSourceModelRef | null = null;
   let modelList: H5ModelOption[] = [];
-  let permissionTimer: ReturnType<typeof setTimeout> | null = null;
   let unsubscribeEvents: (() => void) | null = null;
   let disposed = false;
   let state: SessionSourceState;
@@ -198,7 +197,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       queuedCount: queuedFollowUps,
       ended,
       pendingPermission: pending,
-      permissionTimedOut,
       askUserQuestions: runtime.askUserQuestions,
       askUserQuestionAnswers: runtime.askUserQuestionAnswers,
       displayModel: model,
@@ -214,7 +212,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       modelThinkingLevels: {},
       modelThinkingLevelMaps: {},
       thinkingLevel: runtime.thinkingLevel,
-      permissionMode: runtime.permissionMode,
+      sandboxPolicy: runtime.sandboxPolicy,
       isBackgroundSession: false,
       toolSelection: "all",
       availableTools: [],
@@ -236,25 +234,16 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     for (const listener of listeners) listener();
   };
 
-  const clearPermissionTimer = (): void => {
-    if (permissionTimer === null) return;
-    clearTimeout(permissionTimer);
-    permissionTimer = null;
-  };
+  const permissionCard = createPermissionCardTimer(() => {
+    pending = null;
+    notify();
+  });
 
   const askPermission = (request: PendingPermission): void => {
-    clearPermissionTimer();
+    permissionCard.clear();
     pending = request;
-    permissionTimedOut = false;
     notice = null;
-    permissionTimer = setTimeout(() => {
-      permissionTimer = null;
-      const lapsed = pending;
-      pending = null;
-      permissionTimedOut = true;
-      notify();
-      if (lapsed) void port.resolvePermission(lapsed.toolCallId, "deny").catch(() => {});
-    }, H5_PERMISSION_GATE_TIMEOUT_MS);
+    permissionCard.start();
   };
 
   const applyEffect = (effect: SessionEventEffect): void => {
@@ -281,8 +270,9 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       case "enqueue_permission_request":
         askPermission({
           toolCallId: effect.toolCallId,
-          ruleName: effect.ruleName,
           command: effect.command,
+          ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
+          ...(effect.justification ? { justification: effect.justification } : {}),
         });
         return;
       case "reload_session_after_turn":
@@ -298,17 +288,15 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     if (disposed) return;
     if (frame.type === H5_CONNECTION_LOST_EVENT) {
       if (pending !== null) notice = "connection_lost";
-      clearPermissionTimer();
+      permissionCard.clear();
       pending = null;
-      permissionTimedOut = false;
       notify();
       return;
     }
     if (frame.type === H5_SESSION_ENDED_EVENT) {
       endStreaming(port.streamingKey);
-      clearPermissionTimer();
+      permissionCard.clear();
       pending = null;
-      permissionTimedOut = false;
       queuedFollowUps = 0;
       ended = true;
       endedDismissed = false;
@@ -409,9 +397,8 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
 
   const resetConversation = (): void => {
     const hadPending = pending !== null;
-    clearPermissionTimer();
+    permissionCard.clear();
     pending = null;
-    permissionTimedOut = false;
     queuedFollowUps = 0;
     endedDismissed = false;
     bindError = null;
@@ -493,11 +480,10 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     denyPendingPermission: () => {
       const lapsed = pending;
       if (lapsed === null) return;
-      clearPermissionTimer();
+      permissionCard.clear();
       pending = null;
-      permissionTimedOut = false;
       notify();
-      void port.resolvePermission(lapsed.toolCallId, "deny").catch(() => {});
+      void port.resolvePermission(lapsed.toolCallId, "rejected").catch(() => {});
     },
     sendQueued: async (text) => {
       if (ended) return;
@@ -524,15 +510,11 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       }
     },
     respondPermission: async (toolCallId: string, decision: SessionPermissionDecision) => {
-      clearPermissionTimer();
+      permissionCard.clear();
       pending = null;
-      permissionTimedOut = false;
       notify();
       try {
-        const resolved = await port.resolvePermission(
-          toolCallId,
-          decision === "deny" ? "deny" : "allow_once",
-        );
+        const resolved = await port.resolvePermission(toolCallId, decision);
         if (!resolved) {
           notice = "permission_stale";
           notify();
@@ -559,7 +541,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     createSession,
     dispose: () => {
       disposed = true;
-      clearPermissionTimer();
+      permissionCard.clear();
       unsubscribeEvents?.();
       unsubscribeEvents = null;
       endStreaming(port.streamingKey);

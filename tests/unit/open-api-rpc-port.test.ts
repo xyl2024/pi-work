@@ -90,7 +90,7 @@ describe("rpc open api port session creation", () => {
       sessionFile: "",
       cwd: "/work",
       source: "scheduled",
-      options: { permissionMode: "full_access" },
+      options: { sandboxPolicy: { mode: "full-access", approval: "never" } },
     });
     expect(readMapping()["/work"]).toEqual({
       sessionId: "real-1",
@@ -113,7 +113,7 @@ describe("rpc open api port session creation", () => {
       sessionFile: keptFile,
       cwd: "/work",
       source: "scheduled",
-      options: { permissionMode: "full_access" },
+      options: { sandboxPolicy: { mode: "full-access", approval: "never" } },
     });
   });
 
@@ -121,7 +121,7 @@ describe("rpc open api port session creation", () => {
     saveOpenApiExecutionConfig("/work", {
       model: { provider: "openai", modelId: "gpt-5" },
       toolNames: ["read", "edit"],
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "read-only", approval: "ask" },
       thinkingLevel: "high",
     });
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
@@ -136,7 +136,7 @@ describe("rpc open api port session creation", () => {
       toolNames: ["read", "edit"],
       source: "scheduled",
       options: {
-        permissionMode: "auto_deny",
+        sandboxPolicy: { mode: "read-only", approval: "ask" },
         model: { provider: "openai", modelId: "gpt-5" },
         thinkingLevel: "high",
       },
@@ -144,7 +144,7 @@ describe("rpc open api port session creation", () => {
   });
 
   it("inherits the session default for unspecified model, tools, and thinking level", async () => {
-    saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    saveOpenApiExecutionConfig("/work", { sandboxPolicy: { mode: "read-only", approval: "ask" } });
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
     mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
@@ -155,7 +155,7 @@ describe("rpc open api port session creation", () => {
       sessionFile: "",
       cwd: "/work",
       source: "scheduled",
-      options: { permissionMode: "auto_deny" },
+      options: { sandboxPolicy: { mode: "read-only", approval: "ask" } },
     });
   });
 

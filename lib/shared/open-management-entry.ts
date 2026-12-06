@@ -7,10 +7,7 @@ import {
   DEFAULT_OPEN_API_EXECUTION_CONFIG,
   type OpenApiExecutionConfig,
 } from "./open-api-execution-config";
-import {
-  DEFAULT_BACKGROUND_PERMISSION_MODE,
-  isBackgroundPermissionMode,
-} from "./permission-mode";
+import { readSandboxPolicyChoice } from "./sandbox-policy";
 import { THINKING_LEVEL_ORDER } from "./thinking-level-utils";
 
 export type OpenManagementEntryApi = {
@@ -42,15 +39,15 @@ function normalizeExecutionConfig(raw: unknown): OpenApiExecutionConfig {
     Array.isArray(raw.toolNames) && raw.toolNames.every((name) => typeof name === "string")
       ? [...(raw.toolNames as string[])]
       : null;
-  const permissionMode = isBackgroundPermissionMode(raw.permissionMode)
-    ? raw.permissionMode
-    : DEFAULT_BACKGROUND_PERMISSION_MODE;
+  const policyRead = readSandboxPolicyChoice(raw);
+  const sandboxPolicy =
+    policyRead.kind === "ok" ? policyRead.policy : { ...DEFAULT_OPEN_API_EXECUTION_CONFIG.sandboxPolicy };
   const thinkingLevel =
     typeof raw.thinkingLevel === "string" &&
     (THINKING_LEVEL_ORDER as readonly string[]).includes(raw.thinkingLevel)
       ? raw.thinkingLevel
       : null;
-  return { model, toolNames, permissionMode, thinkingLevel };
+  return { model, toolNames, sandboxPolicy, thinkingLevel };
 }
 
 function normalizeH5(raw: unknown): H5Config {

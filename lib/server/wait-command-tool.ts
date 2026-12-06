@@ -6,6 +6,7 @@ import {
   type BackgroundShellJob,
   type BackgroundShellJobs,
 } from "@/lib/server/background-shell-jobs";
+import { applySandboxReport, sandboxField } from "@/lib/server/sandbox/outcome";
 import {
   WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS,
   WAIT_COMMAND_MAX_TIMEOUT_SECONDS,
@@ -39,6 +40,14 @@ const WaitCommandParams = Type.Object(
 
 function textResult(text: string) {
   return { content: [{ type: "text" as const, text }], details: undefined };
+}
+
+function jobResult(job: BackgroundShellJob, text: string) {
+  const result = {
+    content: [{ type: "text" as const, text }],
+    details: detailsOf(job),
+  };
+  return applySandboxReport(result, job.sandboxReport());
 }
 
 function describeStatus(job: BackgroundShellJob): string {
@@ -80,14 +89,25 @@ function summarizeCommand(command: string): string {
 
 function describeJobLine(job: BackgroundShellJob, now: number): string {
   const status = job.status === "exited" ? `exited (code ${job.exitCode})` : job.status;
-  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}  ${summarizeCommand(job.command)}`;
+  const mode = job.sandboxReport()?.mode;
+  const sandbox = mode ? `  ${mode}` : "";
+  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}${sandbox}  ${summarizeCommand(job.command)}`;
 }
 
-function describeJobList(jobs: BackgroundShellJob[]): string {
-  if (jobs.length === 0) return "No background jobs in this session.";
+function describeJobList(jobs: BackgroundShellJob[]) {
+  const structuredContent = {
+    jobs: jobs.map((job) => {
+      const report = job.sandboxReport();
+      return { jobId: job.id, ...(report ? { sandbox: sandboxField(report) } : {}) };
+    }),
+  };
+  if (jobs.length === 0) return { ...textResult("No background jobs in this session."), structuredContent };
   const now = Date.now();
   const lines = jobs.map((job) => describeJobLine(job, now));
-  return [`Background jobs in this session (${jobs.length}):`, ...lines].join("\n");
+  return {
+    ...textResult([`Background jobs in this session (${jobs.length}):`, ...lines].join("\n")),
+    structuredContent,
+  };
 }
 
 function waitForExit(job: BackgroundShellJob, waitMs: number, signal: AbortSignal | undefined): Promise<void> {
@@ -149,31 +169,24 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
 
       const jobs = jobsOf();
       const jobId = params.job_id?.trim();
-      if (!jobId) return textResult(describeJobList(jobs.list(sessionId)));
+      if (!jobId) return describeJobList(jobs.list(sessionId));
 
       const job = jobs.get(sessionId, jobId);
       if (!job) return textResult(`No background job ${jobId} in this session.`);
 
       if (params.cancel) {
         await jobs.cancel(job);
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, job.takeUnreadIncrement())}`,
-            },
-          ],
-          details: detailsOf(job),
-        };
+        return jobResult(
+          job,
+          `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, job.takeUnreadIncrement())}`,
+        );
       }
 
       const output = await readIncrement(job, clampTimeoutMs(params.timeout), signal);
-      return {
-        content: [
-          { type: "text" as const, text: `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}` },
-        ],
-        details: detailsOf(job),
-      };
+      return jobResult(
+        job,
+        `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}`,
+      );
     },
   });
 }

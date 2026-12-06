@@ -1,4 +1,4 @@
-import type { BackgroundPermissionMode } from "./permission-mode";
+import type { SandboxPolicy } from "./sandbox-policy";
 
 export const SUBAGENT_DEFAULT_TOOL_IDS: readonly string[] = ["read"];
 
@@ -54,7 +54,7 @@ export interface SubagentProfile {
   inheritSystemPrompt: boolean;
   model: { provider: string; modelId: string } | null;
   thinkingLevel: SubagentThinkingLevel;
-  permissionMode: BackgroundPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   bot: SubagentBotAppearance;
   timeoutMs: number;
   builtin: boolean;
@@ -63,15 +63,15 @@ export interface SubagentProfile {
 }
 
 export type SubagentProfileInput =
-  Omit<SubagentProfile, "builtin" | "createdAt" | "updatedAt" | "inheritSystemPrompt" | "permissionMode"> & {
+  Omit<SubagentProfile, "builtin" | "createdAt" | "updatedAt" | "inheritSystemPrompt" | "sandboxPolicy"> & {
     inheritSystemPrompt?: boolean;
-    permissionMode?: BackgroundPermissionMode;
+    sandboxPolicy?: SandboxPolicy;
   };
 
 export type NormalizedSubagentProfileInput =
-  Omit<SubagentProfileInput, "inheritSystemPrompt" | "permissionMode"> & {
+  Omit<SubagentProfileInput, "inheritSystemPrompt" | "sandboxPolicy"> & {
     inheritSystemPrompt: boolean;
-    permissionMode: BackgroundPermissionMode;
+    sandboxPolicy: SandboxPolicy;
   };
 
 export const SUBAGENT_NAME_MAX = 64;
@@ -94,7 +94,7 @@ export interface SubagentTaskConfigSnapshot {
   cwd: string;
   model: { provider: string; modelId: string };
   thinkingLevel: SubagentThinkingLevel;
-  permissionMode: BackgroundPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   tools: string[];
   systemPrompt: { kind: "override"; text: string } | { kind: "prefix"; text: string };
   timeoutMs: number;

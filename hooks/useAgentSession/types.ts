@@ -8,7 +8,7 @@ import type {
   SessionStats,
 } from "@/lib/shared/session-runtime-state";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
-import type { PermissionMode, SessionPermissionMode } from "@/lib/shared/permission-mode";
+import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
@@ -160,7 +160,7 @@ export interface UseAgentSessionResult {
   toolsLoading: boolean;
   toolsError: string | null;
   thinkingLevel: ThinkingLevelOption;
-  permissionMode: SessionPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   systemPrompt: string | null;
   currentModel: { provider: string; modelId: string } | null;
@@ -184,7 +184,7 @@ export interface UseAgentSessionResult {
   handleToolSelectionChange: (selection: ToolSelection) => Promise<void>;
   ensureAvailableTools: () => Promise<void>;
   handleThinkingLevelChange: (level: ThinkingLevelOption) => Promise<void>;
-  handlePermissionModeChange: (mode: PermissionMode) => Promise<void>;
+  handleSandboxModeChange: (mode: SandboxMode) => Promise<void>;
   handleCompact: () => Promise<void>;
   askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;

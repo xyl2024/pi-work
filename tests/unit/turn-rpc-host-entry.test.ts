@@ -86,7 +86,7 @@ describe("a turn started by a non-browser entry", () => {
       prompt: "rebuild the cache",
       toolNames: "all",
       source: "scheduled",
-      permissionMode: "auto_deny",
+      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       timeoutMs: 5_000,
     });
 
@@ -127,7 +127,7 @@ describe("a turn started by a non-browser entry", () => {
       cwd: dir,
       prompt: "go",
       source: "scheduled",
-      permissionMode: "full_access",
+      sandboxPolicy: { mode: "full-access", approval: "never" },
       timeoutMs: 5_000,
     });
 

@@ -107,7 +107,7 @@ export async function suggestForSession(
   const identity = resolveBackgroundSessionIdentity(input.sessionId);
   const eligibility = decideSuggestedPromptEligibility({
     isSubagentChildSession: identity.subagentTask !== null,
-    isScheduledSession: identity.scheduledPermissionMode !== null,
+    isScheduledSession: identity.scheduledSandboxPolicy !== null,
   });
   if (eligibility.kind === "abandon") {
     return skipSuggestion(input.sessionId, eligibility.reason);

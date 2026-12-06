@@ -21,12 +21,7 @@ import { modelDisplayName } from "@/lib/shared/model-display";
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 import { sessionExportExtension, type SessionExportFormat } from "@/lib/shared/session-export";
-import {
-  canSwitchSessionPermissionMode,
-  flippedPermissionMode,
-  isPermissionMode,
-  type PermissionMode,
-} from "@/lib/shared/permission-mode";
+import type { SandboxMode } from "@/lib/shared/sandbox-policy";
 import { MessageView, CollapseNonceProvider } from "./MessageView";
 import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
@@ -130,9 +125,9 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     entryTimestamps, compactionPoints, changeMarkers, inFlightToolResults, activeLeafId,
     isRunning: agentRunning, isStreaming, agentPhase, retryInfo, displayModel: displayModelValue,
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
-    permissionMode, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
+    sandboxPolicy, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
-    contextComposition, newSessionModel, pendingPermission, permissionTimedOut,
+    contextComposition, newSessionModel, pendingPermission,
     askUserQuestions, askUserQuestionAnswers,
   } = state;
   const handleAskUserQuestionsSubmit = useCallback(
@@ -194,10 +189,10 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         : undefined,
     [source],
   );
-  const handlePermissionModeChange = useMemo(
+  const handleSandboxModeChange = useMemo(
     () =>
-      source.setPermissionMode
-        ? (mode: PermissionMode) => source.setPermissionMode?.(mode)
+      source.setSandboxMode
+        ? (mode: SandboxMode) => source.setSandboxMode?.(mode)
         : undefined,
     [source],
   );
@@ -312,10 +307,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     return null;
   }, [messages]);
 
-  const canSwitchPermissionMode = canSwitchSessionPermissionMode(
-    permissionMode,
-    isBackgroundSession,
-  );
+  const canSwitchSandboxMode = !isBackgroundSession;
 
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
@@ -745,12 +737,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         onEnsureAvailableTools={ensureAvailableTools}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
-        permissionMode={permissionMode}
-        onPermissionModeToggle={canSwitchPermissionMode && isPermissionMode(permissionMode) && handlePermissionModeChange
-          ? () => {
-              void handlePermissionModeChange(flippedPermissionMode(permissionMode));
-            }
-          : undefined}
+        sandboxPolicy={sandboxPolicy}
+        onSandboxModeChange={canSwitchSandboxMode ? handleSandboxModeChange : undefined}
         availableThinkingLevels={availableThinkingLevels}
         thinkingLevelMap={currentThinkingLevelMap}
         retryInfo={retryInfo}
@@ -849,47 +837,16 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         <PermissionDialog
           request={{
             toolCallId: pendingPermission.toolCallId,
-            ruleName: pendingPermission.ruleName,
             command: pendingPermission.command,
+            ...(pendingPermission.targetMode ? { targetMode: pendingPermission.targetMode } : {}),
+            ...(pendingPermission.justification ? { justification: pendingPermission.justification } : {}),
             sessionId: currentSessionId ?? "",
           }}
-          decisions={["allow_once", "deny"]}
           onDecide={(decision) => {
-            if (decision === "allow_similar") return;
             void source.respondPermission(pendingPermission.toolCallId, decision);
           }}
         />
       )}
-      {permissionCard && permissionTimedOut && !pendingPermission && (
-        <div
-          role="status"
-          style={{
-            position: "absolute",
-            left: 12,
-            right: 12,
-            top: 12,
-            zIndex: 60,
-            display: "flex",
-            justifyContent: "center",
-            pointerEvents: "none",
-          }}
-        >
-          <div
-            style={{
-              background: "var(--bg-panel)",
-              border: "1px solid var(--panel-border)",
-              borderRadius: "var(--radius-sm)",
-              boxShadow: "var(--elevation-1)",
-              color: "var(--text-muted)",
-              fontSize: 12,
-              padding: "6px 10px",
-            }}
-          >
-            {t("Confirmation timed out. The command was not run. Try again.")}
-          </div>
-        </div>
-      )}
-
       {isEmptyNew ? (
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
           <div className="mb-3 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>

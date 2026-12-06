@@ -71,7 +71,7 @@ const snapshot: SubagentTaskConfigSnapshot = {
   cwd: "/tmp/work",
   model: { provider: "p", modelId: "m-snapshot" },
   thinkingLevel: "high",
-  permissionMode: "auto_deny",
+  sandboxPolicy: { mode: "workspace-write", approval: "ask" },
   tools: ["read"],
   systemPrompt: { kind: "prefix", text: "Explore only." },
   timeoutMs: 12_345,
@@ -170,7 +170,7 @@ describe("manual follow-up enters task management", () => {
     expect(created.createdAt).toBeGreaterThan(0);
 
     const frozen = JSON.parse(created.configSnapshot!) as SubagentTaskConfigSnapshot;
-    expect(frozen.permissionMode).toBe("auto_deny");
+    expect(frozen.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
 
     await runner.turns[0].acquire();
     expect(row(parent, submitted.taskId).status).toBe("running");
@@ -185,8 +185,9 @@ describe("manual follow-up enters task management", () => {
 
     await settle(runner.turns[0], child);
     await manager.idle();
-    expect((JSON.parse(row(parent, submitted.taskId).configSnapshot!) as SubagentTaskConfigSnapshot).permissionMode)
-      .toBe("auto_deny");
+    expect(
+      (JSON.parse(row(parent, submitted.taskId).configSnapshot!) as SubagentTaskConfigSnapshot).sandboxPolicy,
+    ).toEqual({ mode: "workspace-write", approval: "ask" });
     expect(row(parent, submitted.taskId).status).toBe("completed");
     expect(row(parent, submitted.taskId).result).toBe("done");
   });

@@ -1,35 +1,29 @@
 export const permissions = {
-  "Permission required": "需要确认",
-  "Rule: {name}": "规则:{name}",
-  "Agent wants to run a potentially dangerous command:": "Agent 想执行一条可能危险的命令:",
+  "One call with a wider sandbox": "这一次调用需要更宽的沙箱",
+  "Allow {mode} for this call only": "本次允许 {mode}(仅此一次)",
+  "Reason: {reason}": "理由:{reason}",
+  "Agent wants to run this now:": "Agent 想现在就执行:",
   "Allow once": "允许一次",
-  "Allow similar for this session": "本次会话允许同类",
   "Deny": "拒绝",
   "Permission denied": "已拒绝",
-  "Permission timed out": "确认超时,已拒绝",
   "Awaiting command approval": "等待确认命令执行",
   "Failed to send the permission decision": "权限决定发送失败",
 
-  "Allow full access": "完全访问",
-  "Confirm dangerous commands": "确认危险命令",
-  "Switch to allow full access": "切换到完全访问",
-  "Switch to confirm dangerous commands": "切换到确认危险命令",
-  "Dangerous commands in this session run without asking. Self-protection still blocks commands that would kill the Pi Work server.":
-    "本会话里的危险命令不再询问,直接执行;自保护仍会拦下会杀掉 Pi Work 服务进程的命令。",
-  "Dangerous commands in this session ask for confirmation before they run.":
-    "本会话里的危险命令执行前会先征求确认。",
-  "This session is in full access": "本会话处于完全访问",
-  "Failed to change permission mode": "切换权限模式失败",
-  "Dangerous commands": "危险命令",
-  "Auto-deny": "自动拒绝",
+  "Failed to change sandbox mode": "切换沙箱模式失败",
+  "Sandbox mode": "沙箱模式",
+  "Switch to": "切换到",
+  "Read-only": "只读",
+  "Write this project": "可写当前项目",
+  "This session can write anywhere.": "本会话可以写到任何位置。",
+  "This session can read but not write.": "本会话可以读，但不会写。",
+  "No sandbox on this device: commands do not run in this mode.": "此设备上没有沙箱，这一档的命令无法执行。",
+  "Partial enforcement: writes outside this project can still get through.":
+    "部分强制：在当前项目之外写入仍可能成功。",
+  "Sandbox": "沙箱",
+  "The layer that confines commands on this device, and what it does not keep out.":
+    "本设备用来限制命令的那一层，以及它没有拦住的部分。",
+  "Approval": "审批",
+  "Ask before approving": "批准前先询问",
+  "Never ask": "不询问",
   "Full access": "完全访问",
-  "Full access by default": "默认开启完全访问",
-  "New sessions start in full access: dangerous commands run without asking. Self-protection still blocks commands that would kill the Pi Work server.":
-    "新会话默认使用完全访问:危险命令不再询问,直接执行;自保护仍会拦下会杀掉 Pi Work 服务进程的命令。",
-  "Auto-deny dangerous commands": "自动拒绝危险命令",
-  "Full access to dangerous commands": "危险命令完全访问",
-  "This unattended session denies dangerous commands instead of asking.":
-    "这个无人值守会话遇到危险命令时直接拒绝，不会询问。",
-  "This background session runs dangerous commands without asking.":
-    "这个后台会话里的危险命令不再询问，直接执行。",
 } as const;

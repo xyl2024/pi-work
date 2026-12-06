@@ -1,18 +1,6 @@
 import type { FileViewerConfig } from "./file-viewer-limits";
 import type { RightSideBarConfig } from "./right-bar";
 
-export interface DangerousPatternRule {
-  name: string;
-  pattern: string;
-  ignoreCase?: boolean;
-}
-
-export interface DangerousPatternsConfig {
-  rules: DangerousPatternRule[];
-  timeout_ms: number;
-  full_access_by_default: boolean;
-}
-
 export type AgentLanguage = "en" | "zh";
 
 export interface AgentLanguageConfig {
@@ -64,7 +52,6 @@ export interface SuggestedPromptConfig {
 
 export interface PiWorkConfig {
   agent_language: AgentLanguageConfig;
-  dangerous_patterns: DangerousPatternsConfig;
   right_side_bar: RightSideBarConfig;
   append_system: AppendSystemConfig;
   load_pi_docs: boolean;

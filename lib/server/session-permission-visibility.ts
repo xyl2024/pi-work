@@ -1,97 +1,93 @@
 import {
-  DEFAULT_BACKGROUND_PERMISSION_MODE,
-  DEFAULT_PERMISSION_MODE,
-  resolveBackgroundPermissionMode,
-  type BackgroundPermissionMode,
-  type SessionPermissionMode,
-  type SessionPermissionState,
-} from "../shared/permission-mode";
+  DEFAULT_SANDBOX_POLICY,
+  parseSandboxPolicy,
+  sameSandboxPolicy,
+  type SandboxPolicy,
+  type SessionSandboxState,
+} from "../shared/sandbox-policy";
 import { getRpcSession } from "./session-registry";
-import { readSessionPermissionMode, readSessionPermissionModes } from "./session-permission-mode";
+import { readSessionSandboxPolicy, readSessionSandboxPolicies } from "./session-sandbox-policy";
 import { resolveBackgroundSessionIdentity } from "./session-identity";
 import { listSubagentChildConfigSnapshots } from "./subagent-store";
-import { listRunSessionPermissionModes } from "./scheduler/store";
+import { listRunSessionSandboxPolicies } from "./scheduler/store";
 
-function snapshotPermissionMode(configSnapshot: string | null): BackgroundPermissionMode {
-  if (!configSnapshot) return DEFAULT_BACKGROUND_PERMISSION_MODE;
+function snapshotPolicy(configSnapshot: string | null): SandboxPolicy {
+  if (!configSnapshot) return { ...DEFAULT_SANDBOX_POLICY };
   try {
-    const parsed = JSON.parse(configSnapshot) as { permissionMode?: unknown };
-    return resolveBackgroundPermissionMode(parsed.permissionMode);
+    const parsed = JSON.parse(configSnapshot) as { sandboxPolicy?: unknown; permissionMode?: unknown };
+    return parseSandboxPolicy(parsed.sandboxPolicy ?? parsed.permissionMode);
   } catch {
-    return DEFAULT_BACKGROUND_PERMISSION_MODE;
+    return { ...DEFAULT_SANDBOX_POLICY };
   }
 }
 
-export function resolveSessionPermission(sessionId: string): SessionPermissionState {
+export function resolveSessionSandboxPolicy(sessionId: string): SessionSandboxState {
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) {
-    return { permissionMode: live.permissionMode, background: live.isBackgroundSession };
+    return { policy: live.sandboxPolicy, background: live.isBackgroundSession };
   }
 
-  const { subagentTask, scheduledPermissionMode } = resolveBackgroundSessionIdentity(sessionId);
+  const { subagentTask, scheduledSandboxPolicy } = resolveBackgroundSessionIdentity(sessionId);
   if (subagentTask) {
-    return {
-      permissionMode: snapshotPermissionMode(subagentTask.configSnapshot),
-      background: true,
-    };
+    return { policy: snapshotPolicy(subagentTask.configSnapshot), background: true };
   }
 
-  if (scheduledPermissionMode !== null) {
-    return { permissionMode: scheduledPermissionMode, background: true };
+  if (scheduledSandboxPolicy !== null) {
+    return { policy: scheduledSandboxPolicy, background: true };
   }
 
-  return { permissionMode: readSessionPermissionMode(sessionId), background: false };
+  return { policy: readSessionSandboxPolicy(sessionId), background: false };
 }
 
-export function resolveSessionPermissions(
+export function resolveSessionSandboxPolicies(
   sessionIds: readonly string[],
-): Record<string, SessionPermissionState> {
+): Record<string, SessionSandboxState> {
   const subagentSnapshots = new Map<string, string | null>();
   for (const row of listSubagentChildConfigSnapshots()) {
     if (!subagentSnapshots.has(row.childSessionId)) {
       subagentSnapshots.set(row.childSessionId, row.configSnapshot);
     }
   }
-  const runModes = listRunSessionPermissionModes();
-  const sidecarModes = readSessionPermissionModes();
+  const runPolicies = listRunSessionSandboxPolicies();
+  const sidecarPolicies = readSessionSandboxPolicies();
 
-  const resolved: Record<string, SessionPermissionState> = {};
+  const resolved: Record<string, SessionSandboxState> = {};
   for (const sessionId of sessionIds) {
     const live = getRpcSession(sessionId);
     if (live?.isAlive()) {
       resolved[sessionId] = {
-        permissionMode: live.permissionMode,
+        policy: live.sandboxPolicy,
         background: live.isBackgroundSession,
       };
       continue;
     }
     if (subagentSnapshots.has(sessionId)) {
       resolved[sessionId] = {
-        permissionMode: snapshotPermissionMode(subagentSnapshots.get(sessionId) ?? null),
+        policy: snapshotPolicy(subagentSnapshots.get(sessionId) ?? null),
         background: true,
       };
       continue;
     }
-    const runMode = runModes[sessionId];
-    if (runMode) {
-      resolved[sessionId] = { permissionMode: runMode, background: true };
+    const runPolicy = runPolicies[sessionId];
+    if (runPolicy) {
+      resolved[sessionId] = { policy: runPolicy, background: true };
       continue;
     }
     resolved[sessionId] = {
-      permissionMode: sidecarModes[sessionId] ?? DEFAULT_PERMISSION_MODE,
+      policy: sidecarPolicies[sessionId] ?? { ...DEFAULT_SANDBOX_POLICY },
       background: false,
     };
   }
   return resolved;
 }
 
-export function sessionPermissionFields(
-  state: SessionPermissionState | undefined,
-): { permissionMode?: SessionPermissionMode; background?: boolean } {
+export function sessionSandboxFields(
+  state: SessionSandboxState | undefined,
+): { sandboxPolicy?: SandboxPolicy; background?: boolean } {
   if (!state) return {};
   return {
-    ...(state.permissionMode !== DEFAULT_PERMISSION_MODE
-      ? { permissionMode: state.permissionMode }
+    ...(!sameSandboxPolicy(state.policy, DEFAULT_SANDBOX_POLICY)
+      ? { sandboxPolicy: state.policy }
       : {}),
     ...(state.background ? { background: true } : {}),
   };

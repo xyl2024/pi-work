@@ -14,7 +14,7 @@ import {
 } from "@/lib/server/session-names";
 import { deleteSessionNotify } from "@/lib/server/session-notify";
 import { deleteSessionToolSelection } from "@/lib/server/session-tools-config";
-import { deleteSessionPermissionMode } from "@/lib/server/session-permission-mode";
+import { deleteSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { deleteSuggestions } from "@/lib/server/suggested-prompt-store";
 import {
   invalidateSessionListCache,
@@ -171,7 +171,7 @@ export async function deleteSession(
   deleteSessionName(sessionId);
   deleteSessionToolSelection(sessionId);
   deleteSessionNotify(sessionId);
-  deleteSessionPermissionMode(sessionId);
+  deleteSessionSandboxPolicy(sessionId);
   deleteSuggestions(sessionId);
 
   return { filePath, reparentedChildren };

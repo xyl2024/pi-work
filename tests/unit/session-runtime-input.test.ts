@@ -47,49 +47,54 @@ describe("client snapshot input", () => {
     expect(next.state.contextComposition).toBeNull();
   });
 
-  it("adopts the session's permission mode from the snapshot", () => {
+  it("adopts the session's sandbox policy from the snapshot", () => {
     const next = snapshot(createSessionRuntimeState(), {
       type: "client_snapshot",
-      snapshot: { running: false, state: { permissionMode: "full_access" } },
+      snapshot: { running: false, state: { sandboxPolicy: { mode: "full-access", approval: "never" } } },
     });
-    expect(next.state.permissionMode).toBe("full_access");
+    expect(next.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
   });
 
-  it("adopts an unattended session's auto-deny mode and background flag", () => {
+  it("adopts an unattended session's policy and background flag", () => {
     const next = snapshot(createSessionRuntimeState(), {
       type: "client_snapshot",
-      snapshot: { running: false, state: { permissionMode: "auto_deny", background: true } },
+      snapshot: {
+        running: false,
+        state: { sandboxPolicy: { mode: "read-only", approval: "ask" }, background: true },
+      },
     });
-    expect(next.state.permissionMode).toBe("auto_deny");
+    expect(next.state.sandboxPolicy).toEqual({ mode: "read-only", approval: "ask" });
     expect(next.state.isBackgroundSession).toBe(true);
   });
 
   it("clears the background flag when a snapshot reports a foreground session", () => {
-    const background = patchSessionRuntimeState(
-      createSessionRuntimeState({ isBackgroundSession: true, permissionMode: "auto_deny" }),
-      "isBackgroundSession",
-      true,
-    );
+    const background = createSessionRuntimeState({ isBackgroundSession: true });
     const next = snapshot(background, {
       type: "client_snapshot",
-      snapshot: { running: false, state: { permissionMode: "confirm", background: false } },
+      snapshot: {
+        running: false,
+        state: { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, background: false },
+      },
     });
     expect(next.state.isBackgroundSession).toBe(false);
-    expect(next.state.permissionMode).toBe("confirm");
+    expect(next.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
   });
 
-  it("never reads a malformed permission mode as full access", () => {
-    const confirm = snapshot(createSessionRuntimeState(), {
+  it("never reads a malformed sandbox policy as full access", () => {
+    const plain = snapshot(createSessionRuntimeState(), {
       type: "client_snapshot",
-      snapshot: { running: false, state: { permissionMode: "yolo" as never } },
+      snapshot: { running: false, state: { sandboxPolicy: { mode: "yolo" } as never } },
     });
-    expect(confirm.state.permissionMode).toBe("confirm");
+    expect(plain.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
 
     const kept = snapshot(
-      patchSessionRuntimeState(createSessionRuntimeState(), "permissionMode", "full_access"),
+      patchSessionRuntimeState(createSessionRuntimeState(), "sandboxPolicy", {
+        mode: "full-access",
+        approval: "never",
+      }),
       { type: "client_snapshot", snapshot: { running: false, state: {} } },
     );
-    expect(kept.state.permissionMode).toBe("full_access");
+    expect(kept.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
   });
 
   it("returns the system prompt and tool selection as effects, not state", () => {

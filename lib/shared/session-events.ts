@@ -19,7 +19,7 @@ import {
 } from "./session-runtime-state";
 import type { AgentMessage, AssistantMessage, SessionTreeNode, ToolSelection } from "./types";
 import type { ContextComposition } from "./context-composition";
-import { isSessionPermissionMode, type SessionPermissionMode } from "./permission-mode";
+import { isSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
 
 export type SessionCompactionReason = "manual" | "threshold" | "overflow";
 
@@ -80,8 +80,8 @@ export type SessionEvent =
   | { type: "session_info_changed"; name: string | undefined }
   | { type: "thinking_level_changed"; level: string }
   | {
-      type: "permission_mode_changed";
-      mode: SessionPermissionMode;
+      type: "sandbox_policy_changed";
+      policy: SandboxPolicy;
     }
   | {
       type: "auto_retry_start";
@@ -110,7 +110,13 @@ export type SessionEvent =
       tree: unknown;
       leafId: string | null;
     }
-  | { type: "permission_request"; toolCallId: string; ruleName: string; command: string }
+  | {
+      type: "permission_request";
+      toolCallId: string;
+      command: string;
+      targetMode?: string;
+      justification?: string;
+    }
   | ({ type: "ask_user_questions_request" } & AskUserQuestionsRequestPayload)
   | {
       type: "ask_user_questions_answer";
@@ -150,7 +156,7 @@ export type ReducedSessionEventType =
   | "compaction_start"
   | "compaction_end"
   | "thinking_level_changed"
-  | "permission_mode_changed";
+  | "sandbox_policy_changed";
 
 export type IgnoredSessionEventType = Exclude<SessionEventType, ReducedSessionEventType>;
 
@@ -168,7 +174,7 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   auto_retry_start: "Shows the auto-retry counter.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
-  permission_request: "Hands the dangerous-command confirmation to the permission queue, once per tool call id, and rings.",
+  permission_request: "Hands the confirmation to the permission queue, once per tool call id, and rings. A sandbox escalation carries the mode it asks for and the reason, so the dialog can say what the one approval buys.",
   ask_user_questions_request:
     "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
   ask_user_questions_answer:
@@ -176,8 +182,8 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   compaction_start: "Marks the session as compacting; the turn keeps its own running state.",
   compaction_end: "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
-  permission_mode_changed:
-    "Mirrors the session's permission mode — what drives the toolbar button, the input border, the badges and the palette entry.",
+  sandbox_policy_changed:
+    "Mirrors the session's sandbox mode and approval policy — what drives the toolbar picker, the input border, the badges and the palette entry.",
 };
 
 export const IGNORED_SESSION_EVENTS: Record<IgnoredSessionEventType, string> = {
@@ -213,7 +219,7 @@ export const SESSION_EVENT_TYPES = [
   "entry_appended",
   "session_info_changed",
   "thinking_level_changed",
-  "permission_mode_changed",
+  "sandbox_policy_changed",
   "auto_retry_start",
   "auto_retry_end",
   "summarization_retry_scheduled",
@@ -287,7 +293,13 @@ export function isClientSessionInput(input: SessionRuntimeInput): input is Clien
 }
 
 export type SessionEventEffect =
-  | { kind: "enqueue_permission_request"; toolCallId: string; ruleName: string; command: string }
+  | {
+      kind: "enqueue_permission_request";
+      toolCallId: string;
+      command: string;
+      targetMode?: string;
+      justification?: string;
+    }
   | { kind: "pending_ask_user_questions"; toolCallId: string }
   | { kind: "clear_pending_ask_user_questions"; toolCallId: string }
   | { kind: "play_ui_sound"; sound: UiSoundEventId }
@@ -482,8 +494,8 @@ function reduceClientSessionInput(
       if (live?.contextComposition !== undefined) {
         next = patchSessionRuntimeState(next, "contextComposition", live.contextComposition ?? null);
       }
-      if (isSessionPermissionMode(live?.permissionMode)) {
-        next = patchSessionRuntimeState(next, "permissionMode", live.permissionMode);
+      if (isSandboxPolicy(live?.sandboxPolicy)) {
+        next = patchSessionRuntimeState(next, "sandboxPolicy", live.sandboxPolicy);
       }
       if (typeof live?.background === "boolean") {
         next = patchSessionRuntimeState(next, "isBackgroundSession", live.background);
@@ -555,8 +567,9 @@ function reduceReducedSessionEvent(
           {
             kind: "enqueue_permission_request",
             toolCallId: event.toolCallId,
-            ruleName: event.ruleName,
             command: event.command,
+            ...(event.targetMode ? { targetMode: event.targetMode } : {}),
+            ...(event.justification ? { justification: event.justification } : {}),
           },
           { kind: "play_ui_sound", sound: "permission_request" },
         ],
@@ -837,9 +850,9 @@ function reduceReducedSessionEvent(
         ),
         effects: [],
       };
-    case "permission_mode_changed":
-      return isSessionPermissionMode(event.mode)
-        ? { state: patchSessionRuntimeState(state, "permissionMode", event.mode), effects: [] }
+    case "sandbox_policy_changed":
+      return isSandboxPolicy(event.policy)
+        ? { state: patchSessionRuntimeState(state, "sandboxPolicy", event.policy), effects: [] }
         : { state, effects: [] };
   }
 }

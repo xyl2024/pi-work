@@ -1,17 +1,17 @@
 import { THINKING_LEVEL_ORDER } from "./thinking-level-utils";
-import type { BackgroundPermissionMode } from "./permission-mode";
+import { sameSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
 
 export type OpenApiExecutionConfig = {
   model: { provider: string; modelId: string } | null;
   toolNames: string[] | null;
-  permissionMode: BackgroundPermissionMode;
+  sandboxPolicy: SandboxPolicy;
   thinkingLevel: string | null;
 };
 
 export const DEFAULT_OPEN_API_EXECUTION_CONFIG: OpenApiExecutionConfig = {
   model: null,
   toolNames: null,
-  permissionMode: "full_access",
+  sandboxPolicy: { mode: "full-access", approval: "never" },
   thinkingLevel: null,
 };
 
@@ -33,7 +33,7 @@ export function openApiExecutionConfigEquals(
   return (
     modelEquals &&
     toolNamesEqual(a.toolNames, b.toolNames) &&
-    a.permissionMode === b.permissionMode &&
+    sameSandboxPolicy(a.sandboxPolicy, b.sandboxPolicy) &&
     a.thinkingLevel === b.thinkingLevel
   );
 }

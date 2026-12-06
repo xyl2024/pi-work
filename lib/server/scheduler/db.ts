@@ -30,6 +30,7 @@ const SCHEMA = `
     model_id        TEXT,
     thinking_level  TEXT,
     tool_names      TEXT,
+    sandbox_policy  TEXT,
     permission_mode TEXT,
     max_lifetime_ms INTEGER,
     timezone        TEXT,
@@ -51,6 +52,7 @@ const SCHEMA = `
     error       TEXT,
     session_id  TEXT,
     duration_ms INTEGER,
+    sandbox_policy TEXT,
     permission_mode TEXT,
     FOREIGN KEY (task_id) REFERENCES scheduled_tasks(id) ON DELETE CASCADE
   );
@@ -78,6 +80,11 @@ function runMigrations(db: Database.Database): void {
     db.exec("ALTER TABLE scheduled_tasks ADD COLUMN notification TEXT");
     log.info("migration: added scheduled_tasks.notification column");
   }
+  const hasSandboxPolicy = taskColumns.some((c) => c.name === "sandbox_policy");
+  if (!hasSandboxPolicy) {
+    db.exec("ALTER TABLE scheduled_tasks ADD COLUMN sandbox_policy TEXT");
+    log.info("migration: added scheduled_tasks.sandbox_policy column");
+  }
   const hasPermissionMode = taskColumns.some((c) => c.name === "permission_mode");
   if (!hasPermissionMode) {
     db.exec("ALTER TABLE scheduled_tasks ADD COLUMN permission_mode TEXT");
@@ -89,6 +96,11 @@ function runMigrations(db: Database.Database): void {
     log.info("migration: added scheduled_tasks.source column");
   }
   const runColumns = db.prepare("PRAGMA table_info(task_runs)").all() as Array<{ name: string }>;
+  const hasRunSandboxPolicy = runColumns.some((c) => c.name === "sandbox_policy");
+  if (!hasRunSandboxPolicy) {
+    db.exec("ALTER TABLE task_runs ADD COLUMN sandbox_policy TEXT");
+    log.info("migration: added task_runs.sandbox_policy column");
+  }
   const hasRunPermissionMode = runColumns.some((c) => c.name === "permission_mode");
   if (!hasRunPermissionMode) {
     db.exec("ALTER TABLE task_runs ADD COLUMN permission_mode TEXT");

@@ -1,22 +1,36 @@
 import type { SessionEvent } from "../shared/session-events";
-import {
-  DEFAULT_PERMISSION_MODE,
-  type SessionPermissionMode,
-} from "../shared/permission-mode";
+import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "../shared/sandbox-policy";
+import { isPermissionDecision, type PermissionDecision } from "../shared/permission-decisions";
 import { createLogger } from "./logger";
 
 const log = createLogger("interaction-gates");
 
-export type PermissionDecision = "allow_once" | "allow_similar" | "deny";
+export { isPermissionDecision, type PermissionDecision };
 
 export interface PermissionGateRequest {
   toolCallId: string;
-  rule: string;
+  kind: "escalation";
   command: string;
-  what: string;
   deniedSubject?: string;
-  timeoutMs: number | null;
+  targetMode: SandboxMode;
+  justification: string;
+  signal?: AbortSignal;
 }
+
+export type GateAuditEntry =
+  | {
+      phase: "asked";
+      requestId: string;
+      targetMode: string | null;
+      justification: string | null;
+    }
+  | {
+      phase: "decided";
+      requestId: string;
+      decision: PermissionDecision;
+      targetMode: string | null;
+      justification: string | null;
+    };
 
 export type GateOutcome =
   | { decision: "allow" }
@@ -24,54 +38,63 @@ export type GateOutcome =
 
 export interface InteractionGatesOptions {
   emit: (event: SessionEvent) => void;
-  permissionMode?: () => SessionPermissionMode;
+  sandboxPolicy?: () => SandboxPolicy;
+  unattended?: () => boolean;
+  audit?: (entry: GateAuditEntry) => void;
+}
+
+interface GateContext {
+  targetMode: string | null;
+  justification: string | null;
 }
 
 interface PendingGate {
-  promise: Promise<unknown>;
-  settle(decision: unknown): void;
-  reject(reason: string): void;
-  memoKey: string | null;
+  promise: Promise<PermissionDecision>;
+  settle(decision: PermissionDecision): void;
   event: SessionEvent;
-  deadline: ReturnType<typeof setTimeout> | null;
+  context: GateContext;
+  signal: AbortSignal | null;
+  onAbort: (() => void) | null;
 }
 
 export class InteractionGates {
   private readonly pending = new Map<string, PendingGate>();
-  private readonly allowedRules = new Set<string>();
 
   constructor(private readonly options: InteractionGatesOptions) {}
 
   async runPermissionGate(request: PermissionGateRequest): Promise<GateOutcome> {
-    const mode = this.options.permissionMode?.() ?? DEFAULT_PERMISSION_MODE;
-    if (mode === "auto_deny") {
-      return { decision: "deny", reason: autoDenyReason(request.what) };
+    const policy = this.currentPolicy();
+    if (policy.approval === "never") {
+      return { decision: "deny", reason: neverAsksReason(request) };
     }
-    if (this.allowedRules.has(request.rule)) return { decision: "allow" };
-    const decision = await this.openGate<PermissionDecision>({
-      toolCallId: request.toolCallId,
-      event: {
-        type: "permission_request",
-        toolCallId: request.toolCallId,
-        ruleName: request.rule,
-        command: request.command,
-      },
-      memoKey: request.rule,
-      deadline:
-        request.timeoutMs === null
-          ? null
-          : { timeoutMs: request.timeoutMs, lapse: "deny" },
-    });
-    if (decision !== "deny") return { decision: "allow" };
-    return { decision: "deny", reason: denialReason(request) };
+    if (this.isUnattended()) {
+      return { decision: "deny", reason: this.noApproverOutcome(request) };
+    }
+    const decision = await this.openGate(request);
+    if (decision === "allowed_once") return { decision: "allow" };
+    return { decision: "deny", reason: denialReason(request, decision) };
   }
 
-  resolvePermission(toolCallId: string, decision: PermissionDecision): boolean {
+  private noApproverOutcome(request: PermissionGateRequest): string {
+    const context: GateContext = {
+      targetMode: request.targetMode,
+      justification: request.justification,
+    };
+    this.audit({ phase: "asked", requestId: request.toolCallId, ...context });
+    this.audit({
+      phase: "decided",
+      requestId: request.toolCallId,
+      decision: "unavailable",
+      ...context,
+    });
+    log.info("gate refused for want of an approver", { toolCallId: request.toolCallId });
+    return noApproverReason(request);
+  }
+
+  resolvePermission(toolCallId: string, payload: unknown): boolean {
     const gate = this.takeGate(toolCallId);
     if (!gate) return false;
-    if (decision === "allow_similar" && gate.memoKey) this.allowedRules.add(gate.memoKey);
-    gate.settle(decision);
-    log.info("permission resolved", { toolCallId, decision });
+    this.settleGate(toolCallId, gate, isPermissionDecision(payload) ? payload : "unavailable");
     return true;
   }
 
@@ -80,82 +103,121 @@ export class InteractionGates {
   }
 
   invalidatePermissions(): void {
-    for (const toolCallId of [...this.pending.keys()]) {
-      const taken = this.takeGate(toolCallId);
-      if (!taken) continue;
-      taken.settle("deny");
-      log.info("pending permission denied on disconnect", { toolCallId });
-    }
-    this.allowedRules.clear();
+    this.settleAll("unavailable", "pending permission denied on disconnect");
   }
 
   denyPending(): void {
-    for (const toolCallId of [...this.pending.keys()]) {
-      const taken = this.takeGate(toolCallId);
-      if (!taken) continue;
-      taken.settle("deny");
-      log.info("pending permission denied by an interrupting steer", { toolCallId });
-    }
+    this.settleAll("unavailable", "pending permission denied by an interrupting steer");
   }
 
   invalidateAll(): void {
-    for (const gate of this.pending.values()) {
-      if (gate.deadline) clearTimeout(gate.deadline);
-      gate.reject("destroyed");
+    this.settleAll("unavailable", "pending permission settled by teardown");
+  }
+
+  private currentPolicy(): SandboxPolicy {
+    try {
+      return this.options.sandboxPolicy?.() ?? DEFAULT_SANDBOX_POLICY;
+    } catch {
+      return { ...DEFAULT_SANDBOX_POLICY, approval: "never" };
     }
-    this.pending.clear();
-    this.allowedRules.clear();
   }
 
-  clearSessionMemo(): void {
-    if (this.allowedRules.size === 0) return;
-    this.allowedRules.clear();
-    log.info("session permission memo cleared");
+  private isUnattended(): boolean {
+    try {
+      return this.options.unattended?.() === true;
+    } catch {
+      return true;
+    }
   }
 
-  private openGate<Decision>(params: {
-    toolCallId: string;
-    event: SessionEvent;
-    memoKey: string | null;
-    deadline: { timeoutMs: number; lapse: Decision } | null;
-  }): Promise<Decision> {
-    const existing = this.pending.get(params.toolCallId);
-    if (existing) return existing.promise as Promise<Decision>;
+  private settleAll(decision: PermissionDecision, message: string): void {
+    for (const toolCallId of [...this.pending.keys()]) {
+      const gate = this.takeGate(toolCallId);
+      if (!gate) continue;
+      this.settleGate(toolCallId, gate, decision);
+      log.info(message, { toolCallId });
+    }
+  }
 
-    let resolveWait!: (decision: Decision) => void;
-    let rejectWait!: (reason: string) => void;
-    const promise = new Promise<Decision>((resolve, reject) => {
+  private settleGate(toolCallId: string, gate: PendingGate, decision: PermissionDecision): void {
+    gate.settle(decision);
+    this.audit({ phase: "decided", requestId: toolCallId, decision, ...gate.context });
+    log.info("permission resolved", { toolCallId, decision });
+  }
+
+  private audit(entry: GateAuditEntry): void {
+    try {
+      if (this.options.audit) {
+        this.options.audit(entry);
+        return;
+      }
+      const { phase, ...fields } = entry;
+      log.info(`permission ${phase}`, fields);
+    } catch (error) {
+      log.warn("gate audit sink failed", { error: String(error) });
+    }
+  }
+
+  private openGate(request: PermissionGateRequest): Promise<PermissionDecision> {
+    const existing = this.pending.get(request.toolCallId);
+    if (existing) return existing.promise;
+
+    const context: GateContext = {
+      targetMode: request.targetMode,
+      justification: request.justification,
+    };
+
+    let resolveWait!: (decision: PermissionDecision) => void;
+    const promise = new Promise<PermissionDecision>((resolve) => {
       resolveWait = resolve;
-      rejectWait = reject;
     });
     const gate: PendingGate = {
       promise,
-      settle: (decision) => resolveWait(decision as Decision),
-      reject: rejectWait,
-      memoKey: params.memoKey,
-      event: params.event,
-      deadline: null,
+      settle: resolveWait,
+      event: {
+        type: "permission_request",
+        toolCallId: request.toolCallId,
+        command: request.command,
+        targetMode: request.targetMode,
+        justification: request.justification,
+      },
+      context,
+      signal: request.signal ?? null,
+      onAbort: null,
     };
-    this.pending.set(params.toolCallId, gate);
+    this.pending.set(request.toolCallId, gate);
 
-    if (params.deadline) {
-      const { timeoutMs, lapse } = params.deadline;
-      gate.deadline = setTimeout(() => {
-        if (!this.pending.delete(params.toolCallId)) return;
-        log.warn("gate timed out, settling with its deadline decision", {
-          toolCallId: params.toolCallId,
-          timeoutMs,
-        });
-        resolveWait(lapse);
-      }, timeoutMs);
+    if (request.signal?.aborted) {
+      const taken = this.takeGate(request.toolCallId);
+      if (taken) this.settleGate(request.toolCallId, taken, "cancelled");
+      return promise;
     }
 
-    this.options.emit(gate.event);
-    log.info("gate opened", {
-      toolCallId: params.toolCallId,
-      event: params.event.type,
-      timeoutMs: params.deadline?.timeoutMs ?? null,
-    });
+    const signal = request.signal;
+    if (signal) {
+      const onAbort = (): void => {
+        const taken = this.takeGate(request.toolCallId);
+        if (!taken) return;
+        log.info("gate cancelled by the call it belongs to", { toolCallId: request.toolCallId });
+        this.settleGate(request.toolCallId, taken, "cancelled");
+      };
+      gate.onAbort = onAbort;
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+
+    this.audit({ phase: "asked", requestId: request.toolCallId, ...context });
+    try {
+      this.options.emit(gate.event);
+    } catch (error) {
+      const taken = this.takeGate(request.toolCallId);
+      log.warn("gate could not reach an approver", {
+        toolCallId: request.toolCallId,
+        error: String(error),
+      });
+      if (taken) this.settleGate(request.toolCallId, taken, "unavailable");
+      return promise;
+    }
+    log.info("gate opened", { toolCallId: request.toolCallId, event: gate.event.type });
     return promise;
   }
 
@@ -163,17 +225,31 @@ export class InteractionGates {
     const gate = this.pending.get(toolCallId);
     if (!gate) return null;
     this.pending.delete(toolCallId);
-    if (gate.deadline) clearTimeout(gate.deadline);
+    if (gate.signal && gate.onAbort) gate.signal.removeEventListener("abort", gate.onAbort);
     return gate;
   }
 }
 
-function autoDenyReason(what: string): string {
-  return `Blocked: ${what} matches a dangerous-command rule, and this unattended session is configured to auto-deny dangerous commands. Don't retry it; use a safe alternative if one exists, or stop and tell the user the exact command to run manually.`;
+const ESCALATION_REFUSAL_TAIL =
+  "Don't retry the escalation; narrow the request or stop and tell the user what the call needs.";
+
+function neverAsksReason(request: PermissionGateRequest): string {
+  return `Denied: this session never asks for approval, so the one-shot escalation to ${request.targetMode} mode was refused. ${ESCALATION_REFUSAL_TAIL}`;
 }
 
-function denialReason(request: PermissionGateRequest): string {
-  return request.deniedSubject
-    ? `Denied by user: ${request.deniedSubject}`
-    : "Denied by user";
+function noApproverReason(request: PermissionGateRequest): string {
+  return `Denied: nobody can approve the one-shot escalation to ${request.targetMode} mode because this session runs unattended (scheduled task, subagent or API call). ${ESCALATION_REFUSAL_TAIL}`;
+}
+
+function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {
+  switch (decision) {
+    case "rejected":
+      return request.deniedSubject
+        ? `Denied by user: ${request.deniedSubject}`
+        : "Denied by user";
+    case "cancelled":
+      return "Denied: the approval request was cancelled before anyone answered.";
+    default:
+      return "Denied: nobody could approve this request.";
+  }
 }

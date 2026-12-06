@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import type { CSSProperties, MouseEventHandler, ReactNode, Ref } from "react";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 
-export function AnimatedPopover({ open, style, maxHeight, role, inertWhenClosed = false, panelRef, onMouseEnter, onMouseLeave, children }: {
+export function AnimatedPopover({ open, style, maxHeight, role, inertWhenClosed = false, className, panelRef, onMouseEnter, onMouseLeave, children }: {
   open: boolean;
   style?: CSSProperties;
   maxHeight?: number;
   role?: string;
   inertWhenClosed?: boolean;
+  className?: string;
   panelRef?: Ref<HTMLDivElement>;
   onMouseEnter?: MouseEventHandler<HTMLDivElement>;
   onMouseLeave?: MouseEventHandler<HTMLDivElement>;
@@ -36,6 +37,7 @@ export function AnimatedPopover({ open, style, maxHeight, role, inertWhenClosed 
     <div
       ref={panelRef}
       role={role}
+      className={className}
       aria-hidden={!open}
       inert={inertWhenClosed && !open ? true : undefined}
       onMouseEnter={onMouseEnter}
