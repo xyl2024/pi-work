@@ -158,63 +158,67 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		const model = editor?.getModel();
 		if (!editor || !model || !monaco) return;
 		clearDiffDecorations();
-		const headText = headTextRef.current;
-		if (headText === null) return;
-		const plan = planDiffDecorations(headText, model.getValue());
-		if (plan.addLineNumbers.length === 0 && plan.deletionZones.length === 0) return;
+		try {
+			const plan = planDiffDecorations(headTextRef.current, model.getValue());
+			if (plan.addLineNumbers.length === 0 && plan.deletionZones.length === 0) return;
 
-		const computed = getComputedStyle(editor.getDomNode() ?? document.documentElement);
-		const addColor = computed.getPropertyValue("--diff-add-text").trim();
-		const delColor = computed.getPropertyValue("--diff-del-text").trim();
+			const computed = getComputedStyle(editor.getDomNode() ?? document.documentElement);
+			const addColor = computed.getPropertyValue("--diff-add-text").trim();
+			const delColor = computed.getPropertyValue("--diff-del-text").trim();
 
-		const decorations: Monaco.editor.IModelDeltaDecoration[] = plan.addLineNumbers.map((lineNumber) => ({
-			range: new monaco.Range(lineNumber, 1, lineNumber, 1),
-			options: {
-				isWholeLine: true,
-				className: "pi-diff-line-add",
-				linesDecorationsClassName: "pi-diff-gutter-add",
-				overviewRuler: { color: addColor, position: monaco.editor.OverviewRulerLane.Left },
-			},
-		}));
+			const decorations: Monaco.editor.IModelDeltaDecoration[] = plan.addLineNumbers.map(
+				(lineNumber) => ({
+					range: new monaco.Range(lineNumber, 1, lineNumber, 1),
+					options: {
+						isWholeLine: true,
+						className: "pi-diff-line-add",
+						linesDecorationsClassName: "pi-diff-gutter-add",
+						overviewRuler: { color: addColor, position: monaco.editor.OverviewRulerLane.Left },
+					},
+				}),
+			);
 
-		for (const zone of plan.deletionZones) {
-			const anchor = Math.max(zone.afterLineNumber, 1);
-			decorations.push({
-				range: new monaco.Range(anchor, 1, anchor, 1),
-				options: {
-					linesDecorationsClassName: "pi-diff-gutter-del",
-					overviewRuler: { color: delColor, position: monaco.editor.OverviewRulerLane.Left },
-				},
-			});
-		}
-
-		decorationsRef.current = editor.createDecorationsCollection(decorations);
-
-		const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
-		const fontSize = editor.getOption(monaco.editor.EditorOption.fontSize);
-		const textLeft = editor.getLayoutInfo().contentLeft + 8;
-		editor.changeViewZones((accessor) => {
 			for (const zone of plan.deletionZones) {
-				const node = document.createElement("div");
-				node.className = "pi-diff-zone";
-				node.style.fontSize = `${fontSize}px`;
-				node.style.lineHeight = `${lineHeight}px`;
-				node.style.paddingLeft = `${textLeft}px`;
-				for (const text of zone.lines) {
-					const row = document.createElement("div");
-					row.className = "pi-diff-zone-line";
-					row.textContent = text;
-					node.appendChild(row);
-				}
-				viewZoneIdsRef.current.push(
-					accessor.addZone({
-						afterLineNumber: zone.afterLineNumber,
-						heightInLines: zone.lines.length,
-						domNode: node,
-					}),
-				);
+				const anchor = Math.max(zone.afterLineNumber, 1);
+				decorations.push({
+					range: new monaco.Range(anchor, 1, anchor, 1),
+					options: {
+						linesDecorationsClassName: "pi-diff-gutter-del",
+						overviewRuler: { color: delColor, position: monaco.editor.OverviewRulerLane.Left },
+					},
+				});
 			}
-		});
+
+			decorationsRef.current = editor.createDecorationsCollection(decorations);
+
+			const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
+			const fontSize = editor.getOption(monaco.editor.EditorOption.fontSize);
+			const textLeft = editor.getLayoutInfo().contentLeft + 8;
+			editor.changeViewZones((accessor) => {
+				for (const zone of plan.deletionZones) {
+					const node = document.createElement("div");
+					node.className = "pi-diff-zone";
+					node.style.fontSize = `${fontSize}px`;
+					node.style.lineHeight = `${lineHeight}px`;
+					node.style.paddingLeft = `${textLeft}px`;
+					for (const text of zone.lines) {
+						const row = document.createElement("div");
+						row.className = "pi-diff-zone-line";
+						row.textContent = text;
+						node.appendChild(row);
+					}
+					viewZoneIdsRef.current.push(
+						accessor.addZone({
+							afterLineNumber: zone.afterLineNumber,
+							heightInLines: zone.lines.length,
+							domNode: node,
+						}),
+					);
+				}
+			});
+		} catch {
+			clearDiffDecorations();
+		}
 	}, [monaco, clearDiffDecorations]);
 
 	function scheduleDiffPaint() {
@@ -444,7 +448,7 @@ useEffect(() => {
 		);
 	}
 
-	if (!content || !monaco) return null;
+	if (content === null || !monaco) return null;
 
 	const showSave = dirty || saveState !== "idle";
 

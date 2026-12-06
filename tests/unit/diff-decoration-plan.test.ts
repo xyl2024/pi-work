@@ -51,3 +51,38 @@ describe("planDiffDecorations", () => {
     });
   });
 });
+
+describe("planDiffDecorations without a usable baseline", () => {
+  it("plans nothing when the baseline is missing", () => {
+    expect(planDiffDecorations(null, "a\nb\n")).toEqual({
+      addLineNumbers: [],
+      deletionZones: [],
+    });
+  });
+
+  it("plans nothing for an untracked empty file with no baseline", () => {
+    expect(planDiffDecorations(null, "")).toEqual({
+      addLineNumbers: [],
+      deletionZones: [],
+    });
+  });
+});
+
+describe("planDiffDecorations beyond the diff size limit", () => {
+  it("plans nothing instead of throwing when the file is too large to diff", () => {
+    const base = Array.from({ length: 2500 }, (_, i) => `line ${i}`).join("\n");
+    const current = Array.from({ length: 3000 }, (_, i) => `changed ${i}`).join("\n");
+
+    expect(planDiffDecorations(base, current)).toEqual({
+      addLineNumbers: [],
+      deletionZones: [],
+    });
+  });
+
+  it("plans nothing once the file is emptied and emptied again", () => {
+    expect(planDiffDecorations("", "")).toEqual({
+      addLineNumbers: [],
+      deletionZones: [],
+    });
+  });
+});

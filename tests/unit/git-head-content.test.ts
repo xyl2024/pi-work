@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { readHeadText } from "@/lib/server/git-head-content";
+import { MAX_HEAD_CONTENT_CHARS, readHeadText } from "@/lib/server/git-head-content";
 
 let root: string;
 let repo: string;
@@ -62,6 +62,24 @@ describe("readHeadText", () => {
 
     expect(await readHeadText(repo, "../secret.txt")).toBeNull();
     expect(await readHeadText(repo, join(root, "secret.txt"))).toBeNull();
+  });
+
+  it("returns no baseline for a binary file", async () => {
+    commitFile("data.bin", "a\0b\n");
+
+    expect(await readHeadText(repo, "data.bin")).toBeNull();
+  });
+
+  it("returns no baseline once the committed text is beyond the size limit", async () => {
+    commitFile("big.txt", `${"x".repeat(MAX_HEAD_CONTENT_CHARS)}\n`);
+
+    expect(await readHeadText(repo, "big.txt")).toBeNull();
+  });
+
+  it("returns no baseline when the committed version cannot be read", async () => {
+    commitFile("huge.txt", `${"y\n".repeat(MAX_HEAD_CONTENT_CHARS * 40)}`);
+
+    expect(await readHeadText(repo, "huge.txt")).toBeNull();
   });
 
   it("returns no baseline outside a git repository", async () => {
