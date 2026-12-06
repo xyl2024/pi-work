@@ -17,7 +17,10 @@ export async function readHeadText(cwd: string, filePath: string): Promise<strin
   if (!relative) return null;
 
   const res = await runGit(repoRoot, ["show", `HEAD:${relative}`]);
-  if (!res) return "";
+  if (!res) {
+    const existsInHead = await runGit(repoRoot, ["cat-file", "-e", `HEAD:${relative}`]);
+    return existsInHead ? null : "";
+  }
 
   const content = res.stdout;
   if (content.length > MAX_HEAD_CONTENT_CHARS) return null;
