@@ -55,7 +55,7 @@ describe("an approval that covers the whole session", () => {
 
     expect(wrapper.gates.resolvePermission("call-1", "allowed_session")).toBe(true);
 
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "session" });
     expect(wrapper.sandboxPolicy).toEqual({ mode: "full-access", approval: "ask" });
     expect(readSessionSandboxPolicy(SESSION_ID)).toEqual({ mode: "full-access", approval: "ask" });
     expect(existsSync(sidecarPath())).toBe(true);
@@ -96,7 +96,7 @@ describe("the other two answers leave the session alone", () => {
 
     wrapper.gates.resolvePermission("call-1", "allowed_once");
 
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
     expect(wrapper.sandboxPolicy).toEqual(ASK);
     expect(existsSync(sidecarPath())).toBe(false);
     expect(events.map((event) => event.type)).toEqual(["permission_request"]);

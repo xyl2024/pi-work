@@ -158,7 +158,7 @@ describe("set_sandbox_mode", () => {
 
     expect(events.filter((event) => event.type === "permission_request")).toHaveLength(1);
     wrapper.gates.resolvePermission("call-esc", "allowed_once");
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 
   it("neither approves nor denies a gate that is already waiting", async () => {
@@ -175,6 +175,6 @@ describe("set_sandbox_mode", () => {
     expect(wrapper.snapshotPendingGates()).toHaveLength(1);
 
     wrapper.gates.resolvePermission("call-1", "allowed_once");
-    await expect(pending).resolves.toEqual({ decision: "allow" });
+    await expect(pending).resolves.toEqual({ decision: "allow", scope: "once" });
   });
 });
