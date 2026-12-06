@@ -3,7 +3,6 @@ import {
   piWorkUiReplyChoice,
   piWorkUiReplyConfirm,
   PI_WORK_UI_REPLY_MARKER,
-  PI_WORK_UI_SYSTEM_PROMPT_BLOCK,
 } from "@/lib/shared/pi-work-ui";
 import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import {
@@ -77,9 +76,8 @@ describe("visual replies prompt injection", () => {
     );
   });
 
-  it("injects the tool block instead of the legacy fence block", () => {
+  it("injects the tool block and no fence protocol", () => {
     const block = visualRepliesPromptBlock(true, () => true)!;
-    expect(block).not.toBe(PI_WORK_UI_SYSTEM_PROMPT_BLOCK);
     expect(block).not.toContain("fenced");
     expect(block).toContain("`pi-work_ui` tool");
   });
