@@ -1,6 +1,7 @@
 ---
 name: skill-creator
 description: 创建新 skill、改写已有 skill。当用户说"做一个 skill"、"把这套流程记成 skill"、"改改这个 skill"、"这个 skill 怎么老是不触发"时使用。
+disable-model-invocation: true
 ---
 
 # Skill Creator
