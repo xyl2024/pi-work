@@ -54,6 +54,7 @@ import { SessionSearch } from "../sessions/SessionSearch";
 import { phaseLabel, phaseLoaderVariant, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
+import { createFirstAssistantAnnouncer } from "@/lib/client/first-assistant-announcer";
 import { useSessionNotifyBinding } from "./chat-window/hooks/useSessionNotifyBinding";
 import { useSessionSearch } from "./chat-window/hooks/useSessionSearch";
 import { useJumpHighlight } from "./chat-window/hooks/useJumpHighlight";
@@ -607,6 +608,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     isAutoNaming,
     canAutoName,
     handleAutoName,
+    handleFirstAssistantReady,
   } = useAutoNaming({
     session,
     agentRunning,
@@ -618,6 +620,12 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     onRenameCompleted,
     onFirstAssistantReady,
   });
+  const firstAssistantAnnouncer = useMemo(() => createFirstAssistantAnnouncer(), []);
+  useEffect(() => {
+    if (firstAssistantAnnouncer.next({ sessionId: currentSessionId, messages })) {
+      handleFirstAssistantReady();
+    }
+  }, [firstAssistantAnnouncer, currentSessionId, messages, handleFirstAssistantReady]);
   const headerActions = useMemo(() => ({
     onExport: handleExport,
     exportVisible: Boolean(session) && !agentRunning,
