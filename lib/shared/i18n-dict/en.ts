@@ -21,6 +21,7 @@ export const EN_TRANSLATIONS = {
   "Ask it to resend": "Ask it to resend",
   "Truncated: showing the first {n}": "Truncated: showing the first {n}",
   "This part cannot be displayed": "This part cannot be displayed",
+  "This card could not be displayed": "This card could not be displayed",
   "Other": "Other",
   "Choice: {value}": "Choice: {value}",
   "The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.":
@@ -273,6 +274,7 @@ export const EN_TRANSLATIONS = {
   "Celebrate": "Celebrate",
   "Ask user questions": "Ask user questions",
   "Call platform capability": "Call platform capability",
+  "Visual reply": "Visual reply",
   "List background jobs": "List background jobs",
   "Background jobs": "Background jobs",
   "Failed to load background jobs": "Failed to load background jobs",

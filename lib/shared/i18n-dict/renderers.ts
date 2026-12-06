@@ -6,6 +6,7 @@ export const renderers = {
   "Copy as ASCII": "复制为 ASCII",
   "View source": "查看源码",
   "View diagram": "查看图表",
+  "This card could not be displayed": "这张卡片未能显示",
 
   "Failed to render ECharts chart": "ECharts 图表渲染失败",
   "Download PNG": "下载 PNG",

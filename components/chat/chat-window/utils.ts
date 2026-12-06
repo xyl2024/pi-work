@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@/lib/shared/types";
 import type { AgentPhase } from "@/hooks/useAgentSession";
 import { splitFinalAssistantBlocks } from "@/lib/shared/message-display";
+import { PI_WORK_UI_RENDER_ACTION, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
 
 const FILE_PATH_ARG_KEYS = ["path", "file_path", "filePath", "notebook_path", "notebookPath"] as const;
 
@@ -85,4 +86,14 @@ export function hasDisplayableProcessMessage(msg: AgentMessage): boolean {
   if (msg.role !== "assistant") return false;
   const blocks = msg.content ?? [];
   return blocks.some((block) => block.type === "thinking" || block.type === "toolCall");
+}
+
+export function carriesPiWorkUiCard(msg: AgentMessage): boolean {
+  if (msg.role !== "assistant") return false;
+  return (msg.content ?? []).some(
+    (block) =>
+      block.type === "toolCall" &&
+      block.toolName === PI_WORK_UI_TOOL_NAME &&
+      block.input?.action === PI_WORK_UI_RENDER_ACTION,
+  );
 }

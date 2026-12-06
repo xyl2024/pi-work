@@ -47,13 +47,14 @@ import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
+import { piWorkUiTool } from "./pi-work-ui-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
 import { subagentWebTools } from "./web-tools";
-import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "../shared/pi-work-ui";
 import {
   composeAppendSystemPrompt,
   composeOverrideSystemPrompt,
+  visualRepliesPromptBlock,
   webToolGuidanceBlocks,
   type SystemPromptAppendMode,
 } from "./web-tool-guidance";
@@ -1048,7 +1049,7 @@ export async function startRpcSession(
     };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
-    let visualRepliesPromptBlock: string | null = null;
+    let visualRepliesEnabled = false;
     let disabledSkillPaths = new Set<string>();
     let agentLanguage: "en" | "zh" = "en";
     try {
@@ -1057,7 +1058,7 @@ export async function startRpcSession(
       disabledSkillPaths = new Set(cfg.disabled_skills[cwd] ?? []);
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
-      visualRepliesPromptBlock = cfg.visual_replies.enabled === true ? PI_WORK_UI_SYSTEM_PROMPT_BLOCK : null;
+      visualRepliesEnabled = cfg.visual_replies.enabled === true;
       if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
         appendSystemPromptLoaderOption = [];
       }
@@ -1074,6 +1075,7 @@ export async function startRpcSession(
         effectiveToolNames.some((entry) =>
           entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
         ));
+    const visualRepliesUiBlock = visualRepliesPromptBlock(visualRepliesEnabled, sessionHasTool);
     const webPromptBlocks = source === "subagent" ? webToolGuidanceBlocks(sessionHasTool) : [];
     const resourceLoader = new DefaultResourceLoader({
       cwd,
@@ -1095,7 +1097,7 @@ export async function startRpcSession(
           sessionBlocks,
           webBlocks: webPromptBlocks,
           memoryBlock: memoryPromptBlock,
-          uiBlock: visualRepliesPromptBlock,
+          uiBlock: visualRepliesUiBlock,
         });
       },
       noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
@@ -1128,7 +1130,7 @@ export async function startRpcSession(
                   systemPromptOverride!,
                   webPromptBlocks,
                   memoryPromptBlock,
-                  visualRepliesPromptBlock,
+                  visualRepliesUiBlock,
                 ),
               }));
             }]
@@ -1277,6 +1279,7 @@ export async function startRpcSession(
         }),
         celebrateTool,
         piWorkCallTool,
+        ...(visualRepliesEnabled ? [piWorkUiTool] : []),
       ],
       ...(options.allowedToolNames ? { tools: options.allowedToolNames } : {}),
       excludeTools: [...agentToolDenylist(process.platform)],
