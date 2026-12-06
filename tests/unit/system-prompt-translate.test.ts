@@ -4,7 +4,8 @@ import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { PI_CORE_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-core";
 import { PI_WORK_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-work";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
-import { PI_WORK_ROLE_PROMPT_BLOCK, webToolGuidanceBlocks } from "@/lib/server/web-tool-guidance";
+import { PI_WORK_ROLE_PROMPT_BLOCK, composeAppendSandboxSegment, webToolGuidanceBlocks } from "@/lib/server/web-tool-guidance";
+import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { buildSubagentSystemPromptBlock } from "@/lib/server/subagent-tool";
 import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
@@ -23,6 +24,10 @@ const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
   ["pi_work_ui", PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK],
   ["subagent", buildSubagentSystemPromptBlock()],
   ["role", PI_WORK_ROLE_PROMPT_BLOCK],
+  [
+    "sandbox",
+    composeAppendSandboxSegment(resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, "/home/alone/p/pi-work")),
+  ],
   ...webToolGuidanceBlocks(() => true).map((block, i): [string, string] => [`web[${i}]`, block]),
 ];
 

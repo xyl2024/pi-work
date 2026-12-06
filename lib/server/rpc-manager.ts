@@ -52,6 +52,7 @@ import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
 import { subagentWebTools } from "./web-tools";
 import {
+  composeAppendSandboxSegment,
   composeAppendSystemPrompt,
   composeOverrideSystemPrompt,
   visualRepliesPromptBlock,
@@ -1100,6 +1101,7 @@ export async function startRpcSession(
         return composeAppendSystemPrompt({
           mode: promptAppendMode,
           baseAppend,
+          sandboxBlock: composeAppendSandboxSegment(fencedPolicy()),
           sessionBlocks,
           webBlocks: webPromptBlocks,
           memoryBlock: memoryPromptBlock,
