@@ -191,7 +191,9 @@ function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?
   const { cardsEnabled } = useAskUserQuestionsRuntime();
   const reply = usePiWorkUiReply();
   const program = readPiWorkUiRenderProgram(block.toolName, block.input);
-  if (program !== null) return <PiWorkUiCardBlock program={program} isStreaming={result === undefined} reply={reply} />;
+  if (program !== null && result?.isError !== true) {
+    return <PiWorkUiCardBlock program={program} isStreaming={result === undefined} reply={reply} />;
+  }
   const questions = cardsEnabled && block.toolName === ASK_USER_QUESTIONS_TOOL_NAME
     ? readPostedQuestions(result?.details)
     : null;

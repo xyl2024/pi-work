@@ -50,10 +50,9 @@
 
 :root {
   --openui-background: var(--bg);
-  --openui-foreground: var(--bg);
+  --openui-foreground: var(--bg-panel);
   --openui-popover-background: var(--bg-elevated);
   --openui-inverted-background: var(--text);
-  --openui-overlay: rgba(0, 0, 0, 0.5);
 
   --openui-sunk-light: var(--bg-subtle);
   --openui-sunk: var(--bg-hover);
@@ -72,8 +71,7 @@
   --openui-text-neutral-tertiary: var(--text-dim);
   --openui-text-neutral-link: var(--accent);
   --openui-text-brand: var(--accent);
-  --openui-text-white: #ffffff;
-  --openui-text-black: #000000;
+  --openui-text-white: var(--on-accent);
   --openui-text-accent-primary: var(--on-accent);
   --openui-text-accent-secondary: color-mix(in srgb, var(--on-accent) 60%, transparent);
   --openui-text-accent-tertiary: color-mix(in srgb, var(--on-accent) 30%, transparent);
@@ -148,50 +146,43 @@
   --openui-font-size-lg: var(--fs-18);
   --openui-font-size-xl: var(--fs-20);
   --openui-font-size-2xl: var(--fs-24);
-  --openui-font-size-3xl: 28px;
-  --openui-font-size-4xl: 32px;
-  --openui-font-size-5xl: 36px;
-  --openui-text-body-xs: 400 12px/1.5 var(--font-ui-stack);
-  --openui-text-body-xs-heavy: 500 12px/1.5 var(--font-ui-stack);
-  --openui-text-body-sm: 400 14px/1.5 var(--font-ui-stack);
-  --openui-text-body-sm-heavy: 500 14px/1.5 var(--font-ui-stack);
-  --openui-text-body-default: 400 16px/1.5 var(--font-ui-stack);
-  --openui-text-body-default-heavy: 500 16px/1.5 var(--font-ui-stack);
-  --openui-text-body-lg: 400 18px/1.5 var(--font-ui-stack);
-  --openui-text-body-lg-heavy: 500 18px/1.5 var(--font-ui-stack);
-  --openui-text-heading-xs: 600 16px/1.25 var(--font-ui-stack);
-  --openui-text-heading-sm: 600 18px/1.25 var(--font-ui-stack);
-  --openui-text-heading-md: 600 24px/1.1 var(--font-ui-stack);
-  --openui-text-heading-lg: 600 28px/1.1 var(--font-ui-stack);
-  --openui-text-heading-xl: 700 32px/1.1 var(--font-ui-stack);
-  --openui-text-label-xs: 400 12px/1.25 var(--font-ui-stack);
-  --openui-text-label-xs-heavy: 500 12px/1.25 var(--font-ui-stack);
-  --openui-text-label-sm: 400 14px/1.25 var(--font-ui-stack);
-  --openui-text-label-sm-heavy: 500 14px/1.25 var(--font-ui-stack);
-  --openui-text-label-default: 400 16px/1.25 var(--font-ui-stack);
-  --openui-text-label-default-heavy: 500 16px/1.25 var(--font-ui-stack);
-  --openui-text-label-lg: 400 18px/1.25 var(--font-ui-stack);
-  --openui-text-label-lg-heavy: 500 18px/1.25 var(--font-ui-stack);
-  --openui-text-numbers-xs: 400 12px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-xs-heavy: 500 12px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-sm: 400 14px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-sm-heavy: 500 14px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-default: 400 16px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-default-heavy: 500 16px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-lg: 400 18px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-lg-heavy: 500 18px/1.5 var(--font-ui-stack);
-  --openui-text-numbers-heading-sm: 600 18px/1.25 var(--font-ui-stack);
-  --openui-text-numbers-heading-md: 600 24px/1.1 var(--font-ui-stack);
-  --openui-text-numbers-heading-lg: 600 28px/1.1 var(--font-ui-stack);
-  --openui-text-numbers-heading-xl: 600 32px/1.1 var(--font-ui-stack);
-  --openui-text-code-sm: 400 12px/1.5 var(--font-mono-stack);
-  --openui-text-code-sm-heavy: 700 12px/1.5 var(--font-mono-stack);
-  --openui-text-code-default: 400 14px/1.5 var(--font-mono-stack);
-  --openui-text-code-default-heavy: 700 14px/1.5 var(--font-mono-stack);
+  --openui-text-body-xs: 400 var(--fs-12)/1.5 var(--font-ui-stack);
+  --openui-text-body-xs-heavy: 500 var(--fs-12)/1.5 var(--font-ui-stack);
+  --openui-text-body-sm: 400 var(--fs-14)/1.5 var(--font-ui-stack);
+  --openui-text-body-sm-heavy: 500 var(--fs-14)/1.5 var(--font-ui-stack);
+  --openui-text-body-default: 400 var(--fs-16)/1.5 var(--font-ui-stack);
+  --openui-text-body-default-heavy: 500 var(--fs-16)/1.5 var(--font-ui-stack);
+  --openui-text-body-lg: 400 var(--fs-18)/1.5 var(--font-ui-stack);
+  --openui-text-body-lg-heavy: 500 var(--fs-18)/1.5 var(--font-ui-stack);
+  --openui-text-heading-xs: 600 var(--fs-16)/1.25 var(--font-ui-stack);
+  --openui-text-heading-sm: 600 var(--fs-18)/1.25 var(--font-ui-stack);
+  --openui-text-heading-md: 600 var(--fs-24)/1.1 var(--font-ui-stack);
+  --openui-text-label-xs: 400 var(--fs-12)/1.25 var(--font-ui-stack);
+  --openui-text-label-xs-heavy: 500 var(--fs-12)/1.25 var(--font-ui-stack);
+  --openui-text-label-sm: 400 var(--fs-14)/1.25 var(--font-ui-stack);
+  --openui-text-label-sm-heavy: 500 var(--fs-14)/1.25 var(--font-ui-stack);
+  --openui-text-label-default: 400 var(--fs-16)/1.25 var(--font-ui-stack);
+  --openui-text-label-default-heavy: 500 var(--fs-16)/1.25 var(--font-ui-stack);
+  --openui-text-label-lg: 400 var(--fs-18)/1.25 var(--font-ui-stack);
+  --openui-text-label-lg-heavy: 500 var(--fs-18)/1.25 var(--font-ui-stack);
+  --openui-text-numbers-xs: 400 var(--fs-12)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-xs-heavy: 500 var(--fs-12)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-sm: 400 var(--fs-14)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-sm-heavy: 500 var(--fs-14)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-default: 400 var(--fs-16)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-default-heavy: 500 var(--fs-16)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-lg: 400 var(--fs-18)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-lg-heavy: 500 var(--fs-18)/1.5 var(--font-ui-stack);
+  --openui-text-numbers-heading-sm: 600 var(--fs-18)/1.25 var(--font-ui-stack);
+  --openui-text-numbers-heading-md: 600 var(--fs-24)/1.1 var(--font-ui-stack);
+  --openui-text-code-sm: 400 var(--fs-12)/1.5 var(--font-mono-stack);
+  --openui-text-code-sm-heavy: 700 var(--fs-12)/1.5 var(--font-mono-stack);
+  --openui-text-code-default: 400 var(--fs-14)/1.5 var(--font-mono-stack);
+  --openui-text-code-default-heavy: 700 var(--fs-14)/1.5 var(--font-mono-stack);
 
   --openui-radius-none: 0;
-  --openui-radius-3xs: 2px;
-  --openui-radius-2xs: 2px;
+  --openui-radius-3xs: var(--radius-xs);
+  --openui-radius-2xs: var(--radius-xs);
   --openui-radius-xs: var(--radius-xs);
   --openui-radius-s: var(--radius-xs);
   --openui-radius-m: var(--radius-sm);
@@ -210,6 +201,29 @@
 
 .pi-work-card {
   position: relative;
+  margin: var(--space-2) 0;
+  min-width: 0;
+}
+
+.pi-work-card__skeleton {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 14px;
+}
+
+.pi-work-card__skeleton-line {
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.pi-work-card__skeleton-line[data-shape="title"] {
+  height: 10px;
+  width: 40%;
+}
+
+.pi-work-card__skeleton-line[data-shape="short"] {
+  width: 70%;
 }
 
 .pi-work-card__tools {
@@ -241,7 +255,7 @@
   background: var(--bg-panel);
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-11);
   line-height: 1;
   cursor: pointer;
 }
@@ -259,7 +273,7 @@
   background: var(--bg-subtle);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-12);
   line-height: 1.5;
   overflow-x: auto;
   white-space: pre;
@@ -269,7 +283,7 @@
   margin: 0;
   padding: 10px 12px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 [data-streaming-message-viewport] > .streaming-message-viewport-content > .streaming-message-item:last-child > div > div {

@@ -62,16 +62,38 @@ async function settle(): Promise<void> {
   }
 }
 
-async function mount(block: ToolCallContent, options: { isStreaming?: boolean; settled?: boolean; reply?: PiWorkUiReplyHandler } = {}): Promise<void> {
-  const toolResults = options.settled
-    ? new Map<string, ToolResultMessage>([[block.toolCallId, { role: "toolResult", toolCallId: block.toolCallId, content: [] }]])
-    : undefined;
+interface MountOptions {
+  isStreaming?: boolean;
+  settled?: boolean;
+  resultError?: boolean;
+  reply?: PiWorkUiReplyHandler;
+}
+
+async function render(block: ToolCallContent, options: MountOptions): Promise<void> {
+  const toolResults =
+    options.settled || options.resultError
+      ? new Map<string, ToolResultMessage>([
+          [
+            block.toolCallId,
+            {
+              role: "toolResult",
+              toolCallId: block.toolCallId,
+              content: [{ type: "text", text: options.resultError ? "Error: unknown component" : "Accepted" }],
+              ...(options.resultError ? { isError: true } : {}),
+            },
+          ],
+        ])
+      : undefined;
   const view = createElement(BlockView, { block, isStreaming: options.isStreaming, toolResults });
   const tree = options.reply ? createElement(PiWorkUiReplyProvider, { value: options.reply }, view) : view;
   await act(async () => {
     root.render(createElement(I18nProvider, null, tree));
   });
   await settle();
+}
+
+async function mount(block: ToolCallContent, options: MountOptions = {}): Promise<void> {
+  await render(block, options);
 }
 
 function recordingReply(): { sent: string[]; reply: PiWorkUiReplyHandler } {
@@ -124,6 +146,14 @@ describe("the pi-work_ui render call", () => {
     expect(container.textContent).toContain("pi-work_ui");
   });
 
+  it("falls back to the tool row when the render was rejected", async () => {
+    await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true, resultError: true });
+
+    expect(container.querySelector("[data-openui-card]")).toBeNull();
+    expect(container.textContent).not.toContain("Deploy summary");
+    expect(container.textContent).toContain("pi-work_ui");
+  });
+
   it("keeps a plain tool row for a call that is not the ui tool", async () => {
     await mount({
       type: "toolCall",
@@ -141,6 +171,17 @@ describe("the interface card", () => {
     await mount(uiCall({ action: "render", ui: "" }), { isStreaming: true });
 
     expect(container.querySelector('[data-openui-card-state="skeleton"]')).not.toBeNull();
+  });
+
+  it("turns the streaming skeleton into the drawn card once the result lands", async () => {
+    await mount(uiCall({ action: "render", ui: "" }), { isStreaming: true });
+    expect(container.querySelector('[data-openui-card-state="skeleton"]')).not.toBeNull();
+
+    await render(uiCall({ action: "render", ui: PROGRAM }), { settled: true });
+
+    expect(container.textContent).toContain("Deploy summary");
+    expect(container.querySelector('[data-openui-card-state="skeleton"]')).toBeNull();
+    expect(container.querySelector("[data-openui-card]")).not.toBeNull();
   });
 
   it("replaces the skeleton with one line when a program cannot be drawn", async () => {
