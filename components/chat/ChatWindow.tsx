@@ -51,7 +51,7 @@ import type { SlashResource } from "@/lib/shared/slash-commands";
 import { deliverPendingUsageSend } from "@/lib/client/usage-command";
 import { setToolCallScrollCallback } from "@/hooks/toolCallScrollStore";
 import { SessionSearch } from "../sessions/SessionSearch";
-import { phaseLabel, phaseLoaderVariant, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage } from "./chat-window/utils";
+import { phaseLabel, phaseLoaderVariant, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage, carriesPiWorkUiCard } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
 import { createFirstAssistantAnnouncer } from "@/lib/client/first-assistant-announcer";
@@ -1046,6 +1046,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                   hasDisplayableProcessMessage(messages[i]),
                 );
                 const processCount = visibleProcessIndices.length;
+                const cardProcessIndices = visibleProcessIndices.filter((i) => carriesPiWorkUiCard(messages[i]));
+                const foldedProcessIndices = visibleProcessIndices.filter((i) => !carriesPiWorkUiCard(messages[i]));
 
                 const isCurrentTurnInProgress =
                   agentRunning &&
@@ -1075,19 +1077,24 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                       </Fragment>,
                     );
                   } else {
-                    rendered.push(
-                      <ProcessDetailsGroup
-                        key={`process-${userIdx}`}
-                        turnDuration={{
-                          startMs: messages[userIdx].timestamp as number,
-                          endMs: entryTimestamps[finalAssistantIdx],
-                        }}
-                        items={visibleProcessIndices.map((i) => ({
-                          key: `proc-${i}`,
-                          node: renderProcessNode(i),
-                        }))}
-                      />,
-                    );
+                    if (foldedProcessIndices.length > 0) {
+                      rendered.push(
+                        <ProcessDetailsGroup
+                          key={`process-${userIdx}`}
+                          turnDuration={{
+                            startMs: messages[userIdx].timestamp as number,
+                            endMs: entryTimestamps[finalAssistantIdx],
+                          }}
+                          items={foldedProcessIndices.map((i) => ({
+                            key: `proc-${i}`,
+                            node: renderProcessNode(i),
+                          }))}
+                        />,
+                      );
+                    }
+                    for (const i of cardProcessIndices) {
+                      rendered.push(<Fragment key={`card-${i}`}>{renderProcessNode(i)}</Fragment>);
+                    }
                   }
                 }
 
