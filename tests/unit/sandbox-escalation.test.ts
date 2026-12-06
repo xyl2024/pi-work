@@ -20,6 +20,22 @@ describe("what a call is asking for", () => {
     expect(planEscalation({ command: "ls" }, "workspace-write")).toEqual({ kind: "none" });
   });
 
+  it("treats literal null placeholders as parameters that were not passed", () => {
+    expect(planEscalation({ sandbox_permissions: "null", justification: "null" }, "workspace-write")).toEqual({
+      kind: "none",
+    });
+    expect(planEscalation({ sandbox_permissions: null, justification: " null " }, "workspace-write")).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("rejects a placeholder that hides the real target", () => {
+    expect(planEscalation({ sandbox_permissions: "undefined", justification: "needs /etc" }, "workspace-write")).toEqual({
+      kind: "invalid",
+      reason: expect.stringContaining("must be passed together"),
+    });
+  });
+
   it("asks for the wider mode when the target outranks the session's mode", () => {
     expect(planEscalation(WIDER, "workspace-write")).toEqual({
       kind: "ask",

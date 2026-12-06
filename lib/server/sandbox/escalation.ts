@@ -34,8 +34,22 @@ interface EscalationParameters {
 export const NO_BASE_MODE_REASON =
   "sandbox_permissions needs a sandbox mode to escalate from, and this call has none";
 
-function carriesEscalation(params: unknown): boolean {
+function present(value: unknown): unknown {
+  if (value === null) return undefined;
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  return trimmed === "null" || trimmed === "undefined" ? undefined : value;
+}
+
+function escalationParametersOf(params: unknown): EscalationParameters {
   const record = (params ?? {}) as EscalationParameters;
+  return {
+    sandbox_permissions: present(record.sandbox_permissions),
+    justification: present(record.justification),
+  };
+}
+
+function carriesEscalation(record: EscalationParameters): boolean {
   return record.sandbox_permissions !== undefined || record.justification !== undefined;
 }
 
@@ -48,10 +62,10 @@ function modeRank(mode: SandboxMode): number {
 }
 
 export function planEscalation(params: unknown, current: SandboxMode): EscalationPlan {
-  const record = (params ?? {}) as EscalationParameters;
+  const record = escalationParametersOf(params);
   const target = record.sandbox_permissions;
   const justification = record.justification;
-  if (target === undefined && justification === undefined) return { kind: "none" };
+  if (!carriesEscalation(record)) return { kind: "none" };
   if (target === undefined || justification === undefined) {
     return { kind: "invalid", reason: "sandbox_permissions and justification must be passed together" };
   }
@@ -98,7 +112,7 @@ export async function resolveCallSandbox(input: {
 }): Promise<CallSandbox> {
   const baseMode = input.baseMode;
   if (baseMode === null) {
-    if (!carriesEscalation(input.params)) return { kind: "mode", mode: null };
+    if (!carriesEscalation(escalationParametersOf(input.params))) return { kind: "mode", mode: null };
     return { kind: "invalid", text: sandboxEscalationParameterErrorText(NO_BASE_MODE_REASON) };
   }
   const plan = planEscalation(input.params, baseMode);
