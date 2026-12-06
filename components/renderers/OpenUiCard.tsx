@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { OpenUIError, ParseResult, RendererProps } from "@openuidev/react-lang";
 import { useI18n } from "@/hooks/useI18n";
 
@@ -31,40 +31,48 @@ function loadOpenUiRuntime(): Promise<OpenUiRuntime> {
     runtimePromise = Promise.all([
       import("@openuidev/react-lang"),
       import("@openuidev/react-ui/genui-lib"),
-    ]).then(([renderer, library]) => ({ Renderer: renderer.Renderer, library: library.openuiLibrary }));
+    ]).then(
+      ([renderer, library]) => ({ Renderer: renderer.Renderer, library: library.openuiLibrary }),
+      (error: unknown) => {
+        runtimePromise = null;
+        throw error;
+      },
+    );
   }
   return runtimePromise;
 }
 
-const cardStyle: CSSProperties = { margin: "8px 0", minWidth: 0 };
-
-const skeletonStyle: CSSProperties = { display: "grid", gap: 8, padding: "12px 14px" };
-
-const skeletonBarStyle: CSSProperties = { height: 28, borderRadius: "var(--radius-sm)", background: "var(--bg-subtle)" };
+type OpenUiRuntimeState =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; runtime: OpenUiRuntime };
 
 export function OpenUiCard(props: OpenUiCardProps) {
-  const runtime = useOpenUiRuntime();
-  if (!runtime) return <OpenUiCardSkeleton />;
-  return <OpenUiCardView runtime={runtime} {...props} />;
+  const state = useOpenUiRuntime();
+  if (state.status === "failed") return <OpenUiCardFailure />;
+  if (state.status === "loading") return <OpenUiCardSkeleton />;
+  return <OpenUiCardView runtime={state.runtime} {...props} />;
 }
 
-function useOpenUiRuntime(): OpenUiRuntime | null {
-  const [runtime, setRuntime] = useState<OpenUiRuntime | null>(null);
+function useOpenUiRuntime(): OpenUiRuntimeState {
+  const [state, setState] = useState<OpenUiRuntimeState>({ status: "loading" });
 
   useEffect(() => {
     let mounted = true;
     loadOpenUiRuntime().then(
-      (loaded) => {
-        if (mounted) setRuntime(loaded);
+      (runtime) => {
+        if (mounted) setState({ status: "ready", runtime });
       },
-      () => {},
+      () => {
+        if (mounted) setState({ status: "failed" });
+      },
     );
     return () => {
       mounted = false;
     };
   }, []);
 
-  return runtime;
+  return state;
 }
 
 function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState, onAction, onStateUpdate, onRenderError }: OpenUiCardProps & { runtime: OpenUiRuntime }) {
@@ -93,7 +101,6 @@ function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState,
       data-openui-card-disabled={disabled ? "" : undefined}
       inert={disabled ? true : undefined}
       className="pi-work-card"
-      style={cardStyle}
     >
       <div className="pi-work-card__tools" data-open={sourceOpen ? "true" : undefined}>
         <button
@@ -135,10 +142,19 @@ function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState,
 
 function OpenUiCardSkeleton() {
   return (
-    <div data-openui-card-state="skeleton" aria-busy="true" style={skeletonStyle}>
-      <div style={{ ...skeletonBarStyle, height: 10, width: "40%" }} />
-      <div style={skeletonBarStyle} />
-      <div style={{ ...skeletonBarStyle, width: "70%" }} />
+    <div data-openui-card-state="skeleton" aria-busy="true" className="pi-work-card__skeleton">
+      <div className="pi-work-card__skeleton-line" data-shape="title" />
+      <div className="pi-work-card__skeleton-line" />
+      <div className="pi-work-card__skeleton-line" data-shape="short" />
     </div>
+  );
+}
+
+function OpenUiCardFailure() {
+  const { t } = useI18n();
+  return (
+    <p data-openui-card-state="failed" className="pi-work-card__failure">
+      {t("This card could not be displayed")}
+    </p>
   );
 }

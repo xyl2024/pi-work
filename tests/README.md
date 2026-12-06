@@ -6,7 +6,7 @@
 |---|---|---|---|
 | 接口 / 单元 | Vitest | `tests/unit/**/*.test.ts` | `pnpm test` |
 
-`tests/unit/` 下有两类测试：
+`tests/unit/` 下有几类测试：
 
 - **接口测试**：用 `tests/unit/helpers.ts` 的 `api()` 打隔离实例的 HTTP 接口，
   如 `api-smoke.test.ts`、`settings.test.ts`。
@@ -24,6 +24,10 @@
   React、不依赖 DOM；即使 module 源文件 import 了 `useSyncExternalStore`，测试也只调用
   `open` / `setVisible` / `openPage` / `release` 这类非 hook 接口。这类 seam 由 ADR-0024
   明确认可，新增面板生命周期契约测试照此办理，不要回头去测五个面板的页栈拷贝。
+- **React 组件渲染测试**：文件头写 `// @vitest-environment jsdom`，用
+  `renderToStaticMarkup`（`react-dom/server`）断言输出 HTML，或需要交互 / effect 时用
+  `createRoot` + `act` 驱动，如 `ask-user-questions-card.test.ts`、`openui-card.test.ts`。
+  断言只落在用户看得见的文本、控件与 `data-*` 状态属性上，不测组件内部状态。
 - **服务端模块测试**：直接 import 服务端模块本身，用真实的 `Request` /
   `NextRequest` 驱动它，如 `auth-proxy.test.ts`（`proxy.ts`、三个 auth session
   route handler 与 `lib/server/auth.ts`）。断言只落在外部行为（状态码、响应体、

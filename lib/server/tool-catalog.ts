@@ -4,6 +4,7 @@ import {
   createWriteToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { isDeclarableTool } from "../shared/tool-selection";
+import { readConfig } from "./config";
 import { unavailableAgentShellTools } from "../shared/agent-shell-tools";
 import type { WebToolSource } from "../shared/web-tools";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
@@ -40,7 +41,7 @@ function catalogEntry(tool: NamedToolDefinition): CatalogTool {
   };
 }
 
-function probeTools(cwd: string, source: WebToolSource): NamedToolDefinition[] {
+function probeTools(cwd: string, source: WebToolSource, visualRepliesEnabled: boolean): NamedToolDefinition[] {
   const unavailable = new Set(unavailableAgentShellTools(process.platform));
   return [
     createReadToolDefinition(cwd),
@@ -54,10 +55,15 @@ function probeTools(cwd: string, source: WebToolSource): NamedToolDefinition[] {
     ...buildAskUserQuestionsTool({ source }),
     celebrateTool,
     piWorkCallTool,
-    piWorkUiTool,
+    ...(visualRepliesEnabled ? [piWorkUiTool] : []),
   ].filter((tool) => !unavailable.has(tool.name));
 }
 
-export function listDeclarableTools(input: { cwd: string; source: WebToolSource }): CatalogTool[] {
-  return probeTools(input.cwd, input.source).filter(isDeclarableTool).map(catalogEntry);
+export function listDeclarableTools(input: {
+  cwd: string;
+  source: WebToolSource;
+  visualRepliesEnabled?: boolean;
+}): CatalogTool[] {
+  const visualRepliesEnabled = input.visualRepliesEnabled ?? readConfig().visual_replies.enabled;
+  return probeTools(input.cwd, input.source, visualRepliesEnabled).filter(isDeclarableTool).map(catalogEntry);
 }

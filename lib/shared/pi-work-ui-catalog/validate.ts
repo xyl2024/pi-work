@@ -1,6 +1,7 @@
 import { autoClose, parseExpression, split, tokenize, walkAST } from "@openuidev/lang-core";
 import type { ASTNode } from "@openuidev/lang-core";
 import { PI_WORK_UI_CATALOG_COMPONENTS, PI_WORK_UI_CATALOG_ROOT } from "./catalog.generated";
+import { describeUnknownPiWorkUiComponent } from "./similar";
 
 export const PI_WORK_UI_RENDER_MAX_BYTES = 16 * 1024;
 
@@ -45,63 +46,13 @@ function lineAt(program: string, offset: number): number {
   return line;
 }
 
-function editDistance(a: string, b: string): number {
-  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i += 1) {
-    let diagonal = previous[0];
-    previous[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const above = previous[j];
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      previous[j] = Math.min(previous[j] + 1, previous[j - 1] + 1, diagonal + cost);
-      diagonal = above;
-    }
-  }
-  return previous[b.length];
-}
-
-function similarity(left: string, right: string): number {
-  const longest = Math.max(left.length, right.length);
-  const spelling = longest === 0 ? 1 : 1 - editDistance(left.toLowerCase(), right.toLowerCase()) / longest;
-  return Math.max(spelling, sharedWordScore(left, right));
-}
-
-function words(name: string): string[] {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word !== "");
-}
-
-function sharedWordScore(left: string, right: string): number {
-  const leftWords = new Set(words(left));
-  const rightWords = new Set(words(right));
-  if (leftWords.size === 0 || rightWords.size === 0) return 0;
-  const shared = [...leftWords].filter((word) => rightWords.has(word)).length;
-  return shared / Math.max(leftWords.size, rightWords.size);
-}
-
-function similarComponentNames(name: string): string[] {
-  return PI_WORK_UI_CATALOG_COMPONENTS.map((component) => component.name)
-    .map((candidate) => ({ candidate, score: similarity(name, candidate) }))
-    .filter((entry) => entry.score >= 0.6)
-    .sort((a, b) => b.score - a.score || a.candidate.localeCompare(b.candidate))
-    .slice(0, 3)
-    .map((entry) => entry.candidate);
-}
-
 function unknownComponentError(name: string): PiWorkUiRenderError {
-  const suggestions = similarComponentNames(name);
-  const advice =
-    suggestions.length > 0
-      ? `Use ${suggestions.join(" or ")} instead, or call get_schema on it before retrying.`
-      : "Call search or list to find the right name, then retry.";
+  const described = describeUnknownPiWorkUiComponent(name);
   return {
     kind: "unknown-component",
     component: name,
-    suggestions,
-    message: `Unknown component "${name}": it is not in the component library. ${advice}`,
+    suggestions: described.suggestions,
+    message: described.message,
   };
 }
 
