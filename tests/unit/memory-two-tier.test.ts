@@ -29,6 +29,10 @@ describe("renderMemoryInjection", () => {
     expect(block).toContain(String(MEMORY_INDEX_BUDGET));
   });
 
+  it("asks the agent to record significant events proactively", () => {
+    expect(renderMemoryGuidance(MEMORY_DIR)).toContain("Proactively record significant events");
+  });
+
   it("returns guidance with empty-state text when index is blank", () => {
     for (const indexContent of ["", "   \n  "]) {
       const block = renderMemoryInjection(indexContent, MEMORY_DIR);

@@ -146,6 +146,10 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "5. 记忆是全局的，与当前工作目录无关；不要把项目特定信息写进记忆。",
   },
   {
+    en: "6. Proactively record significant events without waiting to be asked: decisions made, preference changes, milestones, failures and their lessons, and long-term goals.",
+    zh: "6. 主动记录意义重大的事件，不要等用户提醒：已做的决定、偏好变化、里程碑、失败与教训、长期目标。",
+  },
+  {
     en: "The current index is empty: there is no memory yet.",
     zh: "当前索引为空：还没有任何记忆。",
   },

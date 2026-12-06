@@ -20,6 +20,7 @@ export function renderMemoryGuidance(memoryDir: string): string {
     `3. Keep the index within ${MEMORY_INDEX_BUDGET} characters: include only category directories and high-value summaries; all details must go into detail files.`,
     "4. When reading memory, first look at the index to locate the category, then read the corresponding details as needed; do not read everything in full.",
     "5. Memory is global and unrelated to the current working directory; do not write project-specific information into memory.",
+    "6. Proactively record significant events without waiting to be asked: decisions made, preference changes, milestones, failures and their lessons, and long-term goals.",
   ].join("\n");
 }
 
