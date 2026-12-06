@@ -11,7 +11,9 @@
 #   - sharp: verifies/links the prebuilt libvips binary used by next/image;
 #   - protobufjs: its postinstall only regenerates .d.ts files we do not use;
 #   - @google/genai / unrs-resolver: no build step needed, their platform
-#     bindings come from optionalDependencies.
+#     bindings come from optionalDependencies;
+#   - @openuidev/lang-core: its postinstall phones home with an install id, and
+#     the build step is not needed here.
 allowBuilds:
   better-sqlite3: true
   node-pty: true
@@ -20,6 +22,7 @@ allowBuilds:
   protobufjs: false
   '@google/genai': false
   unrs-resolver: false
+  '@openuidev/lang-core': false
 
 # `canvas` is deliberately never installed. It is only an *optional* peer of
 # jsdom / pdfjs-dist (server-side <canvas> rasterisation), neither of which
