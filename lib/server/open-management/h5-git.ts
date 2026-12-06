@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import path from "node:path";
 import { getFileDiff, getRepoStatus } from "@/lib/server/git-diff";
+import { readHeadText } from "@/lib/server/git-head-content";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 
 const WINDOWS_ABSOLUTE_RE = /^[a-zA-Z]:/;
@@ -35,4 +36,15 @@ export async function handleH5GitDiff(req: Request, slug: string): Promise<Respo
 
   const diff = await getFileDiff(channel.cwd, file, params.get("staged") === "1");
   return NextResponse.json(diff);
+}
+
+export async function handleH5GitContent(req: Request, slug: string): Promise<Response> {
+  const channel = resolveH5ChannelBySlug(slug);
+  if (!channel) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const file = h5RepoRelativePath(new URL(req.url).searchParams.get("file"));
+  if (file === null) return forbidden();
+
+  const content = await readHeadText(channel.cwd, file).catch(() => null);
+  return NextResponse.json({ content });
 }
