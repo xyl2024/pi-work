@@ -51,10 +51,10 @@ import { piWorkUiTool } from "./pi-work-ui-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
 import { subagentWebTools } from "./web-tools";
-import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "../shared/pi-work-ui";
 import {
   composeAppendSystemPrompt,
   composeOverrideSystemPrompt,
+  visualRepliesPromptBlock,
   webToolGuidanceBlocks,
   type SystemPromptAppendMode,
 } from "./web-tool-guidance";
@@ -1049,7 +1049,6 @@ export async function startRpcSession(
     };
     let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
-    let visualRepliesPromptBlock: string | null = null;
     let visualRepliesEnabled = false;
     let disabledSkillPaths = new Set<string>();
     let agentLanguage: "en" | "zh" = "en";
@@ -1060,7 +1059,6 @@ export async function startRpcSession(
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
       visualRepliesEnabled = cfg.visual_replies.enabled === true;
-      visualRepliesPromptBlock = visualRepliesEnabled ? PI_WORK_UI_SYSTEM_PROMPT_BLOCK : null;
       if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
         appendSystemPromptLoaderOption = [];
       }
@@ -1077,6 +1075,7 @@ export async function startRpcSession(
         effectiveToolNames.some((entry) =>
           entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
         ));
+    const visualRepliesUiBlock = visualRepliesPromptBlock(visualRepliesEnabled, sessionHasTool);
     const webPromptBlocks = source === "subagent" ? webToolGuidanceBlocks(sessionHasTool) : [];
     const resourceLoader = new DefaultResourceLoader({
       cwd,
@@ -1098,7 +1097,7 @@ export async function startRpcSession(
           sessionBlocks,
           webBlocks: webPromptBlocks,
           memoryBlock: memoryPromptBlock,
-          uiBlock: visualRepliesPromptBlock,
+          uiBlock: visualRepliesUiBlock,
         });
       },
       noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
@@ -1131,7 +1130,7 @@ export async function startRpcSession(
                   systemPromptOverride!,
                   webPromptBlocks,
                   memoryPromptBlock,
-                  visualRepliesPromptBlock,
+                  visualRepliesUiBlock,
                 ),
               }));
             }]

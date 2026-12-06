@@ -8,6 +8,7 @@ import { PI_WORK_ROLE_PROMPT_BLOCK, webToolGuidanceBlocks } from "@/lib/server/w
 import { buildSubagentSystemPromptBlock } from "@/lib/server/subagent-tool";
 import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui";
+import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
 import { piWorkCallTool } from "@/lib/server/self-tools/pi-work-call";
 
@@ -98,6 +99,12 @@ describe("translateSystemPrompt", () => {
     for (const text of [...snippets, ...guidelines]) {
       expect(/\p{Script=Han}/u.test(translateSystemPrompt(text, "zh")), text).toBe(true);
     }
+  });
+
+  it("keeps the pi-work_ui tool block in english", () => {
+    expect(translateSystemPrompt(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK, "zh")).toBe(
+      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    );
   });
 
   it("translates every pi-work prompt block without leaving english lines", () => {
