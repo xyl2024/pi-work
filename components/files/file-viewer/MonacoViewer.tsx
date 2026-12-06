@@ -9,7 +9,7 @@ import { PI_WORK_DARK_THEME_NAME } from "@/lib/client/monaco-theme";
 import { getFileName } from "@/lib/shared/file-paths";
 import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { getFileLanguage } from "@/lib/shared/monaco-language-map";
-import { computeLineDiff } from "@/lib/shared/line-diff";
+import { planDiffDecorations } from "@/lib/shared/diff-decoration-plan";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { formatSize, toggleBtnStyle, type FileViewerProps } from "./utils";
 
@@ -57,6 +57,22 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	const [degraded, setDegraded] = useState(false);
 
 	const minimapEnabled = rightPanelState === "expanded" && !degraded;
+
+	const editModeRef = useRef(editMode);
+	const degradedRef = useRef(degraded);
+	const saveStateRef = useRef(saveState);
+
+	useEffect(() => {
+		editModeRef.current = editMode;
+	}, [editMode]);
+
+	useEffect(() => {
+		degradedRef.current = degraded;
+	}, [degraded]);
+
+	useEffect(() => {
+		saveStateRef.current = saveState;
+	}, [saveState]);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const sourceEditorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -144,15 +160,14 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		clearDiffDecorations();
 		const headText = headTextRef.current;
 		if (headText === null) return;
-		const { addedLines, deletions } = computeLineDiff(headText, model.getValue());
-		if (addedLines.length === 0 && deletions.length === 0) return;
+		const plan = planDiffDecorations(headText, model.getValue());
+		if (plan.addLineNumbers.length === 0 && plan.deletionZones.length === 0) return;
 
 		const computed = getComputedStyle(editor.getDomNode() ?? document.documentElement);
 		const addColor = computed.getPropertyValue("--diff-add-text").trim();
 		const delColor = computed.getPropertyValue("--diff-del-text").trim();
-		const lineCount = model.getLineCount();
 
-		const decorations: Monaco.editor.IModelDeltaDecoration[] = addedLines.map((lineNumber) => ({
+		const decorations: Monaco.editor.IModelDeltaDecoration[] = plan.addLineNumbers.map((lineNumber) => ({
 			range: new monaco.Range(lineNumber, 1, lineNumber, 1),
 			options: {
 				isWholeLine: true,
@@ -162,8 +177,8 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 			},
 		}));
 
-		for (const deletion of deletions) {
-			const anchor = Math.min(Math.max(deletion.anchor, 1), lineCount);
+		for (const zone of plan.deletionZones) {
+			const anchor = Math.max(zone.afterLineNumber, 1);
 			decorations.push({
 				range: new monaco.Range(anchor, 1, anchor, 1),
 				options: {
@@ -179,13 +194,13 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		const fontSize = editor.getOption(monaco.editor.EditorOption.fontSize);
 		const textLeft = editor.getLayoutInfo().contentLeft + 8;
 		editor.changeViewZones((accessor) => {
-			for (const deletion of deletions) {
+			for (const zone of plan.deletionZones) {
 				const node = document.createElement("div");
 				node.className = "pi-diff-zone";
 				node.style.fontSize = `${fontSize}px`;
 				node.style.lineHeight = `${lineHeight}px`;
 				node.style.paddingLeft = `${textLeft}px`;
-				for (const text of deletion.lines) {
+				for (const text of zone.lines) {
 					const row = document.createElement("div");
 					row.className = "pi-diff-zone-line";
 					row.textContent = text;
@@ -193,8 +208,8 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 				}
 				viewZoneIdsRef.current.push(
 					accessor.addZone({
-						afterLineNumber: deletion.anchor,
-						heightInLines: deletion.lines.length,
+						afterLineNumber: zone.afterLineNumber,
+						heightInLines: zone.lines.length,
 						domNode: node,
 					}),
 				);
@@ -250,18 +265,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	viewZoneIdsRef.current = [];
 	paintDiffDecorations();
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-}, [
-	monaco,
-	filePath,
-	langInfo.id,
-	content,
-	editMode,
-	isDark,
-	wrapLines,
-	degraded,
-	minimapEnabled,
-	locked,
-]);
+}, [monaco, filePath, langInfo.id, content]);
 
 useEffect(() => {
 	if (!sourceEditorRef.current) return;
@@ -272,6 +276,10 @@ useEffect(() => {
 		wordWrap: wrapLines ? "on" : "off",
 	});
 }, [editMode, isDark, wrapLines, degraded, minimapEnabled, locked]);
+
+useEffect(() => {
+	paintDiffDecorations();
+}, [isDark, paintDiffDecorations]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -303,6 +311,7 @@ useEffect(() => {
 
 	useEffect(() => {
 		return () => {
+			clearDiffDecorations();
 			sourceEditorRef.current?.dispose();
 			modelRef.current?.dispose();
 			if (recentlySavedTimerRef.current) {
@@ -312,16 +321,16 @@ useEffect(() => {
 				clearTimeout(diffPaintTimerRef.current);
 			}
 		};
-	}, []);
+	}, [clearDiffDecorations]);
 
 	function bindEditorEvents(editor: Monaco.editor.IStandaloneCodeEditor) {
 		if (!monaco) return;
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-			if (!editMode) return;
+			if (!editModeRef.current) return;
 			void save();
 		});
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE, () => {
-			if (degraded || locked) return;
+			if (degradedRef.current || locked) return;
 			setEditMode((v) => !v);
 		});
 		editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => {
@@ -332,7 +341,7 @@ useEffect(() => {
 			const current = editor.getValue();
 			const isDirty = current !== (baselineRef.current ?? "");
 			setDirty(isDirty);
-			if (isDirty && saveState === "saved") setSaveState("idle");
+			if (isDirty && saveStateRef.current === "saved") setSaveState("idle");
 			scheduleDiffPaint();
 		});
 	}
