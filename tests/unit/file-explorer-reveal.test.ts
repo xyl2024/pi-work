@@ -30,6 +30,9 @@ const stubAccess = vi.hoisted(
           modified: "2026-01-01T00:00:00.000Z",
         }));
       },
+      async statPath() {
+        return null;
+      },
       async readText() {
         return { content: "", size: 0 };
       },
@@ -70,7 +73,10 @@ afterEach(() => {
   container.remove();
 });
 
-async function render(activeFilePath: string | null): Promise<void> {
+async function render(
+  activeFilePath: string | null,
+  reveal: { path: string; nonce: number } | null = null,
+): Promise<void> {
   await act(async () => {
     root.render(
       createElement(
@@ -80,11 +86,18 @@ async function render(activeFilePath: string | null): Promise<void> {
           cwd: CWD,
           onOpenFile: () => {},
           activeFilePath,
+          reveal,
         }),
       ),
     );
   });
   await act(async () => {});
+}
+
+function dirLabels(): string[] {
+  return Array.from(container.querySelectorAll("div"))
+    .map((el) => el.textContent ?? "")
+    .filter((text) => text === "src" || text === "nested");
 }
 
 function rowLabels(): string[] {
@@ -105,5 +118,22 @@ describe("file explorer reveal", () => {
     await render(null);
 
     expect(scrolled).toEqual([]);
+  });
+
+  it("reveals a directory by expanding it and scrolling to its row", async () => {
+    await render(null, { path: `${CWD}/src`, nonce: 1 });
+
+    expect(dirLabels()).toContain("src");
+    expect(dirLabels()).toContain("nested");
+    expect(scrolled.some((el) => el.textContent === "src")).toBe(true);
+  });
+
+  it("scrolls again when the same directory is revealed a second time", async () => {
+    await render(null, { path: `${CWD}/src`, nonce: 1 });
+    scrolled = [];
+
+    await render(null, { path: `${CWD}/src`, nonce: 2 });
+
+    expect(scrolled.some((el) => el.textContent === "src")).toBe(true);
   });
 });

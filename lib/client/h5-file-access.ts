@@ -36,6 +36,10 @@ export function createH5FileAccess(slug: string): FileAccess {
       return data.entries ?? [];
     },
 
+    async statPath() {
+      return null;
+    },
+
     async readText(filePath) {
       const data = await readJson<FileTextContent & { error?: string }>(
         await fetch(fileUrl(filePath, "read")),

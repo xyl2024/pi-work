@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { aggregateCallMetrics } from "@/lib/shared/model-call-metrics";
+import type { FileLinkOpeners } from "@/lib/client/file-link-open";
 import type { MessageCallMetrics } from "@/lib/shared/token-audit-types";
 
 const CollapseNonceContext = createContext(0);
@@ -12,8 +13,7 @@ export function useCollapseNonce(): number {
   return useContext(CollapseNonceContext);
 }
 
-export interface FileLinkHandler {
-  openFile: (filePath: string, fileName: string, line?: number) => void;
+export interface FileLinkHandler extends FileLinkOpeners {
   cwd?: string | null;
 }
 

@@ -10,6 +10,10 @@ export interface FileEntrySummary {
   modified: string;
 }
 
+export interface FilePathStat {
+  isDir: boolean;
+}
+
 export interface FileTextContent {
   content: string;
   size: number;
@@ -24,6 +28,7 @@ export interface FileDiffPayload {
 export interface FileAccess {
   readOnly: boolean;
   listDir(dirPath: string): Promise<FileEntrySummary[]>;
+  statPath(filePath: string): Promise<FilePathStat | null>;
   readText(filePath: string): Promise<FileTextContent>;
   writeText(filePath: string, content: string): Promise<void>;
   readUrl(filePath: string, version?: number): string;
@@ -45,6 +50,13 @@ export const DESKTOP_FILE_ACCESS: FileAccess = {
     if (!res.ok) return [];
     const data = await json<{ entries?: FileEntrySummary[] }>(res);
     return data.entries ?? [];
+  },
+
+  async statPath(filePath) {
+    const res = await fetch(`/api/files/${encodeFilePathForApi(filePath)}?type=stat`);
+    if (!res.ok) return null;
+    const data = await json<{ isDir?: boolean }>(res);
+    return data.isDir === undefined ? null : { isDir: data.isDir };
   },
 
   async readText(filePath) {

@@ -17,6 +17,7 @@ import { createEntry, duplicateEntry, moveEntry, pickFiles, uploadFilesToDir, ty
 import { copyText as copyToClipboard } from "@/lib/client/clipboard";
 import { downloadFile } from "@/lib/client/file-download";
 import type { GitDiffFile, GitFileStatus } from "@/lib/shared/git-diff-types";
+import type { ExplorerReveal } from "@/lib/client/explorer-reveal";
 
 const DRAG_MIME = "application/x-pi-file-path";
 
@@ -39,6 +40,7 @@ interface Props {
   collapseKey?: number;
   onExpandedCountChange?: (count: number) => void;
   activeFilePath?: string | null;
+  reveal?: ExplorerReveal | null;
 }
 
 async function fetchEntries(access: FileAccess, dirPath: string): Promise<FileNode[]> {
@@ -124,6 +126,7 @@ function TreeNode({
   gitFilesByPath,
   gitAggregate,
   activeFilePath,
+  reveal,
 }: {
   node: FileNode;
   depth: number;
@@ -138,6 +141,7 @@ function TreeNode({
   gitFilesByPath: Map<string, GitDiffFile>;
   gitAggregate: Map<string, GitFileStatus>;
   activeFilePath: string | null;
+  reveal?: ExplorerReveal | null;
 }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -204,6 +208,11 @@ function TreeNode({
     if (!selected) return;
     rowRef.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
+
+  useEffect(() => {
+    if (!reveal || reveal.path !== node.fullPath) return;
+    rowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [reveal, node.fullPath]);
 
   const handleClick = useCallback(() => {
     if (renaming) return;
@@ -657,6 +666,7 @@ function TreeNode({
               gitFilesByPath={gitFilesByPath}
               gitAggregate={gitAggregate}
               activeFilePath={activeFilePath}
+              reveal={reveal}
             />
           ))}
           {children.length === 0 && loaded && (
@@ -670,7 +680,7 @@ function TreeNode({
   );
 }
 
-export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileMutated, onFileDeleted, collapseKey, onExpandedCountChange, activeFilePath = null }: Props) {
+export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileMutated, onFileDeleted, collapseKey, onExpandedCountChange, activeFilePath = null, reveal = null }: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const access = useFileAccess();
@@ -765,6 +775,19 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
   }, [activeFilePath, cwd]);
 
   useEffect(() => {
+    if (!reveal) return;
+    const dirs = ancestorDirPaths(reveal.path, cwd);
+    if (!dirs) return;
+    const targets = [...dirs, reveal.path];
+    setExpandedPaths((prev) => {
+      if (targets.every((dir) => prev.has(dir))) return prev;
+      const next = new Set(prev);
+      for (const dir of targets) next.add(dir);
+      return next;
+    });
+  }, [reveal, cwd]);
+
+  useEffect(() => {
     onExpandedCountChange?.(expandedPaths.size);
   }, [expandedPaths, onExpandedCountChange]);
 
@@ -821,6 +844,7 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
             gitFilesByPath={gitFilesByPath}
             gitAggregate={gitAggregate}
             activeFilePath={activeFilePath}
+            reveal={reveal}
           />
         ))}
         {roots.length === 0 && (

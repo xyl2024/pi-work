@@ -16,6 +16,7 @@ import { fileKindOf } from "@/lib/shared/file-kind";
 import { resolveExternalHref } from "@/lib/shared/external-link";
 import { browserPanelAvailable, openInBrowserPanel } from "@/lib/client/browser-panel-opener";
 import { downloadFile } from "@/lib/client/file-download";
+import { openFileLinkTarget } from "@/lib/client/file-link-open";
 import { useOptionalContextMenu } from "@/components/ui/ContextMenu";
 import { useI18n } from "@/hooks/useI18n";
 import { formatToolDuration } from "@/lib/shared/tool-duration";
@@ -154,27 +155,37 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
           onContextMenu={contextMenu ? (event) => {
             event.preventDefault();
             event.stopPropagation();
-            contextMenu.open({
-              x: event.clientX,
-              y: event.clientY,
-              triggerElement: event.currentTarget,
-              items: [
-                {
+            const { clientX: x, clientY: y, currentTarget: triggerElement } = event;
+            void handler
+              .isDirectory(target.path)
+              .catch(() => false)
+              .then((isDir) => {
+                const downloadItem = {
                   key: "download",
                   label: t("Download"),
                   onSelect: () => downloadFile(target.path, target.name),
-                },
-                {
+                };
+                const openItem = {
                   key: "open",
                   label: t("Open in panel"),
                   onSelect: () => handler.openFile(target.path, target.name, line),
-                },
-              ],
-            });
+                };
+                const revealItem = {
+                  key: "reveal",
+                  label: t("Reveal in explorer"),
+                  onSelect: () => handler.revealInExplorer?.(target.path),
+                };
+                contextMenu.open({
+                  x,
+                  y,
+                  triggerElement,
+                  items: isDir ? [downloadItem, revealItem] : [downloadItem, openItem],
+                });
+              });
           } : undefined}
           onClick={(event) => {
             event.preventDefault();
-            handler.openFile(target.path, target.name, line);
+            void openFileLinkTarget(target, handler);
           }}
         >
           <FileKindIcon kind={fileKindOf(target.name)} className="markdown-file-link-icon" />

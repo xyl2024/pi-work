@@ -281,6 +281,14 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
+    if (type === "stat") {
+      return NextResponse.json({
+        isDir: stat.isDirectory(),
+        size: stat.isFile() ? stat.size : 0,
+        modified: stat.mtime.toISOString(),
+      });
+    }
+
     if (type === "download") {
       const base = path.basename(filePath) || "download";
       if (stat.isDirectory()) {

@@ -217,6 +217,7 @@ export const chat = {
   "Copy as @-mention": "复制为 @-引用",
   "Download": "下载",
   "Open in panel": "在右侧面板打开",
+  "Reveal in explorer": "在资源管理器中显示",
   "Open in browser panel": "在右侧浏览器打开",
   "Duplicate": "复制副本",
   "Duplicated": "已创建副本",

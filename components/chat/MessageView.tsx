@@ -5,6 +5,8 @@ import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
 import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "./message-view/context";
+import { useFileAccess } from "@/components/files/FileAccessProvider";
+import { requestExplorerReveal } from "@/lib/client/explorer-reveal";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface Props {
@@ -34,9 +36,18 @@ interface Props {
 
 function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, onSendPrompt }: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
+  const access = useFileAccess();
   const fileLinkHandler = useMemo(
-    () => (onOpenFile ? { openFile: onOpenFile, cwd } : null),
-    [onOpenFile, cwd],
+    () =>
+      onOpenFile
+        ? {
+            openFile: onOpenFile,
+            cwd,
+            isDirectory: async (path: string) => (await access.statPath(path))?.isDir ?? false,
+            revealInExplorer: requestExplorerReveal,
+          }
+        : null,
+    [onOpenFile, cwd, access],
   );
 
   if (message.role === "user") {

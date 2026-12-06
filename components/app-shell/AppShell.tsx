@@ -76,6 +76,7 @@ import type { ChatInputHandle } from "../chat/ChatInput";
 import { buildCommands, type Command, type CommandContext } from "@/lib/client/commands";
 import { setPanelViewOpener } from "@/lib/client/panel-view-opener";
 import { setBrowserPanelLoader } from "@/lib/client/browser-panel-opener";
+import { useExplorerReveal } from "@/lib/client/explorer-reveal";
 import { loadBrowserUrl } from "@/lib/client/browser-panel-store";
 import { useAgentControls } from "@/hooks/sessionUiStore";
 import { RightBarColumn } from "../panels/right-bar/RightBarColumn";
@@ -471,6 +472,12 @@ export function AppShell() {
   const [cwdPickerOpen, setCwdPickerOpen] = useState(false);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(layout.sidebarOpenByDefault);
+  const explorerReveal = useExplorerReveal();
+
+  useEffect(() => {
+    if (!explorerReveal) return;
+    setSidebarOpen(true);
+  }, [explorerReveal]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const chatInputRefs = useRef<Map<string, RefObject<ChatInputHandle | null>>>(new Map());
   const rightPanelRef = useRef<HTMLDivElement | null>(null);

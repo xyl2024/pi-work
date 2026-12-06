@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import type { SessionInfo, Workspace } from "@/lib/shared/types";
 import { FileExplorer } from "../files/FileExplorer";
 import { notifyMutated } from "@/lib/client/git-status-store";
+import { useExplorerReveal } from "@/lib/client/explorer-reveal";
 import { ProfileBlock } from "../settings/ProfileBlock";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "../ui/Toast";
@@ -313,6 +314,12 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
 
   const [sessionsOpen, setSessionsOpen] = useState(true);
   const [explorerOpen, setExplorerOpen] = useState(true);
+  const explorerReveal = useExplorerReveal();
+
+  useEffect(() => {
+    if (!explorerReveal) return;
+    setExplorerOpen(true);
+  }, [explorerReveal]);
   const [explorerKey, setExplorerKey] = useState(0);
   const [explorerCollapseKey, setExplorerCollapseKey] = useState(0);
   const [explorerExpandedCount, setExplorerExpandedCount] = useState(0);
@@ -1024,6 +1031,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
             onFileMutated={triggerExplorerRefresh}
             onFileDeleted={onFileDeleted}
             activeFilePath={activeFilePath}
+            reveal={explorerReveal}
             collapseKey={explorerCollapseKey}
             onExpandedCountChange={setExplorerExpandedCount}
           />
