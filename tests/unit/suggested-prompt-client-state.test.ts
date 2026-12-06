@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decideSuggestedPromptFetch,
+  selectSuggestionLeafId,
   selectSuggestionText,
   selectSuggestedPromptPlaceholder,
   type SuggestedPromptLeafText,
@@ -79,6 +80,16 @@ describe("selectSuggestionText", () => {
         suppressedLeafId: "a1",
       }),
     ).toBe("那错误处理呢？");
+  });
+});
+
+describe("selectSuggestionLeafId", () => {
+  it("anchors the suggestion to the last entry that carries the conversation", () => {
+    expect(selectSuggestionLeafId(["u1", "a2"])).toBe("a2");
+  });
+
+  it("has no anchor before the conversation has any message", () => {
+    expect(selectSuggestionLeafId([])).toBeNull();
   });
 });
 

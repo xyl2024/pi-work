@@ -79,6 +79,19 @@ function textLine(id: string, parentId: string | null, text: string, stopReason 
   return assistantLine(id, parentId, [{ type: "text", text }], stopReason);
 }
 
+function modelChangeLine(id: string, parentId: string | null): string {
+  return (
+    JSON.stringify({
+      type: "model_change",
+      id,
+      parentId,
+      timestamp,
+      provider: "test-provider",
+      modelId: "test-model",
+    }) + "\n"
+  );
+}
+
 function toolCallLine(id: string, parentId: string | null, text: string): string {
   return assistantLine(
     id,
@@ -292,6 +305,24 @@ describe("suggestForSession", () => {
     await expect(
       suggestForSession({ sessionId: "session-8", generate: generator }),
     ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
+  });
+
+  it("keeps the suggestion of a turn after the model moved the leaf", async () => {
+    const { agentDir } = sandbox();
+    writeSession(agentDir, "session-model", [
+      userLine("u1", null, "给这个接口加上重试"),
+      textLine("a2", "u1", "重试已经加上，默认三次"),
+      modelChangeLine("m1", "a2"),
+    ]);
+    const { generator, calls } = recordingGenerator("那退避策略呢？");
+
+    await expect(
+      suggestForSession({ sessionId: "session-model", generate: generator }),
+    ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
+    await expect(
+      suggestForSession({ sessionId: "session-model", leafId: "m1", generate: generator }),
+    ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
+    expect(calls).toHaveLength(1);
   });
 
   it("answers the route with an empty suggestion when the turn did not end normally", async () => {

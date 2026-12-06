@@ -5,6 +5,10 @@ export interface SuggestedPromptLeafText {
   text: string;
 }
 
+export function selectSuggestionLeafId(contextEntryIds: readonly string[]): string | null {
+  return contextEntryIds.at(-1) ?? null;
+}
+
 export type SuggestedPromptFetchDecision =
   | { kind: "fetch"; sessionId: string; leafId: string }
   | { kind: "skip"; reason: "no-session" | "no-leaf" | "turn-running" };

@@ -12,6 +12,7 @@ import {
   extractSuggestedPromptContext,
   readStoredSuggestionStatus,
   resolveActivePath,
+  resolveSuggestionLeafId,
   type NormalEndAbandonReason,
   type SuggestedPromptAbandonReason,
   type SuggestedPromptContextEntry,
@@ -116,7 +117,7 @@ export async function suggestForSession(
   const sm = SessionManager.open(filePath);
   const entries = sm.getEntries() as unknown as SessionEntry[];
   const path = resolveActivePath(entries, fallbackSessionLeafId(sm, input.leafId ?? sm.getLeafId()));
-  const leafId = path.at(-1)?.id ?? null;
+  const leafId = resolveSuggestionLeafId(path);
   const now = input.now ?? Date.now();
 
   const normalEnd = decideNormalEnd(path);
@@ -217,5 +218,5 @@ export async function resolveSessionLeafId(sessionId: string): Promise<string | 
   const sm = SessionManager.open(filePath);
   const entries = sm.getEntries() as unknown as SessionEntry[];
   const path = resolveActivePath(entries, fallbackSessionLeafId(sm, sm.getLeafId()));
-  return path.at(-1)?.id ?? null;
+  return resolveSuggestionLeafId(path);
 }

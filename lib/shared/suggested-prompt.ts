@@ -75,6 +75,16 @@ export function resolveActivePath(
   return path.reverse();
 }
 
+const CONVERSATION_ENTRY_TYPES: ReadonlySet<string> = new Set([
+  "message",
+  "custom_message",
+  "branch_summary",
+]);
+
+export function resolveSuggestionLeafId(path: readonly SessionEntry[]): string | null {
+  return path.findLast((entry) => CONVERSATION_ENTRY_TYPES.has(entry.type))?.id ?? null;
+}
+
 export type NormalEndAbandonReason =
   | "no-assistant-message"
   | "turn-not-complete"

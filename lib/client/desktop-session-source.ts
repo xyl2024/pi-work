@@ -25,6 +25,7 @@ import type { AttachedImage, UseAgentSessionOptions, UseAgentSessionResult } fro
 import { useSessionUiState, setAgentControls } from "@/hooks/sessionUiStore";
 import { getStreamingSnapshot, subscribeStreaming } from "@/hooks/streamingMessageStore";
 import { useSuggestedPrompt, type SuggestedPromptPush } from "@/components/chat/chat-window/hooks/useSuggestedPrompt";
+import { selectSuggestionLeafId } from "@/lib/client/suggested-prompt-state";
 
 export interface DesktopSessionSnapshot {
   sessionId: string | null;
@@ -288,7 +289,7 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
   const suggestedPromptBusy = agent.agentRunning && agent.agentPhase?.kind !== "compacting";
   const suggestedPrompt = useSuggestedPrompt({
     sessionId: agent.currentSessionId,
-    leafId: agent.activeLeafId,
+    leafId: selectSuggestionLeafId(agent.entryIds),
     busy: suggestedPromptBusy,
   });
   suggestedPromptPushRef.current = suggestedPrompt.handleSuggestionPushed;

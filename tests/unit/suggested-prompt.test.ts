@@ -12,6 +12,7 @@ import {
   decideSuggestedPromptAdopt,
   extractSuggestedPromptContext,
   resolveActivePath,
+  resolveSuggestionLeafId,
   type SuggestedPromptEligibilityInput,
 } from "@/lib/shared/suggested-prompt";
 
@@ -217,6 +218,59 @@ function compactionEntry(id: string, parentId: string | null, summary: string): 
 function labelEntry(id: string, parentId: string | null): SessionEntry {
   return { type: "label", id, parentId, timestamp, targetId: "u1", label: "start" };
 }
+
+function modelChangeEntry(id: string, parentId: string | null): SessionEntry {
+  return { type: "model_change", id, parentId, timestamp, provider: "test-provider", modelId: "test-model" };
+}
+
+function thinkingLevelChangeEntry(id: string, parentId: string | null): SessionEntry {
+  return { type: "thinking_level_change", id, parentId, timestamp, thinkingLevel: "high" };
+}
+
+function branchSummaryEntry(id: string, parentId: string | null): SessionEntry {
+  return { type: "branch_summary", id, parentId, timestamp, fromId: "a-abandoned", summary: "Earlier attempts" };
+}
+
+function customMessageEntry(id: string, parentId: string | null): SessionEntry {
+  return {
+    type: "custom_message",
+    id,
+    parentId,
+    timestamp,
+    customType: "note",
+    content: [textBlock("note")],
+    display: true,
+  };
+}
+
+describe("resolveSuggestionLeafId", () => {
+  const turn = [userEntry("u1", null, "Add retries"), assistantEntry("a2", "u1", "Retries are added", "stop")];
+
+  it("anchors the suggestion to the last entry that carries the conversation", () => {
+    expect(resolveSuggestionLeafId(turn)).toBe("a2");
+  });
+
+  it("keeps the anchor when a model or thinking switch moves the leaf", () => {
+    expect(resolveSuggestionLeafId([...turn, modelChangeEntry("m1", "a2")])).toBe("a2");
+    expect(
+      resolveSuggestionLeafId([...turn, modelChangeEntry("m1", "a2"), thinkingLevelChangeEntry("tl1", "m1")]),
+    ).toBe("a2");
+  });
+
+  it("anchors custom messages and branch summaries", () => {
+    expect(resolveSuggestionLeafId([...turn, customMessageEntry("cm1", "a2")])).toBe("cm1");
+    expect(resolveSuggestionLeafId([...turn, branchSummaryEntry("bs1", "a2")])).toBe("bs1");
+  });
+
+  it("does not anchor a compaction entry", () => {
+    expect(resolveSuggestionLeafId([...turn, compactionEntry("c1", "a2", "summary")])).toBe("a2");
+  });
+
+  it("returns nothing for a path without conversation", () => {
+    expect(resolveSuggestionLeafId([])).toBeNull();
+    expect(resolveSuggestionLeafId([labelEntry("l1", null)])).toBeNull();
+  });
+});
 
 describe("resolveActivePath", () => {
   const root = userEntry("u1", null, "Add retries");
