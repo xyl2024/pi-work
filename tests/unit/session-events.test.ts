@@ -10,6 +10,7 @@ import type {
   SessionEvent,
   SessionEventEffect,
 } from "@/lib/shared/session-events";
+import type { AgentMessage } from "@/lib/shared/types";
 import {
   createSessionRuntimeState,
   patchSessionRuntimeState,
@@ -665,6 +666,25 @@ describe("session event reducer: messages and the conversation tree", () => {
     expect(reduction.state.messages).toEqual([
       { role: "user", content, timestamp: 1, origin: { kind: "web" } },
     ]);
+  });
+
+  it("appends a question answer instead of giving its origin to the earlier question", () => {
+    const state = patchSessionRuntimeState(createSessionRuntimeState(), "messages", [
+      { role: "user", content: "帮我创建一个 skill", timestamp: 1 },
+      { role: "assistant", content: [{ type: "text", text: "先问几句" }], timestamp: 1 } as AgentMessage,
+    ]);
+
+    const reduction = reduceSessionEvent(state, {
+      ...messageEnd({ role: "user", content: "skill 放哪？\n全局通用", timestamp: 2 }),
+      origin: { kind: "question-answer", toolCallId: "call-1" },
+    });
+
+    expect(reduction.state.messages.map((message) => (message as { origin?: unknown }).origin)).toEqual([
+      undefined,
+      undefined,
+      { kind: "question-answer", toolCallId: "call-1" },
+    ]);
+    expect(reduction.state.messages).toHaveLength(3);
   });
 
   it("does not append a skill message when there is no optimistic user message", () => {

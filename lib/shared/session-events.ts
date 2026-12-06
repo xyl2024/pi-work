@@ -699,24 +699,30 @@ function reduceReducedSessionEvent(
             : [...previous, normalized]);
       }
       if (completed?.role === "user") {
-        const skillBlocks = parseSkillBlocks(extractMessageText(completed));
+        const completedText = extractMessageText(completed);
+        const skillBlocks = parseSkillBlocks(completedText);
+        const origin = event.origin;
         next = patchSessionRuntimeState(next, "messages", (previous) => {
           const idx = previous.findLastIndex((m) => m.role === "user");
-          if (idx === -1) return previous;
-          const existing = previous[idx];
-          if (existing.role !== "user") return previous;
-          const command = skillBlocks ? parseSkillCommands(extractMessageText(existing)) : null;
-          const replaceContent = command && skillBlocks
+          const existing = idx === -1 ? undefined : previous[idx];
+          const existingText = existing?.role === "user" ? extractMessageText(existing) : null;
+          const command = skillBlocks && existingText !== null ? parseSkillCommands(existingText) : null;
+          const replaceContent = command !== null && skillBlocks !== null
             && command.names.join("\u0000") === skillBlocks.skills.map((skill) => skill.name).join("\u0000")
             && command.userMessage === skillBlocks.userMessage;
-          const mergeOrigin = event.origin && existing.origin === undefined;
-          if (!replaceContent && !mergeOrigin) return previous;
-          const merged = {
-            ...existing,
-            ...(replaceContent ? { content: completed.content } : {}),
-            ...(mergeOrigin ? { origin: event.origin } : {}),
-          };
-          return [...previous.slice(0, idx), merged, ...previous.slice(idx + 1)];
+          const sameMessage = replaceContent || (existingText !== null && existingText === completedText);
+          if (existing?.role === "user" && sameMessage) {
+            const mergeOrigin = origin && existing.origin === undefined;
+            if (!replaceContent && !mergeOrigin) return previous;
+            const merged = {
+              ...existing,
+              ...(replaceContent ? { content: completed.content } : {}),
+              ...(mergeOrigin ? { origin } : {}),
+            };
+            return [...previous.slice(0, idx), merged, ...previous.slice(idx + 1)];
+          }
+          if (!origin) return previous;
+          return [...previous, { ...completed, origin } as AgentMessage];
         });
       }
       if (isAssistant && state.awaitingFirstAssistant) {
