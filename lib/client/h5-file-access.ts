@@ -1,10 +1,12 @@
 "use client";
 
-import type {
-  FileAccess,
-  FileDiffPayload,
-  FileEntrySummary,
-  FileTextContent,
+import {
+  fetchHeadText,
+  json,
+  type FileAccess,
+  type FileDiffPayload,
+  type FileEntrySummary,
+  type FileTextContent,
 } from "@/lib/client/file-access";
 import type { GitStatusResponse } from "@/lib/shared/git-diff-types";
 
@@ -19,11 +21,6 @@ export function createH5FileAccess(slug: string): FileAccess {
     return `${base}/file?${query}${version ? `&v=${version}` : ""}`;
   };
 
-  async function readJson<T>(res: Response): Promise<T> {
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as T;
-  }
-
   return {
     readOnly: true,
 
@@ -32,7 +29,7 @@ export function createH5FileAccess(slug: string): FileAccess {
         cache: "no-store",
       });
       if (!res.ok) return [];
-      const data = await readJson<{ entries?: FileEntrySummary[] }>(res);
+      const data = await json<{ entries?: FileEntrySummary[] }>(res);
       return data.entries ?? [];
     },
 
@@ -41,7 +38,7 @@ export function createH5FileAccess(slug: string): FileAccess {
     },
 
     async readText(filePath) {
-      const data = await readJson<FileTextContent & { error?: string }>(
+      const data = await json<FileTextContent & { error?: string }>(
         await fetch(fileUrl(filePath, "read")),
       );
       if (data.error) throw new Error(data.error);
@@ -61,7 +58,7 @@ export function createH5FileAccess(slug: string): FileAccess {
     },
 
     async loadFileDiff(_cwd, repoPath, staged): Promise<FileDiffPayload> {
-      return await readJson<FileDiffPayload>(
+      return await json<FileDiffPayload>(
         await fetch(
           `${base}/git/diff?file=${encodeURIComponent(repoPath)}&staged=${staged ? "1" : "0"}`,
         ),
@@ -69,15 +66,10 @@ export function createH5FileAccess(slug: string): FileAccess {
     },
 
     async readHeadText(_cwd, filePath) {
-      const res = await fetch(
+      return await fetchHeadText(
         `${base}/git/content?file=${encodeURIComponent(toRelative(filePath))}`,
         { cache: "no-store" },
       );
-      if (!res.ok) return null;
-      const data = (await res.json().catch(() => ({ content: null }))) as {
-        content?: string | null;
-      };
-      return data.content ?? null;
     },
 
     async loadGitStatus(): Promise<GitStatusResponse | null> {

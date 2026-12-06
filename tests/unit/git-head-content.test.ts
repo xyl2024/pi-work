@@ -4,10 +4,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { MAX_HEAD_CONTENT_CHARS, readHeadText } from "@/lib/server/git-head-content";
+import { readHeadText } from "@/lib/server/git-head-content";
+import { GIT_MAX_BUFFER_BYTES } from "@/lib/server/git-diff";
+import { FILE_VIEWER_DEFAULT_MAX_SIZE_MB } from "@/lib/shared/file-viewer-limits";
 
 let root: string;
 let repo: string;
+let dataDir: string;
+let savedDataDir: string | undefined;
+
+const TEXT_LIMIT_CHARS = FILE_VIEWER_DEFAULT_MAX_SIZE_MB.text * 1024 * 1024;
 
 function git(args: string[]): void {
   execFileSync("git", args, { cwd: repo, stdio: "ignore" });
@@ -22,6 +28,10 @@ function commitFile(rel: string, content: string): void {
 }
 
 beforeEach(() => {
+  savedDataDir = process.env.PI_WORK_DATA_DIR;
+  dataDir = mkdtempSync(join(tmpdir(), "git-head-content-data-"));
+  process.env.PI_WORK_DATA_DIR = dataDir;
+
   root = mkdtempSync(join(tmpdir(), "git-head-content-"));
   repo = join(root, "repo");
   mkdirSync(repo);
@@ -31,7 +41,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (savedDataDir === undefined) delete process.env.PI_WORK_DATA_DIR;
+  else process.env.PI_WORK_DATA_DIR = savedDataDir;
   rmSync(root, { recursive: true, force: true });
+  rmSync(dataDir, { recursive: true, force: true });
 });
 
 describe("readHeadText", () => {
@@ -48,6 +61,22 @@ describe("readHeadText", () => {
     expect(await readHeadText(repo, join(repo, "src", "main.ts"))).toBe("a\n");
   });
 
+  it("resolves a relative path against the caller cwd, not the repository root", async () => {
+    commitFile("src/main.ts", "from root\n");
+    commitFile("sub/src/main.ts", "from sub\n");
+
+    expect(await readHeadText(join(repo, "sub"), "src/main.ts")).toBe("from sub\n");
+    expect(await readHeadText(repo, "src/main.ts")).toBe("from root\n");
+  });
+
+  it("treats a cwd-relative path missing from HEAD as a new file even when the root has it", async () => {
+    commitFile("src/main.ts", "from root\n");
+    mkdirSync(join(repo, "sub", "src"), { recursive: true });
+    writeFileSync(join(repo, "sub", "src", "main.ts"), "from sub\n");
+
+    expect(await readHeadText(join(repo, "sub"), "src/main.ts")).toBe("");
+  });
+
   it("returns an empty baseline for a file that HEAD does not have", async () => {
     commitFile("README.md", "hi\n");
     mkdirSync(join(repo, "src"));
@@ -58,10 +87,12 @@ describe("readHeadText", () => {
 
   it("refuses paths that escape the repository", async () => {
     commitFile("README.md", "hi\n");
+    mkdirSync(join(repo, "sub"));
     writeFileSync(join(root, "secret.txt"), "top secret\n");
 
     expect(await readHeadText(repo, "../secret.txt")).toBeNull();
     expect(await readHeadText(repo, join(root, "secret.txt"))).toBeNull();
+    expect(await readHeadText(join(repo, "sub"), "../../secret.txt")).toBeNull();
   });
 
   it("returns no baseline for a binary file", async () => {
@@ -70,14 +101,21 @@ describe("readHeadText", () => {
     expect(await readHeadText(repo, "data.bin")).toBeNull();
   });
 
-  it("returns no baseline once the committed text is beyond the size limit", async () => {
-    commitFile("big.txt", `${"x".repeat(MAX_HEAD_CONTENT_CHARS)}\n`);
+  it("keeps the baseline for a large text file the preview can still open", async () => {
+    const line = `${"-".repeat(600)} one line changed\n`;
+    commitFile("big.txt", line.repeat(Math.floor(TEXT_LIMIT_CHARS / line.length)));
+
+    expect(await readHeadText(repo, "big.txt")).toContain("one line changed");
+  });
+
+  it("returns no baseline once the committed text is beyond the text preview limit", async () => {
+    commitFile("big.txt", `${"x".repeat(TEXT_LIMIT_CHARS)}\n`);
 
     expect(await readHeadText(repo, "big.txt")).toBeNull();
   });
 
   it("returns no baseline when the committed version cannot be read", async () => {
-    commitFile("huge.txt", `${"y\n".repeat(MAX_HEAD_CONTENT_CHARS * 40)}`);
+    commitFile("huge.txt", "y\n".repeat(Math.ceil(GIT_MAX_BUFFER_BYTES * 0.75)));
 
     expect(await readHeadText(repo, "huge.txt")).toBeNull();
   });

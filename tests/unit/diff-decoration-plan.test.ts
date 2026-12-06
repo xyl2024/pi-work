@@ -12,21 +12,21 @@ describe("planDiffDecorations", () => {
   it("plans a zone before the first line when the top lines are deleted", () => {
     expect(planDiffDecorations("a\nb\n", "b\n")).toEqual({
       addLineNumbers: [],
-      deletionZones: [{ afterLineNumber: 0, lines: ["a"] }],
+      deletionZones: [{ afterLineNumber: 0, gutterLine: 1, lines: ["a"] }],
     });
   });
 
   it("plans a zone after the last surviving line for a trailing deletion", () => {
     expect(planDiffDecorations("a\nb\nc\n", "a\nb\n")).toEqual({
       addLineNumbers: [],
-      deletionZones: [{ afterLineNumber: 2, lines: ["c"] }],
+      deletionZones: [{ afterLineNumber: 2, gutterLine: 2, lines: ["c"] }],
     });
   });
 
   it("plans zones before the first line when the file is emptied", () => {
     expect(planDiffDecorations("a\nb\n", "")).toEqual({
       addLineNumbers: [],
-      deletionZones: [{ afterLineNumber: 0, lines: ["a", "b"] }],
+      deletionZones: [{ afterLineNumber: 0, gutterLine: 1, lines: ["a", "b"] }],
     });
   });
 
@@ -47,8 +47,29 @@ describe("planDiffDecorations", () => {
   it("plans a replacement as added lines plus one zone at the previous line", () => {
     expect(planDiffDecorations("a\nb\nc\n", "a\nB\nc\n")).toEqual({
       addLineNumbers: [2],
-      deletionZones: [{ afterLineNumber: 1, lines: ["b"] }],
+      deletionZones: [{ afterLineNumber: 1, gutterLine: 1, lines: ["b"] }],
     });
+  });
+
+  it("keeps the gutter bar on the first line for a zone above it", () => {
+    const [zone] = planDiffDecorations("a\nb\n", "b\n").deletionZones;
+
+    expect(zone.afterLineNumber).toBe(0);
+    expect(zone.gutterLine).toBe(1);
+  });
+
+  it("keeps an emptied file's gutter bar on an existing line", () => {
+    const [zone] = planDiffDecorations("a\n", "").deletionZones;
+
+    expect(zone.afterLineNumber).toBe(0);
+    expect(zone.gutterLine).toBe(1);
+  });
+
+  it("aligns the gutter bar with the zone anchor below the first line", () => {
+    const [zone] = planDiffDecorations("a\nb\nc\n", "a\nc\n").deletionZones;
+
+    expect(zone.afterLineNumber).toBe(1);
+    expect(zone.gutterLine).toBe(1);
   });
 });
 

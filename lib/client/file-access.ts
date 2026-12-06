@@ -34,13 +34,25 @@ export interface FileAccess {
   readUrl(filePath: string, version?: number): string;
   watchUrl(filePath: string): string | null;
   loadFileDiff(cwd: string, repoPath: string, staged: boolean): Promise<FileDiffPayload>;
-  readHeadText(cwd: string, filePath: string): Promise<string | null>;
+  readHeadText(cwd: string | null, filePath: string): Promise<string | null>;
   loadGitStatus(cwd: string, force: boolean): Promise<GitStatusResponse | null>;
 }
 
-async function json<T>(res: Response): Promise<T> {
+export async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;
+}
+
+export async function fetchHeadText(
+  url: string,
+  init?: RequestInit,
+): Promise<string | null> {
+  const res = await fetch(url, init);
+  if (!res.ok) return null;
+  const data = (await res.json().catch(() => ({ content: null }))) as {
+    content?: string | null;
+  };
+  return data.content ?? null;
 }
 
 export const DESKTOP_FILE_ACCESS: FileAccess = {
@@ -99,14 +111,10 @@ export const DESKTOP_FILE_ACCESS: FileAccess = {
   },
 
   async readHeadText(cwd, filePath) {
-    const res = await fetch(
+    if (cwd === null) return null;
+    return await fetchHeadText(
       `/api/git/content?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(filePath)}`,
     );
-    if (!res.ok) return null;
-    const data = (await res.json().catch(() => ({ content: null }))) as {
-      content?: string | null;
-    };
-    return data.content ?? null;
   },
 
   async loadGitStatus(cwd, force) {

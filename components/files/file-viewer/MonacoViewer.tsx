@@ -15,6 +15,8 @@ import { formatSize, toggleBtnStyle, type FileViewerProps } from "./utils";
 
 const FILE_SIZE_WARN_BYTES = 5 * 1024 * 1024;
 const FILE_SIZE_DEGRADE_BYTES = 50 * 1024 * 1024;
+const DIFF_PAINT_DEBOUNCE_MS = 200;
+const DIFF_ZONE_TEXT_INSET_PX = 8;
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -40,7 +42,8 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	const { monaco, loading: monacoLoading, error: monacoError, retry: retryMonaco } =
 		useMonacoLoader();
 
-	const [content, setContent] = useState<string | null>(null);
+	const [loaded, setLoaded] = useState<{ path: string; text: string } | null>(null);
+	const content = loaded !== null && loaded.path === filePath ? loaded.text : null;
 	const [size, setSize] = useState<number>(0);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -61,6 +64,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	const editModeRef = useRef(editMode);
 	const degradedRef = useRef(degraded);
 	const saveStateRef = useRef(saveState);
+	const lockedRef = useRef(locked);
 
 	useEffect(() => {
 		editModeRef.current = editMode;
@@ -73,6 +77,10 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 	useEffect(() => {
 		saveStateRef.current = saveState;
 	}, [saveState]);
+
+	useEffect(() => {
+		lockedRef.current = locked;
+	}, [locked]);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const sourceEditorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -96,7 +104,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 
 		setLoading(true);
 		setError(null);
-		setContent(null);
+		setLoaded(null);
 		setSize(0);
 		setLineCount(0);
 		setEditMode(!locked && initialEditMode);
@@ -122,7 +130,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		access
 			.readText(filePath)
 			.then((d) => {
-				setContent(d.content);
+				setLoaded({ path: filePath, text: d.content });
 				setSize(d.size);
 				setLoading(false);
 				const lc = d.content.length === 0 ? 0 : d.content.split("\n").length;
@@ -179,7 +187,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 			);
 
 			for (const zone of plan.deletionZones) {
-				const anchor = Math.max(zone.afterLineNumber, 1);
+				const anchor = zone.gutterLine;
 				decorations.push({
 					range: new monaco.Range(anchor, 1, anchor, 1),
 					options: {
@@ -193,7 +201,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 
 			const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
 			const fontSize = editor.getOption(monaco.editor.EditorOption.fontSize);
-			const textLeft = editor.getLayoutInfo().contentLeft + 8;
+			const textLeft = editor.getLayoutInfo().contentLeft + DIFF_ZONE_TEXT_INSET_PX;
 			editor.changeViewZones((accessor) => {
 				for (const zone of plan.deletionZones) {
 					const node = document.createElement("div");
@@ -226,7 +234,7 @@ export const MonacoViewer = forwardRef<MonacoViewerHandle, FileViewerProps>(func
 		diffPaintTimerRef.current = setTimeout(() => {
 			diffPaintTimerRef.current = null;
 			paintDiffDecorations();
-		}, 200);
+		}, DIFF_PAINT_DEBOUNCE_MS);
 	}
 
 	useEffect(() => {
@@ -288,7 +296,7 @@ useEffect(() => {
 	useEffect(() => {
 		let cancelled = false;
 		void access
-			.readHeadText(cwd ?? "", filePath)
+			.readHeadText(cwd ?? null, filePath)
 			.then((text) => {
 				if (cancelled) return;
 				headTextRef.current = text;
@@ -334,7 +342,7 @@ useEffect(() => {
 			void save();
 		});
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE, () => {
-			if (degradedRef.current || locked) return;
+			if (degradedRef.current || lockedRef.current) return;
 			setEditMode((v) => !v);
 		});
 		editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => {
