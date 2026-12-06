@@ -12,7 +12,7 @@ H5 页面要能看文件与 git 改动，但不能用桌面那套接口：`/api/
 
 ## 决策
 
-- **文件访问是一个注入的接口**：`lib/client/file-access.ts` 的 `FileAccess` 覆盖列目录、读文本、写文本、图片/媒体 URL、监听 URL、文件 diff、仓库状态。桌面实现 `DESKTOP_FILE_ACCESS` 就是原来那些 `fetch` 调用；H5 实现 `createH5FileAccess(slug)` 全部打 `/api/h5/<slug>/*`。组件通过 `FileAccessProvider` 取用，默认值是桌面实现，所以桌面没有改接线。
+- **文件访问是一个注入的接口**：`lib/client/file-access.ts` 的 `FileAccess` 覆盖列目录、读文本、写文本、图片/媒体 URL、监听 URL、文件 diff、文件在 HEAD 的内容、仓库状态。桌面实现 `DESKTOP_FILE_ACCESS` 就是原来那些 `fetch` 调用；H5 实现 `createH5FileAccess(slug)` 全部打 `/api/h5/<slug>/*`。组件通过 `FileAccessProvider` 取用，默认值是桌面实现，所以桌面没有改接线。`readHeadText(cwd, filePath)` 的 `cwd` 是 `string | null`：桌面形态没有 cwd 就不发请求、直接当「没有基线」，H5 形态的 cwd 由 slug 在服务端定，客户端传 `null`。两个实现共用 `fetchHeadText` 与 `json` 两个助手，不各抄一段 `fetch`。
 - **只读是 H5 访问层的唯一形态，不靠能力面多一档**：`createH5FileAccess` 没有「可写」分支，`readOnly` 恒为 `true`、`writeText` 恒抛 `read_only`，写通路只由注入层与服务端只读路由保证。能力面的 `actions` 仍是 spec 那 6 项，不为只读加字段。`FileExplorer` 在 `readOnly` 下不渲染新建 / 上传 / 改名 / 删除菜单项，禁用拖拽投放；`MonacoViewer` / `MarkdownViewer` 不显示编辑入口。桌面一行逻辑都不变。
 - **H5 的文件路径是 cwd 相对的伪绝对路径**：侧栏 explorer 的根是 `"/"`，`joinFilePath` / `getRelativeFilePath` 因此照旧可用；`FileAccess` 实现剥掉前导斜杠，服务端只接受相对路径。这样「相对哪」这件事只在一个地方决定。
 - **越界防护在服务端做两道**：`resolveH5Path(cwd, requested)` 先拒绝绝对路径与盘符路径，再用 `path.resolve` 保证落在 cwd 内（`..` 挡在这里），最后 `fs.realpathSync` 比对真实路径，挡住指向 cwd 外的符号链接。越界返回 403，不存在返回 404。`GET /api/h5/<slug>/file` 在通过校验后复用桌面 `handleFilesGet` 的 `read` / `watch` 分支，所以图片、Range、大文件限制与桌面一致；`type` 参数只放行这两个值，写操作根本没有导出的处理函数。
@@ -24,4 +24,4 @@ H5 页面要能看文件与 git 改动，但不能用桌面那套接口：`/api/
 - H5 的文件树、文件内容、git 面板与桌面共用组件，只有数据来源与只读与否不同；新增一种面板 kind 只需要改服务端白名单与 `h5-panel.ts` 的映射。
 - 只有 H5 在窄屏下把右面板当覆盖层；桌面窄屏行为与迁移前逐像素一致。
 - markdown 里的相对图片仍解析成 `/api/files/...`（ADR-0068），在 H5 下加载不出来。这是既有的图片解析路径，本次没有改，留待把图片解析也纳入 `FileAccess` 时处理。
-- 越界防护由 `tests/unit/h5-files-route.test.ts` 用临时目录与真实符号链接守住；客户端接线由 `tests/unit/h5-file-access.test.ts` 用假 `fetch` 守住 URL 形状；按钮白名单由 `tests/unit/h5-panel.test.ts` 守住。
+- 越界防护由 `tests/unit/h5-files-route.test.ts` 用临时目录与真实符号链接守住；客户端接线由 `tests/unit/h5-file-access.test.ts` 用假 `fetch` 守住 URL 形状（含 `/api/h5/<slug>/git/content?file=` 与桌面的 `/api/git/content?cwd=&file=`）；按钮白名单由 `tests/unit/h5-panel.test.ts` 守住。
