@@ -1,5 +1,4 @@
 import { createHmac, createHash, timingSafeEqual } from "crypto";
-import { isDesktopMode } from "@/lib/server/trust-boundary";
 import { authDisabledRequested, trustBoundary } from "@/lib/shared/trust-boundary";
 
 export const AUTH_COOKIE_NAME = "pi-work-auth";
@@ -28,9 +27,7 @@ export function isUsingDefaultCredentials(): boolean {
 
 function currentTrustBoundary() {
   return trustBoundary({
-    desktop: isDesktopMode(),
     authDisabled: authDisabledRequested(process.env),
-    desktopSecret: process.env.PI_WORK_DESKTOP_SECRET,
     credentials: { username: getAuthUsername(), password: getAuthPassword() },
   });
 }
@@ -67,7 +64,7 @@ export function createSessionToken(now = Date.now()): string {
   const secret = authSecret();
   if (!secret) {
     throw new Error(
-      "no session signer: authentication is disabled or PI_WORK_DESKTOP_SECRET is empty",
+      "no session signer: authentication is disabled",
     );
   }
   const expiresAtMs = now + AUTH_SESSION_TTL_MS;

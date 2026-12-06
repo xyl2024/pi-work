@@ -4,7 +4,6 @@
   // instrumentation / proxy entrypoints are detected by knip's Next plugin.
   "entry": [
     "scripts/*.{ts,mts,mjs}",
-    "electron-shell/*.js",
     "tests/**/*.test.ts",
     "tests/config.ts"
   ],
@@ -26,8 +25,6 @@
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     // Platform binding vitest/rolldown resolves at runtime; not imported directly.
-    "@rolldown/binding-linux-x64-gnu",
-    // Declared in electron-shell/package.json (its own install tree).
-    "electron"
+    "@rolldown/binding-linux-x64-gnu"
   ]
 }

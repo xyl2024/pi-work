@@ -13,8 +13,6 @@ function tokenFor(cwd: string): string {
 
 const TRACKED_ENV = [
   "PI_WORK_DATA_DIR",
-  "PI_WORK_DESKTOP",
-  "PI_WORK_DESKTOP_SECRET",
   "PI_WORK_AUTH_DISABLED",
   "PI_WORK_AUTH_USERNAME",
   "PI_WORK_AUTH_PASSWORD",

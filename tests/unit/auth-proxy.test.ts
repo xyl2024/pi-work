@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import authProxy from "@/proxy";
 import { AUTH_COOKIE_NAME, createSessionToken } from "@/lib/server/auth";
 
-const TRACKED_ENV = ["PI_WORK_DESKTOP", "PI_WORK_DESKTOP_SECRET", "PI_WORK_AUTH_DISABLED", "PI_WORK_AUTH_USERNAME", "PI_WORK_AUTH_PASSWORD"];
+const TRACKED_ENV = ["PI_WORK_AUTH_DISABLED", "PI_WORK_AUTH_USERNAME", "PI_WORK_AUTH_PASSWORD"];
 let saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -88,69 +88,9 @@ describe("explicit unauthenticated deployment", () => {
     expect(redirectTarget(authProxy(request("/login")))).toBe("/");
   });
 
-  it("cannot bypass desktop authentication, including without a secret", () => {
-    process.env.PI_WORK_DESKTOP = "1";
-    expect(authProxy(request("/api/terminal")).status).toBe(401);
-    process.env.PI_WORK_DESKTOP_SECRET = "launch";
-    expect(authProxy(request("/api/sessions")).status).toBe(401);
-  });
-
   it("restores authentication when the switch is turned off", () => {
     process.env.PI_WORK_AUTH_DISABLED = "false";
     expect(authProxy(request("/api/sessions")).status).toBe(401);
     expect(redirectTarget(authProxy(request("/")))).toBe("/login");
-  });
-});
-
-describe("desktop track", () => {
-  function enterDesktopMode(secret = "launch-1") {
-    process.env.PI_WORK_DESKTOP = "1";
-    process.env.PI_WORK_DESKTOP_SECRET = secret;
-  }
-
-  it("401s an API call without a credential", () => {
-    enterDesktopMode();
-
-    expect(authProxy(request("/api/sessions")).status).toBe(401);
-  });
-
-  it("lets an API call through with the shell-injected credential", () => {
-    enterDesktopMode();
-
-    const res = authProxy(request("/api/sessions", createSessionToken()));
-    expect(res.status).toBe(200);
-    expect(redirectTarget(res)).toBeNull();
-  });
-
-  it("401s an API call carrying a credential from the previous launch", () => {
-    enterDesktopMode("launch-1");
-    const previousLaunch = createSessionToken();
-
-    enterDesktopMode("launch-2");
-    expect(authProxy(request("/api/sessions", previousLaunch)).status).toBe(401);
-  });
-
-  it("does not enter a login flow on /login", () => {
-    enterDesktopMode();
-
-    const anonymous = authProxy(request("/login"));
-    expect(redirectTarget(anonymous)).toBe("/");
-
-    const authed = authProxy(request("/login", createSessionToken()));
-    expect(redirectTarget(authed)).toBe("/");
-  });
-
-  it("never redirects a page visit to the login page", () => {
-    enterDesktopMode();
-
-    const res = authProxy(request("/"));
-    expect(res.status).toBe(200);
-    expect(redirectTarget(res)).toBeNull();
-  });
-
-  it("keeps the session status endpoint reachable", () => {
-    enterDesktopMode();
-
-    expect(authProxy(request("/api/auth/session/status")).status).toBe(200);
   });
 });

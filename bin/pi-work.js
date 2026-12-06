@@ -36,10 +36,7 @@ const { values: cliArgs } = parseArgs({
 
 const port     = cliArgs.port     ?? process.env.PORT     ?? "30141";
 
-const isDesktop = (process.env.PI_WORK_DESKTOP ?? "").trim() !== "";
-const hostname = isDesktop
-  ? "127.0.0.1"
-  : cliArgs.hostname ?? process.env.HOSTNAME ?? null;
+const hostname = cliArgs.hostname ?? process.env.HOSTNAME ?? null;
 
 if (!fs.existsSync(nextDir)) {
   console.error("Build artifacts not found. Please report this issue.");

@@ -13,15 +13,7 @@
 - **纯单元测试**：直接 import `lib/shared` 等纯模块，不发请求、不用 cookie，
   如 `panel-tabs.test.ts`、`subagent-profiles.test.ts`。
   只要纯单元测试时跑 `pnpm run test:hermetic`：不启动隔离实例，排除全部接口测试，
-  结果应为全绿；并行 worktree 子代理默认用这条，不要为验证改动去抢 30143 端口。`electron-shell/window-rules.js`
-  （外壳窗口的 URL 与「什么算离开应用」两条规则）也走这条路：
-  `electron-shell-window-rules.test.ts`。外壳的服务端决策（`electron-shell/server-process.js`：
-  是否由外壳拉起、用什么命令与环境、如何签名注入 cookie、如何结束进程树、何时算就绪）
-  同理（`electron-shell-server-process.test.ts`），其中 cookie 名/TTL 与 token 格式这一条
-  刻意跨到服务端：用 `lib/server/auth.ts` 的验证器验外壳签的 token。外壳的生命周期规则
-  （`electron-shell/lifecycle.js`：关窗是隐藏还是真关、应用是否比窗口活得久、托盘菜单
-  有什么）同理（`electron-shell-lifecycle.test.ts`），其中「托盘标签与动作不许各说各话」
-  与「结束服务端的调用点只有两处」是源码守卫：Electron 主进程无法被 vitest 驱动。
+  结果应为全绿；并行 worktree 子代理默认用这条，不要为验证改动去抢 30143 端口。
   `code-comments.test.ts` 是另一处源码守卫：用 TS 解析器把字符串 / 模板 / 正则 / JSX 文本抹平后
   再找注释语法，模板里形如 CSS 的片段与 `.css` 文件另外扫块注释；除 `eslint-disable`、`@ts-*`、
   `@vitest-environment`、`/** @type */` 这类工具指令外，全仓不许有注释（ADR-0040，样式约束见 ADR-0041）；
@@ -33,12 +25,9 @@
   `open` / `setVisible` / `openPage` / `release` 这类非 hook 接口。这类 seam 由 ADR-0024
   明确认可，新增面板生命周期契约测试照此办理，不要回头去测五个面板的页栈拷贝。
 - **服务端模块测试**：直接 import 服务端模块本身，用真实的 `Request` /
-  `NextRequest` 驱动它，如 `auth-proxy.test.ts`（`proxy.ts`）、
-  `auth-desktop.test.ts`（三个 auth session route handler 与 `lib/server/auth.ts`）。
-  它存在的原因是**隔离实例无法被配置成另一种形态**：接口测试打的实例永远跑在服务器
-  轨道（`PI_WORK_AUTH_*` + 登录页），而桌面轨道（`PI_WORK_DESKTOP`）的规则必须
-  在进程内才能被驱动。断言仍只落在外部行为（状态码、响应体、重定向目标），
-  不 mock 依赖袋、不断言内部调用次数。
+  `NextRequest` 驱动它，如 `auth-proxy.test.ts`（`proxy.ts`、三个 auth session
+  route handler 与 `lib/server/auth.ts`）。断言只落在外部行为（状态码、响应体、
+  重定向目标），不 mock 依赖袋、不断言内部调用次数。
 
 ## 隔离原则（红线）
 

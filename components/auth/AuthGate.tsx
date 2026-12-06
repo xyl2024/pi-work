@@ -9,9 +9,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     fetch("/api/auth/session/status")
-      .then((res) => res.json() as Promise<{ authenticated?: boolean; desktop?: boolean }>)
+      .then((res) => res.json() as Promise<{ authenticated?: boolean }>)
       .then((data) => {
-        if (!cancelled) setState(data.authenticated || data.desktop ? "authed" : "login");
+        if (!cancelled) setState(data.authenticated ? "authed" : "login");
       })
       .catch(() => { if (!cancelled) setState("login"); });
     return () => { cancelled = true; };

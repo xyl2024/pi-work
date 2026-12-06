@@ -29,12 +29,8 @@ _Avoid_: 用「agent 服务」或「worker」指它；以为它一会话一个�
 _Avoid_: 把它当作 RPC 框架或 HTTP（它是单条管道、无重连、无内建重试，断了就是「运行时丢了」）
 
 **信任边界（Trust boundary）**：
-决定「谁可以访问这个进程、谁签发会话」的那一处规则，对应代码中的 `lib/shared/trust-boundary.ts`（纯 module）。两条轨道共用同一套 cookie、路由与客户端调用，只有签发方不同：**服务器轨道**（默认）的会话密钥来自 `PI_WORK_AUTH_*`，登录页可用；**桌面轨道**（`PI_WORK_DESKTOP`）由外壳每次启动生成的随机值（`PI_WORK_DESKTOP_SECRET`）签发并注入 cookie，登录页关闭、服务只绑 loopback。
-_Avoid_: 把它当作登录页（那只是服务器轨道签发信任的一个入口）；用「鉴权」泛指它（那只是 401 与登录那一层）
-
-**桌面轨道（Desktop track）**：
-Pi Work 由 Electron 外壳拥有并拉起的那条运行方式（`PI_WORK_DESKTOP`）：服务端原生跑在 Windows 上、只监听 loopback、信任凭据每次启动随机生成、没有登录页。外壳用自己捆绑的独立 Node 运行时跑生产服务端（不是 Electron 自带的 Node，原生模块不必按 Electron ABI 重编译），端口每次启动随机，退出时结束整个进程树；窗口与应用寿命是两件事——关窗只把窗口藏进托盘，服务端与它里面的后台循环（定时任务、频道）继续跑，只有托盘「退出」才结束进程树。决策在 `electron-shell/server-process.js` 与 `electron-shell/lifecycle.js`。它与**服务器轨道**（用户自己部署的 Linux 服务器，保留登录页与 `PI_WORK_AUTH_*`）共用同一份代码。
-_Avoid_: 把它当作「桌面版 UI」或第二条代码分支；用「本地模式」指代它
+决定「谁可以访问这个进程、谁签发会话」的那一处规则，对应代码中的 `lib/shared/trust-boundary.ts`（纯 module）。会话密钥来自 `PI_WORK_AUTH_*`（`PI_WORK_AUTH_USERNAME` / `PI_WORK_AUTH_PASSWORD`），登录页可用。
+_Avoid_: 把它当作登录页；用「鉴权」泛指它（那只是 401 与登录那一层）
 
 ### 沙箱与审批
 

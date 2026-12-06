@@ -1,7 +1,6 @@
 # pnpm settings live here (not in `.npmrc` / package.json) since pnpm 11.
 # This file also makes the repo a single-package "workspace" so pnpm treats it
-# as the settings home. `electron-shell/` is deliberately NOT a workspace
-# member: it is a standalone Electron shell with its own dependency tree.
+# as the settings home.
 
 # Dependency build scripts are deny-by-default. Every dependency that ships an
 # install/postinstall script has to be decided explicitly here:

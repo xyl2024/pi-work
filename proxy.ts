@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE_NAME, isAuthDisabled, verifySessionToken } from "@/lib/server/auth";
-import { isDesktopMode } from "@/lib/server/trust-boundary";
 import { resolveBearerCwd, resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { isH5ApiPath, isH5PagePath, parseH5ApiPath, parseH5Path } from "@/lib/shared/h5-link";
 
@@ -67,15 +66,9 @@ export default function authProxy(req: NextRequest) {
     return h5ApiResponse(pathname) ?? NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const desktop = isDesktopMode();
-
   if (isAuthDisabled()) {
     if (pathname === LOGIN_PATH) return NextResponse.redirect(new URL("/", req.url));
     return NextResponse.next();
-  }
-
-  if (desktop && pathname === LOGIN_PATH) {
-    return NextResponse.redirect(new URL("/", req.url));
   }
 
   if (!req.cookies.get(AUTH_COOKIE_NAME)) {
@@ -83,7 +76,6 @@ export default function authProxy(req: NextRequest) {
     if (isApiPath(pathname)) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
-    if (desktop) return NextResponse.next();
     return NextResponse.redirect(new URL(LOGIN_PATH, req.url));
   }
 
@@ -98,7 +90,6 @@ export default function authProxy(req: NextRequest) {
   if (isApiPath(pathname)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  if (desktop) return NextResponse.next();
   return NextResponse.redirect(new URL(LOGIN_PATH, req.url));
 }
 
