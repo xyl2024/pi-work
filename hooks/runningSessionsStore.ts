@@ -1,28 +1,26 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-
-interface RunningSession {
-  id: string;
-  running: boolean;
-}
+import type { ActiveSessionRow, RunningSessionsPayload } from "@/lib/shared/running-sessions";
 
 interface Snapshot {
   byId: Map<string, boolean>;
   count: number;
+  active: readonly ActiveSessionRow[];
 }
 
 const listeners = new Set<() => void>();
-let snapshot: Snapshot = { byId: new Map(), count: 0 };
+let snapshot: Snapshot = { byId: new Map(), count: 0, active: [] };
 let timer: ReturnType<typeof setTimeout> | null = null;
 let inFlight = false;
 let started = false;
 
-function publish(sessions: RunningSession[]) {
-  const byId = new Map(sessions.map((session) => [session.id, session.running] as const));
+function publish(payload: RunningSessionsPayload) {
+  const byId = new Map(payload.sessions.map((session) => [session.id, session.running] as const));
   snapshot = {
     byId,
-    count: sessions.filter((session) => session.running).length,
+    count: payload.active.length,
+    active: payload.active,
   };
   listeners.forEach((listener) => listener());
 }
@@ -33,8 +31,7 @@ async function poll() {
   try {
     const response = await fetch("/api/sessions/running", { cache: "no-store" });
     if (response.ok) {
-      const data = await response.json() as { sessions?: RunningSession[] };
-      publish(data.sessions ?? []);
+      publish(await response.json() as RunningSessionsPayload);
     }
   } catch {
   } finally {

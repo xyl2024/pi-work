@@ -3,9 +3,11 @@
 import type { ReactNode } from "react";
 import { Tooltip } from "../ui/Tooltip";
 import { ICONS } from "../ui/icons";
+import { ActiveSessionsButton } from "./ActiveSessionsButton";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useI18n } from "@/hooks/useI18n";
 import { formatTtft, formatTps } from "@/lib/shared/model-call-metrics";
+import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
 import type { ShellLayoutSizes } from "@/lib/shared/shell-layout";
 import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
 import type { GitWorkingSummary } from "@/lib/shared/git-summary";
@@ -40,10 +42,11 @@ export interface ShellStatusBarProps {
   sizes: ShellLayoutSizes;
   statusBar: ShellStatusBarData;
   items?: readonly ShellStatusBarItem[];
-  runningSessionCount: number;
+  runningSessions?: readonly ActiveSessionRow[];
   terminalOpen: boolean;
   onToggleTerminal?: () => void;
   onOpenGitDiff: () => void;
+  onOpenActiveSession?: (sessionId: string) => void;
 }
 
 function formatTokenCount(tokens: number): string {
@@ -57,10 +60,11 @@ export function ShellStatusBar({
   sizes,
   statusBar,
   items = SHELL_STATUS_BAR_ITEMS,
-  runningSessionCount,
+  runningSessions = [],
   terminalOpen,
   onToggleTerminal,
   onOpenGitDiff,
+  onOpenActiveSession,
 }: ShellStatusBarProps) {
   const { t } = useI18n();
   const { formatCost } = useFormatCurrency();
@@ -201,14 +205,16 @@ export function ShellStatusBar({
           </span>
         </button>
       )}
-      {shown("activeSessions") && (
+      {shown("activeSessions") && (onOpenActiveSession ? (
+        <ActiveSessionsButton sessions={runningSessions} onOpenSession={onOpenActiveSession} />
+      ) : (
         <span style={{ marginLeft: 8 }}>
-          Active:{" "}
-          <span style={{ color: runningSessionCount > 0 ? "var(--accent)" : "inherit" }}>
-            {runningSessionCount}
+          {t("Active sessions")}:{" "}
+          <span style={{ color: runningSessions.length > 0 ? "var(--accent)" : "inherit" }}>
+            {runningSessions.length}
           </span>
         </span>
-      )}
+      ))}
       {shown("channels") && (
         <span style={{ marginLeft: 8 }}>
           {t("Channels")}: {statusBar.channels}

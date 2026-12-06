@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ShellLayout, type ShellSlots } from "@/components/app-shell/ShellLayout";
 import { ShellStatusBar, type ShellStatusBarData } from "@/components/app-shell/ShellStatusBar";
+import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
 import { I18nProvider } from "@/hooks/useI18n";
 import {
   SHELL_DESKTOP_LAYOUT,
@@ -362,7 +363,16 @@ describe("ShellStatusBar", () => {
     },
   };
 
-  function renderStatusBar(statusBar: ShellStatusBarData = data) {
+  const runningSessions: ActiveSessionRow[] = [
+    { id: "s1", title: "Refactor the parser", cwd: "/home/me/pi-work" },
+    { id: "s2", title: "Write the docs", cwd: "/home/me/site" },
+  ];
+
+  function renderStatusBar(
+    statusBar: ShellStatusBarData = data,
+    sessions: ActiveSessionRow[] = runningSessions,
+    onOpenActiveSession: (id: string) => void = () => {},
+  ) {
     act(() => {
       root.render(
         createElement(
@@ -371,24 +381,29 @@ describe("ShellStatusBar", () => {
           createElement(ShellStatusBar, {
             sizes: SHELL_LAYOUT_SIZES,
             statusBar,
-            runningSessionCount: 3,
+            runningSessions: sessions,
             terminalOpen: false,
             onToggleTerminal: () => {},
             onOpenGitDiff: () => {},
+            onOpenActiveSession,
           }),
         ),
       );
     });
   }
 
-  it("keeps the machine and git entries as buttons and the rest as text", () => {
+  function activeRows(): HTMLElement[] {
+    return [...document.body.querySelectorAll<HTMLElement>("[data-active-session]")];
+  }
+
+  it("keeps the machine, git and active entries as buttons and the rest as text", () => {
     renderStatusBar();
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
     const children = [...(bar?.children ?? [])];
     expect(children.map((child) => child.tagName)).toEqual([
       "BUTTON",
       "BUTTON",
-      "SPAN",
+      "BUTTON",
       "SPAN",
       ...Array(7).fill("SPAN"),
       "SPAN",
@@ -402,10 +417,52 @@ describe("ShellStatusBar", () => {
     expect(text).toContain("main");
     expect(text).toContain("+3");
     expect(text).toContain("-1");
-    expect(text).toContain("Active: 3");
+    expect(text).toContain("Active sessions: 2");
     expect(text).toContain("Channels: 2");
     expect(text).toContain("Today: 1,2345 tokens $0.0500");
-    expect(text.indexOf("Active: 3")).toBeLessThan(text.indexOf("Channels: 2"));
+    expect(text.indexOf("Active sessions: 2")).toBeLessThan(text.indexOf("Channels: 2"));
+  });
+
+  it("lists the running sessions only after the active counter is clicked", () => {
+    renderStatusBar();
+
+    expect(activeRows()).toHaveLength(0);
+
+    act(() => {
+      container.querySelector<HTMLElement>('[data-shell-active-trigger]')?.click();
+    });
+
+    expect(activeRows().map((row) => row.textContent)).toEqual([
+      "Refactor the parserpi-work",
+      "Write the docssite",
+    ]);
+  });
+
+  it("reports the clicked running session and closes the list", () => {
+    const opened: string[] = [];
+    renderStatusBar(data, runningSessions, (id) => opened.push(id));
+
+    act(() => {
+      container.querySelector<HTMLElement>('[data-shell-active-trigger]')?.click();
+    });
+    act(() => {
+      activeRows()[1]?.click();
+    });
+
+    expect(opened).toEqual(["s2"]);
+    expect(activeRows()).toHaveLength(0);
+  });
+
+  it("explains an empty list instead of opening an empty popover", () => {
+    renderStatusBar(data, []);
+
+    expect(container.textContent).toContain("Active sessions: 0");
+
+    act(() => {
+      container.querySelector<HTMLElement>('[data-shell-active-trigger]')?.click();
+    });
+
+    expect(document.body.textContent).toContain("No running sessions");
   });
 
   it("formats the session usage next to the global counters", () => {
@@ -427,6 +484,6 @@ describe("ShellStatusBar", () => {
   it("drops the git entry when the workspace is not a repository", () => {
     renderStatusBar({ ...data, git: { branch: null, changedFiles: 0, additions: 0, deletions: 0 } });
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
-    expect(bar?.querySelectorAll("button").length).toBe(1);
+    expect(bar?.querySelectorAll("button").length).toBe(2);
   });
 });

@@ -1045,7 +1045,7 @@ export function AppShell() {
     today: { tokens: 0, cost: 0 },
     session: null,
   });
-  const { count: runningSessionCount } = useRunningSessions();
+  const { active: runningSessions } = useRunningSessions();
 
   useEffect(() => {
     let cancelled = false;
@@ -1456,10 +1456,11 @@ export function AppShell() {
             <ShellStatusBar
               sizes={layout.sizes}
               statusBar={statusBar}
-              runningSessionCount={runningSessionCount}
+              runningSessions={runningSessions}
               terminalOpen={terminalOpen}
               onToggleTerminal={toggleTerminal}
               onOpenGitDiff={() => handleTogglePanel("gitDiff")}
+              onOpenActiveSession={handleOpenScheduledSession}
             />
           ),
           rightBar: <RightBarColumn cfg={rightSideBarConfig} ctx={rightBarCtx} />,

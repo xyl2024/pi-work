@@ -371,7 +371,6 @@ function H5Workspace({
               sizes={layout.sizes}
               statusBar={statusBar}
               items={config.statusBarItems}
-              runningSessionCount={0}
               terminalOpen={false}
               onOpenGitDiff={() => togglePanel("gitDiff")}
             />
