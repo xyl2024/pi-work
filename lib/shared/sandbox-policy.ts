@@ -8,9 +8,15 @@ export type SandboxEnforcement = "full" | "partial" | "none";
 
 export type ApprovalPolicy = (typeof APPROVAL_POLICIES)[number];
 
+export interface SandboxRoots {
+  writable?: readonly string[];
+  readOnly?: readonly string[];
+}
+
 export interface SandboxPolicy {
   mode: SandboxMode;
   approval: ApprovalPolicy;
+  roots?: SandboxRoots;
 }
 
 export interface SessionSandboxState {

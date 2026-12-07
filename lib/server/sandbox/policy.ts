@@ -12,6 +12,7 @@ export interface ResolvedSandboxPolicy {
   mode: SandboxMode;
   approval: ApprovalPolicy;
   writableRoots: WritableRoots;
+  readOnlyRoots: readonly string[];
 }
 
 export function isWithinPath(root: string, target: string): boolean {
@@ -47,11 +48,11 @@ export function resolveSandboxPolicy(
   policy: SandboxPolicy,
   cwd: string | null | undefined,
 ): ResolvedSandboxPolicy {
-  const base = { mode: policy.mode, approval: policy.approval };
+  const readOnlyRoots = uniquePaths(policy.roots?.readOnly ?? []);
+  const base = { mode: policy.mode, approval: policy.approval, readOnlyRoots };
   if (policy.mode === "read-only") return { ...base, writableRoots: { kind: "none" } };
   if (policy.mode === "full-access") return { ...base, writableRoots: { kind: "anywhere" } };
-  return {
-    ...base,
-    writableRoots: { kind: "within", roots: uniquePaths([cwd, tmpdir()]) },
-  };
+  const custom = policy.roots?.writable ?? [];
+  const roots = custom.length > 0 ? uniquePaths(custom) : uniquePaths([cwd, tmpdir()]);
+  return { ...base, writableRoots: { kind: "within", roots } };
 }
