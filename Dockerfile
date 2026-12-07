@@ -44,10 +44,11 @@ RUN corepack pnpm --version >/dev/null \
  && pnpm install --frozen-lockfile
 
 # proxy.ts is compiled into .next (next 16 middleware) so it must be here.
-COPY tsconfig.json next.config.ts postcss.config.mjs tailwind.config.ts proxy.ts ./
+COPY tsconfig.json next.config.ts postcss.config.mjs tailwind.config.ts proxy.ts external-packages.js ./
 
 # Source. extensions/ is intentionally skipped: pi loads them from disk at runtime.
 COPY app/        ./app
+COPY bin/        ./bin
 COPY components/ ./components
 COPY hooks/      ./hooks
 COPY lib/        ./lib
@@ -168,7 +169,9 @@ RUN set -eux; \
 
 COPY --from=builder   /app/.next    ./.next
 COPY --from=builder   /app/public   ./public
+COPY --from=builder   /app/bin      ./bin
 COPY --from=builder   /app/next.config.ts  ./
+COPY --from=builder   /app/external-packages.js  ./
 COPY --from=prod-deps /app/node_modules    ./node_modules
 COPY --from=prod-deps /app/package.json    ./
 
