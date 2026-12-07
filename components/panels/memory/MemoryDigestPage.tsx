@@ -4,6 +4,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { useMemoryPanel } from "@/lib/client/memory-panel";
+import { MemoryDreams } from "./MemoryDreams";
 import styles from "./memory.module.css";
 
 export function MemoryDigestPage() {
@@ -35,6 +36,7 @@ export function MemoryDigestPage() {
             {t("Sessions read memory once when they start, so edits show up in the next session.")}
           </div>
         </div>
+        <MemoryDreams />
       </div>
     </MainViewContainer>
   );

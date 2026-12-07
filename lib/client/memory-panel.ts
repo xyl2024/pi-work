@@ -8,11 +8,15 @@ import {
 import {
   MemoryConflictError,
   MemoryDisabledError,
+  MemoryDreamBusyError,
   createMemoryNote as createMemoryNoteRequest,
   deleteMemoryNote as deleteMemoryNoteRequest,
+  fetchMemoryDreamRun,
+  fetchMemoryDreams,
   fetchMemoryNote,
   fetchMemoryNotes,
   saveMemoryNote as saveMemoryNoteRequest,
+  startMemoryDream as startMemoryDreamRequest,
 } from "./memory-io";
 import { errorMessage } from "@/lib/shared/error-message";
 import { memoryNoteFileName, type MemoryNoteDraft } from "@/lib/shared/memory-note";
@@ -26,6 +30,7 @@ import {
   type MemoryNoteSourceRef,
 } from "@/lib/shared/memory-view";
 import type { MainViewLeaveIntent } from "@/lib/shared/main-view-leave";
+import type { MemoryDreamRunResponse, MemoryDreamsResponse } from "@/lib/shared/memory-dream";
 import { registerMainViewLeaveGuard, requestMainViewLeave } from "./main-view-leave";
 
 export type MemoryPage = { kind: "browse" };
@@ -76,6 +81,14 @@ export interface MemoryViewState {
   createError: string | null;
   deleting: boolean;
   deleteError: string | null;
+  dreams: MemoryDreamsResponse | null;
+  dreamsLoading: boolean;
+  dreamsError: string | null;
+  startingDream: boolean;
+  openDreamRunId: string | null;
+  dreamRecord: MemoryDreamRunResponse | null;
+  dreamRecordLoading: boolean;
+  dreamRecordError: string | null;
 }
 
 const CLEARED_DETAIL: Pick<
@@ -129,6 +142,14 @@ const INITIAL: MemoryViewState = {
   ...EMPTY_DRAFT_STATE,
   deleting: false,
   deleteError: null,
+  dreams: null,
+  dreamsLoading: false,
+  dreamsError: null,
+  startingDream: false,
+  openDreamRunId: null,
+  dreamRecord: null,
+  dreamRecordLoading: false,
+  dreamRecordError: null,
 };
 
 const ROOT_PAGE: MemoryPage = { kind: "browse" };
@@ -409,13 +430,96 @@ function requestMemoryLeave(intent: MainViewLeaveIntent): Promise<boolean> {
   return requestMainViewLeave({ view: "memory", intent });
 }
 
+const DREAM_POLL_MS = 3_000;
+
+let dreamPollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearDreamPoll(): void {
+  if (dreamPollTimer === null) return;
+  clearTimeout(dreamPollTimer);
+  dreamPollTimer = null;
+}
+
+function scheduleDreamPoll(): void {
+  if (dreamPollTimer !== null) return;
+  dreamPollTimer = setTimeout(() => {
+    dreamPollTimer = null;
+    void refreshMemoryDreams();
+  }, DREAM_POLL_MS);
+}
+
+export async function refreshMemoryDreams(): Promise<void> {
+  const wasRunning = memoryPanel.get().dreams?.running != null;
+  try {
+    const dreams = await fetchMemoryDreams();
+    memoryPanel.patch({ dreams, dreamsLoading: false, dreamsError: null });
+    if (dreams.running !== null) {
+      scheduleDreamPoll();
+      return;
+    }
+    clearDreamPoll();
+    if (wasRunning) await refreshList();
+  } catch (e) {
+    memoryPanel.patch({ dreamsLoading: false, dreamsError: errorMessage(e) });
+  }
+}
+
+export function loadMemoryDreams(): void {
+  memoryPanel.patch({ dreamsLoading: true, dreamsError: null });
+  void refreshMemoryDreams();
+}
+
+export async function startMemoryDream(): Promise<void> {
+  const state = memoryPanel.get();
+  if (state.startingDream || state.dreams?.running != null) return;
+  memoryPanel.patch({ startingDream: true, dreamsError: null });
+  try {
+    await startMemoryDreamRequest();
+    memoryPanel.patch({ startingDream: false });
+    await refreshMemoryDreams();
+  } catch (e) {
+    if (e instanceof MemoryDreamBusyError) {
+      memoryPanel.patch({ startingDream: false });
+      await refreshMemoryDreams();
+      return;
+    }
+    memoryPanel.patch({ startingDream: false, dreamsError: errorMessage(e) });
+  }
+}
+
+export function toggleMemoryDreamRun(runId: string): void {
+  const state = memoryPanel.get();
+  if (state.openDreamRunId === runId) {
+    memoryPanel.patch({
+      openDreamRunId: null,
+      dreamRecord: null,
+      dreamRecordLoading: false,
+      dreamRecordError: null,
+    });
+    return;
+  }
+  memoryPanel.patch({ openDreamRunId: runId, dreamRecord: null, dreamRecordLoading: true, dreamRecordError: null });
+  void (async () => {
+    try {
+      const record = await fetchMemoryDreamRun(runId);
+      if (memoryPanel.get().openDreamRunId !== runId) return;
+      memoryPanel.patch({ dreamRecord: record, dreamRecordLoading: false });
+    } catch (e) {
+      if (memoryPanel.get().openDreamRunId !== runId) return;
+      memoryPanel.patch({ dreamRecordLoading: false, dreamRecordError: errorMessage(e) });
+    }
+  })();
+}
+
 const memoryAdapter: PanelViewAdapter<MemoryViewState, MemoryPage, void, void> = {
   kind: "memory",
   initial: INITIAL,
   rootPage: ROOT_PAGE,
   loadPolicy: "once",
   key: () => "memory",
-  release() {},
+  release() {
+    clearDreamPoll();
+  },
   async load(_key, { patch, signal }) {
     patch({
       loading: true,
@@ -436,6 +540,7 @@ const memoryAdapter: PanelViewAdapter<MemoryViewState, MemoryPage, void, void> =
         digest: data.digest,
         diagnostics: data.diagnostics,
       });
+      void refreshMemoryDreams();
     } catch (e) {
       if (e instanceof MemoryDisabledError) {
         patch({ loading: false, loaded: true, disabled: true });

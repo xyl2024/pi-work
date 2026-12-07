@@ -5,6 +5,11 @@ import type {
   MemoryNoteDetailResponse,
   MemoryNotesResponse,
 } from "@/lib/shared/memory-view";
+import type {
+  MemoryDreamRunResponse,
+  MemoryDreamsResponse,
+  MemoryDreamStartResponse,
+} from "@/lib/shared/memory-dream";
 
 export class MemoryDisabledError extends Error {
   constructor() {
@@ -97,4 +102,34 @@ export async function deleteMemoryNote(file: string): Promise<{ deleted: true }>
   return request<{ deleted: true }>(`/api/memory/note?file=${encodeURIComponent(file)}`, {
     method: "DELETE",
   });
+}
+
+export class MemoryDreamBusyError extends Error {
+  readonly runningSince: number | null;
+
+  constructor(runningSince: number | null) {
+    super("A memory dream is already running");
+    this.name = "MemoryDreamBusyError";
+    this.runningSince = runningSince;
+  }
+}
+
+export async function fetchMemoryDreams(signal?: AbortSignal): Promise<MemoryDreamsResponse> {
+  return request<MemoryDreamsResponse>("/api/memory/dreams", { signal });
+}
+
+export async function startMemoryDream(): Promise<MemoryDreamStartResponse> {
+  const res = await fetch("/api/memory/dreams/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const body = (await res.json().catch(() => ({}))) as Partial<MemoryDreamStartResponse> & { error?: string };
+  if (res.status === 409) throw new MemoryDreamBusyError(body.runningSince ?? null);
+  if (res.status === 404) throw new MemoryDisabledError();
+  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return { started: body.started === true, runId: body.runId ?? null, runningSince: body.runningSince ?? null };
+}
+
+export async function fetchMemoryDreamRun(runId: string): Promise<MemoryDreamRunResponse> {
+  return request<MemoryDreamRunResponse>(`/api/memory/dreams/${encodeURIComponent(runId)}`);
 }
