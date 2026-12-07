@@ -167,7 +167,6 @@ export const rightPanels = {
   "Open in settings": "去设置开启",
   "No memory notes yet.": "还没有记忆笔记。",
   "Nothing archived yet.": "归档区还是空的。",
-  "Failed to load memory files": "加载记忆失败",
   "New note": "新建笔记",
   "New memory note": "新建记忆笔记",
   "{n} notes": "{n} 条笔记",
