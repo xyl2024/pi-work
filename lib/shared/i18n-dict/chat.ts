@@ -306,7 +306,7 @@ export const chat = {
   "Append": "追加",
   "Memory": "记忆",
   "Memory guidance": "记忆指引",
-  "Memory index": "记忆索引",
+  "Memory digest": "记忆提要",
 
   "Auto-name": "自动命名",
   "Auto-name session": "自动命名会话",
