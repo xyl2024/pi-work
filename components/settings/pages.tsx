@@ -18,6 +18,7 @@ import { AssistantSection } from "./sections/AssistantSection";
 import { TextSelectionToolbarSection } from "./sections/TextSelectionToolbarSection";
 import { FilePreviewSection } from "./sections/FilePreviewSection";
 import { RetrySection } from "./sections/RetrySection";
+import { NewSessionPermissionsSection } from "./sections/NewSessionPermissionsSection";
 import { SuggestedPromptSection } from "./sections/SuggestedPromptSection";
 import { NetworkProxySection } from "./sections/NetworkProxySection";
 import { DeepSeekKeySection } from "./sections/DeepSeekKeySection";
@@ -63,6 +64,9 @@ export const SETTINGS_PAGES = {
   subagent: ({ pageCache }) => <SubagentSection pageCache={pageCache} />,
   compaction: ({ pageCache }) => <CompactionSection pageCache={pageCache} />,
   retry: ({ pageCache }) => <RetrySection pageCache={pageCache} />,
+  "new-session-permissions": ({ config, apply }) => (
+    <NewSessionPermissionsSection config={config} apply={apply} />
+  ),
   "suggested-prompt": ({ config, apply }) => (
     <SuggestedPromptSection config={config} apply={apply} />
   ),

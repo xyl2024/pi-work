@@ -7,6 +7,7 @@ import { readLastUsedModel, writeLastUsedModel } from "@/lib/client/last-used-mo
 import { useToast } from "@/components/ui/Toast";
 import { useI18n } from "../useI18n";
 import { usePendingPermissionsRef } from "../usePendingPermissions";
+import { useEnsureSettings } from "../settingsStore";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
 import { setSessionSandboxPolicy } from "../sandboxPolicyStore";
 import {
@@ -36,8 +37,8 @@ import type { SessionEvent, SessionRuntimeInput } from "@/lib/shared/session-eve
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import {
-  DEFAULT_SANDBOX_MODE,
   DEFAULT_SANDBOX_POLICY,
+  sameSandboxPolicy,
   type SandboxMode,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
@@ -138,8 +139,17 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [modelThinkingLevels, setModelThinkingLevels] = useState<Record<string, string[]>>({});
   const [modelThinkingLevelMaps, setModelThinkingLevelMaps] = useState<Record<string, Record<string, string | null>>>({});
   const [newSessionModel, setNewSessionModelState] = useState<{ provider: string; modelId: string } | null>(null);
-  const [newSessionSandboxMode, setNewSessionSandboxMode] =
-    useState<SandboxMode>(DEFAULT_SANDBOX_MODE);
+  const settings = useEnsureSettings();
+  const [newSessionSandboxPolicy, setNewSessionSandboxPolicy] =
+    useState<SandboxPolicy>(DEFAULT_SANDBOX_POLICY);
+  const newSessionSandboxTouchedRef = useRef(false);
+  const defaultNewSessionSandboxPolicy = settings?.new_session_sandbox ?? DEFAULT_SANDBOX_POLICY;
+  useEffect(() => {
+    if (!isNew || newSessionSandboxTouchedRef.current) return;
+    setNewSessionSandboxPolicy((prev) =>
+      sameSandboxPolicy(prev, defaultNewSessionSandboxPolicy) ? prev : defaultNewSessionSandboxPolicy,
+    );
+  }, [isNew, defaultNewSessionSandboxPolicy]);
   const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...DEFAULT_CWD_TOOL_NAMES]);
   useEffect(() => {
     if (!isNew || !newSessionCwd) return;
@@ -200,7 +210,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const currentModel = currentModelOverride ?? data?.context.model ?? pendingModel ?? null;
   const displayModel = isNew ? newSessionModel : currentModel;
   const sandboxPolicy: SandboxPolicy = isNew
-    ? { ...runtimeState.sandboxPolicy, mode: newSessionSandboxMode }
+    ? newSessionSandboxPolicy
     : runtimeState.sandboxPolicy;
 
   const availableThinkingLevels = displayModel
@@ -406,7 +416,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
             ...(piImages?.length ? { images: piImages } : {}),
             ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
             thinkingLevel: runtimeState.thinkingLevel,
-            sandboxMode: newSessionSandboxMode,
+            sandboxMode: newSessionSandboxPolicy.mode,
+            sandboxApproval: newSessionSandboxPolicy.approval,
             ...(assistantSession ? { assistant: true } : {}),
           }),
         });
@@ -417,7 +428,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
         connectEvents(realId);
         refreshSystemPrompt();
         patchRuntime("awaitingFirstAssistant", true);
-        patchRuntime("sandboxPolicy", { ...DEFAULT_SANDBOX_POLICY, mode: newSessionSandboxMode });
+        patchRuntime("sandboxPolicy", newSessionSandboxPolicy);
         sandboxPolicyKnownRef.current = true;
         onSessionCreated?.({
           id: realId,
@@ -429,9 +440,9 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
           messageCount: 1,
           firstMessage: message,
           running: false,
-          ...(newSessionSandboxMode !== DEFAULT_SANDBOX_POLICY.mode
-            ? { sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY, mode: newSessionSandboxMode } }
-            : {}),
+          ...(sameSandboxPolicy(newSessionSandboxPolicy, DEFAULT_SANDBOX_POLICY)
+            ? {}
+            : { sandboxPolicy: newSessionSandboxPolicy }),
         });
         if (parseSkillCommands(message)) void loadSession(realId);
       } else if (session) {
@@ -459,7 +470,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       return false;
     }
     return true;
-  }, [isNew, newSessionCwd, newSessionModel, newSessionSandboxMode, currentModel, toolSelection, runtimeState.thinkingLevel, session, assistantSession, closeEvents, connectEvents, ensureEventsConnected, isAgentRunning, loadSession, onSessionCreated, patchRuntime, refreshSystemPrompt, setAgentPhase, setAgentRunningSync, setCompactingSync, setMessages, setRuntimeError, showToast, streamingKey, t]);
+  }, [isNew, newSessionCwd, newSessionModel, newSessionSandboxPolicy, currentModel, toolSelection, runtimeState.thinkingLevel, session, assistantSession, closeEvents, connectEvents, ensureEventsConnected, isAgentRunning, loadSession, onSessionCreated, patchRuntime, refreshSystemPrompt, setAgentPhase, setAgentRunningSync, setCompactingSync, setMessages, setRuntimeError, showToast, streamingKey, t]);
 
   const handleSteer = useCallback(async (message: string, images?: AttachedImage[]) => {
     const sid = sessionIdRef.current;
@@ -568,7 +579,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     const sid = sessionIdRef.current;
     const current = runtimeStateRef.current;
     if (!sid) {
-      setNewSessionSandboxMode(mode);
+      newSessionSandboxTouchedRef.current = true;
+      setNewSessionSandboxPolicy((prev) => ({ ...prev, mode }));
       return;
     }
     if (current.isBackgroundSession) return;

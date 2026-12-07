@@ -4,6 +4,8 @@ import type { AgentHostLink } from "@/lib/server/agent-host/link";
 import type { SessionRuntime, SessionRuntimeCommand } from "@/lib/shared/session-runtime";
 import type { AgentHostOpenSessionRequest } from "@/lib/shared/agent-host-protocol";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
+import { createSandbox } from "./sandbox";
+import { writeConfig, readConfig } from "@/lib/server/config";
 
 const mocks = vi.hoisted(() => ({
   supervisor: { link: vi.fn() },
@@ -84,6 +86,7 @@ function newSessionRequest(body: Record<string, unknown>): Request {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  createSandbox("pi-work-agent-new-session-");
   delete process.env.PI_WORK_AGENT_IN_PROCESS;
   mocks.supervisor.link.mockReset();
 });
@@ -156,16 +159,50 @@ describe("POST /api/agent/new in the agent host mode", () => {
     expect(wired.sessions).toHaveLength(0);
   });
 
-  it("starts on the default policy when the draft picks no mode", async () => {
+  it("starts on the configured default policy when the draft carries no policy", async () => {
     const wired = wireHost();
     mocks.supervisor.link.mockReturnValue(wired.link);
+    writeConfig({ ...readConfig(), new_session_sandbox: { mode: "read-only", approval: "never" } });
 
     const response = await POST(newSessionRequest({ cwd: process.cwd(), type: "get_state" }));
+    expect(response.status).toBe(200);
+
+    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
+      mode: "read-only",
+      approval: "never",
+    });
+  });
+
+  it("lets the draft override the configured approval policy", async () => {
+    const wired = wireHost();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+    writeConfig({ ...readConfig(), new_session_sandbox: { mode: "read-only", approval: "never" } });
+
+    const response = await POST(newSessionRequest({
+      cwd: process.cwd(),
+      type: "get_state",
+      sandboxMode: "workspace-write",
+      sandboxApproval: "ask",
+    }));
     expect(response.status).toBe(200);
 
     expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
       mode: "workspace-write",
       approval: "ask",
     });
+  });
+
+  it("rejects an approval policy that is not one of the two", async () => {
+    const wired = wireHost();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+
+    const response = await POST(newSessionRequest({
+      cwd: process.cwd(),
+      type: "get_state",
+      sandboxApproval: "sometimes",
+    }));
+
+    expect(response.status).toBe(400);
+    expect(wired.sessions).toHaveLength(0);
   });
 });

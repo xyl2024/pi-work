@@ -1,5 +1,6 @@
 import type { FileViewerConfig } from "./file-viewer-limits";
 import type { RightSideBarConfig } from "./right-bar";
+import type { SandboxPolicy } from "./sandbox-policy";
 
 export type AgentLanguage = "en" | "zh";
 
@@ -67,6 +68,7 @@ export interface PiWorkConfig {
   visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
   experimental: ExperimentalConfig;
+  new_session_sandbox: SandboxPolicy;
   tips: string[] | null;
 }
 

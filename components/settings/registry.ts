@@ -23,6 +23,7 @@ export type SettingsSectionId =
   | "compaction"
   | "subagent"
   | "retry"
+  | "new-session-permissions"
   | "suggested-prompt"
   | "network-proxy"
   | "deepseek-key"
@@ -69,6 +70,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   { id: "compaction", labelKey: "Context compaction", group: "agent", icon: "compress" },
   { id: "subagent", labelKey: "Subagent settings", group: "agent", icon: "conversationTree" },
   { id: "retry", labelKey: "Agent retry", group: "agent", icon: "refresh" },
+  { id: "new-session-permissions", labelKey: "New session permissions", group: "agent", icon: "shield" },
   { id: "suggested-prompt", labelKey: "Suggested prompt", group: "agent", icon: "star" },
 
   { id: "network-proxy", labelKey: "Network proxy", group: "integrations", icon: "globe" },

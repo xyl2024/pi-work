@@ -18,6 +18,7 @@ import {
   type UiSoundsConfig,
 } from "../shared/config-types";
 import { DEFAULT_UI_SOUND_EVENTS } from "../shared/ui-sounds-defaults";
+import { DEFAULT_SANDBOX_POLICY, parseSandboxPolicy } from "../shared/sandbox-policy";
 import type { NetworkProxyConfig } from "../shared/config-types";
 import {
   FILE_VIEWER_LIMITS,
@@ -128,6 +129,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   visual_replies: { enabled: true },
   assistant: { ...DEFAULT_ASSISTANT },
   experimental: { ...DEFAULT_EXPERIMENTAL },
+  new_session_sandbox: { ...DEFAULT_SANDBOX_POLICY },
   tips: null,
 };
 
@@ -374,6 +376,7 @@ export function readConfig(): PiWorkConfig {
         visual_replies: parseVisualReplies(cfg.visual_replies),
         assistant: parseAssistant(cfg.assistant),
         experimental: parseExperimental(cfg.experimental),
+        new_session_sandbox: parseSandboxPolicy(cfg.new_session_sandbox),
         tips: parseTips(cfg.tips),
       },
       statConfig(),

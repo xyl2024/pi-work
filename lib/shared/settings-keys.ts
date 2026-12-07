@@ -13,6 +13,7 @@ import type {
 } from "./config-types";
 import type { FileViewerConfig } from "./file-viewer-limits";
 import type { RightSideBarConfig } from "./right-bar";
+import type { SandboxPolicy } from "./sandbox-policy";
 
 export const SETTINGS_OWNED_KEYS = [
   "agent_language",
@@ -28,6 +29,7 @@ export const SETTINGS_OWNED_KEYS = [
   "visual_replies",
   "assistant",
   "experimental",
+  "new_session_sandbox",
   "tips",
 ] as const satisfies readonly (keyof PiWorkConfig)[];
 
@@ -47,6 +49,7 @@ export type SettingsPatch = Partial<{
   visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
   experimental: ExperimentalConfig;
+  new_session_sandbox: SandboxPolicy;
   tips: string[] | null;
 }>;
 

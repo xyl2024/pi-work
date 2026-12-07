@@ -166,6 +166,9 @@ export const settings = {
   "{seconds}s, {seconds2}s, {seconds3}s… (exponential, max {max} retries)": "{seconds}s, {seconds2}s, {seconds3}s…（指数退避，最多 {max} 次）",
   "Applies to new sessions only — active sessions keep their current settings.": "只对新会话生效——当前会话仍使用原有设置。",
 
+  "New session permissions": "新会话权限",
+  "What a new session starts with. Sessions already open keep the permission they were given.": "新建会话从哪一档开始；已经打开的会话保持它们各自的权限。",
+
   "Context compaction": "上下文压缩",
   "Auto compaction": "自动压缩",
   "Reserve tokens": "预留 tokens",

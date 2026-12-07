@@ -19,7 +19,7 @@ dangerous_patterns:
 三件事接替了它：
 
 - **规则与超时** → 沙箱模式（只读 / 可写当前项目 / 完全访问）+ 审批策略（`ask` / `never`）。能不能跑由「这次要写动的路径在不在可写根内」回答，不再由命令正则回答。
-- **`full_access_by_default`** → 没有替代配置。新建会话固定从「可写当前项目 + 询问」开始（`DEFAULT_SANDBOX_POLICY`），要更宽的档就在会话里选，或让模型走一次性升级。
+- **`full_access_by_default`** → 新键 `new_session_sandbox: { mode, approval }`（设置页「Agent › 新会话权限」，见 ADR-0121）。不配时新建会话仍从「可写当前项目 + 询问」开始；它只决定新会话的起点，不改已开会话、子代理、定时任务的权限。
 - **自保护**（`pkill node`、`kill $PPID`、`fuser -k <本服务端口>`、`shutdown`）仍不可配，任何模式下都硬拦。它不读也不认这份配置。
 
 ## 版本策略

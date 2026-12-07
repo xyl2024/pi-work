@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { existsSync } from "fs";
 import { startSessionRuntime } from "@/lib/server/session-runtime-open";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
+import { readConfig } from "@/lib/server/config";
 import {
-  DEFAULT_APPROVAL_POLICY,
-  DEFAULT_SANDBOX_POLICY,
+  isApprovalPolicy,
   isSandboxMode,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
       toolCount: command.toolNames === "all" ? "all" : Array.isArray(command.toolNames) ? command.toolNames.length : undefined,
       thinkingLevel: typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined,
       sandboxMode: typeof command.sandboxMode === "string" ? command.sandboxMode : undefined,
+      sandboxApproval: typeof command.sandboxApproval === "string" ? command.sandboxApproval : undefined,
     });
 
     if (!cwd || typeof cwd !== "string") {
@@ -39,12 +40,18 @@ export async function POST(req: Request) {
       log.warn("new agent session rejected", { cwd, reason: "unknown sandbox mode", durationMs: elapsedMs(startedAt) });
       return NextResponse.json({ error: `Unknown sandbox mode: ${String(body.sandboxMode)}` }, { status: 400 });
     }
+    if (body.sandboxApproval !== undefined && !isApprovalPolicy(body.sandboxApproval)) {
+      log.warn("new agent session rejected", { cwd, reason: "unknown approval policy", durationMs: elapsedMs(startedAt) });
+      return NextResponse.json({ error: `Unknown approval policy: ${String(body.sandboxApproval)}` }, { status: 400 });
+    }
 
-    const { provider, modelId, toolNames, thinkingLevel, sandboxMode, assistant, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | "all"; thinkingLevel?: string; sandboxMode?: unknown; assistant?: unknown; [key: string]: unknown };
+    const { provider, modelId, toolNames, thinkingLevel, sandboxMode, sandboxApproval, assistant, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | "all"; thinkingLevel?: string; sandboxMode?: unknown; sandboxApproval?: unknown; assistant?: unknown; [key: string]: unknown };
 
-    const sandboxPolicy: SandboxPolicy = isSandboxMode(sandboxMode)
-      ? { mode: sandboxMode, approval: DEFAULT_APPROVAL_POLICY }
-      : { ...DEFAULT_SANDBOX_POLICY };
+    const defaultPolicy = readConfig().new_session_sandbox;
+    const sandboxPolicy: SandboxPolicy = {
+      mode: isSandboxMode(sandboxMode) ? sandboxMode : defaultPolicy.mode,
+      approval: isApprovalPolicy(sandboxApproval) ? sandboxApproval : defaultPolicy.approval,
+    };
 
     const tempKey = `__new__${Date.now()}`;
     const { runtime: session, realSessionId } = await startSessionRuntime({

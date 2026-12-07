@@ -96,6 +96,21 @@ describe("config: in-process cache", () => {
   it("owns the memory settings key", () => {
     expect(isSettingsOwnedKey("memory")).toBe(true);
   });
+
+  it("reads the new session sandbox policy and falls back when it is malformed", () => {
+    rmSync(configPath, { force: true });
+    expect(readConfig().new_session_sandbox).toEqual({ mode: "workspace-write", approval: "ask" });
+
+    writeFileSync(configPath, "new_session_sandbox:\n  mode: read-only\n  approval: never\n", "utf8");
+    expect(readConfig().new_session_sandbox).toEqual({ mode: "read-only", approval: "never" });
+
+    writeFileSync(configPath, "new_session_sandbox:\n  mode: yolo\n  approval: ask\n", "utf8");
+    expect(readConfig().new_session_sandbox).toEqual({ mode: "workspace-write", approval: "ask" });
+  });
+
+  it("owns the new session sandbox settings key", () => {
+    expect(isSettingsOwnedKey("new_session_sandbox")).toBe(true);
+  });
 });
 
 describe("config: right-side-bar keys that left the registry", () => {
