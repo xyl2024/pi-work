@@ -5,6 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { PrimaryButton } from "@/components/settings/controls";
 import {
   loadMemoryDreams,
+  retryMemoryDreams,
   startMemoryDream,
   toggleMemoryDreamRun,
   useMemoryPanel,
@@ -40,8 +41,8 @@ export function MemoryDreams() {
   const runs = dreams?.runs ?? [];
 
   useEffect(() => {
-    if (view.loaded && dreams === null && !view.dreamsLoading) loadMemoryDreams();
-  }, [view.loaded, dreams, view.dreamsLoading]);
+    if (view.dreamsError === null) loadMemoryDreams();
+  }, [view.loaded, dreams, view.dreamsLoading, view.dreamsError]);
 
   return (
     <section className={styles.dreams}>
@@ -67,7 +68,14 @@ export function MemoryDreams() {
       {running === null && last?.status === "success" && (
         <div className={styles.dreamsNote}>{t("Notes take effect in the next session.")}</div>
       )}
-      {view.dreamsError !== null && <div className={styles.dreamsError}>{view.dreamsError}</div>}
+      {view.dreamsError !== null && (
+        <div className={styles.dreamsError}>
+          {t("Dreaming history is unavailable: {reason}", { reason: view.dreamsError })}
+          <button type="button" className={styles.dreamsRetry} onClick={retryMemoryDreams}>
+            {t("Retry")}
+          </button>
+        </div>
+      )}
 
       {runs.length > 0 && (
         <div className={styles.dreamsRuns}>

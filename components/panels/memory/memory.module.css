@@ -209,3 +209,17 @@
   font-size: 11px;
   color: var(--text-dim);
 }
+
+.dreamsRetry {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dreamsRetry:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+}
