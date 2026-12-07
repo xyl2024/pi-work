@@ -1,42 +1,64 @@
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { planMemoryMigration } from "@/lib/shared/memory-two-tier";
+import {
+  MEMORY_ARCHIVE_SUFFIX,
+  MEMORY_DIR_NAME,
+  MEMORY_NOTES_DIR_NAME,
+  planMemoryNotesMigration,
+  type MemoryNotesMigrationPlan,
+} from "@/lib/shared/memory-note";
 import { createLogger } from "./logger";
 import { dataPath } from "./data-dir";
 import { writeFileAtomic } from "./atomic-write";
 
 const log = createLogger("memory/migration");
 
-const LEGACY_FILES = ["MEMORY.md", "USER.md"] as const;
+const LEGACY_INDEX_FILE = "INDEX.md";
+const LEGACY_DETAIL_FILES = [LEGACY_INDEX_FILE, "MEMORY.md", "USER.md"] as const;
 
-function readLegacyFile(dir: string, name: string): string | null {
-  const filePath = join(dir, name);
+function readOptional(filePath: string): string | null {
   if (!existsSync(filePath)) return null;
-  return readFileSync(filePath, "utf8");
+  try {
+    return readFileSync(filePath, "utf8");
+  } catch {
+    return null;
+  }
 }
 
-export function runMemoryMigration(memoryDir: string = dataPath("memory")): void {
-  try {
-    const memoryRaw = readLegacyFile(memoryDir, "MEMORY.md");
-    const userRaw = readLegacyFile(memoryDir, "USER.md");
-    if (memoryRaw === null && userRaw === null) return;
+function removeArchivedLegacyFiles(dir: string, plan: MemoryNotesMigrationPlan): void {
+  for (const archive of plan.archives) {
+    if (archive.to !== `${archive.from}${MEMORY_ARCHIVE_SUFFIX}`) continue;
+    renameSync(join(dir, archive.from), join(dir, archive.to));
+  }
+}
 
-    const plan = planMemoryMigration({ memoryRaw, userRaw });
-    if (plan) {
-      for (const file of [...plan.files, plan.index]) {
-        const targetPath = join(memoryDir, file.path);
-        if (existsSync(targetPath) && readFileSync(targetPath, "utf8").trim().length > 0) continue;
-        writeFileAtomic(targetPath, file.content);
-      }
+export function runMemoryMigration(memoryDir: string = dataPath(MEMORY_DIR_NAME)): void {
+  try {
+    const notesDir = join(memoryDir, MEMORY_NOTES_DIR_NAME);
+    const indexRaw = readOptional(join(memoryDir, LEGACY_INDEX_FILE));
+    const memoryRaw = readOptional(join(memoryDir, "MEMORY.md"));
+    const userRaw = readOptional(join(memoryDir, "USER.md"));
+    if (indexRaw === null && memoryRaw === null && userRaw === null) return;
+
+    const detailFiles: Record<string, string> = {};
+    for (const name of readdirSync(memoryDir)) {
+      if ((LEGACY_DETAIL_FILES as readonly string[]).includes(name)) continue;
+      if (!name.endsWith(".md")) continue;
+      const raw = readOptional(join(memoryDir, name));
+      if (raw !== null) detailFiles[name] = raw;
     }
-    for (const name of LEGACY_FILES) {
-      if (!existsSync(join(memoryDir, name))) continue;
-      renameSync(join(memoryDir, name), join(memoryDir, `${name}.bak`));
+
+    const existingNotes = existsSync(notesDir) ? readdirSync(notesDir).filter((name) => name.endsWith(".md")) : [];
+    const plan = planMemoryNotesMigration({ indexRaw, memoryRaw, userRaw, detailFiles, existingNotes });
+    if (plan === null) return;
+
+    for (const write of plan.writes) {
+      const target = join(notesDir, write.file);
+      if (existsSync(target) && readFileSync(target, "utf8").trim().length > 0) continue;
+      writeFileAtomic(target, write.content);
     }
+    removeArchivedLegacyFiles(memoryDir, plan);
   } catch (error) {
-    log.warn(
-      "memory migration failed, continuing:",
-      { error },
-    );
+    log.warn("memory migration failed, continuing:", { error });
   }
 }

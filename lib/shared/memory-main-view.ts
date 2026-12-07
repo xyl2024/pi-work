@@ -1,7 +1,7 @@
-import { MEMORY_DIR_NAME, MEMORY_INDEX_FILE } from "./memory-two-tier";
 import { filterMainViewRows } from "./main-view-filter";
 
-export { MEMORY_DIR_NAME, MEMORY_INDEX_FILE };
+export const MEMORY_DIR_NAME = "memory";
+export const MEMORY_INDEX_FILE = "INDEX.md";
 
 export interface MemoryFileEntry {
   file: string;

@@ -32,7 +32,7 @@ const ROW_LABELS: Record<string, string> = {
   append: "Append",
   memory: "Memory",
   "memory-guidance": "Memory guidance",
-  "memory-index": "Memory index",
+  "memory-digest": "Memory digest",
   cwd: "Current working directory",
   skills: "Skills",
   ...MESSAGE_ROW_LABELS,

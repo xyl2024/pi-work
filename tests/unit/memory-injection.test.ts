@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
@@ -9,25 +9,61 @@ import {
 } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
 import { readMemoryCwdOverrides, writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
-import { renderMemoryGuidance, renderMemoryEmptyState, MEMORY_INDEX_FILE, MEMORY_INDEX_HEADING } from "@/lib/shared/memory-two-tier";
+import {
+  MEMORY_DIGEST_BUDGET,
+  MEMORY_DIGEST_HEADING,
+  renderMemoryEmptyState,
+  renderMemoryNoteGuidance,
+  serializeMemoryNote,
+  type MemoryNoteDraft,
+} from "@/lib/shared/memory-note";
 
-function seedIndex(sandbox: Sandbox, content: string): string {
-  const file = join(sandbox.dataDir, "memory", MEMORY_INDEX_FILE);
-  mkdirSync(join(sandbox.dataDir, "memory"), { recursive: true });
-  writeFileSync(file, content, "utf8");
-  return file;
+function notesDir(sandbox: Sandbox): string {
+  return join(sandbox.dataDir, "memory", "notes");
 }
 
-function indexPath(sandbox: Sandbox): string {
-  return join(sandbox.dataDir, "memory", MEMORY_INDEX_FILE);
+function seedNote(sandbox: Sandbox, file: string, overrides: Partial<MemoryNoteDraft> = {}): void {
+  const dir = notesDir(sandbox);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, file),
+    serializeMemoryNote({
+      title: "内存是唯一瓶颈",
+      summary: "8G 内存，重活先看内存再动手",
+      scope: "machine",
+      state: "verified",
+      checked: "2026-12-06",
+      sources: ["01a24ab9-0000-7000-8000-000000000000:7fbad798"],
+      pinned: false,
+      body: "本机只有 8G 内存。",
+      ...overrides,
+    }),
+    "utf8",
+  );
 }
 
-function memoryDir(sandbox: Sandbox): string {
-  return join(sandbox.dataDir, "memory");
+function seedArchive(sandbox: Sandbox, file: string, overrides: Partial<MemoryNoteDraft> = {}): void {
+  const dir = join(notesDir(sandbox), "_archive");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, file),
+    serializeMemoryNote({
+      title: "作废的判断",
+      summary: "早就被推翻了",
+      scope: "machine",
+      state: "refuted",
+      checked: "2025-01-01",
+      sources: ["01a24ab9-0000-7000-8000-000000000000:7fbad798"],
+      pinned: false,
+      body: "",
+      ...overrides,
+    }),
+    "utf8",
+  );
 }
 
 function expectedGuidance(sandbox: Sandbox): string {
-  return renderMemoryGuidance(memoryDir(sandbox));
+  return renderMemoryNoteGuidance(notesDir(sandbox));
 }
 
 describe("memory injection: prompt placement", () => {
@@ -78,66 +114,69 @@ describe("memory injection: prompt placement", () => {
   });
 });
 
-describe("memory injection: block contents", () => {
-  it("injects guidance plus the current index when the index file has content", () => {
+describe("memory injection: digest contents", () => {
+  it("injects guidance plus one digest line per note", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
-    seedIndex(sandbox, "# 记忆索引\n\n- user-profile.md — 用户资料");
+    seedNote(sandbox, "bottleneck.md");
 
-    const block = loadMemoryPromptBlock(true)!;
+    const block = loadMemoryPromptBlock(true, "/work/plain")!;
 
     expect(block).toContain(expectedGuidance(sandbox));
-    expect(block).toContain(join(sandbox.dataDir, "memory", MEMORY_INDEX_FILE));
-    expect(block).toContain(MEMORY_INDEX_HEADING);
-    expect(block).toContain("- user-profile.md — 用户资料");
-    expect(block.indexOf(expectedGuidance(sandbox))).toBeLessThan(block.indexOf(MEMORY_INDEX_HEADING));
+    expect(block).toContain(MEMORY_DIGEST_HEADING);
+    expect(block).toContain("- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手（machine，2026-12-06）");
+    expect(block.indexOf(expectedGuidance(sandbox))).toBeLessThan(block.indexOf(MEMORY_DIGEST_HEADING));
+    expect(block).not.toContain("本机只有 8G 内存。");
   });
 
-  it("injects the empty-state guidance when the directory has no index file and creates nothing", () => {
+  it("injects the empty-state guidance when no note exists and creates nothing", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
 
-    const block = loadMemoryPromptBlock(true);
+    const block = loadMemoryPromptBlock(true, "/work/plain");
 
     expect(block).toContain(expectedGuidance(sandbox));
-    expect(block).toContain(renderMemoryEmptyState(memoryDir(sandbox)));
-    expect(block).not.toContain(MEMORY_INDEX_HEADING);
-    expect(existsSync(join(sandbox.dataDir, "memory"))).toBe(false);
+    expect(block).toContain(renderMemoryEmptyState());
+    expect(block).not.toContain(MEMORY_DIGEST_HEADING);
   });
 
-  it("treats a blank index file as the empty state", () => {
+  it("shows an unverified note as pending verification", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
-    seedIndex(sandbox, "   \n  ");
+    seedNote(sandbox, "guess.md", { sources: [], state: "verified", checked: null });
 
-    const block = loadMemoryPromptBlock(true);
+    const block = loadMemoryPromptBlock(true, "/work/plain")!;
 
-    expect(block).toContain(renderMemoryEmptyState(memoryDir(sandbox)));
-    expect(block).not.toContain(MEMORY_INDEX_HEADING);
+    expect(block).toContain("待核实");
+    expect(block).not.toContain("2026-12-06");
   });
 
-  it("injects nothing when the switch is off, even with an index on disk", () => {
+  it("skips a corrupt note, warns about it, and still injects the rest", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
-    seedIndex(sandbox, "# 记忆索引\n\n- user-profile.md — 用户资料");
-
-    expect(loadMemoryPromptBlock(false)).toBeNull();
-  });
-
-  it("injects nothing when the index file is unreadable", () => {
-    const sandbox = createSandbox("pi-work-memory-injection-");
-    mkdirSync(indexPath(sandbox), { recursive: true });
+    seedNote(sandbox, "bottleneck.md");
+    writeFileSync(join(notesDir(sandbox), "broken.md"), "没有 frontmatter 的笔记", "utf8");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
-      expect(loadMemoryPromptBlock(true)).toBeNull();
+      const block = loadMemoryPromptBlock(true, "/work/plain")!;
+
+      expect(block).toContain("内存是唯一瓶颈");
+      expect(warn).toHaveBeenCalled();
     } finally {
       warn.mockRestore();
     }
   });
 
-  it("keeps the block captured at session creation unchanged when the index changes later", () => {
+  it("injects nothing when the switch is off, even with notes on disk", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
-    seedIndex(sandbox, "# 记忆索引\n\n- 旧分类.md — 旧说明");
+    seedNote(sandbox, "bottleneck.md");
 
-    const captured = loadMemoryPromptBlock(true);
-    seedIndex(sandbox, "# 记忆索引\n\n- 新分类.md — 新说明");
+    expect(loadMemoryPromptBlock(false, "/work/plain")).toBeNull();
+  });
+
+  it("keeps the block captured at session creation unchanged when notes change later", () => {
+    const sandbox = createSandbox("pi-work-memory-injection-");
+    seedNote(sandbox, "bottleneck.md", { title: "旧标题" });
+
+    const captured = loadMemoryPromptBlock(true, "/work/plain")!;
+    seedNote(sandbox, "bottleneck.md", { title: "新标题" });
     const composed = composeAppendSystemPrompt({
       mode: "default",
       baseAppend: [],
@@ -146,32 +185,78 @@ describe("memory injection: block contents", () => {
       memoryBlock: captured,
     });
 
-    expect(loadMemoryPromptBlock(true)).toContain("新分类.md");
-    expect(composed.join("\n")).toContain("旧分类.md");
-    expect(composed.join("\n")).not.toContain("新分类.md");
+    expect(loadMemoryPromptBlock(true, "/work/plain")).toContain("新标题");
+    expect(composed.join("\n")).toContain("旧标题");
+    expect(composed.join("\n")).not.toContain("新标题");
+  });
+});
+
+describe("memory injection: scope filtering", () => {
+  it("shows user and machine notes everywhere and cwd notes only in their own directory", () => {
+    const sandbox = createSandbox("pi-work-memory-scope-");
+    seedNote(sandbox, "machine.md", { title: "机器范围笔记", scope: "machine" });
+    seedNote(sandbox, "user.md", { title: "用户范围笔记", scope: "user" });
+    seedNote(sandbox, "project.md", { title: "别的项目笔记", scope: "cwd:/work/other" });
+
+    const elsewhere = loadMemoryPromptBlock(true, "/work/plain")!;
+    const inProject = loadMemoryPromptBlock(true, "/work/other")!;
+
+    expect(elsewhere).toContain("机器范围笔记");
+    expect(elsewhere).toContain("用户范围笔记");
+    expect(elsewhere).not.toContain("别的项目笔记");
+    expect(inProject).toContain("别的项目笔记");
+  });
+
+  it("never shows archived notes", () => {
+    const sandbox = createSandbox("pi-work-memory-scope-");
+    seedNote(sandbox, "bottleneck.md");
+    seedArchive(sandbox, "refuted.md");
+
+    const block = loadMemoryPromptBlock(true, "/work/plain")!;
+
+    expect(block).toContain("内存是唯一瓶颈");
+    expect(block).not.toContain("作废的判断");
+  });
+});
+
+describe("memory injection: budget", () => {
+  it("truncates at 4000 characters and states how many notes were left out", () => {
+    const sandbox = createSandbox("pi-work-memory-budget-");
+    for (let index = 0; index < 400; index += 1) {
+      seedNote(sandbox, `note-${String(index).padStart(3, "0")}.md`, {
+        title: "标题".repeat(15),
+        summary: "摘要".repeat(20),
+      });
+    }
+
+    const block = loadMemoryPromptBlock(true, "/work/plain")!;
+    const digest = block.slice(block.indexOf(MEMORY_DIGEST_HEADING) + MEMORY_DIGEST_HEADING.length).trim();
+
+    expect(digest.length).toBeLessThanOrEqual(MEMORY_DIGEST_BUDGET);
+    expect(digest).toMatch(/另有 \d+ 条未列出/);
   });
 });
 
 describe("memory injection: cwd switch decides at session start", () => {
   it("injects when the global switch is on and the cwd is unrecorded", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    seedIndex(sandbox, "# 记忆索引\n\n- user-profile.md — 用户资料");
+    seedNote(sandbox, "bottleneck.md", { title: "机器范围笔记" });
 
     const session = resolveMemoryInjectionForSession("/work/plain", true);
 
     expect(session.enabled).toBe(true);
-    expect(session.block).toContain("- user-profile.md — 用户资料");
+    expect(session.block).toContain("机器范围笔记");
   });
 
-  it("injects nothing for a cwd recorded off and leaves the index file untouched", () => {
+  it("injects nothing for a cwd recorded off and leaves the notes untouched", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    const indexFile = seedIndex(sandbox, "# 记忆索引\n\n- user-profile.md — 用户资料");
+    seedNote(sandbox, "bottleneck.md");
     writeMemoryCwdEnabled("/work/secret", false);
 
     const session = resolveMemoryInjectionForSession("/work/secret", true);
 
     expect(session).toMatchObject({ enabled: false, block: null });
-    expect(readFileSync(indexFile, "utf8")).toContain("user-profile.md");
+    expect(readFileSync(join(notesDir(sandbox), "bottleneck.md"), "utf8")).toContain("内存是唯一瓶颈");
     expect(readMemoryCwdOverrides()).toEqual({ "/work/secret": false });
   });
 
@@ -183,7 +268,7 @@ describe("memory injection: cwd switch decides at session start", () => {
 
   it("cwd off overrides the global switch being on", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    seedIndex(sandbox, "# 记忆索引");
+    seedNote(sandbox, "bottleneck.md");
     writeMemoryCwdEnabled("/work/secret", false);
 
     expect(resolveMemoryInjectionForSession("/work/secret", true).enabled).toBe(false);
@@ -192,7 +277,7 @@ describe("memory injection: cwd switch decides at session start", () => {
 
   it("restores injection for the next session after turning the cwd back on", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    seedIndex(sandbox, "# 记忆索引\n\n- user-profile.md — 用户资料");
+    seedNote(sandbox, "bottleneck.md", { title: "机器范围笔记" });
     writeMemoryCwdEnabled("/work/secret", false);
 
     expect(resolveMemoryInjectionForSession("/work/secret", true).enabled).toBe(false);
@@ -201,12 +286,12 @@ describe("memory injection: cwd switch decides at session start", () => {
 
     const session = resolveMemoryInjectionForSession("/work/secret", true);
     expect(session.enabled).toBe(true);
-    expect(session.block).toContain("user-profile.md");
+    expect(session.block).toContain("机器范围笔记");
   });
 
   it("keeps memory off and logs a warning when the cwd override file is corrupt", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    seedIndex(sandbox, "# 记忆索引");
+    seedNote(sandbox, "bottleneck.md");
     writeFileSync(join(sandbox.dataDir, "memory-cwd.json"), "{ not json", "utf8");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -220,7 +305,7 @@ describe("memory injection: cwd switch decides at session start", () => {
 
   it("keeps a session created before the switch changed on its captured block", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    seedIndex(sandbox, "# 记忆索引\n\n- 旧分类.md — 旧说明");
+    seedNote(sandbox, "bottleneck.md", { title: "旧标题" });
 
     const existing = resolveMemoryInjectionForSession("/work/plain", true);
     const composed = composeAppendSystemPrompt({
@@ -234,6 +319,6 @@ describe("memory injection: cwd switch decides at session start", () => {
     writeMemoryCwdEnabled("/work/plain", false);
 
     expect(resolveMemoryInjectionForSession("/work/plain", true)).toMatchObject({ enabled: false, block: null });
-    expect(composed.join("\n")).toContain("旧分类.md");
+    expect(composed.join("\n")).toContain("旧标题");
   });
 });
