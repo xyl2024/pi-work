@@ -301,6 +301,20 @@ describe("memory dreaming", () => {
     expect(existsSync(join(h.dir, ".dream.lock"))).toBe(false);
   });
 
+  it("frees the lock when the run cannot be recorded", () => {
+    const h = harness({});
+    const recordRun = h.store.startRun;
+    h.store.startRun = () => {
+      throw new Error("the run cannot be recorded");
+    };
+
+    expect(() => h.manager.start()).toThrow("the run cannot be recorded");
+    expect(existsSync(join(h.dir, ".dream.lock"))).toBe(false);
+
+    h.store.startRun = recordRun;
+    expect(h.manager.start().started).toBe(true);
+  });
+
   it("writes one record per run under dreams and keeps the history ordered", async () => {
     let clock = Date.parse("2026-12-31T00:00:00.000Z");
     const h = harness({ now: () => new Date(clock) });

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { writeFileAtomic } from "./atomic-write";
 import { listMemoryNotes, readMemoryNote, writeMemoryNote } from "./memory-notes";
 import { acquireMemoryDreamLock, readMemoryDreamLock } from "./memory-dream-lock";
+import { writeMemoryDreamSandboxPolicy } from "./memory-dream-sandbox";
 import { errorMessage } from "@/lib/shared/error-message";
 import {
   MEMORY_DREAMS_DIR_NAME,
@@ -238,11 +239,11 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
         notesDir,
         workDir,
         planPath,
-        sandboxPolicy: {
-          mode: "workspace-write",
-          approval: "never",
-          roots: { writable: [workDir], readOnly: [notesDir, ...(deps.readOnlyRoots?.() ?? [])] },
-        },
+        sandboxPolicy: writeMemoryDreamSandboxPolicy({
+          workDir,
+          notesDir,
+          sessionDirs: deps.readOnlyRoots?.() ?? [],
+        }),
       });
       turnStatus = outcome.status;
       turnError = outcome.error;
@@ -346,18 +347,23 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
       };
     }
 
-    deps.store.startRun({
-      id: runId,
-      startedAt,
-      endedAt: null,
-      status: "running",
-      sessionId: null,
-      recordPath: null,
-      error: null,
-      durationMs: null,
-      tokens: null,
-      touched: null,
-    });
+    try {
+      deps.store.startRun({
+        id: runId,
+        startedAt,
+        endedAt: null,
+        status: "running",
+        sessionId: null,
+        recordPath: null,
+        error: null,
+        durationMs: null,
+        tokens: null,
+        touched: null,
+      });
+    } catch (error) {
+      lock.release();
+      throw error;
+    }
 
     const done = execute({
       runId,
