@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { statSync } from "node:fs";
 import { utimes } from "node:fs/promises";
 import { join } from "node:path";
@@ -275,6 +275,33 @@ describe("memory notes api", () => {
       new Request("http://localhost/api/memory/note?file=memory-budget.md", { method: "DELETE" }),
     );
     expect(missing.status).toBe(404);
+    resetPiWorkRuntimeState();
+  });
+
+  it("writes only under notes/ and leaves a legacy index file alone", async () => {
+    const sandbox = createSandbox("pi-work-memory-notes-api-");
+    setMemoryEnabled(true);
+    const memoryRoot = join(sandbox.dataDir, "memory");
+    mkdirSync(memoryRoot, { recursive: true });
+    const legacyIndex = join(memoryRoot, "INDEX.md");
+    const legacyRaw = "# 记忆索引\n\n- memory-budget.md — 8G 内存\n";
+    writeFileSync(legacyIndex, legacyRaw, "utf8");
+    seedNote(sandbox, "memory-budget.md");
+
+    const listed = (await json(await listNotes(listRequest()))) as { notes: { file: string }[] };
+    expect(listed.notes.map((note) => note.file)).toEqual(["memory-budget.md"]);
+
+    expect(
+      (
+        await deleteNote(
+          new Request("http://localhost/api/memory/note?file=memory-budget.md", { method: "DELETE" }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(readFileSync(legacyIndex, "utf8")).toBe(legacyRaw);
+
+    expect((await createNote(createRequest({ file: "fresh.md", draft: DRAFT }))).status).toBe(200);
+    expect(readdirSync(memoryRoot).sort()).toEqual(["INDEX.md", "notes"]);
     resetPiWorkRuntimeState();
   });
 });
