@@ -31,6 +31,8 @@ export interface MemoryNote {
 
 export type MemoryNoteDraft = Omit<MemoryNote, "file">;
 
+export type MemoryNoteDraftProblem = "title" | "summary" | "scope" | "state" | "checked";
+
 export interface MemoryNoteParseResult {
   note: MemoryNote | null;
   diagnostics: string[];
@@ -128,6 +130,22 @@ export function isMemoryNoteVisibleInScope(scope: string, cwd: string): boolean 
   return scope === `${SCOPE_CWD_PREFIX}${cwd}`;
 }
 
+export function isAllowedMemoryScope(scope: string): boolean {
+  return parseScope(scope) !== null;
+}
+
+export function memoryNoteDraftProblems(draft: MemoryNoteDraft): MemoryNoteDraftProblem[] {
+  const problems: MemoryNoteDraftProblem[] = [];
+  if (normalizeOneLine(draft.title) === "") problems.push("title");
+  if (normalizeOneLine(draft.summary) === "") problems.push("summary");
+  if (!isAllowedMemoryScope(draft.scope)) problems.push("scope");
+  if (draft.state !== "verified" && draft.state !== "unverified" && draft.state !== "refuted") {
+    problems.push("state");
+  }
+  if (draft.checked !== null && !DATE_PATTERN.test(draft.checked)) problems.push("checked");
+  return problems;
+}
+
 export function isArchivedMemoryFile(file: string): boolean {
   return file.split("/").includes(MEMORY_ARCHIVE_DIR_NAME);
 }
@@ -138,6 +156,13 @@ export function isAllowedMemoryNoteFileName(name: string): boolean {
   if (name.startsWith(".")) return false;
   if (!name.endsWith(".md")) return false;
   return name.length > ".md".length;
+}
+
+export function memoryNoteFileName(input: string): string | null {
+  const trimmed = input.trim();
+  if (trimmed === "") return null;
+  const named = trimmed.endsWith(".md") ? trimmed : `${trimmed}.md`;
+  return isAllowedMemoryNoteFileName(named) ? named : null;
 }
 
 export function parseMemoryNote(file: string, raw: string): MemoryNoteParseResult {
