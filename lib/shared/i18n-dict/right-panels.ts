@@ -226,6 +226,7 @@ export const rightPanels = {
   "Memory dream": "记忆整理",
   "Message from a memory dream": "来自记忆整理的消息",
   "never": "从未",
+  "Dreaming history is unavailable: {reason}": "读不到整理历史：{reason}",
   "What this note predicts, at most {n} characters": "这条笔记预测了什么，最多 {n} 字",
   "Markdown, at most {n} characters, never injected": "Markdown，最多 {n} 字，不会进提示词",
   "Pick a scope": "选一个范围",
