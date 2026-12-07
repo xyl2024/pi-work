@@ -30,6 +30,7 @@ import {
 import {
   loadMemoryDreams,
   memoryPanel,
+  retryMemoryDreams,
   startMemoryDream,
   toggleMemoryDreamRun,
 } from "@/lib/client/memory-panel";
@@ -103,11 +104,10 @@ describe("memory dreaming in the main view", () => {
   });
 
   it("does not start a second dream while one is running", async () => {
-    await openView();
     vi.mocked(fetchMemoryDreams).mockResolvedValue(
       dreams({ running: { runId: "run-1", startedAt: Date.parse("2026-12-30T10:00:00.000Z") }, last: null }),
     );
-    loadMemoryDreams();
+    await openView();
     await vi.waitFor(() => expect(memoryPanel.get().dreams?.running).not.toBeNull());
 
     await startMemoryDream();
@@ -140,6 +140,25 @@ describe("memory dreaming in the main view", () => {
 
     expect(memoryPanel.get().dreamsError).toBeNull();
     expect(memoryPanel.get().startingDream).toBe(false);
+  });
+
+  it("stops asking after a failed load and only retries on demand", async () => {
+    vi.mocked(fetchMemoryDreams).mockRejectedValue(new Error("network down"));
+    await openView();
+    await vi.waitFor(() => expect(memoryPanel.get().dreamsError).not.toBeNull());
+    loadMemoryDreams();
+    loadMemoryDreams();
+    await Promise.resolve();
+
+    expect(fetchMemoryDreams).toHaveBeenCalledTimes(1);
+    expect(memoryPanel.get().dreams).toBeNull();
+
+    vi.mocked(fetchMemoryDreams).mockResolvedValue(dreams());
+    retryMemoryDreams();
+    await vi.waitFor(() => expect(memoryPanel.get().dreams).not.toBeNull());
+
+    expect(fetchMemoryDreams).toHaveBeenCalledTimes(2);
+    expect(memoryPanel.get().dreamsError).toBeNull();
   });
 
   it("opens one dream record and closes it again", async () => {

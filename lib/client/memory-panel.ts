@@ -433,6 +433,7 @@ function requestMemoryLeave(intent: MainViewLeaveIntent): Promise<boolean> {
 const DREAM_POLL_MS = 3_000;
 
 let dreamPollTimer: ReturnType<typeof setTimeout> | null = null;
+let dreamsRefreshing = false;
 
 function clearDreamPoll(): void {
   if (dreamPollTimer === null) return;
@@ -449,6 +450,8 @@ function scheduleDreamPoll(): void {
 }
 
 export async function refreshMemoryDreams(): Promise<void> {
+  if (dreamsRefreshing) return;
+  dreamsRefreshing = true;
   const wasRunning = memoryPanel.get().dreams?.running != null;
   try {
     const dreams = await fetchMemoryDreams();
@@ -460,12 +463,23 @@ export async function refreshMemoryDreams(): Promise<void> {
     clearDreamPoll();
     if (wasRunning) await refreshList();
   } catch (e) {
+    clearDreamPoll();
     memoryPanel.patch({ dreamsLoading: false, dreamsError: errorMessage(e) });
+  } finally {
+    dreamsRefreshing = false;
   }
 }
 
 export function loadMemoryDreams(): void {
-  memoryPanel.patch({ dreamsLoading: true, dreamsError: null });
+  const state = memoryPanel.get();
+  if (!state.loaded || state.dreamsLoading || dreamsRefreshing) return;
+  if (state.dreams !== null || state.dreamsError !== null) return;
+  memoryPanel.patch({ dreamsLoading: true });
+  void refreshMemoryDreams();
+}
+
+export function retryMemoryDreams(): void {
+  memoryPanel.patch({ dreamsError: null, dreamsLoading: true });
   void refreshMemoryDreams();
 }
 
