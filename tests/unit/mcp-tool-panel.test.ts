@@ -29,8 +29,7 @@ vi.mock("@/components/main-view/MainViewButtons", () => ({
     h("button", props),
 }));
 
-import { createElement as h } from "react";
-import { createRoot } from "react-dom/client";
+import { act, createElement as h } from "react";import { createRoot } from "react-dom/client";
 import { McpToolTestPanel } from "@/components/panels/mcp/McpToolTestPanel";
 import type { McpToolInfo } from "@/lib/client/mcp-io";
 
@@ -41,6 +40,8 @@ const tool: McpToolInfo = {
 };
 
 describe("McpToolTestPanel", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
   const errors: unknown[] = [];
   vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
       errors.push(args);
@@ -58,8 +59,11 @@ describe("McpToolTestPanel", () => {
         errors.push(error);
       },
     });
-    root.render(h(McpToolTestPanel, { serverId: "s1", tool }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await act(async () => {
+      root.render(h(McpToolTestPanel, { serverId: "s1", tool }));
+    });
     expect(errors).toEqual([]);
+    await act(async () => root.unmount());
+    container.remove();
   });
 });
