@@ -24,15 +24,15 @@ function tempDir(prefix: string): string {
 }
 
 function within(roots: string[]): ResolvedSandboxPolicy {
-  return { mode: "workspace-write", approval: "ask", writableRoots: { kind: "within", roots } };
+  return { mode: "workspace-write", approval: "ask", writableRoots: { kind: "within", roots }, readOnlyRoots: [] };
 }
 
 function readOnly(): ResolvedSandboxPolicy {
-  return { mode: "read-only", approval: "ask", writableRoots: { kind: "none" } };
+  return { mode: "read-only", approval: "ask", writableRoots: { kind: "none" }, readOnlyRoots: [] };
 }
 
 function fullAccess(): ResolvedSandboxPolicy {
-  return { mode: "full-access", approval: "never", writableRoots: { kind: "anywhere" } };
+  return { mode: "full-access", approval: "never", writableRoots: { kind: "anywhere" }, readOnlyRoots: [] };
 }
 
 function toolContext(cwd: string): ExtensionToolContext {

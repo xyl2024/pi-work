@@ -10,7 +10,7 @@ import {
 import { sandboxDenialText } from "../../shared/sandbox-denial";
 import type { SandboxMode } from "../../shared/sandbox-policy";
 import type { SandboxEnforcement } from "./contracts";
-import { writableRootsAllow, type ResolvedSandboxPolicy } from "./policy";
+import { writableRootsAllow, isWithinPath, type ResolvedSandboxPolicy } from "./policy";
 
 export const FS_SANDBOX_DENIED = "FS_SANDBOX_DENIED";
 
@@ -107,11 +107,16 @@ export function fsSandboxEnforcement(policy: ResolvedSandboxPolicy): SandboxEnfo
 export function assertWritable(resolved: ResolvedSandboxPolicy, target: string): void {
   const roots = resolved.writableRoots;
   if (roots.kind === "anywhere") return;
+  let canonical: string;
   try {
-    if (writableRootsAllow(roots, canonicalTargetPath(target))) return;
+    canonical = canonicalTargetPath(target);
   } catch {
     throw new SandboxDeniedError(resolved.mode, target);
   }
+  if (resolved.readOnlyRoots.some((root) => isWithinPath(root, canonical))) {
+    throw new SandboxDeniedError(resolved.mode, target);
+  }
+  if (writableRootsAllow(roots, canonical)) return;
   throw new SandboxDeniedError(resolved.mode, target);
 }
 

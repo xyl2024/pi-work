@@ -81,7 +81,7 @@ import {
   type AskUserQuestionsCardState,
 } from "../shared/ask-user-questions-session";
 import { matchSelfKillCommand } from "./self-protection";
-import { isBackgroundSessionSource } from "../shared/session-source-marker";
+import { isBackgroundSessionSource, type RuntimeSessionSource } from "../shared/session-source-marker";
 import {
   DEFAULT_SANDBOX_POLICY,
   isSandboxMode,
@@ -999,7 +999,7 @@ export async function startRpcSession(
   sessionFile: string,
   cwd: string,
   toolNames?: ToolSelection,
-  source: "user" | "scheduled" | "subagent" | "h5" = "user",
+  source: RuntimeSessionSource = "user",
   options: StartRpcSessionOptions = {},
 ): Promise<StartedSessionRuntime> {
   const effectiveToolNames: ToolSelection =

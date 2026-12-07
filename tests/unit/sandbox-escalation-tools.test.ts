@@ -220,7 +220,7 @@ describe("a bash call that asks for a wider mode", () => {
 });
 
 function fsPolicy(roots: string[]): ResolvedSandboxPolicy {
-  return { mode: "workspace-write", approval: "ask", writableRoots: { kind: "within", roots } };
+  return { mode: "workspace-write", approval: "ask", writableRoots: { kind: "within", roots }, readOnlyRoots: [] };
 }
 
 function tempDir(prefix: string): string {
