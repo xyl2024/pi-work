@@ -212,6 +212,7 @@ export const rightPanels = {
   "Never dreamed yet": "还没整理过",
   "Last {when} · {status}": "上次 {when} · {status}",
   "Next: not scheduled": "下次：未排期",
+  "Next: {when}": "下次：{when}",
   "Notes take effect in the next session.": "改动会在下个会话生效。",
   "Unfinished": "未完成",
   "Skipped": "跳过",

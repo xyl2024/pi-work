@@ -252,6 +252,10 @@ export const settings = {
   "Offer follow-up questions after each reply.": "每次回复后给出可追问的问题建议。",
   "Let the agent keep notes about you and your work across sessions.":
     "让 agent 跨会话记住关于你和你的工作的笔记。",
+  "Only manual": "只手动",
+  "On a schedule": "定时",
+  "Tidying the notes in the background. Notes only ever move to the archive.":
+    "后台整理笔记；笔记只会被归档，不会被删掉。",
   "Base delay": "基础延迟",
   "Backoff sequence: {sequence}": "退避序列：{sequence}",
   "HTTP request timeout": "HTTP 请求超时",

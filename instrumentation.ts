@@ -22,6 +22,9 @@ export async function register(): Promise<void> {
   await safeBootstrap("allowed-roots", () => import("@/lib/server/file-access-prewarm"));
   await safeBootstrap("scheduler", () => import("@/lib/server/scheduler/startup"));
   await safeBootstrap("memory-migration", () => import("@/lib/server/memory-migration").then((m) => ({ bootstrap: () => m.runMemoryMigration() })));
+  await safeBootstrap("memory-dreams", () =>
+    import("@/lib/server/memory-dream-schedule-runtime").then((m) => ({ bootstrap: m.startMemoryDreamSchedule })),
+  );
   await safeBootstrap("subagents", () => import("@/lib/server/subagent-startup"));
   await safeBootstrap("terminal",  () => import("@/lib/server/terminal/startup"));
   await safeBootstrap("open-management", () => import("@/lib/server/open-management/startup"));

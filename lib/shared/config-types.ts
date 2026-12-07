@@ -1,4 +1,5 @@
 import type { FileViewerConfig } from "./file-viewer-limits";
+import type { MemoryDreamRhythm } from "./memory-dream-schedule";
 import type { RightSideBarConfig } from "./right-bar";
 import type { SandboxPolicy } from "./sandbox-policy";
 
@@ -14,6 +15,8 @@ export interface AppendSystemConfig {
 
 export interface MemoryConfig {
   enabled: boolean;
+  rhythm: MemoryDreamRhythm;
+  cron: string;
 }
 
 export interface VisualRepliesConfig {

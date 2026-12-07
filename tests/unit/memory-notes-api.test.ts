@@ -19,7 +19,7 @@ const CWD = "/home/xyl/pi-work";
 const SESSION = "01a24ab9-0000-7000-8000-000000000000";
 
 function setMemoryEnabled(enabled: boolean): void {
-  writeConfig({ ...readConfig(), memory: { enabled } });
+  writeConfig({ ...readConfig(), memory: { ...readConfig().memory, enabled } });
 }
 
 function notesDir(sandbox: Sandbox): string {

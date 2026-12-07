@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useSettings } from "@/hooks/settingsStore";
 import { PrimaryButton } from "@/components/settings/controls";
 import {
   loadMemoryDreams,
@@ -34,10 +35,13 @@ function dreamStatusColor(status: MemoryDreamRun["status"]): string {
 export function MemoryDreams() {
   const { t } = useI18n();
   const { view } = useMemoryPanel();
+  const settings = useSettings();
+  const dreamingOff = settings?.memory.rhythm === "off";
   const statusLabel = useDreamStatusLabel();
   const dreams = view.dreams;
   const running = dreams?.running ?? null;
   const last = dreams?.last ?? null;
+  const next = dreams?.next ?? null;
   const runs = dreams?.runs ?? [];
 
   useEffect(() => {
@@ -56,13 +60,19 @@ export function MemoryDreams() {
                 status: statusLabel(last),
               })}
         </span>
-        <span className={styles.dreamsMeta}>{t("Next: not scheduled")}</span>
-        <PrimaryButton
-          onClick={() => void startMemoryDream()}
-          disabled={running !== null || view.startingDream}
-        >
-          {running === null ? t("Dream now") : t("Dreaming…")}
-        </PrimaryButton>
+        <span className={styles.dreamsMeta}>
+          {next === null
+            ? t("Next: not scheduled")
+            : t("Next: {when}", { when: new Date(next).toLocaleString() })}
+        </span>
+        {!dreamingOff && (
+          <PrimaryButton
+            onClick={() => void startMemoryDream()}
+            disabled={running !== null || view.startingDream}
+          >
+            {running === null ? t("Dream now") : t("Dreaming…")}
+          </PrimaryButton>
+        )}
       </div>
 
       {running === null && last?.status === "success" && (

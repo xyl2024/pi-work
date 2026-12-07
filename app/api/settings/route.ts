@@ -13,6 +13,12 @@ import {
   isSandboxPolicy,
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
+import {
+  DEFAULT_MEMORY_DREAM_CRON,
+  isMemoryDreamRhythm,
+  memoryDreamCronAccepted,
+} from "@/lib/shared/memory-dream-schedule";
+import { rescheduleMemoryDreams, serverTimezone } from "@/lib/server/memory-dream-schedule-runtime";
 import { tipsValidationError } from "@/lib/shared/useful-tips";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
@@ -129,6 +135,17 @@ function validateMemory(
   const obj = raw as Record<string, unknown>;
   if (obj.enabled !== undefined && typeof obj.enabled !== "boolean") {
     return { ok: false, error: "memory.enabled must be a boolean" };
+  }
+  if (obj.rhythm !== undefined && !isMemoryDreamRhythm(obj.rhythm)) {
+    return { ok: false, error: "memory.rhythm must be one of off, manual, scheduled" };
+  }
+  if (obj.cron !== undefined && typeof obj.cron !== "string") {
+    return { ok: false, error: "memory.cron must be a string" };
+  }
+  const rhythm = isMemoryDreamRhythm(obj.rhythm) ? obj.rhythm : undefined;
+  const cron = typeof obj.cron === "string" && obj.cron.trim() !== "" ? obj.cron : DEFAULT_MEMORY_DREAM_CRON;
+  if (rhythm === "scheduled" && !memoryDreamCronAccepted(cron, serverTimezone())) {
+    return { ok: false, error: "memory.cron must be a cron expression" };
   }
   return { ok: true };
 }
@@ -408,7 +425,9 @@ export async function PUT(req: Request) {
       ...(isObject(body.suggested_prompt)
         ? { suggested_prompt: body.suggested_prompt as unknown as PiWorkConfig["suggested_prompt"] }
         : {}),
-      ...(isObject(body.memory) ? { memory: body.memory as unknown as PiWorkConfig["memory"] } : {}),
+      ...(isObject(body.memory)
+        ? { memory: { ...onDisk.memory, ...(body.memory as Partial<PiWorkConfig["memory"]>) } }
+        : {}),
       ...(isObject(body.visual_replies)
         ? { visual_replies: body.visual_replies as unknown as PiWorkConfig["visual_replies"] }
         : {}),
@@ -428,6 +447,7 @@ export async function PUT(req: Request) {
 
     writeConfig(next);
     applyNetworkProxy(next.network_proxy);
+    if (isObject(body.memory)) rescheduleMemoryDreams();
     log.info("settings written", { durationMs: elapsedMs(startedAt) });
     return NextResponse.json({ success: true });
   } catch (error) {

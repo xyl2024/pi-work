@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readConfig } from "@/lib/server/config";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import { getMemoryDreamManager } from "@/lib/server/memory-dream-runtime";
+import { nextMemoryDreamStart } from "@/lib/server/memory-dream-schedule-runtime";
 import type { MemoryDreamsResponse } from "@/lib/shared/memory-dream";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export async function GET() {
     const body: MemoryDreamsResponse = {
       running: status.running,
       last: status.last,
-      next: null,
+      next: nextMemoryDreamStart()?.toISOString() ?? null,
       runs: manager.list(20),
     };
     log.info("memory dreams listed", { runs: body.runs.length, durationMs: elapsedMs(startedAt) });
