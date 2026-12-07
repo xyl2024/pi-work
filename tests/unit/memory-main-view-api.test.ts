@@ -13,7 +13,7 @@ import { readConfig, writeConfig } from "@/lib/server/config";
 import { createSandbox, resetPiWorkRuntimeState } from "./sandbox";
 
 function setMemoryEnabled(enabled: boolean): void {
-  writeConfig({ ...readConfig(), memory: { enabled } });
+  writeConfig({ ...readConfig(), memory: { ...readConfig().memory, enabled } });
 }
 
 async function writeMemoryFile(dataDir: string, name: string, content: string): Promise<void> {

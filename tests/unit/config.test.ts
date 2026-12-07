@@ -93,6 +93,22 @@ describe("config: in-process cache", () => {
     expect(readConfig().memory.enabled).toBe(true);
   });
 
+  it("defaults the dream rhythm to manual and the cron to weekly", () => {
+    rmSync(configPath, { force: true });
+    expect(readConfig().memory.rhythm).toBe("manual");
+    expect(readConfig().memory.cron).toBe("0 4 * * 0");
+
+    writeFileSync(configPath, "memory:\n  enabled: true\n  rhythm: scheduled\n  cron: '0 9 * * 1'\n", "utf8");
+    expect(readConfig().memory.rhythm).toBe("scheduled");
+    expect(readConfig().memory.cron).toBe("0 9 * * 1");
+  });
+
+  it("falls back on an unknown dream rhythm and an empty cron", () => {
+    writeFileSync(configPath, "memory:\n  enabled: true\n  rhythm: weekly\n  cron: ''\n", "utf8");
+    expect(readConfig().memory.rhythm).toBe("manual");
+    expect(readConfig().memory.cron).toBe("0 4 * * 0");
+  });
+
   it("owns the memory settings key", () => {
     expect(isSettingsOwnedKey("memory")).toBe(true);
   });

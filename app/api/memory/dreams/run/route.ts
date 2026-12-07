@@ -10,8 +10,12 @@ const log = createLogger("api/memory/dreams/run");
 
 export async function POST() {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) {
+  const memory = readConfig().memory;
+  if (memory.enabled !== true) {
     return NextResponse.json({ error: "Memory is not enabled" }, { status: 404 });
+  }
+  if (memory.rhythm === "off") {
+    return NextResponse.json({ error: "Memory dreaming is off" }, { status: 404 });
   }
   try {
     const result = getMemoryDreamManager().start();
