@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hermetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec tsc --noEmit
+
+      # The process-tree test flakes when files run in parallel on a loaded
+      # machine, so it gets a worker of its own afterwards.
+      - run: pnpm run test:hermetic --exclude "tests/unit/background-shell-jobs.test.ts"
+
+      - run: pnpm exec vitest run tests/unit/background-shell-jobs.test.ts
+        env:
+          PI_WORK_TEST_SKIP_INSTANCE: "1"
