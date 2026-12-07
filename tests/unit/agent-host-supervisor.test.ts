@@ -279,7 +279,8 @@ describe("the host leaves no orphan behind", () => {
   });
 
   it("ends the host and its descendants when it outlives the grace window", async () => {
-    const pidFile = path.join(repoRoot, ".next", `fixture-grandchild-${process.pid}-${Date.now()}.pid`);
+    const scratch = mkdtempSync(path.join(tmpdir(), "pi-work-orphan-"));
+    const pidFile = path.join(scratch, "grandchild.pid");
     const supervisor = supervisorWith({
       FIXTURE_STUBBORN: "1",
       FIXTURE_GRANDCHILD_PID_FILE: pidFile,
@@ -295,7 +296,7 @@ describe("the host leaves no orphan behind", () => {
 
     await waitUntil(() => !isAlive(pid));
     await waitUntil(() => !isAlive(grandchildPid));
-    rmSync(pidFile, { force: true });
+    rmSync(scratch, { recursive: true, force: true });
   });
 
   it("does not count a host that said goodbye as a crash", async () => {
