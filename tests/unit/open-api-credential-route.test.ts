@@ -105,7 +105,7 @@ describe("GET /api/open-api-credential", () => {
         enabled: false,
         slug: null,
         allowedModels: null,
-        toolNames: ["read", "write", "edit", "bash"],
+        toolNames: [...DEFAULT_CWD_TOOL_NAMES],
         sandboxPolicy: { mode: "workspace-write", approval: "ask" },
         thinkingLevel: null,
       },

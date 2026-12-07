@@ -9,8 +9,10 @@ vi.mock("@/lib/server/session-runtime-open", () => ({
 }));
 
 import { POST } from "@/app/api/agent/new/route";
+import { createSandbox } from "./sandbox";
 
 beforeEach(() => {
+  createSandbox("pi-work-assistant-new-session-route-");
   vi.clearAllMocks();
   mocks.startSessionRuntime.mockResolvedValue({
     runtime: { send: vi.fn().mockResolvedValue({ ok: true }) },

@@ -49,6 +49,7 @@ ADR-0013 删掉了 `web_search` / `fetch_content` 与整条本地抓取链之后
 - 存量 `config.yaml` 不需要迁移：本次不新增配置键。存量工具选择里若还有旧的 `web_search` / `fetch_content`，`web_search` 在普通会话里仍然没有匹配工具；`fetch_content` 永不匹配。
 - 子代理会话恢复仍走既有快照：创建时的工具集快照决定恢复后的能力，恢复路径同样按 `source` 判定注册；恢复不会悄悄获得或失去联网工具。
 - 内置档案目录的系统提示词块预算从 800 字符提高到 900（`tests/unit/subagent-tool-migration.test.ts` 的 `BLOCK_CHAR_BUDGET`）：第四行目录放不下旧预算，常量随档案数量调整，没有改动块的生成逻辑。
+- 同一常量后来提高到 1100：`wait` 过期与 `continue` 复用子会话两条行为提醒进入块内文本（固定文本约 780 字符），四个内置档案再加上目录后到 1093，900 已放不下；仍然只调常量，块的生成逻辑与文案不变。
 - `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` 是**服务进程**的环境变量：桌面轨道由 Electron 外壳拉起的服务端继承它自己的环境，服务器轨道继承部署环境；设置里保存的 key 文件在两种轨道下都优先。密钥只在服务端读取，不进入浏览器 bundle（`lib/shared/deepseek.ts` 只有状态类型与默认端点）。
 - 工具声明为顺序执行（`executionMode: "sequential"`）并标记 `readOnlyHint` / `openWorldHint`；它们不绕过子代理既有的无人值守档位与危险命令规则，`bash` 命中规则仍按 `auto_deny` 被拒。
 - 不在本次范围：普通会话 / 定时任务开放联网工具、本地抓取链、多后端切换、搜索结果缓存与计费、向父会话自动注入结果。

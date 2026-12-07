@@ -16,10 +16,10 @@ export type SettingsSectionId =
   | "text-selection-toolbar"
   | "ui-sounds"
   | "file-preview"
+  | "useful-tips"
   | "append-system"
   | "memory"
   | "visual-replies"
-  | "useful-tips"
   | "compaction"
   | "subagent"
   | "retry"
@@ -62,11 +62,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   { id: "text-selection-toolbar", labelKey: "Text selection toolbar", group: "appearance", icon: "edit" },
   { id: "ui-sounds", labelKey: "UI Sounds", group: "appearance", icon: "volume" },
   { id: "file-preview", labelKey: "File preview limits", group: "appearance", icon: "folder" },
+  { id: "useful-tips", labelKey: "Useful tips", group: "appearance", icon: "lightbulb" },
 
   { id: "append-system", labelKey: "System Prompt", group: "agent", icon: "book" },
   { id: "memory", labelKey: "Memory", group: "agent", icon: "canvas" },
   { id: "visual-replies", labelKey: "Visual replies", group: "agent", icon: "tokens" },
-  { id: "useful-tips", labelKey: "Useful tips", group: "appearance", icon: "lightbulb" },
   { id: "compaction", labelKey: "Context compaction", group: "agent", icon: "compress" },
   { id: "subagent", labelKey: "Subagent settings", group: "agent", icon: "conversationTree" },
   { id: "retry", labelKey: "Agent retry", group: "agent", icon: "refresh" },
