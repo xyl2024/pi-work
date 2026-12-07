@@ -7,7 +7,6 @@ import {
 } from "./memory-note";
 
 export const MEMORY_DREAMS_DIR_NAME = "dreams";
-export const MEMORY_DREAM_WORK_DIR_NAME = ".dream";
 export const MEMORY_DREAM_LOCK_FILE_NAME = ".dream.lock";
 export const MEMORY_DREAM_PLAN_FILE_NAME = "plan.json";
 export const MEMORY_DREAM_STALE_DAYS = 90;
