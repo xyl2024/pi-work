@@ -1,4 +1,8 @@
-import { renderMemoryDigest, renderMemoryInjectionBlock } from "@/lib/shared/memory-note";
+import {
+  renderMemoryDigest,
+  renderMemoryInjectionBlock,
+  type MemoryDigest,
+} from "@/lib/shared/memory-note";
 import { createLogger } from "./logger";
 import { isMemoryEnabledForCwd } from "./memory-cwd-store";
 import { listMemoryNotes, memoryNotesDir } from "./memory-notes";
@@ -10,16 +14,26 @@ export interface MemorySessionInjection {
   block: string | null;
 }
 
-function loadMemoryBlock(enabled: boolean, cwd: string): string | null {
-  if (!enabled) return null;
+export interface MemoryPromptPreview {
+  digest: MemoryDigest;
+  block: string;
+}
+
+export function loadMemoryPromptPreview(cwd: string): MemoryPromptPreview | null {
   try {
     const dir = memoryNotesDir();
     const { notes } = listMemoryNotes(dir);
-    return renderMemoryInjectionBlock(renderMemoryDigest({ notes, cwd }), dir);
+    const digest = renderMemoryDigest({ notes, cwd });
+    return { digest, block: renderMemoryInjectionBlock(digest, dir) };
   } catch (error) {
     log.warn("memory notes unreadable; no memory block for this session", { error });
     return null;
   }
+}
+
+function loadMemoryBlock(enabled: boolean, cwd: string): string | null {
+  if (!enabled) return null;
+  return loadMemoryPromptPreview(cwd)?.block ?? null;
 }
 
 export function loadMemoryPromptBlock(enabled: boolean, cwd: string): string | null {

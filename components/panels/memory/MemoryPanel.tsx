@@ -1,23 +1,38 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { discardMemoryDraft, memoryPanel, selectMemoryFile, useMemoryPanel } from "@/lib/client/memory-panel";
+import {
+  discardMemoryDraft,
+  memoryPanel,
+  selectMemoryNote,
+  setMemoryCwd,
+  useMemoryPanel,
+} from "@/lib/client/memory-panel";
 import { MainViewMasterDetail } from "../MainViewMasterDetail";
 import { MemoryList } from "./MemoryList";
 import { MemoryDetailPage } from "./MemoryDetailPage";
 import { MemoryDraftPage } from "./MemoryDraftPage";
+import { MemoryDigestPage } from "./MemoryDigestPage";
 
 export function MemoryPanel({
+  cwd,
   onExit,
   onOpenSettings,
+  onOpenSession,
   visible = true,
 }: {
+  cwd: string | null;
   onExit?: () => void;
   onOpenSettings: () => void;
+  onOpenSession: (sessionId: string) => void;
   visible?: boolean;
 }) {
   const { view } = useMemoryPanel();
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMemoryCwd(cwd);
+  }, [cwd]);
 
   useEffect(() => {
     memoryPanel.open();
@@ -27,8 +42,10 @@ export function MemoryPanel({
 
   const renderDetail = (onBack?: () => void) => {
     if (creating) return <MemoryDraftPage onBack={onBack ?? discardMemoryDraft} />;
-    if (selectedFile === null) return null;
-    return <MemoryDetailPage key={selectedFile} onBack={onBack} />;
+    if (selectedFile !== null) {
+      return <MemoryDetailPage key={selectedFile} onBack={onBack} onOpenSession={onOpenSession} />;
+    }
+    return <MemoryDigestPage />;
   };
 
   return (
@@ -41,11 +58,11 @@ export function MemoryPanel({
       hasDetail={creating || selectedFile !== null}
       onClearDetail={() => {
         if (creating) discardMemoryDraft();
-        else selectMemoryFile(null);
+        else selectMemoryNote(null);
       }}
       onExit={onExit}
       visible={visible}
-      focusKey={creating ? "new" : (selectedFile ?? "")}
+      focusKey={creating ? "new" : (selectedFile ?? "digest")}
     />
   );
 }

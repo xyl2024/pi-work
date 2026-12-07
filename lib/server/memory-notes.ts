@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import {
   isAllowedMemoryNoteFileName,
+  MEMORY_ARCHIVE_DIR_NAME,
   MEMORY_DIR_NAME,
   MEMORY_NOTES_DIR_NAME,
   parseMemoryNote,
@@ -15,6 +16,10 @@ const log = createLogger("memory/notes");
 
 export function memoryNotesDir(): string {
   return dataPath(MEMORY_DIR_NAME, MEMORY_NOTES_DIR_NAME);
+}
+
+export function memoryNotesArchiveDir(): string {
+  return join(memoryNotesDir(), MEMORY_ARCHIVE_DIR_NAME);
 }
 
 function statMtime(filePath: string): string {
@@ -96,4 +101,15 @@ export function writeMemoryNote(
   }
   writeFileAtomic(filePath, content);
   return { status: "written", mtime: statMtime(filePath) };
+}
+
+export function deleteMemoryNote(file: string, dir: string = memoryNotesDir()): boolean {
+  const filePath = noteFilePath(dir, file);
+  if (filePath === null) return false;
+  try {
+    unlinkSync(filePath);
+    return true;
+  } catch {
+    return false;
+  }
 }

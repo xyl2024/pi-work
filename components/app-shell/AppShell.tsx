@@ -179,7 +179,15 @@ const MAIN_VIEW_BODY_BY_KIND: Record<MainViewKind, (ctx: MainViewBodyCtx) => Rea
   skills: (ctx) => <SkillsPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
   channels: (ctx) => <ChannelsMainView onExit={ctx.onExit} visible={ctx.visible} />,
   tokens: (ctx) => <TokensPanel onExit={ctx.onExit} visible={ctx.visible} />,
-  memory: (ctx) => <MemoryPanel onExit={ctx.onExit} onOpenSettings={ctx.openSettings} visible={ctx.visible} />,
+  memory: (ctx) => (
+    <MemoryPanel
+      cwd={ctx.cwd}
+      onExit={ctx.onExit}
+      onOpenSettings={ctx.openSettings}
+      onOpenSession={ctx.openSessionById}
+      visible={ctx.visible}
+    />
+  ),
   openManagement: (ctx) => <OpenManagementPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
   mcp: (ctx) => <McpPanel onExit={ctx.onExit} visible={ctx.visible} />,
 };

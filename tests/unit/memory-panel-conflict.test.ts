@@ -1,162 +1,170 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/client/memory-io", () => ({
+  MemoryDisabledError: class MemoryDisabledError extends Error {},
+  MemoryConflictError: class MemoryConflictError extends Error {
+    content: string;
+    mtime: string;
+    constructor(content: string, mtime: string) {
+      super("conflict");
+      this.content = content;
+      this.mtime = mtime;
+    }
+  },
+  fetchMemoryNotes: vi.fn(),
+  fetchMemoryNote: vi.fn(),
+  saveMemoryNote: vi.fn(),
+  createMemoryNote: vi.fn(),
+  deleteMemoryNote: vi.fn(),
+}));
+
+import {
+  fetchMemoryNote,
+  fetchMemoryNotes,
+  MemoryConflictError,
+  saveMemoryNote as saveMemoryNoteRequest,
+} from "@/lib/client/memory-io";
 import {
   memoryPanel,
+  patchMemoryDraft,
   resolveMemoryConflict,
-  saveMemoryChanges,
-  selectMemoryFile,
-  setMemoryContent,
+  saveMemoryNote,
+  selectMemoryNote,
 } from "@/lib/client/memory-panel";
+import type { MemoryNoteDraft } from "@/lib/shared/memory-note";
+import type { MemoryNotesResponse } from "@/lib/shared/memory-view";
 
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+const DRAFT: MemoryNoteDraft = {
+  title: "内存是唯一瓶颈",
+  summary: "8G 内存，重活先看内存",
+  scope: "machine",
+  state: "verified",
+  checked: "2026-12-06",
+  sources: ["01a24ab9-0000-7000-8000-000000000000:7fbad798"],
+  pinned: false,
+  body: "打开时的正文",
+};
+
+const DISK: MemoryNoteDraft = { ...DRAFT, body: "agent 改过的正文" };
+
+const LISTING: MemoryNotesResponse = {
+  notes: [
+    {
+      file: "memory-budget.md",
+      title: DRAFT.title,
+      summary: DRAFT.summary,
+      scope: DRAFT.scope,
+      state: "verified",
+      checked: DRAFT.checked,
+      pinned: false,
+      archived: false,
+    },
+  ],
+  archived: [],
+  digest: { lines: [], omitted: 0 },
+  diagnostics: [],
+};
+
+function detailOf(draft: MemoryNoteDraft, mtime: string) {
+  return {
+    note: { ...LISTING.notes[0] },
+    draft,
+    sources: [],
+    mtime,
+  };
 }
 
-interface RequestLog {
-  url: string;
-  method: string;
-  body: Record<string, unknown>;
-}
-
-function stubApi(log: RequestLog[], firstWriteStatus: number): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? "GET";
-      const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
-      log.push({ url, method, body });
-      if (url === "/api/memory/files") {
-        return jsonResponse(200, { files: [{ file: "notes.md", isIndex: false, mtime: "2026-01-01T00:00:00.000Z", description: "" }] });
-      }
-      if (url === "/api/memory/file?file=notes.md" && method === "GET") {
-        return jsonResponse(200, { content: "打开时的内容", mtime: "2026-01-01T00:00:00.000Z" });
-      }
-      if (url === "/api/memory/file" && method === "PUT") {
-        if (body.force === true) return jsonResponse(200, { mtime: "2026-01-02T00:00:00.000Z" });
-        return jsonResponse(firstWriteStatus, {
-          error: "Memory file changed on disk",
-          content: "agent 改过的新内容",
-          mtime: "2026-01-01T12:00:00.000Z",
-        });
-      }
-      return jsonResponse(404, { error: "not found" });
-    }),
-  );
-}
+beforeEach(() => {
+  vi.mocked(fetchMemoryNotes).mockReset();
+  vi.mocked(fetchMemoryNote).mockReset();
+  vi.mocked(saveMemoryNoteRequest).mockReset();
+  vi.mocked(fetchMemoryNotes).mockResolvedValue(LISTING);
+  vi.mocked(saveMemoryNoteRequest).mockResolvedValue({ mtime: "2026-12-07T00:00:00.000Z" });
+  memoryPanel.release();
+});
 
 afterEach(() => {
   memoryPanel.release();
-  vi.unstubAllGlobals();
 });
 
-async function openDetailWithContent(content: string): Promise<void> {
+async function openWithEdit(body: string): Promise<void> {
+  vi.mocked(fetchMemoryNote).mockResolvedValue(detailOf(DRAFT, "2026-12-06T00:00:00.000Z"));
   memoryPanel.open();
   await vi.waitFor(() => expect(memoryPanel.get().loaded).toBe(true));
-  selectMemoryFile("notes.md");
-  await vi.waitFor(() => expect(memoryPanel.get().detailLoading).toBe(false));
-  const { setMemoryContent } = await import("@/lib/client/memory-panel");
-  setMemoryContent(content);
+  selectMemoryNote("memory-budget.md");
+  await vi.waitFor(() => expect(memoryPanel.get().draft).not.toBeNull());
+  patchMemoryDraft({ body });
 }
 
-describe("memory panel save conflict", () => {
-  it("surfaces the disk version in the conflict state and keeps my edits", async () => {
-    const log: RequestLog[] = [];
-    stubApi(log, 409);
-    await openDetailWithContent("我的修改");
+describe("saving a note the agent changed meanwhile", () => {
+  it("surfaces the disk version and keeps my draft", async () => {
+    vi.mocked(saveMemoryNoteRequest).mockRejectedValue(new MemoryConflictError("disk", "2026-12-06T12:00:00.000Z"));
+    await openWithEdit("我的修改");
 
-    await saveMemoryChanges();
+    await saveMemoryNote();
 
     const state = memoryPanel.get();
-    expect(state.conflict).toEqual({
-      diskContent: "agent 改过的新内容",
-      diskMtime: "2026-01-01T12:00:00.000Z",
-    });
-    expect(state.content).toBe("我的修改");
+    expect(state.conflict).toEqual({ diskContent: "disk", diskMtime: "2026-12-06T12:00:00.000Z" });
+    expect(state.draft?.body).toBe("我的修改");
     expect(state.saveError).toBeNull();
     expect(state.saving).toBe(false);
-    expect(log.some((entry) => entry.body.mtime === "2026-01-01T00:00:00.000Z")).toBe(true);
+    expect(saveMemoryNoteRequest).toHaveBeenCalledWith(
+      "memory-budget.md",
+      { ...DRAFT, body: "我的修改" },
+      { openedMtime: "2026-12-06T00:00:00.000Z", force: undefined },
+    );
   });
 
   it("overwrites with force and clears the conflict", async () => {
-    const log: RequestLog[] = [];
-    stubApi(log, 409);
-    await openDetailWithContent("我的修改");
-    await saveMemoryChanges();
+    vi.mocked(saveMemoryNoteRequest)
+      .mockRejectedValueOnce(new MemoryConflictError("disk", "2026-12-06T12:00:00.000Z"))
+      .mockResolvedValue({ mtime: "2026-12-07T00:00:00.000Z" });
+    await openWithEdit("我的修改");
+    await saveMemoryNote();
 
     resolveMemoryConflict("overwrite");
     await vi.waitFor(() => expect(memoryPanel.get().conflict).toBeNull());
 
     const state = memoryPanel.get();
-    expect(state.baseline).toBe("我的修改");
+    expect(state.baseline?.body).toBe("我的修改");
     expect(state.saving).toBe(false);
-    expect(state.openedMtime).toBe("2026-01-02T00:00:00.000Z");
-    const forcePut = log.find((entry) => entry.body.force === true);
-    expect(forcePut?.body.content).toBe("我的修改");
+    expect(state.openedMtime).toBe("2026-12-07T00:00:00.000Z");
+    const forced = vi.mocked(saveMemoryNoteRequest).mock.calls.at(-1);
+    expect(forced?.[1].body).toBe("我的修改");
+    expect(forced?.[2]).toEqual({ force: true });
   });
 
-  it("refreshes the opened mtime after a successful save so later agent changes still conflict", async () => {
-    const log: RequestLog[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        const method = init?.method ?? "GET";
-        const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
-        log.push({ url, method, body });
-        if (url === "/api/memory/files") {
-          return jsonResponse(200, { files: [{ file: "notes.md", isIndex: false, mtime: "2026-01-01T00:00:00.000Z", description: "" }] });
-        }
-        if (url === "/api/memory/file?file=notes.md" && method === "GET") {
-          return jsonResponse(200, { content: "打开时的内容", mtime: "2026-01-01T00:00:00.000Z" });
-        }
-        if (url === "/api/memory/file" && method === "PUT") {
-          if (body.mtime === "2026-01-01T00:00:00.000Z") {
-            return jsonResponse(200, { mtime: "2026-01-02T00:00:00.000Z" });
-          }
-          return jsonResponse(409, {
-            error: "Memory file changed on disk",
-            content: "agent 改过的新内容",
-            mtime: "2026-01-02T12:00:00.000Z",
-          });
-        }
-        return jsonResponse(404, { error: "not found" });
-      }),
-    );
-    await openDetailWithContent("我的修改");
-
-    await saveMemoryChanges();
-    expect(memoryPanel.get().conflict).toBeNull();
-    expect(memoryPanel.get().openedMtime).toBe("2026-01-02T00:00:00.000Z");
-
-    setMemoryContent("我的第二轮修改");
-    await saveMemoryChanges();
-
-    const state = memoryPanel.get();
-    expect(state.conflict).toEqual({
-      diskContent: "agent 改过的新内容",
-      diskMtime: "2026-01-02T12:00:00.000Z",
-    });
-    const puts = log.filter((entry) => entry.method === "PUT");
-    expect(puts[1]?.body.mtime).toBe("2026-01-02T00:00:00.000Z");
-  });
-
-  it("discarding my changes returns to the disk content", async () => {
-    const log: RequestLog[] = [];
-    stubApi(log, 409);
-    await openDetailWithContent("我的修改");
-    await saveMemoryChanges();
+  it("discarding my changes re-reads the disk version", async () => {
+    vi.mocked(saveMemoryNoteRequest).mockRejectedValue(new MemoryConflictError("disk", "2026-12-06T12:00:00.000Z"));
+    await openWithEdit("我的修改");
+    await saveMemoryNote();
+    vi.mocked(fetchMemoryNote).mockResolvedValue(detailOf(DISK, "2026-12-06T12:00:00.000Z"));
 
     resolveMemoryConflict("discard");
-    await vi.waitFor(() => expect(memoryPanel.get().conflict).toBeNull());
+    await vi.waitFor(() => expect(memoryPanel.get().draft?.body).toBe("agent 改过的正文"));
 
     const state = memoryPanel.get();
-    expect(state.content).toBe("agent 改过的新内容");
-    expect(state.baseline).toBe("agent 改过的新内容");
-    expect(state.openedMtime).toBe("2026-01-01T12:00:00.000Z");
+    expect(state.baseline?.body).toBe("agent 改过的正文");
+    expect(state.openedMtime).toBe("2026-12-06T12:00:00.000Z");
     expect(state.conflict).toBeNull();
-    expect(log.filter((entry) => entry.method === "PUT")).toHaveLength(1);
+  });
+
+  it("refreshes the opened mtime after a save so a later agent change still conflicts", async () => {
+    await openWithEdit("我的修改");
+    await saveMemoryNote();
+    expect(memoryPanel.get().openedMtime).toBe("2026-12-07T00:00:00.000Z");
+
+    vi.mocked(saveMemoryNoteRequest).mockRejectedValue(new MemoryConflictError("disk", "2026-12-07T12:00:00.000Z"));
+    patchMemoryDraft({ body: "我的第二轮修改" });
+    await saveMemoryNote();
+
+    expect(memoryPanel.get().conflict).toEqual({
+      diskContent: "disk",
+      diskMtime: "2026-12-07T12:00:00.000Z",
+    });
+    expect(vi.mocked(saveMemoryNoteRequest).mock.calls.at(-1)?.[2]).toEqual({
+      openedMtime: "2026-12-07T00:00:00.000Z",
+      force: undefined,
+    });
   });
 });
