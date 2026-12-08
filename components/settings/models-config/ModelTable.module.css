@@ -3,6 +3,12 @@
   border-collapse: collapse;
   font-size: 12px;
   text-align: left;
+  min-width: fit-content;
+}
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 .headCell {
   padding: 8px 12px;

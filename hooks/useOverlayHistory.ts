@@ -41,8 +41,9 @@ export function useOverlayHistory({ scope, open, onCloseLayer }: OverlayHistoryO
         return;
       }
       if (topRef.current === null) return;
-      pushedRef.current = false;
       closeTop();
+      window.history.pushState({ ...window.history.state, piOverlay: true }, "");
+      pushedRef.current = true;
     };
     window.addEventListener("popstate", onPopState);
     return () => {

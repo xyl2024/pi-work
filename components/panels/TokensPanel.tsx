@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type * as echarts from "echarts";
 import { useI18n } from "@/hooks/useI18n";
+import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { EchartsChart } from "@/components/renderers/EchartsChart";
 import { useTheme } from "@/hooks/useTheme";
@@ -23,6 +24,7 @@ import {
   type TokenCategoryMetric,
 } from "@/lib/client/tokens-panel";
 import type { Range, SummaryBucket } from "@/lib/shared/token-audit-types";
+import { resolveMainViewLayout } from "@/lib/shared/main-view-layout";
 
 const RANGES: Range[] = ["today", "7d", "30d", "all"];
 
@@ -131,6 +133,8 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
   const { view } = useTokensPanel();
   const { range, cwdFilter, cwds, categoryMetric, time, model, heatmap, loadError } = view;
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const { width } = useContainerWidth<HTMLDivElement>(containerRef);
+  const layout = resolveMainViewLayout(width);
 
   useEffect(() => {
     openTokens();
@@ -190,7 +194,7 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gridTemplateColumns: layout === "split" ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
                   gap: 12,
                 }}
               >
