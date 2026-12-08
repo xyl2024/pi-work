@@ -18,8 +18,6 @@ export type SettingsSectionId =
   | "file-preview"
   | "useful-tips"
   | "append-system"
-  | "memory"
-  | "visual-replies"
   | "compaction"
   | "subagent"
   | "retry"
@@ -65,8 +63,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   { id: "useful-tips", labelKey: "Useful tips", group: "appearance", icon: "lightbulb" },
 
   { id: "append-system", labelKey: "System Prompt", group: "agent", icon: "book" },
-  { id: "memory", labelKey: "Memory", group: "agent", icon: "canvas" },
-  { id: "visual-replies", labelKey: "Visual replies", group: "agent", icon: "tokens" },
   { id: "compaction", labelKey: "Context compaction", group: "agent", icon: "compress" },
   { id: "subagent", labelKey: "Subagent settings", group: "agent", icon: "conversationTree" },
   { id: "retry", labelKey: "Agent retry", group: "agent", icon: "refresh" },

@@ -8,8 +8,6 @@ import type { SettingsApply } from "./use-settings-write";
 import type { DirtyReporter } from "./use-unsaved-changes";
 import { ProfileSection } from "./sections/ProfileSection";
 import { AppendSystemSection } from "./sections/AppendSystemSection";
-import { MemorySection } from "./sections/MemorySection";
-import { VisualRepliesSection } from "./sections/VisualRepliesSection";
 import { TipsSection } from "./sections/TipsSection";
 import { CompactionSection } from "./sections/CompactionSection";
 import { AppearanceSection } from "./sections/AppearanceSection";
@@ -58,8 +56,6 @@ export const SETTINGS_PAGES = {
       pageCache={pageCache}
     />
   ),
-  memory: ({ config, apply }) => <MemorySection config={config} apply={apply} />,
-  "visual-replies": ({ config, apply }) => <VisualRepliesSection config={config} apply={apply} />,
   "useful-tips": ({ config, apply }) => <TipsSection config={config} apply={apply} />,
   subagent: ({ pageCache }) => <SubagentSection pageCache={pageCache} />,
   compaction: ({ pageCache }) => <CompactionSection pageCache={pageCache} />,

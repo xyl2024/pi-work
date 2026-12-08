@@ -50,10 +50,9 @@ describe("settings page map covers exactly the registry", () => {
   });
 });
 
-describe("settings registry: memory section", () => {
-  it("navigates to memory from the agent group, right after the system prompt", () => {
+describe("settings registry: agent group", () => {
+  it("opens the agent group with the system prompt", () => {
     const agentSections = sectionsForGroup("agent").map((section) => section.id);
-    expect(agentSections.slice(0, 2)).toEqual(["append-system", "memory"]);
-    expect(groupForSection("memory").id).toBe("agent");
+    expect(agentSections[0]).toBe("append-system");
   });
 });
