@@ -14,6 +14,7 @@ import {
   omitRegions,
   regionSpec,
   regionsInGroup,
+  resolveShellLayoutMode,
   resolveTerminalHeight,
   rightPanelWidth,
   sidebarWidth,
@@ -52,6 +53,35 @@ function slots(): ShellSlots {
   };
 }
 
+describe("shell layout mode", () => {
+  it("calls a viewport narrower than 768 wide narrow and 768 itself wide", () => {
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 767, viewportHeight: 900, coarsePointer: false }),
+    ).toBe("narrow");
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 768, viewportHeight: 900, coarsePointer: false }),
+    ).toBe("wide");
+  });
+
+  it("calls a wide viewport with a coarse pointer narrow only while it is short", () => {
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: true }),
+    ).toBe("narrow");
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 900, coarsePointer: true }),
+    ).toBe("wide");
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: false }),
+    ).toBe("wide");
+  });
+
+  it("calls a narrow viewport narrow whatever the pointer is", () => {
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 360, viewportHeight: 800, coarsePointer: false }),
+    ).toBe("narrow");
+  });
+});
+
 describe("shell layout configuration", () => {
   it("lists the regions in render order", () => {
     expect(SHELL_DESKTOP_LAYOUT.regions.map((region) => region.id)).toEqual([
@@ -77,7 +107,7 @@ describe("shell layout configuration", () => {
     });
     expect(SHELL_DESKTOP_LAYOUT.terminalHeightStorageKey).toBe("pi-terminal-panel-height");
     expect(SHELL_DESKTOP_LAYOUT.sidebarOpenByDefault).toBe(true);
-    expect(SHELL_DESKTOP_LAYOUT.compactMediaQuery).toBe("(max-width: 640px)");
+    expect(SHELL_DESKTOP_LAYOUT.narrowMediaQuery).toBe("(max-width: 767px)");
   });
 
   it("describes how each region collapses", () => {
@@ -126,7 +156,7 @@ describe("shell layout configuration", () => {
 
   it("carries no per-environment switches", () => {
     expect(Object.keys(SHELL_DESKTOP_LAYOUT).sort()).toEqual([
-      "compactMediaQuery",
+      "narrowMediaQuery",
       "regions",
       "sidebarOpenByDefault",
       "sizes",
@@ -147,6 +177,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
 });
 
 function render(state: ShellLayoutState = openState) {
@@ -167,9 +199,11 @@ function render(state: ShellLayoutState = openState) {
   });
 }
 
-function stubCompactViewport(compact: boolean): void {
+function stubViewport(width: number, height: number, coarsePointer = false): void {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
   window.matchMedia = ((query: string) => ({
-    matches: compact,
+    matches: coarsePointer && query.includes("pointer: coarse"),
     media: query,
     onchange: null,
     addEventListener: () => {},
@@ -178,6 +212,9 @@ function stubCompactViewport(compact: boolean): void {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
 }
 
 function renderRegions(): string[] {
@@ -304,7 +341,7 @@ describe("ShellLayout", () => {
   });
 
   it("keeps the desktop right panel inline on a narrow screen", () => {
-    stubCompactViewport(true);
+    stubViewport(700, 900);
 
     render();
 
@@ -314,7 +351,7 @@ describe("ShellLayout", () => {
   });
 
   it("overlays the right panel on a narrow screen where the layout asks for it", () => {
-    stubCompactViewport(true);
+    stubViewport(700, 900);
 
     act(() => {
       root.render(

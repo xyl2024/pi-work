@@ -57,8 +57,8 @@ export function h5ShellHasRegion(config: H5ShellConfig, id: ShellRegionId): bool
   return config.layout.regions.some((region) => region.id === id);
 }
 
-export function h5ShellSidebarInitiallyOpen(config: H5ShellConfig, compact: boolean): boolean {
-  return compact ? false : config.layout.sidebarOpenByDefault;
+export function h5ShellSidebarInitiallyOpen(config: H5ShellConfig, narrow: boolean): boolean {
+  return narrow ? false : config.layout.sidebarOpenByDefault;
 }
 
 export function h5ActionEnabled(config: H5ShellConfig, action: H5Action): false {

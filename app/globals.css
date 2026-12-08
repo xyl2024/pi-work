@@ -1225,7 +1225,7 @@ span.linenumber {
   overflow: hidden;
 }
 
-@media (min-width: 641px) {
+@media (min-width: 768px) {
   .sidebar-overlay-backdrop {
     display: none !important;
   }
@@ -1242,7 +1242,7 @@ span.linenumber {
   }
 }
 
-@media (min-width: 641px) {
+@media (min-width: 768px) {
   .right-panel-container {
     margin-left: var(--panel-gap);
     transition: width 0.18s cubic-bezier(0.32, 0.72, 0, 1), min-width 0.18s cubic-bezier(0.32, 0.72, 0, 1), flex-grow 0.18s cubic-bezier(0.32, 0.72, 0, 1), margin-left 0.18s cubic-bezier(0.32, 0.72, 0, 1);
@@ -1264,7 +1264,7 @@ span.linenumber {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .chat-stats-center {
     display: none !important;
   }

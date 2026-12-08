@@ -14,7 +14,7 @@ import { SessionSidebar } from "@/components/sessions/SessionSidebar";
 import { ICONS } from "@/components/ui/icons";
 import { useH5SessionSource } from "@/hooks/useH5SessionSource";
 import { useH5StatusBar } from "@/hooks/useH5StatusBar";
-import { useShellCompactLayout } from "@/hooks/useShellCompactLayout";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionSourceState } from "@/hooks/useSessionSource";
 import { createH5FileAccess } from "@/lib/client/h5-file-access";
@@ -99,7 +99,7 @@ function H5Workspace({
 }) {
   const { t } = useI18n();
   const layout = config.layout;
-  const compact = useShellCompactLayout(layout.compactMediaQuery);
+  const narrow = useShellNarrowLayout();
   const [presence, setPresence] = useState<H5PresenceStatus>("checking");
   const [sidebarOpen, setSidebarOpen] = useState(() => h5ShellSidebarInitiallyOpen(config, false));
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
@@ -120,9 +120,9 @@ function H5Workspace({
   const openFile = useCallback(
     (filePath: string, fileName: string, line?: number) => {
       dispatchPanelTabs({ type: "open_file", path: filePath, label: fileName, line });
-      if (compact) setSidebarOpen(false);
+      if (narrow) setSidebarOpen(false);
     },
-    [compact],
+    [narrow],
   );
 
   const togglePanel = useCallback(
@@ -141,8 +141,8 @@ function H5Workspace({
   }, [panelTabs.mode, activePanelTab, config.panelKinds]);
 
   useEffect(() => {
-    setSidebarOpen(sidebarOpenAllowed(config, compact));
-  }, [compact, config]);
+    setSidebarOpen(sidebarOpenAllowed(config, narrow));
+  }, [narrow, config]);
 
   const register = useCallback(() => {
     setPresence("checking");
@@ -186,9 +186,9 @@ function H5Workspace({
   const selectSession = useCallback(
     (session: SessionInfo) => {
       void source.switchSession(session.id);
-      if (compact) setSidebarOpen(false);
+      if (narrow) setSidebarOpen(false);
     },
-    [compact, source],
+    [narrow, source],
   );
 
   const dismissBlockage = useCallback(
@@ -198,9 +198,9 @@ function H5Workspace({
         void source.reload();
         return;
       }
-      if (compact) setSidebarOpen(true);
+      if (narrow) setSidebarOpen(true);
     },
-    [compact, source],
+    [narrow, source],
   );
 
   const blockageActions = (value: H5Blockage): H5StateNoticeAction[] =>
@@ -212,8 +212,8 @@ function H5Workspace({
 
   const createSession = useCallback(() => {
     void source.createSession();
-    if (compact) setSidebarOpen(false);
-  }, [compact, source]);
+    if (narrow) setSidebarOpen(false);
+  }, [narrow, source]);
 
   const shellState: ShellLayoutState = {
     sidebarOpen,
@@ -384,7 +384,7 @@ function H5Workspace({
   );
 }
 
-function sidebarOpenAllowed(config: H5ShellConfig, compact: boolean): boolean {
+function sidebarOpenAllowed(config: H5ShellConfig, narrow: boolean): boolean {
   if (!h5ShellHasRegion(config, "sidebar")) return false;
-  return h5ShellSidebarInitiallyOpen(config, compact);
+  return h5ShellSidebarInitiallyOpen(config, narrow);
 }
