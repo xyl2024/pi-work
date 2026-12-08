@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { readConfig } from "@/lib/server/config";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
+import { memoryDisabled } from "@/lib/server/memory-api";
 import { loadMemoryPromptPreview } from "@/lib/server/memory-injection";
 import { listMemoryNotes, memoryNotesArchiveDir } from "@/lib/server/memory-notes";
 import { memoryNoteRowFrom } from "@/lib/shared/memory-view";
@@ -11,9 +11,10 @@ const log = createLogger("api/memory/notes");
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) {
+  const disabled = memoryDisabled();
+  if (disabled !== null) {
     log.info("memory notes list rejected", { status: 404, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json({ error: "Memory is not enabled" }, { status: 404 });
+    return disabled;
   }
   const cwd = new URL(req.url).searchParams.get("cwd") ?? "";
   try {

@@ -6,13 +6,14 @@ import { SecondaryButton, Select, TextArea, TextInput, Field } from "@/component
 import { ExternalLinkIcon, TrashIcon } from "@/components/ui/icons";
 import {
   MEMORY_BODY_MAX,
+  MEMORY_NOTE_STATES,
   MEMORY_SUMMARY_MAX,
+  isMemoryNoteState,
   type MemoryNoteDraft,
   type MemoryNoteDraftProblem,
-  type MemoryNoteState,
 } from "@/lib/shared/memory-note";
 import type { MemoryNoteSourceRef } from "@/lib/shared/memory-view";
-import { memoryStateColor, useMemoryScopeLabel, useMemoryStateLabel } from "./memory-labels";
+import { useMemoryScopeLabel, useMemoryStateLabel } from "./memory-labels";
 import styles from "./memory.module.css";
 
 export interface MemoryNoteFormProps {
@@ -23,8 +24,6 @@ export interface MemoryNoteFormProps {
   sources?: readonly MemoryNoteSourceRef[];
   onOpenSession?: (sessionId: string) => void;
 }
-
-const STATE_ORDER: readonly MemoryNoteState[] = ["verified", "unverified", "refuted"];
 
 export function MemoryNoteForm({
   draft,
@@ -78,8 +77,10 @@ export function MemoryNoteForm({
           <Select
             required
             value={draft.state}
-            onChange={(state) => onChange({ state: state as MemoryNoteState })}
-            options={STATE_ORDER.map((state) => ({ value: state, label: stateLabel(state) }))}
+            onChange={(state) => {
+              if (isMemoryNoteState(state)) onChange({ state });
+            }}
+            options={MEMORY_NOTE_STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
           />
         </Field>
         <Field
@@ -115,7 +116,7 @@ export function MemoryNoteForm({
                       type="button"
                       aria-label={t("Open the session this note came from")}
                       className={styles.sourceLink}
-                      style={{ flex: "none", color: memoryStateColor("verified") }}
+                      style={{ flex: "none" }}
                       onClick={() => onOpenSession(ref.sessionId)}
                     >
                       <ExternalLinkIcon size={12} />

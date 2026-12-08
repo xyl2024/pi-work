@@ -19,7 +19,7 @@ import {
 } from "./session-runtime-state";
 import type { AgentMessage, AssistantMessage, SessionTreeNode, ToolSelection } from "./types";
 import type { ContextComposition } from "./context-composition";
-import { isSandboxPolicy, parseSandboxPolicyInput, type SandboxPolicy } from "./sandbox-policy";
+import { parseSandboxPolicyInput, type SandboxPolicy } from "./sandbox-policy";
 
 export type SessionCompactionReason = "manual" | "threshold" | "overflow";
 

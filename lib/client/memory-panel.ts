@@ -209,6 +209,20 @@ export function memoryScopeOptions(state: MemoryViewState): string[] {
   return options;
 }
 
+function memoryListingPatch(data: {
+  notes: MemoryNoteRow[];
+  archived: MemoryNoteRow[];
+  digest: MemoryDigestBody;
+  diagnostics: string[];
+}): Pick<MemoryViewState, "notes" | "archivedNotes" | "digest" | "diagnostics"> {
+  return {
+    notes: data.notes,
+    archivedNotes: data.archived,
+    digest: data.digest,
+    diagnostics: data.diagnostics,
+  };
+}
+
 export function setMemoryQuery(query: string): void {
   memoryPanel.patch({ query });
 }
@@ -274,9 +288,7 @@ export async function saveMemoryDraft(): Promise<void> {
     memoryPanel.patch({
       ...EMPTY_DRAFT_STATE,
       ...CLEARED_DETAIL,
-      ...(data === null
-        ? {}
-        : { notes: data.notes, archivedNotes: data.archived, digest: data.digest, diagnostics: data.diagnostics }),
+      ...(data === null ? {} : memoryListingPatch(data)),
       selectedFile: file,
       selectedArchived: false,
       draft,
@@ -338,12 +350,7 @@ export function reloadMemoryNotes(): void {
 async function refreshList(): Promise<void> {
   const data = await fetchMemoryNotes(memoryCwd).catch(() => null);
   if (data === null) return;
-  memoryPanel.patch({
-    notes: data.notes,
-    archivedNotes: data.archived,
-    digest: data.digest,
-    diagnostics: data.diagnostics,
-  });
+  memoryPanel.patch(memoryListingPatch(data));
 }
 
 export async function saveMemoryNote(): Promise<void> {
@@ -546,14 +553,7 @@ const memoryAdapter: PanelViewAdapter<MemoryViewState, MemoryPage, void, void> =
     });
     try {
       const data = await fetchMemoryNotes(memoryCwd, signal);
-      patch({
-        loading: false,
-        loaded: true,
-        notes: data.notes,
-        archivedNotes: data.archived,
-        digest: data.digest,
-        diagnostics: data.diagnostics,
-      });
+      patch({ loading: false, loaded: true, ...memoryListingPatch(data) });
       void refreshMemoryDreams();
     } catch (e) {
       if (e instanceof MemoryDisabledError) {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { readConfig } from "@/lib/server/config";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
+import { memoryDisabled } from "@/lib/server/memory-api";
 import {
   deleteMemoryNote,
   memoryNotesArchiveDir,
@@ -27,10 +27,6 @@ export const dynamic = "force-dynamic";
 
 const log = createLogger("api/memory/note");
 
-function memoryDisabled(): NextResponse {
-  return NextResponse.json({ error: "Memory is not enabled" }, { status: 404 });
-}
-
 async function resolveSources(sources: readonly string[]): Promise<MemoryNoteSourceRef[]> {
   const refs: MemoryNoteSourceRef[] = [];
   for (const raw of sources) {
@@ -43,7 +39,8 @@ async function resolveSources(sources: readonly string[]): Promise<MemoryNoteSou
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) return memoryDisabled();
+  const disabled = memoryDisabled();
+  if (disabled !== null) return disabled;
   const params = new URL(req.url).searchParams;
   const file = params.get("file");
   const archive = params.get("archive") === "1";
@@ -72,7 +69,8 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) return memoryDisabled();
+  const disabled = memoryDisabled();
+  if (disabled !== null) return disabled;
   const body = (await req.json().catch(() => undefined)) as { file?: unknown; draft?: unknown } | undefined;
   if (typeof body?.file !== "string") {
     return NextResponse.json({ error: "file is required" }, { status: 400 });
@@ -99,7 +97,8 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) return memoryDisabled();
+  const disabled = memoryDisabled();
+  if (disabled !== null) return disabled;
   const body = (await req.json().catch(() => undefined)) as
     | { file?: unknown; draft?: unknown; mtime?: unknown; force?: unknown }
     | undefined;
@@ -138,7 +137,8 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) return memoryDisabled();
+  const disabled = memoryDisabled();
+  if (disabled !== null) return disabled;
   const file = new URL(req.url).searchParams.get("file");
   if (!file) return NextResponse.json({ error: "file is required" }, { status: 400 });
   if (!isAllowedMemoryNoteFileName(file)) {

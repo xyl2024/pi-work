@@ -54,8 +54,6 @@ export interface MemoryNoteFilter {
   query: string;
 }
 
-const SOURCE_LIST_SEPARATOR = ",";
-
 export function memoryNoteRowFrom(note: MemoryNote, archived: boolean): MemoryNoteRow {
   return {
     file: note.file,

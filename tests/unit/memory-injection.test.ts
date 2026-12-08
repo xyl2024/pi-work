@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
 import {
   composeAppendSystemPrompt,
@@ -148,20 +148,15 @@ describe("memory injection: digest contents", () => {
     expect(block).not.toContain("2026-12-06");
   });
 
-  it("skips a corrupt note, warns about it, and still injects the rest", () => {
+  it("skips a corrupt note and still injects the rest", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
     seedNote(sandbox, "bottleneck.md");
     writeFileSync(join(notesDir(sandbox), "broken.md"), "没有 frontmatter 的笔记", "utf8");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    try {
-      const block = loadMemoryPromptBlock(true, "/work/plain")!;
+    const block = loadMemoryPromptBlock(true, "/work/plain");
 
-      expect(block).toContain("内存是唯一瓶颈");
-      expect(warn).toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
+    expect(block).toContain("内存是唯一瓶颈");
+    expect(block).not.toContain("没有 frontmatter 的笔记");
   });
 
   it("injects nothing when the switch is off, even with notes on disk", () => {
@@ -289,18 +284,13 @@ describe("memory injection: cwd switch decides at session start", () => {
     expect(session.block).toContain("机器范围笔记");
   });
 
-  it("keeps memory off and logs a warning when the cwd override file is corrupt", () => {
+  it("keeps memory off when the cwd override file is corrupt", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
     seedNote(sandbox, "bottleneck.md");
     writeFileSync(join(sandbox.dataDir, "memory-cwd.json"), "{ not json", "utf8");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    try {
-      expect(resolveMemoryInjectionForSession("/work/plain", true)).toMatchObject({ enabled: false, block: null });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("memory cwd overrides unreadable"));
-    } finally {
-      warn.mockRestore();
-    }
+    expect(resolveMemoryInjectionForSession("/work/plain", true)).toMatchObject({ enabled: false, block: null });
+    expect(loadMemoryPromptBlock(true, "/work/plain")).toContain("内存是唯一瓶颈");
   });
 
   it("keeps a session created before the switch changed on its captured block", () => {

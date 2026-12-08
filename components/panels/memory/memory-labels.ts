@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { memoryScopeCwd } from "@/lib/shared/memory-view";
-import type { MemoryNoteState } from "@/lib/shared/memory-note";
+import { MEMORY_NOTE_STATE_TEXT, type MemoryNoteState } from "@/lib/shared/memory-note";
 
 export function useMemoryScopeLabel(): (scope: string) => string {
   const { t } = useI18n();
@@ -17,20 +17,17 @@ export function useMemoryScopeLabel(): (scope: string) => string {
   );
 }
 
+const STATE_COLOR: Record<MemoryNoteState, string> = {
+  verified: "var(--success)",
+  unverified: "var(--warning)",
+  refuted: "var(--error)",
+};
+
 export function useMemoryStateLabel(): (state: MemoryNoteState) => string {
   const { t } = useI18n();
-  return useCallback(
-    (state) => {
-      if (state === "verified") return t("Verified");
-      if (state === "refuted") return t("Refuted");
-      return t("Unverified");
-    },
-    [t],
-  );
+  return useCallback((state) => t(MEMORY_NOTE_STATE_TEXT[state].labelKey), [t]);
 }
 
 export function memoryStateColor(state: MemoryNoteState): string {
-  if (state === "verified") return "var(--success)";
-  if (state === "refuted") return "var(--error)";
-  return "var(--warning)";
+  return STATE_COLOR[state];
 }
