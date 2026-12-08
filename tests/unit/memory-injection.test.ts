@@ -8,6 +8,7 @@ import {
   PI_WORK_ROLE_PROMPT_BLOCK,
 } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
+import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { readMemoryCwdOverrides, writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
 import {
   MEMORY_DIGEST_BUDGET,
@@ -146,6 +147,20 @@ describe("memory injection: digest contents", () => {
 
     expect(block).toContain("unchecked");
     expect(block).not.toContain("2026-12-06");
+  });
+
+  it("keeps the digest labels in the prompt language", () => {
+    const sandbox = createSandbox("pi-work-memory-injection-");
+    seedNote(sandbox, "guess.md", { sources: [], state: "unverified", checked: null });
+
+    const block = loadMemoryPromptBlock(true, "/work/plain")!;
+    const chinese = translateSystemPrompt(block, "zh");
+    const english = translateSystemPrompt(block, "en");
+
+    expect(block).toContain("(machine, unchecked)");
+    expect(chinese).toContain("待核实");
+    expect(chinese).not.toContain("unchecked");
+    expect(english).toBe(block);
   });
 
   it("skips a corrupt note and still injects the rest", () => {
