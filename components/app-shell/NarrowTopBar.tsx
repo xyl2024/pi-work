@@ -155,7 +155,11 @@ export function NarrowTopBar({
         display: "flex",
         alignItems: "center",
         gap: 2,
-        height: BAR_HEIGHT,
+        minHeight: BAR_HEIGHT,
+        boxSizing: "border-box",
+        paddingTop: "var(--safe-top)",
+        paddingLeft: "var(--safe-inline)",
+        paddingRight: "var(--safe-inline)",
         flexShrink: 0,
         background: "var(--bg-app)",
       }}

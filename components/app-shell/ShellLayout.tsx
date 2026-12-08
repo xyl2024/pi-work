@@ -248,7 +248,7 @@ export function ShellLayout({
         }}
       >
         <div data-shell-bar="top" style={{ flexShrink: 0 }}>{slots.narrowTopBar}</div>
-        <div style={{ display: "flex", flex: 1, minHeight: 0, padding: "0 var(--panel-padding)" }}>
+        <div style={{ display: "flex", flex: 1, minHeight: 0, padding: "0 calc(var(--panel-padding) + var(--safe-inline))" }}>
           {messageFlow}
         </div>
         <div data-shell-bar="bottom" style={{ flexShrink: 0 }}>{slots.narrowBottomBar}</div>
