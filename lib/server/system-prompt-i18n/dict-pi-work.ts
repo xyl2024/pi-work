@@ -154,6 +154,14 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "当前记忆提要：",
   },
   {
+    en: "Notes not listed: ",
+    zh: "未列出的笔记：",
+  },
+  {
+    en: "unchecked",
+    zh: "待核实",
+  },
+  {
     en: "Available tools:",
     zh: "可用工具：",
   },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { readConfig } from "@/lib/server/config";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
+import { memoryDisabled } from "@/lib/server/memory-api";
 import { getMemoryDreamManager } from "@/lib/server/memory-dream-runtime";
 import { nextMemoryDreamStart } from "@/lib/server/memory-dream-schedule-runtime";
 import type { MemoryDreamsResponse } from "@/lib/shared/memory-dream";
@@ -11,9 +11,8 @@ const log = createLogger("api/memory/dreams");
 
 export async function GET() {
   const startedAt = Date.now();
-  if (readConfig().memory.enabled !== true) {
-    return NextResponse.json({ error: "Memory is not enabled" }, { status: 404 });
-  }
+  const disabled = memoryDisabled();
+  if (disabled !== null) return disabled;
   try {
     const manager = getMemoryDreamManager();
     const status = manager.status();

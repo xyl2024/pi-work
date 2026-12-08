@@ -112,7 +112,7 @@ describe("memory in the session sidecar", () => {
     expect(readSessionToolSelection("memory-selection-0001")).toEqual(["read", "bash"]);
 
     const block = loadMemoryPromptBlock(true, "/work/plain");
-    expect(block).toContain("- 用户偏好中文 — 用户偏好中文（machine，2026-12-06）");
+    expect(block).toContain("- 用户偏好中文 — 用户偏好中文 (machine, 2026-12-06)");
   });
 
   it("stores memory as an ordinary member of the selection", () => {

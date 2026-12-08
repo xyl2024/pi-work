@@ -1,5 +1,12 @@
 import { filterMainViewRows } from "./main-view-filter";
-import type { MemoryNote, MemoryNoteDraft, MemoryNoteState } from "./memory-note";
+import {
+  parseMemorySource,
+  type MemoryNote,
+  type MemoryNoteDraft,
+  type MemoryNoteState,
+} from "./memory-note";
+
+export { isCwdMemoryScope, memoryScopeCwd, parseMemoryNoteDraft, parseMemorySource } from "./memory-note";
 
 export const MEMORY_FILTER_ALL = "all";
 
@@ -45,15 +52,6 @@ export interface MemoryNoteFilter {
   state: string;
   archived: boolean;
   query: string;
-}
-
-const SOURCE_PATTERN = /^([^:\s]+):([^:\s]+)$/;
-const CWD_SCOPE_PREFIX = "cwd:";
-
-export function parseMemorySource(raw: string): { sessionId: string; entryId: string } | null {
-  const match = SOURCE_PATTERN.exec(raw);
-  if (!match) return null;
-  return { sessionId: match[1], entryId: match[2] };
 }
 
 export function memoryNoteRowFrom(note: MemoryNote, archived: boolean): MemoryNoteRow {
@@ -125,14 +123,6 @@ export function memoryScopeChoices(notes: readonly MemoryNoteRow[]): string[] {
   });
 }
 
-export function isCwdMemoryScope(scope: string): boolean {
-  return scope.startsWith(CWD_SCOPE_PREFIX);
-}
-
-export function memoryScopeCwd(scope: string): string {
-  return isCwdMemoryScope(scope) ? scope.slice(CWD_SCOPE_PREFIX.length) : "";
-}
-
 export const EMPTY_MEMORY_DIGEST: MemoryDigestBody = { lines: [], omitted: 0 };
 
 export function memorySourceRefs(
@@ -146,24 +136,4 @@ export function memorySourceRefs(
     refs.push({ raw, ...parsed, resolvable: isKnownSession(parsed.sessionId) });
   }
   return refs;
-}
-
-export function parseMemoryNoteDraft(value: unknown): MemoryNoteDraft | null {
-  if (typeof value !== "object" || value === null) return null;
-  const record = value as Record<string, unknown>;
-  const { title, summary, scope, state, checked, sources, pinned, body } = record;
-  if (typeof title !== "string" || typeof summary !== "string" || typeof scope !== "string") return null;
-  if (typeof state !== "string" || typeof pinned !== "boolean" || typeof body !== "string") return null;
-  if (checked !== null && typeof checked !== "string") return null;
-  if (!Array.isArray(sources) || sources.some((source) => typeof source !== "string")) return null;
-  return {
-    title,
-    summary,
-    scope,
-    state: state as MemoryNoteState,
-    checked: checked as string | null,
-    sources: sources as string[],
-    pinned,
-    body,
-  };
 }

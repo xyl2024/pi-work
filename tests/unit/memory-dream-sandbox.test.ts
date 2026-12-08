@@ -14,52 +14,62 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
+function memoryRoot(): string {
+  const memoryDir = tempDir("pi-work-dream-memory-");
+  mkdirSync(join(memoryDir, "notes"), { recursive: true });
+  return memoryDir;
+}
+
 afterEach(() => {
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 describe("the dreaming sandbox", () => {
-  it("writes only inside the dream work directory", () => {
-    const workDir = tempDir("pi-work-dream-work-");
-    const memoryDir = tempDir("pi-work-dream-memory-");
-    const notesDir = join(memoryDir, "notes");
-    mkdirSync(notesDir, { recursive: true });
+  it("writes notes, the archive and the dream records", () => {
+    const memoryDir = memoryRoot();
+    const workDir = join(memoryDir, "dreams", "run-1");
+    mkdirSync(workDir, { recursive: true });
+    mkdirSync(join(memoryDir, "notes", "_archive"), { recursive: true });
 
     const policy = resolveSandboxPolicy(
-      writeMemoryDreamSandboxPolicy({ workDir, notesDir, sessionDirs: [] }),
+      writeMemoryDreamSandboxPolicy({ memoryDir, lockPath: join(memoryDir, ".dream.lock"), sessionDirs: [] }),
       workDir,
     );
 
-    expect(() => assertWritable(policy, join(workDir, "plan.json"))).not.toThrow();
+    expect(() => assertWritable(policy, join(memoryDir, "notes", "bottleneck.md"))).not.toThrow();
+    expect(() => assertWritable(policy, join(memoryDir, "notes", "_archive", "old.md"))).not.toThrow();
+    expect(() => assertWritable(policy, join(workDir, "changes.json"))).not.toThrow();
   });
 
-  it("refuses to write the notes directory and the session transcripts", () => {
-    const workDir = tempDir("pi-work-dream-work-");
-    const memoryDir = tempDir("pi-work-dream-memory-");
-    const notesDir = join(memoryDir, "notes");
+  it("refuses the session transcripts, the lock and everything outside the memory directory", () => {
+    const memoryDir = memoryRoot();
     const sessionDir = tempDir("pi-work-dream-sessions-");
-    mkdirSync(notesDir, { recursive: true });
+    const outside = tempDir("pi-work-dream-outside-");
+    const workDir = join(memoryDir, "dreams", "run-1");
 
     const policy = resolveSandboxPolicy(
-      writeMemoryDreamSandboxPolicy({ workDir, notesDir, sessionDirs: [sessionDir] }),
+      writeMemoryDreamSandboxPolicy({ memoryDir, lockPath: join(memoryDir, ".dream.lock"), sessionDirs: [sessionDir] }),
       workDir,
     );
 
-    expect(() => assertWritable(policy, join(notesDir, "bottleneck.md"))).toThrow(SandboxDeniedError);
     expect(() => assertWritable(policy, join(sessionDir, "a.jsonl"))).toThrow(SandboxDeniedError);
-    expect(() => assertWritable(policy, join(memoryDir, "dreams", "x.md"))).toThrow(SandboxDeniedError);
+    expect(() => assertWritable(policy, join(memoryDir, ".dream.lock"))).toThrow(SandboxDeniedError);
+    expect(() => assertWritable(policy, join(memoryDir, "legacy.md"))).toThrow(SandboxDeniedError);
+    expect(() => assertWritable(policy, join(outside, "notes.md"))).toThrow(SandboxDeniedError);
   });
 
   it("keeps the dream policy unattended and out of full access", () => {
-    const workDir = tempDir("pi-work-dream-work-");
-    const memoryDir = tempDir("pi-work-dream-memory-");
+    const memoryDir = memoryRoot();
     const policy = resolveSandboxPolicy(
-      writeMemoryDreamSandboxPolicy({ workDir, notesDir: join(memoryDir, "notes"), sessionDirs: [] }),
-      workDir,
+      writeMemoryDreamSandboxPolicy({ memoryDir, lockPath: join(memoryDir, ".dream.lock"), sessionDirs: [] }),
+      join(memoryDir, "dreams", "run-1"),
     );
 
     expect(policy.mode).toBe("workspace-write");
     expect(policy.approval).toBe("never");
-    expect(policy.writableRoots).toEqual({ kind: "within", roots: [workDir] });
+    expect(policy.writableRoots).toEqual({
+      kind: "within",
+      roots: [join(memoryDir, "notes"), join(memoryDir, "notes", "_archive"), join(memoryDir, "dreams")],
+    });
   });
 });

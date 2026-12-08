@@ -201,12 +201,11 @@ describe("reading a draft off the wire", () => {
 
   it("refuses a payload that is missing a field or carries the wrong type", () => {
     const draft = memoryNoteDraftOf(note()) as unknown as Record<string, unknown>;
-    const withoutChecked = { ...draft };
-    delete withoutChecked.checked;
-    for (const value of [null, "draft", {}, withoutChecked, { ...draft, sources: "a:b" }, { ...draft, pinned: "yes" }]) {
+    for (const value of [null, "draft", {}, { ...draft, sources: "a:b" }, { ...draft, pinned: "yes" }]) {
       expect(parseMemoryNoteDraft(value)).toBeNull();
     }
     expect(parseMemoryNoteDraft({ ...draft, checked: null })).not.toBeNull();
+    expect(parseMemoryNoteDraft({ ...draft, checked: undefined })).toMatchObject({ checked: null });
   });
 });
 

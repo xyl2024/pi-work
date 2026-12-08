@@ -75,9 +75,6 @@ export function MemoryDreams() {
         )}
       </div>
 
-      {running === null && last?.status === "success" && (
-        <div className={styles.dreamsNote}>{t("Notes take effect in the next session.")}</div>
-      )}
       {view.dreamsError !== null && (
         <div className={styles.dreamsError}>
           {t("Dreaming history is unavailable: {reason}", { reason: view.dreamsError })}

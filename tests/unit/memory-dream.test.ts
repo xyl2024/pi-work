@@ -293,11 +293,11 @@ describe("memory dream end", () => {
 });
 
 describe("memory dream prompt", () => {
-  it("names the plan path, the limits and every window item", () => {
+  it("names the change list path, the writable notes and every window item", () => {
     const prompt = renderMemoryDreamPrompt({
       memoryDir: "/data/memory",
       workDir: "/data/memory/dreams/run-1",
-      planPath: "/data/memory/dreams/run-1/plan.json",
+      changeListPath: "/data/memory/dreams/run-1/changes.json",
       window: {
         sessions: [session({ sessionId: "sess-42" })],
         unverified: ["guess.md"],
@@ -305,7 +305,8 @@ describe("memory dream prompt", () => {
       },
     });
 
-    expect(prompt).toContain("/data/memory/dreams/run-1/plan.json");
+    expect(prompt).toContain("/data/memory/dreams/run-1/changes.json");
+    expect(prompt).toContain("/data/memory/notes and ");
     expect(prompt).toContain("/data/memory/notes/_archive");
     expect(prompt).toContain("sess-42");
     expect(prompt).toContain("guess.md");

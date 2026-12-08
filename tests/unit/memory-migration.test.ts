@@ -30,6 +30,12 @@ function noteFiles(memoryDir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).sort() : [];
 }
 
+function memoryRootLeftovers(memoryDir: string): string[] {
+  return readdirSync(memoryDir)
+    .filter((name) => !name.startsWith("."))
+    .sort();
+}
+
 function readNote(memoryDir: string, file: string) {
   return parseMemoryNote(file, readFileSync(join(memoryDir, "notes", file), "utf8")).note;
 }
@@ -56,7 +62,8 @@ describe("runMemoryMigration", () => {
     });
     expect(readFileSync(join(dir, "INDEX.md.bak"), "utf8")).toBe(INDEX_RAW);
     expect(existsSync(join(dir, "INDEX.md"))).toBe(false);
-    expect(existsSync(join(dir, "agent-notes.md"))).toBe(true);
+    expect(readFileSync(join(dir, "agent-notes.md.bak"), "utf8")).toContain("项目部署在 WSL2");
+    expect(memoryRootLeftovers(dir)).toEqual(["INDEX.md.bak", "agent-notes.md.bak", "notes", "user-profile.md.bak"]);
   });
 
   it("turns legacy MEMORY.md and USER.md entries into notes and archives the originals", () => {

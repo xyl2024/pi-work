@@ -19,7 +19,7 @@ import {
 } from "./session-runtime-state";
 import type { AgentMessage, AssistantMessage, SessionTreeNode, ToolSelection } from "./types";
 import type { ContextComposition } from "./context-composition";
-import { isSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
+import { parseSandboxPolicyInput, type SandboxPolicy } from "./sandbox-policy";
 
 export type SessionCompactionReason = "manual" | "threshold" | "overflow";
 
@@ -494,9 +494,8 @@ function reduceClientSessionInput(
       if (live?.contextComposition !== undefined) {
         next = patchSessionRuntimeState(next, "contextComposition", live.contextComposition ?? null);
       }
-      if (isSandboxPolicy(live?.sandboxPolicy)) {
-        next = patchSessionRuntimeState(next, "sandboxPolicy", live.sandboxPolicy);
-      }
+      const livePolicy = parseSandboxPolicyInput(live?.sandboxPolicy);
+      if (livePolicy !== null) next = patchSessionRuntimeState(next, "sandboxPolicy", livePolicy);
       if (typeof live?.background === "boolean") {
         next = patchSessionRuntimeState(next, "isBackgroundSession", live.background);
       }
@@ -856,9 +855,11 @@ function reduceReducedSessionEvent(
         ),
         effects: [],
       };
-    case "sandbox_policy_changed":
-      return isSandboxPolicy(event.policy)
-        ? { state: patchSessionRuntimeState(state, "sandboxPolicy", event.policy), effects: [] }
-        : { state, effects: [] };
+    case "sandbox_policy_changed": {
+      const policy = parseSandboxPolicyInput(event.policy);
+      return policy === null
+        ? { state, effects: [] }
+        : { state: patchSessionRuntimeState(state, "sandboxPolicy", policy), effects: [] };
+    }
   }
 }

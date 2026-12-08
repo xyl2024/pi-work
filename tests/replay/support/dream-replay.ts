@@ -20,6 +20,7 @@ import {
   type MemoryNoteDraft,
 } from "@/lib/shared/memory-note";
 import { toSessionRef, type RecordedSession } from "./session-records";
+import { performMemoryDreamPlan } from "../../support/dream-plan";
 
 export const REPLAY_CWD = "/replay/project";
 export const REPLAY_NOW = "2026-12-31T00:00:00.000Z";
@@ -118,13 +119,14 @@ export function createReplayDream(input: ReplayDreamInput): ReplayDreamHarness {
       today: now.slice(0, 10),
       cwd,
       prompt: request.prompt,
-      notes: listMemoryNotes(request.notesDir).notes,
+      notes: listMemoryNotes(notesDir).notes,
       sessions: input.sessions,
     };
     calls.push(call);
     const plan = input.dream(call);
+    performMemoryDreamPlan({ memoryDir, runId: request.runId, plan });
     mkdirSync(request.workDir, { recursive: true });
-    writeFileSync(request.planPath, typeof plan === "string" ? plan : JSON.stringify(plan), "utf8");
+    writeFileSync(request.changeListPath, typeof plan === "string" ? plan : JSON.stringify(plan), "utf8");
     return { status: "completed" as const, error: null, sessionId: `replay-${request.runId}`, tokens: 0 };
   };
 

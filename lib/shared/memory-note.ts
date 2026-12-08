@@ -10,12 +10,54 @@ export const MEMORY_DIGEST_BUDGET = 4000;
 
 export const MEMORY_DIGEST_HEADING = "Current memory digest:";
 
-const UNVERIFIED_LABEL = "待核实";
 const FRONTMATTER_DELIMITER = "---";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const SCOPE_CWD_PREFIX = "cwd:";
 
-export type MemoryNoteState = "verified" | "unverified" | "refuted";
+export const MEMORY_NOTE_STATES = ["verified", "unverified", "refuted"] as const;
+
+export type MemoryNoteState = (typeof MEMORY_NOTE_STATES)[number];
+
+export interface MemoryNoteStateText {
+  promptLabel: string;
+  labelKey: string;
+}
+
+export const MEMORY_NOTE_STATE_TEXT: Record<MemoryNoteState, MemoryNoteStateText> = {
+  verified: { promptLabel: "verified", labelKey: "Verified" },
+  unverified: { promptLabel: "unchecked", labelKey: "Unverified" },
+  refuted: { promptLabel: "refuted", labelKey: "Refuted" },
+};
+
+export function isMemoryNoteState(value: unknown): value is MemoryNoteState {
+  return typeof value === "string" && (MEMORY_NOTE_STATES as readonly string[]).includes(value);
+}
+
+export const MEMORY_SOURCE_PATTERN = /^[^:\s]+:[^:\s]+$/;
+
+export function isMemorySource(value: string): boolean {
+  return MEMORY_SOURCE_PATTERN.test(value);
+}
+
+export function parseMemorySource(raw: string): { sessionId: string; entryId: string } | null {
+  const match = /^([^:\s]+):([^:\s]+)$/.exec(raw);
+  if (!match) return null;
+  return { sessionId: match[1], entryId: match[2] };
+}
+
+export function isMemorySourceList(value: string): boolean {
+  const parts = value.split(",").map((part) => part.trim());
+  return parts.length > 0 && parts.every(isMemorySource);
+}
+
+export const MEMORY_SCOPE_CWD_PREFIX = "cwd:";
+
+export function isCwdMemoryScope(scope: string): boolean {
+  return scope.startsWith(MEMORY_SCOPE_CWD_PREFIX);
+}
+
+export function memoryScopeCwd(scope: string): string {
+  return isCwdMemoryScope(scope) ? scope.slice(MEMORY_SCOPE_CWD_PREFIX.length) : "";
+}
 
 export interface MemoryNote {
   file: string;
@@ -32,6 +74,34 @@ export interface MemoryNote {
 export type MemoryNoteDraft = Omit<MemoryNote, "file">;
 
 export type MemoryNoteDraftProblem = "title" | "summary" | "scope" | "state" | "checked";
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parseMemoryNoteDraft(value: unknown): MemoryNoteDraft | null {
+  if (!isRecordValue(value)) return null;
+  const { title, summary, scope, state, checked, sources, pinned, body } = value;
+  if (typeof title !== "string" || typeof summary !== "string" || typeof scope !== "string") return null;
+  if (!isMemoryNoteState(state) || typeof pinned !== "boolean" || typeof body !== "string") return null;
+  if (checked !== null && checked !== undefined && typeof checked !== "string") return null;
+  if (!Array.isArray(sources)) return null;
+  const parsedSources: string[] = [];
+  for (const source of sources) {
+    if (typeof source !== "string") return null;
+    parsedSources.push(source);
+  }
+  return {
+    title,
+    summary,
+    scope,
+    state,
+    checked: checked ?? null,
+    sources: parsedSources,
+    pinned,
+    body,
+  };
+}
 
 export interface MemoryNoteParseResult {
   note: MemoryNote | null;
@@ -114,20 +184,19 @@ function splitFrontmatter(raw: string): { frontmatter: string[]; body: string } 
 
 function parseState(value: string | undefined): MemoryNoteState | "invalid" {
   if (value === undefined) return "unverified";
-  if (value === "verified" || value === "unverified" || value === "refuted") return value;
-  return "invalid";
+  return isMemoryNoteState(value) ? value : "invalid";
 }
 
 function parseScope(value: string | undefined): string | null {
   if (value === undefined) return "machine";
   if (value === "user" || value === "machine") return value;
-  if (value.startsWith(SCOPE_CWD_PREFIX) && value.slice(SCOPE_CWD_PREFIX.length).startsWith("/")) return value;
+  if (isCwdMemoryScope(value) && memoryScopeCwd(value).startsWith("/")) return value;
   return null;
 }
 
 export function isMemoryNoteVisibleInScope(scope: string, cwd: string): boolean {
   if (scope === "user" || scope === "machine") return true;
-  return scope === `${SCOPE_CWD_PREFIX}${cwd}`;
+  return scope === `${MEMORY_SCOPE_CWD_PREFIX}${cwd}`;
 }
 
 export function isAllowedMemoryScope(scope: string): boolean {
@@ -139,9 +208,7 @@ export function memoryNoteDraftProblems(draft: MemoryNoteDraft): MemoryNoteDraft
   if (normalizeOneLine(draft.title) === "") problems.push("title");
   if (normalizeOneLine(draft.summary) === "") problems.push("summary");
   if (!isAllowedMemoryScope(draft.scope)) problems.push("scope");
-  if (draft.state !== "verified" && draft.state !== "unverified" && draft.state !== "refuted") {
-    problems.push("state");
-  }
+  if (!isMemoryNoteState(draft.state)) problems.push("state");
   if (draft.checked !== null && !DATE_PATTERN.test(draft.checked)) problems.push("checked");
   return problems;
 }
@@ -175,8 +242,10 @@ export function parseMemoryNote(file: string, raw: string): MemoryNoteParseResul
 
   const title = normalizeOneLine(scalars.get("title") ?? "");
   if (title === "") return { note: null, diagnostics: [`${file}: title missing`] };
-  const summary = normalizeOneLine(scalars.get("summary") ?? "");
-  if (summary === "") return { note: null, diagnostics: [`${file}: summary missing`] };
+  const rawSummary = normalizeOneLine(scalars.get("summary") ?? "");
+  if (rawSummary === "") return { note: null, diagnostics: [`${file}: summary missing`] };
+  const summary = clampMemorySummary(rawSummary);
+  if (summary !== rawSummary) diagnostics.push(`${file}: summary truncated to ${MEMORY_SUMMARY_MAX} characters`);
 
   const scope = parseScope(scalars.get("scope"));
   if (scope === null) {
@@ -196,12 +265,17 @@ export function parseMemoryNote(file: string, raw: string): MemoryNoteParseResul
   }
 
   const sources = (lists.get("sources") ?? []).filter((source) => {
-    const valid = /^[^:\s]+:[^:\s]+$/.test(source);
-    if (!valid) diagnostics.push(`${file}: source "${source}" is not <sessionId>:<entryId>`);
-    return valid;
+    if (!isMemorySource(source)) {
+      diagnostics.push(`${file}: source "${source}" is not <sessionId>:<entryId>`);
+      return false;
+    }
+    return true;
   });
 
   const pinned = scalars.get("pinned") === "true";
+  const rawBody = split.body.trim();
+  const body = clampMemoryBody(rawBody);
+  if (body !== rawBody) diagnostics.push(`${file}: body truncated to ${MEMORY_BODY_MAX} characters`);
 
   return {
     note: {
@@ -213,7 +287,7 @@ export function parseMemoryNote(file: string, raw: string): MemoryNoteParseResul
       checked,
       sources,
       pinned,
-      body: split.body.trim(),
+      body,
     },
     diagnostics,
   };
@@ -251,9 +325,13 @@ export function orderMemoryNotesForDigest(notes: readonly MemoryNote[]): MemoryN
   });
 }
 
+export function memoryNoteCheckedLabel(note: MemoryNote): string {
+  if (note.state === "verified" && note.checked !== null) return note.checked;
+  return MEMORY_NOTE_STATE_TEXT[note.state].promptLabel;
+}
+
 export function renderMemoryDigestLine(note: MemoryNote): string {
-  const checkedLabel = note.state === "verified" && note.checked !== null ? note.checked : UNVERIFIED_LABEL;
-  return `- ${note.title} — ${clampMemorySummary(note.summary)}（${note.scope}，${checkedLabel}）`;
+  return `- ${note.title} — ${note.summary} (${note.scope}, ${memoryNoteCheckedLabel(note)})`;
 }
 
 export interface MemoryDigest {
@@ -263,7 +341,7 @@ export interface MemoryDigest {
 }
 
 function renderOmittedNotice(omitted: number): string {
-  return `另有 ${omitted} 条未列出`;
+  return `Notes not listed: ${omitted}`;
 }
 
 function composeDigest(kept: readonly string[], omitted: number): string {
@@ -413,6 +491,9 @@ export function planMemoryNotesMigration(input: MemoryNotesMigrationInput): Memo
   }
 
   const archives: MemoryNotesMigrationArchive[] = [];
+  for (const name of Object.keys(input.detailFiles)) {
+    archives.push({ from: name, to: `${name}${MEMORY_ARCHIVE_SUFFIX}` });
+  }
   if (input.indexRaw !== null) {
     archives.push({ from: "INDEX.md", to: `INDEX.md${MEMORY_ARCHIVE_SUFFIX}` });
   }

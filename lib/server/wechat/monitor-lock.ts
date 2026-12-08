@@ -1,15 +1,7 @@
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  unlinkSync,
-  writeSync,
-} from "fs";
-import { dirname } from "path";
+import { existsSync } from "fs";
 import { createLogger } from "@/lib/server/logger";
 import { dataPath } from "@/lib/server/data-dir";
+import { createLockFile, pidAlive, readLockFile, removeLockFile, writeLockFile } from "@/lib/server/file-lock";
 
 const log = createLogger("wechat/monitor-lock");
 
@@ -28,36 +20,22 @@ let exiting = false;
 let startedAt = 0;
 let renewTimer: ReturnType<typeof setInterval> | null = null;
 
-function pidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM";
-  }
+function isLockRecord(value: unknown): value is LockRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Partial<LockRecord>;
+  return (
+    typeof record.pid === "number" &&
+    typeof record.startedAt === "number" &&
+    typeof record.renewedAt === "number"
+  );
 }
 
 function readLock(): LockRecord | null {
-  try {
-    const text = readFileSync(LOCK_PATH, "utf8");
-    const parsed = JSON.parse(text) as Partial<LockRecord>;
-    if (
-      typeof parsed.pid !== "number" ||
-      typeof parsed.startedAt !== "number" ||
-      typeof parsed.renewedAt !== "number"
-    ) {
-      return null;
-    }
-    return parsed as LockRecord;
-  } catch {
-    return null;
-  }
+  return readLockFile(LOCK_PATH, (value) => (isLockRecord(value) ? value : null));
 }
 
-function writeFreshLock(fd: number, record: LockRecord): void {
-  const json = `${JSON.stringify(record)}\n`;
-  writeSync(fd, json);
-  closeSync(fd);
+function holdsFreshLock(record: LockRecord | null): boolean {
+  return record !== null && pidAlive(record.pid) && Date.now() - record.renewedAt < STALE_RENEW_MS;
 }
 
 function claimLock(): boolean {
@@ -67,20 +45,13 @@ function claimLock(): boolean {
     renewedAt: Date.now(),
   };
 
-  try {
-    const fd = openSync(LOCK_PATH, "wx", 0o600);
-    writeFreshLock(fd, record);
-    return true;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-  }
+  if (createLockFile(LOCK_PATH, record) === "created") return true;
 
   const existing = readLock();
   if (!existing) {
     log.warn("wechat monitor lock corrupt/empty, reclaiming", { pid: process.pid });
     try {
-      const fd = openSync(LOCK_PATH, "w", 0o600);
-      writeFreshLock(fd, record);
+      writeLockFile(LOCK_PATH, record);
       return true;
     } catch (err) {
       log.warn("failed to reclaim wechat monitor lock", { error: String(err) });
@@ -88,27 +59,16 @@ function claimLock(): boolean {
     }
   }
   if (existing.pid === process.pid) return true;
-  if (pidAlive(existing.pid) && Date.now() - existing.renewedAt < STALE_RENEW_MS) {
-    return false;
-  }
+  if (holdsFreshLock(existing)) return false;
+
+  removeLockFile(LOCK_PATH);
+  if (holdsFreshLock(readLock())) return false;
 
   try {
-    unlinkSync(LOCK_PATH);
-  } catch {
-    const after = readLock();
-    if (after && pidAlive(after.pid) && Date.now() - after.renewedAt < STALE_RENEW_MS) {
-      return false;
-    }
-    try { unlinkSync(LOCK_PATH); } catch {}
-  }
-
-  try {
-    const fd = openSync(LOCK_PATH, "wx", 0o600);
-    writeFreshLock(fd, record);
-    return true;
+    return createLockFile(LOCK_PATH, record) === "created";
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw err;
+    log.warn("failed to reclaim wechat monitor lock", { error: String(err) });
+    return false;
   }
 }
 
@@ -123,7 +83,7 @@ function installExitHooks(): void {
     if (!existsSync(LOCK_PATH)) return;
     try {
       const cur = readLock();
-      if (cur && cur.pid === process.pid) unlinkSync(LOCK_PATH);
+      if (cur && cur.pid === process.pid) removeLockFile(LOCK_PATH);
     } catch (err) {
       log.warn("failed to remove lock file on exit", { error: String(err) });
     }
@@ -141,8 +101,6 @@ function installExitHooks(): void {
 export function tryBecomeMonitorHost(): boolean {
   if (held) return true;
   if (exiting) return false;
-
-  mkdirSync(dirname(LOCK_PATH), { recursive: true });
 
   let claimed = false;
   try {
@@ -162,8 +120,7 @@ export function tryBecomeMonitorHost(): boolean {
   renewTimer = setInterval(() => {
     if (!held) return;
     try {
-      const fd = openSync(LOCK_PATH, "w", 0o600);
-      writeFreshLock(fd, { pid: process.pid, startedAt, renewedAt: Date.now() });
+      writeLockFile(LOCK_PATH, { pid: process.pid, startedAt, renewedAt: Date.now() });
     } catch (err) {
       log.warn("failed to renew wechat monitor lock", { error: String(err) });
     }
