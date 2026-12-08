@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { useOptionalContextMenu } from "@/components/ui/ContextMenu";
 import { MorphToggleIcon } from "../ui/MorphToggleIcon";
 import { COPY, CHECK } from "@/lib/client/icon-paths";
 import { copyText } from "@/lib/client/clipboard";
@@ -43,6 +44,7 @@ const CODE_TEXT_STYLE: React.CSSProperties = {
 export function CodeBlock({ code, lang, isStreaming }: Props) {
   const { isDark } = useTheme();
   const { t } = useI18n();
+  const contextMenu = useOptionalContextMenu();
   const [copied, flashCopied] = useTransientFlag();
   const [hovered, setHovered] = useState(false);
   const plainWhileStreaming =
@@ -65,6 +67,20 @@ export function CodeBlock({ code, lang, isStreaming }: Props) {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onContextMenu={
+        contextMenu
+          ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              contextMenu.open({
+                x: event.clientX,
+                y: event.clientY,
+                triggerElement: event.currentTarget,
+                items: [{ key: "copy-code", label: t("Copy code"), onSelect: copy }],
+              });
+            }
+          : undefined
+      }
       style={{
         position: "relative",
         marginTop: 8,

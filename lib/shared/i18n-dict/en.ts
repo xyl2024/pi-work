@@ -338,4 +338,8 @@ export const EN_TRANSLATIONS = {
   "Failed to load MCP servers": "Failed to load MCP servers",
   "Run": "Run",
   "Running...": "Running...",
+  "Copy code": "Copy code",
+  "Move to…": "Move to…",
+  "Half screen": "Half screen",
+  "Full screen": "Full screen",
 } as const;

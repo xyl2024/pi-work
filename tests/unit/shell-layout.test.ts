@@ -19,6 +19,7 @@ import {
   regionsInGroup,
   resolveShellLayoutMode,
   resolveTerminalHeight,
+  terminalRegionBox,
   rightPanelWidth,
   sidebarWidth,
   type ShellLayout as ShellLayoutConfig,
@@ -170,6 +171,39 @@ describe("shell layout configuration", () => {
   });
 });
 
+describe("terminal region box", () => {
+  const base = { terminalOpen: true, terminalFullscreen: false, terminalHeight: 200 };
+
+  it("keeps the dragged pixel height on the wide layout", () => {
+    expect(terminalRegionBox(base, false)).toEqual({ flexGrow: 0, flexShrink: 0, flexBasis: 200 });
+  });
+
+  it("gives the wide layout the whole column when full screen", () => {
+    expect(terminalRegionBox({ ...base, terminalFullscreen: true }, false)).toEqual({
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+    });
+  });
+
+  it("switches the narrow layout between half and full instead of a pixel height", () => {
+    expect(terminalRegionBox(base, true)).toEqual({ flexGrow: 0, flexShrink: 0, flexBasis: "50%" });
+    expect(terminalRegionBox({ ...base, terminalFullscreen: true }, true)).toEqual({
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+    });
+  });
+
+  it("collapses to nothing when the terminal is closed", () => {
+    expect(terminalRegionBox({ ...base, terminalOpen: false }, true)).toEqual({
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 0,
+    });
+  });
+});
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -230,6 +264,10 @@ function renderRegions(): string[] {
 
 function backdrop(): HTMLElement | null {
   return container.querySelector<HTMLElement>(".sidebar-overlay-backdrop");
+}
+
+function dragHandle(): HTMLElement | null {
+  return container.querySelector<HTMLElement>("[data-shell-terminal-handle]");
 }
 
 function region(id: string): HTMLElement {
@@ -419,6 +457,27 @@ describe("narrow shell", () => {
     expect(region("sidebar").getAttribute("data-shell-drawer")).toBe("open");
     expect(backdrop()?.getAttribute("aria-hidden")).toBe("false");
     expect(backdrop()?.style.pointerEvents).toBe("auto");
+  });
+
+  it("sizes the terminal by half and full tiers and drops the drag handle", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect(region("terminal").style.flexBasis).toBe("50%");
+    expect(dragHandle()).toBeNull();
+
+    render({ ...openState, terminalFullscreen: true });
+
+    expect(region("terminal").style.flexGrow).toBe("1");
+    expect(dragHandle()).toBeNull();
+  });
+
+  it("keeps the pixel height and the drag handle on the wide layout", () => {
+    render();
+
+    expect(region("terminal").style.flexBasis).toBe("200px");
+    expect(dragHandle()).not.toBeNull();
   });
 
   it("opens the right panel as a page over the message flow", () => {

@@ -224,6 +224,7 @@ export const chat = {
   "Duplicate failed": "创建副本失败",
   "Moved": "已移动",
   "Move failed": "移动失败",
+  "Move to…": "移动到…",
   "Cannot move a folder into itself": "不能将文件夹移动到自身内部",
   "Insert path into chat": "插入路径到聊天",
   "Loading files...": "正在加载文件...",

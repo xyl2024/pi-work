@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useLongPressContextMenu } from "@/hooks/useLongPressContextMenu";
+import { isTouchCompatMouseEvent } from "@/lib/client/touch-compat";
 import styles from "./ContextMenu.module.css";
 
 export interface ContextMenuItem {
@@ -88,6 +90,8 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     setState(null);
   }, []);
 
+  useLongPressContextMenu(true);
+
   const open = useCallback((args: ContextMenuOpenArgs) => {
     const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
     const vh = typeof window !== "undefined" ? window.innerHeight : 768;
@@ -108,11 +112,16 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!state) return;
 
+    const closesOn = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return false;
+      return target.closest("[data-pi-context-menu]") === null;
+    };
     const onMouseDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (target.closest("[data-pi-context-menu]")) return;
-      close();
+      if (isTouchCompatMouseEvent()) return;
+      if (closesOn(e.target)) close();
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (closesOn(e.target)) close();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -126,11 +135,13 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     const onResize = () => close();
 
     window.addEventListener("mousedown", onMouseDown, true);
+    window.addEventListener("touchstart", onTouchStart, true);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize, true);
     return () => {
       window.removeEventListener("mousedown", onMouseDown, true);
+      window.removeEventListener("touchstart", onTouchStart, true);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize, true);

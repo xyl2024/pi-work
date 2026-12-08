@@ -11,6 +11,7 @@ import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import type { SessionAttention } from "@/lib/shared/session-attention";
 import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
+import { isTouchCompatMouseEvent } from "@/lib/client/touch-compat";
 
 export interface SessionMenuActions {
   rename: boolean;
@@ -84,6 +85,15 @@ export function SessionItem({
     setMenuOpen(true);
   }, [cancelMenuClose]);
 
+  const openMenuAtPoint = useCallback(
+    (x: number, y: number) => {
+      cancelMenuClose();
+      setMenuPos({ top: y, left: x });
+      setMenuOpen(true);
+    },
+    [cancelMenuClose],
+  );
+
   useEffect(() => {
     if (!menuOpen) {
       setMenuVisible(false);
@@ -102,6 +112,7 @@ export function SessionItem({
   useEffect(() => {
     if (!menuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
+      if (isTouchCompatMouseEvent()) return;
       const target = e.target as Node | null;
       if (!target) return;
       if (menuRef.current?.contains(target)) return;
@@ -219,6 +230,15 @@ export function SessionItem({
       data-hit="44"
       data-hit-surface
       onClick={confirmDelete || renaming ? undefined : onClick}
+      onContextMenu={
+        menuAvailable
+          ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              openMenuAtPoint(event.clientX, event.clientY);
+            }
+          : undefined
+      }
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => { setHovered(false); }}
       style={{
