@@ -6,6 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import {
   hasRegion,
+  omitRegions,
   regionSpec,
   regionsInGroup,
   rightPanelWidth,
@@ -23,6 +24,8 @@ export interface ShellSlots {
   rightPanel: ReactNode;
   statusBar: ReactNode;
   rightBar: ReactNode;
+  narrowTopBar?: ReactNode;
+  narrowBottomBar?: ReactNode;
 }
 
 export interface ShellLayoutProps {
@@ -32,6 +35,8 @@ export interface ShellLayoutProps {
   onCloseSidebar: () => void;
   onTerminalDragStart: (clientY: number) => void;
 }
+
+const NARROW_DRAWER_WIDTH = "min(320px, 85vw)";
 
 export function ShellLayout({
   layout,
@@ -43,11 +48,11 @@ export function ShellLayout({
   const { t } = useI18n();
   const narrow = useShellNarrowLayout();
   const sizes = layout.sizes;
+  const effectiveLayout = narrow ? omitRegions(layout, ["rightBar", "statusBar"]) : layout;
   const terminalResizable = state.terminalOpen && !state.terminalFullscreen;
-  const overlayOpen = narrow && state.sidebarOpen;
-  const rightPanel = regionSpec(layout, "rightPanel");
-  const rightPanelOverlaid =
-    rightPanel?.collapse === "overlay" && narrow && state.rightPanelMode !== "closed";
+  const drawerOpen = narrow && state.sidebarOpen;
+  const overlayOpen = drawerOpen;
+  const rightPanelOverlaid = narrow && state.rightPanelMode !== "closed";
 
   const card = (id: ShellRegionId, collapsed: boolean, content: ReactNode) => (
     <div
@@ -126,18 +131,19 @@ export function ShellLayout({
         transition: "flex-grow 0.18s cubic-bezier(0.32, 0.72, 0, 1), gap 0.18s ease",
       }}
     >
-      {regionsInGroup(layout, "column").map((region) => (
+      {regionsInGroup(effectiveLayout, "column").map((region) => (
         <Fragment key={region.id}>{columnRegion(region.id)}</Fragment>
       ))}
     </div>
   );
 
-  const sidebar = regionSpec(layout, "sidebar");
+  const sidebar = regionSpec(effectiveLayout, "sidebar");
 
   const backdrop =
-    sidebar?.collapse === "overlay" ? (
+    sidebar && (narrow || sidebar.collapse === "overlay") ? (
       <div
         className="sidebar-overlay-backdrop"
+        aria-hidden={!overlayOpen}
         onClick={onCloseSidebar}
         style={{
           position: "fixed",
@@ -154,43 +160,101 @@ export function ShellLayout({
   const sidebarRegion = sidebar ? (
     <div
       data-shell-region="sidebar"
+      data-shell-drawer={narrow ? (drawerOpen ? "open" : "closed") : undefined}
       className={`sidebar-container${state.sidebarOpen ? "" : " sidebar-closed"}`}
-      style={{
-        background: "var(--bg-panel)",
-        border: "1px solid var(--panel-border)",
-        display: "flex",
-        flexDirection: "column",
-        flexShrink: 0,
-        zIndex: 200,
-        width: sidebarWidth(layout, state),
-        minWidth: sidebarWidth(layout, state),
-      }}
+      style={
+        narrow
+          ? {
+              position: "fixed",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 200,
+              display: "flex",
+              flexDirection: "column",
+              width: NARROW_DRAWER_WIDTH,
+              maxWidth: "85vw",
+              background: "var(--bg-panel)",
+              border: "1px solid var(--panel-border)",
+              transform: drawerOpen ? "translateX(0)" : "translateX(-100%)",
+              boxShadow: drawerOpen ? "var(--elevation-prominent)" : "none",
+              transition: "transform 0.25s ease, box-shadow 0.25s ease",
+            }
+          : {
+              background: "var(--bg-panel)",
+              border: "1px solid var(--panel-border)",
+              display: "flex",
+              flexDirection: "column",
+              flexShrink: 0,
+              zIndex: 200,
+              width: sidebarWidth(layout, state),
+              minWidth: sidebarWidth(layout, state),
+            }
+      }
     >
       {slots.sidebar}
     </div>
   ) : null;
 
-  const rightPanelRegion = hasRegion(layout, "rightPanel") ? (
+  const rightPanelRegion = hasRegion(effectiveLayout, "rightPanel") ? (
     <div
       data-shell-region="rightPanel"
+      data-shell-overlay={rightPanelOverlaid ? "true" : undefined}
       className={`right-panel-container right-panel-${state.rightPanelMode}`}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        border: "1px solid var(--panel-border)",
-        background: "var(--bg)",
-        position: rightPanelOverlaid ? "fixed" : undefined,
-        top: rightPanelOverlaid ? 0 : undefined,
-        right: rightPanelOverlaid ? 0 : undefined,
-        bottom: rightPanelOverlaid ? 0 : undefined,
-        zIndex: rightPanelOverlaid ? 210 : undefined,
-        width: rightPanelOverlaid ? "88%" : rightPanelWidth(layout, state),
-        minWidth: rightPanelOverlaid ? 0 : rightPanelWidth(layout, state),
-      }}
+      style={
+        narrow
+          ? {
+              display: rightPanelOverlaid ? "flex" : "none",
+              flexDirection: "column",
+              position: "fixed",
+              inset: 0,
+              zIndex: 210,
+              width: "100%",
+              minWidth: 0,
+              background: "var(--bg)",
+            }
+          : {
+              display: "flex",
+              flexDirection: "column",
+              border: "1px solid var(--panel-border)",
+              background: "var(--bg)",
+              width: rightPanelWidth(layout, state),
+              minWidth: rightPanelWidth(layout, state),
+            }
+      }
     >
       {slots.rightPanel}
     </div>
   ) : null;
+
+  const messageFlow = (
+    <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+      {backdrop}
+      {sidebarRegion}
+      {column}
+      {rightPanelRegion}
+    </div>
+  );
+
+  if (narrow) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100dvh",
+          overflow: "hidden",
+          background: "var(--bg-app)",
+        }}
+      >
+        <div data-shell-bar="top" style={{ flexShrink: 0 }}>{slots.narrowTopBar}</div>
+        <div style={{ display: "flex", flex: 1, minHeight: 0, padding: "0 var(--panel-padding)" }}>
+          {messageFlow}
+        </div>
+        <div data-shell-bar="bottom" style={{ flexShrink: 0 }}>{slots.narrowBottomBar}</div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -206,15 +270,10 @@ export function ShellLayout({
     >
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
         <div style={{ display: "flex", flex: 1, flexDirection: "column", minWidth: 0, minHeight: 0 }}>
-          <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-            {backdrop}
-            {sidebarRegion}
-            {column}
-            {rightPanelRegion}
-          </div>
-          {hasRegion(layout, "statusBar") ? slots.statusBar : null}
+          {messageFlow}
+          {hasRegion(effectiveLayout, "statusBar") ? slots.statusBar : null}
         </div>
-        {hasRegion(layout, "rightBar") ? slots.rightBar : null}
+        {hasRegion(effectiveLayout, "rightBar") ? slots.rightBar : null}
       </div>
     </div>
   );

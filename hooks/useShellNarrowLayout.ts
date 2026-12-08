@@ -13,6 +13,11 @@ function readShellLayoutModeInput(): ShellLayoutModeInput {
   };
 }
 
+export function readShellNarrowLayout(): boolean {
+  if (typeof window === "undefined") return false;
+  return resolveShellLayoutMode(readShellLayoutModeInput()) === "narrow";
+}
+
 export function useShellNarrowLayout(): boolean {
   const [narrow, setNarrow] = useState(false);
 
