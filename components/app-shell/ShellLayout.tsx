@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useI18n } from "@/hooks/useI18n";
-import { useShellCompactLayout } from "@/hooks/useShellCompactLayout";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import {
   hasRegion,
   regionSpec,
@@ -41,13 +41,13 @@ export function ShellLayout({
   onTerminalDragStart,
 }: ShellLayoutProps) {
   const { t } = useI18n();
-  const compact = useShellCompactLayout(layout.compactMediaQuery);
+  const narrow = useShellNarrowLayout();
   const sizes = layout.sizes;
   const terminalResizable = state.terminalOpen && !state.terminalFullscreen;
-  const overlayOpen = compact && state.sidebarOpen;
+  const overlayOpen = narrow && state.sidebarOpen;
   const rightPanel = regionSpec(layout, "rightPanel");
   const rightPanelOverlaid =
-    rightPanel?.collapse === "overlay" && compact && state.rightPanelMode !== "closed";
+    rightPanel?.collapse === "overlay" && narrow && state.rightPanelMode !== "closed";
 
   const card = (id: ShellRegionId, collapsed: boolean, content: ReactNode) => (
     <div

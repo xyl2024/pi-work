@@ -36,7 +36,7 @@ export interface ShellLayout {
   regions: ShellRegionSpec[];
   sizes: ShellLayoutSizes;
   terminalHeightStorageKey: string;
-  compactMediaQuery: string;
+  narrowMediaQuery: string;
   sidebarOpenByDefault: boolean;
 }
 
@@ -50,8 +50,23 @@ export interface ShellLayoutState {
   rightPanelMode: PanelMode;
 }
 
-export const SHELL_COMPACT_MAX_WIDTH = 640;
+export const SHELL_NARROW_MAX_WIDTH = 768;
+export const SHELL_NARROW_COARSE_MAX_HEIGHT = 560;
 export const SHELL_TERMINAL_VIEWPORT_HEADROOM = 60;
+
+export type ShellLayoutMode = "wide" | "narrow";
+
+export interface ShellLayoutModeInput {
+  viewportWidth: number;
+  viewportHeight: number;
+  coarsePointer: boolean;
+}
+
+export function resolveShellLayoutMode(input: ShellLayoutModeInput): ShellLayoutMode {
+  if (input.viewportWidth < SHELL_NARROW_MAX_WIDTH) return "narrow";
+  if (input.coarsePointer && input.viewportHeight < SHELL_NARROW_COARSE_MAX_HEIGHT) return "narrow";
+  return "wide";
+}
 
 export const SHELL_LAYOUT_SIZES: ShellLayoutSizes = {
   sidebarRatio: 0.18,
@@ -75,7 +90,7 @@ export const SHELL_DESKTOP_LAYOUT: ShellLayout = {
   ],
   sizes: SHELL_LAYOUT_SIZES,
   terminalHeightStorageKey: "pi-terminal-panel-height",
-  compactMediaQuery: `(max-width: ${SHELL_COMPACT_MAX_WIDTH}px)`,
+  narrowMediaQuery: `(max-width: ${SHELL_NARROW_MAX_WIDTH - 1}px)`,
   sidebarOpenByDefault: true,
 };
 

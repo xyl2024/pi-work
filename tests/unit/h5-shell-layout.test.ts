@@ -28,7 +28,7 @@ describe("h5 shell layout", () => {
     ]);
     expect(h5ShellHasRegion(config, "terminal")).toBe(false);
     expect(config.layout.sizes).toEqual(SHELL_DESKTOP_LAYOUT.sizes);
-    expect(config.layout.compactMediaQuery).toBe(SHELL_DESKTOP_LAYOUT.compactMediaQuery);
+    expect(config.layout.narrowMediaQuery).toBe(SHELL_DESKTOP_LAYOUT.narrowMediaQuery);
   });
 
   it("overlays the right panel on a narrow screen without touching the desktop layout", () => {
