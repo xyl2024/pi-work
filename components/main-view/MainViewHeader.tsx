@@ -34,14 +34,14 @@ export function MainViewHeader({
   chips = null,
 }: MainViewHeaderProps) {
   return (
-    <div className={styles.header}>
+    <div className={styles.header} data-hit-surface>
       <div className={styles.headerRow}>
         <MainViewBackButton onBack={onBack ?? undefined} />
         <span className={styles.title}>{title}</span>
         {count !== null && <span className={styles.count}>{count}</span>}
         {actions !== null && <div className={styles.headerActions}>{actions}</div>}
         {onNew !== null && newLabel !== undefined && (
-          <button type="button" className={`${styles.primaryButton} ${styles.newButton}`} onClick={onNew}>
+          <button type="button" data-hit="44" className={`${styles.primaryButton} ${styles.newButton}`} onClick={onNew}>
             {newLabel}
           </button>
         )}

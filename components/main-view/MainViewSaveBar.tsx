@@ -28,13 +28,13 @@ export function MainViewSaveBar({
   if (phase === "hidden" && actions === null) return null;
 
   return (
-    <div className={styles.saveBar}>
+    <div className={styles.saveBar} data-hit-surface>
       {phase !== "hidden" && (
         <div className={styles.saveBarStatus} role={phase === "failed" ? "alert" : "status"}>
           {phase === "saving" && <span>{t("Saving...")}</span>}
           {phase === "unsaved" && <span>{unsavedLabel ?? t("Unsaved changes")}</span>}
           {phase === "blocked" && (
-            <button type="button" className={styles.saveBarProblem} onClick={onBlockedClick}>
+            <button type="button" data-hit="44" className={styles.saveBarProblem} onClick={onBlockedClick}>
               {blockedMessage ?? t("Fix the highlighted problem")}
             </button>
           )}
@@ -45,7 +45,7 @@ export function MainViewSaveBar({
                 {state.saveError !== null ? `: ${state.saveError}` : ""}
               </span>
               {onRetry !== undefined && (
-                <button type="button" className={styles.stateAction} onClick={onRetry}>
+                <button type="button" data-hit="44" className={styles.stateAction} onClick={onRetry}>
                   {t("Retry")}
                 </button>
               )}

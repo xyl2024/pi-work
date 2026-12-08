@@ -40,6 +40,8 @@ export function MainViewListRow({
     <Tooltip content={tooltip ?? undefined}>
       <div
         role="button"
+        data-hit="44"
+        data-hit-surface
         tabIndex={0}
         aria-pressed={selected}
         data-main-view-row={id}

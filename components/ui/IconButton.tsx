@@ -53,6 +53,8 @@ export function IconButton({
   const button = (
     <button
       type={type}
+      data-hit="44"
+      data-hit-surface
       onClick={onClick}
       disabled={disabled}
       aria-label={label}

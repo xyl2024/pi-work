@@ -37,6 +37,8 @@
   --control-md: 32px;
   --control-lg: 36px;
 
+  --hit-min: 44px;
+
   --dur-fast: 100ms;
   --dur-base: 160ms;
   --dur-slow: 240ms;
@@ -1313,6 +1315,27 @@ span.linenumber {
   .right-panel-container.right-panel-expanded {
     width: 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 559px) {
+  [data-hit] {
+    position: relative;
+    overflow: visible;
+  }
+
+  [data-hit]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit-min));
+    height: max(100%, var(--hit-min));
+    transform: translate(-50%, -50%);
+  }
+
+  .markdown-body {
+    line-height: 1.85;
   }
 }
 

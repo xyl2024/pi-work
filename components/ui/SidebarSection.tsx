@@ -41,6 +41,7 @@ export function SidebarSection({
 
   return (
     <div
+      data-hit-surface
       style={{
         display: "flex",
         flexDirection: "column",
@@ -54,6 +55,7 @@ export function SidebarSection({
     >
       <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
         <button
+          data-hit="44"
           onClick={onToggle}
           aria-expanded={open}
           style={{

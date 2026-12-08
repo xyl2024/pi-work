@@ -7,6 +7,7 @@ import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
 import { sessionTimeLabel } from "@/lib/shared/session-time";
 import { sessionDisplayTitle } from "@/lib/shared/session-title";
 import { useI18n } from "@/hooks/useI18n";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import type { SessionAttention } from "@/lib/shared/session-attention";
 import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
@@ -202,7 +203,8 @@ export function SessionItem({
     setConfirmDelete(false);
   }, []);
 
-  const ITEM_HEIGHT = SESSION_ROW_HEIGHT_PX;
+  const narrow = useShellNarrowLayout();
+  const ITEM_HEIGHT = narrow ? "var(--hit-min)" : SESSION_ROW_HEIGHT_PX;
 
   const itemShadow = confirmDelete
     ? "none"
@@ -214,6 +216,8 @@ export function SessionItem({
 
   return (
     <div
+      data-hit="44"
+      data-hit-surface
       onClick={confirmDelete || renaming ? undefined : onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => { setHovered(false); }}
@@ -240,6 +244,7 @@ export function SessionItem({
           </div>
           <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
             <button
+              data-hit="44"
               onClick={handleDeleteConfirm}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
@@ -259,6 +264,7 @@ export function SessionItem({
               {t("Delete")}
             </button>
             <button
+              data-hit="44"
               onClick={handleDeleteCancel}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center",
@@ -378,6 +384,7 @@ export function SessionItem({
               {menuAvailable && (
               <button
                 ref={triggerRef}
+                data-hit="44"
                 aria-label={t("More actions")}
                 onClick={(e) => { e.stopPropagation(); if (menuOpen) { cancelMenuClose(); setMenuOpen(false); } else { openMenu(); } }}
                 onMouseEnter={() => { setTriggerHovered(true); cancelMenuClose(); }}
@@ -487,6 +494,7 @@ function MenuRow({
   return (
     <div
       role="menuitem"
+      data-hit="44"
       tabIndex={-1}
       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }}
       onMouseEnter={() => setHover(true)}

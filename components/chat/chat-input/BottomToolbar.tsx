@@ -236,6 +236,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
   return (
     <div
       ref={containerRef}
+      data-hit-surface
       style={{ marginTop: chatInputMetrics.toolbarGap, display: "flex", alignItems: "center", gap: layout.buttonGap }}
     >
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: chatInputMetrics.groupGap }}>
@@ -257,6 +258,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
           <button
             type="button"
+            data-hit="44"
             onClick={() => setModelPickerOpen(true)}
             disabled={isStreaming}
             aria-label={showModelName ? t("Switch model") : `${t("Switch model")}: ${currentModelName}`}
@@ -363,6 +365,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <div ref={toolDropdownRef}>
             <button
               type="button"
+              data-hit="44"
               onClick={() => setToolsPickerOpen(true)}
               aria-label={t("Tools")}
               style={{
