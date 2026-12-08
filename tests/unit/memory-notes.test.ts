@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -71,6 +71,9 @@ describe("memory note files", () => {
 
     expect(written?.status).toBe("written");
     expect(readFileSync(join(dir, "bottleneck.md"), "utf8")).toContain("我的改动");
+
+    const nudged = new Date(Date.parse(opened.mtime) + 5_000);
+    utimesSync(join(dir, "bottleneck.md"), nudged, nudged);
 
     const stale = writeMemoryNote("bottleneck.md", serializeMemoryNote(draft({ summary: "别人的改动" })), {
       openedMtime: opened.mtime,
