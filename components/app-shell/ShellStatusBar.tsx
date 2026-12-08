@@ -6,7 +6,11 @@ import { ICONS } from "../ui/icons";
 import { ActiveSessionsButton } from "./ActiveSessionsButton";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useI18n } from "@/hooks/useI18n";
-import { formatTtft, formatTps } from "@/lib/shared/model-call-metrics";
+import {
+  formatTodayTokens,
+  hasSessionUsage,
+  sessionUsageEntries,
+} from "@/lib/shared/status-bar-format";
 import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
 import type { ShellLayoutSizes } from "@/lib/shared/shell-layout";
 import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
@@ -49,13 +53,6 @@ export interface ShellStatusBarProps {
   onOpenActiveSession?: (sessionId: string) => void;
 }
 
-function formatTokenCount(tokens: number): string {
-  if (!Number.isFinite(tokens) || tokens <= 0) return "0";
-  if (tokens >= 1_048_576) return `${(tokens / 1_048_576).toFixed(2)}M`;
-  if (tokens >= 1024) return `${(tokens / 1024).toFixed(1)}k`;
-  return String(Math.round(tokens));
-}
-
 export function ShellStatusBar({
   sizes,
   statusBar,
@@ -71,42 +68,11 @@ export function ShellStatusBar({
   const shown = (item: ShellStatusBarItem): boolean => items.includes(item);
 
   const usageItems = (usage: SessionUsageSummary): ReactNode => {
-    if (
-      usage.totalTokens === 0 &&
-      usage.costTotal === 0 &&
-      usage.avgTtftMs === null &&
-      usage.avgGenerationTps === null
-    ) {
-      return null;
-    }
-    const items: Array<{ key: string; title: string; label: string; value: string }> = [
-      { key: "in", title: t("Input tokens with cache"), label: t("In"), value: formatTokenCount(usage.inputTokensWithCache) },
-      { key: "out", title: t("Output tokens"), label: t("Out"), value: formatTokenCount(usage.outputTokens) },
-      { key: "total", title: t("Total tokens"), label: t("Total"), value: formatTokenCount(usage.totalTokens) },
-      { key: "cost", title: t("Total cost"), label: t("Cost"), value: formatCost(usage.costTotal) },
-      {
-        key: "cache",
-        title: t("Cache hit rate"),
-        label: t("Cache"),
-        value: usage.cacheHitRate === null ? "—" : `${Math.round(usage.cacheHitRate * 100)}%`,
-      },
-      {
-        key: "ttft",
-        title: t("Avg TTFT"),
-        label: t("TTFT"),
-        value: usage.avgTtftMs === null ? "—" : formatTtft(usage.avgTtftMs),
-      },
-      {
-        key: "tps",
-        title: t("Avg TPS"),
-        label: t("TPS"),
-        value: usage.avgGenerationTps === null ? "—" : formatTps(usage.avgGenerationTps),
-      },
-    ];
-    return items.map((item) => (
-      <Tooltip key={item.key} content={item.title}>
+    if (!hasSessionUsage(usage)) return null;
+    return sessionUsageEntries(usage, formatCost).map((entry) => (
+      <Tooltip key={entry.key} content={t(entry.titleKey)}>
         <span style={{ marginLeft: 8, whiteSpace: "nowrap" }}>
-          {item.label} {item.value}
+          {t(entry.labelKey)} {entry.value}
         </span>
       </Tooltip>
     ));
@@ -223,8 +189,7 @@ export function ShellStatusBar({
       {shown("usage") && statusBar.session && usageItems(statusBar.session)}
       {shown("today") && (
         <span style={{ marginLeft: "auto" }}>
-          Today: {statusBar.today.tokens.toString().replace(/\B(?=(\d{4})+(?!\d))/g, ",")} tokens $
-          {statusBar.today.cost.toFixed(4)}
+          Today: {formatTodayTokens(statusBar.today.tokens)} tokens ${statusBar.today.cost.toFixed(4)}
         </span>
       )}
     </div>
