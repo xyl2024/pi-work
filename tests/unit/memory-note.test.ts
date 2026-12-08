@@ -143,6 +143,30 @@ describe("memory note codec", () => {
     expect(parseMemoryNote("bad-state.md", "---\ntitle: t\nsummary: s\nstate: maybe\n---\n").note).toBeNull();
     expect(parseMemoryNote("bad-scope.md", "---\ntitle: t\nsummary: s\nscope: project\n---\n").note).toBeNull();
   });
+
+  it("converges an over-long summary and body on the way in and says so", () => {
+    const longSummary = "预".repeat(MEMORY_SUMMARY_MAX + 40);
+    const longBody = "正".repeat(MEMORY_BODY_MAX + 40);
+    const raw = [
+      "---",
+      "title: 标题",
+      `summary: ${longSummary}`,
+      "sources:",
+      "  - session0001:entry0001",
+      "---",
+      longBody,
+    ].join("\n");
+
+    const parsed = parseMemoryNote("long.md", raw);
+
+    expect(Array.from(parsed.note!.summary)).toHaveLength(MEMORY_SUMMARY_MAX);
+    expect(Array.from(parsed.note!.body)).toHaveLength(MEMORY_BODY_MAX);
+    expect(parsed.diagnostics).toEqual([
+      `long.md: summary truncated to ${MEMORY_SUMMARY_MAX} characters`,
+      `long.md: body truncated to ${MEMORY_BODY_MAX} characters`,
+    ]);
+    expect(renderMemoryDigestLine(parsed.note!).length).toBeLessThan(MEMORY_SUMMARY_MAX * 4);
+  });
 });
 
 describe("structural limits", () => {
@@ -189,14 +213,14 @@ describe("memory note scope", () => {
 describe("memory digest", () => {
   it("renders one line per note as title, summary, scope and checked date", () => {
     expect(renderMemoryDigestLine(note({ file: "a.md", title: "内存是唯一瓶颈" }))).toBe(
-      "- 内存是唯一瓶颈 — 摘要（machine，2026-12-06）",
+      "- 内存是唯一瓶颈 — 摘要 (machine, 2026-12-06)",
     );
   });
 
   it("shows an unverified note as pending verification", () => {
     const line = renderMemoryDigestLine(note({ file: "a.md", state: "unverified", checked: null }));
 
-    expect(line).toContain("待核实");
+    expect(line).toContain("unchecked");
     expect(line).not.toContain("2026");
   });
 
@@ -243,7 +267,7 @@ describe("memory digest", () => {
 
     expect(digest.text.length).toBeLessThanOrEqual(MEMORY_DIGEST_BUDGET);
     expect(digest.omitted).toBeGreaterThan(0);
-    expect(digest.text.endsWith(`另有 ${digest.omitted} 条未列出`)).toBe(true);
+    expect(digest.text.endsWith(`Notes not listed: ${digest.omitted}`)).toBe(true);
     expect(digest.lines).toHaveLength(notes.length - digest.omitted);
   });
 
@@ -316,7 +340,11 @@ describe("memory notes migration plan", () => {
       state: "unverified",
     });
     expect(notes[1].summary).toBe("用户资料（自旧 USER.md 迁移）");
-    expect(plan.archives).toEqual([{ from: "INDEX.md", to: "INDEX.md.bak" }]);
+    expect(plan.archives).toEqual([
+      { from: "agent-notes.md", to: "agent-notes.md.bak" },
+      { from: "user-profile.md", to: "user-profile.md.bak" },
+      { from: "INDEX.md", to: "INDEX.md.bak" },
+    ]);
   });
 
   it("turns legacy MEMORY.md and USER.md entries into one note each", () => {

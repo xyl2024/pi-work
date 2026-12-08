@@ -2,15 +2,15 @@ import { mkdirSync, readFileSync, renameSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { writeFileAtomic } from "./atomic-write";
-import { listMemoryNotes, readMemoryNote, writeMemoryNote } from "./memory-notes";
+import { listMemoryNotes, readMemoryNote } from "./memory-notes";
 import { acquireMemoryDreamLock, readMemoryDreamLock } from "./memory-dream-lock";
 import { writeMemoryDreamSandboxPolicy } from "./memory-dream-sandbox";
 import { errorMessage } from "@/lib/shared/error-message";
 import {
   MEMORY_DREAMS_DIR_NAME,
+  MEMORY_DREAM_CHANGES_FILE_NAME,
   MEMORY_DREAM_LIMITS,
   MEMORY_DREAM_LOCK_FILE_NAME,
-  MEMORY_DREAM_PLAN_FILE_NAME,
   memoryDreamLimitHits,
   parseMemoryDreamPlan,
   renderMemoryDreamPrompt,
@@ -20,6 +20,7 @@ import {
   type MemoryDreamChange,
   type MemoryDreamGap,
   type MemoryDreamLimits,
+  type MemoryDreamPlanRead,
   type MemoryDreamRun,
   type MemoryDreamSessionRef,
   type MemoryDreamSkip,
@@ -34,15 +35,17 @@ import { createLogger } from "./logger";
 const log = createLogger("memory/dreams");
 
 const CONFLICT_REASON = "the note changed on disk while dreaming";
+const UNTOUCHED_REASON = "the dream left this note as it was";
+const LEFT_IN_PLACE_REASON = "the note was not archived";
+const NOTE_LIMIT_REASON = "the note limit was reached, so the note was put back";
+const UNDECLARED_REASON = "changed without being declared";
 
 export interface MemoryDreamSessionRequest {
   runId: string;
   prompt: string;
   timeoutMs: number;
-  memoryDir: string;
-  notesDir: string;
   workDir: string;
-  planPath: string;
+  changeListPath: string;
   sandboxPolicy: SandboxPolicy;
 }
 
@@ -88,96 +91,154 @@ export interface MemoryDreamManager {
   idle(): Promise<void>;
 }
 
-function readPlan(planPath: string): ReturnType<typeof parseMemoryDreamPlan> {
+function readChangeList(changeListPath: string): MemoryDreamPlanRead {
   let raw: string;
   try {
-    raw = readFileSync(planPath, "utf8");
+    raw = readFileSync(changeListPath, "utf8");
   } catch {
-    return { plan: null, problems: ["no plan file was written"] };
+    return { plan: null, problems: ["no change list was written"] };
   }
   try {
     return parseMemoryDreamPlan(JSON.parse(raw));
   } catch (error) {
-    return { plan: null, problems: [`plan is not valid JSON: ${errorMessage(error)}`] };
+    return { plan: null, problems: [`change list is not valid JSON: ${errorMessage(error)}`] };
   }
 }
 
-function mtimeOf(file: string, notesDir: string): string | null {
-  return readMemoryNote(file, notesDir)?.mtime ?? null;
+export interface MemoryDreamSnapshotEntry {
+  mtime: string | null;
+  content: string | null;
 }
 
-function contentOf(file: string, notesDir: string): string | null {
-  return readMemoryNote(file, notesDir)?.content ?? null;
-}
+export type MemoryDreamSnapshot = Map<string, MemoryDreamSnapshotEntry>;
 
-function archiveTarget(file: string, archiveDir: string, runId: string): string {
-  const existing = readMemoryNote(file, archiveDir);
-  if (existing === null) return file;
-  const suffix = runId.slice(0, 8);
-  return file.endsWith(".md") ? `${file.slice(0, -3)}-${suffix}.md` : `${file}-${suffix}`;
-}
-
-export interface MemoryDreamApplyOutcome {
+export interface MemoryDreamReconcileOutcome {
   applied: MemoryDreamChange[];
   skipped: MemoryDreamSkip[];
+  undeclared: string[];
+  truncated: boolean;
 }
 
-export interface MemoryDreamSnapshot {
-  opened: Map<string, string | null>;
-  content: Map<string, string | null>;
+function archivedNames(file: string, runId: string): string[] {
+  const suffix = runId.slice(0, 8);
+  const renamed = file.endsWith(".md") ? `${file.slice(0, -3)}-${suffix}.md` : `${file}-${suffix}`;
+  return [file, renamed];
 }
 
-function unchangedSince(snapshot: MemoryDreamSnapshot, file: string, notesDir: string): boolean {
-  const opened = snapshot.opened.get(file) ?? null;
-  const content = snapshot.content.get(file) ?? null;
-  return mtimeOf(file, notesDir) === opened && contentOf(file, notesDir) === content;
+function archivedName(file: string, archiveDir: string, runId: string): string | null {
+  for (const name of archivedNames(file, runId)) {
+    if (readMemoryNote(name, archiveDir) !== null) return name;
+  }
+  return null;
 }
 
-export function applyMemoryDreamPlan(input: {
-  memoryDir: string;
-  changes: readonly MemoryDreamChange[];
+function noteContent(file: string, dir: string): string | null {
+  return readMemoryNote(file, dir)?.content ?? null;
+}
+
+function notAppliedReason(input: {
+  change: MemoryDreamChange;
+  notesDir: string;
+  snapshot: MemoryDreamSnapshot;
+}): string {
+  const { change, notesDir, snapshot } = input;
+  const current = noteContent(change.file, notesDir);
+  if (current === null) return "the note was removed";
+  const before = snapshot.get(change.file);
+  if (before !== undefined && current === before.content) {
+    return change.action === "archive" ? LEFT_IN_PLACE_REASON : UNTOUCHED_REASON;
+  }
+  return CONFLICT_REASON;
+}
+
+function revertChange(input: {
+  change: MemoryDreamChange;
+  notesDir: string;
+  archiveDir: string;
   snapshot: MemoryDreamSnapshot;
   runId: string;
-}): MemoryDreamApplyOutcome {
+}): void {
+  const { change, notesDir, archiveDir, snapshot, runId } = input;
+  if (change.action !== "archive") {
+    const before = snapshot.get(change.file);
+    if (before?.content == null) return;
+    writeFileAtomic(join(notesDir, change.file), before.content);
+    return;
+  }
+  const stored = archivedName(change.file, archiveDir, runId);
+  if (stored === null) return;
+  if (noteContent(change.file, notesDir) !== null) return;
+  renameSync(join(archiveDir, stored), join(notesDir, change.file));
+}
+
+function isChangeOnDisk(change: MemoryDreamChange, notesDir: string, archiveDir: string, runId: string): boolean {
+  if (change.action === "archive") return archivedName(change.file, archiveDir, runId) !== null;
+  if (change.note === null) return false;
+  return noteContent(change.file, notesDir) === serializeMemoryNote(change.note);
+}
+
+function undeclaredChanges(input: {
+  notesDir: string;
+  snapshot: MemoryDreamSnapshot;
+  declared: ReadonlySet<string>;
+}): string[] {
+  const current = new Map(listMemoryNotes(input.notesDir).notes.map((note) => [note.file, noteContent(note.file, input.notesDir)]));
+  const undeclared: string[] = [];
+  for (const [file, before] of input.snapshot) {
+    if (input.declared.has(file)) continue;
+    if ((current.get(file) ?? null) !== before.content) undeclared.push(file);
+  }
+  for (const file of current.keys()) {
+    if (!input.snapshot.has(file) && !input.declared.has(file)) undeclared.push(file);
+  }
+  return undeclared;
+}
+
+export function reconcileMemoryDreamChanges(input: {
+  memoryDir: string;
+  runId: string;
+  changes: readonly MemoryDreamChange[];
+  declaredSkipped: readonly MemoryDreamSkip[];
+  snapshot: MemoryDreamSnapshot;
+  noteLimit: number;
+}): MemoryDreamReconcileOutcome {
   const notesDir = join(input.memoryDir, MEMORY_NOTES_DIR_NAME);
   const archiveDir = join(notesDir, MEMORY_ARCHIVE_DIR_NAME);
   const applied: MemoryDreamChange[] = [];
-  const skipped: MemoryDreamSkip[] = [];
+  const skipped: MemoryDreamSkip[] = [...input.declaredSkipped];
+  const alreadySkipped = new Set(input.declaredSkipped.map((skip) => skip.file));
+  let truncated = false;
 
   for (const change of input.changes) {
-    const onDisk = mtimeOf(change.file, notesDir);
-    const known = input.snapshot.opened.has(change.file);
-
-    if (change.action === "archive") {
-      if (onDisk === null) {
-        skipped.push({ file: change.file, reason: "the note was already gone" });
+    try {
+      if (!isChangeOnDisk(change, notesDir, archiveDir, input.runId)) {
+        if (!alreadySkipped.has(change.file)) {
+          skipped.push({ file: change.file, reason: notAppliedReason({ change, notesDir, snapshot: input.snapshot }) });
+        }
         continue;
       }
-      if (!unchangedSince(input.snapshot, change.file, notesDir)) {
-        skipped.push({ file: change.file, reason: CONFLICT_REASON });
+      if (applied.length >= input.noteLimit) {
+        revertChange({ change, notesDir, archiveDir, snapshot: input.snapshot, runId: input.runId });
+        skipped.push({ file: change.file, reason: NOTE_LIMIT_REASON });
+        truncated = true;
         continue;
       }
-      mkdirSync(archiveDir, { recursive: true });
-      renameSync(join(notesDir, change.file), join(archiveDir, archiveTarget(change.file, archiveDir, input.runId)));
       applied.push(change);
-      continue;
+    } catch (error) {
+      skipped.push({ file: change.file, reason: errorMessage(error) });
     }
-
-    if (onDisk === null && known) {
-      skipped.push({ file: change.file, reason: "the note was removed by hand" });
-      continue;
-    }
-    if (onDisk !== null && !unchangedSince(input.snapshot, change.file, notesDir)) {
-      skipped.push({ file: change.file, reason: CONFLICT_REASON });
-      continue;
-    }
-    const draft = change.note;
-    if (draft === null) continue;
-    writeMemoryNote(change.file, serializeMemoryNote(draft), { force: true }, notesDir);
-    applied.push(change);
   }
 
-  return { applied, skipped };
+  return {
+    applied,
+    skipped,
+    truncated,
+    undeclared: undeclaredChanges({
+      notesDir,
+      snapshot: input.snapshot,
+      declared: new Set(input.changes.map((change) => change.file)),
+    }),
+  };
 }
 
 interface ExecuteInput {
@@ -196,27 +257,26 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
 
   async function execute(input: ExecuteInput): Promise<MemoryDreamRun> {
     const workDir = join(dreamsDir, input.runId);
-    const planPath = join(workDir, MEMORY_DREAM_PLAN_FILE_NAME);
+    const changeListPath = join(workDir, MEMORY_DREAM_CHANGES_FILE_NAME);
     const recordPath = join(dreamsDir, `${input.runId}.md`);
 
     let sessionId: string | null = null;
     let tokens = 0;
-    let problems: string[] = [];
+    const problems: string[] = [];
     let turnStatus: MemoryDreamTurnStatus = "failed";
     let turnError: string | null = null;
     let window: MemoryDreamWindow = { sessions: [], unverified: [], stale: [] };
-    let applied: MemoryDreamChange[] = [];
-    let skipped: MemoryDreamSkip[] = [];
-    let notDone: MemoryDreamGap[] = [];
     let summary = "";
-    const snapshot: MemoryDreamSnapshot = { opened: new Map(), content: new Map() };
+    let notDone: MemoryDreamGap[] = [];
+    let outcome: MemoryDreamReconcileOutcome = { applied: [], skipped: [], undeclared: [], truncated: false };
+    const snapshot: MemoryDreamSnapshot = new Map();
 
     try {
       mkdirSync(workDir, { recursive: true });
       const listing = listMemoryNotes(notesDir);
       for (const note of listing.notes) {
-        snapshot.opened.set(note.file, mtimeOf(note.file, notesDir));
-        snapshot.content.set(note.file, contentOf(note.file, notesDir));
+        const record = readMemoryNote(note.file, notesDir);
+        snapshot.set(note.file, { mtime: record?.mtime ?? null, content: record?.content ?? null });
       }
       window = selectMemoryDreamWindow({
         sessions: await deps.listSessions(),
@@ -225,63 +285,84 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
         now: deps.now(),
       });
       input.renew();
-      const outcome = await deps.runSession({
-        runId: input.runId,
-        prompt: renderMemoryDreamPrompt({
-          memoryDir: deps.memoryDir,
+      try {
+        const turn = await deps.runSession({
+          runId: input.runId,
+          prompt: renderMemoryDreamPrompt({
+            memoryDir: deps.memoryDir,
+            workDir,
+            changeListPath,
+            window,
+            limits,
+          }),
+          timeoutMs: limits.durationMs,
           workDir,
-          planPath,
-          window,
-          limits,
-        }),
-        timeoutMs: limits.durationMs,
-        memoryDir: deps.memoryDir,
-        notesDir,
-        workDir,
-        planPath,
-        sandboxPolicy: writeMemoryDreamSandboxPolicy({
-          workDir,
-          notesDir,
-          sessionDirs: deps.readOnlyRoots?.() ?? [],
-        }),
-      });
-      turnStatus = outcome.status;
-      turnError = outcome.error;
-      sessionId = outcome.sessionId;
-      tokens = outcome.tokens;
+          changeListPath,
+          sandboxPolicy: writeMemoryDreamSandboxPolicy({
+            memoryDir: deps.memoryDir,
+            lockPath,
+            sessionDirs: deps.readOnlyRoots?.() ?? [],
+          }),
+        });
+        turnStatus = turn.status;
+        turnError = turn.error;
+        sessionId = turn.sessionId;
+        tokens = turn.tokens;
+      } catch (error) {
+        problems.push(errorMessage(error));
+      }
 
-      const read = readPlan(planPath);
-      problems = read.problems;
+      const read = readChangeList(changeListPath);
+      problems.push(...read.problems);
       if (read.plan !== null) {
         summary = read.plan.summary;
         notDone = read.plan.notDone;
-        skipped = [...read.plan.skipped];
-        if (read.problems.length === 0) {
-          const result = applyMemoryDreamPlan({
-            memoryDir: deps.memoryDir,
-            changes: read.plan.changes,
-            snapshot,
-            runId: input.runId,
-          });
-          applied = result.applied;
-          skipped = [...skipped, ...result.skipped];
-        }
+        outcome = reconcileMemoryDreamChanges({
+          memoryDir: deps.memoryDir,
+          runId: input.runId,
+          changes: read.plan.changes,
+          declaredSkipped: read.plan.skipped,
+          snapshot,
+          noteLimit: limits.touchedNotes,
+        });
+      } else {
+        outcome = reconcileMemoryDreamChanges({
+          memoryDir: deps.memoryDir,
+          runId: input.runId,
+          changes: [],
+          declaredSkipped: [],
+          snapshot,
+          noteLimit: limits.touchedNotes,
+        });
       }
     } catch (error) {
-      problems = [...problems, errorMessage(error)];
+      problems.push(errorMessage(error));
     } finally {
       input.release();
     }
 
     const endedAt = deps.now().getTime();
     const durationMs = endedAt - input.startedAt;
-    const touched = applied.length;
+    const touched = outcome.applied.length;
+    if (outcome.undeclared.length > 0) {
+      problems.push(`${outcome.undeclared.length} notes ${UNDECLARED_REASON}`);
+    }
     const end = toMemoryDreamEnd({
       turnStatus,
       problems,
-      hits: memoryDreamLimitHits({ durationMs, tokens, touched, limits }),
+      hits: memoryDreamLimitHits({
+        durationMs,
+        tokens,
+        touched: outcome.truncated ? limits.touchedNotes : touched,
+        limits,
+      }),
     });
-    const notes = [summary, ...(turnError === null ? [] : [turnError]), ...problems].filter((line) => line !== "");
+    const notes = [
+      summary,
+      ...(turnError === null ? [] : [turnError]),
+      ...problems,
+      ...outcome.undeclared.map((file) => `- ${file}: ${UNDECLARED_REASON}`),
+    ].filter((line) => line !== "");
     writeFileAtomic(
       recordPath,
       renderMemoryDreamRecord({
@@ -291,8 +372,8 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
         status: end.status,
         sessionId,
         window,
-        changes: applied,
-        skipped,
+        changes: outcome.applied,
+        skipped: outcome.skipped,
         notDone,
         notes: notes.join("\n"),
       }),
@@ -410,4 +491,3 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
     },
   };
 }
-

@@ -1,14 +1,17 @@
 import {
   isAllowedMemoryNoteFileName,
-  memoryNoteDraftProblems,
+  isMemorySource,
+  isMemorySourceList,
   MEMORY_NOTES_DIR_NAME,
+  memoryNoteDraftProblems,
+  parseMemoryNoteDraft,
   type MemoryNote,
   type MemoryNoteDraft,
 } from "./memory-note";
 
 export const MEMORY_DREAMS_DIR_NAME = "dreams";
 export const MEMORY_DREAM_LOCK_FILE_NAME = ".dream.lock";
-export const MEMORY_DREAM_PLAN_FILE_NAME = "plan.json";
+export const MEMORY_DREAM_CHANGES_FILE_NAME = "changes.json";
 export const MEMORY_DREAM_STALE_DAYS = 90;
 
 export interface MemoryDreamLimits {
@@ -153,8 +156,6 @@ export type MemoryDreamPlanRead =
   | { plan: MemoryDreamPlan; problems: string[] }
   | { plan: null; problems: string[] };
 
-const SOURCE_PATTERN = /^[^:\s]+:[^:\s]+$/;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -167,37 +168,6 @@ function nonEmpty(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
-}
-
-function readSources(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const sources: string[] = [];
-  for (const entry of value) {
-    if (typeof entry !== "string" || !SOURCE_PATTERN.test(entry.trim())) return null;
-    sources.push(entry.trim());
-  }
-  return sources;
-}
-
-function readDraft(value: unknown): MemoryNoteDraft | null {
-  if (!isRecord(value)) return null;
-  const { title, summary, scope, state, checked, pinned, body } = value;
-  if (typeof title !== "string" || typeof summary !== "string" || typeof scope !== "string") return null;
-  if (typeof state !== "string" || typeof pinned !== "boolean" || typeof body !== "string") return null;
-  if (checked !== null && checked !== undefined && typeof checked !== "string") return null;
-  const sources = readSources(value.sources);
-  if (sources === null) return null;
-  const draft: MemoryNoteDraft = {
-    title,
-    summary,
-    scope,
-    state: state as MemoryNoteDraft["state"],
-    checked: (checked ?? null) as string | null,
-    sources,
-    pinned,
-    body,
-  };
-  return memoryNoteDraftProblems(draft).length === 0 ? draft : null;
 }
 
 function readChange(value: unknown, problems: string[], index: number): MemoryDreamChange | null {
@@ -227,9 +197,13 @@ function readChange(value: unknown, problems: string[], index: number): MemoryDr
     }
     return { action: "archive", file, reason, note: null };
   }
-  const draft = readDraft(value.note);
-  if (draft === null) {
+  const draft = parseMemoryNoteDraft(value.note);
+  if (draft === null || memoryNoteDraftProblems(draft).length > 0) {
     problems.push(`${label} (${file}): note is missing or invalid`);
+    return null;
+  }
+  if (!draft.sources.every(isMemorySource)) {
+    problems.push(`${label} (${file}): a source is not <sessionId>:<entryId>`);
     return null;
   }
   if (draft.sources.length === 0) {
@@ -365,13 +339,12 @@ export interface MemoryDreamRecordView {
   notDone: MemoryDreamGap[];
 }
 
-const SOURCE_LIST_PATTERN = /^[^:\s]+:[^:\s]+(\s*,\s*[^:\s]+:[^:\s]+)*$/;
 
 function splitRecordLine(line: string): { head: string; reason: string; sources: string[] } | null {
   const body = line.replace(/^-\s+/, "").trim();
   const segments = body.split(" — ");
   if (segments.length < 2) return null;
-  const sources = segments.length > 2 && SOURCE_LIST_PATTERN.test(segments[segments.length - 1])
+  const sources = segments.length > 2 && isMemorySourceList(segments[segments.length - 1])
     ? segments[segments.length - 1].split(",").map((entry) => entry.trim())
     : [];
   const reason = (sources.length > 0 ? segments.slice(1, -1) : segments.slice(1)).join(" — ");
@@ -469,7 +442,7 @@ export function toMemoryDreamEnd(input: {
 export function renderMemoryDreamPrompt(input: {
   memoryDir: string;
   workDir: string;
-  planPath: string;
+  changeListPath: string;
   window: MemoryDreamWindow;
   limits?: MemoryDreamLimits;
 }): string {
@@ -482,11 +455,12 @@ export function renderMemoryDreamPrompt(input: {
           (session) => `- ${session.sessionId} (${session.updatedAt}) ${session.path} — ${session.title}`,
         );
   return [
-    "Dream the memory notes. You cannot write notes: write one plan file, and it is applied for you.",
+    "Dream the memory notes. You read and write the notes yourself, then write one change list describing what you did.",
     "",
-    `Notes: ${notesDir} and ${notesDir}/_archive (read them).`,
+    `Notes: ${notesDir} and ${notesDir}/_archive — read and write them with read / write / edit / bash.`,
     `Dream records so far: ${input.memoryDir}/${MEMORY_DREAMS_DIR_NAME} (read them to avoid redoing work).`,
-    `Write the plan to: ${input.planPath} (this is the only file you may write).`,
+    `Write the change list to: ${input.changeListPath}.`,
+    `Everything outside ${notesDir} and ${input.memoryDir}/${MEMORY_DREAMS_DIR_NAME} is read-only, including .dream.lock: never write it.`,
     "",
     "Input window:",
     `- Sessions changed since the last dream (${input.window.sessions.length}):`,
@@ -500,11 +474,17 @@ export function renderMemoryDreamPrompt(input: {
     "",
     "Work through the window and check every claim against the transcripts. Nothing is deleted: a note leaves the digest only by being archived, and archiving keeps its body.",
     "",
+    "Writing rules:",
+    "- Read a note and note its modification time before you rewrite it. When the file changed on disk while you were working, leave that note alone and list it under \"skipped\" with the reason.",
+    "- Archiving moves the file into _archive and keeps its body; when _archive already holds that name, add the first 8 characters of the run id before the extension.",
+    "- Every note you touch keeps at least one source \"sessionId:entryId\"; a note without sources stays unverified; checked is YYYY-MM-DD and means the date you last matched the note against a transcript.",
+    "- Fill every field of a note you touch; the body stays under 2000 characters and the summary under 120.",
+    "",
     `Limits: at most ${limits.touchedNotes} notes touched, at most ${limits.tokens} tokens, at most ${Math.round(
       limits.durationMs / 60_000,
-    )} minutes. Reaching one records the dream as unfinished; whatever you already planned is kept and the next dream continues.`,
+    )} minutes. Notes beyond the note limit are put back and the dream is recorded as unfinished, so the next dream continues.`,
     "",
-    "Plan JSON:",
+    "Change list JSON:",
     "{",
     '  "summary": "one line about this dream",',
     '  "changes": [{ "action": "revise|extract|merge|demote|link|archive", "file": "note.md", "reason": "why", "note": { "title", "summary", "scope", "state", "checked", "sources": ["sessionId:entryId"], "pinned", "body" } }],',
@@ -512,13 +492,12 @@ export function renderMemoryDreamPrompt(input: {
     '  "notDone": [{ "action": "merge", "reason": "why this action was not needed" }]',
     "}",
     "",
-    "Rules the plan is checked against:",
-    "- revise fixes a note against the transcript; extract writes a rule shared by several sessions; merge folds duplicates into one note and archives the rest; demote moves detail out of the summary into the body; link points dangling sources at the right entry; archive moves a refuted or duplicate note to _archive.",
+    "Rules the change list is checked against:",
+    "- List every note you wrote or moved, with the content you wrote, so the record covers every change: revise fixes a note against the transcript; extract writes a rule shared by several sessions; merge folds duplicates into one note and archives the rest; demote moves detail out of the summary into the body; link points dangling sources at the right entry; archive moves a refuted or duplicate note to _archive.",
     '- Every note change carries a "note" with the full new content and at least one source "sessionId:entryId"; every change and skip carries a reason.',
     "- An archive change has no note body: it only moves the file.",
     `- Each of the six actions must either appear in "changes" or be listed in "notDone" with a reason.`,
-    "- A note without sources stays unverified; checked is YYYY-MM-DD and means the date you last matched the note against a transcript.",
-    "- Fill every field of a note you touch; the body stays under 2000 characters and the summary under 120.",
+    "- A note you wrote but did not list shows up in the record as an undeclared change and marks the dream unfinished.",
   ].join("\n");
 }
 

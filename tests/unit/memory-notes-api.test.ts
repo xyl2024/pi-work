@@ -128,7 +128,7 @@ describe("memory notes api", () => {
     expect(body.notes.map((note) => note.file)).toEqual(["memory-budget.md", "other-project.md"]);
     expect(body.archived.map((note) => note.file)).toEqual(["old.md"]);
     expect(body.digest.lines).toEqual([
-      "- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手（machine，2026-12-06）",
+      "- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手 (machine, 2026-12-06)",
     ]);
     expect(body.digest.omitted).toBe(0);
     expect(loadMemoryPromptBlock(true, CWD)).toContain(body.digest.lines[0]);

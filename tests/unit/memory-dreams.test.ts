@@ -9,6 +9,7 @@ import {
 } from "@/lib/server/memory-dreams";
 import { parseMemoryDreamRecord, type MemoryDreamRun, type MemoryDreamStore } from "@/lib/shared/memory-dream";
 import { serializeMemoryNote, type MemoryNoteDraft } from "@/lib/shared/memory-note";
+import { performMemoryDreamPlan } from "../support/dream-plan";
 
 const created: string[] = [];
 
@@ -81,12 +82,13 @@ interface Harness {
   manager: MemoryDreamManager;
   store: MemoryDreamStore & { runs: MemoryDreamRun[] };
   requests: MemoryDreamSessionRequest[];
-  launch: (request: MemoryDreamSessionRequest) => Promise<unknown>;
 }
 
 function harness(options: {
-  plan?: (request: MemoryDreamSessionRequest) => unknown;
-  onSession?: (request: MemoryDreamSessionRequest) => Promise<void> | void;
+  plan?: () => unknown;
+  whenActing?: (request: MemoryDreamSessionRequest, memoryDir: string) => Promise<void> | void;
+  hold?: readonly string[];
+  failSession?: string;
   sessions?: Array<{ sessionId: string; title: string; path: string; updatedAt: string }>;
   limits?: { durationMs: number; tokens: number; touchedNotes: number };
   now?: () => Date;
@@ -98,13 +100,15 @@ function harness(options: {
   const requests: MemoryDreamSessionRequest[] = [];
   const sessions = options.sessions ?? [];
 
-  const launch = async (request: MemoryDreamSessionRequest) => {
+  const runSession = async (request: MemoryDreamSessionRequest) => {
     requests.push(request);
-    await options.onSession?.(request);
-    const plan = options.plan?.(request) ?? buildPlan([]);
+    await options.whenActing?.(request, dir);
     mkdirSync(request.workDir, { recursive: true });
-    writeFileSync(request.planPath, typeof plan === "string" ? plan : JSON.stringify(plan));
-    return { status: "completed", error: null, sessionId: "dream-session", tokens: 1000 };
+    const plan = options.plan?.() ?? buildPlan([]);
+    performMemoryDreamPlan({ memoryDir: dir, runId: request.runId, plan, hold: options.hold ?? [] });
+    writeFileSync(request.changeListPath, typeof plan === "string" ? plan : JSON.stringify(plan));
+    if (options.failSession !== undefined) throw new Error(options.failSession);
+    return { status: "completed" as const, error: null, sessionId: "dream-session", tokens: 1000 };
   };
 
   const manager = createMemoryDreamManager({
@@ -112,13 +116,13 @@ function harness(options: {
     now: options.now ?? (() => new Date("2026-12-31T00:00:00.000Z")),
     store,
     listSessions: async () => sessions,
-    runSession: launch as never,
+    runSession,
     readOnlyRoots: () => ["/agent/sessions"],
     pidAlive: () => false,
     ...(options.limits ? { limits: options.limits } : {}),
   });
 
-  return { dir, manager, store, requests, launch };
+  return { dir, manager, store, requests };
 }
 
 function buildPlan(changes: unknown[], overrides: Record<string, unknown> = {}) {
@@ -170,7 +174,23 @@ describe("memory dreaming", () => {
     expect(prompt).toContain("stale.md");
     expect(prompt).toContain("guess.md");
     expect(prompt).not.toContain("fresh.md");
-    expect(h.requests[0].sandboxPolicy.roots?.readOnly).toContain(join(h.dir, "notes"));
+  });
+
+  it("lets the session write notes and the archive, keeping sessions and the lock read-only", async () => {
+    const h = harness({});
+    seedNote(h.dir, "bottleneck.md", draft());
+
+    h.manager.start();
+    await h.manager.idle();
+
+    const roots = h.requests[0].sandboxPolicy.roots;
+    expect(roots?.writable).toEqual([
+      join(h.dir, "notes"),
+      join(h.dir, "notes", "_archive"),
+      join(h.dir, "dreams"),
+    ]);
+    expect(roots?.readOnly).toContain(join(h.dir, ".dream.lock"));
+    expect(roots?.readOnly).toContain("/agent/sessions");
   });
 
   it("refuses a second dream while one is running", async () => {
@@ -178,7 +198,7 @@ describe("memory dreaming", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const h = harness({ onSession: () => gate });
+    const h = harness({ whenActing: () => gate });
 
     const first = h.manager.start();
     expect(first.started).toBe(true);
@@ -197,7 +217,7 @@ describe("memory dreaming", () => {
     expect(h.manager.start().started).toBe(true);
   });
 
-  it("applies a revised note and archives another without deleting anything", async () => {
+  it("credits the notes the session wrote and the note it archived", async () => {
     const h = harness({
       plan: () =>
         buildPlan([
@@ -208,8 +228,7 @@ describe("memory dreaming", () => {
     seedNote(h.dir, "bottleneck.md", draft());
     seedNote(h.dir, "old.md", draft({ title: "旧笔记", body: "别丢这句" }));
 
-    const started = h.manager.start();
-    const run = await started.done;
+    const run = await h.manager.start().done;
 
     expect(run?.status).toBe("success");
     expect(readFileSync(join(h.dir, "notes", "bottleneck.md"), "utf8")).toContain("16G");
@@ -226,15 +245,19 @@ describe("memory dreaming", () => {
     expect(run?.recordPath).toBe(join(h.dir, "dreams", `${run!.id}.md`));
   });
 
-  it("gives up the note a foreground session wrote and keeps the rest", async () => {
+  it("records the note a foreground session kept as skipped and credits the rest", async () => {
     const h = harness({
+      hold: ["bottleneck.md"],
       plan: () =>
-        buildPlan([
-          reviseChange("bottleneck.md", draft({ summary: "整理写的" })),
-          reviseChange("other.md", draft({ title: "另一条", summary: "整理写的" })),
-        ]),
-      onSession: (request) => {
-        writeFileSync(join(request.notesDir, "bottleneck.md"), serializeMemoryNote(draft({ summary: "人改的" })));
+        buildPlan(
+          [
+            reviseChange("bottleneck.md", draft({ summary: "整理写的" })),
+            reviseChange("other.md", draft({ title: "另一条", summary: "整理写的" })),
+          ],
+          { skipped: [{ file: "bottleneck.md", reason: "the note changed on disk while dreaming" }] },
+        ),
+      whenActing: (_request, dir) => {
+        writeFileSync(join(dir, "notes", "bottleneck.md"), serializeMemoryNote(draft({ summary: "人改的" })));
       },
     });
     seedNote(h.dir, "bottleneck.md", draft());
@@ -246,12 +269,13 @@ describe("memory dreaming", () => {
     expect(readFileSync(join(h.dir, "notes", "bottleneck.md"), "utf8")).toContain("人改的");
     expect(readFileSync(join(h.dir, "notes", "other.md"), "utf8")).toContain("整理写的");
     const record = parseMemoryDreamRecord(run!.id, h.manager.readRecord(run!.id)!);
-    expect(record.skipped).toEqual([{ file: "bottleneck.md", reason: "the note changed on disk while dreaming" }]);
+    expect(record.changes.map((change) => change.file)).toEqual(["other.md"]);
+    expect(record.skipped.map((skip) => skip.file).sort()).toEqual(["bottleneck.md"]);
   });
 
-  it("records an unfinished dream when the note limit is reached, keeping what it wrote", async () => {
+  it("puts back the notes beyond the note limit and records an unfinished dream", async () => {
     const h = harness({
-      limits: { durationMs: 300_000, tokens: 100_000, touchedNotes: 2 },
+      limits: { durationMs: 300_000, tokens: 100_000, touchedNotes: 1 },
       plan: () =>
         buildPlan([
           reviseChange("a.md", draft({ title: "A", summary: "整理写的" })),
@@ -263,18 +287,60 @@ describe("memory dreaming", () => {
 
     const run = await h.manager.start().done;
 
-    expect(run).toMatchObject({ status: "unfinished", touched: 2, error: "note limit reached" });
+    expect(run).toMatchObject({ status: "unfinished", touched: 1, error: "note limit reached" });
+    expect(readFileSync(join(h.dir, "notes", "a.md"), "utf8")).toContain("整理写的");
+    expect(readFileSync(join(h.dir, "notes", "b.md"), "utf8")).toContain("8G 内存");
+    const record = parseMemoryDreamRecord(run!.id, h.manager.readRecord(run!.id)!);
+    expect(record.skipped.map((skip) => skip.file)).toEqual(["b.md"]);
+  });
+
+  it("records an unfinished dream when the token limit is reached", async () => {
+    const h = harness({ limits: { durationMs: 300_000, tokens: 1_000, touchedNotes: 12 } });
+    seedNote(h.dir, "bottleneck.md", draft());
+
+    const run = await h.manager.start().done;
+
+    expect(run).toMatchObject({ status: "unfinished", error: "token limit reached" });
+  });
+
+  it("keeps the changes it can see when the session dies after writing notes", async () => {
+    const h = harness({
+      failSession: "dream session exploded",
+      plan: () => buildPlan([reviseChange("a.md", draft({ summary: "整理写的" }))]),
+    });
+    seedNote(h.dir, "a.md", draft());
+
+    const run = await h.manager.start().done;
+
+    expect(run?.status).toBe("error");
+    const record = parseMemoryDreamRecord(run!.id, h.manager.readRecord(run!.id)!);
+    expect(record.changes.map((change) => change.file)).toEqual(["a.md"]);
     expect(readFileSync(join(h.dir, "notes", "a.md"), "utf8")).toContain("整理写的");
   });
 
-  it("leaves nothing half-written and frees the lock when the plan is unusable", async () => {
+  it("reports a note the session wrote but never declared", async () => {
+    const h = harness({
+      plan: () => buildPlan([]),
+      whenActing: (_request, dir) => {
+        writeFileSync(join(dir, "notes", "a.md"), serializeMemoryNote(draft({ summary: "偷偷写的" })));
+      },
+    });
+    seedNote(h.dir, "a.md", draft());
+
+    const run = await h.manager.start().done;
+
+    expect(run?.status).toBe("unfinished");
+    expect(h.manager.readRecord(run!.id)).toContain("changed without being declared");
+  });
+
+  it("leaves nothing half-written and frees the lock when the change list is unusable", async () => {
     const h = harness({ plan: () => "{ not json" });
     seedNote(h.dir, "bottleneck.md", draft());
 
     const run = await h.manager.start().done;
 
     expect(run?.status).toBe("unfinished");
-    expect(run?.error).toContain("plan is not valid JSON");
+    expect(run?.error).toContain("change list is not valid JSON");
     expect(readFileSync(join(h.dir, "notes", "bottleneck.md"), "utf8")).toContain("本机 8G。");
     expect(readdirSync(join(h.dir, "notes"))).toEqual(["bottleneck.md"]);
     expect(existsSync(join(h.dir, ".dream.lock"))).toBe(false);

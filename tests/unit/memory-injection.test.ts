@@ -123,7 +123,7 @@ describe("memory injection: digest contents", () => {
 
     expect(block).toContain(expectedGuidance(sandbox));
     expect(block).toContain(MEMORY_DIGEST_HEADING);
-    expect(block).toContain("- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手（machine，2026-12-06）");
+    expect(block).toContain("- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手 (machine, 2026-12-06)");
     expect(block.indexOf(expectedGuidance(sandbox))).toBeLessThan(block.indexOf(MEMORY_DIGEST_HEADING));
     expect(block).not.toContain("本机只有 8G 内存。");
   });
@@ -144,7 +144,7 @@ describe("memory injection: digest contents", () => {
 
     const block = loadMemoryPromptBlock(true, "/work/plain")!;
 
-    expect(block).toContain("待核实");
+    expect(block).toContain("unchecked");
     expect(block).not.toContain("2026-12-06");
   });
 
@@ -233,7 +233,7 @@ describe("memory injection: budget", () => {
     const digest = block.slice(block.indexOf(MEMORY_DIGEST_HEADING) + MEMORY_DIGEST_HEADING.length).trim();
 
     expect(digest.length).toBeLessThanOrEqual(MEMORY_DIGEST_BUDGET);
-    expect(digest).toMatch(/另有 \d+ 条未列出/);
+    expect(digest).toMatch(/Notes not listed: \d+/);
   });
 });
 

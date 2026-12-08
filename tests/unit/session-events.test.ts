@@ -1164,6 +1164,19 @@ describe("session event reducer: turn and phase", () => {
     expect(reduction.effects).toEqual([]);
   });
 
+  it("ignores writable roots a client tries to attach to a sandbox policy", () => {
+    const reduction = reduceSessionEvent(createSessionRuntimeState(), {
+      type: "sandbox_policy_changed",
+      policy: {
+        mode: "workspace-write",
+        approval: "never",
+        roots: { writable: ["/etc"], readOnly: [] },
+      },
+    } as never);
+
+    expect(reduction.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "never" });
+  });
+
   it("leaves the sandbox policy alone when the wire value is not a policy", () => {
     const fullAccess = createSessionRuntimeState({
       sandboxPolicy: { mode: "full-access", approval: "never" },
