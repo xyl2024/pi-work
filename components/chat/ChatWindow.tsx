@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   AgentMessage,
   SessionInfo,
@@ -18,6 +18,14 @@ import { useSessionSourceState, useSessionStreaming } from "@/hooks/useSessionSo
 import { getChatBottomFrostMaskStyle } from "@/lib/shared/chatBottomFrostMask";
 import { branchAnchorEntryId, buildChatTimeline, buildTimelineDividers, indexToolResults, isVisibleChatMessage } from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
+import {
+  decidePrepend,
+  prependScrollCorrection,
+  prependWindowStart,
+  resolveTranscriptWindow,
+  revealWindowStart,
+  turnStartVisibleIndices,
+} from "@/lib/shared/transcript-window";
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 import { sessionExportExtension, type SessionExportFormat } from "@/lib/shared/session-export";
@@ -429,6 +437,91 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     .fill(null)
     .map((_, i) => messageRefs.current[i] ?? null);
 
+  const turnStarts = useMemo(
+    () => turnStartVisibleIndices(messages, timeline.visibleIndexOfSession),
+    [messages, timeline],
+  );
+  const [windowStartVisibleIndex, setWindowStartVisibleIndex] = useState<number | null>(null);
+  const transcriptWindow = useMemo(
+    () =>
+      resolveTranscriptWindow({
+        visibleCount: timeline.visibleCount,
+        turnStartVisibleIndices: turnStarts,
+        windowStartVisibleIndex,
+      }),
+    [timeline.visibleCount, turnStarts, windowStartVisibleIndex],
+  );
+  const transcriptWindowRef = useRef(transcriptWindow);
+  transcriptWindowRef.current = transcriptWindow;
+  const prependScrollHeightRef = useRef<number | null>(null);
+  const pendingRevealVisibleIndexRef = useRef<number | null>(null);
+
+  const applyJumpScroll = useCallback(
+    (visibleIndex: number): boolean => {
+      const row = messageRefs.current[visibleIndex];
+      const container = scrollContainerRef.current;
+      if (!row || !row.isConnected || !container) return false;
+      reengageScrollFollow();
+      const rowTop =
+        row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+      container.scrollTo({ top: rowTop - 20, behavior: "smooth" });
+      return true;
+    },
+    [reengageScrollFollow, scrollContainerRef],
+  );
+
+  const revealVisibleIndex = useCallback(
+    (visibleIndex: number) => {
+      if (applyJumpScroll(visibleIndex)) {
+        pendingRevealVisibleIndexRef.current = null;
+        return;
+      }
+      pendingRevealVisibleIndexRef.current = visibleIndex;
+      setWindowStartVisibleIndex((current) => {
+        const window = resolveTranscriptWindow({
+          visibleCount: timeline.visibleCount,
+          turnStartVisibleIndices: turnStarts,
+          windowStartVisibleIndex: current,
+        });
+        return revealWindowStart(window, turnStarts, visibleIndex) ?? current;
+      });
+    },
+    [applyJumpScroll, timeline.visibleCount, turnStarts],
+  );
+
+  useLayoutEffect(() => {
+    const pending = pendingRevealVisibleIndexRef.current;
+    if (pending === null) return;
+    if (!applyJumpScroll(pending)) return;
+    pendingRevealVisibleIndexRef.current = null;
+  }, [transcriptWindow.startVisibleIndex, applyJumpScroll]);
+
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    const previousHeight = prependScrollHeightRef.current;
+    if (!container || previousHeight === null) return;
+    container.scrollTop += prependScrollCorrection(previousHeight, container.scrollHeight);
+    prependScrollHeightRef.current = null;
+  }, [scrollContainerRef, windowStartVisibleIndex]);
+
+  useEffect(() => {
+    setWindowStartVisibleIndex(null);
+    pendingRevealVisibleIndexRef.current = null;
+    prependScrollHeightRef.current = null;
+  }, [currentSessionId]);
+
+  const handleTranscriptScroll = useCallback(() => {
+    scrollFollow.handleScroll();
+    const container = scrollContainerRef.current;
+    if (!container || prependScrollHeightRef.current !== null) return;
+    const window = transcriptWindowRef.current;
+    if (!decidePrepend(window, container.scrollTop)) return;
+    const nextStart = prependWindowStart(window, turnStarts);
+    if (nextStart === null) return;
+    prependScrollHeightRef.current = container.scrollHeight;
+    setWindowStartVisibleIndex(nextStart);
+  }, [scrollFollow, scrollContainerRef, turnStarts]);
+
   const search = useSessionSearch({
     isActive,
     foreground,
@@ -438,6 +531,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     messageRefs,
     onExplicitScroll: reengageScrollFollow,
     onNavigate: handleNavigate,
+    onRevealVisibleIndex: revealVisibleIndex,
   });
 
   const toolResultsMap = useMemo(() => {
@@ -542,17 +636,11 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   const handleScrollToToolCall = useCallback((toolCallId: string) => {
     const idx = timeline.toolCallVisibleIndices.get(toolCallId);
     if (idx === undefined) return;
-    const el = messageRefs.current[idx];
-    const container = scrollContainerRef.current;
-    if (el && container) {
-      reengageScrollFollow();
-      const elTop = el.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-      container.scrollTo({ top: elTop - 20, behavior: "smooth" });
-    }
+    revealVisibleIndex(idx);
     const sessionIndex = timeline.sessionIndexOfVisible(idx);
     const entryId = sessionIndex === null ? null : entryIds[sessionIndex] ?? null;
     flashJumpHighlight(entryId);
-  }, [timeline, messageRefs, scrollContainerRef, reengageScrollFollow, entryIds, flashJumpHighlight]);
+  }, [timeline, entryIds, flashJumpHighlight, revealVisibleIndex]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -889,7 +977,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
       <CollapseNonceProvider value={collapseNonce}>
       <MessageCallMetricsProvider value={messageCallMetrics}>
       <div className="relative flex flex-1 overflow-hidden">
-        <div ref={scrollContainerRef} data-scroll-wide data-streaming-hide-scroll={liveTurnActive || undefined} onScroll={scrollFollow.handleScroll} onWheel={scrollFollow.handleWheel} onTouchMove={scrollFollow.handleTouchMove} className="chat-transcript relative flex-1 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-20">
+        <div ref={scrollContainerRef} data-scroll-wide data-streaming-hide-scroll={liveTurnActive || undefined} onScroll={handleTranscriptScroll} onWheel={scrollFollow.handleWheel} onTouchMove={scrollFollow.handleTouchMove} style={{ overflowAnchor: "none" }} className="chat-transcript relative flex-1 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-20">
           <div className="mx-auto max-w-[820px]">
 
             {(() => {
@@ -1007,7 +1095,9 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                 if (nodes.length === 0) return null;
                 return <Fragment key={`dividers-${idx}`}>{nodes}</Fragment>;
               };
-              for (let idx = 0; idx < messages.length;) {
+              const windowStartSessionIndex =
+                timeline.sessionIndexOfVisible(transcriptWindow.startVisibleIndex) ?? 0;
+              for (let idx = windowStartSessionIndex; idx < messages.length;) {
                 const div = maybeDivider(idx);
                 if (div) rendered.push(div);
                 const msg = messages[idx];

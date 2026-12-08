@@ -16,6 +16,7 @@ export interface UseSessionSearchOptions {
   messageRefs: RefObject<Array<HTMLDivElement | null>>;
   onExplicitScroll: () => void;
   onNavigate?: (leafId: string) => void;
+  onRevealVisibleIndex?: (visibleIndex: number) => void;
 }
 
 export interface UseSessionSearchResult {
@@ -37,6 +38,7 @@ export function useSessionSearch({
   messageRefs,
   onExplicitScroll,
   onNavigate,
+  onRevealVisibleIndex,
 }: UseSessionSearchOptions): UseSessionSearchResult {
   const [visible, setVisible] = useState(false);
   const [keywords, setKeywords] = useState<string[]>([]);
@@ -71,6 +73,7 @@ export function useSessionSearch({
   useEffect(() => {
     const jump = decideSearchJump(timeline, pendingJumpEntryId);
     if (jump.kind === "skip") return;
+    onRevealVisibleIndex?.(jump.visibleIndex);
     const row = messageRefs.current?.[jump.visibleIndex];
     const container = scrollContainerRef.current;
     if (row && container) {
@@ -83,7 +86,7 @@ export function useSessionSearch({
     setPendingJumpEntryId(null);
     const timer = setTimeout(() => setHighlightEntryId(null), HIGHLIGHT_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [pendingJumpEntryId, timeline, messageRefs, scrollContainerRef, onExplicitScroll]);
+  }, [pendingJumpEntryId, timeline, messageRefs, scrollContainerRef, onExplicitScroll, onRevealVisibleIndex]);
 
   const handleResultsChange = useCallback((ids: string[], keyword: string) => {
     setMatchedEntryIds(new Set(ids));
