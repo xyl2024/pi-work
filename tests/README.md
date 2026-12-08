@@ -39,7 +39,7 @@
 
 `tests/replay/**/*.replay.ts` 是整理的两条回放（校订、收敛），不进 `pnpm test` / `test:hermetic` 的必跑集，
 用 `pnpm test:replay` 显式跑（`vitest.replay.config.ts`，不启隔离实例）。夹具自造会话记录与笔记，
-共享工具在 `tests/replay/support/`，设计取舍见 ADR-0129。
+共享工具在 `tests/replay/support/`，设计取舍见 ADR-0130。
 
 ## 隔离原则（红线）
 
