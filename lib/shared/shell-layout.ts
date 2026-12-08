@@ -137,6 +137,24 @@ export function clampTerminalHeight(
   return Math.min(Math.max(height, sizes.minTerminalHeight), terminalMaxHeight(sizes, viewportHeight));
 }
 
+export const SHELL_TERMINAL_NARROW_HALF_BASIS = "50%";
+
+export interface TerminalRegionBox {
+  flexGrow: number;
+  flexShrink: number;
+  flexBasis: number | string;
+}
+
+export function terminalRegionBox(
+  state: Pick<ShellLayoutState, "terminalOpen" | "terminalFullscreen" | "terminalHeight">,
+  narrow: boolean,
+): TerminalRegionBox {
+  if (!state.terminalOpen) return { flexGrow: 0, flexShrink: 0, flexBasis: 0 };
+  if (state.terminalFullscreen) return { flexGrow: 1, flexShrink: 1, flexBasis: 0 };
+  if (narrow) return { flexGrow: 0, flexShrink: 0, flexBasis: SHELL_TERMINAL_NARROW_HALF_BASIS };
+  return { flexGrow: 0, flexShrink: 0, flexBasis: state.terminalHeight };
+}
+
 export function resolveTerminalHeight(
   sizes: ShellLayoutSizes,
   stored: string | null,

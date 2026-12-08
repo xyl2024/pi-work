@@ -11,6 +11,7 @@ import {
   regionsInGroup,
   rightPanelWidth,
   sidebarWidth,
+  terminalRegionBox,
   type ShellLayout as ShellLayoutConfig,
   type ShellLayoutState,
   type ShellRegionId,
@@ -49,7 +50,7 @@ export function ShellLayout({
   const narrow = useShellNarrowLayout();
   const sizes = layout.sizes;
   const effectiveLayout = narrow ? omitRegions(layout, ["rightBar", "statusBar"]) : layout;
-  const terminalResizable = state.terminalOpen && !state.terminalFullscreen;
+  const terminalResizable = state.terminalOpen && !state.terminalFullscreen && !narrow;
   const drawerOpen = narrow && state.sidebarOpen;
   const overlayOpen = drawerOpen;
   const rightPanelOverlaid = narrow && state.rightPanelMode !== "closed";
@@ -72,31 +73,36 @@ export function ShellLayout({
     </div>
   );
 
+  const terminalBox = terminalRegionBox(state, narrow);
+
   const terminalRegion = (
     <Fragment key="terminal">
-      <Tooltip content={t("Drag to resize")}>
-        <div
-          onMouseDown={(event) => {
-            event.preventDefault();
-            onTerminalDragStart(event.clientY);
-          }}
-          aria-hidden
-          style={{
-            flexShrink: 0,
-            height: terminalResizable ? 5 : 0,
-            cursor: terminalResizable ? "ns-resize" : "default",
-            pointerEvents: terminalResizable ? "auto" : "none",
-            background: "transparent",
-            transition: "height 0.2s ease",
-          }}
-        />
-      </Tooltip>
+      {!narrow && (
+        <Tooltip content={t("Drag to resize")}>
+          <div
+            data-shell-terminal-handle
+            onMouseDown={(event) => {
+              event.preventDefault();
+              onTerminalDragStart(event.clientY);
+            }}
+            aria-hidden
+            style={{
+              flexShrink: 0,
+              height: terminalResizable ? 5 : 0,
+              cursor: terminalResizable ? "ns-resize" : "default",
+              pointerEvents: terminalResizable ? "auto" : "none",
+              background: "transparent",
+              transition: "height 0.2s ease",
+            }}
+          />
+        </Tooltip>
+      )}
       <div
         data-shell-region="terminal"
         style={{
-          flexShrink: state.terminalFullscreen ? 1 : 0,
-          flexGrow: state.terminalFullscreen ? 1 : 0,
-          flexBasis: state.terminalFullscreen ? 0 : state.terminalOpen ? state.terminalHeight : 0,
+          flexShrink: terminalBox.flexShrink,
+          flexGrow: terminalBox.flexGrow,
+          flexBasis: terminalBox.flexBasis,
           minHeight: 0,
           overflow: "hidden",
           border: state.terminalOpen ? "1px solid var(--panel-border)" : "none",

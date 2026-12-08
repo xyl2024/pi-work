@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/client/clipboard";
 import { ICONS } from "@/components/ui/icons";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import {
   hasLivePane,
   panesInPhase,
@@ -24,6 +25,23 @@ const STATE_KEY = "pi-terminal-tabs-state";
 function newSessionId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `s-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function terminalSizeButtonStyle(active: boolean): CSSProperties {
+  return {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 24,
+    height: 24,
+    padding: 0,
+    background: active ? "var(--bg-selected)" : "transparent",
+    border: "none",
+    borderRadius: "var(--radius-xs)",
+    color: active ? "var(--accent)" : "var(--text-muted)",
+    cursor: "pointer",
+    flexShrink: 0,
+  };
 }
 
 export interface TerminalPanelProps {
@@ -366,7 +384,7 @@ function TerminalInstance({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div ref={containerRef} style={{ flex: 1, minHeight: 0, padding: 4 }} />
+      <div ref={containerRef} data-long-press-native style={{ flex: 1, minHeight: 0, padding: 4 }} />
       {phase !== "ready" && (
         <div
           style={{
@@ -399,6 +417,7 @@ function TerminalInstance({
 export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onToggleFullscreen }: TerminalPanelProps) {
   const { t } = useI18n();
   const cm = useContextMenu();
+  const narrow = useShellNarrowLayout();
   const initialRef = useRef<PersistedTerminalState | null | undefined>(undefined);
   if (initialRef.current === undefined) initialRef.current = loadPersistedState();
   const initial = initialRef.current;
@@ -800,28 +819,53 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
         </Tooltip>
         </div>
         <div style={{ display: "flex", alignItems: "center", flexShrink: 0, gap: 2 }}>
-        <Tooltip content={t(fullscreen ? "Restore terminal" : "Maximize terminal")}>
-        <button
-          onClick={onToggleFullscreen}
-          aria-label={t(fullscreen ? "Restore terminal" : "Maximize terminal")}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 24,
-            height: 24,
-            padding: 0,
-            background: "transparent",
-            border: "none",
-            borderRadius: "var(--radius-xs)",
-            color: "var(--text-muted)",
-            cursor: "pointer",
-            flexShrink: 0,
-          }}
-        >
-          {fullscreen ? <ICONS.minimize size={14} /> : <ICONS.maximize size={14} />}
-        </button>
-        </Tooltip>
+        {narrow ? (
+          <>
+            <Tooltip content={t("Half screen")}>
+              <button
+                onClick={() => { if (fullscreen) onToggleFullscreen(); }}
+                aria-label={t("Half screen")}
+                aria-pressed={!fullscreen}
+                style={terminalSizeButtonStyle(!fullscreen)}
+              >
+                <ICONS.minimize size={14} />
+              </button>
+            </Tooltip>
+            <Tooltip content={t("Full screen")}>
+              <button
+                onClick={() => { if (!fullscreen) onToggleFullscreen(); }}
+                aria-label={t("Full screen")}
+                aria-pressed={fullscreen}
+                style={terminalSizeButtonStyle(fullscreen)}
+              >
+                <ICONS.maximize size={14} />
+              </button>
+            </Tooltip>
+          </>
+        ) : (
+          <Tooltip content={t(fullscreen ? "Restore terminal" : "Maximize terminal")}>
+            <button
+              onClick={onToggleFullscreen}
+              aria-label={t(fullscreen ? "Restore terminal" : "Maximize terminal")}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 24,
+                height: 24,
+                padding: 0,
+                background: "transparent",
+                border: "none",
+                borderRadius: "var(--radius-xs)",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              {fullscreen ? <ICONS.minimize size={14} /> : <ICONS.maximize size={14} />}
+            </button>
+          </Tooltip>
+        )}
         <Tooltip content={t("Hide terminal")}>
         <button
           onClick={onClosePanel}
