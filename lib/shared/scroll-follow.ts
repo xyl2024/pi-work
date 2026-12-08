@@ -2,6 +2,8 @@ export const SCROLL_BOTTOM_THRESHOLD_PX = 100;
 
 export const SCROLL_TOP_THRESHOLD_PX = 4;
 
+export const TOUCH_PAUSE_THRESHOLD_PX = 12;
+
 export interface ScrollFollowState {
   paused: boolean;
   showToBottom: boolean;
@@ -60,21 +62,61 @@ export function decideScrollFollowOnWheel(deltaY: number): ScrollFollowDecision 
   return deltaY < 0 ? PAUSED_SCROLL_FOLLOW : NO_FOLLOW_CHANGE;
 }
 
-export function decideScrollFollowOnTouchScroll(): ScrollFollowDecision {
-  return PAUSED_SCROLL_FOLLOW;
+export interface TouchDragSample {
+  touchStartY: number;
+  touchCurrentY: number;
+}
+
+export function upwardTouchDistancePx(drag: TouchDragSample): number {
+  return drag.touchStartY - drag.touchCurrentY;
+}
+
+export function isUpwardTouchScroll(
+  drag: TouchDragSample,
+  thresholdPx: number = TOUCH_PAUSE_THRESHOLD_PX,
+): boolean {
+  return upwardTouchDistancePx(drag) > thresholdPx;
+}
+
+export function decideScrollFollowOnTouchMove(
+  drag: TouchDragSample,
+  thresholdPx: number = TOUCH_PAUSE_THRESHOLD_PX,
+): ScrollFollowDecision {
+  return isUpwardTouchScroll(drag, thresholdPx) ? PAUSED_SCROLL_FOLLOW : NO_FOLLOW_CHANGE;
 }
 
 export function resolveScrollFollowPaused(): ScrollFollowDecision {
   return PAUSED_SCROLL_FOLLOW;
 }
 
-export function decideScrollFollowOnScroll(metrics: ScrollMetrics | null): ScrollFollowDecision {
+export interface ScrollFollowScrollContext {
+  viewportResizing?: boolean;
+}
+
+export function decideScrollFollowOnScroll(
+  metrics: ScrollMetrics | null,
+  context?: ScrollFollowScrollContext,
+): ScrollFollowDecision {
   if (!metrics) return NO_FOLLOW_CHANGE;
+  if (context?.viewportResizing) return { follow: { atTop: isAtTop(metrics) }, command: "none" };
   const nearBottom = distanceFromBottom(metrics) < SCROLL_BOTTOM_THRESHOLD_PX;
   return {
     follow: { paused: !nearBottom, showToBottom: !nearBottom, atTop: isAtTop(metrics) },
     command: "none",
   };
+}
+
+export interface ViewportResizeSignal {
+  paused: boolean;
+  heightBefore: number;
+  heightAfter: number;
+}
+
+export function decideScrollFollowOnViewportResize(
+  signal: ViewportResizeSignal,
+): ScrollFollowDecision {
+  if (signal.paused || signal.heightAfter === signal.heightBefore) return NO_FOLLOW_CHANGE;
+  return { follow: { paused: false, showToBottom: false }, command: "toBottomInstant" };
 }
 
 export interface ScrollGrowth {

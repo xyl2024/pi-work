@@ -396,6 +396,15 @@ describe("narrow shell", () => {
     expect((container.firstElementChild as HTMLElement).style.height).toBe("100dvh");
   });
 
+  it("lets the message column shrink to whatever the keyboard leaves", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect(region("chat").style.minHeight).toBe("0px");
+    expect(region("chat").style.flex).toBe("1 1 0%");
+  });
+
   it("keeps the drawer shut behind an inert backdrop until it is opened", () => {
     stubViewport(360, 800);
 

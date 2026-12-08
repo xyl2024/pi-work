@@ -59,7 +59,7 @@ export function ShellLayout({
       data-shell-region={id}
       style={{
         flex: collapsed ? "0 0 0%" : "1 1 0%",
-        minHeight: collapsed ? 0 : sizes.minChatHeight,
+        minHeight: collapsed || narrow ? 0 : sizes.minChatHeight,
         display: collapsed ? "none" : "flex",
         flexDirection: "column",
         overflow: "hidden",

@@ -21,6 +21,7 @@ import { BottomToolbar } from "./chat-input/BottomToolbar";
 import { useVoiceInput, type VoiceRecorderFactory } from "./chat-input/hooks/useVoiceInput";
 import { BUILTIN_SLASH_ACTIONS } from "./chat-input/constants";
 import { chatInputMetrics, VOICE_INPUT_ACCENT_COLOR, voiceInputMetrics } from "./chat-input/metrics";
+import { useTextAreaMaxHeight } from "./chat-input/useTextAreaMaxHeight";
 import { canToggleVoiceInput } from "@/lib/shared/chat-shortcuts";
 import { canCancelVoiceInput, decideVoiceInputEscape, voiceInputErrorMessageKey } from "@/lib/shared/voice-input";
 import { decideSuggestedPromptAdopt } from "@/lib/shared/suggested-prompt";
@@ -134,6 +135,12 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const [value, setValue] = useState("");
   const [cursorPosition, setCursorPosition] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textAreaMaxHeight = useTextAreaMaxHeight();
+  const textAreaMaxHeightRef = useRef(textAreaMaxHeight);
+  const fitTextArea = useCallback((ta: HTMLTextAreaElement) => {
+    ta.style.height = "auto";
+    ta.style.height = `${Math.min(ta.scrollHeight, textAreaMaxHeightRef.current)}px`;
+  }, []);
   const composerPicker = useMemo(
     () => createComposerPicker({ fileAdapter: createFileMentionAdapter(cwd ?? "") }),
     [cwd],
@@ -209,10 +216,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       if (!ta) return;
       ta.focus();
       ta.setSelectionRange(text.length, text.length);
-      ta.style.height = "auto";
-      ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
+      fitTextArea(ta);
     });
-  }, []);
+  }, [fitTextArea]);
 
   const fillFromHistory = useCallback(
     (text: string) => {
@@ -240,10 +246,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       const pos = start + sep.length + text.length;
       ta.setSelectionRange(pos, pos);
       ta.focus();
-      ta.style.height = "auto";
-      ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
+      fitTextArea(ta);
     });
-  }, []);
+  }, [fitTextArea]);
 
   const voiceInput = useVoiceInput({
     insertText: insertTextAtCursor,
@@ -373,9 +378,14 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const handleInput = useCallback(() => {
     const ta = textareaRef.current;
     if (!ta) return;
-    ta.style.height = "auto";
-    ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
-  }, []);
+    fitTextArea(ta);
+  }, [fitTextArea]);
+
+  useEffect(() => {
+    textAreaMaxHeightRef.current = textAreaMaxHeight;
+    const ta = textareaRef.current;
+    if (ta) fitTextArea(ta);
+  }, [fitTextArea, textAreaMaxHeight]);
 
   const handleEnterAndBuiltin = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
@@ -489,8 +499,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       requestAnimationFrame(() => {
         if (!ta) return;
         ta.focus();
-        ta.style.height = "auto";
-        ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
+        fitTextArea(ta);
       });
     },
     insertIfEmpty(text: string) {
@@ -501,8 +510,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       requestAnimationFrame(() => {
         if (!ta) return;
         ta.focus();
-        ta.style.height = "auto";
-        ta.style.height = `${Math.min(ta.scrollHeight, chatInputMetrics.textAreaMaxHeight)}px`;
+        fitTextArea(ta);
       });
     },
     insertText(text: string) {
@@ -650,7 +658,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
                 lineHeight: chatInputMetrics.lineHeight,
                 fontFamily: "inherit",
                 minHeight: chatInputMetrics.textAreaMinHeight,
-                maxHeight: chatInputMetrics.textAreaMaxHeight,
+                maxHeight: textAreaMaxHeight,
                 overflow: "auto",
               }}
               data-hide-v-scrollbar

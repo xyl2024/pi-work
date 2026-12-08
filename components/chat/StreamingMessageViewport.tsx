@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { STREAMING_VIEWPORT_MARGIN_BOTTOM_PX } from "@/lib/shared/streamingViewportHeight";
+import { isUpwardTouchScroll } from "@/lib/shared/scroll-follow";
 import { EMPTY_STREAMING_SNAPSHOT, type SessionStreamingReader } from "@/lib/shared/streaming-snapshot";
 import { tabStreamingReader } from "@/lib/client/tab-streaming-reader";
 
@@ -24,6 +25,7 @@ export function StreamingMessageViewport({ tabId, streaming, maxHeight, children
   const reader = useMemo(() => streaming ?? tabStreamingReader(tabId), [streaming, tabId]);
   const { streamingMessage } = useSyncExternalStore(reader.subscribe, reader.getSnapshot, () => EMPTY_STREAMING_SNAPSHOT);
   const scrollbarDragRef = useRef(false);
+  const touchStartYRef = useRef<number | null>(null);
 
   const handleScroll = useCallback(() => {
     const viewport = viewportRef.current;
@@ -67,9 +69,21 @@ export function StreamingMessageViewport({ tabId, streaming, maxHeight, children
     }
   }, [onResumeAutoScroll, userScrollingUpRef]);
 
-  const handleTouchMove = useCallback(() => {
+  const handleTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    touchStartYRef.current = event.touches[0]?.clientY ?? null;
+  }, []);
+
+  const handleTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    const touchStartY = touchStartYRef.current;
+    const touchCurrentY = event.touches[0]?.clientY;
+    if (touchStartY === null || touchCurrentY === undefined) return;
+    if (!isUpwardTouchScroll({ touchStartY, touchCurrentY })) return;
     userScrollingUpRef.current = true;
   }, [userScrollingUpRef]);
+
+  const handleTouchEnd = useCallback(() => {
+    touchStartYRef.current = null;
+  }, []);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const scrollingKeys = ["ArrowUp", "PageUp", "Home", "ArrowDown", "PageDown", "End"];
@@ -146,7 +160,10 @@ export function StreamingMessageViewport({ tabId, streaming, maxHeight, children
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       style={{
         boxSizing: "border-box",
         maxHeight,
