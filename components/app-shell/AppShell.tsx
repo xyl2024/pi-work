@@ -102,6 +102,8 @@ import { NarrowBottomBar } from "./NarrowBottomBar";
 import { NarrowTopBar } from "./NarrowTopBar";
 import { ShellStatusBar, type ShellStatusBarData } from "./ShellStatusBar";
 import { readShellNarrowLayout, useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { useOverlayHistory } from "@/hooks/useOverlayHistory";
+import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
@@ -499,6 +501,54 @@ export function AppShell() {
     setSidebarOpen(true);
   }, [explorerReveal]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const overlayOpen = useMemo<OverlayOpenState>(
+    () => ({
+      palette: paletteOpen,
+      settings: settingsConfigOpen,
+      cwdPicker: cwdPickerOpen,
+      panelOverlay: rightPanelState !== "closed",
+      sidebarDrawer: sidebarOpen,
+      mainView: mainViewState.active !== "chat",
+    }),
+    [
+      paletteOpen,
+      settingsConfigOpen,
+      cwdPickerOpen,
+      rightPanelState,
+      sidebarOpen,
+      mainViewState.active,
+    ],
+  );
+  const closeOverlayLayer = useCallback(
+    (layer: OverlayLayerId) => {
+      switch (layer) {
+        case "palette":
+          setPaletteOpen(false);
+          return;
+        case "settings":
+          setSettingsConfigOpen(false);
+          return;
+        case "cwdPicker":
+          setCwdPickerOpen(false);
+          return;
+        case "panelOverlay":
+          setPanelMode("closed");
+          return;
+        case "sidebarDrawer":
+          setSidebarOpen(false);
+          return;
+        case "mainView":
+          void handleLeaveMainView();
+          return;
+      }
+    },
+    [handleLeaveMainView, setPanelMode],
+  );
+  useOverlayHistory({
+    scope: narrow ? "narrow" : "wide",
+    open: overlayOpen,
+    onCloseLayer: closeOverlayLayer,
+  });
   const chatInputRefs = useRef<Map<string, RefObject<ChatInputHandle | null>>>(new Map());
   const rightPanelRef = useRef<HTMLDivElement | null>(null);
   const rightPanelSelection = useTextSelection(rightPanelRef, textSelectionEnabled);
@@ -1551,8 +1601,8 @@ export function AppShell() {
     <CwdPicker
       cwd={selectedSession?.cwd ?? newSessionCwd ?? null}
       onCwdChange={handleCwdPicked}
-      openSignal={cwdPickerOpen}
-      onOpenSignalHandled={() => setCwdPickerOpen(false)}
+      open={cwdPickerOpen}
+      onOpenChange={setCwdPickerOpen}
       hideTrigger
     />
     <CommandPalette
