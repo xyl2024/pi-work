@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
+import { PiWorkUiCards } from "./message-view/blocks";
 import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { requestExplorerReveal } from "@/lib/client/explorer-reveal";
@@ -31,10 +32,12 @@ interface Props {
   variant?: "answer" | "process";
   spacing?: number;
   turnSummary?: TurnCallSummary | null;
+  hideCards?: boolean;
+  cardsOnly?: boolean;
   onSendPrompt?: PiWorkUiReplyHandler;
 }
 
-function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, onSendPrompt }: Props) {
+function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, hideCards, cardsOnly, onSendPrompt }: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
   const access = useFileAccess();
   const fileLinkHandler = useMemo(
@@ -62,7 +65,11 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
       <div className={isFocused ? "search-flash" : undefined}>
         <FileLinkProvider value={fileLinkHandler}>
           <PiWorkUiReplyProvider value={onSendPrompt ?? null}>
-            <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} spacing={spacing} turnSummary={turnSummary} />
+            {cardsOnly ? (
+              <PiWorkUiCards content={message.content ?? []} toolResults={toolResults} />
+            ) : (
+              <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} spacing={spacing} turnSummary={turnSummary} hideCards={hideCards} />
+            )}
           </PiWorkUiReplyProvider>
         </FileLinkProvider>
       </div>

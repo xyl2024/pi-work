@@ -35,7 +35,7 @@ import { PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
 import { OpenUiCard, type OpenUiActionEvent } from "@/components/renderers/OpenUiCard";
 import type { AssistantContentBlock, ImageContent, TextContent, ToolCallContent, ThinkingContent, ToolResultMessage } from "@/lib/shared/types";
 
-export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null }) {
+export function BlockView({ block, toolResults, isStreaming, isLast, keywords, isSearchMatch, onImageClick, cwd, hideCards }: { block: AssistantContentBlock; toolResults?: Map<string, ToolResultMessage>; isStreaming?: boolean; isLast?: boolean; keywords?: string[]; isSearchMatch?: boolean; onImageClick?: (src: string) => void; cwd?: string | null; hideCards?: boolean }) {
   if (block.type === "text") {
     return <TextBlock block={block as TextContent} keywords={keywords} isSearchMatch={isSearchMatch} isStreaming={isStreaming} onImageClick={onImageClick} cwd={cwd} />;
   }
@@ -48,7 +48,7 @@ export function BlockView({ block, toolResults, isStreaming, isLast, keywords, i
   if (block.type === "toolCall") {
     const tc = block as ToolCallContent;
     const result = toolResults?.get(tc.toolCallId);
-    return <ToolCallBlock block={tc} result={result} cwd={cwd} />;
+    return <ToolCallBlock block={tc} result={result} cwd={cwd} hideCards={hideCards} />;
   }
   return null;
 }
@@ -187,12 +187,17 @@ function ThinkingBlock({ block, keywords, isSearchMatch, isStreaming, onImageCli
   );
 }
 
-function ToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {
+function ToolCallBlock({ block, result, cwd, hideCards }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null; hideCards?: boolean }) {
   const { cardsEnabled } = useAskUserQuestionsRuntime();
   const reply = usePiWorkUiReply();
   const program = readPiWorkUiRenderProgram(block.toolName, block.input);
   if (program !== null && result?.isError !== true) {
-    return <PiWorkUiCardBlock program={program} isStreaming={result === undefined} reply={reply} />;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <GenericToolCallBlock block={block} result={result} cwd={cwd} />
+        {!hideCards && <PiWorkUiCardBlock program={program} isStreaming={result === undefined} reply={reply} />}
+      </div>
+    );
   }
   const questions = cardsEnabled && block.toolName === ASK_USER_QUESTIONS_TOOL_NAME
     ? readPostedQuestions(result?.details)
@@ -224,6 +229,23 @@ function PiWorkUiCardBlock({ program, isStreaming, reply }: { program: string; i
       onStateUpdate={reply ? trackState : undefined}
     />
   );
+}
+
+export function PiWorkUiCards({ content, toolResults }: { content: AssistantContentBlock[]; toolResults?: Map<string, ToolResultMessage> }) {
+  const reply = usePiWorkUiReply();
+  const cards = content.flatMap((block, index) => {
+    if (block.type !== "toolCall") return [];
+    const tc = block as ToolCallContent;
+    const program = readPiWorkUiRenderProgram(tc.toolName, tc.input);
+    if (program === null) return [];
+    const result = toolResults?.get(tc.toolCallId);
+    if (result?.isError === true) return [];
+    return [
+      <PiWorkUiCardBlock key={index} program={program} isStreaming={result === undefined} reply={reply} />,
+    ];
+  });
+  if (cards.length === 0) return null;
+  return <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{cards}</div>;
 }
 
 function GenericToolCallBlock({ block, result, cwd }: { block: ToolCallContent; result?: ToolResultMessage; cwd?: string | null }) {

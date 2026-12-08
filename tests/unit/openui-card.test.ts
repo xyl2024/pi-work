@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BlockView } from "@/components/chat/message-view/blocks";
+import { MessageView } from "@/components/chat/MessageView";
 import { PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "@/components/chat/message-view/context";
 import { I18nProvider } from "@/hooks/useI18n";
 import type { ToolCallContent, ToolResultMessage } from "@/lib/shared/types";
@@ -66,6 +67,7 @@ interface MountOptions {
   isStreaming?: boolean;
   settled?: boolean;
   resultError?: boolean;
+  hideCards?: boolean;
   reply?: PiWorkUiReplyHandler;
 }
 
@@ -84,7 +86,12 @@ async function render(block: ToolCallContent, options: MountOptions): Promise<vo
           ],
         ])
       : undefined;
-  const view = createElement(BlockView, { block, isStreaming: options.isStreaming, toolResults });
+  const view = createElement(BlockView, {
+    block,
+    isStreaming: options.isStreaming,
+    hideCards: options.hideCards,
+    toolResults,
+  });
   const tree = options.reply ? createElement(PiWorkUiReplyProvider, { value: options.reply }, view) : view;
   await act(async () => {
     root.render(createElement(I18nProvider, null, tree));
@@ -131,12 +138,20 @@ function openSource(): void {
 }
 
 describe("the pi_work_ui render call", () => {
-  it("shows the submitted interface instead of a tool row", async () => {
+  it("keeps the tool row above the submitted interface", async () => {
     await mount(uiCall({ action: "render", ui: PROGRAM }));
 
+    expect(container.textContent).toContain("Visual reply");
     expect(container.textContent).toContain("Deploy summary");
     expect(container.textContent).toContain("Deploy to staging");
-    expect(container.textContent).not.toContain("Visual reply");
+  });
+
+  it("drops the interface when the cards are drawn outside the folded process", async () => {
+    await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true, hideCards: true });
+
+    expect(container.textContent).toContain("Visual reply");
+    expect(container.querySelector("[data-openui-card]")).toBeNull();
+    expect(container.textContent).not.toContain("Deploy summary");
   });
 
   it("keeps a plain tool row for the other actions", async () => {
@@ -163,6 +178,36 @@ describe("the pi_work_ui render call", () => {
     } as unknown as ToolCallContent);
 
     expect(container.textContent).not.toContain("Deploy summary");
+  });
+});
+
+describe("the card lane", () => {
+  it("draws the cards of a message without its tool rows or prose", async () => {
+    const message = {
+      role: "assistant",
+      timestamp: 1,
+      content: [
+        { type: "text", text: "Here is the summary" },
+        uiCall({ action: "render", ui: PROGRAM }),
+      ],
+    } as unknown as Parameters<typeof MessageView>[0]["message"];
+    const toolResults = new Map<string, ToolResultMessage>([
+      ["call-1", { role: "toolResult", toolCallId: "call-1", content: [{ type: "text", text: "Accepted" }] }],
+    ]);
+    await act(async () => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(MessageView, { message, toolResults, cardsOnly: true }),
+        ),
+      );
+    });
+    await settle();
+
+    expect(container.textContent).toContain("Deploy summary");
+    expect(container.textContent).not.toContain("Visual reply");
+    expect(container.textContent).not.toContain("Here is the summary");
   });
 });
 

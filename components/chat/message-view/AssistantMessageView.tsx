@@ -46,6 +46,7 @@ interface AssistantMessageViewProps {
   variant?: "answer" | "process";
   spacing?: number;
   turnSummary?: TurnCallSummary | null;
+  hideCards?: boolean;
 }
 
 function AssistantMessageViewInner({
@@ -65,6 +66,7 @@ function AssistantMessageViewInner({
   variant = "answer",
   spacing,
   turnSummary,
+  hideCards,
 }: AssistantMessageViewProps) {
   const { t } = useI18n();
   const toast = useToast();
@@ -227,7 +229,7 @@ function AssistantMessageViewInner({
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {blocks.map((block, index) => (
-          <BlockView key={index} block={block} toolResults={toolResults} isStreaming={isStreaming} isLast={index === blocks.length - 1} keywords={keywords} isSearchMatch={isSearchMatch} onImageClick={lightbox.openAt} cwd={cwd} />
+          <BlockView key={index} block={block} toolResults={toolResults} isStreaming={isStreaming} isLast={index === blocks.length - 1} keywords={keywords} isSearchMatch={isSearchMatch} onImageClick={lightbox.openAt} cwd={cwd} hideCards={hideCards} />
         ))}
       </div>
 
