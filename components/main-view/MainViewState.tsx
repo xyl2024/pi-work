@@ -47,7 +47,7 @@ export function MainViewState({
         <div className={styles.stateError}>{t("Failed to load")}</div>
         {errorMessage !== null && <div className={styles.stateDetail}>{errorMessage}</div>}
         {onRetry !== undefined && (
-          <button type="button" className={styles.stateAction} onClick={onRetry}>
+          <button type="button" data-hit="44" data-hit-surface className={styles.stateAction} onClick={onRetry}>
             {t("Retry")}
           </button>
         )}
@@ -62,7 +62,7 @@ export function MainViewState({
           <>
             <div>{t("No matches")}</div>
             {onClearSearch !== undefined && (
-              <button type="button" className={styles.stateAction} onClick={onClearSearch}>
+              <button type="button" data-hit="44" data-hit-surface className={styles.stateAction} onClick={onClearSearch}>
                 {t("Clear search")}
               </button>
             )}

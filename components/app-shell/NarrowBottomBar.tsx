@@ -42,6 +42,7 @@ export function NarrowBottomBar({
 
   return (
     <div
+      data-hit-surface
       style={{
         display: "flex",
         alignItems: "center",
@@ -59,6 +60,7 @@ export function NarrowBottomBar({
       <Tooltip content={panelOpen ? t("Hide panel") : t("Show panel")}>
         <button
           type="button"
+          data-hit="44"
           data-narrow-bottom-bar="panel"
           aria-label={panelOpen ? t("Hide panel") : t("Show panel")}
           aria-pressed={panelOpen}
@@ -73,6 +75,7 @@ export function NarrowBottomBar({
       <Tooltip content={t("Terminal")}>
         <button
           type="button"
+          data-hit="44"
           data-narrow-bottom-bar="terminal"
           aria-label={t("Terminal")}
           aria-pressed={terminalOpen}

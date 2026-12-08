@@ -1410,7 +1410,7 @@ export function AppShell() {
 
   const panelCard = (
     <>
-      <div style={{ display: "flex", alignItems: "center", flexShrink: 0, background: "transparent", height: 34, borderRadius: "var(--panel-radius) var(--panel-radius) 0 0", overflow: "hidden", padding: "0 6px", gap: 2 }}>
+      <div data-hit-surface style={{ display: "flex", alignItems: "center", flexShrink: 0, background: "transparent", height: narrow ? "var(--hit-min)" : 34, borderRadius: "var(--panel-radius) var(--panel-radius) 0 0", overflow: "hidden", padding: "0 6px", gap: 2 }}>
         {expandPanelLeading && (
           <div style={{ flexShrink: 0, display: "flex", alignItems: "stretch" }}>
             {expandPanelLeading}
@@ -1433,6 +1433,7 @@ export function AppShell() {
           <Tooltip content={t("Close panel")}>
             <button
               type="button"
+              data-hit="44"
               data-narrow-panel-close=""
               aria-label={t("Close panel")}
               onClick={() => setPanelMode("closed")}

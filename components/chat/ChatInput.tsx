@@ -674,6 +674,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             {isStreaming ? (
               <Tooltip content={t("Stop")}>
                 <button
+                  data-hit="44"
+                  data-hit-surface
                   type="button"
                   onClick={onAbort}
                   disabled={disabled}
@@ -702,6 +704,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               </Tooltip>
             ) : (
               <button
+                data-hit="44"
+                data-hit-surface
                 onClick={handleSend}
                 disabled={!canSend}
                 aria-label={t("Send")}

@@ -46,6 +46,8 @@ export function MoreMenu({ collapsedItems }: MoreMenuProps) {
       style={{ position: "relative", display: "flex", alignItems: "center" }}
     >
       <button
+        data-hit="44"
+        data-hit-surface
         type="button"
         aria-label={t("More actions")}
         aria-haspopup="menu"
@@ -122,6 +124,8 @@ function MenuRow({ icon, label, onClick }: {
 }) {
   return (
     <button
+      data-hit="44"
+      data-hit-surface
       type="button"
       onClick={onClick}
       style={{

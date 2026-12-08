@@ -183,6 +183,7 @@ function ContextMenuView({ state, onItem }: { state: ContextMenuState; onItem: (
   return createPortal(
     <div
       data-pi-context-menu
+      data-hit-surface
       ref={menuRef}
       role="menu"
       className={styles.menu}
@@ -213,6 +214,7 @@ function RowInner({ item, onPick }: { item: ContextMenuItem; onPick: () => void 
   return (
     <div
       role="menuitem"
+      data-hit="44"
       aria-label={item.ariaLabel ?? item.label}
       aria-disabled={item.disabled}
       onMouseDown={(e) => {
