@@ -103,6 +103,7 @@ import { NarrowTopBar } from "./NarrowTopBar";
 import { ShellStatusBar, type ShellStatusBarData } from "./ShellStatusBar";
 import { readShellNarrowLayout, useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { useOverlayHistory } from "@/hooks/useOverlayHistory";
+import { MainViewPopProvider, type MainViewPopHandler } from "@/components/main-view/MainViewPop";
 import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { AssistantConversation } from "../assistant/AssistantConversation";
@@ -519,6 +520,7 @@ export function AppShell() {
       mainViewState.active,
     ],
   );
+  const mainViewPopRef = useRef<MainViewPopHandler | null>(null);
   const closeOverlayLayer = useCallback(
     (layer: OverlayLayerId) => {
       switch (layer) {
@@ -538,6 +540,7 @@ export function AppShell() {
           setSidebarOpen(false);
           return;
         case "mainView":
+          if (mainViewPopRef.current?.() === true) return;
           void handleLeaveMainView();
           return;
       }
@@ -1399,10 +1402,12 @@ export function AppShell() {
             overflow: "hidden",
           }}
         >
-          {MAIN_VIEW_BODY_BY_KIND[activeMainViewKind]({
-            ...mainViewBodyCtx,
-            visible: true,
-          })}
+          <MainViewPopProvider target={mainViewPopRef}>
+            {MAIN_VIEW_BODY_BY_KIND[activeMainViewKind]({
+              ...mainViewBodyCtx,
+              visible: true,
+            })}
+          </MainViewPopProvider>
         </div>
       )}
     </div>
@@ -1597,6 +1602,7 @@ export function AppShell() {
       <SettingsModal
         onClose={() => setSettingsConfigOpen(false)}
         onProfileSaved={() => setProfileRefreshKey((k) => k + 1)}
+        narrow={narrow}
       />
     )}
     <CwdPicker

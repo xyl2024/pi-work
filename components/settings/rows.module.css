@@ -84,14 +84,12 @@
   color: var(--success);
 }
 
-@media (max-width: 720px) {
-  .row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
+[data-settings-layout="page"] .row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
 
-  .rowControl {
-    justify-content: flex-start;
-  }
+[data-settings-layout="page"] .rowControl {
+  justify-content: flex-start;
 }
