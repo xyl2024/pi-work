@@ -132,7 +132,7 @@ function postedNotice(questions: readonly AskUserQuestion[]): string {
 
 interface BuildToolOptions {
   postQuestions?: (toolCallId: string, questions: AskUserQuestion[]) => void;
-  source: "user" | "scheduled" | "subagent" | "h5";
+  source: "user" | "scheduled" | "subagent" | "h5" | "dreaming";
 }
 
 function makeTool({ postQuestions, source }: BuildToolOptions) {

@@ -1,4 +1,4 @@
-import { MEMORY_INDEX_HEADING } from "./memory-two-tier";
+import { MEMORY_DIGEST_HEADING } from "./memory-note";
 import { splitSystemPromptLeaves } from "./system-prompt-segments";
 import { formatContextTokensK } from "./context-usage";
 
@@ -195,13 +195,13 @@ function messageBuckets(messages: readonly ContextMessage[] | null | undefined, 
 }
 
 function memoryPartEnds(systemPrompt: string, leaf: { start: number; end: number; text: string }): number[] {
-  const headingOffset = leaf.text.indexOf(MEMORY_INDEX_HEADING);
+  const headingOffset = leaf.text.indexOf(MEMORY_DIGEST_HEADING);
   if (headingOffset < 0) return [leaf.end - 1];
   const guidanceEnd = leaf.start + headingOffset;
-  const indexStart = leaf.start + headingOffset + MEMORY_INDEX_HEADING.length;
+  const indexStart = leaf.start + headingOffset + MEMORY_DIGEST_HEADING.length;
   const closeOffset = leaf.text.lastIndexOf("</memory>");
   const indexEnd = closeOffset > 0 ? leaf.start + closeOffset : leaf.end;
-  const indexBody = systemPrompt.slice(indexStart, indexEnd).replace(MEMORY_INDEX_HEADING, "");
+  const indexBody = systemPrompt.slice(indexStart, indexEnd).replace(MEMORY_DIGEST_HEADING, "");
   if (!/[\S]/.test(indexBody)) return [leaf.end - 1];
   return [guidanceEnd, indexEnd];
 }
@@ -218,7 +218,7 @@ function systemPromptBuckets(
   for (const leaf of splitSystemPromptLeaves(systemPrompt)) {
     if (leaf.id === "memory") {
       const ends = memoryPartEnds(systemPrompt, leaf);
-      const partIds = ends.length === 2 ? ["memory-guidance", "memory-index"] : ["memory-guidance"];
+      const partIds = ends.length === 2 ? ["memory-guidance", "memory-digest"] : ["memory-guidance"];
       for (const [index, id] of partIds.entries()) {
         const prefix = countLeaf(systemPrompt.slice(0, ends[index]), countTokens);
         const localTokens = Math.max(0, prefix - previousPrefix);

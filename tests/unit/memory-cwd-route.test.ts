@@ -7,7 +7,7 @@ import { readMemoryCwdOverrides } from "@/lib/server/memory-cwd-store";
 import { createSandbox } from "./sandbox";
 
 function setGlobalMemory(enabled: boolean): void {
-  writeConfig({ ...readConfig(), memory: { enabled } });
+  writeConfig({ ...readConfig(), memory: { ...readConfig().memory, enabled } });
 }
 
 function getRequest(cwd?: string): Request {

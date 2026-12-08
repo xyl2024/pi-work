@@ -1,12 +1,12 @@
 export const SESSION_SOURCE_ENTRY_TYPE = "pi_work_session_source";
 
-export type SessionSourceKind = "web" | "h5" | "scheduled" | "subagent";
+export type SessionSourceKind = "web" | "h5" | "scheduled" | "subagent" | "dreaming";
 
-export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5";
+export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5" | "dreaming";
 
 export const DEFAULT_SESSION_SOURCE: SessionSourceKind = "web";
 
-export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = ["web", "h5", "scheduled", "subagent"];
+export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = ["web", "h5", "scheduled", "subagent", "dreaming"];
 
 export interface SessionSourceMarkerData {
   version: 1;
@@ -14,7 +14,7 @@ export interface SessionSourceMarkerData {
 }
 
 export function isBackgroundSessionSource(source: string): boolean {
-  return source === "scheduled" || source === "subagent";
+  return source === "scheduled" || source === "subagent" || source === "dreaming";
 }
 
 export function isSessionSourceKind(value: unknown): value is SessionSourceKind {

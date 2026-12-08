@@ -114,80 +114,52 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "不确定某个平台能力的参数形状时，先调用 `search`；`invalid_arguments` 的错误正文会回贴正确的 schema。",
   },
   {
-    en: "Memory management guidelines:",
-    zh: "记忆管理准则：",
+    en: "Memory guidelines:",
+    zh: "记忆准则：",
   },
   {
-    en: "- User memory is stored as two-level Markdown files in the memory data directory ",
-    zh: "- 用户记忆以两级 Markdown 文件的形式存储在记忆数据目录 ",
+    en: "- Memory notes are the only memory content: one Markdown file per note in ",
+    zh: "- 记忆笔记是唯一内容：一条笔记一个 Markdown 文件，位于 ",
   },
   {
-    en: ", divided into an index file and detail files.",
-    zh: " 下，分为索引文件和明细文件。",
+    en: ", read and written with read / write / edit / bash.",
+    zh: "，用 read / write / edit / bash 读写。",
   },
   {
-    en: "  - Index: ",
-    zh: "  - 索引：",
+    en: "- Note format: frontmatter with title, summary (one line, at most ",
+    zh: "- 笔记格式：frontmatter 写 title、summary（一行，最多 ",
   },
   {
-    en: "  - Details: ",
-    zh: "  - 明细：",
+    en: " characters, what this note predicts), scope (user, machine or cwd:<absolute path>), state (verified or unverified), checked (YYYY-MM-DD) and sources (<sessionId>:<entryId>), plus an optional pinned flag; the body is plain Markdown, at most ",
+    zh: " 字符，写这条笔记预测了什么）、scope（user、machine 或 cwd:<绝对路径>）、state（verified 或 unverified）、checked（YYYY-MM-DD）与 sources（<sessionId>:<entryId>），外加可选的 pinned；正文是纯 Markdown，最多 ",
   },
   {
-    en: "/<slug>.md, with details stored by category and read/written using read / write / edit / bash.",
-    zh: "/<slug>.md，明细按分类存放，用 read / write / edit / bash 读写。",
+    en: " characters, never injected. A note without sources stays unverified.",
+    zh: " 字符，永不注入。没有 sources 的笔记只能是 unverified。",
   },
   {
-    en: "Conventions:",
-    zh: "约定：",
+    en: "- Record only what exists by being derived and disappears unless you look at it: rules, strategies, preferences, methods that worked, traps. Never record state you can read again at any time.",
+    zh: "- 只记「推导才存在、不看就消失」的东西：规则、策略、偏好、试过的办法、坑。任何时候都能重新读到的状态不要写。",
   },
   {
-    en: "1. Write new facts into the corresponding detail file; if there is no suitable category, create a new file with a lowercase hyphenated filename in the detail directory above.",
-    zh: "1. 新事实写入对应的明细文件；没有合适的分类时，在上面的明细目录里用小写连字符文件名新建文件。",
+    en: "- In a session write only what this session or the next turn needs right now; cross-session upkeep belongs to dreaming.",
+    zh: "- 会话里只写这次或下一轮马上要用的；跨会话的维护交给整理。",
   },
   {
-    en: "2. After writing the details, update the index accordingly: one line per existing category (absolute path + one-sentence description), and maintain a summary of user preferences.",
-    zh: "2. 写完明细后同步更新索引：每个已有分类一行（绝对路径 + 一句话描述），并维护用户偏好摘要。",
+    en: "No memory notes yet. Create one only when a fact is learned; never pre-create files and never write placeholder content.",
+    zh: "还没有任何记忆笔记。只在学到事实时创建一条；绝不批量预建文件，也绝不写占位内容。",
   },
   {
-    en: "3. Keep the index within ",
-    zh: "3. 索引控制在 ",
+    en: "Current memory digest:",
+    zh: "当前记忆提要：",
   },
   {
-    en: " characters: include only category directories and high-value summaries; all details must go into detail files.",
-    zh: " 字符以内：只收录分类目录和高价值摘要；所有细节都必须放进明细文件。",
+    en: "Notes not listed: ",
+    zh: "未列出的笔记：",
   },
   {
-    en: "4. When reading memory, first look at the index to locate the category, then read the corresponding details as needed; do not read everything in full.",
-    zh: "4. 读取记忆时先看索引定位分类，再按需读取相应明细；不要全部完整读取。",
-  },
-  {
-    en: "5. Memory is global and unrelated to the current working directory; do not write project-specific information into memory.",
-    zh: "5. 记忆是全局的，与当前工作目录无关；不要把项目特定信息写进记忆。",
-  },
-  {
-    en: "6. Proactively record significant events without waiting to be asked: decisions made, preference changes, milestones, failures and their lessons, and long-term goals.",
-    zh: "6. 主动记录意义重大的事件，不要等用户提醒：已做的决定、偏好变化、里程碑、失败与教训、长期目标。",
-  },
-  {
-    en: "The current index is empty: there is no memory yet.",
-    zh: "当前索引为空：还没有任何记忆。",
-  },
-  {
-    en: "Create files lazily on demand: only create ",
-    zh: "按需惰性创建文件：只有学到新事实时才创建 ",
-  },
-  {
-    en: " and the corresponding detail files when a new fact is learned,",
-    zh: " 和对应的明细文件，",
-  },
-  {
-    en: "never pre-create files in bulk and never write placeholder content when there is no fact.",
-    zh: "绝不批量预建文件，也绝不在没有事实时写占位内容。",
-  },
-  {
-    en: "Current memory index:",
-    zh: "当前记忆索引：",
+    en: "unchecked",
+    zh: "待核实",
   },
   {
     en: "Available tools:",

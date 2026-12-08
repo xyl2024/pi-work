@@ -234,9 +234,16 @@ describe("the index survives a process restart", () => {
     clearCaches();
 
     const before = await listAllSessionsHeaderOnly();
-    await new Promise((resolve) => setTimeout(resolve, 700));
 
-    expect(readFileSync(path.join(dataDir, "session-index.json"), "utf8")).toContain("disk name");
+    await expect
+      .poll(() => {
+        try {
+          return readFileSync(path.join(dataDir, "session-index.json"), "utf8").includes("disk name");
+        } catch {
+          return false;
+        }
+      }, { timeout: 5_000, interval: 50 })
+      .toBe(true);
 
     delete (globalThis as Record<string, unknown>).__piSessionIndex;
     const after = await listAllSessionsHeaderOnly();

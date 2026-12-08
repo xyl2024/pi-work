@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
 import { agentToolDenylist } from "@/lib/server/agent-tool-denylist";
@@ -7,7 +7,7 @@ import { loadMemoryPromptBlock } from "@/lib/server/memory-injection";
 import { readSessionToolSelection, writeSessionToolSelection } from "@/lib/server/session-tools-config";
 import { restrictSubagentTools, subagentChildSessionStartOptions } from "@/lib/server/subagent-restore";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
-import { renderMemoryGuidance } from "@/lib/shared/memory-two-tier";
+import { serializeMemoryNote } from "@/lib/shared/memory-note";
 import {
   buildToolChecklistRows,
   declarableToolNames,
@@ -32,10 +32,25 @@ function rowOf(name: string) {
   return row;
 }
 
-function seedMemory(sandbox: Sandbox, entries: string[]): void {
-  const file = join(sandbox.dataDir, "memory", "INDEX.md");
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `# 记忆索引\n\n${entries.join("\n")}`, "utf8");
+function seedMemory(sandbox: Sandbox, titles: string[]): void {
+  const dir = join(sandbox.dataDir, "memory", "notes");
+  mkdirSync(dir, { recursive: true });
+  for (const [index, title] of titles.entries()) {
+    writeFileSync(
+      join(dir, `note-${index + 1}.md`),
+      serializeMemoryNote({
+        title,
+        summary: title,
+        scope: "machine",
+        state: "verified",
+        checked: "2026-12-06",
+        sources: ["01a24ab9-0000-7000-8000-000000000000:7fbad798"],
+        pinned: false,
+        body: "",
+      }),
+      "utf8",
+    );
+  }
 }
 
 describe("a custom tool in the catalog", () => {
@@ -96,9 +111,8 @@ describe("memory in the session sidecar", () => {
     expect(writeSessionToolSelection("memory-selection-0001", ["read", "bash"])).toBe(true);
     expect(readSessionToolSelection("memory-selection-0001")).toEqual(["read", "bash"]);
 
-    const block = loadMemoryPromptBlock(true);
-    expect(block).toContain(renderMemoryGuidance(join(sandbox.dataDir, "memory")));
-    expect(block).toContain("用户偏好中文");
+    const block = loadMemoryPromptBlock(true, "/work/plain");
+    expect(block).toContain("- 用户偏好中文 — 用户偏好中文 (machine, 2026-12-06)");
   });
 
   it("stores memory as an ordinary member of the selection", () => {

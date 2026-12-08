@@ -12,7 +12,7 @@ export interface ContextCompositionRow {
   children: ContextCompositionRow[];
 }
 
-const MEMORY_PART_IDS = ["memory-guidance", "memory-index"] as const;
+const MEMORY_PART_IDS = ["memory-guidance", "memory-digest"] as const;
 
 function isMemoryPartId(leafId: string): boolean {
   return (MEMORY_PART_IDS as readonly string[]).includes(leafId);

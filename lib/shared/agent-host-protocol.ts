@@ -17,7 +17,7 @@ export const AGENT_HOST_HOST_STATUSES = ["ready", "busy", "idle", "shutdown"] as
 
 export type AgentHostHostStatus = (typeof AGENT_HOST_HOST_STATUSES)[number];
 
-export const AGENT_HOST_SESSION_SOURCES = ["user", "scheduled", "subagent", "h5"] as const;
+export const AGENT_HOST_SESSION_SOURCES = ["user", "scheduled", "subagent", "h5", "dreaming"] as const;
 
 export type AgentHostSessionSource = (typeof AGENT_HOST_SESSION_SOURCES)[number];
 

@@ -1,14 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
-  MEMORY_DIR_NAME,
-  MEMORY_INDEX_FILE,
-  renderMemoryInjection,
-} from "@/lib/shared/memory-two-tier";
-import { dirname } from "node:path";
+  renderMemoryDigest,
+  renderMemoryInjectionBlock,
+  type MemoryDigest,
+} from "@/lib/shared/memory-note";
 import { createLogger } from "./logger";
 import { isMemoryEnabledForCwd } from "./memory-cwd-store";
-import { dataPath } from "./data-dir";
+import { listMemoryNotes, memoryNotesDir } from "./memory-notes";
 
 const log = createLogger("memory-injection");
 
@@ -17,30 +14,30 @@ export interface MemorySessionInjection {
   block: string | null;
 }
 
-export function memoryIndexPath(): string {
-  return join(dataPath(MEMORY_DIR_NAME), MEMORY_INDEX_FILE);
+export interface MemoryPromptPreview {
+  digest: MemoryDigest;
+  block: string;
 }
 
-function readIndexContent(): string | null {
-  const path = memoryIndexPath();
-  if (!existsSync(path)) return "";
+export function loadMemoryPromptPreview(cwd: string): MemoryPromptPreview | null {
   try {
-    return readFileSync(path, "utf8");
+    const dir = memoryNotesDir();
+    const { notes } = listMemoryNotes(dir);
+    const digest = renderMemoryDigest({ notes, cwd });
+    return { digest, block: renderMemoryInjectionBlock(digest, dir) };
   } catch (error) {
-    log.warn("memory index unreadable; no memory block for this session", { path, error });
+    log.warn("memory notes unreadable; no memory block for this session", { error });
     return null;
   }
 }
 
-function loadMemoryBlock(enabled: boolean): string | null {
+function loadMemoryBlock(enabled: boolean, cwd: string): string | null {
   if (!enabled) return null;
-  const indexContent = readIndexContent();
-  if (indexContent === null) return null;
-  return renderMemoryInjection(indexContent, dirname(memoryIndexPath()));
+  return loadMemoryPromptPreview(cwd)?.block ?? null;
 }
 
-export function loadMemoryPromptBlock(enabled: boolean): string | null {
-  return loadMemoryBlock(enabled);
+export function loadMemoryPromptBlock(enabled: boolean, cwd: string): string | null {
+  return loadMemoryBlock(enabled, cwd);
 }
 
 export function resolveMemoryInjectionForSession(
@@ -54,5 +51,5 @@ export function resolveMemoryInjectionForSession(
     log.warn("memory cwd overrides unreadable; memory stays off for this session", { cwd, error });
     return { enabled: false, block: null };
   }
-  return { enabled, block: loadMemoryBlock(enabled) };
+  return { enabled, block: loadMemoryBlock(enabled, cwd) };
 }

@@ -13,6 +13,7 @@ export const MESSAGE_ORIGIN_ICONS = {
   "open-api": "Webhook",
   h5: "MonitorSmartphone",
   "question-answer": "ListChecks",
+  "memory-dream": "Sparkles",
 } as const;
 
 export type MessageOriginTranslator = (key: string) => string;
@@ -53,6 +54,8 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
       );
     case "question-answer":
       return typeof o.toolCallId === "string" && o.toolCallId !== "";
+    case "memory-dream":
+      return typeof o.runId === "string" && o.runId !== "";
     case "open-api":
     case "h5":
       return (
@@ -118,6 +121,13 @@ export function messageOriginDisplay(
       hover: { key: "Message from open API {project}", params: { project: resolved.name } },
     };
   }
+  if (resolved.kind === "memory-dream") {
+    return {
+      icon: MESSAGE_ORIGIN_ICONS["memory-dream"],
+      label: t("Memory dream"),
+      hover: { key: "Message from a memory dream", params: {} },
+    };
+  }
   if (resolved.kind === "h5") {
     return {
       icon: MESSAGE_ORIGIN_ICONS.h5,
@@ -144,4 +154,5 @@ export type MessageOrigin =
     }
   | { kind: "open-api"; cwd: string; name: string }
   | { kind: "h5"; cwd: string; name: string }
+  | { kind: "memory-dream"; runId: string }
   | { kind: "question-answer"; toolCallId: string };

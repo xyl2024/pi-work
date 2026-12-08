@@ -18,6 +18,11 @@ import {
   type UiSoundsConfig,
 } from "../shared/config-types";
 import { DEFAULT_UI_SOUND_EVENTS } from "../shared/ui-sounds-defaults";
+import {
+  DEFAULT_MEMORY_DREAM_CRON,
+  DEFAULT_MEMORY_DREAM_RHYTHM,
+  isMemoryDreamRhythm,
+} from "../shared/memory-dream-schedule";
 import { DEFAULT_SANDBOX_POLICY, parseSandboxPolicy } from "../shared/sandbox-policy";
 import type { NetworkProxyConfig } from "../shared/config-types";
 import {
@@ -125,7 +130,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   disabled_skills: {},
   network_proxy: { enabled: false, url: "", no_proxy: "" },
   suggested_prompt: { ...DEFAULT_SUGGESTED_PROMPT },
-  memory: { enabled: false },
+  memory: { enabled: false, rhythm: DEFAULT_MEMORY_DREAM_RHYTHM, cron: DEFAULT_MEMORY_DREAM_CRON },
   visual_replies: { enabled: true },
   assistant: { ...DEFAULT_ASSISTANT },
   experimental: { ...DEFAULT_EXPERIMENTAL },
@@ -187,8 +192,14 @@ function parseAppendSystem(raw: unknown): AppendSystemConfig {
 }
 
 function parseMemory(raw: unknown): MemoryConfig {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { enabled: false };
-  return { enabled: (raw as Record<string, unknown>).enabled === true };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_CONFIG.memory };
+  const obj = raw as Record<string, unknown>;
+  const cron = typeof obj.cron === "string" && obj.cron.trim() !== "" ? obj.cron.trim() : DEFAULT_MEMORY_DREAM_CRON;
+  return {
+    enabled: obj.enabled === true,
+    rhythm: isMemoryDreamRhythm(obj.rhythm) ? obj.rhythm : DEFAULT_MEMORY_DREAM_RHYTHM,
+    cron,
+  };
 }
 
 function parseAgentLanguage(raw: unknown): AgentLanguageConfig {

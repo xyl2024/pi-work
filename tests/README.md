@@ -35,6 +35,12 @@
   route handler 与 `lib/server/auth.ts`）。断言只落在外部行为（状态码、响应体、
   重定向目标），不 mock 依赖袋、不断言内部调用次数。
 
+## 回放评测
+
+`tests/replay/**/*.replay.ts` 是整理的两条回放（校订、收敛），不进 `pnpm test` / `test:hermetic` 的必跑集，
+用 `pnpm test:replay` 显式跑（`vitest.replay.config.ts`，不启隔离实例）。夹具自造会话记录与笔记，
+共享工具在 `tests/replay/support/`，设计取舍见 ADR-0130。
+
 ## 隔离原则（红线）
 
 测试只针对隔离实例（`pnpm run dev:isolated`，端口 30143，数据根 `~/.pi-work-dev`），
