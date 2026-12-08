@@ -127,17 +127,3 @@ export function nextSandboxMode(mode: SandboxMode): SandboxMode {
   const index = SANDBOX_MODES.indexOf(mode);
   return SANDBOX_MODES[(index + 1) % SANDBOX_MODES.length];
 }
-
-export type SandboxBadgeKind = "read-only" | "full-access";
-
-export function sandboxBadgeDescription(badge: SandboxBadgeKind): string {
-  return badge === "full-access"
-    ? "This session can write anywhere."
-    : "This session can read but not write.";
-}
-
-export function sandboxBadgeOf(policy: SandboxPolicy): SandboxBadgeKind | null {
-  if (policy.mode === "full-access") return "full-access";
-  if (policy.mode === "read-only") return "read-only";
-  return null;
-}

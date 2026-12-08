@@ -10,7 +10,6 @@ import { useI18n } from "@/hooks/useI18n";
 import type { SessionAttention } from "@/lib/shared/session-attention";
 import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
-import { SessionPermissionBadge } from "../ui/SessionPermissionBadge";
 
 export interface SessionMenuActions {
   rename: boolean;
@@ -343,11 +342,6 @@ export function SessionItem({
                 />
               </Tooltip>
             )}
-            <SessionPermissionBadge
-              sessionId={session.id}
-              fallbackPolicy={session.sandboxPolicy}
-              fallbackBackground={session.background}
-            />
             <Tooltip content={title}>
             <div
               style={{

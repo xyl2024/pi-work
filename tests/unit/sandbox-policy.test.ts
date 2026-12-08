@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SANDBOX_POLICY,
   LEGACY_PERMISSION_MODES,
-  sandboxBadgeDescription,
-  sandboxBadgeOf,
   isApprovalPolicy,
   isLegacyPermissionMode,
   isSandboxMode,
@@ -78,16 +76,6 @@ describe("sandbox policy vocabulary", () => {
 
   it("reads unattended as the default policy rather than a third tier", () => {
     expect(parseSandboxPolicy("auto_deny")).toEqual(DEFAULT_SANDBOX_POLICY);
-  });
-
-  it("describes what the badge's mode does to files, not what it asks", () => {
-    const fullAccess = sandboxBadgeOf({ mode: "full-access", approval: "ask" });
-    const readOnly = sandboxBadgeOf({ mode: "read-only", approval: "never" });
-    expect(fullAccess).toBe("full-access");
-    expect(readOnly).toBe("read-only");
-    expect(sandboxBadgeDescription("full-access")).toBe("This session can write anywhere.");
-    expect(sandboxBadgeDescription("read-only")).toBe("This session can read but not write.");
-    expect(sandboxBadgeOf({ mode: "full-access", approval: "never" })).toBe("full-access");
   });
 
   it("compares by value", () => {
