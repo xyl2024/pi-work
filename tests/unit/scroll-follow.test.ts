@@ -4,17 +4,21 @@ import {
   NO_FOLLOW_CHANGE,
   SCROLL_BOTTOM_THRESHOLD_PX,
   SCROLL_TOP_THRESHOLD_PX,
+  TOUCH_PAUSE_THRESHOLD_PX,
   decideEntryScroll,
   decideScrollFollowOnBottom,
   decideScrollFollowOnGrowth,
   decideScrollFollowOnScroll,
   decideScrollFollowOnTop,
-  decideScrollFollowOnTouchScroll,
+  decideScrollFollowOnTouchMove,
+  decideScrollFollowOnViewportResize,
   decideScrollFollowOnWheel,
   distanceFromBottom,
   elementScrollTop,
   isAtTop,
+  isUpwardTouchScroll,
   resolveScrollFollow,
+  upwardTouchDistancePx,
   type ScrollMetrics,
 } from "@/lib/shared/scroll-follow";
 
@@ -82,12 +86,68 @@ describe("decideScrollFollowOnWheel", () => {
   });
 });
 
-describe("decideScrollFollowOnTouchScroll", () => {
-  it("always pauses: a touch drag has no direction to read", () => {
-    expect(decideScrollFollowOnTouchScroll()).toEqual({
+describe("upwardTouchDistancePx", () => {
+  it("is positive when the finger travels up the screen", () => {
+    expect(upwardTouchDistancePx({ touchStartY: 400, touchCurrentY: 380 })).toBe(20);
+  });
+
+  it("is negative when the finger travels down", () => {
+    expect(upwardTouchDistancePx({ touchStartY: 380, touchCurrentY: 400 })).toBe(-20);
+  });
+
+  it("is zero when the finger has not moved", () => {
+    expect(upwardTouchDistancePx({ touchStartY: 400, touchCurrentY: 400 })).toBe(0);
+  });
+});
+
+describe("isUpwardTouchScroll", () => {
+  it("needs both an upward direction and the threshold travelled", () => {
+    expect(
+      isUpwardTouchScroll({ touchStartY: 400, touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX - 1 }),
+    ).toBe(true);
+  });
+
+  it("holds back exactly at the threshold", () => {
+    expect(
+      isUpwardTouchScroll({ touchStartY: 400, touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX }),
+    ).toBe(false);
+  });
+
+  it("never counts a downward drag, however far it travels", () => {
+    expect(isUpwardTouchScroll({ touchStartY: 100, touchCurrentY: 640 })).toBe(false);
+  });
+});
+
+describe("decideScrollFollowOnTouchMove", () => {
+  it("keeps following through a short finger jitter", () => {
+    expect(
+      decideScrollFollowOnTouchMove({
+        touchStartY: 400,
+        touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX,
+      }),
+    ).toEqual(NO_FOLLOW_CHANGE);
+  });
+
+  it("pauses once the upward travel passes the threshold", () => {
+    expect(
+      decideScrollFollowOnTouchMove({
+        touchStartY: 400,
+        touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX - 1,
+      }),
+    ).toEqual({ follow: { paused: true, showToBottom: true }, command: "none" });
+  });
+
+  it("measures against the start of the gesture, so a long drag is cumulative", () => {
+    expect(decideScrollFollowOnTouchMove({ touchStartY: 800, touchCurrentY: 700 })).toEqual({
       follow: { paused: true, showToBottom: true },
       command: "none",
     });
+  });
+
+  it("leaves a downward drag alone: it scrolls towards the bottom", () => {
+    expect(decideScrollFollowOnTouchMove({ touchStartY: 200, touchCurrentY: 900 })).toEqual(
+      NO_FOLLOW_CHANGE,
+    );
   });
 });
 
@@ -124,6 +184,62 @@ describe("decideScrollFollowOnScroll", () => {
 
   it("changes nothing before the scrollport is mounted", () => {
     expect(decideScrollFollowOnScroll(null)).toEqual(NO_FOLLOW_CHANGE);
+  });
+
+  it("does not read a viewport resize as the user scrolling up", () => {
+    expect(
+      decideScrollFollowOnScroll(metricsWithDistanceFromBottom(2000), { viewportResizing: true }),
+    ).toEqual({ follow: { atTop: false }, command: "none" });
+  });
+
+  it("still reports the top edge while the viewport is resizing", () => {
+    expect(decideScrollFollowOnScroll(metrics(0), { viewportResizing: true })).toEqual({
+      follow: { atTop: true },
+      command: "none",
+    });
+  });
+
+  it("leaves the paused view alone while the viewport is resizing", () => {
+    expect(decideScrollFollowOnScroll(null, { viewportResizing: true })).toEqual(NO_FOLLOW_CHANGE);
+  });
+});
+
+describe("decideScrollFollowOnViewportResize", () => {
+  it("re-sticks to the bottom once the keyboard has hidden: a taller viewport", () => {
+    expect(
+      decideScrollFollowOnViewportResize({ paused: false, heightBefore: 400, heightAfter: 800 }),
+    ).toEqual({ follow: { paused: false, showToBottom: false }, command: "toBottomInstant" });
+  });
+
+  it("does not treat the shrinking viewport as an upward scroll", () => {
+    expect(
+      decideScrollFollowOnViewportResize({ paused: false, heightBefore: 800, heightAfter: 400 }),
+    ).toEqual({ follow: { paused: false, showToBottom: false }, command: "toBottomInstant" });
+  });
+
+  it("leaves a view the user scrolled up exactly as it was", () => {
+    expect(
+      decideScrollFollowOnViewportResize({ paused: true, heightBefore: 400, heightAfter: 800 }),
+    ).toEqual(NO_FOLLOW_CHANGE);
+  });
+
+  it("does nothing when the height came back to where it was", () => {
+    expect(
+      decideScrollFollowOnViewportResize({ paused: false, heightBefore: 800, heightAfter: 800 }),
+    ).toEqual(NO_FOLLOW_CHANGE);
+  });
+
+  it("never pauses, whatever the direction of the change", () => {
+    for (const [heightBefore, heightAfter] of [
+      [800, 400],
+      [400, 800],
+      [800, 300],
+    ]) {
+      expect(
+        decideScrollFollowOnViewportResize({ paused: false, heightBefore, heightAfter }).follow
+          .paused,
+      ).toBe(false);
+    }
   });
 });
 
