@@ -32,6 +32,8 @@ jobs:
 
       - run: pnpm exec tsc --noEmit
 
+      - run: pnpm run lint
+
       # The process-tree test flakes when files run in parallel on a loaded
       # machine, so it gets a worker of its own afterwards.
       - run: pnpm run test:hermetic --exclude "tests/unit/background-shell-jobs.test.ts"
