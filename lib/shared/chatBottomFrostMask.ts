@@ -4,6 +4,8 @@ export const CHAT_BOTTOM_FROST_MASK_HEIGHT_PX = 110;
 
 export const CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY = 0.9;
 
+export const CHAT_BOTTOM_FROST_MASK_SOLID_START_PX = 80;
+
 export const CHAT_BOTTOM_FROST_MASK_BLUR_RADIUS_PX = 8;
 
 export interface FrostMaskGradientStop {
@@ -13,7 +15,8 @@ export interface FrostMaskGradientStop {
 
 export const CHAT_BOTTOM_FROST_MASK_GRADIENT_STOPS: readonly FrostMaskGradientStop[] = Object.freeze([
   { offsetPx: 0, opacity: 0 },
-  { offsetPx: CHAT_BOTTOM_FROST_MASK_HEIGHT_PX, opacity: CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY },
+  { offsetPx: CHAT_BOTTOM_FROST_MASK_SOLID_START_PX, opacity: CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY },
+  { offsetPx: CHAT_BOTTOM_FROST_MASK_HEIGHT_PX, opacity: 1 },
 ] as const);
 
 export interface ChatBottomFrostMaskStyle extends CSSProperties {

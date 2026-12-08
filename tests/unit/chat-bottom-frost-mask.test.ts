@@ -4,6 +4,7 @@ import {
   CHAT_BOTTOM_FROST_MASK_HEIGHT_PX,
   CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY,
   CHAT_BOTTOM_FROST_MASK_GRADIENT_STOPS,
+  CHAT_BOTTOM_FROST_MASK_SOLID_START_PX,
   getChatBottomFrostMaskGradientValue,
   getChatBottomFrostMaskStyle,
 } from "@/lib/shared/chatBottomFrostMask";
@@ -19,13 +20,19 @@ describe("frost mask visual parameters", () => {
     expect(CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY).toBeLessThanOrEqual(1);
   });
 
+  it("turns fully solid before its bottom edge so nothing ghosts against the composer", () => {
+    expect(CHAT_BOTTOM_FROST_MASK_SOLID_START_PX).toBeLessThan(CHAT_BOTTOM_FROST_MASK_HEIGHT_PX);
+    const last = CHAT_BOTTOM_FROST_MASK_GRADIENT_STOPS.at(-1)!;
+    expect(last).toEqual({ offsetPx: CHAT_BOTTOM_FROST_MASK_HEIGHT_PX, opacity: 1 });
+  });
+
   it("blurs gently around 8px", () => {
     expect(CHAT_BOTTOM_FROST_MASK_BLUR_RADIUS_PX).toBe(8);
   });
 
   it("serializes the gradient stops into a black-to-bottom linear-gradient value", () => {
     expect(getChatBottomFrostMaskGradientValue()).toBe(
-      `linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, ${CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY}) ${CHAT_BOTTOM_FROST_MASK_HEIGHT_PX}px)`,
+      `linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, ${CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY}) ${CHAT_BOTTOM_FROST_MASK_SOLID_START_PX}px, rgba(0, 0, 0, 1) ${CHAT_BOTTOM_FROST_MASK_HEIGHT_PX}px)`,
     );
   });
 
@@ -42,10 +49,11 @@ describe("frost mask visual parameters", () => {
     expect(style["--chat-frost-mask-gradient"]).toBe(getChatBottomFrostMaskGradientValue());
   });
 
-  it("ramps from fully transparent at the top to peak opacity at the bottom", () => {
+  it("ramps from fully transparent at the top to peak opacity at the solid start and full cover at the bottom", () => {
     expect(CHAT_BOTTOM_FROST_MASK_GRADIENT_STOPS).toEqual([
       { offsetPx: 0, opacity: 0 },
-      { offsetPx: CHAT_BOTTOM_FROST_MASK_HEIGHT_PX, opacity: CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY },
+      { offsetPx: CHAT_BOTTOM_FROST_MASK_SOLID_START_PX, opacity: CHAT_BOTTOM_FROST_MASK_PEAK_OPACITY },
+      { offsetPx: CHAT_BOTTOM_FROST_MASK_HEIGHT_PX, opacity: 1 },
     ]);
   });
 });

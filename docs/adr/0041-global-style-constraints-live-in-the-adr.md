@@ -12,6 +12,7 @@
 - **聊天区永远不出现横向滚动条。** 一个轴 `auto` + 另一个轴 `visible` 会被浏览器算成双 `auto`，聊天里一个宽元素（长路径的表格单元格、不自适应的内嵌 SVG）就能把整栏顶歪；因此 `.markdown-body` 直接 `overflow-x: hidden`，换行与裁剪交给内部元素。
 - **浮动卡片几何是四个锁在一起的值。** `--panel-padding` 10px / `--panel-gap` 8px / `--panel-gap-stack` 4px / `--panel-radius` 16px：改 gap 要同步 radius，否则圆角不是显紧就是显松。侧栏与右栏在浮动模式下把自己的 `margin` 串进同一段 `cubic-bezier(.25,1,.5,1)`，关闭时 gap 与宽度一起塌，不会留下一条孤儿 `--bg` 竖条。`flex-grow` 参与 normal ↔ expanded 过渡，是为了让内联的 32% 宽度仍然可插值。
 - **应用底色与卡片底色是两个 token。** 外壳与 `html/body` 用 `--bg-app`（浅 `#f2f3f5` / 深 `#161618`），浮在它上面的面板、卡片、聊天区用 `--bg`；侧栏、输入底座等次级面用 `--bg-panel`，浮层（菜单、tooltip、toast、对话框）用 `--bg-elevated`。混用会让外壳与卡片同级，浮起关系就没了。
+- **底部霜化遮罩叠进输入区 2px。** 它靠 `bottom: 0` 对齐输入框上沿时，上沿落在设备小数像素上，Chromium 会把遮罩层向内取整，最后一行不被遮住，正文就以一条断断续续的亮线顶在输入框上沿。往下多叠 2px 才盖满（叠进去的那 2px 同色，输入框自己不透明，看不出来）。渐变也要在自己下边缘之前就满不透明：只盖到 90% 收尾的话，被模糊的正文会在接缝上留下残影。
 - **字体只有三个角色变量。** 组件消费 `--font-ui-stack` / `--font-mono-stack` / `--font-display-stack`（`:root` 定义栈，`@theme` 暴露 Tailwind 别名），不直接写平台字体栈。
 - **Electron 的原生标题栏按钮画在应用自己让出的一条上。** 该条高度取 `env(titlebar-area-height)`（普通浏览器与无 overlay 的窗口为 0px），只作拖拽区、不绘制任何东西；这不是平台分叉，是浏览器特性。同样的理由让外壳的 `errorPage` 自带一条 `.drag` 区：服务没连上时应用还没渲染出自己的拖拽条，否则那个窗口拖不动。
 - **全局 keyframes 的名字是跨文件契约。** `AudioPlayer`、`SessionItem`、`ToastCard`、`ThinkingPicker`、`TranslatePanel`、`TextSelectionToolbar`、`SaveButton`、`GrokBot` 以 inline style 引用这些名字，重命名等于静默废掉动画；`prefers-reduced-motion` 的抑制统一在全局声明，不在各组件各写一份。
