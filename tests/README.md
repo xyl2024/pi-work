@@ -20,6 +20,8 @@
   守卫不扫自身文件，夹具里的注释语法字符串不必绕着写。
   `native-tooltip.test.ts` 是另一处源码守卫：内建元素上的 `title` 属性（原生 tooltip）一律不许，
   悬浮文字只走 `components/ui/Tooltip`，`<iframe title>` 才是例外（ADR-0119）。
+  `adr-numbers.test.ts` 校验 `docs/adr/` 的编号：文件名唯一、从 `0001` 连续、标题里的 `# ADR-NNNN:`
+  与文件编号一致。并行 worktree 各自取最大号加一必撞号，撞红就是它。
 - **client 模块契约测试**：直接 import `lib/client` 里的无渲染 module，用假 adapter
   驱动它的 external interface，如 `panel-view-store.test.ts` 驱动
   `createPanelViewStore` 的页栈、保活 / 释放、加载策略与关闭确认。这类测试不渲染
@@ -34,6 +36,13 @@
   `NextRequest` 驱动它，如 `auth-proxy.test.ts`（`proxy.ts`、三个 auth session
   route handler 与 `lib/server/auth.ts`）。断言只落在外部行为（状态码、响应体、
   重定向目标），不 mock 依赖袋、不断言内部调用次数。
+
+## 挂起定位
+
+全量跑满时间上限却不报是哪个文件时，用 `pnpm run test:locate`：它按 vitest 的 shard 算法取同一批文件，
+逐个加超时跑，超时就二分，最后打印挂住的文件（单独每半都正常、只有合起来才挂时打印整个组合）。
+`--shard=9/16` 复现指定分片，`--timeout=<毫秒>` 改单次上限（默认 90000），`--with-instance` 带上隔离实例，
+`--list` 只列文件。
 
 ## 回放评测
 

@@ -9,7 +9,9 @@ Pi Work 是 pi coding agent 的 Web UI。
 - 除非用户允许，否则永远不要损坏 `~/.pi` 或 `~/.pi-work` 的用户数据，特别注意避免「间接破坏」。
 - 开发结束后，不要擅自重新构建 `pnpm run build` 或重启服务，也不要进行 Web 测试。
 - 需要测试时，阅读 `tests/README.md`
-- 不要跑全量 `eslint .`：扫整仓极慢，只 lint 改动的目录或文件
+- 验证改动跑受影响的测试文件加 `pnpm exec tsc --noEmit`；全量 `pnpm run test:hermetic` 只在收尾跑一次，同一时刻只跑一个测试进程（并行 worktree 各跑一份会把机器压到满核、swap 打满，看起来像「测试变慢了」）。
+- 全量测试挂住又不说卡在哪个文件时，跑 `pnpm run test:locate`（加 `--shard=9/16` 可复现 vitest 的同一分片）自动二分定位。
+- 只 lint 改动的目录或文件（`npx eslint <路径>`），全量 `eslint .` 留给 CI。
 ## Agent skills
 
 ### Issue tracker
