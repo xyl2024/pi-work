@@ -46,6 +46,16 @@
   --focus-ring-width: 2px;
 
   --sandbox-full-access: #ef4444;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-inline: 0px;
+}
+
+@media (orientation: landscape) {
+  :root {
+    --safe-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  }
 }
 
 :root {

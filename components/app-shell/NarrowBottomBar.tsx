@@ -47,9 +47,12 @@ export function NarrowBottomBar({
         alignItems: "center",
         justifyContent: "center",
         gap: "var(--space-2)",
-        height: BAR_HEIGHT,
+        minHeight: BAR_HEIGHT,
+        boxSizing: "border-box",
         flexShrink: 0,
-        padding: "0 var(--space-4)",
+        paddingLeft: "calc(var(--space-4) + var(--safe-inline))",
+        paddingRight: "calc(var(--space-4) + var(--safe-inline))",
+        paddingBottom: "var(--safe-bottom)",
         background: "var(--bg-app)",
       }}
     >
