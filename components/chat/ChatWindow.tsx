@@ -907,6 +907,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                   variant?: "answer" | "process";
                   spacing?: number;
                   turnSummary?: TurnCallSummary | null;
+                  hideCards?: boolean;
+                  cardsOnly?: boolean;
                 } = {},
               ): React.ReactNode => {
                 const msg = opts.messageOverride ?? messages[idx];
@@ -953,6 +955,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                     variant={opts.variant}
                     spacing={opts.spacing}
                     turnSummary={opts.turnSummary}
+                    hideCards={opts.hideCards}
+                    cardsOnly={opts.cardsOnly}
                     onSendPrompt={sendPromptHandler}
                   />
                 );
@@ -1047,7 +1051,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                 );
                 const processCount = visibleProcessIndices.length;
                 const cardProcessIndices = visibleProcessIndices.filter((i) => carriesPiWorkUiCard(messages[i]));
-                const foldedProcessIndices = visibleProcessIndices.filter((i) => !carriesPiWorkUiCard(messages[i]));
 
                 const isCurrentTurnInProgress =
                   agentRunning &&
@@ -1055,12 +1058,13 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                   userIdx === lastUserIdx &&
                   lastUserIdx !== -1;
 
-                const renderProcessNode = (i: number) => (
+                const renderProcessNode = (i: number, hideCards = false) => (
                   <Fragment>
                     {maybeDivider(i)}
                     {renderOne(i, {
                       keySuffix: "process",
                       variant: "process",
+                      hideCards,
                       inStreamingViewport: isCurrentTurnInProgress,
                       spacing: isCurrentTurnInProgress || i < finalAssistantIdx - 1 ? 8 : 16,
                     })}
@@ -1077,23 +1081,25 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
                       </Fragment>,
                     );
                   } else {
-                    if (foldedProcessIndices.length > 0) {
-                      rendered.push(
-                        <ProcessDetailsGroup
-                          key={`process-${userIdx}`}
-                          turnDuration={{
-                            startMs: messages[userIdx].timestamp as number,
-                            endMs: entryTimestamps[finalAssistantIdx],
-                          }}
-                          items={foldedProcessIndices.map((i) => ({
-                            key: `proc-${i}`,
-                            node: renderProcessNode(i),
-                          }))}
-                        />,
-                      );
-                    }
+                    rendered.push(
+                      <ProcessDetailsGroup
+                        key={`process-${userIdx}`}
+                        turnDuration={{
+                          startMs: messages[userIdx].timestamp as number,
+                          endMs: entryTimestamps[finalAssistantIdx],
+                        }}
+                        items={visibleProcessIndices.map((i) => ({
+                          key: `proc-${i}`,
+                          node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
+                        }))}
+                      />,
+                    );
                     for (const i of cardProcessIndices) {
-                      rendered.push(<Fragment key={`card-${i}`}>{renderProcessNode(i)}</Fragment>);
+                      rendered.push(
+                        <Fragment key={`card-${i}`}>
+                          {renderOne(i, { keySuffix: "cards", cardsOnly: true, attachRef: false })}
+                        </Fragment>,
+                      );
                     }
                   }
                 }
