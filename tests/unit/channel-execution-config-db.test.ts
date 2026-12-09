@@ -105,6 +105,21 @@ describe("channel execution config columns", () => {
     });
   });
 
+  it("takes the column defaults from the shared defaults", () => {
+    mod.db();
+    const handle = new Database(file);
+    const columns = handle.prepare("PRAGMA table_info(channels)").all() as Array<{
+      name: string;
+      dflt_value: string | null;
+    }>;
+    handle.close();
+    const storedDefault = (column: string) =>
+      columns.find((entry) => entry.name === column)?.dflt_value?.replace(/^'|'$/g, "");
+
+    expect(storedDefault("tool_names")).toBe(JSON.stringify(DEFAULTS.toolNames));
+    expect(storedDefault("sandbox_policy")).toBe(JSON.stringify(DEFAULTS.sandboxPolicy));
+  });
+
   it("falls back to the defaults when stored json is unreadable", () => {
     const created = mod.createChannel("坏数据");
     writeRaw(created.id, "tool_names", "{not json");

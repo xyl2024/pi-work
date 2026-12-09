@@ -6,9 +6,9 @@ import type { ChannelProvider, ChannelRecord, ChannelStatus } from "@/lib/shared
 import {
   DEFAULT_CHANNEL_SANDBOX_POLICY,
   DEFAULT_CHANNEL_TOOL_NAMES,
+  readStoredToolSelection,
 } from "@/lib/shared/channel-execution-config";
 import { isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
-import type { ToolSelection } from "@/lib/shared/types";
 import { dataPath } from "../data-dir";
 import { ownsSchemaMigrations } from "../schema-ownership";
 
@@ -45,8 +45,8 @@ function applySchema(handle: Database.Database): void {
     model_provider TEXT,
     model_id TEXT,
     thinking_level TEXT,
-    tool_names TEXT NOT NULL DEFAULT '{"all"}',
-    sandbox_policy TEXT NOT NULL DEFAULT '{"mode":"workspace-write","approval":"never"}',
+    tool_names TEXT NOT NULL DEFAULT '${DEFAULT_TOOL_NAMES_JSON}',
+    sandbox_policy TEXT NOT NULL DEFAULT '${DEFAULT_SANDBOX_POLICY_JSON}',
     current_session_id TEXT,
     sync_buf TEXT NOT NULL DEFAULT '',
     account_id TEXT,
@@ -72,18 +72,6 @@ function applySchema(handle: Database.Database): void {
   if (!columns.some((column) => column.name === "sandbox_policy")) handle.exec(`ALTER TABLE channels ADD COLUMN sandbox_policy TEXT NOT NULL DEFAULT '${DEFAULT_SANDBOX_POLICY_JSON}'`);
 }
 
-function parseToolSelection(raw: unknown): ToolSelection {
-  if (typeof raw !== "string") return DEFAULT_CHANNEL_TOOL_NAMES;
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed === "all") return "all";
-    if (Array.isArray(parsed) && parsed.every((name) => typeof name === "string")) return parsed as string[];
-    return DEFAULT_CHANNEL_TOOL_NAMES;
-  } catch {
-    return DEFAULT_CHANNEL_TOOL_NAMES;
-  }
-}
-
 function parseSandboxPolicy(raw: unknown): SandboxPolicy {
   if (typeof raw !== "string") return { ...DEFAULT_CHANNEL_SANDBOX_POLICY };
   try {
@@ -105,7 +93,7 @@ function rowToChannel(row: Record<string, unknown>): ChannelRecord {
     modelProvider: parseOptionalString(row.model_provider),
     modelId: parseOptionalString(row.model_id),
     thinkingLevel: parseOptionalString(row.thinking_level),
-    toolNames: parseToolSelection(row.tool_names),
+    toolNames: readStoredToolSelection(row.tool_names),
     sandboxPolicy: parseSandboxPolicy(row.sandbox_policy),
     currentSessionId: (row.current_session_id as string | null) ?? null,
     syncBuf: String(row.sync_buf ?? ""),

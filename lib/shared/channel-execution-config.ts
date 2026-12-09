@@ -1,5 +1,10 @@
 import type { ChannelRecord } from "./channels/types";
-import { isSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
+import {
+  isSandboxPolicy,
+  sameSandboxPolicy,
+  type SandboxPolicy,
+  type SandboxPolicyOption,
+} from "./sandbox-policy";
 import {
   pickHighestAvailableThinkingLevel,
   THINKING_LEVEL_ORDER,
@@ -18,14 +23,9 @@ export interface ChannelExecutionConfig {
   sandboxPolicy: SandboxPolicy;
 }
 
-export interface ChannelSandboxOption {
-  value: SandboxPolicy;
-  labelKey: string;
-}
-
 export const CHANNEL_AUTO_DENY_SANDBOX: SandboxPolicy = { mode: "workspace-write", approval: "never" };
 
-export const CHANNEL_SANDBOX_OPTIONS: readonly ChannelSandboxOption[] = [
+export const CHANNEL_SANDBOX_OPTIONS: readonly SandboxPolicyOption[] = [
   { value: { mode: "full-access", approval: "never" }, labelKey: "channels.sandboxFullAccess" },
   { value: { mode: "workspace-write", approval: "never" }, labelKey: "channels.sandboxAutoDeny" },
 ];
@@ -56,8 +56,27 @@ export function channelExecutionConfigOf(record: ChannelRecord): ChannelExecutio
   };
 }
 
-export function channelSandboxEquals(a: SandboxPolicy, b: SandboxPolicy): boolean {
-  return a.mode === b.mode && a.approval === b.approval;
+export function parseChannelToolSelection(value: unknown): ToolSelection | null {
+  if (value === "all") return "all";
+  if (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((name) => typeof name === "string" && name.trim().length > 0)
+  ) {
+    return value as string[];
+  }
+  return null;
+}
+
+export function readStoredToolSelection(raw: unknown): ToolSelection {
+  if (typeof raw !== "string") return DEFAULT_CHANNEL_TOOL_NAMES;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return DEFAULT_CHANNEL_TOOL_NAMES;
+  }
+  return parseChannelToolSelection(parsed) ?? DEFAULT_CHANNEL_TOOL_NAMES;
 }
 
 export function isThinkingLevelOption(value: unknown): value is ThinkingLevelOption {
@@ -66,7 +85,7 @@ export function isThinkingLevelOption(value: unknown): value is ThinkingLevelOpt
 
 export function isChannelSandboxOption(policy: unknown): policy is SandboxPolicy {
   return (
-    isSandboxPolicy(policy) && CHANNEL_SANDBOX_OPTIONS.some((option) => channelSandboxEquals(option.value, policy))
+    isSandboxPolicy(policy) && CHANNEL_SANDBOX_OPTIONS.some((option) => sameSandboxPolicy(option.value, policy))
   );
 }
 

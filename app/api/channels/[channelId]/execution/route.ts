@@ -6,21 +6,13 @@ import { channelExecutionChanges, encodeChannelConfigChange } from "@/lib/shared
 import {
   channelExecutionConfigOf,
   isChannelSandboxOption,
+  isThinkingLevelOption,
+  parseChannelToolSelection,
 } from "@/lib/shared/channel-execution-config";
-import { THINKING_LEVEL_ORDER } from "@/lib/shared/thinking-level-utils";
-import type { ToolSelection } from "@/lib/shared/types";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ channelId: string }> };
-
-function parseToolNames(value: unknown): ToolSelection | null {
-  if (value === "all") return "all";
-  if (Array.isArray(value) && value.length > 0 && value.every((name) => typeof name === "string" && name.trim().length > 0)) {
-    return value as string[];
-  }
-  return null;
-}
 
 function badRequest(error: string) {
   return NextResponse.json({ error }, { status: 400 });
@@ -66,13 +58,12 @@ export async function POST(req: Request, { params }: Params) {
 
   if ("thinkingLevel" in body) {
     const level = body.thinkingLevel;
-    const known = typeof level === "string" && (THINKING_LEVEL_ORDER as readonly string[]).includes(level);
-    if (level !== null && !known) return badRequest("invalid_thinking_level");
+    if (level !== null && !isThinkingLevelOption(level)) return badRequest("invalid_thinking_level");
     patch.thinkingLevel = level as string | null;
   }
 
   if ("toolNames" in body) {
-    const toolNames = parseToolNames(body.toolNames);
+    const toolNames = parseChannelToolSelection(body.toolNames);
     if (!toolNames) return badRequest("invalid_tool_names");
     patch.toolNames = toolNames;
   }

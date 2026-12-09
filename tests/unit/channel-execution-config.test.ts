@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   CHANNEL_SANDBOX_OPTIONS,
   channelExecutionConfigOf,
-  channelSandboxEquals,
   defaultChannelExecutionConfig,
   isChannelSandboxOption,
   normalizeChannelExecutionConfig,
+  parseChannelToolSelection,
+  readStoredToolSelection,
   type ChannelExecutionConfig,
 } from "@/lib/shared/channel-execution-config";
+import { sameSandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
 
 function record(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
@@ -55,10 +57,10 @@ describe("channel sandbox options", () => {
     expect(isChannelSandboxOption("full-access")).toBe(false);
   });
 
-  it("compares policies by mode and approval", () => {
-    expect(channelSandboxEquals({ mode: "full-access", approval: "never" }, { mode: "full-access", approval: "never" })).toBe(true);
-    expect(channelSandboxEquals({ mode: "full-access", approval: "never" }, { mode: "workspace-write", approval: "never" })).toBe(false);
-    expect(channelSandboxEquals({ mode: "workspace-write", approval: "ask" }, { mode: "workspace-write", approval: "never" })).toBe(false);
+  it("compares policies with the shared sandbox policy rule", () => {
+    expect(sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "full-access", approval: "never" })).toBe(true);
+    expect(sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "workspace-write", approval: "never" })).toBe(false);
+    expect(sameSandboxPolicy({ mode: "workspace-write", approval: "ask" }, { mode: "workspace-write", approval: "never" })).toBe(false);
   });
 });
 
@@ -269,5 +271,28 @@ describe("normalizeChannelExecutionConfig", () => {
 
     expect(result.effective.toolNames).toEqual([]);
     expect(result.notes).toEqual([{ field: "toolNames", used: "" }]);
+  });
+});
+
+describe("channel tool selection parsing", () => {
+  it("accepts all tools and a list of names", () => {
+    expect(parseChannelToolSelection("all")).toBe("all");
+    expect(parseChannelToolSelection(["bash", "read*"])).toEqual(["bash", "read*"]);
+  });
+
+  it("refuses anything that is not a selection", () => {
+    expect(parseChannelToolSelection("bash")).toBeNull();
+    expect(parseChannelToolSelection([])).toBeNull();
+    expect(parseChannelToolSelection(["bash", ""])).toBeNull();
+    expect(parseChannelToolSelection([1])).toBeNull();
+    expect(parseChannelToolSelection(null)).toBeNull();
+  });
+
+  it("reads a stored selection, falling back to all tools", () => {
+    expect(readStoredToolSelection(JSON.stringify("all"))).toBe("all");
+    expect(readStoredToolSelection(JSON.stringify(["bash"]))).toEqual(["bash"]);
+    expect(readStoredToolSelection("{oops")).toBe("all");
+    expect(readStoredToolSelection(undefined)).toBe("all");
+    expect(readStoredToolSelection(JSON.stringify([]))).toBe("all");
   });
 });

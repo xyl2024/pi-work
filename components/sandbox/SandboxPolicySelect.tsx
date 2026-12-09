@@ -13,14 +13,12 @@ import {
   sameSandboxPolicy,
   type SandboxMode,
   type SandboxPolicy,
+  type SandboxPolicyOption,
 } from "@/lib/shared/sandbox-policy";
 import { sandboxModeChoice, type SandboxModeChoice } from "@/lib/shared/sandbox-capability";
 import styles from "./SandboxPolicySelect.module.css";
 
-export interface SandboxPolicyOption {
-  value: SandboxPolicy;
-  labelKey: string;
-}
+export type { SandboxPolicyOption };
 
 function OptionButton({
   label,
@@ -67,6 +65,7 @@ export interface SandboxPolicySelectProps {
   modeOnly?: boolean;
   variant?: "toolbar" | "field";
   readOnly?: boolean;
+  readOnlyReason?: string;
   options?: readonly SandboxPolicyOption[];
 }
 
@@ -76,6 +75,7 @@ export function SandboxPolicySelect({
   modeOnly = false,
   variant = "toolbar",
   readOnly = false,
+  readOnlyReason,
   options,
 }: SandboxPolicySelectProps) {
   const { t } = useI18n();
@@ -113,7 +113,7 @@ export function SandboxPolicySelect({
     readOnly ? styles.readOnly : "",
   ].filter(Boolean).join(" ");
 
-  const trigger = variant === "field" ? (
+  const triggerBody = variant === "field" ? (
     <button
       type="button"
       aria-label={`${t("Sandbox mode")}: ${label}`}
@@ -147,6 +147,12 @@ export function SandboxPolicySelect({
         <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
       </button>
     </Tooltip>
+  );
+
+  const trigger = readOnly && readOnlyReason ? (
+    <Tooltip content={readOnlyReason}>{triggerBody}</Tooltip>
+  ) : (
+    triggerBody
   );
 
   return (
