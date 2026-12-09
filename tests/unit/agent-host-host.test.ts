@@ -292,6 +292,7 @@ describe("agent host activity sources", () => {
       gates: { invalidatePermissions: () => {} },
       toolSelection: "all",
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
+      executionOwnership: "session",
       isBackgroundSession: source === "scheduled",
       model: null,
       source,

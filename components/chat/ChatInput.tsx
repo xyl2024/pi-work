@@ -51,6 +51,7 @@ interface Props {
   onModelChange?: (provider: string, modelId: string) => void;
   toolSelection?: ToolSelection;
   onToolSelectionChange?: (selection: ToolSelection) => void;
+  executionReadOnly?: boolean;
   availableTools?: ToolInfo[];
   toolsLoading?: boolean;
   toolsError?: string | null;
@@ -103,7 +104,7 @@ export interface ChatInputHandle {
 
 export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   onSend, onAbort, onSteer, isStreaming, sessionBusy = false, model, modelNames, modelIcons, modelList, onModelChange,
-  toolSelection = "all", onToolSelectionChange,
+  toolSelection = "all", onToolSelectionChange, executionReadOnly = false,
   availableTools = [], toolsLoading = false, toolsError = null, onEnsureAvailableTools,
   thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
   sandboxPolicy, onSandboxModeChange,
@@ -845,6 +846,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             toolDropdownOpen={toolDropdownOpen}
             setToolDropdownOpen={setToolDropdownOpen}
             onToolSelectionChange={onToolSelectionChange}
+            executionReadOnly={executionReadOnly}
             onEnsureAvailableTools={onEnsureAvailableTools}
             customExpanded={customExpanded}
             toggleCustomExpanded={() => toggleCustomExpanded(() => onEnsureAvailableTools?.())}

@@ -135,7 +135,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     entryTimestamps, compactionPoints, changeMarkers, inFlightToolResults, activeLeafId,
     isRunning: agentRunning, isStreaming, agentPhase, retryInfo, displayModel: displayModelValue,
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
-    sandboxPolicy, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
+    sandboxPolicy, isBackgroundSession, executionOwnership, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
     contextComposition, newSessionModel, pendingPermission,
     askUserQuestions, askUserQuestionAnswers,
@@ -318,6 +318,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }, [messages]);
 
   const canSwitchSandboxMode = !isBackgroundSession;
+  const executionReadOnly = executionOwnership === "caller";
 
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
@@ -826,6 +827,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         toolsLoading={toolsLoading}
         toolsError={toolsError}
         onToolSelectionChange={handleToolSelectionChange}
+        executionReadOnly={executionReadOnly}
         onEnsureAvailableTools={ensureAvailableTools}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}

@@ -1,12 +1,19 @@
 export const SESSION_SOURCE_ENTRY_TYPE = "pi_work_session_source";
 
-export type SessionSourceKind = "web" | "h5" | "scheduled" | "subagent" | "dreaming";
+export type SessionSourceKind = "web" | "h5" | "scheduled" | "subagent" | "dreaming" | "channel";
 
-export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5" | "dreaming";
+export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5" | "dreaming" | "channel";
 
 export const DEFAULT_SESSION_SOURCE: SessionSourceKind = "web";
 
-export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = ["web", "h5", "scheduled", "subagent", "dreaming"];
+export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = [
+  "web",
+  "h5",
+  "scheduled",
+  "subagent",
+  "dreaming",
+  "channel",
+];
 
 export interface SessionSourceMarkerData {
   version: 1;

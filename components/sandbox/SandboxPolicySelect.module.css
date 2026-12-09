@@ -202,3 +202,11 @@
     color: var(--text);
   }
 }
+
+.trigger.readOnly,
+.trigger.readOnly:hover,
+.fieldTrigger.readOnly,
+.fieldTrigger.readOnly:hover {
+  cursor: default;
+  background: none;
+}

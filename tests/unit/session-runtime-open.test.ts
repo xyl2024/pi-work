@@ -48,6 +48,7 @@ function stubRuntime(sessionId: string): SessionRuntime {
     gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
     sandboxPolicy: { mode: "workspace-write", approval: "ask" },
+    executionOwnership: "session",
     isBackgroundSession: false,
     model: null,
     source: "user",
@@ -184,6 +185,22 @@ describe("opening a session for runtime in process", () => {
       undefined,
       "user",
       { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
+    );
+  });
+
+  it("reopens a channel session as caller-owned and never reads its sidecars", async () => {
+    mocks.readSessionHeader.mockReturnValue({ cwd: "/work", source: "channel" });
+
+    await openSessionForRuntime("channel-1");
+
+    expect(mocks.resolveSessionSandboxPolicy).not.toHaveBeenCalled();
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      "channel-1",
+      "/sessions/child.jsonl",
+      "/work",
+      undefined,
+      "channel",
+      { executionOwnership: "caller" },
     );
   });
 

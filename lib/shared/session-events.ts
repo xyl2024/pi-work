@@ -499,6 +499,9 @@ function reduceClientSessionInput(
       if (typeof live?.background === "boolean") {
         next = patchSessionRuntimeState(next, "isBackgroundSession", live.background);
       }
+      if (live?.executionOwnership === "session" || live?.executionOwnership === "caller") {
+        next = patchSessionRuntimeState(next, "executionOwnership", live.executionOwnership);
+      }
       const effects: SessionEventEffect[] = [];
       if (live?.systemPrompt !== undefined) {
         effects.push({ kind: "adopt_system_prompt", value: live.systemPrompt ?? null });

@@ -105,7 +105,7 @@ beforeEach(() => {
 });
 
 describe("wechat inbound call attribution", () => {
-  it("runs a cold-start turn with user source and channel purpose", async () => {
+  it("runs a cold-start turn with the channel source and caller-owned execution", async () => {
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
 
     expect(mocks.runTurnRpcSession).toHaveBeenCalledTimes(1);
@@ -113,8 +113,9 @@ describe("wechat inbound call attribution", () => {
     expect(spec).toMatchObject({
       cwd: dir,
       prompt: "hello",
-      source: "user",
+      source: "channel",
       purpose: "channel",
+      executionOwnership: "caller",
       session: { kind: "fresh" },
       toolNames: "all",
       origin: { kind: "channel", channelId: "ch-1", provider: "wechat", name: "测试频道" },
@@ -126,15 +127,16 @@ describe("wechat inbound call attribution", () => {
     expect(mocks.rememberRecipient).toHaveBeenCalledWith("ch-1", "u-1");
   });
 
-  it("keeps user source and channel purpose when continuing the channel's session", async () => {
+  it("keeps the channel source and caller-owned execution when continuing the channel's session", async () => {
     mocks.getChannel.mockReturnValue(channelRecord({ currentSessionId: "existing-session" }));
 
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "follow up" });
 
     const spec = mocks.runTurnRpcSession.mock.calls[0][0];
     expect(spec).toMatchObject({
-      source: "user",
+      source: "channel",
       purpose: "channel",
+      executionOwnership: "caller",
       session: { kind: "reuse", sessionId: "existing-session" },
       applyExecutionOnReuse: true,
       origin: { kind: "channel", channelId: "ch-1", provider: "wechat", name: "测试频道" },

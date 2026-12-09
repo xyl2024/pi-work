@@ -20,6 +20,7 @@ export interface SandboxPolicySelectProps {
   onChange: (policy: SandboxPolicy) => void;
   modeOnly?: boolean;
   variant?: "toolbar" | "field";
+  readOnly?: boolean;
 }
 
 export function SandboxPolicySelect({
@@ -27,6 +28,7 @@ export function SandboxPolicySelect({
   onChange,
   modeOnly = false,
   variant = "toolbar",
+  readOnly = false,
 }: SandboxPolicySelectProps) {
   const { t } = useI18n();
   const capability = useSandboxCapability();
@@ -34,7 +36,7 @@ export function SandboxPolicySelect({
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || readOnly) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
@@ -49,7 +51,7 @@ export function SandboxPolicySelect({
       document.removeEventListener("touchstart", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, readOnly]);
 
   const label = t(SANDBOX_MODE_LABEL[value.mode]);
   const currentNote = sandboxModeChoice(capability, value.mode).note;
@@ -57,6 +59,7 @@ export function SandboxPolicySelect({
     variant === "field" ? styles.fieldTrigger : styles.trigger,
     open ? styles.open : "",
     value.mode === "full-access" ? styles.danger : "",
+    readOnly ? styles.readOnly : "",
   ].filter(Boolean).join(" ");
 
   const trigger = variant === "field" ? (
@@ -66,7 +69,11 @@ export function SandboxPolicySelect({
       aria-haspopup="menu"
       aria-expanded={open}
       className={triggerClass}
-      onClick={() => setOpen((o) => !o)}
+      aria-disabled={readOnly || undefined}
+      onClick={() => {
+        if (readOnly) return;
+        setOpen((o) => !o);
+      }}
     >
       <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
       <span className={styles.fieldLabel}>{label}</span>
@@ -80,7 +87,11 @@ export function SandboxPolicySelect({
         aria-expanded={open}
         className={triggerClass}
         style={{ width: chatInputMetrics.toolbarButton, height: chatInputMetrics.toolbarButton }}
-        onClick={() => setOpen((o) => !o)}
+        aria-disabled={readOnly || undefined}
+        onClick={() => {
+          if (readOnly) return;
+          setOpen((o) => !o);
+        }}
       >
         <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
       </button>
@@ -92,7 +103,7 @@ export function SandboxPolicySelect({
       <div ref={rootRef} className={styles.root}>
         {trigger}
         <AnimatedPopover
-          open={open}
+          open={open && !readOnly}
           role="menu"
           className={[styles.panel, variant === "field" ? styles.panelField : styles.panelToolbar].join(" ")}
         >
