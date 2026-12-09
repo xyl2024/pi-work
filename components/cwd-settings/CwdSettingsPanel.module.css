@@ -1,0 +1,25 @@
+.window {
+  --panel-width: min(820px, calc(100vw - 40px));
+  --panel-height: min(640px, calc(100vh - 72px));
+  --panel-rail-width: 200px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 460px;
+}
+
+.cwdHeader {
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cwdName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

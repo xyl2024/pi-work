@@ -16,7 +16,6 @@ import { RefreshIconButton } from "../ui/RefreshIconButton";
 import { CHECK, CHEVRONS_UP } from "@/lib/client/icon-paths";
 import { MultiCwdList, type CwdSessionsState } from "./MultiCwdList";
 import type { SessionMenuActions } from "./SessionItem";
-import { CwdSessionsModal } from "./CwdSessionsModal";
 import { SidebarSection } from "../ui/SidebarSection";
 import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
 import { HIT_TARGET_MIN_PX } from "@/lib/shared/hit-target";
@@ -292,7 +291,6 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
       document.removeEventListener("visibilitychange", update);
     };
   }, []);
-  const [cwdSessionsModalCwd, setCwdSessionsModalCwd] = useState<string | null>(null);
 
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [nextWorkspaceCursor, setNextWorkspaceCursor] = useState<string | null>(null);
@@ -685,10 +683,6 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
     void fetchCwdSessions(cwd, state.cursor, "append");
   }, [perCwdSessions, fetchCwdSessions]);
 
-  const openCwdSessions = useCallback((cwd: string) => {
-    setCwdSessionsModalCwd(cwd);
-  }, []);
-
   const readSessionsMetrics = useCallback(() => {
     const el = sessionsScrollRef.current;
     if (!el) return null;
@@ -987,7 +981,6 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
         onSelectSession={onSelectSession}
         onLoadMoreWorkspaces={handleFallbackLoadMore}
         onLoadMoreCwdSessions={loadMoreCwdSessions}
-        onOpenCwdSessions={openCwdSessions}
         onSessionRenamed={handleSessionRenamed}
         onSessionDeleted={handleSessionDeleted}
         sessionActions={sessionActions}
@@ -1059,14 +1052,6 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
           onOpenSettings={onOpenSettings}
           onLogout={onLogout}
           refreshKey={profileRefreshKey}
-        />
-      )}
-
-      {cwdSessionsModalCwd && (
-        <CwdSessionsModal
-          cwd={cwdSessionsModalCwd}
-          onClose={() => setCwdSessionsModalCwd(null)}
-          onSelectSession={onSelectSession}
         />
       )}
     </div>
