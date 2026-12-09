@@ -1,3 +1,6 @@
+import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import type { ToolSelection } from "@/lib/shared/types";
+
 export type ChannelsPage = { kind: "browse" } | { kind: "form" };
 
 export type ChannelProvider = "wechat";
@@ -9,6 +12,11 @@ export interface ChannelRecord {
   provider: ChannelProvider;
   status: ChannelStatus;
   workspaceId: string | null;
+  modelProvider: string | null;
+  modelId: string | null;
+  thinkingLevel: string | null;
+  toolNames: ToolSelection;
+  sandboxPolicy: SandboxPolicy;
   currentSessionId: string | null;
   syncBuf: string;
   accountId: string | null;
@@ -32,7 +40,8 @@ export interface ChannelActivity {
     | "workspace_unusable"
     | "token_expired"
     | "worker_started"
-    | "worker_stopped";
+    | "worker_stopped"
+    | "config_changed";
   text?: string;
   fromUserId?: string;
   sessionId?: string;
