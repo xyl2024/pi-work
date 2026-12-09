@@ -23,6 +23,11 @@ import { LlmAuditPanel } from "../panels/LlmAuditPanel";
 import { GitPanel } from "../panels/GitPanel";
 import { Tooltip } from "../ui/Tooltip";
 import { SettingsModal } from "../settings/SettingsModal";
+import { CwdSettingsPanel } from "../cwd-settings/CwdSettingsPanel";
+import {
+  closeCwdSettingsPanel,
+  useCwdSettingsPanelTarget,
+} from "@/lib/client/cwd-settings-panel-opener";
 
 import { SchedulerPanel } from "../panels/SchedulerPanel";
 import { ChannelsMainView } from "../panels/ChannelsMainView";
@@ -495,6 +500,14 @@ export function AppShell() {
   const [explorerRefreshKey, setExplorerRefreshKey] = useState(0);
   const [modelsRefreshKey, setModelsRefreshKey] = useState(0);
   const [settingsConfigOpen, setSettingsConfigOpen] = useState(false);
+  const cwdSettingsTarget = useCwdSettingsPanelTarget();
+  const cwdSettingsOpen = cwdSettingsTarget !== null;
+  useEffect(() => {
+    if (cwdSettingsOpen) setSettingsConfigOpen(false);
+  }, [cwdSettingsOpen]);
+  useEffect(() => {
+    if (settingsConfigOpen) closeCwdSettingsPanel();
+  }, [settingsConfigOpen]);
   const [cwdPickerOpen, setCwdPickerOpen] = useState(false);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [sidebarIntent, setSidebarIntent] = useState<boolean | null>(null);
@@ -519,6 +532,7 @@ export function AppShell() {
     () => ({
       palette: paletteOpen,
       settings: settingsConfigOpen,
+      cwdSettings: cwdSettingsOpen,
       cwdPicker: cwdPickerOpen,
       panelOverlay: rightPanelState !== "closed",
       sidebarDrawer: sidebarOpen,
@@ -527,6 +541,7 @@ export function AppShell() {
     [
       paletteOpen,
       settingsConfigOpen,
+      cwdSettingsOpen,
       cwdPickerOpen,
       rightPanelState,
       sidebarOpen,
@@ -542,6 +557,9 @@ export function AppShell() {
           return;
         case "settings":
           setSettingsConfigOpen(false);
+          return;
+        case "cwdSettings":
+          closeCwdSettingsPanel();
           return;
         case "cwdPicker":
           setCwdPickerOpen(false);
@@ -1618,6 +1636,15 @@ export function AppShell() {
       <SettingsModal
         onClose={() => setSettingsConfigOpen(false)}
         onProfileSaved={() => setProfileRefreshKey((k) => k + 1)}
+        narrow={narrow}
+      />
+    )}
+    {cwdSettingsTarget && (
+      <CwdSettingsPanel
+        key={`${cwdSettingsTarget.cwd}:${cwdSettingsTarget.section}`}
+        target={cwdSettingsTarget}
+        onClose={closeCwdSettingsPanel}
+        onSelectSession={handleSelectSession}
         narrow={narrow}
       />
     )}

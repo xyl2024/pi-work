@@ -1,6 +1,7 @@
 export const OVERLAY_LAYERS = [
   "palette",
   "settings",
+  "cwdSettings",
   "cwdPicker",
   "panelOverlay",
   "sidebarDrawer",

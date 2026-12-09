@@ -31,6 +31,7 @@ function HarnessView(props: {
     () => ({
       palette: open.includes("palette"),
       settings: open.includes("settings"),
+      cwdSettings: open.includes("cwdSettings"),
       cwdPicker: open.includes("cwdPicker"),
       panelOverlay: open.includes("panelOverlay"),
       sidebarDrawer: open.includes("sidebarDrawer"),
@@ -125,6 +126,15 @@ describe("overlay history entries", () => {
 });
 
 describe("overlay back gesture", () => {
+  it("closes the cwd panel before the layers below it", async () => {
+    const harness = render("narrow", ["mainView", "cwdSettings"]);
+
+    await back();
+
+    expect(harness.closed).toEqual(["cwdSettings"]);
+    expect(holdsOverlayEntry()).toBe(true);
+  });
+
   it("closes the topmost layer instead of leaving the page", async () => {
     const harness = render("narrow");
     act(() => harness.show("sidebarDrawer"));
@@ -179,6 +189,15 @@ describe("overlay escape", () => {
     const event = escape();
 
     expect(harness.closed).toEqual(["settings"]);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("closes the cwd panel on escape", () => {
+    const harness = render("narrow", ["cwdSettings", "mainView"]);
+
+    const event = escape();
+
+    expect(harness.closed).toEqual(["cwdSettings"]);
     expect(event.defaultPrevented).toBe(true);
   });
 
