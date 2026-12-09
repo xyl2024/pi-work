@@ -33,25 +33,25 @@ describe("GET /api/memory/cwd", () => {
     expect(await response.json()).toEqual({ error: "cwd is required" });
   });
 
-  it("reports a cwd enabled while the global switch is on and nothing is recorded", async () => {
+  it("reports a cwd disabled while the global switch is on and nothing is recorded", async () => {
     createSandbox("pi-work-memory-cwd-route-");
     setGlobalMemory(true);
 
     const response = await GET(getRequest("/work/plain"));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ cwd: "/work/plain", enabled: true, globalEnabled: true });
+    expect(await response.json()).toEqual({ cwd: "/work/plain", enabled: false, globalEnabled: true });
   });
 
-  it("reports a cwd disabled once it is recorded off", async () => {
+  it("reports a cwd enabled once it is recorded on", async () => {
     const sandbox = createSandbox("pi-work-memory-cwd-route-");
     setGlobalMemory(true);
 
-    await PUT(putRequest({ cwd: "/work/secret", enabled: false }));
-    const response = await GET(getRequest("/work/secret"));
+    await PUT(putRequest({ cwd: "/work/chosen", enabled: true }));
+    const response = await GET(getRequest("/work/chosen"));
 
-    expect(await response.json()).toEqual({ cwd: "/work/secret", enabled: false, globalEnabled: true });
-    expect(readMemoryCwdOverrides()).toEqual({ "/work/secret": false });
+    expect(await response.json()).toEqual({ cwd: "/work/chosen", enabled: true, globalEnabled: true });
+    expect(readMemoryCwdOverrides()).toEqual({ "/work/chosen": true });
     expect(existsSync(join(sandbox.dataDir, "memory-cwd.json"))).toBe(true);
   });
 
@@ -105,17 +105,17 @@ describe("PUT /api/memory/cwd", () => {
     expect(readMemoryCwdOverrides()).toEqual({});
   });
 
-  it("records the cwd off and restores it when turned back on", async () => {
+  it("records the cwd on and drops the record when turned back off", async () => {
     createSandbox("pi-work-memory-cwd-route-");
     setGlobalMemory(true);
 
-    const off = await PUT(putRequest({ cwd: "/work/secret", enabled: false }));
-    expect(off.status).toBe(200);
-    expect(await off.json()).toEqual({ cwd: "/work/secret", enabled: false, globalEnabled: true });
-
-    const on = await PUT(putRequest({ cwd: "/work/secret", enabled: true }));
+    const on = await PUT(putRequest({ cwd: "/work/chosen", enabled: true }));
     expect(on.status).toBe(200);
-    expect(await on.json()).toEqual({ cwd: "/work/secret", enabled: true, globalEnabled: true });
+    expect(await on.json()).toEqual({ cwd: "/work/chosen", enabled: true, globalEnabled: true });
+
+    const off = await PUT(putRequest({ cwd: "/work/chosen", enabled: false }));
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ cwd: "/work/chosen", enabled: false, globalEnabled: true });
     expect(readMemoryCwdOverrides()).toEqual({});
   });
 });

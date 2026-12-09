@@ -9,7 +9,7 @@ import {
 } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
-import { readMemoryCwdOverrides, writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
+import { writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
 import {
   MEMORY_DIGEST_BUDGET,
   MEMORY_DIGEST_HEADING,
@@ -248,26 +248,27 @@ describe("memory injection: budget", () => {
 });
 
 describe("memory injection: cwd switch decides at session start", () => {
-  it("injects when the global switch is on and the cwd is unrecorded", () => {
+  it("injects nothing for a cwd never turned on, even with notes on disk", () => {
+    const sandbox = createSandbox("pi-work-memory-cwd-session-");
+    seedNote(sandbox, "bottleneck.md");
+
+    expect(resolveMemoryInjectionForSession("/work/plain", true)).toMatchObject({
+      enabled: false,
+      block: null,
+    });
+    expect(readFileSync(join(notesDir(sandbox), "bottleneck.md"), "utf8")).toContain("内存是唯一瓶颈");
+  });
+
+  it("injects for a cwd explicitly turned on", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
     seedNote(sandbox, "bottleneck.md", { title: "机器范围笔记" });
+    writeMemoryCwdEnabled("/work/chosen", true);
 
-    const session = resolveMemoryInjectionForSession("/work/plain", true);
+    const session = resolveMemoryInjectionForSession("/work/chosen", true);
 
     expect(session.enabled).toBe(true);
     expect(session.block).toContain("机器范围笔记");
-  });
-
-  it("injects nothing for a cwd recorded off and leaves the notes untouched", () => {
-    const sandbox = createSandbox("pi-work-memory-cwd-session-");
-    seedNote(sandbox, "bottleneck.md");
-    writeMemoryCwdEnabled("/work/secret", false);
-
-    const session = resolveMemoryInjectionForSession("/work/secret", true);
-
-    expect(session).toMatchObject({ enabled: false, block: null });
-    expect(readFileSync(join(notesDir(sandbox), "bottleneck.md"), "utf8")).toContain("内存是唯一瓶颈");
-    expect(readMemoryCwdOverrides()).toEqual({ "/work/secret": false });
+    expect(resolveMemoryInjectionForSession("/work/plain", true).enabled).toBe(false);
   });
 
   it("injects nothing anywhere while the global switch is off", () => {
@@ -276,27 +277,29 @@ describe("memory injection: cwd switch decides at session start", () => {
     expect(resolveMemoryInjectionForSession("/work/plain", false)).toMatchObject({ enabled: false, block: null });
   });
 
-  it("cwd off overrides the global switch being on", () => {
+  it("keeps a cwd on record dark while the global switch is off", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
     seedNote(sandbox, "bottleneck.md");
-    writeMemoryCwdEnabled("/work/secret", false);
+    writeMemoryCwdEnabled("/work/chosen", true);
 
-    expect(resolveMemoryInjectionForSession("/work/secret", true).enabled).toBe(false);
-    expect(resolveMemoryInjectionForSession("/work/plain", true).enabled).toBe(true);
+    expect(resolveMemoryInjectionForSession("/work/chosen", false).enabled).toBe(false);
   });
 
-  it("restores injection for the next session after turning the cwd back on", () => {
+  it("stops injecting for the next session after turning the cwd back off", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
     seedNote(sandbox, "bottleneck.md", { title: "机器范围笔记" });
-    writeMemoryCwdEnabled("/work/secret", false);
+    writeMemoryCwdEnabled("/work/chosen", true);
 
-    expect(resolveMemoryInjectionForSession("/work/secret", true).enabled).toBe(false);
-
-    writeMemoryCwdEnabled("/work/secret", true);
-
-    const session = resolveMemoryInjectionForSession("/work/secret", true);
+    const session = resolveMemoryInjectionForSession("/work/chosen", true);
     expect(session.enabled).toBe(true);
     expect(session.block).toContain("机器范围笔记");
+
+    writeMemoryCwdEnabled("/work/chosen", false);
+
+    expect(resolveMemoryInjectionForSession("/work/chosen", true)).toMatchObject({
+      enabled: false,
+      block: null,
+    });
   });
 
   it("keeps memory off when the cwd override file is corrupt", () => {
@@ -311,8 +314,9 @@ describe("memory injection: cwd switch decides at session start", () => {
   it("keeps a session created before the switch changed on its captured block", () => {
     const sandbox = createSandbox("pi-work-memory-cwd-session-");
     seedNote(sandbox, "bottleneck.md", { title: "旧标题" });
+    writeMemoryCwdEnabled("/work/chosen", true);
 
-    const existing = resolveMemoryInjectionForSession("/work/plain", true);
+    const existing = resolveMemoryInjectionForSession("/work/chosen", true);
     const composed = composeAppendSystemPrompt({
       mode: "default",
       baseAppend: [],
@@ -321,9 +325,9 @@ describe("memory injection: cwd switch decides at session start", () => {
       memoryBlock: existing.block,
     });
 
-    writeMemoryCwdEnabled("/work/plain", false);
+    writeMemoryCwdEnabled("/work/chosen", false);
 
-    expect(resolveMemoryInjectionForSession("/work/plain", true)).toMatchObject({ enabled: false, block: null });
+    expect(resolveMemoryInjectionForSession("/work/chosen", true)).toMatchObject({ enabled: false, block: null });
     expect(composed.join("\n")).toContain("旧标题");
   });
 });

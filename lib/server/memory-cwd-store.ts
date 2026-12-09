@@ -4,7 +4,7 @@ import { dataPath } from "./data-dir";
 
 const FILE_NAME = "memory-cwd.json";
 
-export type MemoryCwdOverrides = Record<string, false>;
+export type MemoryCwdOverrides = Record<string, true>;
 
 function overridesPath(): string {
   return dataPath(FILE_NAME);
@@ -19,22 +19,22 @@ export function readMemoryCwdOverrides(): MemoryCwdOverrides {
   }
   const overrides: MemoryCwdOverrides = {};
   for (const [cwd, value] of Object.entries(parsed)) {
-    if (value === false) overrides[cwd] = false;
+    if (value === true) overrides[cwd] = true;
   }
   return overrides;
 }
 
 export function isMemoryEnabledForCwd(cwd: string, globalEnabled: boolean): boolean {
   if (!globalEnabled) return false;
-  return readMemoryCwdOverrides()[cwd] !== false;
+  return readMemoryCwdOverrides()[cwd] === true;
 }
 
 export function writeMemoryCwdEnabled(cwd: string, enabled: boolean): MemoryCwdOverrides {
   const overrides = readMemoryCwdOverrides();
   if (enabled) {
-    delete overrides[cwd];
+    overrides[cwd] = true;
   } else {
-    overrides[cwd] = false;
+    delete overrides[cwd];
   }
   const path = overridesPath();
   if (Object.keys(overrides).length === 0) {
