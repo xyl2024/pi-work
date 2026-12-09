@@ -20,7 +20,12 @@ const KIND_COLOR: Record<ChannelActivity["kind"], string> = {
   token_expired: "#ef4444",
   worker_started: "var(--text-muted)",
   worker_stopped: "#f59e0b",
+  config_changed: "var(--text-muted)",
 };
+
+function labelKey(kind: ChannelActivity["kind"]): string {
+  return `channels.act.${kind.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase())}`;
+}
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -84,7 +89,7 @@ export function ChannelActivityFeed({ channelId }: { channelId: string }) {
             <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 2px" }}>{t("channels.act.empty")}</div>
           ) : (
             events.map((e, i) => {
-              const label = t(`channels.act.${e.kind}`);
+              const label = t(labelKey(e.kind));
               const body = [
                 e.text ? preview(e.text) : undefined,
                 e.kind === "agent_done" && e.durationMs !== undefined ? fmtDuration(e.durationMs) : undefined,

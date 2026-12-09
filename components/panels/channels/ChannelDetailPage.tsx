@@ -13,6 +13,8 @@ import { MainViewDangerIconButton } from "@/components/main-view/MainViewDangerI
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { fetchChannelStatus, fetchRecentCwds, type ChannelStatusDetail } from "@/lib/client/channels-io";
+import { fetchSchedulerModelMeta } from "@/lib/client/scheduler-io";
+import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import {
   refreshLoginQr,
   removeChannel,
@@ -28,6 +30,7 @@ import {
 } from "@/lib/client/channels-panel";
 import { loginPhaseLabelKey } from "@/lib/shared/channels-login";
 import { ChannelActivityFeed } from "@/components/channels/ChannelActivityFeed";
+import { ChannelExecutionConfig } from "./ChannelExecutionConfig";
 import { channelStatusLabelKey } from "./channelStatus";
 
 function shortenPath(p: string, max = 36): string {
@@ -97,6 +100,7 @@ export function ChannelDetailPage({
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [recentCwds, setRecentCwds] = useState<string[]>([]);
   const [status, setStatus] = useState<ChannelStatusDetail | null>(null);
+  const [modelMeta, setModelMeta] = useState<SchedulerModelMeta | null>(null);
   const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
 
   const refreshStatus = useCallback(async () => {
@@ -114,6 +118,10 @@ export function ChannelDetailPage({
 
   useEffect(() => {
     void fetchRecentCwds().then(setRecentCwds);
+  }, []);
+
+  useEffect(() => {
+    void fetchSchedulerModelMeta().then(setModelMeta).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -245,13 +253,6 @@ export function ChannelDetailPage({
           <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "6px 12px", fontSize: 12 }}>
             <span style={{ color: "var(--text-muted)" }}>{t("channels.boundUser")}</span>
             <code style={{ fontFamily: "var(--font-mono)", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{userId ?? t("channels.notScanned")}</code>
-            <span style={{ color: "var(--text-muted)" }}>{t("channels.currentWorkspace")}</span>
-            <Tooltip content={workspace ?? undefined}>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: workspaceBroken ? "var(--error)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {workspace ? shortenPath(workspace) : t("channels.notSet")}
-                {workspaceBroken ? ` (${t("channels.workspaceUnavailable")})` : ""}
-              </span>
-            </Tooltip>
           </div>
         </section>
 
@@ -272,39 +273,52 @@ export function ChannelDetailPage({
           </div>
         </section>
 
-        <section ref={workspaceMenuRef} style={{ ...sectionStyle, position: "relative" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-            <span style={{ color: "var(--text-muted)", flexShrink: 0 }}>{t("channels.switchWorkspace")}</span>
-            <button
-              type="button"
-              onClick={() => setWorkspaceMenuOpen((v) => !v)}
-              style={{ marginLeft: "auto", background: "var(--bg-hover)", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: "var(--radius-sm)", padding: "3px 10px", fontSize: 11, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}
-            >
-              {t("channels.recent")}
-            </button>
-          </div>
-          {workspaceMenuOpen && (
-            <div
-              data-scroll-inset
-              style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 10, marginTop: 4, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "var(--elevation-prominent)", maxHeight: 240, overflowY: "auto" }}
-            >
-              {recentCwds.length === 0 ? (
-                <div style={{ padding: 12, fontSize: 12, color: "var(--text-muted)" }}>{t("channels.noWorkspaces")}</div>
-              ) : (
-                recentCwds.map((cwd) => (
-                  <Tooltip key={cwd} content={cwd}>
-                    <button
-                      type="button"
-                      onClick={() => void switchWorkspace(cwd)}
-                      style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspace ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspace ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                    >
-                      {shortenPath(cwd, 40)}
-                    </button>
+        <section style={{ ...sectionStyle, position: "relative" }}>
+          <ChannelExecutionConfig
+            channel={channel}
+            modelMeta={modelMeta}
+            workspace={
+              <div ref={workspaceMenuRef} style={{ position: "relative" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <Tooltip content={workspace ?? undefined}>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: workspaceBroken ? "var(--error)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {workspace ? shortenPath(workspace) : t("channels.notSet")}
+                      {workspaceBroken ? ` (${t("channels.workspaceUnavailable")})` : ""}
+                    </span>
                   </Tooltip>
-                ))
-              )}
-            </div>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceMenuOpen((v) => !v)}
+                    style={{ marginLeft: "auto", background: "var(--bg-hover)", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: "var(--radius-sm)", padding: "3px 10px", fontSize: 11, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}
+                  >
+                    {t("channels.recent")}
+                  </button>
+                </div>
+                {workspaceMenuOpen && (
+                  <div
+                    data-scroll-inset
+                    style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 10, marginTop: 4, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "var(--elevation-prominent)", maxHeight: 240, overflowY: "auto" }}
+                  >
+                    {recentCwds.length === 0 ? (
+                      <div style={{ padding: 12, fontSize: 12, color: "var(--text-muted)" }}>{t("channels.noWorkspaces")}</div>
+                    ) : (
+                      recentCwds.map((cwd) => (
+                        <Tooltip key={cwd} content={cwd}>
+                          <button
+                            type="button"
+                            onClick={() => void switchWorkspace(cwd)}
+                            style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspace ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspace ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                          >
+                            {shortenPath(cwd, 40)}
+                          </button>
+                        </Tooltip>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            }
+          />
         </section>
 
         <section style={{ ...sectionStyle, alignItems: "center" }}>

@@ -35,6 +35,27 @@ export async function patchChannel(
   return data.channel;
 }
 
+export type ChannelExecutionPatch = Partial<
+  Pick<
+    ChannelRecord,
+    "workspaceId" | "modelProvider" | "modelId" | "thinkingLevel" | "toolNames" | "sandboxPolicy"
+  >
+>;
+
+export async function updateChannelExecution(
+  channelId: string,
+  patch: ChannelExecutionPatch,
+): Promise<ChannelRecord> {
+  const res = await fetch(`/api/channels/${channelId}/execution`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error(await errorCode(res));
+  const data = (await res.json()) as { channel: ChannelRecord };
+  return data.channel;
+}
+
 export async function deleteChannel(channelId: string): Promise<void> {
   const res = await fetch(`/api/channels/${channelId}`, { method: "DELETE" });
   if (!res.ok) throw new Error(await errorCode(res));
