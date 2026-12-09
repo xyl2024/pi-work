@@ -213,6 +213,23 @@ describe("instant save flush and reset", () => {
     expect(saver.getSnapshot()).toEqual({ value: "typed", confirmed: "typed", status: "idle" });
   });
 
+  it("flush keeps writing until an edit that lands mid-flight settles", async () => {
+    const { saver, writes, pending } = createHarness("", { manual: true });
+
+    saver.set("first");
+    const flushed = saver.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    saver.set("second");
+    pending[0].resolve();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(writes).toEqual(["first", "second"]);
+
+    pending[1].resolve();
+    await flushed;
+    expect(saver.getSnapshot()).toEqual({ value: "second", confirmed: "second", status: "idle" });
+  });
+
   it("flush leaves a settled saver alone", async () => {
     const { saver, writes } = createHarness("saved");
 
