@@ -55,7 +55,7 @@ export function SidebarSection({
     >
       <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
         <button
-          data-hit="44"
+          data-hit
           onClick={onToggle}
           aria-expanded={open}
           style={{

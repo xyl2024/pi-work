@@ -99,7 +99,7 @@ export function ThinkingPicker({
 
   return (
     <button
-      data-hit="44"
+      data-hit
       data-hit-surface
       type="button"
       onClick={() => cycleTo(1)}

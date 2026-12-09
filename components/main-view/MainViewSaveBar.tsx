@@ -34,7 +34,7 @@ export function MainViewSaveBar({
           {phase === "saving" && <span>{t("Saving...")}</span>}
           {phase === "unsaved" && <span>{unsavedLabel ?? t("Unsaved changes")}</span>}
           {phase === "blocked" && (
-            <button type="button" data-hit="44" className={styles.saveBarProblem} onClick={onBlockedClick}>
+            <button type="button" data-hit className={styles.saveBarProblem} onClick={onBlockedClick}>
               {blockedMessage ?? t("Fix the highlighted problem")}
             </button>
           )}
@@ -45,7 +45,7 @@ export function MainViewSaveBar({
                 {state.saveError !== null ? `: ${state.saveError}` : ""}
               </span>
               {onRetry !== undefined && (
-                <button type="button" data-hit="44" className={styles.stateAction} onClick={onRetry}>
+                <button type="button" data-hit className={styles.stateAction} onClick={onRetry}>
                   {t("Retry")}
                 </button>
               )}

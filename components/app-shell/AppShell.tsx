@@ -95,13 +95,14 @@ import {
   SHELL_DESKTOP_LAYOUT,
   clampTerminalHeight,
   resolveTerminalHeight,
+  sidebarInitiallyOpen,
   type ShellLayoutState,
 } from "@/lib/shared/shell-layout";
 import { ShellLayout } from "./ShellLayout";
 import { NarrowBottomBar } from "./NarrowBottomBar";
 import { NarrowTopBar } from "./NarrowTopBar";
 import { ShellStatusBar, type ShellStatusBarData } from "./ShellStatusBar";
-import { readShellNarrowLayout, useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { MainViewPopProvider, type MainViewPopHandler } from "@/components/main-view/MainViewPop";
 import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
@@ -465,6 +466,14 @@ export function AppShell() {
   const newSessionCwd = activeTab?.kind === "draft" ? activeTab.cwd : null;
   const assistantActive = activeTab?.kind === "assistant";
   const activeTabId = workspace.activeTabId;
+  const openSessionIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const tabId of workspace.tabOrder) {
+      const sessionId = workspace.tabs[tabId]?.sessionId;
+      if (sessionId) ids.add(sessionId);
+    }
+    return ids;
+  }, [workspace.tabOrder, workspace.tabs]);
   const [defaultCwd, setDefaultCwd] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -488,19 +497,23 @@ export function AppShell() {
   const [settingsConfigOpen, setSettingsConfigOpen] = useState(false);
   const [cwdPickerOpen, setCwdPickerOpen] = useState(false);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(() =>
-    readShellNarrowLayout() ? false : layout.sidebarOpenByDefault,
-  );
-
-  useEffect(() => {
-    if (narrow) setSidebarOpen(false);
-  }, [narrow]);
+  const [sidebarIntent, setSidebarIntent] = useState<boolean | null>(null);
+  const sidebarDefault = sidebarInitiallyOpen(layout.sidebarOpenByDefault, narrow);
+  const sidebarDefaultRef = useRef(sidebarDefault);
+  sidebarDefaultRef.current = sidebarDefault;
+  const sidebarOpen = sidebarIntent ?? sidebarDefault;
+  const setSidebarOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
+    setSidebarIntent((intent) => {
+      const current = intent ?? sidebarDefaultRef.current;
+      return typeof next === "function" ? next(current) : next;
+    });
+  }, []);
   const explorerReveal = useExplorerReveal();
 
   useEffect(() => {
     if (!explorerReveal) return;
     setSidebarOpen(true);
-  }, [explorerReveal]);
+  }, [explorerReveal, setSidebarOpen]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const overlayOpen = useMemo<OverlayOpenState>(
     () => ({
@@ -545,7 +558,7 @@ export function AppShell() {
           return;
       }
     },
-    [handleLeaveMainView, setPanelMode],
+    [handleLeaveMainView, setPanelMode, setSidebarOpen],
   );
   useOverlayHistory({
     scope: narrow ? "narrow" : "wide",
@@ -980,7 +993,7 @@ export function AppShell() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [paletteOpen, openPalette, getActiveChatInput, chatForeground]);
+  }, [paletteOpen, openPalette, getActiveChatInput, chatForeground, setSidebarOpen]);
 
   const handleConversationTreeCardClick = useCallback((cardId: string) => {
     if (agentRunning) return;
@@ -1243,6 +1256,7 @@ export function AppShell() {
     enterMainView,
     agentControls,
     selectedSession, newSessionCwd,
+    setSidebarOpen,
   ]);
 
   const commands = useMemo<Command[]>(
@@ -1438,7 +1452,7 @@ export function AppShell() {
           <Tooltip content={t("Close panel")}>
             <button
               type="button"
-              data-hit="44"
+              data-hit
               data-narrow-panel-close=""
               aria-label={t("Close panel")}
               onClick={() => setPanelMode("closed")}
@@ -1487,6 +1501,7 @@ export function AppShell() {
     <SessionSidebar
       selectedSession={selectedSession}
       selectedSessionId={selectedSession?.id ?? null}
+      openSessionIds={openSessionIds}
       onSelectSession={handleSelectSession}
       initialSessionId={initialSessionId}
       onInitialRestoreDone={handleInitialRestoreDone}
@@ -1540,6 +1555,7 @@ export function AppShell() {
     <>
       <ShellLayout
         layout={layout}
+        mode={narrow ? "narrow" : "wide"}
         state={shellState}
         onCloseSidebar={() => setSidebarOpen(false)}
         onTerminalDragStart={startTerminalDrag}

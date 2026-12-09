@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useRef, useState, useCallback, useEffect, useImperativeHandle, useMemo, forwardRef, KeyboardEvent } from "react";
+import React, { useContext, useRef, useState, useCallback, useEffect, useImperativeHandle, useMemo, forwardRef, KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { ShellModeContext } from "@/components/app-shell/shellModeContext";
+import { setVoiceInputEntry } from "@/hooks/voiceInputStore";
 import { ChatInputAttachments, type PendingFollowUp } from "./ChatInputAttachments";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { FileMentionMenu } from "./FileMentionMenu";
@@ -260,6 +262,42 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const voiceInputPhase = voiceInput.phase;
   const toggleVoiceInput = voiceInput.toggle;
   const cancelVoiceInput = voiceInput.cancel;
+  const voiceInputInShellBar = useContext(ShellModeContext) === "narrow";
+  const { phase: voicePhase, elapsedMs: voiceElapsedMs, level: voiceLevel, toggle: voiceToggle } = voiceInput;
+
+  useEffect(() => {
+    if (!voiceInputSupported || !voiceInputInShellBar || !voiceInputShortcutActive) {
+      setVoiceInputEntry(null, sessionId ?? undefined);
+      return;
+    }
+    setVoiceInputEntry(
+      {
+        phase: voicePhase,
+        elapsedMs: voiceElapsedMs,
+        level: voiceLevel,
+        disabled,
+        onToggle: () => {
+          void voiceToggle();
+        },
+      },
+      sessionId ?? undefined,
+    );
+  }, [
+    voiceInputSupported,
+    voiceInputInShellBar,
+    voiceInputShortcutActive,
+    voicePhase,
+    voiceElapsedMs,
+    voiceLevel,
+    voiceToggle,
+    disabled,
+    sessionId,
+  ]);
+
+  useEffect(
+    () => () => setVoiceInputEntry(null, sessionId ?? undefined),
+    [sessionId],
+  );
 
   useEffect(() => {
     if (!voiceInputShortcutActive || !voiceInputSupported) return;
@@ -674,7 +712,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             {isStreaming ? (
               <Tooltip content={t("Stop")}>
                 <button
-                  data-hit="44"
+                  data-hit
                   data-hit-surface
                   type="button"
                   onClick={onAbort}
@@ -704,7 +742,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               </Tooltip>
             ) : (
               <button
-                data-hit="44"
+                data-hit
                 data-hit-surface
                 onClick={handleSend}
                 disabled={!canSend}
@@ -813,7 +851,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             showNotifyPicker={showNotifyPicker}
             notifyChannelId={notifyChannelId}
             onNotifyChannelChange={onNotifyChannelChange}
-            voiceInput={voiceInputSupported
+            voiceInput={voiceInputSupported && !voiceInputInShellBar
               ? {
                 phase: voiceInput.phase,
                 elapsedMs: voiceInput.elapsedMs,

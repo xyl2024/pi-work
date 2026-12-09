@@ -14,7 +14,7 @@ import { SessionSidebar } from "@/components/sessions/SessionSidebar";
 import { ICONS } from "@/components/ui/icons";
 import { useH5SessionSource } from "@/hooks/useH5SessionSource";
 import { useH5StatusBar } from "@/hooks/useH5StatusBar";
-import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { useH5NarrowLayout } from "@/hooks/useH5NarrowLayout";
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionSourceState } from "@/hooks/useSessionSource";
 import { createH5FileAccess } from "@/lib/client/h5-file-access";
@@ -99,7 +99,7 @@ function H5Workspace({
 }) {
   const { t } = useI18n();
   const layout = config.layout;
-  const narrow = useShellNarrowLayout();
+  const narrow = useH5NarrowLayout();
   const [presence, setPresence] = useState<H5PresenceStatus>("checking");
   const [sidebarOpen, setSidebarOpen] = useState(() => h5ShellSidebarInitiallyOpen(config, false));
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
@@ -280,8 +280,11 @@ function H5Workspace({
 
   return (
     <FileAccessProvider access={fileAccess}>
+      <div data-h5-shell style={{ display: "contents" }}>
       <ShellLayout
         layout={layout}
+        mode="wide"
+        overlay={narrow}
         state={shellState}
         onCloseSidebar={() => setSidebarOpen(false)}
         onTerminalDragStart={() => {}}
@@ -380,6 +383,7 @@ function H5Workspace({
           ) : null,
         }}
       />
+      </div>
     </FileAccessProvider>
   );
 }

@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { defaultH5Config } from "@/lib/shared/h5-config";
 import { deriveH5Surface, type H5Surface } from "@/lib/shared/h5-surface";
 import {
+  H5_NARROW_MAX_WIDTH,
+  H5_NARROW_MEDIA,
   deriveH5ShellConfig,
   h5ActionEnabled,
   h5ShellHasRegion,
   h5ShellSidebarInitiallyOpen,
 } from "@/lib/shared/h5-shell-layout";
-import { SHELL_DESKTOP_LAYOUT, regionSpec } from "@/lib/shared/shell-layout";
+import { SHELL_DESKTOP_LAYOUT, SHELL_NARROW_MAX_WIDTH, regionSpec } from "@/lib/shared/shell-layout";
 
 function surface(overrides: Partial<H5Surface> = {}): H5Surface {
   return { ...deriveH5Surface(defaultH5Config()), ...overrides };
@@ -82,6 +84,12 @@ describe("h5 shell layout", () => {
     expect(h5ActionEnabled(config, "dragDrop")).toBe(false);
     expect(h5ActionEnabled(config, "terminal")).toBe(false);
     expect(h5ActionEnabled(config, "settings")).toBe(false);
+  });
+
+  it("keeps its own 640px narrow criterion instead of the shell's 768px one", () => {
+    expect(H5_NARROW_MAX_WIDTH).toBe(640);
+    expect(H5_NARROW_MEDIA).toBe("(max-width: 640px)");
+    expect(SHELL_NARROW_MAX_WIDTH).toBe(768);
   });
 
   it("opens the sidebar at width but keeps it out of the way on a narrow screen", () => {

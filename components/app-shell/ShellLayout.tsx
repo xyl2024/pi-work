@@ -13,9 +13,13 @@ import {
   sidebarWidth,
   terminalRegionBox,
   type ShellLayout as ShellLayoutConfig,
+  type ShellLayoutMode,
   type ShellLayoutState,
   type ShellRegionId,
 } from "@/lib/shared/shell-layout";
+import { ShellModeContext } from "./shellModeContext";
+
+export { ShellModeContext };
 
 export interface ShellSlots {
   sidebar: ReactNode;
@@ -31,29 +35,33 @@ export interface ShellSlots {
 
 export interface ShellLayoutProps {
   layout: ShellLayoutConfig;
+  mode?: ShellLayoutMode;
+  overlay?: boolean;
   state: ShellLayoutState;
   slots: ShellSlots;
   onCloseSidebar: () => void;
   onTerminalDragStart: (clientY: number) => void;
 }
 
-const NARROW_DRAWER_WIDTH = "min(320px, 85vw)";
-
 export function ShellLayout({
   layout,
+  mode,
+  overlay,
   state,
   slots,
   onCloseSidebar,
   onTerminalDragStart,
 }: ShellLayoutProps) {
   const { t } = useI18n();
-  const narrow = useShellNarrowLayout();
+  const detected = useShellNarrowLayout();
+  const narrow = mode ? mode === "narrow" : detected;
+  const overlaid = overlay ?? narrow;
   const sizes = layout.sizes;
   const effectiveLayout = narrow ? omitRegions(layout, ["rightBar", "statusBar"]) : layout;
   const terminalResizable = state.terminalOpen && !state.terminalFullscreen && !narrow;
   const drawerOpen = narrow && state.sidebarOpen;
-  const overlayOpen = drawerOpen;
-  const rightPanelOverlaid = narrow && state.rightPanelMode !== "closed";
+  const overlayOpen = overlaid && state.sidebarOpen;
+  const rightPanelOverlaid = overlaid && state.rightPanelMode !== "closed";
 
   const card = (id: ShellRegionId, collapsed: boolean, content: ReactNode) => (
     <div
@@ -146,7 +154,7 @@ export function ShellLayout({
   const sidebar = regionSpec(effectiveLayout, "sidebar");
 
   const backdrop =
-    sidebar && (narrow || sidebar.collapse === "overlay") ? (
+    sidebar && sidebar.collapse === "overlay" ? (
       <div
         className="sidebar-overlay-backdrop"
         aria-hidden={!overlayOpen}
@@ -167,6 +175,7 @@ export function ShellLayout({
     <div
       data-shell-region="sidebar"
       data-shell-drawer={narrow ? (drawerOpen ? "open" : "closed") : undefined}
+      inert={narrow ? !drawerOpen : undefined}
       className={`sidebar-container${state.sidebarOpen ? "" : " sidebar-closed"}`}
       style={
         narrow
@@ -178,8 +187,7 @@ export function ShellLayout({
               zIndex: 200,
               display: "flex",
               flexDirection: "column",
-              width: NARROW_DRAWER_WIDTH,
-              maxWidth: "85vw",
+              width: "var(--narrow-drawer-width)",
               background: "var(--bg-panel)",
               border: "1px solid var(--panel-border)",
               transform: drawerOpen ? "translateX(0)" : "translateX(-100%)",
@@ -219,14 +227,28 @@ export function ShellLayout({
               minWidth: 0,
               background: "var(--bg)",
             }
-          : {
-              display: "flex",
-              flexDirection: "column",
-              border: "1px solid var(--panel-border)",
-              background: "var(--bg)",
-              width: rightPanelWidth(layout, state),
-              minWidth: rightPanelWidth(layout, state),
-            }
+          : rightPanelOverlaid
+            ? {
+                display: "flex",
+                flexDirection: "column",
+                border: "1px solid var(--panel-border)",
+                background: "var(--bg)",
+                position: "fixed",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 210,
+                width: "88%",
+                minWidth: 0,
+              }
+            : {
+                display: "flex",
+                flexDirection: "column",
+                border: "1px solid var(--panel-border)",
+                background: "var(--bg)",
+                width: rightPanelWidth(layout, state),
+                minWidth: rightPanelWidth(layout, state),
+              }
       }
     >
       {slots.rightPanel}
@@ -244,6 +266,7 @@ export function ShellLayout({
 
   if (narrow) {
     return (
+      <ShellModeContext.Provider value="narrow">
       <div
         style={{
           display: "flex",
@@ -259,10 +282,12 @@ export function ShellLayout({
         </div>
         <div data-shell-bar="bottom" style={{ flexShrink: 0 }}>{slots.narrowBottomBar}</div>
       </div>
+      </ShellModeContext.Provider>
     );
   }
 
   return (
+    <ShellModeContext.Provider value="wide">
     <div
       style={{
         display: "flex",
@@ -282,5 +307,6 @@ export function ShellLayout({
         {hasRegion(effectiveLayout, "rightBar") ? slots.rightBar : null}
       </div>
     </div>
+    </ShellModeContext.Provider>
   );
 }

@@ -66,7 +66,7 @@ export function VoiceInputButton({ phase, elapsedMs, level, onClick, disabled = 
     <Tooltip content={title}>
       <button
         type="button"
-        data-hit="44"
+        data-hit
         data-hit-surface
         onClick={onClick}
         disabled={disabled || phase === "transcribing"}

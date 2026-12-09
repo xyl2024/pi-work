@@ -225,7 +225,7 @@ function RowInner({ item, onPick }: { item: ContextMenuItem; onPick: () => void 
   return (
     <div
       role="menuitem"
-      data-hit="44"
+      data-hit
       aria-label={item.ariaLabel ?? item.label}
       aria-disabled={item.disabled}
       onMouseDown={(e) => {

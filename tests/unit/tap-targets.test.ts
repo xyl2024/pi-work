@@ -4,19 +4,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import {
-  HIT_TARGET_ATTRIBUTE,
-  HIT_TARGET_MIN_PX,
-  HIT_TARGET_SURFACE_ATTRIBUTE,
-} from "@/lib/shared/hit-target";
-import { SHELL_NARROW_COARSE_MAX_HEIGHT, SHELL_NARROW_MAX_WIDTH } from "@/lib/shared/shell-layout";
+import { HIT_TARGET_MIN_PX } from "@/lib/shared/hit-target";
+import { SHELL_DESKTOP_MEDIA, SHELL_NARROW_MEDIA } from "@/lib/shared/shell-layout";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
-const HIT_ATTRIBUTE = HIT_TARGET_ATTRIBUTE;
-const SURFACE_ATTRIBUTE = HIT_TARGET_SURFACE_ATTRIBUTE;
+const HIT_ATTRIBUTE = "data-hit";
+const SURFACE_ATTRIBUTE = "data-hit-surface";
 const HIT_MINIMUM = `${HIT_TARGET_MIN_PX}px`;
-const NARROW_MEDIA = `(max-width: ${SHELL_NARROW_MAX_WIDTH - 1}px), (pointer: coarse) and (max-height: ${SHELL_NARROW_COARSE_MAX_HEIGHT - 1}px)`;
+const NARROW_MEDIA = SHELL_NARROW_MEDIA;
 const CLICK_ROLES = new Set(["button", "menuitem"]);
 
 const NARROW_SURFACES = [
@@ -225,8 +221,12 @@ function outsideMediaBlocks(css: string): string {
   return result;
 }
 
-function narrowBlockIn(css: string): CssBlock | undefined {
-  return mediaBlocksIn(css).find((block) => block.condition === NARROW_MEDIA);
+function narrowBlocksIn(css: string): CssBlock[] {
+  return mediaBlocksIn(css).filter((block) => block.condition === NARROW_MEDIA);
+}
+
+function blockContaining(css: string, needle: string): CssBlock | undefined {
+  return mediaBlocksIn(css).find((block) => block.body.includes(needle));
 }
 
 describe("unmarkedTapTargetsIn", () => {
@@ -253,9 +253,9 @@ describe("unmarkedTapTargetsIn", () => {
       "export function View() {",
       "  return (",
       "    <div data-hit-surface>",
-      '      <button data-hit="44" aria-label="Close">x</button>',
-      '      <div data-hit="44" onClick={() => open()}>',
-      '        <span data-hit="44">label</span>',
+      '      <button data-hit aria-label="Close">x</button>',
+      '      <div data-hit onClick={() => open()}>',
+      '        <span data-hit>label</span>',
       "      </div>",
       "    </div>",
       "  );",
@@ -290,7 +290,7 @@ describe("unmarkedTapTargetsIn", () => {
       "      <button>desktop only</button>",
       "      <PanelBody onOpen={() => open()} />",
       "      <div data-hit-surface>",
-      '        <button role="menuitem" data-hit="44">item</button>',
+      '        <button role="menuitem" data-hit>item</button>',
       "      </div>",
       "    </div>",
       "  );",
@@ -338,17 +338,43 @@ describe("hit target styling", () => {
   });
 
   it("expands marked elements only inside the narrow media query", () => {
-    const narrow = narrowBlockIn(css);
+    const hit = blockContaining(css, `[${HIT_ATTRIBUTE}]::after`);
 
-    expect(narrow?.body).toContain(`[${HIT_ATTRIBUTE}]::after`);
-    expect(narrow?.body).toContain("var(--hit-min)");
+    expect(hit?.condition).toBe(NARROW_MEDIA);
+    expect(hit?.body).toContain("var(--hit-min)");
     expect(outsideMediaBlocks(css)).not.toContain(`[${HIT_ATTRIBUTE}`);
   });
 
-  it("widens body line height without adding narrow control or type tokens", () => {
-    const narrow = narrowBlockIn(css)?.body ?? "";
+  it("puts the expansion under the content so a nested control still gets the tap", () => {
+    const hit = blockContaining(css, `[${HIT_ATTRIBUTE}]::after`)?.body ?? "";
 
-    expect(narrow).toMatch(/\.markdown-body\s*\{[^}]*line-height/);
-    expect(narrow).not.toMatch(/--(fs|control|space|radius)-/);
+    expect(hit).toMatch(new RegExp(`\\[${HIT_ATTRIBUTE}\\]\\s*\\{[^}]*isolation:\\s*isolate`));
+    expect(hit).toMatch(new RegExp(`\\[${HIT_ATTRIBUTE}\\]::after\\s*\\{[^}]*z-index:\\s*-1`));
+  });
+
+  it("widens body line height on its own instead of sharing the hit block", () => {
+    const density = blockContaining(css, ".markdown-body")?.body ?? "";
+
+    expect(density).toMatch(/\.markdown-body\s*\{[^}]*line-height/);
+    expect(density).not.toContain(`[${HIT_ATTRIBUTE}]`);
+    expect(density).not.toMatch(/--(fs|control|space|radius)-/);
+  });
+
+  it("repeats the one layout criterion in every media block that decides narrow or wide", () => {
+    const conditions = mediaBlocksIn(css)
+      .map((block) => block.condition)
+      .filter((condition) => /max-width:\s*76[78]px|min-width:\s*76[78]px/.test(condition));
+
+    expect(conditions.length).toBeGreaterThan(0);
+    for (const condition of conditions) {
+      expect([NARROW_MEDIA, SHELL_DESKTOP_MEDIA]).toContain(condition);
+    }
+    expect(narrowBlocksIn(css).length).toBeGreaterThan(0);
+  });
+
+  it("names the drawer width once", () => {
+    const widths = css.match(/min\(320px,\s*85vw\)/g) ?? [];
+
+    expect(widths).toHaveLength(1);
   });
 });

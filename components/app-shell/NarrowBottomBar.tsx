@@ -3,6 +3,8 @@
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ICONS } from "@/components/ui/icons";
 import { useI18n } from "@/hooks/useI18n";
+import { useVoiceInputEntry } from "@/hooks/voiceInputStore";
+import { VoiceInputButton } from "@/components/chat/chat-input/VoiceInputButton";
 import type { PanelMode } from "@/lib/shared/panelTabs";
 
 export interface NarrowBottomBarProps {
@@ -24,6 +26,7 @@ export function NarrowBottomBar({
   onToggleTerminal,
 }: NarrowBottomBarProps) {
   const { t } = useI18n();
+  const voiceInput = useVoiceInputEntry();
   const panelOpen = panelMode !== "closed";
 
   const buttonStyle = (active: boolean): React.CSSProperties => ({
@@ -60,7 +63,7 @@ export function NarrowBottomBar({
       <Tooltip content={panelOpen ? t("Hide panel") : t("Show panel")}>
         <button
           type="button"
-          data-hit="44"
+          data-hit
           data-narrow-bottom-bar="panel"
           aria-label={panelOpen ? t("Hide panel") : t("Show panel")}
           aria-pressed={panelOpen}
@@ -75,7 +78,7 @@ export function NarrowBottomBar({
       <Tooltip content={t("Terminal")}>
         <button
           type="button"
-          data-hit="44"
+          data-hit
           data-narrow-bottom-bar="terminal"
           aria-label={t("Terminal")}
           aria-pressed={terminalOpen}
@@ -86,6 +89,18 @@ export function NarrowBottomBar({
           <ICONS.terminal size={18} />
         </button>
       </Tooltip>
+      {voiceInput && (
+        <span data-narrow-bottom-bar="voice" style={{ display: "inline-flex", flexShrink: 0 }}>
+        <VoiceInputButton
+          phase={voiceInput.phase}
+          elapsedMs={voiceInput.elapsedMs}
+          level={voiceInput.level}
+          disabled={voiceInput.disabled}
+          size={BUTTON_SIZE}
+          onClick={voiceInput.onToggle}
+        />
+        </span>
+      )}
     </div>
   );
 }
