@@ -11,6 +11,7 @@ import { CwdProjectIcon } from "../files/CwdProjectIcon";
 import { initCwdIcons } from "@/hooks/cwdIconStore";
 import { useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { openCwdSettingsPanel } from "@/lib/client/cwd-settings-panel-opener";
+import { ICONS } from "../ui/icons";
 import { usePendingAskUserQuestionSessionIds } from "@/hooks/askUserQuestionsPendingStore";
 import { usePendingPermissionSessionIds } from "@/hooks/usePendingPermissions";
 import { sessionAttentionById, type SessionAttention } from "@/lib/shared/session-attention";
@@ -538,7 +539,7 @@ function CwdGroup({
           >
             <CwdMenuRow
               index={0}
-              icon={<LoadMoreIcon />}
+              icon={<ICONS.conversationTree size={13} />}
               label={t("View more sessions")}
               onClick={() => {
                 setLoadMenuOpen(false);
@@ -547,7 +548,7 @@ function CwdGroup({
             />
             <CwdMenuRow
               index={1}
-              icon={<span aria-hidden>⚙</span>}
+              icon={<ICONS.tool size={13} />}
               label={t("Set default tools")}
               onClick={() => {
                 setLoadMenuOpen(false);
@@ -556,7 +557,7 @@ function CwdGroup({
             />
             <CwdMenuRow
               index={2}
-              icon={<span aria-hidden>✎</span>}
+              icon={<ICONS.edit size={13} />}
               label={t("Set project alias")}
               onClick={() => {
                 setLoadMenuOpen(false);
@@ -565,13 +566,7 @@ function CwdGroup({
             />
             <CwdMenuRow
               index={3}
-              icon={
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 3v12" />
-                  <path d="M7 8l5-5 5 5" />
-                  <path d="M5 21h14" />
-                </svg>
-              }
+              icon={<ICONS.palette size={13} />}
               label={t("Set custom icon")}
               onClick={() => {
                 setLoadMenuOpen(false);
@@ -580,12 +575,8 @@ function CwdGroup({
             />
             <CwdMenuRow
               index={4}
-              icon={
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="4" />
-                </svg>
-              }
-              label={t("Memory")}
+              icon={<ICONS.sparkle size={13} />}
+              label={t("Memory settings")}
               onClick={() => {
                 setLoadMenuOpen(false);
                 openCwdSettingsPanel(workspace, "memory");

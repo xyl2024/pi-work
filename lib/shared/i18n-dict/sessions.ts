@@ -36,6 +36,7 @@ export const sessions = {
   "Failed to save the icon": "保存图标失败",
 
   "Memory": "记忆",
+  "Memory settings": "记忆配置",
   "Memory management": "记忆管理",
   "Turn memory on in Settings first": "先在设置里打开记忆",
   "Failed to save memory setting": "保存记忆设置失败",
