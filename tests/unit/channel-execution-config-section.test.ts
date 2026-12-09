@@ -115,6 +115,9 @@ function click(target: Element | null): void {
 
 async function settle(): Promise<void> {
   await act(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    }
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
