@@ -71,6 +71,7 @@ function MainViewHost({ harness, withDetail }: { harness: Harness; withDetail: b
     () => ({
       palette: false,
       settings: false,
+      cwdSettings: false,
       cwdPicker: false,
       panelOverlay: false,
       sidebarDrawer: false,

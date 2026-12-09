@@ -38,6 +38,13 @@ export const sessions = {
   "Default tools for this project": "此项目的默认工具",
 
   "Set project alias": "设置项目别名",
+  "Project alias": "项目别名",
+  "Project": "项目",
+  "Project settings sections": "项目设置分区",
+  "Default tools": "默认工具",
+  "Custom icon": "自定义图标",
+  "Alias must be at most 100 characters": "别名最多 100 个字符",
+  "Failed to save the alias": "保存别名失败",
   "Leave empty to clear the alias": "留空则清除别名",
   "Clear alias": "清除别名",
   "Reset token": "重置 token",

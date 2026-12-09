@@ -9,6 +9,7 @@ function open(...layers: OverlayLayerId[]) {
   return {
     palette: layers.includes("palette"),
     settings: layers.includes("settings"),
+    cwdSettings: layers.includes("cwdSettings"),
     cwdPicker: layers.includes("cwdPicker"),
     panelOverlay: layers.includes("panelOverlay"),
     sidebarDrawer: layers.includes("sidebarDrawer"),
@@ -21,11 +22,20 @@ describe("overlay layer order", () => {
     expect(OVERLAY_LAYERS).toEqual([
       "palette",
       "settings",
+      "cwdSettings",
       "cwdPicker",
       "panelOverlay",
       "sidebarDrawer",
       "mainView",
     ]);
+  });
+
+  it("ranks the cwd panel right below the settings panel", () => {
+    const settingsIndex = OVERLAY_LAYERS.indexOf("settings");
+    const cwdSettingsIndex = OVERLAY_LAYERS.indexOf("cwdSettings");
+
+    expect(cwdSettingsIndex).toBe(settingsIndex + 1);
+    expect(OVERLAY_LAYERS.indexOf("cwdPicker")).toBe(cwdSettingsIndex + 1);
   });
 });
 
@@ -44,7 +54,8 @@ describe("resolveTopOverlay", () => {
     expect(resolveTopOverlay(open("mainView", "sidebarDrawer"))).toBe("sidebarDrawer");
     expect(resolveTopOverlay(open("sidebarDrawer", "panelOverlay"))).toBe("panelOverlay");
     expect(resolveTopOverlay(open("panelOverlay", "cwdPicker"))).toBe("cwdPicker");
-    expect(resolveTopOverlay(open("cwdPicker", "settings"))).toBe("settings");
+    expect(resolveTopOverlay(open("cwdPicker", "cwdSettings"))).toBe("cwdSettings");
+    expect(resolveTopOverlay(open("cwdSettings", "settings"))).toBe("settings");
     expect(resolveTopOverlay(open("settings", "palette"))).toBe("palette");
     expect(resolveTopOverlay(open(...OVERLAY_LAYERS))).toBe("palette");
   });
@@ -68,8 +79,14 @@ describe("resolveTopOverlay scope", () => {
     for (const scope of ["narrow", "wide"] as const) {
       expect(resolveTopOverlay(open("palette"), scope)).toBe("palette");
       expect(resolveTopOverlay(open("settings"), scope)).toBe("settings");
+      expect(resolveTopOverlay(open("cwdSettings"), scope)).toBe("cwdSettings");
       expect(resolveTopOverlay(open("cwdPicker"), scope)).toBe("cwdPicker");
       expect(resolveTopOverlay(open("mainView"), scope)).toBe("mainView");
     }
+  });
+
+  it("closes the cwd panel before the picker and the main view", () => {
+    expect(resolveTopOverlay(open("cwdSettings", "mainView"))).toBe("cwdSettings");
+    expect(resolveTopOverlay(open("cwdSettings", "panelOverlay"))).toBe("cwdSettings");
   });
 });

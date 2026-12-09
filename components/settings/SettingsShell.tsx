@@ -27,6 +27,7 @@ export interface SettingsShellProps<SId extends string> {
   onClose: () => void;
   isDirty: (id: SId) => boolean;
   titleIdOf: (id: SId) => string;
+  railTitle?: ReactNode;
   railTitleKey?: string;
   navLabelKey?: string;
   panelStyle?: CSSProperties;
@@ -41,6 +42,7 @@ export function SettingsShell<SId extends string>({
   onClose,
   isDirty,
   titleIdOf,
+  railTitle,
   railTitleKey = "Settings",
   navLabelKey = "Settings sections",
   panelStyle,
@@ -64,7 +66,7 @@ export function SettingsShell<SId extends string>({
 
   const rail = layout.nav === "rail" ? (
     <aside className={styles.rail}>
-      <div className={styles.railTitle}>{t(railTitleKey)}</div>
+      <div className={styles.railTitle}>{railTitle ?? t(railTitleKey)}</div>
       <nav className={styles.nav} aria-label={navLabel} data-scroll-side>
         {groups.map((group) => (
           <div key={group.id} className={styles.group}>
@@ -95,7 +97,7 @@ export function SettingsShell<SId extends string>({
 
   const title = layout.nav === "switcher" ? (
     <>
-      <h2 id={titleId} className="sr-only">{t(activeSection.labelKey)}</h2>
+      <h2 id={titleId} tabIndex={-1} className="sr-only">{t(activeSection.labelKey)}</h2>
       <select
         aria-label={navLabel}
         className={styles.sectionSwitcher}
@@ -114,7 +116,7 @@ export function SettingsShell<SId extends string>({
       </select>
     </>
   ) : (
-    <h2 id={titleId} className={styles.pageTitle}>{t(activeSection.labelKey)}</h2>
+    <h2 id={titleId} tabIndex={-1} className={styles.pageTitle}>{t(activeSection.labelKey)}</h2>
   );
 
   return (

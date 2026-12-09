@@ -8,11 +8,9 @@ import { SessionItem, type SessionMenuActions } from "./SessionItem";
 import { Tooltip } from "../ui/Tooltip";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
 import { CwdProjectIcon } from "../files/CwdProjectIcon";
-import { CwdIconPicker } from "../files/CwdIconPicker";
-import { CwdToolsPicker } from "./CwdToolsPicker";
-import { CwdAliasDialog } from "./CwdAliasDialog";
-import { useCwdIcon, setCwdIcon, initCwdIcons } from "@/hooks/cwdIconStore";
-import { useCwdAlias, setCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
+import { initCwdIcons } from "@/hooks/cwdIconStore";
+import { useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
+import { openCwdSettingsPanel } from "@/lib/client/cwd-settings-panel-opener";
 import { usePendingAskUserQuestionSessionIds } from "@/hooks/askUserQuestionsPendingStore";
 import { usePendingPermissionSessionIds } from "@/hooks/usePendingPermissions";
 import { sessionAttentionById, type SessionAttention } from "@/lib/shared/session-attention";
@@ -52,7 +50,6 @@ interface MultiCwdListProps {
   onSessionDeleted: (sessionId: string) => void;
   sessionActions?: SessionMenuActions;
   onNewSession?: (cwd: string) => void;
-  onOpenCwdSessions: (cwd: string) => void;
 }
 
 export function MultiCwdList({
@@ -77,7 +74,6 @@ export function MultiCwdList({
   onSessionDeleted,
   sessionActions,
   onNewSession,
-  onOpenCwdSessions,
 }: MultiCwdListProps) {
   const { t } = useI18n();
 
@@ -144,7 +140,6 @@ export function MultiCwdList({
             onToggleExpand={() => onToggleExpand(ws.cwd)}
             onSelectSession={onSelectSession}
             onLoadMoreSessions={() => onLoadMoreCwdSessions(ws.cwd)}
-            onOpenCwdSessions={() => onOpenCwdSessions(ws.cwd)}
             onSessionRenamed={onSessionRenamed}
             onSessionDeleted={onSessionDeleted}
             sessionActions={sessionActions}
@@ -197,7 +192,6 @@ interface CwdGroupProps {
   onToggleExpand: () => void;
   onSelectSession: (session: SessionInfo) => void;
   onLoadMoreSessions: () => void;
-  onOpenCwdSessions: () => void;
   onSessionRenamed: (sessionId: string, name: string) => void;
   onSessionDeleted: (sessionId: string) => void;
   sessionActions?: SessionMenuActions;
@@ -215,7 +209,6 @@ function CwdGroup({
   onToggleExpand,
   onSelectSession,
   onLoadMoreSessions,
-  onOpenCwdSessions,
   onSessionRenamed,
   onSessionDeleted,
   sessionActions,
@@ -228,12 +221,7 @@ function CwdGroup({
     initCwdIcons();
     initCwdAliases();
   }, []);
-  const cwdIcon = useCwdIcon(workspace.cwd);
   const cwdAlias = useCwdAlias(workspace.cwd);
-  const [iconPickerOpen, setIconPickerOpen] = useState(false);
-  const [aliasDialogOpen, setAliasDialogOpen] = useState(false);
-  const [toolsPickerOpen, setToolsPickerOpen] = useState(false);
-  const [memorySwitch, setMemorySwitch] = useState<{ enabled: boolean; globalEnabled: boolean } | null>(null);
 
   useEffect(() => {
     onHeaderRef(headerRef.current);
@@ -318,48 +306,12 @@ function CwdGroup({
   const loadMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const showLoadMoreTrigger = rowHovered || triggerHovered || loadMenuOpen;
 
-  const cancelMenuClose = useCallback(() => {
-  }, []);
-
-  const cwd = workspace.cwd;
-
-  const readMemorySwitch = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/memory/cwd?cwd=${encodeURIComponent(cwd)}`);
-      if (!res.ok) return;
-      const body = (await res.json()) as { enabled?: unknown; globalEnabled?: unknown };
-      if (typeof body.enabled !== "boolean" || typeof body.globalEnabled !== "boolean") return;
-      setMemorySwitch({ enabled: body.enabled, globalEnabled: body.globalEnabled });
-    } catch {
-    }
-  }, [cwd]);
-
-  const toggleMemory = useCallback(async () => {
-    if (!memorySwitch?.globalEnabled) return;
-    const next = !memorySwitch.enabled;
-    setMemorySwitch({ ...memorySwitch, enabled: next });
-    try {
-      const res = await fetch("/api/memory/cwd", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ cwd, enabled: next }),
-      });
-      if (!res.ok) throw new Error("memory switch write failed");
-      const body = (await res.json()) as { enabled?: unknown };
-      setMemorySwitch({ globalEnabled: true, enabled: body.enabled === true });
-    } catch {
-      setMemorySwitch(memorySwitch);
-    }
-  }, [cwd, memorySwitch]);
-
   const openLoadMenu = useCallback(() => {
-    cancelMenuClose();
     if (!loadMenuTriggerRef.current) return;
     const rect = loadMenuTriggerRef.current.getBoundingClientRect();
     setLoadMenuPos({ top: rect.top, left: rect.right + 6 });
     setLoadMenuOpen(true);
-    void readMemorySwitch();
-  }, [cancelMenuClose, readMemorySwitch]);
+  }, []);
 
   useEffect(() => {
     if (!loadMenuOpen) {
@@ -377,22 +329,18 @@ function CwdGroup({
       if (!target) return;
       if (loadMenuRef.current?.contains(target)) return;
       if (loadMenuTriggerRef.current?.contains(target)) return;
-      cancelMenuClose();
       setLoadMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        cancelMenuClose();
         setLoadMenuOpen(false);
       }
     };
     const onScroll = () => {
-      cancelMenuClose();
       setLoadMenuOpen(false);
     };
     const onResize = () => {
-      cancelMenuClose();
       setLoadMenuOpen(false);
     };
     window.addEventListener("mousedown", onMouseDown, true);
@@ -405,7 +353,7 @@ function CwdGroup({
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
     };
-  }, [loadMenuOpen, cancelMenuClose]);
+  }, [loadMenuOpen]);
 
   return (
     <div
@@ -588,24 +536,22 @@ function CwdGroup({
               pointerEvents: loadMenuVisible ? "auto" : "none",
             }}
           >
-            {group?.hasMore && (
-              <CwdMenuRow
-                index={0}
-                icon={<LoadMoreIcon />}
-                label={t("View more sessions")}
-                onClick={() => {
-                  setLoadMenuOpen(false);
-                  onOpenCwdSessions();
-                }}
-              />
-            )}
+            <CwdMenuRow
+              index={0}
+              icon={<LoadMoreIcon />}
+              label={t("View more sessions")}
+              onClick={() => {
+                setLoadMenuOpen(false);
+                openCwdSettingsPanel(workspace, "sessions");
+              }}
+            />
             <CwdMenuRow
               index={1}
               icon={<span aria-hidden>⚙</span>}
               label={t("Set default tools")}
               onClick={() => {
                 setLoadMenuOpen(false);
-                setToolsPickerOpen(true);
+                openCwdSettingsPanel(workspace, "tools");
               }}
             />
             <CwdMenuRow
@@ -614,8 +560,7 @@ function CwdGroup({
               label={t("Set project alias")}
               onClick={() => {
                 setLoadMenuOpen(false);
-                cancelMenuClose();
-                setAliasDialogOpen(true);
+                openCwdSettingsPanel(workspace, "alias");
               }}
             />
             <CwdMenuRow
@@ -630,8 +575,7 @@ function CwdGroup({
               label={t("Set custom icon")}
               onClick={() => {
                 setLoadMenuOpen(false);
-                cancelMenuClose();
-                setIconPickerOpen(true);
+                openCwdSettingsPanel(workspace, "icon");
               }}
             />
             <CwdMenuRow
@@ -639,13 +583,13 @@ function CwdGroup({
               icon={
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="4" />
-                  {memorySwitch?.enabled && <path d="M8 12.5l2.6 2.6L16 9.5" />}
                 </svg>
               }
               label={t("Memory")}
-              title={memorySwitch && !memorySwitch.globalEnabled ? t("Turn memory on in Settings first") : undefined}
-              disabled={!memorySwitch?.globalEnabled}
-              onClick={() => { void toggleMemory(); }}
+              onClick={() => {
+                setLoadMenuOpen(false);
+                openCwdSettingsPanel(workspace, "memory");
+              }}
             />
           </div>,
           document.body,
@@ -689,30 +633,6 @@ function CwdGroup({
         </div>
       )}
 
-      {toolsPickerOpen && (
-        <CwdToolsPicker cwd={workspace.cwd} open onClose={() => setToolsPickerOpen(false)} />
-      )}
-      {iconPickerOpen && (
-        <CwdIconPicker
-          open
-          title={t("Set custom icon")}
-          current={cwdIcon ?? null}
-          onSelect={async (icon) => {
-            const ok = await setCwdIcon(workspace.cwd, icon);
-            if (ok) setIconPickerOpen(false);
-          }}
-          onClose={() => setIconPickerOpen(false)}
-        />
-      )}
-      {aliasDialogOpen && (
-        <CwdAliasDialog
-          open
-          cwd={workspace.cwd}
-          current={cwdAlias ?? null}
-          onSave={(alias) => setCwdAlias(workspace.cwd, alias)}
-          onClose={() => setAliasDialogOpen(false)}
-        />
-      )}
     </div>
   );
 }
