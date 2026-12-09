@@ -71,6 +71,7 @@ import { jumpScrollToRow } from "@/lib/client/jump-scroll";
 import { useStreamingViewportHeight } from "./chat-window/hooks/useStreamingViewportHeight";
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
+import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
 
 interface Props {
   source: SessionSource;
@@ -318,7 +319,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }, [messages]);
 
   const canSwitchSandboxMode = !isBackgroundSession;
-  const executionReadOnly = executionOwnership === "caller";
+  const executionReadOnly = sessionExecutionIsCallerOwned({ executionOwnership });
 
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(

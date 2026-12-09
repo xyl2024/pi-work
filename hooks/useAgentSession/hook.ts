@@ -16,6 +16,7 @@ import {
 } from "../askUserQuestionsPendingStore";
 import { unansweredToolCallIds } from "@/lib/shared/ask-user-questions-pending";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
+import { sessionExecutionOwnership } from "@/lib/shared/session-execution-ownership";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
   createSessionRuntimeState,
@@ -86,7 +87,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     createSessionRuntimeState({
       sandboxPolicy: session?.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY,
       isBackgroundSession: session?.background === true,
-      executionOwnership: session?.source === "channel" ? "caller" : "session",
+      executionOwnership: sessionExecutionOwnership(session),
     }),
   );
   const runtimeStateRef = useRef(runtimeState);

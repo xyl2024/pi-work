@@ -7,6 +7,7 @@ import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
+import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
 import {
   sessionSourceCanSend,
   type SessionPermissionDecision,
@@ -198,14 +199,14 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
       await settle(() => port.setThinkingLevel(level));
     },
     async selectTools(selection) {
-      if (getState().executionOwnership === "caller") return;
+      if (sessionExecutionIsCallerOwned(getState())) return;
       await settle(() => port.setTools(selection));
     },
     async ensureTools() {
       await settle(() => port.ensureTools());
     },
     async setSandboxMode(mode) {
-      if (getState().executionOwnership === "caller") return;
+      if (sessionExecutionIsCallerOwned(getState())) return;
       await settle(() => port.setSandboxMode(mode));
     },
     async navigate(entryId) {
@@ -412,7 +413,7 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
 
   const { isActive = true, controllerId } = options;
   const sandboxPolicy = agent.sandboxPolicy;
-  const canSwitchSandboxMode = !agent.isBackgroundSession && agent.executionOwnership === "session";
+  const canSwitchSandboxMode = !agent.isBackgroundSession && !sessionExecutionIsCallerOwned(agent);
   const handleAbort = agent.handleAbort;
   const handleSandboxModeChange = agent.handleSandboxModeChange;
   useEffect(() => {
