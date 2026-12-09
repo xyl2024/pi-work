@@ -3,14 +3,14 @@ import { dirname } from "path";
 import { mkdirSync } from "fs";
 import { randomUUID } from "crypto";
 import type { ChannelProvider, ChannelRecord, ChannelStatus } from "@/lib/shared/channels/types";
+import {
+  DEFAULT_CHANNEL_SANDBOX_POLICY,
+  DEFAULT_CHANNEL_TOOL_NAMES,
+} from "@/lib/shared/channel-execution-config";
 import { isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ToolSelection } from "@/lib/shared/types";
 import { dataPath } from "../data-dir";
 import { ownsSchemaMigrations } from "../schema-ownership";
-
-export const DEFAULT_CHANNEL_TOOL_NAMES: ToolSelection = "all";
-
-export const DEFAULT_CHANNEL_SANDBOX_POLICY: SandboxPolicy = { mode: "workspace-write", approval: "never" };
 
 const DEFAULT_TOOL_NAMES_JSON = JSON.stringify(DEFAULT_CHANNEL_TOOL_NAMES);
 const DEFAULT_SANDBOX_POLICY_JSON = JSON.stringify(DEFAULT_CHANNEL_SANDBOX_POLICY);

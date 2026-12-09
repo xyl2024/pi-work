@@ -50,6 +50,29 @@ vi.mock("@/lib/server/wechat", () => ({
 vi.mock("@/lib/server/wechat/sessions-log", () => ({ logSessionEvent: mocks.logSessionEvent }));
 
 import { handleInbound } from "@/lib/server/wechat/inbound";
+import type { ChannelRecord } from "@/lib/shared/channels/types";
+
+function channelRecord(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
+  return {
+    id: "ch-1",
+    name: "测试频道",
+    provider: "wechat",
+    status: "connected",
+    workspaceId: dir,
+    modelProvider: null,
+    modelId: null,
+    thinkingLevel: null,
+    toolNames: "all",
+    sandboxPolicy: { mode: "workspace-write", approval: "never" },
+    currentSessionId: null,
+    syncBuf: "",
+    accountId: null,
+    userId: null,
+    createdAt: "2024-01-01T00:00:00.000Z",
+    updatedAt: "2024-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
 
 let dir: string;
 const originalLogFile = process.env.PI_WORK_LOG_FILE;
@@ -67,14 +90,7 @@ afterAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getChannel.mockReturnValue({
-    id: "ch-1",
-    provider: "wechat",
-    status: "connected",
-    workspaceId: dir,
-    currentSessionId: null,
-    name: "测试频道",
-  });
+  mocks.getChannel.mockReturnValue(channelRecord());
   mocks.loadChannelAccount.mockReturnValue({ baseUrl: "http://localhost", token: "token" });
   mocks.claimMessage.mockReturnValue("accepted");
   mocks.runTurnRpcSession.mockResolvedValue({
@@ -111,14 +127,7 @@ describe("wechat inbound call attribution", () => {
   });
 
   it("keeps user source and channel purpose when continuing the channel's session", async () => {
-    mocks.getChannel.mockReturnValue({
-      id: "ch-1",
-      provider: "wechat",
-      status: "connected",
-      workspaceId: dir,
-      currentSessionId: "existing-session",
-      name: "测试频道",
-    });
+    mocks.getChannel.mockReturnValue(channelRecord({ currentSessionId: "existing-session" }));
 
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "follow up" });
 

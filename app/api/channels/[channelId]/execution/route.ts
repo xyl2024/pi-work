@@ -1,25 +1,13 @@
 import { NextResponse } from "next/server";
 import { getChannel, updateChannel, type ChannelPatch } from "@/lib/server/channels";
 import { validateWorkspaceId, WorkspaceError } from "@/lib/server/channels/workspace";
-import { isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import { isChannelSandboxOption } from "@/lib/shared/channel-execution-config";
 import { THINKING_LEVEL_ORDER } from "@/lib/shared/thinking-level-utils";
 import type { ToolSelection } from "@/lib/shared/types";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ channelId: string }> };
-
-const CHANNEL_SANDBOX_POLICIES: SandboxPolicy[] = [
-  { mode: "full-access", approval: "never" },
-  { mode: "workspace-write", approval: "never" },
-];
-
-function isChannelSandboxPolicy(value: unknown): value is SandboxPolicy {
-  return (
-    isSandboxPolicy(value) &&
-    CHANNEL_SANDBOX_POLICIES.some((option) => option.mode === value.mode && option.approval === value.approval)
-  );
-}
 
 function parseToolNames(value: unknown): ToolSelection | null {
   if (value === "all") return "all";
@@ -84,7 +72,7 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   if ("sandboxPolicy" in body) {
-    if (!isChannelSandboxPolicy(body.sandboxPolicy)) return badRequest("invalid_sandbox_policy");
+    if (!isChannelSandboxOption(body.sandboxPolicy)) return badRequest("invalid_sandbox_policy");
     patch.sandboxPolicy = { mode: body.sandboxPolicy.mode, approval: body.sandboxPolicy.approval };
   }
 

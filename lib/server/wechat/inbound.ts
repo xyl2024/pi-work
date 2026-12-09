@@ -16,11 +16,37 @@ import {
 } from "@/lib/server/channels/messages";
 import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
 import { rememberRecipient } from "@/lib/server/channels/recipients";
+import { readModelCatalog, type SchedulerModelCatalog } from "@/lib/server/execution-catalog";
+import {
+  channelExecutionConfigOf,
+  isThinkingLevelOption,
+  normalizeChannelExecutionConfig,
+  type ChannelExecutionAvailability,
+  type ChannelExecutionConfig,
+} from "@/lib/shared/channel-execution-config";
 import type { WeChatAccount } from "@/lib/shared/wechat/types";
 
 const log = createLogger("wechat/inbound");
 
 const AGENT_END_TIMEOUT_MS = 5 * 60 * 1000;
+
+const MODEL_CATALOG_TTL_MS = 60 * 1000;
+
+let modelCatalogCache: { readAt: number; catalog: SchedulerModelCatalog } | null = null;
+
+async function readExecutionAvailability(config: ChannelExecutionConfig): Promise<ChannelExecutionAvailability> {
+  if (!config.modelProvider && !config.modelId && !config.thinkingLevel) return {};
+  try {
+    if (!modelCatalogCache || Date.now() - modelCatalogCache.readAt >= MODEL_CATALOG_TTL_MS) {
+      modelCatalogCache = { readAt: Date.now(), catalog: (await readModelCatalog()).catalog };
+    }
+    const { catalog } = modelCatalogCache;
+    return { models: catalog.available, thinkingLevels: catalog.thinkingLevels, defaultModel: catalog.defaultModel };
+  } catch (err) {
+    log.debug("execution availability unavailable (ignored)", { error: String(err) });
+    return {};
+  }
+}
 
 export interface InboundMessage {
   channelId: string;
@@ -119,6 +145,8 @@ async function processMessage(
   }
 
   const workspaceId = channel.workspaceId;
+  const config = channelExecutionConfigOf(channel);
+  const { effective } = normalizeChannelExecutionConfig(config, await readExecutionAvailability(config));
   const origin = {
     kind: "channel" as const,
     channelId: channel.id,
@@ -142,7 +170,11 @@ async function processMessage(
     const result = await runTurnRpcSession({
       cwd: workspaceId,
       prompt: msg.text,
-      ...(coldStart ? { toolNames: "all" as const } : {}),
+      ...(effective.modelProvider && effective.modelId
+        ? { model: { provider: effective.modelProvider, modelId: effective.modelId } }
+        : {}),
+      ...(isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
+      ...(coldStart ? { toolNames: effective.toolNames, sandboxPolicy: effective.sandboxPolicy } : {}),
       source: "user",
       purpose: "channel",
       origin,
