@@ -49,7 +49,6 @@ export const sessions = {
   "Project settings sections": "项目设置分区",
   "Default tools": "默认工具",
   "Custom icon": "自定义图标",
-  "Alias must be at most 100 characters": "别名最多 100 个字符",
   "Failed to save the alias": "保存别名失败",
   "Failed to save the default tools": "保存默认工具失败",
   "Leave empty to clear the alias": "留空则清除别名",
