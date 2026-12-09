@@ -42,7 +42,6 @@ export const sessions = {
   "Failed to load memory settings": "加载记忆设置失败",
 
   "Set default tools": "设置默认工具",
-  "Default tools for this project": "此项目的默认工具",
 
   "Set project alias": "设置项目别名",
   "Project alias": "项目别名",

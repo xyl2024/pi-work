@@ -23,6 +23,6 @@ export const CWD_SETTINGS_PAGES = {
   ),
   tools: ({ cwd }) => <ToolsSection cwd={cwd} />,
   alias: ({ cwd }) => <AliasSection cwd={cwd} />,
-  icon: () => <IconSection />,
-  memory: () => <MemorySection />,
+  icon: ({ cwd }) => <IconSection cwd={cwd} />,
+  memory: ({ cwd }) => <MemorySection cwd={cwd} />,
 } satisfies Record<CwdSettingsSectionId, CwdSettingsPageRenderer>;

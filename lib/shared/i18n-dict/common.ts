@@ -179,8 +179,6 @@ export const common = {
   "Group by: model": "按模型",
   "Group by: day": "按天",
   "Flat list": "全部",
-  "Showing": "当前展示",
-  "Matches": "匹配项",
   "{n} matches": "{n} 处匹配",
   "Search": "搜索",
   "Searching...": "正在搜索...",

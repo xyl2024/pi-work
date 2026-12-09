@@ -9,7 +9,6 @@ import { setSettings, useEnsureSettings } from "@/hooks/settingsStore";
 import { useInstantSaveValue } from "@/hooks/useInstantSave";
 import { usePolledJson } from "@/hooks/usePolledJson";
 import { createInstantSave } from "@/lib/client/instant-save";
-import { useCwdSettingsPanelTarget } from "@/lib/client/cwd-settings-panel-opener";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import styles from "../CwdSettingsPanel.module.css";
 
@@ -37,10 +36,9 @@ async function writeMemoryCwd(cwd: string, enabled: boolean): Promise<void> {
   throw new Error(body.error ?? `HTTP ${res.status}`);
 }
 
-export function MemorySection() {
+export function MemorySection({ cwd }: { cwd: string }) {
   const { t } = useI18n();
   const toast = useToast();
-  const cwd = useCwdSettingsPanelTarget()?.cwd ?? null;
   const settings = useEnsureSettings();
   const polled = usePolledJson<PiWorkConfig>("/api/settings", GLOBAL_MEMORY_REFRESH_MS);
 
@@ -67,7 +65,7 @@ export function MemorySection() {
     () =>
       createInstantSave<boolean>({
         initial: false,
-        write: (enabled) => (cwd === null ? Promise.resolve() : writeMemoryCwd(cwd, enabled)),
+        write: (enabled) => writeMemoryCwd(cwd, enabled),
         report: reportSaveFailure,
       }),
     [cwd, reportSaveFailure],
@@ -86,7 +84,6 @@ export function MemorySection() {
   const globalEnabled = settings !== null ? settings.memory.enabled === true : remote?.globalEnabled === true;
 
   useEffect(() => {
-    if (cwd === null) return;
     let cancelled = false;
     readMemoryCwd(cwd)
       .then((next) => {

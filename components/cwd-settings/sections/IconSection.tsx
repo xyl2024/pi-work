@@ -8,7 +8,6 @@ import { SecondaryButton, SegmentedControl, TextInput } from "@/components/setti
 import { setCwdIcon, useCwdIcon } from "@/hooks/cwdIconStore";
 import { useInstantSaveValue } from "@/hooks/useInstantSave";
 import { createInstantSave } from "@/lib/client/instant-save";
-import { useCwdSettingsPanelTarget } from "@/lib/client/cwd-settings-panel-opener";
 import { CWD_ICON_NAMES } from "@/lib/shared/lucide-names";
 import { encodeEmojiValue, emojiOf } from "@/lib/shared/cwd-icon";
 import { CWD_EMOJI_OPTIONS } from "@/components/files/cwd-emoji-list";
@@ -19,10 +18,9 @@ import styles from "./IconSection.module.css";
 
 type Tab = "icons" | "emoji";
 
-export function IconSection() {
+export function IconSection({ cwd }: { cwd: string }) {
   const { t } = useI18n();
   const toast = useToast();
-  const cwd = useCwdSettingsPanelTarget()?.cwd ?? "";
   const stored = useCwdIcon(cwd) ?? null;
 
   const [tab, setTab] = useState<Tab>(() => (stored && emojiOf(stored) ? "emoji" : "icons"));
@@ -61,14 +59,11 @@ export function IconSection() {
   useEffect(() => () => saver.dispose(), [saver]);
 
   useEffect(() => {
-    if (cwd.length === 0) return;
     if (snapshot.status !== "idle") return;
     if (snapshot.value !== snapshot.confirmed) return;
     if (snapshot.value === stored) return;
     saver.reset(stored);
-  }, [saver, snapshot, stored, cwd]);
-
-  if (cwd.length === 0) return null;
+  }, [saver, snapshot, stored]);
 
   const current = snapshot.value;
   const currentEmoji = current ? emojiOf(current) : null;

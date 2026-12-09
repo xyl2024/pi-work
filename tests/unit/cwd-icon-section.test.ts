@@ -13,23 +13,10 @@ import {
 import { CWD_EMOJI_OPTIONS } from "@/components/files/cwd-emoji-list";
 import { useCwdIcon } from "@/hooks/cwdIconStore";
 import { setCwdIcon } from "@/hooks/cwdIconStore";
-import {
-  closeCwdSettingsPanel,
-  openCwdSettingsPanel,
-} from "@/lib/client/cwd-settings-panel-opener";
-import type { Workspace } from "@/lib/shared/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const CWD = "/repo/pi-work";
-
-const workspace: Workspace = {
-  cwd: CWD,
-  lastUsed: "2025-01-01T00:00:00.000Z",
-  totalSessions: 4,
-  runningCount: 1,
-  firstMessage: "hello",
-};
 
 interface IconWrite {
   cwd: string;
@@ -70,7 +57,7 @@ async function render(): Promise<void> {
         createElement(
           ToastProvider,
           null,
-          createElement(IconSection),
+          createElement(IconSection, { cwd: CWD }),
           createElement(StoreProbe, { cwd: CWD }),
         ),
       ),
@@ -127,13 +114,11 @@ beforeEach(async () => {
   stubIconApi();
   await setCwdIcon(CWD, "Folder");
   writes = [];
-  openCwdSettingsPanel(workspace, "icon");
 });
 
 afterEach(() => {
   act(() => root?.unmount());
   container?.remove();
-  closeCwdSettingsPanel();
   vi.unstubAllGlobals();
 });
 

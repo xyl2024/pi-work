@@ -5,13 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { I18nProvider } from "@/hooks/useI18n";
 import { ToastProvider } from "@/components/ui/Toast";
 import { MemorySection, GLOBAL_MEMORY_REFRESH_MS } from "@/components/cwd-settings/sections/MemorySection";
-import {
-  closeCwdSettingsPanel,
-  openCwdSettingsPanel,
-} from "@/lib/client/cwd-settings-panel-opener";
 import { setSettings } from "@/hooks/settingsStore";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
-import type { Workspace } from "@/lib/shared/types";
 
 const CWD = "/work/project";
 
@@ -39,25 +34,14 @@ function configWithMemory(enabled: boolean): PiWorkConfig {
   return { memory: { enabled, rhythm: "manual", cron: "0 4 * * 0" } } as unknown as PiWorkConfig;
 }
 
-function workspace(): Workspace {
-  return {
-    cwd: CWD,
-    lastUsed: "2024-01-01T00:00:00.000Z",
-    totalSessions: 3,
-    runningCount: 1,
-    firstMessage: "hello",
-  };
-}
-
 async function mount(): Promise<void> {
-  openCwdSettingsPanel(workspace(), "memory");
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   const tree: ReactNode = createElement(
     I18nProvider,
     null,
-    createElement(ToastProvider, null, createElement(MemorySection)),
+    createElement(ToastProvider, null, createElement(MemorySection, { cwd: CWD })),
   );
   await act(async () => {
     root?.render(tree);
@@ -122,7 +106,6 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
-  closeCwdSettingsPanel();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
