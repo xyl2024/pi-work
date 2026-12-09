@@ -15,7 +15,7 @@ let agentDir: string;
 let savedAgentDir: string | undefined;
 
 const SESSION_DIR = "sessions/--tmp-project--";
-const MODEL = { provider: "anthropic", modelId: "claude-sonnet-4-5" };
+const MODEL = { provider: "anthropic", modelId: "claude-opus-4-5" };
 const MODEL_WINDOW = 200_000;
 
 interface FixtureEntry {

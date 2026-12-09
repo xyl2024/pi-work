@@ -5,7 +5,13 @@ import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { constants as osConstants, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
-import { getPowerShellConfig, getShellConfig, type BashOperations } from "@earendil-works/pi-coding-agent";
+import {
+  getPowerShellConfig,
+  getShellConfig,
+  SHELL_COMMAND_ENV_VAR,
+  type BashOperations,
+  type ShellConfig,
+} from "@earendil-works/pi-coding-agent";
 import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
 import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import {
@@ -376,11 +382,7 @@ export interface BackgroundShellOperationsOptions {
   onSandbox?: (report: SandboxCallReport) => void;
 }
 
-interface ShellPlan {
-  shell: string;
-  args: string[];
-  commandTransport?: "argv" | "stdin";
-}
+type ShellPlan = ShellConfig;
 
 type ShellResolver = () => { plan: ShellPlan; transformCommand: (command: string) => string };
 
@@ -460,11 +462,13 @@ async function execInShell(input: {
   const { plan, transformCommand } = input.resolveShell();
   const commandText = transformCommand(input.command);
   const fromStdin = plan.commandTransport === "stdin";
+  const fromEnv = plan.commandTransport === "env";
   const sandboxPolicy = input.options.sandbox?.() ?? null;
   const resolvedSandbox = sandboxPolicy ? resolveSandboxPolicy(sandboxPolicy, input.cwd) : null;
-  let invocation: ShellArgv = fromStdin
-    ? { command: plan.shell, args: plan.args }
-    : { command: plan.shell, args: [...plan.args, commandText] };
+  const commandInArgv = !fromStdin && !fromEnv;
+  let invocation: ShellArgv = commandInArgv
+    ? { command: plan.shell, args: [...plan.args, commandText] }
+    : { command: plan.shell, args: plan.args };
   let backend: string | null = null;
   let enforcement: SandboxEnforcement = "none";
   if (resolvedSandbox) {
@@ -487,7 +491,7 @@ async function execInShell(input: {
     {
       cwd: input.cwd,
       detached: process.platform !== "win32",
-      env: input.env,
+      env: fromEnv ? { ...(input.env ?? process.env), [SHELL_COMMAND_ENV_VAR]: commandText } : input.env,
       stdio: [fromStdin ? "pipe" : "ignore", "pipe", "pipe"],
       windowsHide: true,
     },

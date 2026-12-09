@@ -93,6 +93,9 @@ pnpm add @earendil-works/pi-ai@<last-good-version> \
 | `cacheWarming` 默认值 | 1.5.1 起默认 `"idle"`，turn 结束后仍会后台续热缓存（花钱、产生审计行）；需要旧行为就在 settings.json 里显式写 `"streaming"` |
 | ToolCall 格式 | `normalizeToolCalls()` 处理 `{id,name,arguments}` ↔ `{toolCallId,toolName,input}` 映射 |
 | `AgentSession` RPC 方法 | `rpc-manager.ts` 调用的 `session.prompt()` 等 |
+| 命令交给 shell 的方式 | 1.8.0 起 `getShellConfig()` 会返回 `commandTransport: "env"`（Windows Git Bash：命令走 `SHELL_COMMAND_ENV_VAR` 而不是 `args`）。`background-shell-jobs.ts` 必须实现这条路径，否则 Windows 上的命令只会拿到空 argv |
+| `SessionManager.open(path)` 的 sessionDir | 1.8.0 起不传 `sessionDir` 时，`/new`、`/fork`、`/clone` 落在「会话 cwd 的默认目录」而非「打开文件所在目录」。pi-work 只读打开会话文件，且只认 `<agentDir>/sessions`，不受影响 |
+| 设置项改名 | 1.6.1 用 `notices.*` 取代 `showCacheMissNotices`（`SettingsManager.getNotices()/setNotice()`）；1.7.0 删掉 `enableInstallTelemetry` 与 `PI_TELEMETRY`。pi-work 未引用这些 API，设置页也没有对应开关 |
 | `parentSession` header | 影响 sidebar 树展示 |
 
 ## 历史版本记录
@@ -103,3 +106,4 @@ pnpm add @earendil-works/pi-ai@<last-good-version> \
 | 0.78.0 | 2026-03-26 | 升级，验证通过 |
 | 1.5.0 | 2026-11-02 | 升级，验证通过 |
 | 1.5.2 | 2026-11-14 | 升级，typecheck/lint 通过；Anthropic threads 与 cacheWarming 新默认值待冒烟 |
+| 1.8.0 | 2026-12-09 | 升级，typecheck/lint 通过；适配 shell `commandTransport: "env"`，typebox 仍为 1.3.27 |
