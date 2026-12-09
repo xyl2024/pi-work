@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ChannelActivity } from "@/lib/shared/channels/types";
+import { formatChannelConfigChangeDetail } from "@/lib/shared/channel-config-change";
 
 const ACTIVITY_LIMIT = 50;
 
@@ -90,10 +91,15 @@ export function ChannelActivityFeed({ channelId }: { channelId: string }) {
           ) : (
             events.map((e, i) => {
               const label = t(labelKey(e.kind));
+              const detail = e.detail
+                ? e.kind === "config_changed"
+                  ? formatChannelConfigChangeDetail(e.detail, t)
+                  : e.detail
+                : undefined;
               const body = [
                 e.text ? preview(e.text) : undefined,
                 e.kind === "agent_done" && e.durationMs !== undefined ? fmtDuration(e.durationMs) : undefined,
-                e.detail ? preview(e.detail, 80) : undefined,
+                detail ? preview(detail, 80) : undefined,
               ]
                 .filter(Boolean)
                 .join(" · ");

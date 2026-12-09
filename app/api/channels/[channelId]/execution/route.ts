@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { pushActivity } from "@/lib/server/channels/activity";
 import { getChannel, updateChannel, type ChannelPatch } from "@/lib/server/channels";
 import { validateWorkspaceId, WorkspaceError } from "@/lib/server/channels/workspace";
-import { channelExecutionChangeSummary } from "@/lib/shared/channel-config-change";
+import { channelExecutionChanges, encodeChannelConfigChange } from "@/lib/shared/channel-config-change";
 import {
   channelExecutionConfigOf,
   isChannelSandboxOption,
@@ -85,8 +85,10 @@ export async function POST(req: Request, { params }: Params) {
   const channel = updateChannel(channelId, patch);
   if (!channel) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const detail = channelExecutionChangeSummary(channelExecutionConfigOf(before), channelExecutionConfigOf(channel));
-  if (detail) pushActivity(channelId, { kind: "config_changed", detail });
+  const changes = channelExecutionChanges(channelExecutionConfigOf(before), channelExecutionConfigOf(channel));
+  if (changes.length > 0) {
+    pushActivity(channelId, { kind: "config_changed", detail: encodeChannelConfigChange(changes) });
+  }
 
   return NextResponse.json({ channel });
 }

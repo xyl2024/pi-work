@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type * as ChannelsDb from "@/lib/server/channels/db";
 import type * as ChannelsActivity from "@/lib/server/channels/activity";
 import type { ChannelActivity, ChannelRecord } from "@/lib/shared/channels/types";
+import { parseChannelConfigChange } from "@/lib/shared/channel-config-change";
 import type * as ExecutionRoute from "@/app/api/channels/[channelId]/execution/route";
 
 let dir: string;
@@ -166,21 +167,32 @@ describe("config change activity", () => {
     return activity.listActivity(channelId).filter((event) => event.kind === "config_changed");
   }
 
-  it("records one line naming what changed", async () => {
+  function recordedChanges(channelId: string): unknown {
+    return parseChannelConfigChange(changes(channelId)[0]?.detail ?? "");
+  }
+
+  it("records what changed without picking a language", async () => {
     const channel = db.createChannel("频道");
 
     await post(channel.id, { toolNames: ["bash", "read", "edit"] });
 
-    const [event] = changes(channel.id);
-    expect(event?.detail).toBe("工具集：全部工具 → [bash, read, edit]");
+    expect(recordedChanges(channel.id)).toEqual([
+      { field: "toolNames", before: "all", after: ["bash", "read", "edit"] },
+    ]);
   });
 
-  it("records the sandbox tiers in the same two sentences the panel offers", async () => {
+  it("records the sandbox tiers as values", async () => {
     const channel = db.createChannel("频道");
 
     await post(channel.id, { sandboxPolicy: { mode: "full-access", approval: "never" } });
 
-    expect(changes(channel.id)[0]?.detail).toBe("沙箱：自动拒绝危险动作 → 完全访问");
+    expect(recordedChanges(channel.id)).toEqual([
+      {
+        field: "sandboxPolicy",
+        before: { mode: "workspace-write", approval: "never" },
+        after: { mode: "full-access", approval: "never" },
+      },
+    ]);
   });
 
   it("records the working directory and resets the session", async () => {
@@ -190,7 +202,7 @@ describe("config change activity", () => {
     await post(channel.id, { workspaceId: dir });
 
     expect(db.getChannel(channel.id)?.currentSessionId).toBeNull();
-    expect(changes(channel.id)[0]?.detail).toBe(`工作目录：未设置 → ${dir}`);
+    expect(recordedChanges(channel.id)).toEqual([{ field: "workspace", before: null, after: dir }]);
   });
 
   it("records nothing when the patch changes nothing", async () => {

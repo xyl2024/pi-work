@@ -1,35 +1,31 @@
 import {
-  channelSandboxEquals,
   CHANNEL_SANDBOX_OPTIONS,
   type ChannelExecutionConfig,
 } from "./channel-execution-config";
-import type { SandboxPolicy } from "./sandbox-policy";
+import { sameSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
 import type { ToolSelection } from "./types";
 
-const FOLLOW_DEFAULT = "跟随默认";
-const UNSET_WORKSPACE = "未设置";
-const ALL_TOOLS = "全部工具";
+export type ChannelConfigChangeField = "workspace" | "model" | "thinkingLevel" | "toolNames" | "sandboxPolicy";
 
-const SANDBOX_SUMMARY: Record<string, string> = {
-  "full-access/never": "完全访问",
-  "workspace-write/never": "自动拒绝危险动作",
+export type ChannelConfigChange =
+  | { field: "workspace"; before: string | null; after: string | null }
+  | { field: "model"; before: string | null; after: string | null }
+  | { field: "thinkingLevel"; before: string | null; after: string | null }
+  | { field: "toolNames"; before: ToolSelection; after: ToolSelection }
+  | { field: "sandboxPolicy"; before: SandboxPolicy; after: SandboxPolicy };
+
+export type ChannelConfigTranslate = (key: string, params?: Record<string, string | number>) => string;
+
+const FIELD_LABEL_KEY: Record<ChannelConfigChangeField, string> = {
+  workspace: "channels.configWorkspace",
+  model: "Model",
+  thinkingLevel: "Thinking level",
+  toolNames: "Tool set",
+  sandboxPolicy: "Sandbox mode",
 };
 
-function modelText(provider: string | null, modelId: string | null): string {
-  return provider && modelId ? `${provider}/${modelId}` : FOLLOW_DEFAULT;
-}
-
-function thinkingText(level: string | null): string {
-  return level ?? FOLLOW_DEFAULT;
-}
-
-function toolText(selection: ToolSelection): string {
-  return selection === "all" ? ALL_TOOLS : `[${selection.join(", ")}]`;
-}
-
-function sandboxText(policy: SandboxPolicy): string {
-  const known = CHANNEL_SANDBOX_OPTIONS.find((option) => channelSandboxEquals(option.value, policy));
-  return known ? SANDBOX_SUMMARY[`${policy.mode}/${policy.approval}`] ?? policy.mode : `${policy.mode}/${policy.approval}`;
+function modelRef(provider: string | null, modelId: string | null): string | null {
+  return provider && modelId ? `${provider}/${modelId}` : null;
 }
 
 function sameTools(a: ToolSelection, b: ToolSelection): boolean {
@@ -37,31 +33,119 @@ function sameTools(a: ToolSelection, b: ToolSelection): boolean {
   return a.length === b.length && a.every((name, index) => name === b[index]);
 }
 
-function line(label: string, before: string, after: string): string | null {
-  return before === after ? null : `${label}：${before} → ${after}`;
-}
-
-export function channelExecutionChangeSummary(
+export function channelExecutionChanges(
   before: ChannelExecutionConfig,
   after: ChannelExecutionConfig,
-): string | null {
-  const lines = [
-    line(
-      "工作目录",
-      before.workspaceId ?? UNSET_WORKSPACE,
-      after.workspaceId ?? UNSET_WORKSPACE,
-    ),
-    line(
-      "模型",
-      modelText(before.modelProvider, before.modelId),
-      modelText(after.modelProvider, after.modelId),
-    ),
-    line("推理强度", thinkingText(before.thinkingLevel), thinkingText(after.thinkingLevel)),
-    sameTools(before.toolNames, after.toolNames)
-      ? null
-      : `工具集：${toolText(before.toolNames)} → ${toolText(after.toolNames)}`,
-    line("沙箱", sandboxText(before.sandboxPolicy), sandboxText(after.sandboxPolicy)),
-  ].filter((entry): entry is string => entry !== null);
+): ChannelConfigChange[] {
+  const changes: ChannelConfigChange[] = [];
+  if (before.workspaceId !== after.workspaceId) {
+    changes.push({ field: "workspace", before: before.workspaceId, after: after.workspaceId });
+  }
+  const beforeModel = modelRef(before.modelProvider, before.modelId);
+  const afterModel = modelRef(after.modelProvider, after.modelId);
+  if (beforeModel !== afterModel) changes.push({ field: "model", before: beforeModel, after: afterModel });
+  if (before.thinkingLevel !== after.thinkingLevel) {
+    changes.push({ field: "thinkingLevel", before: before.thinkingLevel, after: after.thinkingLevel });
+  }
+  if (!sameTools(before.toolNames, after.toolNames)) {
+    changes.push({ field: "toolNames", before: before.toolNames, after: after.toolNames });
+  }
+  if (!sameSandboxPolicy(before.sandboxPolicy, after.sandboxPolicy)) {
+    changes.push({
+      field: "sandboxPolicy",
+      before: { mode: before.sandboxPolicy.mode, approval: before.sandboxPolicy.approval },
+      after: { mode: after.sandboxPolicy.mode, approval: after.sandboxPolicy.approval },
+    });
+  }
+  return changes;
+}
 
-  return lines.length > 0 ? lines.join("；") : null;
+export function encodeChannelConfigChange(changes: readonly ChannelConfigChange[]): string {
+  return JSON.stringify(changes);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === null || typeof value === "string";
+}
+
+function isSandboxValue(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return typeof value.mode === "string" && typeof value.approval === "string";
+}
+
+function isToolValue(value: unknown): boolean {
+  if (value === "all") return true;
+  return Array.isArray(value) && value.every((name) => typeof name === "string");
+}
+
+function isChannelConfigChange(value: unknown): value is ChannelConfigChange {
+  if (!isRecord(value)) return false;
+  switch (value.field) {
+    case "workspace":
+    case "model":
+    case "thinkingLevel":
+      return isOptionalString(value.before) && isOptionalString(value.after);
+    case "toolNames":
+      return isToolValue(value.before) && isToolValue(value.after);
+    case "sandboxPolicy":
+      return isSandboxValue(value.before) && isSandboxValue(value.after);
+    default:
+      return false;
+  }
+}
+
+export function parseChannelConfigChange(raw: string): ChannelConfigChange[] | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+  return parsed.every(isChannelConfigChange) ? (parsed as ChannelConfigChange[]) : null;
+}
+
+function sandboxText(policy: SandboxPolicy, t: ChannelConfigTranslate): string {
+  const known = CHANNEL_SANDBOX_OPTIONS.find((option) => sameSandboxPolicy(option.value, policy));
+  return known ? t(known.labelKey) : `${policy.mode}/${policy.approval}`;
+}
+
+function toolsText(selection: ToolSelection, t: ChannelConfigTranslate): string {
+  return selection === "all" ? t("All tools") : `[${selection.join(", ")}]`;
+}
+
+function changeText(change: ChannelConfigChange, t: ChannelConfigTranslate): string {
+  const missing = t("channels.configFollowDefault");
+  switch (change.field) {
+    case "workspace":
+      return `${change.before ?? t("channels.notSet")} → ${change.after ?? t("channels.notSet")}`;
+    case "model":
+    case "thinkingLevel":
+      return `${change.before ?? missing} → ${change.after ?? missing}`;
+    case "toolNames":
+      return `${toolsText(change.before, t)} → ${toolsText(change.after, t)}`;
+    case "sandboxPolicy":
+      return `${sandboxText(change.before, t)} → ${sandboxText(change.after, t)}`;
+  }
+}
+
+export function formatChannelConfigChange(
+  change: ChannelConfigChange,
+  t: ChannelConfigTranslate,
+): string {
+  return t("channels.configChangeLine", {
+    field: t(FIELD_LABEL_KEY[change.field]),
+    change: changeText(change, t),
+  });
+}
+
+export function formatChannelConfigChangeDetail(raw: string, t: ChannelConfigTranslate): string {
+  const changes = parseChannelConfigChange(raw);
+  if (!changes) return raw;
+  return changes.map((change) => formatChannelConfigChange(change, t)).join(t("channels.configChangeSeparator"));
 }
