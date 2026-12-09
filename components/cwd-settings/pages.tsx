@@ -18,7 +18,9 @@ export interface CwdSettingsPageContext {
 export type CwdSettingsPageRenderer = (context: CwdSettingsPageContext) => ReactNode;
 
 export const CWD_SETTINGS_PAGES = {
-  sessions: () => <SessionsSection />,
+  sessions: ({ cwd, workspace, onSelectSession }) => (
+    <SessionsSection cwd={cwd} workspace={workspace} onSelectSession={onSelectSession} />
+  ),
   tools: ({ cwd }) => <ToolsSection cwd={cwd} />,
   alias: ({ cwd }) => <AliasSection cwd={cwd} />,
   icon: () => <IconSection />,

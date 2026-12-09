@@ -14,6 +14,9 @@ export const sessions = {
   "Loading sessions...": "正在加载会话...",
   "End of results": "已加载全部会话",
   "No running sessions": "没有运行中的会话",
+  "No sessions yet": "还没有会话",
+  "Failed to load sessions": "加载会话失败",
+  "{total} sessions · {running} running": "{total} 个会话 · {running} 个运行中",
 
   "Hi, {name}, what shall we create together today?": "Hi，{name} 今天想一起创造什么？",
   "No activity in this workspace yet": "此工作区暂无活动",
