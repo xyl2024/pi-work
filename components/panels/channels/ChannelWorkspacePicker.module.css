@@ -47,7 +47,6 @@
   z-index: 1100;
   max-height: 240px;
   overflow-y: auto;
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   box-shadow: var(--elevation-prominent);
