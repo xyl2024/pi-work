@@ -98,6 +98,21 @@ describe("SandboxPolicySelect", () => {
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("shows the policy without offering a menu when the caller owns it", async () => {
+    const onChange = vi.fn();
+    await render(
+      createElement(SandboxPolicySelect, { value: POLICY, onChange, readOnly: true }),
+    );
+
+    expect(trigger().getAttribute("aria-label")).toBe("Sandbox mode: Write this project");
+    expect(trigger().getAttribute("aria-disabled")).toBe("true");
+    click(trigger());
+
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("[role='menu']")?.getAttribute("aria-hidden")).toBe("true");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("collects the approval policy in the same control", async () => {
     const onChange = vi.fn();
     await render(createElement(SandboxPolicySelect, { value: POLICY, onChange }));

@@ -214,6 +214,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       thinkingLevel: runtime.thinkingLevel,
       sandboxPolicy: runtime.sandboxPolicy,
       isBackgroundSession: false,
+      executionOwnership: "session",
       toolSelection: "all",
       availableTools: [],
       toolsLoading: false,

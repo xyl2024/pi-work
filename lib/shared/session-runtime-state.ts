@@ -3,6 +3,7 @@ import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
+import type { ExecutionOwnership } from "./session-runtime";
 import { DEFAULT_SANDBOX_POLICY, type SandboxPolicy } from "./sandbox-policy";
 
 export type StateUpdater<T> = T | ((previous: T) => T);
@@ -32,6 +33,7 @@ export interface SessionSnapshotPayload {
     thinkingLevel?: string;
     sandboxPolicy?: SandboxPolicy;
     background?: boolean;
+    executionOwnership?: ExecutionOwnership;
     toolNames?: ToolSelection;
   };
 }
@@ -84,6 +86,7 @@ export interface SessionRuntimeState {
   thinkingLevel: ThinkingLevelOption;
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
+  executionOwnership: ExecutionOwnership;
   retryInfo: RetryInfo | null;
   contextUsage: ContextUsage | null;
   contextComposition: ContextComposition | null;
@@ -116,6 +119,7 @@ export function createSessionRuntimeState(
     thinkingLevel: "off",
     sandboxPolicy: DEFAULT_SANDBOX_POLICY,
     isBackgroundSession: false,
+    executionOwnership: "session",
     retryInfo: null,
     contextUsage: null,
     contextComposition: null,

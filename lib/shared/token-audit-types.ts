@@ -7,6 +7,7 @@ export type CallSource =
   | "subagent"
   | "h5"
   | "dreaming"
+  | "channel"
   | "direct"
   | "btw"
   | "unknown";

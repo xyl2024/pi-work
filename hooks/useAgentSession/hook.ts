@@ -86,6 +86,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     createSessionRuntimeState({
       sandboxPolicy: session?.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY,
       isBackgroundSession: session?.background === true,
+      executionOwnership: session?.source === "channel" ? "caller" : "session",
     }),
   );
   const runtimeStateRef = useRef(runtimeState);
@@ -805,6 +806,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     thinkingLevel: runtimeState.thinkingLevel,
     sandboxPolicy,
     isBackgroundSession: runtimeState.isBackgroundSession,
+    executionOwnership: runtimeState.executionOwnership,
     systemPrompt,
     currentModel, displayModel, sessionStats,
     isNew,

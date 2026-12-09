@@ -89,9 +89,20 @@ export async function openSessionForRuntime(
 
   const filePath = await resolveSessionPath(sessionId);
   if (!filePath) return null;
-  const cwd = readSessionHeader(filePath)?.cwd ?? process.cwd();
-  const sandbox = resolveSessionSandboxPolicy(sessionId);
+  const header = readSessionHeader(filePath);
+  const cwd = header?.cwd ?? process.cwd();
   const assistant = options.assistant === true;
+  if (header?.source === "channel") {
+    const started = await startSessionRuntime({
+      sessionId,
+      sessionFile: filePath,
+      cwd,
+      source: "channel",
+      options: { executionOwnership: "caller", ...(assistant ? { assistant: true } : {}) },
+    });
+    return started.runtime;
+  }
+  const sandbox = resolveSessionSandboxPolicy(sessionId);
   const source = sandbox.background ? "scheduled" : "user";
   const sessionOptions = {
     sandboxPolicy: sandbox.policy,

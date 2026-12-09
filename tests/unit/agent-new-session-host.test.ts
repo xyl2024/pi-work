@@ -30,6 +30,7 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
     sandboxPolicy: { mode: "workspace-write", approval: "ask" },
+    executionOwnership: "session",
     isBackgroundSession: false,
     model: null,
     source: "user",

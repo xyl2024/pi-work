@@ -4,6 +4,7 @@ import type {
   AgentHostSessionSnapshot,
 } from "../../shared/agent-host-protocol";
 import type {
+  ExecutionOwnership,
   SessionRuntime,
   SessionRuntimeBackgroundWork,
   SessionRuntimeCommand,
@@ -69,6 +70,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   let systemPrompt = "";
   let lastAssistant: AgentMessage | null = null;
   let background = isBackgroundSessionSource(request.source ?? "user");
+  let executionOwnership: ExecutionOwnership = request.options?.executionOwnership ?? "session";
   let droppedEvents = 0;
   let pendingGates: SessionEvent[] = [];
 
@@ -146,6 +148,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     compacting = snapshot.isCompacting;
     contextUsage = snapshot.contextUsage;
     background = snapshot.isBackgroundSession;
+    executionOwnership = snapshot.executionOwnership ?? "session";
     adoptPendingGates(snapshot);
   };
 
@@ -243,6 +246,9 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     },
     get isBackgroundSession() {
       return background;
+    },
+    get executionOwnership() {
+      return executionOwnership;
     },
     get model() {
       return model;

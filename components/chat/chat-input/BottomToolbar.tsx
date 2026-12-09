@@ -72,6 +72,7 @@ export interface BottomToolbarProps {
   toolDropdownOpen: boolean;
   setToolDropdownOpen: (open: boolean) => void;
   onToolSelectionChange?: (selection: ToolSelection) => void;
+  executionReadOnly?: boolean;
   onEnsureAvailableTools?: () => Promise<void>;
   customExpanded: boolean;
   toggleCustomExpanded: () => void;
@@ -108,7 +109,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
     toolSelection, availableTools, toolsLoading, toolsError,
     toolDropdownRef,
-    onToolSelectionChange, onEnsureAvailableTools,
+    onToolSelectionChange, executionReadOnly = false, onEnsureAvailableTools,
     customExpanded, toggleCustomExpanded,
     showNotifyPicker = false, notifyChannelId = null, onNotifyChannelChange,
     voiceInput = null,
@@ -210,7 +211,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
         },
       });
     }
-    if (toolsCollapsed && !isStreaming && onToolSelectionChange) {
+    if (toolsCollapsed && !isStreaming && onToolSelectionChange && !executionReadOnly) {
       entries.push({
         key: "tools",
         label: t("Tools"),
@@ -229,7 +230,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     return entries;
   }, [
     thinkingCollapsed, toolsCollapsed, cwdCollapsed,
-    onThinkingLevelChange, onToolSelectionChange, onCwdChange, isStreaming,
+    onThinkingLevelChange, onToolSelectionChange, executionReadOnly, onCwdChange, isStreaming,
     t, currentThinkingDisplay, currentThinkingLevel, availableLevels, cwd,
   ]);
 
@@ -366,8 +367,12 @@ export function BottomToolbar(props: BottomToolbarProps) {
             <button
               type="button"
               data-hit
-              onClick={() => setToolsPickerOpen(true)}
+              onClick={() => {
+                if (executionReadOnly) return;
+                setToolsPickerOpen(true);
+              }}
               aria-label={t("Tools")}
+              aria-disabled={executionReadOnly || undefined}
               style={{
                 display: "flex", alignItems: "center", justifyContent: showToolsLabel ? "flex-start" : "center", gap: 6,
                 padding: showToolsLabel ? chatInputMetrics.toolbarLabelPadding : 0, height: chatInputMetrics.toolbarButton,
@@ -376,12 +381,12 @@ export function BottomToolbar(props: BottomToolbarProps) {
                 background: toolsPickerOpen ? "var(--bg-hover)" : "none",
                 border: "none", borderRadius: chatInputMetrics.toolbarRadius,
                 color: "var(--text-muted)",
-                cursor: "pointer",
+                cursor: executionReadOnly ? "default" : "pointer",
                 fontSize: chatInputMetrics.font,
                 transition: "background var(--dur-base), color var(--dur-base)",
               }}
               onMouseEnter={(e) => {
-                if (toolsPickerOpen) return;
+                if (toolsPickerOpen || executionReadOnly) return;
                 e.currentTarget.style.background = "var(--bg-hover)";
                 e.currentTarget.style.color = "var(--text)";
               }}
@@ -399,7 +404,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             </button>
           </div>
         )}
-        {!isStreaming && onToolSelectionChange && (
+        {!isStreaming && onToolSelectionChange && !executionReadOnly && (
           <ToolsPickerModal
             open={toolsPickerOpen}
             toolSelection={toolSelection}
@@ -417,6 +422,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <SandboxPolicySelect
             value={effectivePolicy}
             modeOnly
+            readOnly={executionReadOnly}
             onChange={(policy) => onSandboxModeChange(policy.mode)}
           />
         )}

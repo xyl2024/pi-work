@@ -13,6 +13,7 @@ import type { LlmAuditSource } from "../../shared/llm-audit-types";
 import type { CallPurpose, ModelCallCommandOptions } from "../../shared/token-audit-types";
 import type { MessageOrigin } from "../../shared/message-origin";
 import type { SandboxPolicy } from "../../shared/sandbox-policy";
+import type { ExecutionOwnership } from "../../shared/session-runtime";
 
 export type TurnSendOptions = ModelCallCommandOptions;
 
@@ -42,6 +43,7 @@ export type TurnSessionFactory = (
   source: LlmAuditSource,
   policy: TurnSessionPolicy,
   sandboxPolicy?: SandboxPolicy,
+  executionOwnership?: ExecutionOwnership,
 ) => Promise<AcquiredTurnSession>;
 
 export interface RunTurnSpec {
@@ -56,6 +58,7 @@ export interface RunTurnSpec {
   session?: TurnSessionPolicy;
   sandboxPolicy?: SandboxPolicy;
   applyExecutionOnReuse?: boolean;
+  executionOwnership?: ExecutionOwnership;
   timeoutMs: number;
   abortSources?: TurnAbortSource[];
   confirmStop?: boolean;
@@ -173,6 +176,7 @@ export async function runTurn(spec: RunTurnSpec, createSession: TurnSessionFacto
     spec.source ?? "user",
     policy,
     spec.sandboxPolicy,
+    spec.executionOwnership,
   );
   const ids = { sessionId, realSessionId };
 

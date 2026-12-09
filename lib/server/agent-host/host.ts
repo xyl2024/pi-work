@@ -118,6 +118,7 @@ function snapshotOf(runtime: SessionRuntime, realSessionId: string): AgentHostSe
     toolSelection: runtime.toolSelection,
     sandboxPolicy: runtime.sandboxPolicy,
     isBackgroundSession: runtime.isBackgroundSession,
+    executionOwnership: runtime.executionOwnership,
     model: runtime.model,
     source: runtime.source,
     isAlive: runtime.isAlive(),

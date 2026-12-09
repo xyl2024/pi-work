@@ -50,6 +50,7 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     thinkingLevel: "off",
     sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
+    executionOwnership: "session",
     toolSelection: "all",
     availableTools: [],
     toolsLoading: false,
@@ -355,6 +356,28 @@ describe("createDesktopSessionSource", () => {
       "compact",
       "navigate:e7",
     ]);
+  });
+
+  it("执行参数归调用方时，浏览器里的切换不再下发", async () => {
+    const store = new FakeDesktopStore();
+    store.update({ executionOwnership: "caller" });
+    const source = store.source();
+
+    expect(source.getState().executionOwnership).toBe("caller");
+    await source.selectTools?.(["bash", "read"]);
+    await source.setSandboxMode?.("full-access");
+
+    expect(store.log).toEqual([]);
+  });
+
+  it("执行参数归会话自己时，切换照旧下发", async () => {
+    const store = new FakeDesktopStore();
+    const source = store.source();
+
+    await source.selectTools?.(["bash", "read"]);
+    await source.setSandboxMode?.("full-access");
+
+    expect(store.log).toEqual(["tools:bash,read", "sandbox-mode:full-access"]);
   });
 
   it("切会话与新建会话走工作区回调", async () => {
