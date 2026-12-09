@@ -18,6 +18,8 @@ import { copyText as copyToClipboard } from "@/lib/client/clipboard";
 import { downloadFile } from "@/lib/client/file-download";
 import type { GitDiffFile, GitFileStatus } from "@/lib/shared/git-diff-types";
 import type { ExplorerReveal } from "@/lib/client/explorer-reveal";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { CwdFolderDialog } from "../sessions/CwdFolderDialog";
 
 const DRAG_MIME = "application/x-pi-file-path";
 
@@ -164,6 +166,8 @@ function TreeNode({
   const [createError, setCreateError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const narrow = useShellNarrowLayout();
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const relPath = getRelativeFilePath(node.fullPath, cwd);
   const gitFile = !node.isDir ? gitFilesByPath.get(relPath) : undefined;
@@ -353,6 +357,23 @@ function TreeNode({
     onFileMutated?.();
   }, [node, toast, t, onFileMutated, readOnly]);
 
+  const moveTo = useCallback(async (destDir: string) => {
+    const source = node.fullPath;
+    if (destDir === source) return;
+    if (node.isDir && destDir.startsWith(source + "/")) {
+      toast.show({ kind: "error", message: t("Cannot move a folder into itself") });
+      return;
+    }
+    if (source.slice(0, source.lastIndexOf("/")) === destDir) return;
+    const res = await moveEntry(source, destDir);
+    if (!res.ok) {
+      toast.show({ kind: "error", message: res.error || t("Move failed") });
+      return;
+    }
+    toast.show({ kind: "success", message: t("Moved") });
+    onFileMutated?.();
+  }, [node.fullPath, node.isDir, toast, t, onFileMutated]);
+
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -382,11 +403,14 @@ function TreeNode({
               ? []
               : [{ key: "duplicate", label: t("Duplicate"), onSelect: () => { void onDuplicate(); } }]),
             { key: "rename", label: t("Rename"), onSelect: () => { setRenameValue(node.name); setRenameError(null); setRenaming(true); } },
+            ...(narrow
+              ? [{ key: "move_to", label: t("Move to…"), onSelect: () => setMoveOpen(true) }]
+              : []),
             { key: "delete", label: t("Delete"), destructive: true, onSelect: () => { onDelete(); } },
           ]),
     ];
     cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
-  }, [node, cwd, t, copyText, onOpenFile, onDelete, cm, startCreate, handleUpload, onDuplicate, readOnly]);
+  }, [node, cwd, t, copyText, onOpenFile, onDelete, cm, startCreate, handleUpload, onDuplicate, readOnly, narrow]);
 
   const submitRename = useCallback(async () => {
     const v = validateFileName(renameValue);
@@ -429,16 +453,16 @@ function TreeNode({
     <div>
       <div
         ref={rowRef}
-        draggable={!renaming && !readOnly}
+        draggable={!renaming && !readOnly && !narrow}
         onDragStart={(e) => {
-          if (readOnly) { e.preventDefault(); return; }
+          if (readOnly || narrow) { e.preventDefault(); return; }
           e.stopPropagation();
           e.dataTransfer.setData(DRAG_MIME, node.fullPath);
           e.dataTransfer.setData("text/plain", node.fullPath);
           e.dataTransfer.effectAllowed = "move";
         }}
         onDragOver={(e) => {
-          if (readOnly || !e.dataTransfer.types.includes(DRAG_MIME)) return;
+          if (readOnly || narrow || !e.dataTransfer.types.includes(DRAG_MIME)) return;
           e.stopPropagation();
           if (!node.isDir) return;
           e.preventDefault();
@@ -451,7 +475,7 @@ function TreeNode({
         }}
         onDrop={(e) => {
           e.stopPropagation();
-          if (readOnly || !node.isDir || !e.dataTransfer.types.includes(DRAG_MIME)) return;
+          if (readOnly || narrow || !node.isDir || !e.dataTransfer.types.includes(DRAG_MIME)) return;
           void handleDrop(e);
         }}
         onClick={renaming ? undefined : handleClick}
@@ -600,6 +624,14 @@ function TreeNode({
           </Tooltip>
         )}
       </div>
+      {moveOpen && (
+        <CwdFolderDialog
+          open
+          startPath={node.isDir ? node.fullPath : node.fullPath.slice(0, node.fullPath.lastIndexOf("/"))}
+          onClose={() => setMoveOpen(false)}
+          onSelect={(destDir) => { setMoveOpen(false); void moveTo(destDir); }}
+        />
+      )}
       {node.isDir && open && (
         <div>
           {creating && (
@@ -691,11 +723,12 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
   const [rootDragOver, setRootDragOver] = useState(false);
   const prevCwdRef = useRef<string | null>(null);
+  const narrow = useShellNarrowLayout();
 
   const handleRootDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
     setRootDragOver(false);
-    if (readOnly) return;
+    if (readOnly || narrow) return;
     const source = e.dataTransfer.getData(DRAG_MIME) || e.dataTransfer.getData("text/plain");
     if (!source || source === cwd) return;
     if (source.slice(0, source.lastIndexOf("/")) === cwd) return;
@@ -706,7 +739,7 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
     }
     toast.show({ kind: "success", message: t("Moved") });
     onFileMutated?.();
-  }, [cwd, toast, t, onFileMutated, readOnly]);
+  }, [cwd, toast, t, onFileMutated, readOnly, narrow]);
 
   const prevCollapseKeyRef = useRef<number | undefined>(undefined);
   useEffect(() => {

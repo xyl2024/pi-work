@@ -8,6 +8,8 @@ export const terminal = {
   "Unsplit tab": "取消拆分",
   "Maximize terminal": "最大化终端",
   "Restore terminal": "还原终端",
+  "Half screen": "半屏",
+  "Full screen": "全屏",
   "No terminals yet": "暂无终端",
   "Drag to resize": "拖动调整高度",
   "Terminal error": "终端错误",

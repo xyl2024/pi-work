@@ -46,6 +46,7 @@ import { ExpandLeftIcon } from "../panels/right-bar/icons";
 import { ExpandRightIcon } from "../ui/animated-icons";
 import { useToast } from "../ui/Toast";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
+import { ICONS } from "../ui/icons";
 import type { SessionInfo, SessionSearchResult } from "@/lib/shared/types";
 import { getRelativeFilePath } from "@/lib/shared/file-paths";
 import { copyText as copyToClipboard } from "@/lib/client/clipboard";
@@ -94,10 +95,17 @@ import {
   SHELL_DESKTOP_LAYOUT,
   clampTerminalHeight,
   resolveTerminalHeight,
+  sidebarInitiallyOpen,
   type ShellLayoutState,
 } from "@/lib/shared/shell-layout";
 import { ShellLayout } from "./ShellLayout";
+import { NarrowBottomBar } from "./NarrowBottomBar";
+import { NarrowTopBar } from "./NarrowTopBar";
 import { ShellStatusBar, type ShellStatusBarData } from "./ShellStatusBar";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { useOverlayHistory } from "@/hooks/useOverlayHistory";
+import { MainViewPopProvider, type MainViewPopHandler } from "@/components/main-view/MainViewPop";
+import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
@@ -110,6 +118,7 @@ import {
   getActiveSessionTab,
   getDocumentTitleForTab,
   getSessionTab,
+  getSessionTabTitle,
   sessionWorkspaceReducer,
   type SessionTab,
   type SessionTabStatus,
@@ -348,6 +357,7 @@ const WorkspaceChatTab = memo(WorkspaceChatTabView, (previous, next) =>
 
 export function AppShell() {
   const layout = SHELL_DESKTOP_LAYOUT;
+  const narrow = useShellNarrowLayout();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, setLocale } = useI18n();
@@ -456,6 +466,14 @@ export function AppShell() {
   const newSessionCwd = activeTab?.kind === "draft" ? activeTab.cwd : null;
   const assistantActive = activeTab?.kind === "assistant";
   const activeTabId = workspace.activeTabId;
+  const openSessionIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const tabId of workspace.tabOrder) {
+      const sessionId = workspace.tabs[tabId]?.sessionId;
+      if (sessionId) ids.add(sessionId);
+    }
+    return ids;
+  }, [workspace.tabOrder, workspace.tabs]);
   const [defaultCwd, setDefaultCwd] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -479,14 +497,74 @@ export function AppShell() {
   const [settingsConfigOpen, setSettingsConfigOpen] = useState(false);
   const [cwdPickerOpen, setCwdPickerOpen] = useState(false);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(layout.sidebarOpenByDefault);
+  const [sidebarIntent, setSidebarIntent] = useState<boolean | null>(null);
+  const sidebarDefault = sidebarInitiallyOpen(layout.sidebarOpenByDefault, narrow);
+  const sidebarDefaultRef = useRef(sidebarDefault);
+  sidebarDefaultRef.current = sidebarDefault;
+  const sidebarOpen = sidebarIntent ?? sidebarDefault;
+  const setSidebarOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
+    setSidebarIntent((intent) => {
+      const current = intent ?? sidebarDefaultRef.current;
+      return typeof next === "function" ? next(current) : next;
+    });
+  }, []);
   const explorerReveal = useExplorerReveal();
 
   useEffect(() => {
     if (!explorerReveal) return;
     setSidebarOpen(true);
-  }, [explorerReveal]);
+  }, [explorerReveal, setSidebarOpen]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const overlayOpen = useMemo<OverlayOpenState>(
+    () => ({
+      palette: paletteOpen,
+      settings: settingsConfigOpen,
+      cwdPicker: cwdPickerOpen,
+      panelOverlay: rightPanelState !== "closed",
+      sidebarDrawer: sidebarOpen,
+      mainView: mainViewState.active !== "chat",
+    }),
+    [
+      paletteOpen,
+      settingsConfigOpen,
+      cwdPickerOpen,
+      rightPanelState,
+      sidebarOpen,
+      mainViewState.active,
+    ],
+  );
+  const mainViewPopRef = useRef<MainViewPopHandler | null>(null);
+  const closeOverlayLayer = useCallback(
+    (layer: OverlayLayerId) => {
+      switch (layer) {
+        case "palette":
+          setPaletteOpen(false);
+          return;
+        case "settings":
+          setSettingsConfigOpen(false);
+          return;
+        case "cwdPicker":
+          setCwdPickerOpen(false);
+          return;
+        case "panelOverlay":
+          setPanelMode("closed");
+          return;
+        case "sidebarDrawer":
+          setSidebarOpen(false);
+          return;
+        case "mainView":
+          if (mainViewPopRef.current?.() === true) return;
+          void handleLeaveMainView();
+          return;
+      }
+    },
+    [handleLeaveMainView, setPanelMode, setSidebarOpen],
+  );
+  useOverlayHistory({
+    scope: narrow ? "narrow" : "wide",
+    open: overlayOpen,
+    onCloseLayer: closeOverlayLayer,
+  });
   const chatInputRefs = useRef<Map<string, RefObject<ChatInputHandle | null>>>(new Map());
   const rightPanelRef = useRef<HTMLDivElement | null>(null);
   const rightPanelSelection = useTextSelection(rightPanelRef, textSelectionEnabled);
@@ -915,7 +993,7 @@ export function AppShell() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [paletteOpen, openPalette, getActiveChatInput, chatForeground]);
+  }, [paletteOpen, openPalette, getActiveChatInput, chatForeground, setSidebarOpen]);
 
   const handleConversationTreeCardClick = useCallback((cardId: string) => {
     if (agentRunning) return;
@@ -1178,6 +1256,7 @@ export function AppShell() {
     enterMainView,
     agentControls,
     selectedSession, newSessionCwd,
+    setSidebarOpen,
   ]);
 
   const commands = useMemo<Command[]>(
@@ -1213,7 +1292,7 @@ export function AppShell() {
     </Tooltip>
   );
 
-  const showExpandPanelLeading = selectCanExpand(panelTabsState);
+  const showExpandPanelLeading = !narrow && selectCanExpand(panelTabsState);
 
   const expandPanelLeading = showExpandPanelLeading ? (
     <Tooltip content={rightPanelState === "expanded" ? t("Collapse panel") : t("Expand panel")}>
@@ -1248,7 +1327,7 @@ export function AppShell() {
   const chatHidden = chatHiddenByTerminalFullscreen || mainViewInForeground;
   const chatBody = (
     <>
-      {showChat && (
+      {showChat && !narrow && (
         <SessionTabBar
           leadingControl={sidebarToggleLeading}
           tabs={workspace.tabOrder.map((tabId) => workspace.tabs[tabId]).filter((tab): tab is SessionTab => Boolean(tab))}
@@ -1337,10 +1416,12 @@ export function AppShell() {
             overflow: "hidden",
           }}
         >
-          {MAIN_VIEW_BODY_BY_KIND[activeMainViewKind]({
-            ...mainViewBodyCtx,
-            visible: true,
-          })}
+          <MainViewPopProvider target={mainViewPopRef}>
+            {MAIN_VIEW_BODY_BY_KIND[activeMainViewKind]({
+              ...mainViewBodyCtx,
+              visible: true,
+            })}
+          </MainViewPopProvider>
         </div>
       )}
     </div>
@@ -1348,7 +1429,7 @@ export function AppShell() {
 
   const panelCard = (
     <>
-      <div style={{ display: "flex", alignItems: "center", flexShrink: 0, background: "transparent", height: 34, borderRadius: "var(--panel-radius) var(--panel-radius) 0 0", overflow: "hidden", padding: "0 6px", gap: 2 }}>
+      <div data-hit-surface style={{ display: "flex", alignItems: "center", flexShrink: 0, background: "transparent", height: narrow ? "var(--hit-min)" : 34, borderRadius: "var(--panel-radius) var(--panel-radius) 0 0", overflow: "hidden", padding: "0 6px", gap: 2 }}>
         {expandPanelLeading && (
           <div style={{ flexShrink: 0, display: "flex", alignItems: "stretch" }}>
             {expandPanelLeading}
@@ -1367,6 +1448,32 @@ export function AppShell() {
             onContextMenu={handleTabContextMenu}
           />
         </div>
+        {narrow && (
+          <Tooltip content={t("Close panel")}>
+            <button
+              type="button"
+              data-hit
+              data-narrow-panel-close=""
+              aria-label={t("Close panel")}
+              onClick={() => setPanelMode("closed")}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 34,
+                height: 34,
+                padding: 0,
+                border: "none",
+                background: "none",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <ICONS.close size={16} />
+            </button>
+          </Tooltip>
+        )}
       </div>
 
       <div ref={rightPanelRef} style={{ flex: 1, overflow: "hidden" }}>
@@ -1394,6 +1501,7 @@ export function AppShell() {
     <SessionSidebar
       selectedSession={selectedSession}
       selectedSessionId={selectedSession?.id ?? null}
+      openSessionIds={openSessionIds}
       onSelectSession={handleSelectSession}
       initialSessionId={initialSessionId}
       onInitialRestoreDone={handleInitialRestoreDone}
@@ -1426,6 +1534,13 @@ export function AppShell() {
     />
   );
 
+  const narrowTitle =
+    activeTab?.kind === "session" && activeTab.session
+      ? getSessionTabTitle(activeTab.session)
+      : activeTab?.kind === "assistant"
+        ? t("Assistant")
+        : t("New session");
+
   const shellState: ShellLayoutState = {
     sidebarOpen,
     chatCollapsed: chatHidden,
@@ -1440,6 +1555,7 @@ export function AppShell() {
     <>
       <ShellLayout
         layout={layout}
+        mode={narrow ? "narrow" : "wide"}
         state={shellState}
         onCloseSidebar={() => setSidebarOpen(false)}
         onTerminalDragStart={startTerminalDrag}
@@ -1472,19 +1588,44 @@ export function AppShell() {
             />
           ),
           rightBar: <RightBarColumn cfg={rightSideBarConfig} ctx={rightBarCtx} />,
+          narrowTopBar: (
+            <NarrowTopBar
+              title={narrowTitle}
+              sidebarOpen={sidebarOpen}
+              onToggleSidebar={() => setSidebarOpen((open) => !open)}
+              statusBar={statusBar}
+              runningSessions={runningSessions}
+              onOpenGitDiff={() => handleTogglePanel("gitDiff")}
+              onOpenActiveSession={handleOpenScheduledSession}
+              onOpenSettings={() => setSettingsConfigOpen(true)}
+              onOpenPalette={openPalette}
+            />
+          ),
+          narrowBottomBar: (
+            <NarrowBottomBar
+              panelOpenCount={openTabs.length}
+              panelMode={rightPanelState}
+              onTogglePanel={() =>
+                setPanelMode(rightPanelState === "closed" ? "normal" : "closed")
+              }
+              terminalOpen={terminalOpen}
+              onToggleTerminal={toggleTerminal}
+            />
+          ),
         }}
       />
     {settingsConfigOpen && (
       <SettingsModal
         onClose={() => setSettingsConfigOpen(false)}
         onProfileSaved={() => setProfileRefreshKey((k) => k + 1)}
+        narrow={narrow}
       />
     )}
     <CwdPicker
       cwd={selectedSession?.cwd ?? newSessionCwd ?? null}
       onCwdChange={handleCwdPicked}
-      openSignal={cwdPickerOpen}
-      onOpenSignalHandled={() => setCwdPickerOpen(false)}
+      open={cwdPickerOpen}
+      onOpenChange={setCwdPickerOpen}
       hideTrigger
     />
     <CommandPalette

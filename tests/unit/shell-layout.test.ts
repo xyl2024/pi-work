@@ -1,20 +1,29 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ShellLayout, type ShellSlots } from "@/components/app-shell/ShellLayout";
+import { NarrowBottomBar } from "@/components/app-shell/NarrowBottomBar";
+import { NarrowTopBar } from "@/components/app-shell/NarrowTopBar";
+import type { PanelMode } from "@/lib/shared/panelTabs";
 import { ShellStatusBar, type ShellStatusBarData } from "@/components/app-shell/ShellStatusBar";
 import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
 import { I18nProvider } from "@/hooks/useI18n";
+import { setVoiceInputEntry } from "@/hooks/voiceInputStore";
 import {
   SHELL_DESKTOP_LAYOUT,
+  SHELL_DESKTOP_MEDIA,
   SHELL_LAYOUT_SIZES,
+  SHELL_NARROW_MEDIA,
+  sidebarInitiallyOpen,
   clampTerminalHeight,
   hasRegion,
   omitRegions,
   regionSpec,
   regionsInGroup,
+  resolveShellLayoutMode,
   resolveTerminalHeight,
+  terminalRegionBox,
   rightPanelWidth,
   sidebarWidth,
   type ShellLayout as ShellLayoutConfig,
@@ -49,8 +58,52 @@ function slots(): ShellSlots {
     rightPanel: slot("rightPanel"),
     statusBar: regionSlot("statusBar"),
     rightBar: regionSlot("rightBar"),
+    narrowTopBar: slot("narrowTopBar"),
+    narrowBottomBar: slot("narrowBottomBar"),
   };
 }
+
+describe("shell layout mode", () => {
+  it("calls a viewport narrower than 768 wide narrow and 768 itself wide", () => {
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 767, viewportHeight: 900, coarsePointer: false }),
+    ).toBe("narrow");
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 768, viewportHeight: 900, coarsePointer: false }),
+    ).toBe("wide");
+  });
+
+  it("calls a wide viewport with a coarse pointer narrow only while it is short", () => {
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: true }),
+    ).toBe("narrow");
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 900, coarsePointer: true }),
+    ).toBe("wide");
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: false }),
+    ).toBe("wide");
+  });
+
+  it("calls a narrow viewport narrow whatever the pointer is", () => {
+    expect(
+      resolveShellLayoutMode({ viewportWidth: 360, viewportHeight: 800, coarsePointer: false }),
+    ).toBe("narrow");
+  });
+
+  it("spells the same criterion out for css, narrow and desktop complementing each other", () => {
+    expect(SHELL_NARROW_MEDIA).toBe("(max-width: 767px), (pointer: coarse) and (max-height: 559px)");
+    expect(SHELL_DESKTOP_MEDIA).toBe(
+      "(min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 560px)",
+    );
+  });
+
+  it("opens the sidebar by default at width and keeps it shut on a narrow screen", () => {
+    expect(sidebarInitiallyOpen(true, false)).toBe(true);
+    expect(sidebarInitiallyOpen(true, true)).toBe(false);
+    expect(sidebarInitiallyOpen(false, false)).toBe(false);
+  });
+});
 
 describe("shell layout configuration", () => {
   it("lists the regions in render order", () => {
@@ -77,7 +130,7 @@ describe("shell layout configuration", () => {
     });
     expect(SHELL_DESKTOP_LAYOUT.terminalHeightStorageKey).toBe("pi-terminal-panel-height");
     expect(SHELL_DESKTOP_LAYOUT.sidebarOpenByDefault).toBe(true);
-    expect(SHELL_DESKTOP_LAYOUT.compactMediaQuery).toBe("(max-width: 640px)");
+    expect(SHELL_DESKTOP_LAYOUT.narrowMediaQuery).toBe("(max-width: 767px)");
   });
 
   it("describes how each region collapses", () => {
@@ -126,12 +179,45 @@ describe("shell layout configuration", () => {
 
   it("carries no per-environment switches", () => {
     expect(Object.keys(SHELL_DESKTOP_LAYOUT).sort()).toEqual([
-      "compactMediaQuery",
+      "narrowMediaQuery",
       "regions",
       "sidebarOpenByDefault",
       "sizes",
       "terminalHeightStorageKey",
     ]);
+  });
+});
+
+describe("terminal region box", () => {
+  const base = { terminalOpen: true, terminalFullscreen: false, terminalHeight: 200 };
+
+  it("keeps the dragged pixel height on the wide layout", () => {
+    expect(terminalRegionBox(base, false)).toEqual({ flexGrow: 0, flexShrink: 0, flexBasis: 200 });
+  });
+
+  it("gives the wide layout the whole column when full screen", () => {
+    expect(terminalRegionBox({ ...base, terminalFullscreen: true }, false)).toEqual({
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+    });
+  });
+
+  it("switches the narrow layout between half and full instead of a pixel height", () => {
+    expect(terminalRegionBox(base, true)).toEqual({ flexGrow: 0, flexShrink: 0, flexBasis: "50%" });
+    expect(terminalRegionBox({ ...base, terminalFullscreen: true }, true)).toEqual({
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+    });
+  });
+
+  it("collapses to nothing when the terminal is closed", () => {
+    expect(terminalRegionBox({ ...base, terminalOpen: false }, true)).toEqual({
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 0,
+    });
   });
 });
 
@@ -147,9 +233,11 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
 });
 
-function render(state: ShellLayoutState = openState) {
+function render(state: ShellLayoutState = openState, mode?: "wide" | "narrow", overlay?: boolean) {
   act(() => {
     root.render(
       createElement(
@@ -157,6 +245,8 @@ function render(state: ShellLayoutState = openState) {
         null,
         createElement(ShellLayout, {
           layout: SHELL_DESKTOP_LAYOUT,
+          mode,
+          overlay,
           state,
           slots: slots(),
           onCloseSidebar: () => {},
@@ -167,9 +257,11 @@ function render(state: ShellLayoutState = openState) {
   });
 }
 
-function stubCompactViewport(compact: boolean): void {
+function stubViewport(width: number, height: number, coarsePointer = false): void {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
   window.matchMedia = ((query: string) => ({
-    matches: compact,
+    matches: coarsePointer && query.includes("pointer: coarse"),
     media: query,
     onchange: null,
     addEventListener: () => {},
@@ -178,12 +270,23 @@ function stubCompactViewport(compact: boolean): void {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
 }
 
 function renderRegions(): string[] {
   return [...container.querySelectorAll("[data-shell-region]")].map(
     (element) => element.getAttribute("data-shell-region") ?? "",
   );
+}
+
+function backdrop(): HTMLElement | null {
+  return container.querySelector<HTMLElement>(".sidebar-overlay-backdrop");
+}
+
+function dragHandle(): HTMLElement | null {
+  return container.querySelector<HTMLElement>("[data-shell-terminal-handle]");
 }
 
 function region(id: string): HTMLElement {
@@ -303,42 +406,152 @@ describe("ShellLayout", () => {
     expect(backdrop?.style.opacity).toBe("0");
   });
 
-  it("keeps the desktop right panel inline on a narrow screen", () => {
-    stubCompactViewport(true);
+  it("keeps the desktop right panel inline beside the message column", () => {
+    stubViewport(1200, 900);
 
     render();
 
     expect(region("rightPanel").style.position).toBe("");
     expect(region("rightPanel").style.width).toBe("32%");
     expect(region("rightPanel").style.minWidth).toBe("32%");
+    expect(region("rightPanel").hasAttribute("data-shell-overlay")).toBe(false);
   });
 
-  it("overlays the right panel on a narrow screen where the layout asks for it", () => {
-    stubCompactViewport(true);
+  it("leaves the desktop shell without narrow-only parts", () => {
+    render();
 
-    act(() => {
-      root.render(
-        createElement(
-          I18nProvider,
-          null,
-          createElement(ShellLayout, {
-            layout: {
-              ...SHELL_DESKTOP_LAYOUT,
-              regions: SHELL_DESKTOP_LAYOUT.regions.map((spec) =>
-                spec.id === "rightPanel" ? { ...spec, collapse: "overlay" as const } : spec,
-              ),
-            },
-            state: openState,
-            slots: slots(),
-            onCloseSidebar: () => {},
-            onTerminalDragStart: () => {},
-          }),
-        ),
-      );
-    });
+    expect(renderRegions()).toEqual([
+      "sidebar",
+      "chat",
+      "mainView",
+      "terminal",
+      "rightPanel",
+      "statusBar",
+      "rightBar",
+    ]);
+    expect(container.querySelector("[data-shell-bar]")).toBeNull();
+    expect(region("sidebar").hasAttribute("data-shell-drawer")).toBe(false);
+  });
+});
+
+describe("narrow shell", () => {
+  it("keeps the top bar, the message column and the bottom bar only", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect(renderRegions()).toEqual(["sidebar", "chat", "mainView", "terminal", "rightPanel"]);
+    expect(container.querySelector('[data-shell-bar="top"]')).not.toBeNull();
+    expect(container.querySelector('[data-shell-bar="bottom"]')).not.toBeNull();
+  });
+
+  it("fills the visible viewport height", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect((container.firstElementChild as HTMLElement).style.height).toBe("100dvh");
+  });
+
+  it("lets the message column shrink to whatever the keyboard leaves", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect(region("chat").style.minHeight).toBe("0px");
+    expect(region("chat").style.flex).toBe("1 1 0%");
+  });
+
+  it("takes the shut drawer out of the tab order and the accessibility tree", () => {
+    stubViewport(360, 800);
+
+    render({ ...openState, sidebarOpen: false });
+
+    expect(region("sidebar").hasAttribute("inert")).toBe(true);
+
+    render({ ...openState, sidebarOpen: true });
+
+    expect(region("sidebar").hasAttribute("inert")).toBe(false);
+  });
+
+  it("stays on the wide layout when the caller pins the mode, whatever the viewport", () => {
+    stubViewport(360, 800);
+
+    render(openState, "wide");
+
+    expect(renderRegions()).toEqual([
+      "sidebar",
+      "chat",
+      "mainView",
+      "terminal",
+      "rightPanel",
+      "statusBar",
+      "rightBar",
+    ]);
+    expect(container.querySelector("[data-shell-bar]")).toBeNull();
+    expect(region("sidebar").hasAttribute("inert")).toBe(false);
+  });
+
+  it("still overlays the right panel when a wide shell asks for overlays, without bars", () => {
+    stubViewport(360, 800);
+
+    render(openState, "wide", true);
 
     expect(region("rightPanel").style.position).toBe("fixed");
     expect(region("rightPanel").style.width).toBe("88%");
+    expect(container.querySelector("[data-shell-bar]")).toBeNull();
+    expect(backdrop()?.style.pointerEvents).toBe("auto");
+  });
+
+  it("keeps the drawer shut behind an inert backdrop until it is opened", () => {
+    stubViewport(360, 800);
+
+    render({ ...openState, sidebarOpen: false });
+
+    expect(region("sidebar").getAttribute("data-shell-drawer")).toBe("closed");
+    expect(backdrop()?.getAttribute("aria-hidden")).toBe("true");
+    expect(backdrop()?.style.pointerEvents).toBe("none");
+
+    render({ ...openState, sidebarOpen: true });
+
+    expect(region("sidebar").getAttribute("data-shell-drawer")).toBe("open");
+    expect(backdrop()?.getAttribute("aria-hidden")).toBe("false");
+    expect(backdrop()?.style.pointerEvents).toBe("auto");
+  });
+
+  it("sizes the terminal by half and full tiers and drops the drag handle", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect(region("terminal").style.flexBasis).toBe("50%");
+    expect(dragHandle()).toBeNull();
+
+    render({ ...openState, terminalFullscreen: true });
+
+    expect(region("terminal").style.flexGrow).toBe("1");
+    expect(dragHandle()).toBeNull();
+  });
+
+  it("keeps the pixel height and the drag handle on the wide layout", () => {
+    render();
+
+    expect(region("terminal").style.flexBasis).toBe("200px");
+    expect(dragHandle()).not.toBeNull();
+  });
+
+  it("opens the right panel as a page over the message flow", () => {
+    stubViewport(360, 800);
+
+    render();
+
+    expect(region("rightPanel").getAttribute("data-shell-overlay")).toBe("true");
+    expect(region("rightPanel").style.position).toBe("fixed");
+
+    render({ ...openState, rightPanelMode: "closed" });
+
+    expect(region("rightPanel").hasAttribute("data-shell-overlay")).toBe(false);
+    expect(region("rightPanel").style.display).toBe("none");
   });
 });
 
@@ -485,5 +698,217 @@ describe("ShellStatusBar", () => {
     renderStatusBar({ ...data, git: { branch: null, changedFiles: 0, additions: 0, deletions: 0 } });
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
     expect(bar?.querySelectorAll("button").length).toBe(2);
+  });
+});
+
+describe("NarrowTopBar", () => {
+  const data: ShellStatusBarData = {
+    os: "darwin",
+    shell: "zsh",
+    channels: 2,
+    git: { branch: "main", changedFiles: 2, additions: 3, deletions: 1 },
+    today: { tokens: 12345, cost: 0.05 },
+    session: {
+      inputTokens: 1000,
+      inputTokensWithCache: 1500,
+      outputTokens: 420,
+      totalTokens: 1920,
+      cacheReadTokens: 500,
+      cacheWriteTokens: 0,
+      costTotal: 0.12,
+      cacheHitRate: 0.25,
+      avgTtftMs: 800,
+      avgGenerationTps: 40,
+    },
+  };
+
+  const runningSessions: ActiveSessionRow[] = [
+    { id: "s1", title: "Refactor the parser", cwd: "/home/me/pi-work" },
+    { id: "s2", title: "Write the docs", cwd: "/home/me/site" },
+  ];
+
+  interface TopBarCalls {
+    sidebar: number;
+    settings: number;
+    palette: number;
+    git: number;
+    opened: string[];
+  }
+
+  function renderTopBar(
+    statusBar: ShellStatusBarData = data,
+    sessions: ActiveSessionRow[] = runningSessions,
+  ): TopBarCalls {
+    const calls: TopBarCalls = { sidebar: 0, settings: 0, palette: 0, git: 0, opened: [] };
+    act(() => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(NarrowTopBar, {
+            title: "Refactor the parser",
+            sidebarOpen: false,
+            onToggleSidebar: () => { calls.sidebar += 1; },
+            statusBar,
+            runningSessions: sessions,
+            onOpenGitDiff: () => { calls.git += 1; },
+            onOpenActiveSession: (id: string) => { calls.opened.push(id); },
+            onOpenSettings: () => { calls.settings += 1; },
+            onOpenPalette: () => { calls.palette += 1; },
+          }),
+        ),
+      );
+    });
+    return calls;
+  }
+
+  function overflowTrigger(): HTMLElement {
+    const trigger = container.querySelector<HTMLElement>('[data-narrow-top-bar="overflow"]');
+    if (!trigger) throw new Error("missing overflow trigger");
+    return trigger;
+  }
+
+  function openOverflow(): void {
+    act(() => overflowTrigger().click());
+  }
+
+  it("shows the current session title between the drawer and the overflow trigger", () => {
+    renderTopBar();
+    expect(container.textContent).toContain("Refactor the parser");
+    expect(
+      container.querySelector('[data-narrow-top-bar="drawer"]')?.getAttribute("aria-label"),
+    ).toBe("Show sidebar");
+    expect(overflowTrigger().getAttribute("aria-label")).toBe("Session menu");
+    expect(document.body.textContent).not.toContain("Today:");
+  });
+
+  it("reports the drawer toggle", () => {
+    const calls = renderTopBar();
+    act(() => {
+      container.querySelector<HTMLElement>('[data-narrow-top-bar="drawer"]')?.click();
+    });
+    expect(calls.sidebar).toBe(1);
+  });
+
+  it("moves the status bar readings into the overflow menu", () => {
+    renderTopBar();
+    openOverflow();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("darwin : zsh");
+    expect(text).toContain("main");
+    expect(text).toContain("+3");
+    expect(text).toContain("-1");
+    expect(text).toContain("Active sessions: 2");
+    expect(text).toContain("Channels: 2");
+    expect(text).toContain("Today: 1,2345 tokens $0.0500");
+    expect(text).toContain("In 1.5k");
+    expect(text).toContain("Out 420");
+    expect(text).toContain("Total 1.9k");
+    expect(text).toContain("Cache 25%");
+  });
+
+  it("opens settings and the command palette from the overflow menu", () => {
+    const calls = renderTopBar();
+    openOverflow();
+    act(() => {
+      document.querySelector<HTMLElement>('[data-narrow-overflow-entry="settings"]')?.click();
+    });
+    openOverflow();
+    act(() => {
+      document.querySelector<HTMLElement>('[data-narrow-overflow-entry="palette"]')?.click();
+    });
+    expect(calls.settings).toBe(1);
+    expect(calls.palette).toBe(1);
+  });
+
+  it("lists the running sessions and reports the one that was picked", () => {
+    const calls = renderTopBar();
+    openOverflow();
+    const rows = [...document.body.querySelectorAll<HTMLElement>("[data-active-session]")];
+    expect(rows.map((row) => row.getAttribute("data-active-session"))).toEqual(["s1", "s2"]);
+    act(() => rows[1]?.click());
+    expect(calls.opened).toEqual(["s2"]);
+  });
+
+  it("leaves out the git row when the workspace is not a repository", () => {
+    renderTopBar({ ...data, git: { branch: null, changedFiles: 0, additions: 0, deletions: 0 } });
+    openOverflow();
+    expect(document.body.querySelector('[data-narrow-overflow-entry="gitDiff"]')).toBeNull();
+  });
+});
+
+describe("NarrowBottomBar", () => {
+  function renderBottomBar(panelOpenCount = 2, panelMode: PanelMode = "closed") {
+    const calls = { panel: 0, terminal: 0 };
+    act(() => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(NarrowBottomBar, {
+            panelOpenCount,
+            panelMode,
+            onTogglePanel: () => { calls.panel += 1; },
+            terminalOpen: false,
+            onToggleTerminal: () => { calls.terminal += 1; },
+          }),
+        ),
+      );
+    });
+    return calls;
+  }
+
+  function barButton(name: string): HTMLElement | null {
+    return container.querySelector<HTMLElement>(`[data-narrow-bottom-bar="${name}"]`);
+  }
+
+  it("offers the panel and the terminal entry", () => {
+    renderBottomBar();
+    expect(barButton("panel")?.getAttribute("aria-label")).toBe("Show panel");
+    expect(barButton("terminal")?.getAttribute("aria-label")).toBe("Terminal");
+  });
+
+  it("reports the entry that was used", () => {
+    const calls = renderBottomBar();
+    act(() => barButton("panel")?.click());
+    act(() => barButton("terminal")?.click());
+    expect(calls).toEqual({ panel: 1, terminal: 1 });
+  });
+
+  it("names the open panel entry by what it does next", () => {
+    renderBottomBar(2, "normal");
+    expect(barButton("panel")?.getAttribute("aria-label")).toBe("Hide panel");
+    expect(barButton("panel")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("stays inert while no panel has ever been opened", () => {
+    renderBottomBar(0);
+    expect(barButton("panel")?.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("carries the voice entry while the composer hands its microphone over", () => {
+    renderBottomBar();
+    expect(barButton("voice")).toBeNull();
+
+    const onToggle = vi.fn();
+    act(() => {
+      setVoiceInputEntry({
+        phase: "recording",
+        elapsedMs: 3000,
+        level: 0.4,
+        disabled: false,
+        onToggle,
+      });
+    });
+    renderBottomBar();
+
+    const voiceButton = barButton("voice")?.querySelector("button") ?? null;
+    expect(voiceButton?.getAttribute("aria-label")).toBe("Finish voice input");
+    expect(container.textContent).toContain("00:03");
+
+    act(() => voiceButton?.click());
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    act(() => setVoiceInputEntry(null));
   });
 });

@@ -4,6 +4,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/hooks/useI18n";
+import { ShellModeContext } from "@/components/app-shell/shellModeContext";
+import { setVoiceInputEntry, useVoiceInputEntry } from "@/hooks/voiceInputStore";
 import { ChatInputAttachments } from "@/components/chat/ChatInputAttachments";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { EN_TRANSLATIONS, ZH_TRANSLATIONS } from "@/lib/shared/i18n-dict";
@@ -1210,5 +1212,92 @@ describe("ChatInput composer shortcuts", () => {
     press(textarea, "ArrowRight");
 
     expect(textarea.value).toBe("Exp");
+  });
+});
+
+describe("ChatInput voice entry handover", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  afterEach(() => {
+    act(() => setVoiceInputEntry(null));
+    act(() => root?.unmount());
+    container?.remove();
+  });
+
+  function idleRecorder(): VoiceRecorder {
+    return {
+      async start() {},
+      async stop() {
+        return null;
+      },
+      async cancel() {},
+      subscribe() {
+        return () => {};
+      },
+      getSnapshot() {
+        return { phase: "idle", elapsedMs: 0, level: 0 };
+      },
+    };
+  }
+
+  function VoiceProbe() {
+    const entry = useVoiceInputEntry();
+    return createElement("div", {
+      "data-voice-probe": entry ? `${entry.phase}:${entry.disabled}` : "none",
+    });
+  }
+
+  function renderInput(mode: "wide" | "narrow") {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(
+            ShellModeContext.Provider,
+            { value: mode },
+            [
+              createElement(ChatInput, {
+                key: "input",
+                onSend: () => undefined,
+                onAbort: () => undefined,
+                isStreaming: false,
+                voiceRecorderFactory: () => idleRecorder(),
+              }),
+              createElement(VoiceProbe, { key: "probe" }),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  function voiceProbe(): string | null {
+    return container.querySelector("[data-voice-probe]")?.getAttribute("data-voice-probe") ?? null;
+  }
+
+  function micPresent(): boolean {
+    const labels = [ZH_TRANSLATIONS["Start voice input"], "Start voice input"];
+    return Array.from(container.querySelectorAll("button")).some((button) =>
+      labels.includes(button.getAttribute("aria-label") ?? ""),
+    );
+  }
+
+  it("hands the microphone to the shell bar on a narrow screen", () => {
+    renderInput("narrow");
+
+    expect(micPresent()).toBe(false);
+    expect(voiceProbe()).toBe("idle:false");
+  });
+
+  it("keeps its own microphone on the wide layout", () => {
+    renderInput("wide");
+
+    expect(micPresent()).toBe(true);
+    expect(voiceProbe()).toBe("none");
   });
 });

@@ -7,9 +7,11 @@ import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
 import { sessionTimeLabel } from "@/lib/shared/session-time";
 import { sessionDisplayTitle } from "@/lib/shared/session-title";
 import { useI18n } from "@/hooks/useI18n";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import type { SessionAttention } from "@/lib/shared/session-attention";
 import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
+import { isTouchCompatMouseEvent } from "@/lib/client/touch-compat";
 
 export interface SessionMenuActions {
   rename: boolean;
@@ -31,6 +33,7 @@ async function renameSessionOnServer(sessionId: string, name: string): Promise<v
 interface SessionItemProps {
   session: SessionInfo;
   isSelected: boolean;
+  openInTab?: boolean;
   onClick: () => void;
   onRenamed?: (sessionId: string, name: string) => void;
   onDeleted?: (id: string) => void;
@@ -41,6 +44,7 @@ interface SessionItemProps {
 export function SessionItem({
   session,
   isSelected,
+  openInTab = false,
   onClick,
   onRenamed,
   onDeleted,
@@ -83,6 +87,15 @@ export function SessionItem({
     setMenuOpen(true);
   }, [cancelMenuClose]);
 
+  const openMenuAtPoint = useCallback(
+    (x: number, y: number) => {
+      cancelMenuClose();
+      setMenuPos({ top: y, left: x });
+      setMenuOpen(true);
+    },
+    [cancelMenuClose],
+  );
+
   useEffect(() => {
     if (!menuOpen) {
       setMenuVisible(false);
@@ -101,6 +114,7 @@ export function SessionItem({
   useEffect(() => {
     if (!menuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
+      if (isTouchCompatMouseEvent()) return;
       const target = e.target as Node | null;
       if (!target) return;
       if (menuRef.current?.contains(target)) return;
@@ -202,7 +216,8 @@ export function SessionItem({
     setConfirmDelete(false);
   }, []);
 
-  const ITEM_HEIGHT = SESSION_ROW_HEIGHT_PX;
+  const narrow = useShellNarrowLayout();
+  const ITEM_HEIGHT = narrow ? "var(--hit-min)" : SESSION_ROW_HEIGHT_PX;
 
   const itemShadow = confirmDelete
     ? "none"
@@ -214,7 +229,18 @@ export function SessionItem({
 
   return (
     <div
+      data-hit
+      data-hit-surface
       onClick={confirmDelete || renaming ? undefined : onClick}
+      onContextMenu={
+        menuAvailable && narrow
+          ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              openMenuAtPoint(event.clientX, event.clientY);
+            }
+          : undefined
+      }
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => { setHovered(false); }}
       style={{
@@ -240,6 +266,7 @@ export function SessionItem({
           </div>
           <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
             <button
+              data-hit
               onClick={handleDeleteConfirm}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
@@ -259,6 +286,7 @@ export function SessionItem({
               {t("Delete")}
             </button>
             <button
+              data-hit
               onClick={handleDeleteCancel}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center",
@@ -358,6 +386,27 @@ export function SessionItem({
               {title}
             </div>
             </Tooltip>
+            {openInTab && narrow && (
+              <Tooltip content={t("Open in a tab")}>
+                <span
+                  data-session-open-tab={session.id}
+                  aria-label={t("Open in a tab")}
+                  style={{
+                    flexShrink: 0,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 14,
+                    height: 14,
+                    color: "var(--text-dim)",
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  </svg>
+                </span>
+              </Tooltip>
+            )}
           </div>
 
           {showActions && (
@@ -378,6 +427,7 @@ export function SessionItem({
               {menuAvailable && (
               <button
                 ref={triggerRef}
+                data-hit
                 aria-label={t("More actions")}
                 onClick={(e) => { e.stopPropagation(); if (menuOpen) { cancelMenuClose(); setMenuOpen(false); } else { openMenu(); } }}
                 onMouseEnter={() => { setTriggerHovered(true); cancelMenuClose(); }}
@@ -487,6 +537,7 @@ function MenuRow({
   return (
     <div
       role="menuitem"
+      data-hit
       tabIndex={-1}
       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }}
       onMouseEnter={() => setHover(true)}

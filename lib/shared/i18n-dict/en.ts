@@ -45,6 +45,9 @@ export const EN_TRANSLATIONS = {
   "Preview in new window": "Preview in new window",
   "Reset link": "Reset link",
   "Active sessions": "Active sessions",
+  "Session menu": "Session menu",
+  "Show panel": "Show panel",
+  "Hide panel": "Hide panel",
   "Disconnect sessions": "Disconnect sessions",
   "Save H5 config": "Save H5 config",
   "H5": "H5",
@@ -302,6 +305,11 @@ export const EN_TRANSLATIONS = {
 
   "Expand {n} lines": "Expand {n} lines",
   "Truncated, {total} lines in total": "Truncated, {total} lines in total",
+  "Copy code": "Copy code",
+  "Move to…": "Move to…",
+
+  "Half screen": "Half screen",
+  "Full screen": "Full screen",
 
   "MCP services": "MCP services",
   "Open MCP services": "Open MCP services",

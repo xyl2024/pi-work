@@ -81,3 +81,9 @@
     color: var(--text);
   }
 }
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 559px) {
+  .strip {
+    height: var(--hit-min);
+  }
+}

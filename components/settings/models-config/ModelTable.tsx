@@ -174,41 +174,43 @@ export function ModelTable({ items, onSelect, label, activeKey = null, onHoverIt
   }, [activeKey]);
 
   return (
-    <table className={styles.table} aria-label={label}>
-      <thead>
-        <tr>
-          <th scope="col" className={styles.headCell}>{t("Model")}</th>
-          <th scope="col" className={styles.headCell}>{t("Features")}</th>
-          <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>{t("Context")}</th>
-          <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
-            {t("Input")}<span className={styles.unit}>$/M</span>
-          </th>
-          <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
-            {t("Output")}<span className={styles.unit}>$/M</span>
-          </th>
-          <th scope="col" className={`${styles.headCell} ${styles.actionHead}`}>{t("Actions")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <ModelTableRow
-            key={item.key}
-            model={item.model}
-            badge={item.badge}
-            active={item.key === activeKey}
-            rowRef={(element) => {
-              if (element) rowRefs.current.set(item.key, element);
-              else rowRefs.current.delete(item.key);
-            }}
-            onHover={onHoverItem ? () => onHoverItem(item) : undefined}
-            onTest={item.onTest}
-            onRemove={item.onRemove}
-            onSetDefault={item.onSetDefault}
-            isDefault={item.isDefault}
-            onOpen={item.onOpen ?? (onSelect ? () => onSelect(item) : undefined)}
-          />
-        ))}
-      </tbody>
-    </table>
+    <div className={styles.scroll}>
+      <table className={styles.table} aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col" className={styles.headCell}>{t("Model")}</th>
+            <th scope="col" className={styles.headCell}>{t("Features")}</th>
+            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>{t("Context")}</th>
+            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
+              {t("Input")}<span className={styles.unit}>$/M</span>
+            </th>
+            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
+              {t("Output")}<span className={styles.unit}>$/M</span>
+            </th>
+            <th scope="col" className={`${styles.headCell} ${styles.actionHead}`}>{t("Actions")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <ModelTableRow
+              key={item.key}
+              model={item.model}
+              badge={item.badge}
+              active={item.key === activeKey}
+              rowRef={(element) => {
+                if (element) rowRefs.current.set(item.key, element);
+                else rowRefs.current.delete(item.key);
+              }}
+              onHover={onHoverItem ? () => onHoverItem(item) : undefined}
+              onTest={item.onTest}
+              onRemove={item.onRemove}
+              onSetDefault={item.onSetDefault}
+              isDefault={item.isDefault}
+              onOpen={item.onOpen ?? (onSelect ? () => onSelect(item) : undefined)}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

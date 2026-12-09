@@ -37,6 +37,9 @@
   --control-md: 32px;
   --control-lg: 36px;
 
+  --hit-min: 44px;
+  --narrow-drawer-width: min(320px, 85vw);
+
   --dur-fast: 100ms;
   --dur-base: 160ms;
   --dur-slow: 240ms;
@@ -46,6 +49,16 @@
   --focus-ring-width: 2px;
 
   --sandbox-full-access: #ef4444;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-inline: 0px;
+}
+
+@media (orientation: landscape) {
+  :root {
+    --safe-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  }
 }
 
 :root {
@@ -699,6 +712,11 @@ pre, code {
   margin: 8px 0;
   font-size: 13px;
 }
+.markdown-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 .chat-transcript .markdown-body:not(.thinking-expanded) {
   font-size: 13px;
 }
@@ -1225,7 +1243,38 @@ span.linenumber {
   overflow: hidden;
 }
 
-@media (min-width: 641px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 559px) {
+  .chat-stats-center {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 559px) {
+  [data-hit] {
+    position: relative;
+    overflow: visible;
+    isolation: isolate;
+  }
+
+  [data-hit]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit-min));
+    height: max(100%, var(--hit-min));
+    transform: translate(-50%, -50%);
+    z-index: -1;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 559px) {
+  .markdown-body {
+    line-height: 1.85;
+  }
+}
+
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 560px) {
   .sidebar-overlay-backdrop {
     display: none !important;
   }
@@ -1242,7 +1291,7 @@ span.linenumber {
   }
 }
 
-@media (min-width: 641px) {
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 560px) {
   .right-panel-container {
     margin-left: var(--panel-gap);
     transition: width 0.18s cubic-bezier(0.32, 0.72, 0, 1), min-width 0.18s cubic-bezier(0.32, 0.72, 0, 1), flex-grow 0.18s cubic-bezier(0.32, 0.72, 0, 1), margin-left 0.18s cubic-bezier(0.32, 0.72, 0, 1);
@@ -1264,45 +1313,59 @@ span.linenumber {
   }
 }
 
+[data-h5-shell] .sidebar-overlay-backdrop {
+  display: none !important;
+}
+
+[data-h5-shell] .sidebar-container {
+  position: relative;
+  margin-right: var(--panel-gap);
+  transition: width 0.2s ease, min-width 0.2s ease, margin-right 0.2s ease;
+}
+
+[data-h5-shell] .sidebar-container.sidebar-closed {
+  width: 0;
+  min-width: 0;
+  border: none !important;
+  margin-right: 0 !important;
+}
+
+[data-h5-shell] .right-panel-container {
+  margin-left: var(--panel-gap);
+  flex-shrink: 0;
+}
+
+[data-h5-shell] .right-panel-container.right-panel-closed {
+  width: 0;
+  min-width: 0;
+  border: none !important;
+  margin-left: 0 !important;
+}
+
+[data-h5-shell] .right-panel-container.right-panel-open,
+[data-h5-shell] .right-panel-container.right-panel-expanded {
+  width: 100%;
+  min-width: 0;
+}
+
 @media (max-width: 640px) {
-  .chat-stats-center {
-    display: none !important;
+  [data-h5-shell] .sidebar-overlay-backdrop {
+    display: block !important;
   }
-  .sidebar-container {
+  [data-h5-shell] .sidebar-container {
     position: fixed !important;
     top: 0;
     left: 0;
     bottom: 0;
-    width: 280px;
-    max-width: 85vw;
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
-  .sidebar-container.sidebar-open {
+  [data-h5-shell] .sidebar-container.sidebar-open {
     transform: translateX(0);
     box-shadow: 4px 0 20px rgba(0,0,0,0.15);
   }
-  .sidebar-container.sidebar-closed {
+  [data-h5-shell] .sidebar-container.sidebar-closed {
     transform: translateX(-100%);
     box-shadow: none;
-  }
-
-  .right-panel-container {
-    overflow: hidden;
-    transition: width 0.18s cubic-bezier(0.32, 0.72, 0, 1), min-width 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-    flex-shrink: 0;
-  }
-  .right-panel-container.right-panel-open {
-    width: 100%;
-    min-width: 0;
-  }
-  .right-panel-container.right-panel-closed {
-    width: 0 !important;
-    min-width: 0 !important;
-    border: none !important;
-  }
-  .right-panel-container.right-panel-expanded {
-    width: 100%;
-    min-width: 0;
   }
 }
 

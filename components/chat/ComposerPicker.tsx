@@ -143,6 +143,8 @@ export function ComposerPicker({
   return (
     <div ref={containerRef} style={{ position: "relative", display: "flex", alignItems: "center" }}>
       <button
+        data-hit
+        data-hit-surface
         ref={triggerRef}
         type="button"
         onClick={() => picker.toggle()}
@@ -242,6 +244,8 @@ function PickerRow({ index, action, active, opensView, label, onActivate, onHove
 }) {
   return (
     <button
+      data-hit
+      data-hit-surface
       type="button"
       role="option"
       aria-selected={active}

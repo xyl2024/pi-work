@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { decideSearchJump, type ChatTimeline } from "@/lib/shared/chat-timeline";
 import { canToggleSessionSearch } from "@/lib/shared/chat-shortcuts";
 import { HIGHLIGHT_DURATION_MS } from "./useJumpHighlight";
@@ -12,10 +12,8 @@ export interface UseSessionSearchOptions {
   foreground: boolean;
   sessionId: string | null;
   timeline: ChatTimeline;
-  scrollContainerRef: RefObject<HTMLDivElement | null>;
-  messageRefs: RefObject<Array<HTMLDivElement | null>>;
-  onExplicitScroll: () => void;
   onNavigate?: (leafId: string) => void;
+  onRevealVisibleIndex: (visibleIndex: number) => void;
 }
 
 export interface UseSessionSearchResult {
@@ -33,10 +31,8 @@ export function useSessionSearch({
   foreground,
   sessionId,
   timeline,
-  scrollContainerRef,
-  messageRefs,
-  onExplicitScroll,
   onNavigate,
+  onRevealVisibleIndex,
 }: UseSessionSearchOptions): UseSessionSearchResult {
   const [visible, setVisible] = useState(false);
   const [keywords, setKeywords] = useState<string[]>([]);
@@ -71,19 +67,12 @@ export function useSessionSearch({
   useEffect(() => {
     const jump = decideSearchJump(timeline, pendingJumpEntryId);
     if (jump.kind === "skip") return;
-    const row = messageRefs.current?.[jump.visibleIndex];
-    const container = scrollContainerRef.current;
-    if (row && container) {
-      onExplicitScroll();
-      const rowTop =
-        row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-      container.scrollTo({ top: rowTop - 20, behavior: "smooth" });
-    }
+    onRevealVisibleIndex(jump.visibleIndex);
     setHighlightEntryId(jump.entryId);
     setPendingJumpEntryId(null);
     const timer = setTimeout(() => setHighlightEntryId(null), HIGHLIGHT_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [pendingJumpEntryId, timeline, messageRefs, scrollContainerRef, onExplicitScroll]);
+  }, [pendingJumpEntryId, timeline, onRevealVisibleIndex]);
 
   const handleResultsChange = useCallback((ids: string[], keyword: string) => {
     setMatchedEntryIds(new Set(ids));

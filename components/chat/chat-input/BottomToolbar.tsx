@@ -181,13 +181,12 @@ export function BottomToolbar(props: BottomToolbarProps) {
   const showThinkingLabel = layout.thinkingLabelVisible;
   const thinkingCollapsed = layout.collapsed.includes("thinking");
   const toolsCollapsed = layout.collapsed.includes("tools");
+  const [collapsedCwdOpen, setCollapsedCwdOpen] = useState(false);
   const cwdCollapsed = layout.collapsed.includes("cwd");
 
   const modelTooltipMaxWidth = width === null
     ? 420
     : Math.max(0, Math.min(420, width - 24));
-
-  const [collapsedCwdOpen, setCollapsedCwdOpen] = useState(false);
 
   const availableLevels = useMemo(
     () => availableThinkingLevelsOf(availableThinkingLevels),
@@ -237,6 +236,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
   return (
     <div
       ref={containerRef}
+      data-hit-surface
       style={{ marginTop: chatInputMetrics.toolbarGap, display: "flex", alignItems: "center", gap: layout.buttonGap }}
     >
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: chatInputMetrics.groupGap }}>
@@ -258,6 +258,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
           <button
             type="button"
+            data-hit
             onClick={() => setModelPickerOpen(true)}
             disabled={isStreaming}
             aria-label={showModelName ? t("Switch model") : `${t("Switch model")}: ${currentModelName}`}
@@ -319,8 +320,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
             dropdownDirection="up"
             iconOnly={!showCwdName}
             hideTrigger={cwdCollapsed}
-            openSignal={cwdCollapsed && collapsedCwdOpen}
-            onOpenSignalHandled={() => setCollapsedCwdOpen(false)}
+            open={cwdCollapsed ? collapsedCwdOpen : undefined}
+            onOpenChange={setCollapsedCwdOpen}
           />
         )}
       </div>
@@ -364,6 +365,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <div ref={toolDropdownRef}>
             <button
               type="button"
+              data-hit
               onClick={() => setToolsPickerOpen(true)}
               aria-label={t("Tools")}
               style={{

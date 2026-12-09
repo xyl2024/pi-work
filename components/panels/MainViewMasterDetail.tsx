@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, type ReactNode, type RefObject } from "react";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
 import { useI18n } from "@/hooks/useI18n";
-import { resolveMainViewLayout, MAIN_VIEW_LIST_WIDTH } from "@/lib/shared/main-view-layout";
+import { resolveMainViewStage, MAIN_VIEW_LIST_WIDTH } from "@/lib/shared/main-view-layout";
+import { resolveMainViewPop } from "@/lib/shared/main-view-pop";
 import { MainViewBackButton, MainViewBackProvider } from "./MainViewBackButton";
+import { useMainViewPop } from "@/components/main-view/MainViewPop";
 
 export interface MainViewMasterDetailProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -36,7 +38,7 @@ export function MainViewMasterDetail({
 }: MainViewMasterDetailProps) {
   const { t } = useI18n();
   const { ref, width } = useContainerWidth<HTMLDivElement>(containerRef);
-  const layout = resolveMainViewLayout(width);
+  const stage = resolveMainViewStage({ width, hasFull: full != null, hasDetail });
 
   useEffect(() => {
     if (!visible) return;
@@ -44,17 +46,25 @@ export function MainViewMasterDetail({
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
   }, [focusKey, visible, ref]);
 
+  const popWithinMainView = useCallback(() => {
+    const step = resolveMainViewPop({ hasFull: full != null, hasDetail });
+    if (step === "exit-full") {
+      onBack?.();
+      return true;
+    }
+    if (step === "clear-detail") {
+      onClearDetail();
+      return true;
+    }
+    return false;
+  }, [full, hasDetail, onBack, onClearDetail]);
+
+  useMainViewPop(popWithinMainView);
+
   usePanelEscapeGuard(
     containerRef,
     () => {
-      if (full != null) {
-        onBack?.();
-        return;
-      }
-      if (hasDetail) {
-        onClearDetail();
-        return;
-      }
+      if (popWithinMainView()) return;
       onExit?.();
     },
     visible,
@@ -67,7 +77,7 @@ export function MainViewMasterDetail({
         tabIndex={-1}
         style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0, outline: "none" }}
       >
-        {full != null ? (
+        {stage === "full" ? (
           <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, padding: "12px 16px 0" }}>
               <MainViewBackButton />
@@ -89,7 +99,7 @@ export function MainViewMasterDetail({
             </div>
             <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{full}</div>
           </div>
-        ) : layout === "split" ? (
+        ) : stage === "split" ? (
           <div style={{ flex: 1, display: "flex", minHeight: 0, minWidth: 0 }}>
             <div
               style={{
@@ -104,7 +114,7 @@ export function MainViewMasterDetail({
             </div>
             <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{detail()}</div>
           </div>
-        ) : hasDetail ? (
+        ) : stage === "detail" ? (
           <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{detail(onClearDetail)}</div>
         ) : (
           list

@@ -38,3 +38,15 @@ export const chatInputMetrics = {
   retryBarPadding: "4px 8px",
   retryIcon: 10,
 } as const;
+
+export const NARROW_TEXTAREA_MAX_VIEWPORT_RATIO = 0.3;
+
+export function resolveTextAreaMaxHeight(input: {
+  narrow: boolean;
+  viewportHeight: number;
+}): number {
+  const desktopCap = chatInputMetrics.textAreaMaxHeight;
+  if (!input.narrow) return desktopCap;
+  const share = Math.round(input.viewportHeight * NARROW_TEXTAREA_MAX_VIEWPORT_RATIO);
+  return Math.max(0, Math.min(desktopCap, share));
+}

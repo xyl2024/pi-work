@@ -20,20 +20,28 @@ interface CwdPickerProps {
   disabled?: boolean;
   maxWidth?: number;
   fill?: boolean;
-  openSignal?: boolean;
-  onOpenSignalHandled?: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
   iconOnly?: boolean;
   dropdownDirection?: "up" | "down";
 }
 
-export function CwdPicker({ cwd, onCwdChange, disabled = false, maxWidth = 160, fill = false, openSignal, onOpenSignalHandled, hideTrigger = false, iconOnly = false }: CwdPickerProps) {
+export function CwdPicker({ cwd, onCwdChange, disabled = false, maxWidth = 160, fill = false, open: controlledOpen, onOpenChange, hideTrigger = false, iconOnly = false }: CwdPickerProps) {
   const { t } = useI18n();
   const { cwds } = useCwdList();
   const { map: aliasMap } = useCwdAliases();
   const cwdAlias = useCwdAlias(cwd);
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
+  const open = disabled ? false : controlledOpen ?? uncontrolledOpen;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      onOpenChange?.(next);
+      if (controlledOpen === undefined) setUncontrolledOpen(next);
+    },
+    [controlledOpen, onOpenChange],
+  );
 
   useEffect(() => {
     initCwdList();
@@ -41,18 +49,11 @@ export function CwdPicker({ cwd, onCwdChange, disabled = false, maxWidth = 160, 
     initCwdAliases();
   }, []);
 
-  useEffect(() => {
-    if (openSignal) {
-      if (!disabled) setOpen(true);
-      onOpenSignalHandled?.();
-    }
-  }, [openSignal, disabled, onOpenSignalHandled]);
-
   const handlePick = useCallback((next: string) => {
     onCwdChange(next);
     setFolderOpen(false);
     setOpen(false);
-  }, [onCwdChange]);
+  }, [onCwdChange, setOpen]);
 
   const handleDefault = useCallback(async () => {
     try {
@@ -71,7 +72,7 @@ export function CwdPicker({ cwd, onCwdChange, disabled = false, maxWidth = 160, 
       {!hideTrigger && <Tooltip content={triggerTooltip}>
         <button
           type="button"
-          onClick={() => { if (!disabled) setOpen(true); }}
+          onClick={() => setOpen(true)}
           disabled={disabled}
           aria-label={buttonTitle}
           aria-haspopup="dialog"

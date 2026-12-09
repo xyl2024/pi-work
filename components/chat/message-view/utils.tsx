@@ -126,6 +126,14 @@ function MarkdownPre({ children }: { children?: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function MarkdownTable({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="markdown-table-scroll">
+      <table>{children}</table>
+    </div>
+  );
+}
+
 function MarkdownInlineImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   const { onImageClick, baseDir } = useMarkdownRuntime();
   return (
@@ -243,6 +251,7 @@ export const MARKDOWN_COMPONENTS = {
   pre: MarkdownPre,
   img: MarkdownInlineImage,
   a: MarkdownLink,
+  table: MarkdownTable,
 };
 
 export interface UsageIconsProps {

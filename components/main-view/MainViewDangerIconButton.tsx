@@ -21,6 +21,8 @@ export function MainViewDangerIconButton({
     <Tooltip content={label}>
       <button
         type="button"
+        data-hit
+        data-hit-surface
         aria-label={label}
         disabled={disabled}
         onClick={onClick}

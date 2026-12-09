@@ -1,4 +1,6 @@
 export const rightPanels = {
+  "Show panel": "显示面板",
+  "Hide panel": "隐藏面板",
   "Browser": "浏览器",
   "Open browser": "打开浏览器",
   "Reload page": "重新加载",

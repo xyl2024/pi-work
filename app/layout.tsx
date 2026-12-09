@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Mono } from "next/font/google";
 import "./globals.css";
 import "generative-loaders/styles.css";
@@ -18,6 +18,20 @@ const notoSansMono = Noto_Sans_Mono({
 export const metadata: Metadata = {
   title: "Pi Work",
   description: "Pi Coding Agent Web Interface",
+  applicationName: "Pi Work",
+  icons: { apple: "/app-icon-180.png" },
+  appleWebApp: { capable: true, title: "Pi Work", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f3f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#161618" },
+  ],
 };
 
 export default function RootLayout({

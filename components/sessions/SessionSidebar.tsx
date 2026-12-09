@@ -8,6 +8,7 @@ import { notifyMutated } from "@/lib/client/git-status-store";
 import { useExplorerReveal } from "@/lib/client/explorer-reveal";
 import { ProfileBlock } from "../settings/ProfileBlock";
 import { useI18n } from "@/hooks/useI18n";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
 import { MorphToggleIcon } from "../ui/MorphToggleIcon";
@@ -18,6 +19,7 @@ import type { SessionMenuActions } from "./SessionItem";
 import { CwdSessionsModal } from "./CwdSessionsModal";
 import { SidebarSection } from "../ui/SidebarSection";
 import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
+import { HIT_TARGET_MIN_PX } from "@/lib/shared/hit-target";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { MAIN_VIEW_SPEC_BY_KIND, type MainViewKind } from "@/lib/shared/mainView";
 import { visibleMainViewKinds } from "@/lib/shared/main-view-visibility";
@@ -45,6 +47,7 @@ import {
 interface Props {
   selectedSession?: SessionInfo | null;
   selectedSessionId: string | null;
+  openSessionIds?: ReadonlySet<string>;
   onSelectSession: (session: SessionInfo, isRestore?: boolean) => void;
   initialSessionId?: string | null;
   onInitialRestoreDone?: () => void;
@@ -77,7 +80,9 @@ interface Props {
   explorerCwd?: string;
 }
 
-const SESSIONS_CONTENT_HEIGHT_PX = 1 * 34 + 6 * SESSION_ROW_HEIGHT_PX + 5 * 6 + 4 + 12;
+function sessionsContentHeight(rowHeight: number): number {
+  return 1 * 34 + 6 * rowHeight + 5 * 6 + 4 + 12;
+}
 
 const MAIN_VIEW_NAV_ROWS = 3;
 
@@ -155,6 +160,7 @@ function PiAgentTitle() {
 
   return (
     <button
+      data-hit
       onClick={handleClick}
       style={{
         background: "none", border: "none", padding: 0, cursor: "default",
@@ -177,15 +183,17 @@ function SidebarDivider() {
 
 function SidebarNavButton({ onClick, active = false, badge, children }: { onClick: () => void; active?: boolean; badge?: ReactNode; children: ReactNode }) {
   const restBackground = active ? "var(--bg-selected)" : "transparent";
+  const narrow = useShellNarrowLayout();
   return (
     <button
+      data-hit
       onClick={onClick}
       aria-pressed={active}
       style={{
         display: "flex", alignItems: "center", gap: 8,
         justifyContent: "flex-start",
         width: "100%",
-        height: SESSION_ROW_HEIGHT_PX,
+        height: narrow ? "var(--hit-min)" : SESSION_ROW_HEIGHT_PX,
         padding: "0 10px",
         borderRadius: "var(--radius-sm)",
         background: restBackground,
@@ -212,7 +220,7 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   );
 }
 
-export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, hiddenMainViews = [], mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
+export function SessionSidebar({ selectedSession, selectedSessionId, openSessionIds, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, hiddenMainViews = [], mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
   const scopeCwd = scope?.cwd;
   const scopeSourcesKey = scope?.sources?.join(",") ?? "";
   const scopeSources = useMemo(
@@ -221,6 +229,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
   );
   const { byId: runningById } = useRunningSessions();
   const { t } = useI18n();
+  const narrow = useShellNarrowLayout();
   const toast = useToast();
   const [todayOnly, setTodayOnly] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
@@ -796,7 +805,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
   }, [onSessionDeleted, refreshAll]);
 
   return (
-    <div className="session-sidebar" style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+    <div data-hit-surface className="session-sidebar" style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
       <div
         style={{
           padding: "12px 10px 10px",
@@ -811,6 +820,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
             {onOpenSearch && (
               <Tooltip content={`${t("Command palette")} (⌘K)`}>
               <button
+                data-hit
                 onClick={onOpenSearch}
                 style={{
                   display: "flex", alignItems: "center", justifyContent: "center",
@@ -919,13 +929,14 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
         open={sessionsOpen}
         onToggle={() => setSessionsOpen((v) => !v)}
         scrollRef={attachSessionsScroll}
-        contentHeight={SESSIONS_CONTENT_HEIGHT_PX}
+        contentHeight={sessionsContentHeight(narrow ? HIT_TARGET_MIN_PX : SESSION_ROW_HEIGHT_PX)}
         grow={!assistantActive && explorerCwd && explorerOpen ? 0 : 1}
         actions={
           <>
           <Tooltip content={t("Only today's sessions")}>
             <button
               type="button"
+              data-hit
               aria-label={t("Only today's sessions")}
               aria-pressed={todayOnly}
               disabled={todaySessions === null}
@@ -969,6 +980,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
         perCwdSessions={todayOnly ? todayView.groups : perCwdSessions}
         selectedSessionId={selectedSessionId}
         activeSession={selectedSession && matchesSessionDate(selectedSession.modified, dateRange) ? selectedSession : null}
+        openSessionIds={openSessionIds}
 
         onCwdHeaderRef={(cwd, el) => { cwdHeaderRefs.current[cwd] = el; }}
         onToggleExpand={handleToggleExpand}
@@ -995,6 +1007,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
             <>
               <Tooltip content={t("Collapse all")}>
               <button
+                data-hit
                 onClick={triggerCollapseAll}
                 aria-label={t("Collapse all")}
                 disabled={explorerExpandedCount === 0 && !explorerCollapseDone}

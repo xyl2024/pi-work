@@ -9,9 +9,14 @@ import type {
 } from "./h5-surface";
 import {
   SHELL_DESKTOP_LAYOUT,
+  sidebarInitiallyOpen,
   type ShellLayout,
   type ShellRegionId,
 } from "./shell-layout";
+
+export const H5_NARROW_MAX_WIDTH = 640;
+
+export const H5_NARROW_MEDIA = `(max-width: ${H5_NARROW_MAX_WIDTH}px)`;
 
 const SHELL_REGION_BY_H5_REGION: Record<H5Region, ShellRegionId> = {
   sidebar: "sidebar",
@@ -57,8 +62,8 @@ export function h5ShellHasRegion(config: H5ShellConfig, id: ShellRegionId): bool
   return config.layout.regions.some((region) => region.id === id);
 }
 
-export function h5ShellSidebarInitiallyOpen(config: H5ShellConfig, compact: boolean): boolean {
-  return compact ? false : config.layout.sidebarOpenByDefault;
+export function h5ShellSidebarInitiallyOpen(config: H5ShellConfig, narrow: boolean): boolean {
+  return sidebarInitiallyOpen(config.layout.sidebarOpenByDefault, narrow);
 }
 
 export function h5ActionEnabled(config: H5ShellConfig, action: H5Action): false {
