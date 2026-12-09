@@ -54,6 +54,10 @@ export const SHELL_NARROW_MAX_WIDTH = 768;
 export const SHELL_NARROW_COARSE_MAX_HEIGHT = 560;
 export const SHELL_TERMINAL_VIEWPORT_HEADROOM = 60;
 
+export const SHELL_NARROW_MEDIA = `(max-width: ${SHELL_NARROW_MAX_WIDTH - 1}px), (pointer: coarse) and (max-height: ${SHELL_NARROW_COARSE_MAX_HEIGHT - 1}px)`;
+
+export const SHELL_DESKTOP_MEDIA = `(min-width: ${SHELL_NARROW_MAX_WIDTH}px) and (pointer: fine), (min-width: ${SHELL_NARROW_MAX_WIDTH}px) and (min-height: ${SHELL_NARROW_COARSE_MAX_HEIGHT}px)`;
+
 export type ShellLayoutMode = "wide" | "narrow";
 
 export interface ShellLayoutModeInput {
@@ -66,6 +70,10 @@ export function resolveShellLayoutMode(input: ShellLayoutModeInput): ShellLayout
   if (input.viewportWidth < SHELL_NARROW_MAX_WIDTH) return "narrow";
   if (input.coarsePointer && input.viewportHeight < SHELL_NARROW_COARSE_MAX_HEIGHT) return "narrow";
   return "wide";
+}
+
+export function sidebarInitiallyOpen(openByDefault: boolean, narrow: boolean): boolean {
+  return narrow ? false : openByDefault;
 }
 
 export const SHELL_LAYOUT_SIZES: ShellLayoutSizes = {

@@ -67,6 +67,7 @@ import { useSessionNotifyBinding } from "./chat-window/hooks/useSessionNotifyBin
 import { useSessionSearch } from "./chat-window/hooks/useSessionSearch";
 import { useJumpHighlight } from "./chat-window/hooks/useJumpHighlight";
 import { useScrollFollow } from "./chat-window/hooks/useScrollFollow";
+import { jumpScrollToRow } from "@/lib/client/jump-scroll";
 import { useStreamingViewportHeight } from "./chat-window/hooks/useStreamingViewportHeight";
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
@@ -458,14 +459,12 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
 
   const applyJumpScroll = useCallback(
     (visibleIndex: number): boolean => {
-      const row = messageRefs.current[visibleIndex];
-      const container = scrollContainerRef.current;
-      if (!row || !row.isConnected || !container) return false;
-      reengageScrollFollow();
-      const rowTop =
-        row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-      container.scrollTo({ top: rowTop - 20, behavior: "smooth" });
-      return true;
+      const applied = jumpScrollToRow(
+        messageRefs.current[visibleIndex],
+        scrollContainerRef.current,
+      );
+      if (applied) reengageScrollFollow();
+      return applied;
     },
     [reengageScrollFollow, scrollContainerRef],
   );
@@ -527,9 +526,6 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     foreground,
     sessionId: session?.id ?? null,
     timeline,
-    scrollContainerRef,
-    messageRefs,
-    onExplicitScroll: reengageScrollFollow,
     onNavigate: handleNavigate,
     onRevealVisibleIndex: revealVisibleIndex,
   });

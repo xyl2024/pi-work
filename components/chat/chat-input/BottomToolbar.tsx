@@ -258,7 +258,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
           <button
             type="button"
-            data-hit="44"
+            data-hit
             onClick={() => setModelPickerOpen(true)}
             disabled={isStreaming}
             aria-label={showModelName ? t("Switch model") : `${t("Switch model")}: ${currentModelName}`}
@@ -365,7 +365,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <div ref={toolDropdownRef}>
             <button
               type="button"
-              data-hit="44"
+              data-hit
               onClick={() => setToolsPickerOpen(true)}
               aria-label={t("Tools")}
               style={{

@@ -96,7 +96,7 @@ export function NarrowTopBar({
       <button
         key={key}
         type="button"
-        data-hit="44"
+        data-hit
         data-narrow-overflow-entry={key}
         onClick={act(action)}
         className={ROW_CLASS}
@@ -125,7 +125,7 @@ export function NarrowTopBar({
       <button
         ref={options.ref}
         type="button"
-        data-hit="44"
+        data-hit
         data-narrow-top-bar={options.entry}
         aria-label={options.label}
         aria-expanded={options.entry === "overflow" ? menuOpen : undefined}
@@ -176,7 +176,7 @@ export function NarrowTopBar({
       })}
       <button
         type="button"
-        data-hit="44"
+        data-hit
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         onClick={toggleMenu}
@@ -270,7 +270,7 @@ export function NarrowTopBar({
               <button
                 key={session.id}
                 type="button"
-                data-hit="44"
+                data-hit
                 data-active-session={session.id}
                 onClick={act(() => onOpenActiveSession(session.id))}
                 className={ROW_CLASS}

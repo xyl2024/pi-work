@@ -12,7 +12,7 @@ export function MainViewChip({ label, active, onClick }: MainViewChipProps) {
   return (
     <button
       type="button"
-      data-hit="44"
+      data-hit
       data-hit-surface
       aria-pressed={active}
       onClick={onClick}

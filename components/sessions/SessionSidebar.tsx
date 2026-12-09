@@ -47,6 +47,7 @@ import {
 interface Props {
   selectedSession?: SessionInfo | null;
   selectedSessionId: string | null;
+  openSessionIds?: ReadonlySet<string>;
   onSelectSession: (session: SessionInfo, isRestore?: boolean) => void;
   initialSessionId?: string | null;
   onInitialRestoreDone?: () => void;
@@ -159,7 +160,7 @@ function PiAgentTitle() {
 
   return (
     <button
-      data-hit="44"
+      data-hit
       onClick={handleClick}
       style={{
         background: "none", border: "none", padding: 0, cursor: "default",
@@ -185,7 +186,7 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   const narrow = useShellNarrowLayout();
   return (
     <button
-      data-hit="44"
+      data-hit
       onClick={onClick}
       aria-pressed={active}
       style={{
@@ -219,7 +220,7 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   );
 }
 
-export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, hiddenMainViews = [], mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
+export function SessionSidebar({ selectedSession, selectedSessionId, openSessionIds, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, hiddenMainViews = [], mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
   const scopeCwd = scope?.cwd;
   const scopeSourcesKey = scope?.sources?.join(",") ?? "";
   const scopeSources = useMemo(
@@ -819,7 +820,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
             {onOpenSearch && (
               <Tooltip content={`${t("Command palette")} (⌘K)`}>
               <button
-                data-hit="44"
+                data-hit
                 onClick={onOpenSearch}
                 style={{
                   display: "flex", alignItems: "center", justifyContent: "center",
@@ -935,7 +936,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
           <Tooltip content={t("Only today's sessions")}>
             <button
               type="button"
-              data-hit="44"
+              data-hit
               aria-label={t("Only today's sessions")}
               aria-pressed={todayOnly}
               disabled={todaySessions === null}
@@ -979,6 +980,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
         perCwdSessions={todayOnly ? todayView.groups : perCwdSessions}
         selectedSessionId={selectedSessionId}
         activeSession={selectedSession && matchesSessionDate(selectedSession.modified, dateRange) ? selectedSession : null}
+        openSessionIds={openSessionIds}
 
         onCwdHeaderRef={(cwd, el) => { cwdHeaderRefs.current[cwd] = el; }}
         onToggleExpand={handleToggleExpand}
@@ -1005,7 +1007,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, onSelectSes
             <>
               <Tooltip content={t("Collapse all")}>
               <button
-                data-hit="44"
+                data-hit
                 onClick={triggerCollapseAll}
                 aria-label={t("Collapse all")}
                 disabled={explorerExpandedCount === 0 && !explorerCollapseDone}

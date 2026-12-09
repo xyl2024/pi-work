@@ -50,7 +50,7 @@ export function RefreshIconButton({
     <Tooltip content={tip}>
       <button
         type="button"
-        data-hit="44"
+        data-hit
         data-hit-surface
         onClick={handleClick}
         disabled={disabled}

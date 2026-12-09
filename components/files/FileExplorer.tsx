@@ -403,12 +403,14 @@ function TreeNode({
               ? []
               : [{ key: "duplicate", label: t("Duplicate"), onSelect: () => { void onDuplicate(); } }]),
             { key: "rename", label: t("Rename"), onSelect: () => { setRenameValue(node.name); setRenameError(null); setRenaming(true); } },
-            { key: "move_to", label: t("Move to…"), onSelect: () => setMoveOpen(true) },
+            ...(narrow
+              ? [{ key: "move_to", label: t("Move to…"), onSelect: () => setMoveOpen(true) }]
+              : []),
             { key: "delete", label: t("Delete"), destructive: true, onSelect: () => { onDelete(); } },
           ]),
     ];
     cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
-  }, [node, cwd, t, copyText, onOpenFile, onDelete, cm, startCreate, handleUpload, onDuplicate, readOnly]);
+  }, [node, cwd, t, copyText, onOpenFile, onDelete, cm, startCreate, handleUpload, onDuplicate, readOnly, narrow]);
 
   const submitRename = useCallback(async () => {
     const v = validateFileName(renameValue);

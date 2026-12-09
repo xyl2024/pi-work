@@ -237,6 +237,7 @@ export const chat = {
   "Save & replace": "保存并替换",
   "Save failed": "保存失败",
   "Copy message": "复制消息",
+  "Copy code": "复制代码",
   "Collapse message": "折叠",
   "Show skill content": "展开技能内容",
   "Hide skill content": "收起技能内容",

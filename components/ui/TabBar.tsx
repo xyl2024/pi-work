@@ -62,7 +62,7 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onContextMe
         return (
           <div
             key={tab.id}
-            data-hit="44"
+            data-hit
             data-tab-id={tab.id}
             onClick={() => onSelectTab(tab.id)}
             onDoubleClick={(e) => {
@@ -82,7 +82,7 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onContextMe
             <Tooltip content={t("Close")}>
               <button
                 type="button"
-                data-hit="44"
+                data-hit
                 aria-label={`${t("Close")} ${displayLabel}`}
                 onClick={(e) => {
                   e.stopPropagation();

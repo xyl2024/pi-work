@@ -1,5 +1,6 @@
 export const sessions = {
   "Session menu": "会话菜单",
+  "Open in a tab": "已在标签中打开",
   "Loading projects...": "正在加载项目...",
   "No projects yet": "暂无项目",
   "Only today's sessions": "仅看今日会话",
