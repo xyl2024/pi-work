@@ -1357,7 +1357,6 @@ span.linenumber {
     top: 0;
     left: 0;
     bottom: 0;
-    width: var(--narrow-drawer-width);
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
   [data-h5-shell] .sidebar-container.sidebar-open {
