@@ -154,7 +154,7 @@ describe("wechat inbound runs on the channel execution config", () => {
     });
   });
 
-  it("re-sends model and reasoning when continuing the channel's session", async () => {
+  it("re-applies the whole execution config when continuing the channel's session", async () => {
     mocks.getChannel.mockReturnValue(
       channelRecord({
         currentSessionId: "existing-session",
@@ -168,14 +168,20 @@ describe("wechat inbound runs on the channel execution config", () => {
 
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "follow up" });
 
-    const spec = specOf();
-    expect(spec).toMatchObject({
+    expect(specOf()).toMatchObject({
       model: { provider: "anthropic", modelId: "claude-x" },
       thinkingLevel: "high",
+      toolNames: ["bash"],
+      sandboxPolicy: { mode: "full-access", approval: "never" },
+      applyExecutionOnReuse: true,
       session: { kind: "reuse", sessionId: "existing-session" },
     });
-    expect(spec.toolNames).toBeUndefined();
-    expect(spec.sandboxPolicy).toBeUndefined();
+  });
+
+  it("opts a cold start into the same re-apply so the next reuse keeps working", async () => {
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(specOf()).toMatchObject({ applyExecutionOnReuse: true, session: { kind: "fresh" } });
   });
 
   it("lets pi pick the model when the channel's model no longer exists", async () => {

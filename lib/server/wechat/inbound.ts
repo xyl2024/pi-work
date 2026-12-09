@@ -174,7 +174,9 @@ async function processMessage(
         ? { model: { provider: effective.modelProvider, modelId: effective.modelId } }
         : {}),
       ...(isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
-      ...(coldStart ? { toolNames: effective.toolNames, sandboxPolicy: effective.sandboxPolicy } : {}),
+      toolNames: effective.toolNames,
+      sandboxPolicy: effective.sandboxPolicy,
+      applyExecutionOnReuse: true,
       source: "user",
       purpose: "channel",
       origin,

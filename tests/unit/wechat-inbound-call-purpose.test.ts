@@ -136,8 +136,8 @@ describe("wechat inbound call attribution", () => {
       source: "user",
       purpose: "channel",
       session: { kind: "reuse", sessionId: "existing-session" },
+      applyExecutionOnReuse: true,
       origin: { kind: "channel", channelId: "ch-1", provider: "wechat", name: "测试频道" },
     });
-    expect(spec.toolNames).toBeUndefined();
   });
 });
