@@ -19,7 +19,7 @@ export type CwdSettingsPageRenderer = (context: CwdSettingsPageContext) => React
 
 export const CWD_SETTINGS_PAGES = {
   sessions: () => <SessionsSection />,
-  tools: () => <ToolsSection />,
+  tools: ({ cwd }) => <ToolsSection cwd={cwd} />,
   alias: ({ cwd }) => <AliasSection cwd={cwd} />,
   icon: () => <IconSection />,
   memory: () => <MemorySection />,
