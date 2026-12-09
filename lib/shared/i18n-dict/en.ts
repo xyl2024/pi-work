@@ -305,6 +305,11 @@ export const EN_TRANSLATIONS = {
 
   "Expand {n} lines": "Expand {n} lines",
   "Truncated, {total} lines in total": "Truncated, {total} lines in total",
+  "Copy code": "Copy code",
+  "Move to…": "Move to…",
+
+  "Half screen": "Half screen",
+  "Full screen": "Full screen",
 
   "MCP services": "MCP services",
   "Open MCP services": "Open MCP services",
@@ -338,8 +343,4 @@ export const EN_TRANSLATIONS = {
   "Failed to load MCP servers": "Failed to load MCP servers",
   "Run": "Run",
   "Running...": "Running...",
-  "Copy code": "Copy code",
-  "Move to…": "Move to…",
-  "Half screen": "Half screen",
-  "Full screen": "Full screen",
 } as const;
