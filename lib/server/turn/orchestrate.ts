@@ -55,6 +55,7 @@ export interface RunTurnSpec {
   purpose?: CallPurpose;
   session?: TurnSessionPolicy;
   sandboxPolicy?: SandboxPolicy;
+  applyExecutionOnReuse?: boolean;
   timeoutMs: number;
   abortSources?: TurnAbortSource[];
   confirmStop?: boolean;
@@ -182,6 +183,14 @@ export async function runTurn(spec: RunTurnSpec, createSession: TurnSessionFacto
     }
     if (spec.thinkingLevel !== undefined) {
       await session.send({ type: "set_thinking_level", level: spec.thinkingLevel });
+    }
+    if (policy.kind === "reuse" && spec.applyExecutionOnReuse === true) {
+      if (spec.toolNames !== undefined) {
+        await session.send({ type: "set_tools", toolNames: spec.toolNames });
+      }
+      if (spec.sandboxPolicy) {
+        await session.send({ type: "set_sandbox_mode", mode: spec.sandboxPolicy.mode });
+      }
     }
   } catch (error) {
     session.destroy();

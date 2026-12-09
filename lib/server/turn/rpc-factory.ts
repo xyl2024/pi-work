@@ -33,6 +33,7 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
       ...(spec.origin ? { origin: spec.origin } : {}),
       ...(spec.session ? { session: spec.session } : {}),
       ...(spec.sandboxPolicy ? { sandboxPolicy: spec.sandboxPolicy } : {}),
+      ...(spec.applyExecutionOnReuse ? { applyExecutionOnReuse: true } : {}),
       ...(spec.abortSources ? { abortSources: spec.abortSources } : {}),
       ...(spec.confirmStop ? { confirmStop: true } : {}),
       ...(spec.onSession ? { onSession: spec.onSession } : {}),
