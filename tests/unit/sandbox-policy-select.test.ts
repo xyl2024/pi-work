@@ -205,3 +205,58 @@ describe("ExecutionSandboxPolicySelect", () => {
     expect(onChange).toHaveBeenCalledWith({ mode: "workspace-write", approval: "never" });
   });
 });
+
+describe("SandboxPolicySelect with a given option set", () => {
+  const CHANNEL_OPTIONS = [
+    { value: { mode: "full-access", approval: "never" } as SandboxPolicy, labelKey: "channels.sandboxFullAccess" },
+    { value: { mode: "workspace-write", approval: "never" } as SandboxPolicy, labelKey: "channels.sandboxAutoDeny" },
+  ];
+
+  it("offers only the tiers it was handed, each as one sentence", async () => {
+    await render(
+      createElement(SandboxPolicySelect, {
+        value: { mode: "workspace-write", approval: "never" },
+        onChange: () => {},
+        options: CHANNEL_OPTIONS,
+      }),
+    );
+    click(trigger());
+
+    expect(menuItems("menuitemradio").map((button) => button.textContent)).toEqual([
+      "Full access",
+      "Auto-deny risky actions",
+    ]);
+    expect(menuItems("menuitemcheckbox")).toHaveLength(0);
+    expect(container.textContent).not.toContain("Read-only");
+    expect(container.textContent).not.toContain("Ask before approving");
+  });
+
+  it("reports the whole policy of the tier that was picked", async () => {
+    const onChange = vi.fn();
+    await render(
+      createElement(SandboxPolicySelect, {
+        value: { mode: "full-access", approval: "never" },
+        onChange,
+        options: CHANNEL_OPTIONS,
+      }),
+    );
+    click(trigger());
+    click(modeButton("Auto-deny risky actions"));
+
+    expect(onChange).toHaveBeenCalledWith({ mode: "workspace-write", approval: "never" });
+  });
+
+  it("marks the tier the channel is on", async () => {
+    await render(
+      createElement(SandboxPolicySelect, {
+        value: { mode: "full-access", approval: "never" },
+        onChange: () => {},
+        options: CHANNEL_OPTIONS,
+      }),
+    );
+    click(trigger());
+
+    expect(modeButton("Full access").getAttribute("aria-checked")).toBe("true");
+    expect(modeButton("Auto-deny risky actions").getAttribute("aria-checked")).toBe("false");
+  });
+});

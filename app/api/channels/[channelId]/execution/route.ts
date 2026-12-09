@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import { pushActivity } from "@/lib/server/channels/activity";
 import { getChannel, updateChannel, type ChannelPatch } from "@/lib/server/channels";
 import { validateWorkspaceId, WorkspaceError } from "@/lib/server/channels/workspace";
-import { isChannelSandboxOption } from "@/lib/shared/channel-execution-config";
+import { channelExecutionChangeSummary } from "@/lib/shared/channel-config-change";
+import {
+  channelExecutionConfigOf,
+  isChannelSandboxOption,
+} from "@/lib/shared/channel-execution-config";
 import { THINKING_LEVEL_ORDER } from "@/lib/shared/thinking-level-utils";
 import type { ToolSelection } from "@/lib/shared/types";
 
@@ -23,7 +28,8 @@ function badRequest(error: string) {
 
 export async function POST(req: Request, { params }: Params) {
   const { channelId } = await params;
-  if (!getChannel(channelId)) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const before = getChannel(channelId);
+  if (!before) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
   let body: Record<string, unknown>;
   try {
@@ -77,5 +83,10 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const channel = updateChannel(channelId, patch);
-  return channel ? NextResponse.json({ channel }) : NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!channel) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const detail = channelExecutionChangeSummary(channelExecutionConfigOf(before), channelExecutionConfigOf(channel));
+  if (detail) pushActivity(channelId, { kind: "config_changed", detail });
+
+  return NextResponse.json({ channel });
 }

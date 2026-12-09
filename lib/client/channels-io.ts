@@ -65,12 +65,7 @@ export async function switchChannelWorkspace(
   channelId: string,
   workspaceId: string,
 ): Promise<void> {
-  const res = await fetch(`/api/channels/${channelId}/workspace`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ workspaceId }),
-  });
-  if (!res.ok) throw new Error(await errorCode(res));
+  await updateChannelExecution(channelId, { workspaceId });
 }
 
 export interface ChannelStatusDetail {

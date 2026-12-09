@@ -5,7 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { AnimatedPopover } from "@/components/ui/AnimatedPopover";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "@/components/ui/icons";
 import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
-import { SandboxPolicySelect } from "@/components/sandbox/SandboxPolicySelect";
+import { SandboxPolicySelect, type SandboxPolicyOption } from "@/components/sandbox/SandboxPolicySelect";
 import { ToolsPickerModal } from "@/components/chat/ToolsPickerModal";
 import {
   pickClosestAvailableThinkingLevel,
@@ -134,11 +134,13 @@ export function ExecutionModelSelect({
   value,
   meta,
   error,
+  emptyLabel,
   onChange,
 }: {
   value: ExecutionModelValue;
   meta: SchedulerModelMeta | null;
   error?: string | null;
+  emptyLabel?: string;
   onChange: (change: ExecutionModelChange) => void;
 }) {
   const { t } = useI18n();
@@ -163,7 +165,7 @@ export function ExecutionModelSelect({
         >
           <ProviderIcon id={triggerIconId ?? ""} size={12} fallback={<ProviderGearIcon size={11} />} />
           <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
-            {isUnselected ? t("Select a model") : current?.name ?? `${value.provider}/${value.modelId}`}
+            {isUnselected ? emptyLabel ?? t("Select a model") : current?.name ?? `${value.provider}/${value.modelId}`}
           </span>
         </button>
         <ModelPickerModal
@@ -195,11 +197,13 @@ export function ExecutionThinkingSelect({
   value,
   meta,
   error,
+  emptyLabel,
   onChange,
 }: {
   value: ExecutionModelValue;
   meta: SchedulerModelMeta | null;
   error?: string | null;
+  emptyLabel?: string;
   onChange: (level: string) => void;
 }) {
   const { t } = useI18n();
@@ -213,7 +217,7 @@ export function ExecutionThinkingSelect({
     ? currentMapped != null && currentMapped !== current
       ? currentMapped
       : current
-    : t("Select a thinking level");
+    : emptyLabel ?? t("Select a thinking level");
 
   return (
     <ExecutionFieldShell label={t("Thinking level")} error={error}>
@@ -324,15 +328,17 @@ export function ExecutionToolsSelect({
 
 export function ExecutionSandboxPolicySelect({
   value,
+  options,
   onChange,
 }: {
   value: SandboxPolicy;
+  options?: readonly SandboxPolicyOption[];
   onChange: (policy: SandboxPolicy) => void;
 }) {
   const { t } = useI18n();
   return (
     <ExecutionFieldShell label={t("Sandbox mode")}>
-      <SandboxPolicySelect variant="field" value={value} onChange={onChange} />
+      <SandboxPolicySelect variant="field" value={value} options={options} onChange={onChange} />
     </ExecutionFieldShell>
   );
 }

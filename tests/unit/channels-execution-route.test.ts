@@ -3,11 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type * as ChannelsDb from "@/lib/server/channels/db";
-import type { ChannelRecord } from "@/lib/shared/channels/types";
+import type * as ChannelsActivity from "@/lib/server/channels/activity";
+import type { ChannelActivity, ChannelRecord } from "@/lib/shared/channels/types";
 import type * as ExecutionRoute from "@/app/api/channels/[channelId]/execution/route";
 
 let dir: string;
 let db: typeof ChannelsDb;
+let activity: typeof ChannelsActivity;
 let POST: typeof ExecutionRoute.POST;
 
 function resetDb(): void {
@@ -32,6 +34,7 @@ beforeEach(async () => {
   process.env.PI_WORK_CHANNELS_DB = join(dir, "channels.db");
   resetDb();
   db = await import("@/lib/server/channels/db");
+  activity = await import("@/lib/server/channels/activity");
   POST = (await import("@/app/api/channels/[channelId]/execution/route")).POST;
 });
 
@@ -155,5 +158,57 @@ describe("POST /api/channels/:id/execution", () => {
 
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "not_found" });
+  });
+});
+
+describe("config change activity", () => {
+  function changes(channelId: string): ChannelActivity[] {
+    return activity.listActivity(channelId).filter((event) => event.kind === "config_changed");
+  }
+
+  it("records one line naming what changed", async () => {
+    const channel = db.createChannel("频道");
+
+    await post(channel.id, { toolNames: ["bash", "read", "edit"] });
+
+    const [event] = changes(channel.id);
+    expect(event?.detail).toBe("工具集：全部工具 → [bash, read, edit]");
+  });
+
+  it("records the sandbox tiers in the same two sentences the panel offers", async () => {
+    const channel = db.createChannel("频道");
+
+    await post(channel.id, { sandboxPolicy: { mode: "full-access", approval: "never" } });
+
+    expect(changes(channel.id)[0]?.detail).toBe("沙箱：自动拒绝危险动作 → 完全访问");
+  });
+
+  it("records the working directory and resets the session", async () => {
+    const channel = db.createChannel("频道");
+    db.updateChannel(channel.id, { currentSessionId: "session-1" });
+
+    await post(channel.id, { workspaceId: dir });
+
+    expect(db.getChannel(channel.id)?.currentSessionId).toBeNull();
+    expect(changes(channel.id)[0]?.detail).toBe(`工作目录：未设置 → ${dir}`);
+  });
+
+  it("records nothing when the patch changes nothing", async () => {
+    const channel = db.createChannel("频道");
+
+    await post(channel.id, {
+      toolNames: "all",
+      sandboxPolicy: { mode: "workspace-write", approval: "never" },
+    });
+
+    expect(changes(channel.id)).toEqual([]);
+  });
+
+  it("records nothing for a rejected patch", async () => {
+    const channel = db.createChannel("频道");
+
+    await post(channel.id, { toolNames: "bash" });
+
+    expect(changes(channel.id)).toEqual([]);
   });
 });

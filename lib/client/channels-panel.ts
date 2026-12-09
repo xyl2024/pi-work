@@ -15,6 +15,8 @@ import {
   startWechatLogin,
   submitWechatLoginCode,
   switchChannelWorkspace,
+  updateChannelExecution,
+  type ChannelExecutionPatch,
 } from "./channels-io";
 import { isChannelFormDraftDirty, isChannelRenameDirty, isChannelsLeaveDirty, countChannelsDraftChanges } from "@/lib/shared/channels-close";
 import { isLoginInProgress, type LoginPhase } from "@/lib/shared/channels-login";
@@ -354,13 +356,14 @@ export async function toggleChannelEnabled(
   }
 }
 
-export async function setChannelWorkspace(
+export async function setChannelExecution(
   channelId: string,
-  workspaceId: string,
+  patch: ChannelExecutionPatch,
 ): Promise<{ ok: boolean; error?: string }> {
+  const scope = channelsPanel.scope();
   try {
-    await switchChannelWorkspace(channelId, workspaceId);
-    channelsPanel.reload();
+    const channel = await updateChannelExecution(channelId, patch);
+    scope.patch({ channels: replaceChannel(scope.get().channels, channel) });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
