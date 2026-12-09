@@ -14,6 +14,7 @@ import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { listToolsForCwd } from "@/lib/client/agent-client";
 import {
   fetchChannelStatus,
+  fetchChannelWorkspaceOptions,
   fetchRecentCwds,
   type ChannelExecutionPatch,
   type ChannelStatusDetail,
@@ -35,6 +36,7 @@ import {
   useChannelsPanel,
 } from "@/lib/client/channels-panel";
 import { loginPhaseLabelKey } from "@/lib/shared/channels-login";
+import { mergeChannelWorkspaceChoices } from "@/lib/shared/channels-workspace-options";
 import { ChannelActivityFeed } from "@/components/channels/ChannelActivityFeed";
 import { ChannelExecutionConfig } from "./ChannelExecutionConfig";
 import { channelStatusLabelKey } from "./channelStatus";
@@ -99,6 +101,7 @@ export function ChannelDetailPage({
   const draft = selectChannelsDraftState(view);
 
   const [recentCwds, setRecentCwds] = useState<string[]>([]);
+  const [allowedRoots, setAllowedRoots] = useState<string[]>([]);
   const [status, setStatus] = useState<ChannelStatusDetail | null>(null);
   const [modelMeta, setModelMeta] = useState<SchedulerModelMeta | null>(null);
   const [availableTools, setAvailableTools] = useState<ToolInfo[]>([]);
@@ -120,6 +123,10 @@ export function ChannelDetailPage({
 
   useEffect(() => {
     void fetchRecentCwds().then(setRecentCwds);
+  }, []);
+
+  useEffect(() => {
+    void fetchChannelWorkspaceOptions().then(setAllowedRoots);
   }, []);
 
   useEffect(() => {
@@ -157,9 +164,11 @@ export function ChannelDetailPage({
     }
   }, [loginPhase, refreshStatus, toast, t]);
 
-  const workspaceChoices = channel?.workspaceId && !recentCwds.includes(channel.workspaceId)
-    ? [channel.workspaceId, ...recentCwds]
-    : recentCwds;
+  const workspaceChoices = mergeChannelWorkspaceChoices({
+    current: channel?.workspaceId ?? null,
+    allowedRoots,
+    recentCwds,
+  });
 
   const submitRename = useCallback(async () => {
     if (!channel) return;

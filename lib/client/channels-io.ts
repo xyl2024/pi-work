@@ -106,6 +106,13 @@ export async function fetchChannelActivity(
   return data.activity ?? [];
 }
 
+export async function fetchChannelWorkspaceOptions(): Promise<string[]> {
+  const res = await fetch("/api/channels/workspace-options", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => ({}))) as { roots?: string[] };
+  return data.roots ?? [];
+}
+
 export async function fetchRecentCwds(limit = 30): Promise<string[]> {
   const res = await fetch(`/api/sessions?limit=${limit}`, { cache: "no-store" });
   if (!res.ok) return [];
