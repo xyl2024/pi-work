@@ -103,7 +103,7 @@ function normalizeModel(
   const provider = present(config.modelProvider);
   const modelId = present(config.modelId);
   if (!provider || !modelId) return { provider: null, modelId: null, note: null };
-  if (!availability.models) return { provider, modelId, note: null };
+  if (!availability.models || availability.models.length === 0) return { provider, modelId, note: null };
   const known = availability.models.some((model) => model.provider === provider && model.id === modelId);
   if (known) return { provider, modelId, note: null };
   const fallback = availability.defaultModel;
@@ -133,7 +133,7 @@ function normalizeToolNames(
   selection: ToolSelection,
   available: readonly string[] | undefined,
 ): { toolNames: ToolSelection; note: ChannelExecutionConfigNote | null } {
-  if (selection === "all" || !available) return { toolNames: selection, note: null };
+  if (selection === "all" || !available || available.length === 0) return { toolNames: selection, note: null };
   const known = new Set(available);
   const kept = selection.filter((name) => name.endsWith("*") || known.has(name));
   if (kept.length === selection.length) return { toolNames: selection, note: null };

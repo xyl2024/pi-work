@@ -207,8 +207,7 @@ describe("normalizeChannelExecutionConfig", () => {
     expect(result.notes).toEqual([{ field: "toolNames", used: "bash, pi_work_*" }]);
   });
 
-  it("leaves every tool and untouched tool lists alone", () => {
-    expect(normalizeChannelExecutionConfig(config({ toolNames: "all" }), { toolNames: ["bash"] }).effective.toolNames).toBe("all");
+  it("leaves every tool and untouched tool lists alone", () => {    expect(normalizeChannelExecutionConfig(config({ toolNames: "all" }), { toolNames: ["bash"] }).effective.toolNames).toBe("all");
     expect(
       normalizeChannelExecutionConfig(config({ toolNames: ["gone"] }), {}).effective.toolNames,
     ).toEqual(["gone"]);
@@ -243,5 +242,32 @@ describe("normalizeChannelExecutionConfig", () => {
 
     expect(result.notes.map((note) => note.field)).toEqual(["model", "thinkingLevel", "toolNames", "sandboxPolicy"]);
     expect(input).toEqual(snapshot);
+  });
+
+  it("judges nothing against a catalog it failed to read", () => {
+    const model = normalizeChannelExecutionConfig(
+      config({ modelProvider: "anthropic", modelId: "claude-x", thinkingLevel: "high", toolNames: ["bash"] }),
+      { models: [], thinkingLevels: {}, defaultModel: null, toolNames: [] },
+    );
+
+    expect(model.effective).toEqual(
+      config({ modelProvider: "anthropic", modelId: "claude-x", thinkingLevel: "high", toolNames: ["bash"] }),
+    );
+    expect(model.notes).toEqual([]);
+  });
+
+  it("keeps wildcard-only and every-tool selections away from a catalog that bans them", () => {
+    expect(
+      normalizeChannelExecutionConfig(config({ toolNames: ["pi_work_*"] }), { toolNames: ["bash"] }).notes,
+    ).toEqual([]);
+  });
+
+  it("drops a tool selection down to nothing when every name is gone", () => {
+    const result = normalizeChannelExecutionConfig(config({ toolNames: ["gone", "lost"] }), {
+      toolNames: ["bash"],
+    });
+
+    expect(result.effective.toolNames).toEqual([]);
+    expect(result.notes).toEqual([{ field: "toolNames", used: "" }]);
   });
 });

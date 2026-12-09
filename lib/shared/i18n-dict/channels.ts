@@ -57,6 +57,7 @@ export const channels = {
   "channels.configWorkspace": "工作目录",
   "channels.configDefault": "默认（当前：{model}）",
   "channels.configDefaultUnknown": "默认",
+  "channels.configInvalid": "配置已失效，实际使用 {value}",
   "channels.sandboxFullAccess": "完全访问",
   "channels.sandboxAutoDeny": "自动拒绝危险动作",
   "channels.workspaceSwitched": "已切换工作目录，会话已重置",
