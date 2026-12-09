@@ -33,6 +33,8 @@ export const sessions = {
   "Memory": "记忆",
   "Memory management": "记忆管理",
   "Turn memory on in Settings first": "先在设置里打开记忆",
+  "Failed to save memory setting": "保存记忆设置失败",
+  "Failed to load memory settings": "加载记忆设置失败",
 
   "Set default tools": "设置默认工具",
   "Default tools for this project": "此项目的默认工具",

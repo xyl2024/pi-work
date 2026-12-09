@@ -34,6 +34,8 @@ export const EN_TRANSLATIONS = {
   "This entry was written externally, not separated by the entry separator. Deleting it loses this handwritten text; it has been backed up to a .bak file.": "This entry was written externally, not separated by the entry separator. Deleting it loses this handwritten text; it has been backed up to a .bak file.",
   "Delete failed: {error}": "Delete failed: {error}",
   "Turn memory on in Settings first": "Turn memory on in Settings first",
+  "Failed to save memory setting": "Failed to save memory setting",
+  "Failed to load memory settings": "Failed to load memory settings",
   "Set default tools": "Set default tools",
   "Default tools for this project": "Default tools for this project",
   "Open management": "Open management",
