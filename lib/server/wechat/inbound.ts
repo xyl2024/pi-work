@@ -16,7 +16,7 @@ import {
 } from "@/lib/server/channels/messages";
 import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
 import { rememberRecipient } from "@/lib/server/channels/recipients";
-import { readModelCatalog, type SchedulerModelCatalog } from "@/lib/server/execution-catalog";
+import { readModelCatalog, type ModelCatalog } from "@/lib/server/execution-catalog";
 import {
   channelExecutionConfigOf,
   isThinkingLevelOption,
@@ -32,7 +32,7 @@ const AGENT_END_TIMEOUT_MS = 5 * 60 * 1000;
 
 const MODEL_CATALOG_TTL_MS = 60 * 1000;
 
-let modelCatalogCache: { readAt: number; catalog: SchedulerModelCatalog } | null = null;
+let modelCatalogCache: { readAt: number; catalog: ModelCatalog } | null = null;
 
 async function declaredToolNames(cwd: string): Promise<string[] | undefined> {
   try {

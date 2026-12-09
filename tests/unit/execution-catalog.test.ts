@@ -5,17 +5,17 @@ import {
   readModelCatalog,
   readToolCatalog,
   readWorkspaceCatalog,
-  type SchedulerCatalogDeps,
-  type SchedulerModelCatalog,
+  type ExecutionCatalogDeps,
+  type ModelCatalog,
 } from "@/lib/server/execution-catalog";
 
-const models: SchedulerModelCatalog = {
+const models: ModelCatalog = {
   available: [{ provider: "anthropic", id: "claude-sonnet", name: "Claude Sonnet" }],
   thinkingLevels: { "anthropic:claude-sonnet": ["off", "low", "high"] },
   defaultModel: { provider: "anthropic", modelId: "claude-sonnet" },
 };
 
-const deps = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
+const deps = (overrides: ExecutionCatalogDeps = {}): ExecutionCatalogDeps => ({
   readModels: async () => models,
   listTools: async () => [{ name: "read", description: "read a file" }],
   readCwdToolSelection: () => ["read"],
