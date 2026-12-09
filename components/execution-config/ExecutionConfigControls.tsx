@@ -134,12 +134,14 @@ export function ExecutionModelSelect({
   value,
   meta,
   error,
+  hint,
   emptyLabel,
   onChange,
 }: {
   value: ExecutionModelValue;
   meta: SchedulerModelMeta | null;
   error?: string | null;
+  hint?: string;
   emptyLabel?: string;
   onChange: (change: ExecutionModelChange) => void;
 }) {
@@ -156,7 +158,7 @@ export function ExecutionModelSelect({
   const triggerIconId = resolveProviderIcon(current?.provider, current?.id, modelIcons);
 
   return (
-    <ExecutionFieldShell label={t("Model")} error={error}>
+    <ExecutionFieldShell label={t("Model")} error={error} hint={hint}>
       <div style={{ position: "relative" }}>
         <button
           type="button"
@@ -197,12 +199,14 @@ export function ExecutionThinkingSelect({
   value,
   meta,
   error,
+  hint,
   emptyLabel,
   onChange,
 }: {
   value: ExecutionModelValue;
   meta: SchedulerModelMeta | null;
   error?: string | null;
+  hint?: string;
   emptyLabel?: string;
   onChange: (level: string) => void;
 }) {
@@ -220,7 +224,7 @@ export function ExecutionThinkingSelect({
     : emptyLabel ?? t("Select a thinking level");
 
   return (
-    <ExecutionFieldShell label={t("Thinking level")} error={error}>
+    <ExecutionFieldShell label={t("Thinking level")} error={error} hint={hint}>
       <div ref={rootRef} style={{ position: "relative" }}>
         <button
           type="button"
@@ -277,6 +281,7 @@ export function ExecutionToolsSelect({
   onRetry,
   onChange,
   error,
+  hint,
 }: {
   toolSelection: ToolSelection;
   availableTools: ToolInfo[];
@@ -287,6 +292,7 @@ export function ExecutionToolsSelect({
   onRetry: () => Promise<void>;
   onChange: (selection: ToolSelection) => void;
   error?: string | null;
+  hint?: string;
 }) {
   const { t } = useI18n();
   const { open, setOpen, rootRef } = useDropdown();
@@ -301,7 +307,7 @@ export function ExecutionToolsSelect({
         : t("Custom selection ({count}/{total})", { count: selectedCount, total: availableTools.length });
 
   return (
-    <ExecutionFieldShell label={t("Tool set")} error={error}>
+    <ExecutionFieldShell label={t("Tool set")} error={error} hint={hint}>
       <div ref={rootRef} style={{ position: "relative" }}>
         <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
           <PuzzleIcon size={11} style={{ flexShrink: 0 }} />
@@ -329,15 +335,17 @@ export function ExecutionToolsSelect({
 export function ExecutionSandboxPolicySelect({
   value,
   options,
+  hint,
   onChange,
 }: {
   value: SandboxPolicy;
   options?: readonly SandboxPolicyOption[];
+  hint?: string;
   onChange: (policy: SandboxPolicy) => void;
 }) {
   const { t } = useI18n();
   return (
-    <ExecutionFieldShell label={t("Sandbox mode")}>
+    <ExecutionFieldShell label={t("Sandbox mode")} hint={hint}>
       <SandboxPolicySelect variant="field" value={value} options={options} onChange={onChange} />
     </ExecutionFieldShell>
   );

@@ -12,7 +12,14 @@ import {
 } from "@/components/execution-config/ExecutionConfigControls";
 import type { ChannelExecutionPatch } from "@/lib/client/channels-io";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
-import { CHANNEL_SANDBOX_OPTIONS } from "@/lib/shared/channel-execution-config";
+import {
+  CHANNEL_SANDBOX_OPTIONS,
+  channelExecutionConfigOf,
+  channelSandboxEquals,
+  normalizeChannelExecutionConfig,
+  type ChannelExecutionAvailability,
+  type ChannelExecutionConfigNote,
+} from "@/lib/shared/channel-execution-config";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
 
@@ -173,6 +180,29 @@ export function ChannelExecutionConfig({
   const followingDefault = defaultModelName
     ? t("channels.configDefault", { model: defaultModelName })
     : t("channels.configDefaultUnknown");
+  const availability: ChannelExecutionAvailability = {
+    ...(modelMeta
+      ? {
+          models: modelMeta.modelList.map(({ provider, id }) => ({ provider, id })),
+          thinkingLevels: modelMeta.thinkingLevels,
+          defaultModel: modelMeta.defaultModel,
+        }
+      : {}),
+    ...(!toolsLoading && !toolsError ? { toolNames: availableTools.map((tool) => tool.name) } : {}),
+  };
+  const { effective, notes } = normalizeChannelExecutionConfig(channelExecutionConfigOf(channel), availability);
+  const sandboxLabel = (policy: typeof effective.sandboxPolicy) =>
+    t(
+      CHANNEL_SANDBOX_OPTIONS.find((option) => channelSandboxEquals(option.value, policy))?.labelKey ??
+        "channels.sandboxAutoDeny",
+    );
+  const usedLabel = (note: ChannelExecutionConfigNote): string => {
+    if (note.field === "model") return defaultModelName ?? note.used ?? t("channels.configDefaultUnknown");
+    if (note.field === "thinkingLevel") return note.used || t("channels.configDefaultUnknown");
+    if (note.field === "toolNames") return note.used || t("No tools");
+    return sandboxLabel(effective.sandboxPolicy);
+  };
+  const hints = new Map(notes.map((note) => [note.field, t("channels.configInvalid", { value: usedLabel(note) })]));
   const model = {
     provider: channel.modelProvider,
     modelId: channel.modelId,
@@ -191,6 +221,7 @@ export function ChannelExecutionConfig({
         value={model}
         meta={modelMeta}
         emptyLabel={followingDefault}
+        hint={hints.get("model")}
         onChange={(change) =>
           onChange({
             modelProvider: change.provider,
@@ -203,11 +234,13 @@ export function ChannelExecutionConfig({
         value={model}
         meta={modelMeta}
         emptyLabel={followingDefault}
+        hint={hints.get("thinkingLevel")}
         onChange={(thinkingLevel) => onChange({ thinkingLevel })}
       />
       <ExecutionSandboxPolicySelect
         value={channel.sandboxPolicy}
         options={CHANNEL_SANDBOX_OPTIONS}
+        hint={hints.get("sandboxPolicy")}
         onChange={(sandboxPolicy) => onChange({ sandboxPolicy })}
       />
       <ExecutionToolsSelect
@@ -218,6 +251,7 @@ export function ChannelExecutionConfig({
         customExpanded={customExpanded}
         onToggleCustomExpanded={() => setCustomExpanded((value) => !value)}
         onRetry={async () => onRetryTools()}
+        hint={hints.get("toolNames")}
         onChange={(toolNames) => onChange({ toolNames })}
       />
     </div>

@@ -202,6 +202,55 @@ describe("ChannelExecutionConfig", () => {
     expect(onChange).toHaveBeenCalledWith({ toolNames: ["read", "edit"] });
   });
 
+  it("says which model actually runs when the configured one is gone", async () => {
+    await render(channel({ modelProvider: "anthropic", modelId: "claude-gone" }));
+
+    expect(field("Model").textContent).toContain("Config is invalid, using Sonnet");
+    expect(field("Thinking level").textContent).not.toContain("Config is invalid");
+    expect(field("Sandbox mode").textContent).not.toContain("Config is invalid");
+  });
+
+  it("says which thinking level actually runs when the model rejects the configured one", async () => {
+    await render(channel({ modelProvider: "openai", modelId: "gpt-5", thinkingLevel: "high" }), {
+      ...META,
+      thinkingLevels: { ...META.thinkingLevels, "openai:gpt-5": ["off", "low"] },
+    });
+
+    expect(field("Thinking level").textContent).toContain("Config is invalid, using low");
+    expect(field("Model").textContent).not.toContain("Config is invalid");
+  });
+
+  it("says which tools actually run once names disappear", async () => {
+    await render(channel({ toolNames: ["bash", "gone"] }));
+
+    expect(field("Tool set").textContent).toContain("Config is invalid, using bash");
+  });
+
+  it("keeps quiet about tool names while the catalog is still loading", async () => {
+    const element: ReactElement = createElement(ChannelExecutionConfig, {
+      channel: channel({ toolNames: ["bash", "gone"] }),
+      modelMeta: META,
+      availableTools: [],
+      toolsLoading: true,
+      toolsError: null,
+      workspaceCwds: ["/work/team"],
+      workspaceBroken: false,
+      onRetryTools: () => {},
+      onChange,
+    });
+    await act(async () => {
+      root.render(createElement(I18nProvider, null, element));
+    });
+
+    expect(field("Tool set").textContent).not.toContain("Config is invalid");
+  });
+
+  it("says which sandbox tier actually runs when the stored value is not one of the two", async () => {
+    await render(channel({ sandboxPolicy: { mode: "workspace-write", approval: "ask" } }));
+
+    expect(field("Sandbox mode").textContent).toContain("Config is invalid, using Auto-deny risky actions");
+  });
+
   it("offers the recent working directories and saves the picked one", async () => {
     await render();
 

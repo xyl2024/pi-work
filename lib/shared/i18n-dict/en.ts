@@ -189,6 +189,7 @@ export const EN_TRANSLATIONS = {
   "channels.configWorkspace": "Working directory",
   "channels.configDefault": "Default (now: {model})",
   "channels.configDefaultUnknown": "Default",
+  "channels.configInvalid": "Config is invalid, using {value}",
   "channels.sandboxFullAccess": "Full access",
   "channels.sandboxAutoDeny": "Auto-deny risky actions",
   "channels.workspaceSwitched": "Working directory switched; the session was reset",

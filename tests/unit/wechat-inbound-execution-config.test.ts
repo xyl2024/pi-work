@@ -215,6 +215,59 @@ describe("wechat inbound runs on the channel execution config", () => {
     expect(specOf().sandboxPolicy).toEqual({ mode: "workspace-write", approval: "never" });
   });
 
+  it("degrades every stale field without writing the channel record back", async () => {
+    const stale = channelRecord({
+      currentSessionId: "existing-session",
+      modelProvider: "anthropic",
+      modelId: "claude-gone",
+      thinkingLevel: "max",
+      toolNames: ["gone"],
+      sandboxPolicy: { mode: "read-only", approval: "never" },
+    });
+    const snapshot = JSON.parse(JSON.stringify(stale));
+    mocks.getChannel.mockReturnValue(stale);
+
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(specOf()).toMatchObject({
+      thinkingLevel: "low",
+      sandboxPolicy: { mode: "workspace-write", approval: "never" },
+      session: { kind: "reuse", sessionId: "existing-session" },
+    });
+    expect(specOf().model).toBeUndefined();
+    expect(stale).toEqual(snapshot);
+    expect(mocks.updateChannel).not.toHaveBeenCalled();
+    expect(mocks.sendTextMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "channel reply" }));
+    expect(mocks.markProcessed).toHaveBeenCalledWith("ch-1", "message-key");
+  });
+
+  it("still replies when the model catalog cannot be read", async () => {
+    mocks.readModelCatalog.mockRejectedValue(new Error("catalog down"));
+    mocks.getChannel.mockReturnValue(
+      channelRecord({ modelProvider: "anthropic", modelId: "claude-x", thinkingLevel: "high" }),
+    );
+
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(specOf()).toMatchObject({ model: { provider: "anthropic", modelId: "claude-x" }, thinkingLevel: "high" });
+    expect(mocks.sendTextMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "channel reply" }));
+  });
+
+  it("keeps the channel's picks when the catalog comes back empty", async () => {
+    mocks.readModelCatalog.mockResolvedValue({
+      catalog: { available: [], thinkingLevels: {}, defaultModel: null },
+      error: "models.json unreadable",
+    });
+    mocks.getChannel.mockReturnValue(
+      channelRecord({ modelProvider: "anthropic", modelId: "claude-x", thinkingLevel: "high" }),
+    );
+
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(specOf()).toMatchObject({ model: { provider: "anthropic", modelId: "claude-x" }, thinkingLevel: "high" });
+    expect(mocks.sendTextMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "channel reply" }));
+  });
+
   it("does not probe the model catalog when the channel sets neither model nor reasoning", async () => {
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
 
