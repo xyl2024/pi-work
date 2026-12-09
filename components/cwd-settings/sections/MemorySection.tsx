@@ -1,103 +1,65 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "@/components/ui/Toast";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { SettingsNote, SettingsRow } from "@/components/settings/rows";
-import { setSettings, useEnsureSettings } from "@/hooks/settingsStore";
-import { useInstantSaveValue } from "@/hooks/useInstantSave";
+import { useInstantSave } from "@/hooks/useInstantSave";
 import { usePolledJson } from "@/hooks/usePolledJson";
-import { createInstantSave } from "@/lib/client/instant-save";
-import type { PiWorkConfig } from "@/lib/shared/config-types";
 import styles from "../CwdSettingsPanel.module.css";
 
 export const GLOBAL_MEMORY_REFRESH_MS = 5000;
 
 interface MemoryCwdState {
+  cwd: string;
   enabled: boolean;
   globalEnabled: boolean;
 }
 
-async function readMemoryCwd(cwd: string): Promise<MemoryCwdState> {
-  const res = await fetch(`/api/memory/cwd?cwd=${encodeURIComponent(cwd)}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as MemoryCwdState;
-}
-
-async function writeMemoryCwd(cwd: string, enabled: boolean): Promise<void> {
+async function writeMemoryCwd(cwd: string, enabled: boolean): Promise<MemoryCwdState> {
   const res = await fetch("/api/memory/cwd", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ cwd, enabled }),
   });
-  if (res.ok) return;
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  const body = (await res.json().catch(() => ({}))) as Partial<MemoryCwdState> & { error?: string };
+  if (res.ok) return { cwd, enabled, globalEnabled: body.globalEnabled === true };
   throw new Error(body.error ?? `HTTP ${res.status}`);
 }
 
 export function MemorySection({ cwd }: { cwd: string }) {
   const { t } = useI18n();
   const toast = useToast();
-  const settings = useEnsureSettings();
-  const polled = usePolledJson<PiWorkConfig>("/api/settings", GLOBAL_MEMORY_REFRESH_MS);
+  const polled = usePolledJson<MemoryCwdState>(
+    `/api/memory/cwd?cwd=${encodeURIComponent(cwd)}`,
+    GLOBAL_MEMORY_REFRESH_MS,
+  );
+  const [remote, setRemote] = useState<MemoryCwdState | null>(null);
+  const loadFailureReported = useRef(false);
 
   useEffect(() => {
-    if (polled.value) setSettings(polled.value);
+    if (polled.value !== null) setRemote(polled.value);
   }, [polled.value]);
 
-  const translate = useRef(t);
-  translate.current = t;
-  const notify = useRef(toast);
-  notify.current = toast;
-
-  const report = useCallback((messageKey: string, error: unknown) => {
-    const detail = error instanceof Error && error.message ? error.message : undefined;
-    notify.current.show({ kind: "error", message: translate.current(messageKey), description: detail });
-  }, []);
-
-  const reportSaveFailure = useCallback(
-    (error: unknown) => report("Failed to save memory setting", error),
-    [report],
-  );
-
-  const saver = useMemo(
-    () =>
-      createInstantSave<boolean>({
-        initial: false,
-        write: (enabled) => writeMemoryCwd(cwd, enabled),
-        report: reportSaveFailure,
-      }),
-    [cwd, reportSaveFailure],
-  );
-
-  const snapshot = useInstantSaveValue(saver);
-  const [remote, setRemote] = useState<MemoryCwdState | null>(null);
-
-  useEffect(() => () => saver.dispose(), [saver]);
+  const memory = useInstantSave<boolean>({
+    initial: false,
+    stored: remote?.enabled,
+    write: async (enabled) => setRemote(await writeMemoryCwd(cwd, enabled)),
+    report: (error) => {
+      const detail = error instanceof Error && error.message ? error.message : undefined;
+      toast.show({ kind: "error", message: t("Failed to save memory setting"), description: detail });
+    },
+  });
 
   useEffect(() => {
-    if (remote === null) return;
-    saver.reset(remote.enabled);
-  }, [saver, remote]);
+    if (!polled.failed || loadFailureReported.current) return;
+    loadFailureReported.current = true;
+    toast.show({ kind: "error", message: t("Failed to load memory settings") });
+  }, [polled.failed, toast, t]);
 
-  const globalEnabled = settings !== null ? settings.memory.enabled === true : remote?.globalEnabled === true;
-
-  useEffect(() => {
-    let cancelled = false;
-    readMemoryCwd(cwd)
-      .then((next) => {
-        if (!cancelled) setRemote(next);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) report("Failed to load memory settings", error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cwd, globalEnabled, report]);
-
-  const on = globalEnabled && snapshot.value;
+  const globalEnabled = remote?.globalEnabled === true;
+  const on = globalEnabled && memory.value;
 
   return (
     <div className={styles.section}>
@@ -108,7 +70,7 @@ export function MemorySection({ cwd }: { cwd: string }) {
         <ToggleSwitch
           on={on}
           disabled={!globalEnabled || remote === null}
-          onChange={(next) => saver.set(next)}
+          onChange={(next) => memory.set(next)}
           label={t("Memory")}
         />
       </SettingsRow>
