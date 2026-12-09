@@ -55,6 +55,7 @@ export interface AgentHostSessionOptions {
   sandboxPolicy?: SandboxPolicy;
   assistant?: boolean;
   executionOwnership?: ExecutionOwnership;
+  channelId?: string;
 }
 
 export interface AgentHostOpenSessionRequest {

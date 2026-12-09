@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   openSubagentChildSession: vi.fn(),
   resolveSessionSandboxPolicy: vi.fn(),
   readSessionHeader: vi.fn(),
+  getChannel: vi.fn(),
+  readModelCatalog: vi.fn(),
   supervisor: { link: vi.fn() },
 }));
 
@@ -37,6 +39,14 @@ vi.mock("@/lib/server/agent-host/supervisor", () => ({
 
 vi.mock("@/lib/server/session-permission-visibility", () => ({
   resolveSessionSandboxPolicy: mocks.resolveSessionSandboxPolicy,
+}));
+
+vi.mock("@/lib/server/channels", () => ({
+  getChannel: mocks.getChannel,
+}));
+
+vi.mock("@/lib/server/execution-catalog", () => ({
+  readModelCatalog: mocks.readModelCatalog,
 }));
 
 import { openSessionForRuntime, startSessionRuntime } from "@/lib/server/session-runtime-open";
@@ -106,6 +116,15 @@ beforeEach(() => {
     background: false,
   });
   mocks.startRpcSession.mockResolvedValue({ session: { source: "user" } });
+  mocks.getChannel.mockReturnValue(null);
+  mocks.readModelCatalog.mockResolvedValue({
+    catalog: {
+      available: [{ provider: "anthropic", id: "claude-sonnet", name: "Claude Sonnet" }],
+      thinkingLevels: { "anthropic:claude-sonnet": ["low", "medium", "high"] },
+      defaultModel: { provider: "anthropic", modelId: "claude-sonnet" },
+    },
+    error: null,
+  });
 });
 
 describe("opening a session for runtime in process", () => {
@@ -198,9 +217,82 @@ describe("opening a session for runtime in process", () => {
       "channel-1",
       "/sessions/child.jsonl",
       "/work",
-      undefined,
+      "all",
       "channel",
-      { executionOwnership: "caller" },
+      { executionOwnership: "caller", sandboxPolicy: { mode: "workspace-write", approval: "never" } },
+    );
+  });
+
+  it("reopens a channel session with the channel's tools and sandbox", async () => {
+    mocks.readSessionHeader.mockReturnValue({ cwd: "/work", source: "channel", channelId: "chan-1" });
+    mocks.getChannel.mockReturnValue({
+      id: "chan-1",
+      workspaceId: "/work/channel",
+      modelProvider: "anthropic",
+      modelId: "claude-sonnet",
+      thinkingLevel: "high",
+      toolNames: ["bash", "read"],
+      sandboxPolicy: { mode: "full-access", approval: "never" },
+    });
+
+    await openSessionForRuntime("channel-1");
+
+    expect(mocks.getChannel).toHaveBeenCalledWith("chan-1");
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      "channel-1",
+      "/sessions/child.jsonl",
+      "/work",
+      ["bash", "read"],
+      "channel",
+      {
+        executionOwnership: "caller",
+        sandboxPolicy: { mode: "full-access", approval: "never" },
+        model: { provider: "anthropic", modelId: "claude-sonnet" },
+        thinkingLevel: "high",
+      },
+    );
+  });
+
+  it("falls back to the channel defaults when the channel is gone", async () => {
+    mocks.readSessionHeader.mockReturnValue({ cwd: "/work", source: "channel", channelId: "chan-1" });
+
+    await openSessionForRuntime("channel-1");
+
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      "channel-1",
+      "/sessions/child.jsonl",
+      "/work",
+      "all",
+      "channel",
+      { executionOwnership: "caller", sandboxPolicy: { mode: "workspace-write", approval: "never" } },
+    );
+  });
+
+  it("drops a channel model that the catalog no longer offers", async () => {
+    mocks.readSessionHeader.mockReturnValue({ cwd: "/work", source: "channel", channelId: "chan-1" });
+    mocks.getChannel.mockReturnValue({
+      id: "chan-1",
+      workspaceId: "/work/channel",
+      modelProvider: "openai",
+      modelId: "gone-model",
+      thinkingLevel: "high",
+      toolNames: "all",
+      sandboxPolicy: { mode: "workspace-write", approval: "never" },
+    });
+
+    await openSessionForRuntime("channel-1");
+
+    expect(mocks.startRpcSession).toHaveBeenCalledWith(
+      "channel-1",
+      "/sessions/child.jsonl",
+      "/work",
+      "all",
+      "channel",
+      {
+        executionOwnership: "caller",
+        sandboxPolicy: { mode: "workspace-write", approval: "never" },
+        thinkingLevel: "high",
+      },
     );
   });
 

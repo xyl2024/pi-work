@@ -44,6 +44,7 @@ export type TurnSessionFactory = (
   policy: TurnSessionPolicy,
   sandboxPolicy?: SandboxPolicy,
   executionOwnership?: ExecutionOwnership,
+  channelId?: string,
 ) => Promise<AcquiredTurnSession>;
 
 export interface RunTurnSpec {
@@ -59,6 +60,7 @@ export interface RunTurnSpec {
   sandboxPolicy?: SandboxPolicy;
   applyExecutionOnReuse?: boolean;
   executionOwnership?: ExecutionOwnership;
+  channelId?: string;
   timeoutMs: number;
   abortSources?: TurnAbortSource[];
   confirmStop?: boolean;
@@ -177,6 +179,7 @@ export async function runTurn(spec: RunTurnSpec, createSession: TurnSessionFacto
     policy,
     spec.sandboxPolicy,
     spec.executionOwnership,
+    spec.channelId,
   );
   const ids = { sessionId, realSessionId };
 

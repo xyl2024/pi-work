@@ -178,6 +178,7 @@ async function processMessage(
       sandboxPolicy: effective.sandboxPolicy,
       applyExecutionOnReuse: true,
       executionOwnership: "caller",
+      channelId: channel.id,
       source: "channel",
       purpose: "channel",
       origin,

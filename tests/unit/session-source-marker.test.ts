@@ -24,6 +24,21 @@ describe("session source marker", () => {
     expect(buildSessionSourceMarkerData("channel")).toEqual({ version: 1, source: "channel" });
   });
 
+  it("keeps the channel id on a channel marker only", () => {
+    expect(buildSessionSourceMarkerData("channel", "chan-1")).toEqual({
+      version: 1,
+      source: "channel",
+      channelId: "chan-1",
+    });
+    expect(buildSessionSourceMarkerData("web", "chan-1")).toEqual({ version: 1, source: "web" });
+    expect(buildSessionSourceMarkerData("channel", null)).toEqual({ version: 1, source: "channel" });
+  });
+
+  it("accepts a marker with a channel id and rejects a non string one", () => {
+    expect(isSessionSourceMarkerData({ version: 1, source: "channel", channelId: "chan-1" })).toBe(true);
+    expect(isSessionSourceMarkerData({ version: 1, source: "channel", channelId: 7 })).toBe(false);
+  });
+
   it("accepts only version 1 markers with a known source", () => {
     expect(isSessionSourceMarkerData({ version: 1, source: "h5" })).toBe(true);
     expect(isSessionSourceMarkerData({ version: 2, source: "h5" })).toBe(false);

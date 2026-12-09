@@ -1000,6 +1000,7 @@ export interface StartRpcSessionOptions {
   sandboxPolicy?: SandboxPolicy;
   assistant?: boolean;
   executionOwnership?: ExecutionOwnership;
+  channelId?: string;
 }
 
 export async function startRpcSession(
@@ -1350,7 +1351,7 @@ export async function startRpcSession(
     if (isNewSession) {
       inner.sessionManager.appendCustomEntry(
         SESSION_SOURCE_ENTRY_TYPE,
-        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource)),
+        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource), options.channelId),
       );
     }
 

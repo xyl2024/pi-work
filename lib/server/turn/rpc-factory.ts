@@ -36,11 +36,12 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
       ...(spec.sandboxPolicy ? { sandboxPolicy: spec.sandboxPolicy } : {}),
       ...(spec.applyExecutionOnReuse ? { applyExecutionOnReuse: true } : {}),
       ...(spec.executionOwnership ? { executionOwnership: spec.executionOwnership } : {}),
+      ...(spec.channelId ? { channelId: spec.channelId } : {}),
       ...(spec.abortSources ? { abortSources: spec.abortSources } : {}),
       ...(spec.confirmStop ? { confirmStop: true } : {}),
       ...(spec.onSession ? { onSession: spec.onSession } : {}),
     },
-    async (cwd, toolNames, source, policy, sandboxPolicy, executionOwnership) => {
+    async (cwd, toolNames, source, policy, sandboxPolicy, executionOwnership, channelId) => {
       if (policy.kind === "reuse") {
         return await acquireReusedSession(policy.sessionId, {
           getLiveSession: (sessionId) => {
@@ -69,11 +70,12 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
         cwd,
         ...(toolNames !== undefined ? { toolNames } : {}),
         source: source as RpcSessionSource,
-        ...(sandboxPolicy || executionOwnership
+        ...(sandboxPolicy || executionOwnership || channelId
           ? {
               options: {
                 ...(sandboxPolicy ? { sandboxPolicy } : {}),
                 ...(executionOwnership ? { executionOwnership } : {}),
+                ...(channelId ? { channelId } : {}),
               },
             }
           : {}),

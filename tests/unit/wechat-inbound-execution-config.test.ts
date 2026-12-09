@@ -178,6 +178,12 @@ describe("wechat inbound runs on the channel execution config", () => {
     });
   });
 
+  it("marks the session it starts with the channel it came from", async () => {
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(specOf()).toMatchObject({ channelId: "ch-1", source: "channel" });
+  });
+
   it("opts a cold start into the same re-apply so the next reuse keeps working", async () => {
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
 
