@@ -5,8 +5,8 @@
 
 .panel {
   display: flex;
-  width: min(920px, calc(100vw - 40px));
-  height: min(760px, calc(100vh - 72px));
+  width: var(--panel-width, min(920px, calc(100vw - 40px)));
+  height: var(--panel-height, min(760px, calc(100vh - 72px)));
   min-height: 420px;
   overflow: hidden;
   border-radius: var(--radius-lg);

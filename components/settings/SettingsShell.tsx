@@ -31,6 +31,7 @@ export interface SettingsShellProps<SId extends string> {
   railTitleKey?: string;
   navLabelKey?: string;
   panelStyle?: CSSProperties;
+  panelClassName?: string;
   children?: ReactNode;
 }
 
@@ -46,6 +47,7 @@ export function SettingsShell<SId extends string>({
   railTitleKey = "Settings",
   navLabelKey = "Settings sections",
   panelStyle,
+  panelClassName,
   children,
 }: SettingsShellProps<SId>) {
   const { t } = useI18n();
@@ -120,7 +122,11 @@ export function SettingsShell<SId extends string>({
   );
 
   return (
-    <div style={panelStyle} className={styles.panel} data-settings-layout={layout.stage}>
+    <div
+      style={panelStyle}
+      className={[styles.panel, panelClassName].filter(Boolean).join(" ")}
+      data-settings-layout={layout.stage}
+    >
       {rail}
       <div className={styles.content}>
         <header className={styles.contentHeader}>

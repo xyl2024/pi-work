@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "@/components/ui/Toast";
 import { SecondaryButton } from "@/components/settings/controls";
-import { useInstantSaveValue } from "@/hooks/useInstantSave";
-import { createInstantSave } from "@/lib/client/instant-save";
+import { useInstantSave } from "@/hooks/useInstantSave";
 import type { ToolSelection } from "@/lib/shared/types";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import { ToolChecklist, type ToolOption } from "./ToolChecklist";
@@ -116,42 +115,29 @@ function ToolsChecklistEditor({
 }) {
   const { t } = useI18n();
   const toast = useToast();
-  const initial = useRef(initialSelection);
-  const translate = useRef(t);
-  translate.current = t;
-  const notify = useRef(toast);
-  notify.current = toast;
 
-  const saver = useMemo(
-    () =>
-      createInstantSave<ToolSelection>({
-        initial: initial.current,
-        equals: selectionEquals,
-        write: async (value) => {
-          const response = await fetch("/api/cwd-tools", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cwd, selection: value }),
-          });
-          if (!response.ok) throw new Error(translate.current("Failed to save the default tools"));
-          window.dispatchEvent(new CustomEvent("cwd-tools-changed", { detail: { cwd } }));
-        },
-        report: (error) => {
-          notify.current.show({
-            kind: "error",
-            message:
-              error instanceof Error && error.message
-                ? error.message
-                : translate.current("Failed to save the default tools"),
-          });
-        },
-      }),
-    [cwd],
-  );
+  const selection = useInstantSave<ToolSelection>({
+    initial: initialSelection,
+    equals: selectionEquals,
+    write: async (value) => {
+      const response = await fetch("/api/cwd-tools", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cwd, selection: value }),
+      });
+      if (!response.ok) throw new Error(t("Failed to save the default tools"));
+      window.dispatchEvent(new CustomEvent("cwd-tools-changed", { detail: { cwd } }));
+    },
+    report: (error) => {
+      toast.show({
+        kind: "error",
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : t("Failed to save the default tools"),
+      });
+    },
+  });
 
-  const snapshot = useInstantSaveValue(saver);
-
-  useEffect(() => () => saver.dispose(), [saver]);
-
-  return <ToolChecklist tools={tools} selection={snapshot.value} onChange={saver.set} />;
+  return <ToolChecklist tools={tools} selection={selection.value} onChange={selection.set} />;
 }

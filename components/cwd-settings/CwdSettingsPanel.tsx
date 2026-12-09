@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import { SettingsShell, type PanelGroupSpec } from "@/components/settings/SettingsShell";
 import { SettingsSection } from "@/components/settings/SettingsSection";
@@ -20,12 +20,6 @@ import { CWD_SETTINGS_PAGES } from "./pages";
 import styles from "./CwdSettingsPanel.module.css";
 import modalStyles from "@/components/settings/SettingsModal.module.css";
 
-const WINDOW_STYLE = {
-  width: "min(820px, calc(100vw - 40px))",
-  height: "min(640px, calc(100vh - 72px))",
-  "--panel-rail-width": "200px",
-} as CSSProperties;
-
 export function CwdSettingsPanel({
   target,
   onClose,
@@ -40,12 +34,11 @@ export function CwdSettingsPanel({
   const { cwd, workspace } = target;
   const [activeSectionId, setActiveSectionId] = useState<CwdSettingsSectionId>(target.section);
   const alias = useCwdAlias(cwd);
-  const projectName = alias ?? basenameOf(cwd);
+  const cwdName = alias ?? basenameOf(cwd);
 
   const { requestClose, backdropStyle, panelStyle } = useModalAnimation({
     isOpen: true,
     onClose,
-    backdropAlpha: 0.45,
   });
   const layout = resolvePanelLayout(narrow);
 
@@ -67,9 +60,9 @@ export function CwdSettingsPanel({
   }, [activeSectionId]);
 
   const page = CWD_SETTINGS_PAGES[activeSectionId]({ cwd, workspace, onSelectSession });
-  const projectLabel = (
+  const cwdLabel = (
     <Tooltip content={cwd} maxWidth={480}>
-      <span className={styles.projectName}>{projectName}</span>
+      <span className={styles.cwdName}>{cwdName}</span>
     </Tooltip>
   );
 
@@ -89,11 +82,12 @@ export function CwdSettingsPanel({
         onClose={requestClose}
         isDirty={() => false}
         titleIdOf={panelTitleId}
-        railTitle={projectLabel}
+        railTitle={cwdLabel}
         navLabelKey="Project settings sections"
-        panelStyle={layout.stage === "window" ? { ...panelStyle, ...WINDOW_STYLE } : panelStyle}
+        panelStyle={panelStyle}
+        panelClassName={layout.stage === "window" ? styles.window : undefined}
       >
-        {layout.nav === "switcher" && <p className={styles.projectHeader}>{projectLabel}</p>}
+        {layout.nav === "switcher" && <p className={styles.cwdHeader}>{cwdLabel}</p>}
         <SettingsSection titleId={panelTitleId(activeSectionId)}>{page}</SettingsSection>
       </SettingsShell>
     </div>

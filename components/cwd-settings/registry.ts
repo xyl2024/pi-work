@@ -1,6 +1,6 @@
 import type { IconName } from "@/components/ui/icons";
 
-export type CwdSettingsGroupId = "sessions" | "project";
+export type CwdSettingsGroupId = "sessions" | "cwd";
 
 export type CwdSettingsSectionId = "sessions" | "tools" | "alias" | "icon" | "memory";
 
@@ -18,15 +18,15 @@ export interface CwdSettingsSectionSpec {
 
 export const CWD_SETTINGS_GROUPS: readonly CwdSettingsGroupSpec[] = [
   { id: "sessions", labelKey: "Sessions" },
-  { id: "project", labelKey: "Project" },
+  { id: "cwd", labelKey: "Project" },
 ];
 
 export const CWD_SETTINGS_SECTIONS: readonly CwdSettingsSectionSpec[] = [
   { id: "sessions", labelKey: "View more sessions", group: "sessions", icon: "conversationTree" },
-  { id: "tools", labelKey: "Default tools", group: "project", icon: "tool" },
-  { id: "alias", labelKey: "Project alias", group: "project", icon: "edit" },
-  { id: "icon", labelKey: "Custom icon", group: "project", icon: "palette" },
-  { id: "memory", labelKey: "Memory", group: "project", icon: "sparkle" },
+  { id: "tools", labelKey: "Default tools", group: "cwd", icon: "tool" },
+  { id: "alias", labelKey: "Project alias", group: "cwd", icon: "edit" },
+  { id: "icon", labelKey: "Custom icon", group: "cwd", icon: "palette" },
+  { id: "memory", labelKey: "Memory", group: "cwd", icon: "sparkle" },
 ];
 
 export function sectionsForCwdGroup(group: CwdSettingsGroupId): readonly CwdSettingsSectionSpec[] {
@@ -36,13 +36,3 @@ export function sectionsForCwdGroup(group: CwdSettingsGroupId): readonly CwdSett
 export const CWD_SETTINGS_SECTION_IDS: readonly CwdSettingsSectionId[] = CWD_SETTINGS_GROUPS.flatMap(
   (group) => sectionsForCwdGroup(group.id).map((section) => section.id),
 );
-
-export const DEFAULT_CWD_SETTINGS_SECTION_ID: CwdSettingsSectionId = "sessions";
-
-export function groupForCwdSection(id: CwdSettingsSectionId): CwdSettingsGroupSpec {
-  const section = CWD_SETTINGS_SECTIONS.find((item) => item.id === id);
-  if (!section) throw new Error(`cwd settings registry: no section ${id}`);
-  const group = CWD_SETTINGS_GROUPS.find((item) => item.id === section.group);
-  if (!group) throw new Error(`cwd settings registry: section ${id} has no group`);
-  return group;
-}
