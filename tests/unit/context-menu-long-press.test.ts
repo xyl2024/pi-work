@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ContextMenuProvider, useContextMenu } from "@/components/ui/ContextMenu";
+import { I18nProvider } from "@/hooks/useI18n";
+import { ToastProvider } from "@/components/ui/Toast";
+import { SessionItem } from "@/components/sessions/SessionItem";
+import type { SessionInfo } from "@/lib/shared/types";
 import { LONG_PRESS_DURATION_MS } from "@/lib/client/long-press";
 
 function MenuTarget() {
@@ -188,5 +192,116 @@ describe("the compat mouse events that follow a long press", () => {
 
     touch(target("native"), "touchstart", [{ clientX: 40, clientY: 60 }]);
     expect(menu()).toBeNull();
+  });
+});
+
+describe("session row menus", () => {
+  let rowRoot: Root | null = null;
+  let rowContainer: HTMLDivElement | null = null;
+
+  const session: SessionInfo = {
+    id: "s1",
+    name: "Refactor the parser",
+    cwd: "/home/me/pi-work",
+    path: "/home/me/.pi/sessions/s1.jsonl",
+    modified: new Date().toISOString(),
+    created: new Date().toISOString(),
+    messageCount: 3,
+    firstMessage: "Refactor the parser",
+    running: false,
+  };
+
+  afterEach(() => {
+    act(() => rowRoot?.unmount());
+    rowRoot = null;
+    rowContainer?.remove();
+    rowContainer = null;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
+  });
+
+  function stubViewport(width: number): void {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    window.matchMedia = ((query: string) => ({
+      matches: width < 768 && query.includes("max-width: 767px"),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+  }
+
+  function mountRow(openInTab: boolean, width: number): HTMLDivElement {
+    stubViewport(width);
+    rowContainer = document.createElement("div");
+    document.body.append(rowContainer);
+    rowRoot = createRoot(rowContainer);
+    act(() =>
+      rowRoot?.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(
+            ToastProvider,
+            null,
+            createElement(SessionItem, {
+              session,
+              isSelected: false,
+              openInTab,
+              onClick: () => {},
+            }),
+          ),
+        ),
+      ),
+    );
+    return rowContainer;
+  }
+
+  function rightClick(element: Element): void {
+    act(() => {
+      element.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 12, clientY: 40 }),
+      );
+    });
+  }
+
+  it("leaves the desktop right click without a row menu", () => {
+    const mounted = mountRow(false, 1400);
+
+    const row = mounted.querySelector<HTMLElement>("[data-hit-surface]");
+    if (!row) throw new Error("missing session row");
+    rightClick(row);
+
+    expect(document.querySelector("[role='menu']")).toBeNull();
+  });
+
+  it("opens the row menu from a long press on a narrow screen", () => {
+    vi.useFakeTimers();
+    const mounted = mountRow(false, 360);
+
+    const row = mounted.querySelector<HTMLElement>("[data-hit-surface]");
+    if (!row) throw new Error("missing session row");
+    rightClick(row);
+
+    expect(document.querySelector("[role='menu']")).not.toBeNull();
+    expect(document.body.textContent).toContain("Rename");
+  });
+
+  it("marks a session that already has a tab, in the drawer only", () => {
+    const narrowMount = mountRow(true, 360);
+    expect(narrowMount.querySelector("[data-session-open-tab='s1']")).not.toBeNull();
+
+    act(() => rowRoot?.unmount());
+    rowContainer?.remove();
+
+    const wideMount = mountRow(true, 1400);
+    expect(wideMount.querySelector("[data-session-open-tab='s1']")).toBeNull();
   });
 });

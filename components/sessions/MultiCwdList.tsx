@@ -40,6 +40,7 @@ interface MultiCwdListProps {
   perCwdSessions: Record<string, CwdSessionsState>;
   selectedSessionId: string | null;
   activeSession?: SessionInfo | null;
+  openSessionIds?: ReadonlySet<string>;
 
   onCwdHeaderRef: (cwd: string, el: HTMLDivElement | null) => void;
 
@@ -66,6 +67,7 @@ export function MultiCwdList({
   perCwdSessions,
   selectedSessionId,
   activeSession,
+  openSessionIds,
   onCwdHeaderRef,
   onToggleExpand,
   onSelectSession,
@@ -136,6 +138,7 @@ export function MultiCwdList({
             expanded={expanded}
             group={displayGroup}
             selectedSessionId={selectedSessionId}
+            openSessionIds={openSessionIds}
             attentionBySessionId={attentionBySessionId}
             onHeaderRef={(el) => onCwdHeaderRef(ws.cwd, el)}
             onToggleExpand={() => onToggleExpand(ws.cwd)}
@@ -187,6 +190,7 @@ interface CwdGroupProps {
   expanded: boolean;
   group: CwdSessionsState | undefined;
   selectedSessionId: string | null;
+  openSessionIds?: ReadonlySet<string>;
   attentionBySessionId: ReadonlyMap<string, SessionAttention>;
 
   onHeaderRef: (el: HTMLDivElement | null) => void;
@@ -205,6 +209,7 @@ function CwdGroup({
   expanded,
   group,
   selectedSessionId,
+  openSessionIds,
   attentionBySessionId,
   onHeaderRef,
   onToggleExpand,
@@ -284,6 +289,7 @@ function CwdGroup({
       key={key}
       session={s}
       isSelected={s.id === selectedSessionId}
+      openInTab={openSessionIds?.has(s.id) ?? false}
       onClick={() => onSelectSession(s)}
       onRenamed={onSessionRenamed}
       onDeleted={(id) => onSessionDeleted(id)}
