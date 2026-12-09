@@ -2,41 +2,56 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { ICONS } from "@/components/ui/icons";
+import { ICONS, type IconName } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/Tooltip";
-import type { SettingsLayout } from "@/lib/shared/settings-layout";
-import {
-  SETTINGS_GROUPS,
-  SETTINGS_SECTIONS,
-  sectionsForGroup,
-  type SettingsSectionId,
-} from "./registry";
-import { settingsPageTitleId } from "./SettingsSection";
+import type { PanelLayout } from "@/lib/shared/panel-layout";
 import styles from "./SettingsModal.module.css";
 
-export interface SettingsShellProps {
-  layout: SettingsLayout;
-  activeSectionId: SettingsSectionId;
-  onSelectSection: (id: SettingsSectionId) => void;
+export interface PanelSectionSpec<SId extends string> {
+  id: SId;
+  labelKey: string;
+  icon: IconName;
+}
+
+export interface PanelGroupSpec<SId extends string> {
+  id: string;
+  labelKey: string;
+  sections: readonly PanelSectionSpec<SId>[];
+}
+
+export interface SettingsShellProps<SId extends string> {
+  layout: PanelLayout;
+  groups: readonly PanelGroupSpec<SId>[];
+  activeSectionId: SId;
+  onSelectSection: (id: SId) => void;
   onClose: () => void;
-  isDirty: (id: SettingsSectionId) => boolean;
+  isDirty: (id: SId) => boolean;
+  titleIdOf: (id: SId) => string;
+  railTitleKey?: string;
+  navLabelKey?: string;
   panelStyle?: CSSProperties;
   children?: ReactNode;
 }
 
-export function SettingsShell({
+export function SettingsShell<SId extends string>({
   layout,
+  groups,
   activeSectionId,
   onSelectSection,
   onClose,
   isDirty,
+  titleIdOf,
+  railTitleKey = "Settings",
+  navLabelKey = "Settings sections",
   panelStyle,
   children,
-}: SettingsShellProps) {
+}: SettingsShellProps<SId>) {
   const { t } = useI18n();
-  const activeSection = SETTINGS_SECTIONS.find((section) => section.id === activeSectionId)
-    ?? SETTINGS_SECTIONS[0];
-  const titleId = settingsPageTitleId(activeSection.id);
+  const sections = groups.flatMap((group) => group.sections);
+  const activeSection = sections.find((section) => section.id === activeSectionId) ?? sections[0];
+  if (!activeSection) throw new Error("panel shell: no section to render");
+  const titleId = titleIdOf(activeSection.id);
+  const navLabel = t(navLabelKey);
 
   const dirtyDot = () => (
     <Tooltip content={t("Unsaved changes")}>
@@ -49,12 +64,12 @@ export function SettingsShell({
 
   const rail = layout.nav === "rail" ? (
     <aside className={styles.rail}>
-      <div className={styles.railTitle}>{t("Settings")}</div>
-      <nav className={styles.nav} aria-label={t("Settings sections")} data-scroll-side>
-        {SETTINGS_GROUPS.map((group) => (
+      <div className={styles.railTitle}>{t(railTitleKey)}</div>
+      <nav className={styles.nav} aria-label={navLabel} data-scroll-side>
+        {groups.map((group) => (
           <div key={group.id} className={styles.group}>
             <div className={styles.groupLabel}>{t(group.labelKey)}</div>
-            {sectionsForGroup(group.id).map((section) => {
+            {group.sections.map((section) => {
               const active = activeSectionId === section.id;
               const Icon = ICONS[section.icon];
               return (
@@ -82,14 +97,14 @@ export function SettingsShell({
     <>
       <h2 id={titleId} className="sr-only">{t(activeSection.labelKey)}</h2>
       <select
-        aria-label={t("Settings sections")}
+        aria-label={navLabel}
         className={styles.sectionSwitcher}
         value={activeSectionId}
-        onChange={(event) => onSelectSection(event.target.value as SettingsSectionId)}
+        onChange={(event) => onSelectSection(event.target.value as SId)}
       >
-        {SETTINGS_GROUPS.map((group) => (
+        {groups.map((group) => (
           <optgroup key={group.id} label={t(group.labelKey)}>
-            {sectionsForGroup(group.id).map((section) => (
+            {group.sections.map((section) => (
               <option key={section.id} value={section.id}>
                 {t(section.labelKey)}{isDirty(section.id) ? " •" : ""}
               </option>

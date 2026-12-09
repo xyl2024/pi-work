@@ -8,16 +8,19 @@ import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { UNSAVED_CHANGES_CONFIRM_KEY, selectIsDirty, selectSectionLeave } from "@/lib/shared/settings-unsaved";
 import {
   DEFAULT_SETTINGS_SECTION_ID,
+  SETTINGS_GROUPS,
+  sectionsForGroup,
   type SettingsSectionId,
 } from "./registry";
 import { readLastSettingsSection, writeLastSettingsSection } from "@/lib/client/last-settings-section";
 import { createSettingsPageCache } from "@/lib/client/settings-page-cache";
-import { resolveSettingsLayout } from "@/lib/shared/settings-layout";
+import { resolvePanelLayout } from "@/lib/shared/panel-layout";
+import { panelTitleId } from "@/lib/shared/panel-title-id";
 import { useSettingsWrite } from "./use-settings-write";
 import { useUnsavedChanges, type DirtyReporter } from "./use-unsaved-changes";
 import { SETTINGS_PAGES } from "./pages";
 import { SettingsSection } from "./SettingsSection";
-import { SettingsShell } from "./SettingsShell";
+import { SettingsShell, type PanelGroupSpec } from "./SettingsShell";
 import styles from "./SettingsModal.module.css";
 
 export function SettingsModal({
@@ -85,7 +88,7 @@ export function SettingsModal({
     shouldConfirm,
   });
 
-  const layout = resolveSettingsLayout(narrow);
+  const layout = resolvePanelLayout(narrow);
 
   if (loading || !config) {
     return (
@@ -103,6 +106,12 @@ export function SettingsModal({
     );
   }
 
+  const groups: readonly PanelGroupSpec<SettingsSectionId>[] = SETTINGS_GROUPS.map((group) => ({
+    id: group.id,
+    labelKey: group.labelKey,
+    sections: sectionsForGroup(group.id),
+  }));
+
   const page = SETTINGS_PAGES[activeSectionId]({
     config,
     apply,
@@ -116,13 +125,15 @@ export function SettingsModal({
       onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
       <SettingsShell
         layout={layout}
+        groups={groups}
         activeSectionId={activeSectionId}
         onSelectSection={goToSection}
         onClose={requestClose}
         isDirty={(id) => selectIsDirty(unsaved, id)}
+        titleIdOf={panelTitleId}
         panelStyle={panelStyle}
       >
-        <SettingsSection id={activeSectionId}>{page}</SettingsSection>
+        <SettingsSection titleId={panelTitleId(activeSectionId)}>{page}</SettingsSection>
       </SettingsShell>
     </div>
   );
