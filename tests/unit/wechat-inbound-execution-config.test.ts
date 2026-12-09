@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   newClientId: vi.fn(() => "client-1"),
   logSessionEvent: vi.fn(),
   readModelCatalog: vi.fn(),
+  listDeclarableTools: vi.fn(() => [] as { name: string }[]),
 }));
 
 vi.mock("@/lib/server/turn/rpc-factory", () => ({ runTurnRpcSession: mocks.runTurnRpcSession }));
@@ -43,6 +44,7 @@ vi.mock("@/lib/server/file-access", () => ({
   getAllowedRoots: mocks.getAllowedRoots,
 }));
 vi.mock("@/lib/server/execution-catalog", () => ({ readModelCatalog: mocks.readModelCatalog }));
+vi.mock("@/lib/server/tool-catalog", () => ({ listDeclarableTools: mocks.listDeclarableTools }));
 vi.mock("@/lib/server/wechat", () => ({
   api: {
     sendTyping: mocks.sendTyping,
@@ -114,6 +116,7 @@ beforeEach(async () => {
   mocks.loadChannelAccount.mockReturnValue({ baseUrl: "http://localhost", token: "token" });
   mocks.claimMessage.mockReturnValue("accepted");
   mocks.readModelCatalog.mockResolvedValue(catalog());
+  mocks.listDeclarableTools.mockReturnValue([{ name: "bash" }, { name: "read" }, { name: "edit" }]);
   mocks.runTurnRpcSession.mockResolvedValue({
     status: "completed",
     text: "channel reply",
@@ -245,6 +248,27 @@ describe("wechat inbound runs on the channel execution config", () => {
     expect(mocks.updateChannel).not.toHaveBeenCalled();
     expect(mocks.sendTextMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "channel reply" }));
     expect(mocks.markProcessed).toHaveBeenCalledWith("ch-1", "message-key");
+  });
+
+  it("hands a cold start only the tool names this build still declares", async () => {
+    const stored = channelRecord({ toolNames: ["bash", "gone-tool", "read*"] });
+    const snapshot = JSON.parse(JSON.stringify(stored));
+    mocks.getChannel.mockReturnValue(stored);
+
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(mocks.listDeclarableTools).toHaveBeenCalledWith({ cwd: dir, source: "user" });
+    expect(specOf().toolNames).toEqual(["bash", "read*"]);
+    expect(stored).toEqual(snapshot);
+    expect(mocks.updateChannel).not.toHaveBeenCalled();
+    expect(mocks.sendTextMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "channel reply" }));
+  });
+
+  it("leaves the tool set alone when the channel takes all of them", async () => {
+    await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
+
+    expect(mocks.listDeclarableTools).not.toHaveBeenCalled();
+    expect(specOf().toolNames).toBe("all");
   });
 
   it("still replies when the model catalog cannot be read", async () => {

@@ -34,17 +34,37 @@ const MODEL_CATALOG_TTL_MS = 60 * 1000;
 
 let modelCatalogCache: { readAt: number; catalog: SchedulerModelCatalog } | null = null;
 
-async function readExecutionAvailability(config: ChannelExecutionConfig): Promise<ChannelExecutionAvailability> {
-  if (!config.modelProvider && !config.modelId && !config.thinkingLevel) return {};
+async function declaredToolNames(cwd: string): Promise<string[] | undefined> {
+  try {
+    const { listDeclarableTools } = await import("@/lib/server/tool-catalog");
+    return listDeclarableTools({ cwd, source: "user" }).map((tool) => tool.name);
+  } catch (err) {
+    log.debug("tool catalog unavailable (ignored)", { cwd, error: String(err) });
+    return undefined;
+  }
+}
+
+async function readExecutionAvailability(
+  config: ChannelExecutionConfig,
+  cwd: string,
+): Promise<ChannelExecutionAvailability> {
+  const availability: ChannelExecutionAvailability = {};
+  if (config.toolNames !== "all") availability.toolNames = await declaredToolNames(cwd);
+  if (!config.modelProvider && !config.modelId && !config.thinkingLevel) return availability;
   try {
     if (!modelCatalogCache || Date.now() - modelCatalogCache.readAt >= MODEL_CATALOG_TTL_MS) {
       modelCatalogCache = { readAt: Date.now(), catalog: (await readModelCatalog()).catalog };
     }
     const { catalog } = modelCatalogCache;
-    return { models: catalog.available, thinkingLevels: catalog.thinkingLevels, defaultModel: catalog.defaultModel };
+    return {
+      ...availability,
+      models: catalog.available,
+      thinkingLevels: catalog.thinkingLevels,
+      defaultModel: catalog.defaultModel,
+    };
   } catch (err) {
     log.debug("execution availability unavailable (ignored)", { error: String(err) });
-    return {};
+    return availability;
   }
 }
 
@@ -146,7 +166,7 @@ async function processMessage(
 
   const workspaceId = channel.workspaceId;
   const config = channelExecutionConfigOf(channel);
-  const { effective } = normalizeChannelExecutionConfig(config, await readExecutionAvailability(config));
+  const { effective } = normalizeChannelExecutionConfig(config, await readExecutionAvailability(config, workspaceId));
   const origin = {
     kind: "channel" as const,
     channelId: channel.id,
