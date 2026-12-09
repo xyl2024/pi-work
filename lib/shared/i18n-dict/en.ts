@@ -192,6 +192,7 @@ export const EN_TRANSLATIONS = {
   "channels.configChangeLine": "{field}: {change}",
   "channels.configChangeSeparator": "; ",
   "channels.configInvalid": "Config is invalid, using {value}",
+  "channels.executionReadOnly": "Execution settings come from the channel",
   "channels.sandboxFullAccess": "Full access",
   "channels.sandboxAutoDeny": "Auto-deny risky actions",
   "channels.workspaceSwitched": "Working directory switched; the session was reset",

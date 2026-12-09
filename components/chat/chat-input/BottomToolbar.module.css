@@ -1,0 +1,29 @@
+.button {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  overflow: hidden;
+  transition: background var(--dur-base), color var(--dur-base);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button[data-open="true"] {
+  background: var(--bg-hover);
+}
+
+.button[data-readonly="true"] {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .button:not(:disabled):not([data-readonly="true"]):hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}

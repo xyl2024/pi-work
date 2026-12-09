@@ -60,6 +60,7 @@ export const channels = {
   "channels.configChangeLine": "{field}：{change}",
   "channels.configChangeSeparator": "；",
   "channels.configInvalid": "配置已失效，实际使用 {value}",
+  "channels.executionReadOnly": "执行参数由频道配置决定",
   "channels.sandboxFullAccess": "完全访问",
   "channels.sandboxAutoDeny": "自动拒绝危险动作",
   "channels.workspaceSwitched": "已切换工作目录，会话已重置",
