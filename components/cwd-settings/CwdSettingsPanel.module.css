@@ -1,3 +1,9 @@
+.window {
+  --panel-width: min(820px, calc(100vw - 40px));
+  --panel-height: min(640px, calc(100vh - 72px));
+  --panel-rail-width: 200px;
+}
+
 .section {
   display: flex;
   flex-direction: column;
@@ -5,19 +11,13 @@
   max-width: 460px;
 }
 
-.placeholder {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.projectHeader {
+.cwdHeader {
   margin-bottom: 14px;
   font-size: 15px;
   font-weight: 600;
 }
 
-.projectName {
+.cwdName {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

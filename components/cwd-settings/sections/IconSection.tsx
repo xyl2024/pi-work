@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "@/components/ui/Toast";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { SecondaryButton, SegmentedControl, TextInput } from "@/components/settings/controls";
 import { setCwdIcon, useCwdIcon } from "@/hooks/cwdIconStore";
-import { useInstantSaveValue } from "@/hooks/useInstantSave";
-import { createInstantSave } from "@/lib/client/instant-save";
+import { useInstantSave } from "@/hooks/useInstantSave";
 import { CWD_ICON_NAMES } from "@/lib/shared/lucide-names";
 import { encodeEmojiValue, emojiOf } from "@/lib/shared/cwd-icon";
 import { CWD_EMOJI_OPTIONS } from "@/components/files/cwd-emoji-list";
@@ -26,46 +25,26 @@ export function IconSection({ cwd }: { cwd: string }) {
   const [tab, setTab] = useState<Tab>(() => (stored && emojiOf(stored) ? "emoji" : "icons"));
   const [query, setQuery] = useState("");
 
-  const initial = useRef(stored);
-  const translate = useRef(t);
-  translate.current = t;
-  const notify = useRef(toast);
-  notify.current = toast;
+  const icon = useInstantSave<string | null>({
+    initial: stored,
+    stored,
+    debounceMs: 0,
+    write: async (value) => {
+      const ok = await setCwdIcon(cwd, value);
+      if (!ok) throw new Error(t("Failed to save the icon"));
+    },
+    report: (error) => {
+      toast.show({
+        kind: "error",
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : t("Failed to save the icon"),
+      });
+    },
+  });
 
-  const saver = useMemo(
-    () =>
-      createInstantSave<string | null>({
-        initial: initial.current,
-        debounceMs: 0,
-        write: async (value) => {
-          const ok = await setCwdIcon(cwd, value);
-          if (!ok) throw new Error(translate.current("Failed to save the icon"));
-        },
-        report: (error) => {
-          notify.current.show({
-            kind: "error",
-            message:
-              error instanceof Error && error.message
-                ? error.message
-                : translate.current("Failed to save the icon"),
-          });
-        },
-      }),
-    [cwd],
-  );
-
-  const snapshot = useInstantSaveValue(saver);
-
-  useEffect(() => () => saver.dispose(), [saver]);
-
-  useEffect(() => {
-    if (snapshot.status !== "idle") return;
-    if (snapshot.value !== snapshot.confirmed) return;
-    if (snapshot.value === stored) return;
-    saver.reset(stored);
-  }, [saver, snapshot, stored]);
-
-  const current = snapshot.value;
+  const current = icon.value;
   const currentEmoji = current ? emojiOf(current) : null;
   const CurrentGlyph = current && !currentEmoji ? CWD_ICON_MAP[current] : undefined;
 
@@ -89,7 +68,7 @@ export function IconSection({ cwd }: { cwd: string }) {
           )}
         </span>
         <SecondaryButton
-          onClick={() => saver.set(null)}
+          onClick={() => icon.set(null)}
           disabled={current === null}
         >
           {t("Restore default icon")}
@@ -131,7 +110,7 @@ export function IconSection({ cwd }: { cwd: string }) {
                         type="button"
                         aria-label={name}
                         aria-pressed={current === name}
-                        onClick={() => saver.set(name)}
+                        onClick={() => icon.set(name)}
                         className={[styles.tile, current === name ? styles.tileActive : ""]
                           .filter(Boolean)
                           .join(" ")}
@@ -149,7 +128,7 @@ export function IconSection({ cwd }: { cwd: string }) {
                       type="button"
                       aria-label={option.label}
                       aria-pressed={current === value}
-                      onClick={() => saver.set(value)}
+                      onClick={() => icon.set(value)}
                       className={[styles.tile, current === value ? styles.tileActive : ""]
                         .filter(Boolean)
                         .join(" ")}

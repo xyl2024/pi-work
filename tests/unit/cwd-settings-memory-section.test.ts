@@ -5,8 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { I18nProvider } from "@/hooks/useI18n";
 import { ToastProvider } from "@/components/ui/Toast";
 import { MemorySection, GLOBAL_MEMORY_REFRESH_MS } from "@/components/cwd-settings/sections/MemorySection";
-import { setSettings } from "@/hooks/settingsStore";
-import type { PiWorkConfig } from "@/lib/shared/config-types";
 
 const CWD = "/work/project";
 
@@ -20,6 +18,7 @@ let memoryPayload: MemoryCwdPayload;
 let globalMemoryEnabled: boolean;
 let putCalls: Array<{ cwd: string; enabled: boolean }>;
 let putFails: boolean;
+let requestedUrls: string[];
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
@@ -28,10 +27,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
-}
-
-function configWithMemory(enabled: boolean): PiWorkConfig {
-  return { memory: { enabled, rhythm: "manual", cron: "0 4 * * 0" } } as unknown as PiWorkConfig;
 }
 
 async function mount(): Promise<void> {
@@ -79,11 +74,10 @@ beforeEach(() => {
   globalMemoryEnabled = false;
   putCalls = [];
   putFails = false;
+  requestedUrls = [];
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
     const url = String(input);
-    if (url.startsWith("/api/settings")) {
-      return Promise.resolve(json(configWithMemory(globalMemoryEnabled)));
-    }
+    requestedUrls.push(`${init?.method ?? "GET"} ${url}`);
     if (url.startsWith("/api/memory/cwd")) {
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as { cwd: string; enabled: boolean };
@@ -112,7 +106,6 @@ afterEach(() => {
 
 describe("cwd settings memory section", () => {
   it("disables the switch with a hint while global memory is off", async () => {
-    setSettings(configWithMemory(false));
     await mount();
 
     expect(switchControl().disabled).toBe(true);
@@ -123,7 +116,6 @@ describe("cwd settings memory section", () => {
   it("shows the stored project switch when global memory is on", async () => {
     globalMemoryEnabled = true;
     memoryPayload = { cwd: CWD, enabled: true, globalEnabled: true };
-    setSettings(configWithMemory(true));
     await mount();
 
     expect(switchControl().disabled).toBe(false);
@@ -133,7 +125,6 @@ describe("cwd settings memory section", () => {
 
   it("treats the project switch as off while global memory is off", async () => {
     memoryPayload = { cwd: CWD, enabled: true, globalEnabled: false };
-    setSettings(configWithMemory(false));
     await mount();
 
     expect(switchControl().getAttribute("aria-checked")).toBe("false");
@@ -143,7 +134,6 @@ describe("cwd settings memory section", () => {
   it("writes the toggle only after the user flips it", async () => {
     globalMemoryEnabled = true;
     memoryPayload = { cwd: CWD, enabled: false, globalEnabled: true };
-    setSettings(configWithMemory(true));
     await mount();
     expect(putCalls).toEqual([]);
 
@@ -157,7 +147,6 @@ describe("cwd settings memory section", () => {
   it("rolls back and reports when the write fails", async () => {
     globalMemoryEnabled = true;
     memoryPayload = { cwd: CWD, enabled: false, globalEnabled: true };
-    setSettings(configWithMemory(true));
     await mount();
 
     putFails = true;
@@ -169,7 +158,6 @@ describe("cwd settings memory section", () => {
   });
 
   it("becomes usable while open once global memory turns on elsewhere", async () => {
-    setSettings(configWithMemory(false));
     await mount();
     expect(switchControl().disabled).toBe(true);
 
@@ -182,5 +170,17 @@ describe("cwd settings memory section", () => {
 
     expect(switchControl().disabled).toBe(false);
     expect(switchControl().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("refreshes global memory from the cwd endpoint instead of the global settings store", async () => {
+    await mount();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(GLOBAL_MEMORY_REFRESH_MS + 1);
+    });
+    await settle();
+
+    expect(requestedUrls.filter((url) => url.includes("/api/settings"))).toEqual([]);
+    expect(requestedUrls.filter((url) => url.includes("/api/memory/cwd")).length).toBeGreaterThan(1);
   });
 });

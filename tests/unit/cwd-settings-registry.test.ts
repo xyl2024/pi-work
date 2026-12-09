@@ -4,8 +4,6 @@ import {
   CWD_SETTINGS_GROUPS,
   CWD_SETTINGS_SECTION_IDS,
   CWD_SETTINGS_SECTIONS,
-  DEFAULT_CWD_SETTINGS_SECTION_ID,
-  groupForCwdSection,
   sectionsForCwdGroup,
 } from "@/components/cwd-settings/registry";
 import { CWD_SETTINGS_PAGES } from "@/components/cwd-settings/pages";
@@ -22,7 +20,6 @@ describe("cwd settings registry", () => {
   it("gives every section an existing group", () => {
     for (const section of CWD_SETTINGS_SECTIONS) {
       expect(CWD_SETTINGS_GROUPS.map((group) => group.id)).toContain(section.group);
-      expect(groupForCwdSection(section.id).id).toBe(section.group);
     }
   });
 
@@ -41,10 +38,10 @@ describe("cwd settings registry", () => {
     expect(renderOrder).toEqual(CWD_SETTINGS_SECTIONS.map((section) => section.id));
   });
 
-  it("splits the sections over the sessions and project groups", () => {
-    expect(CWD_SETTINGS_GROUPS.map((group) => group.id)).toEqual(["sessions", "project"]);
+  it("splits the sections over the sessions and cwd groups", () => {
+    expect(CWD_SETTINGS_GROUPS.map((group) => group.id)).toEqual(["sessions", "cwd"]);
     expect(sectionsForCwdGroup("sessions").map((section) => section.id)).toEqual(["sessions"]);
-    expect(sectionsForCwdGroup("project").map((section) => section.id)).toEqual([
+    expect(sectionsForCwdGroup("cwd").map((section) => section.id)).toEqual([
       "tools",
       "alias",
       "icon",
@@ -52,9 +49,8 @@ describe("cwd settings registry", () => {
     ]);
   });
 
-  it("opens on the sessions section by default", () => {
-    expect(DEFAULT_CWD_SETTINGS_SECTION_ID).toBe("sessions");
-    expect(CWD_SETTINGS_SECTION_IDS).toContain(DEFAULT_CWD_SETTINGS_SECTION_ID);
+  it("keeps the project word in the group labels but out of the ids", () => {
+    expect(CWD_SETTINGS_GROUPS.find((group) => group.id === "cwd")?.labelKey).toBe("Project");
   });
 
   it("resolves every section icon", () => {
@@ -67,9 +63,13 @@ describe("cwd settings registry", () => {
     expect(Object.keys(CWD_SETTINGS_PAGES).sort()).toEqual([...CWD_SETTINGS_SECTION_IDS].sort());
   });
 
-  it("keeps the project word out of the section ids", () => {
+  it("keeps the project word out of the section and group ids", () => {
     for (const section of CWD_SETTINGS_SECTIONS) {
       expect(section.id).not.toContain("project");
+      expect(section.group).not.toContain("project");
+    }
+    for (const group of CWD_SETTINGS_GROUPS) {
+      expect(group.id).not.toContain("project");
     }
   });
 });

@@ -16,11 +16,15 @@ Accepted。
 
 ## 决策
 
-**外壳参数化，不复制。** `components/settings/SettingsShell.tsx` 改成泛型组件：分区 id 类型、分组列表、`activeSectionId` 与 `onSelectSection`、`isDirty`、`titleIdOf`、`panelStyle` 全部由 props 注入，外壳不再 import 任何具体注册表。全局设置把自己的注册表展开成 `groups` 传进去，项目设置传自己的一份；两边各自保留手写页映射 + `satisfies`，「注册表加了分区却没写页就编译失败」这条守卫因此对两个面板同时成立。差异只有三处数据：宽高（820×640 对 920×760）、rail 宽度（CSS 变量 `--panel-rail-width`，200px 对 216px）、遮罩 alpha（0.45 对全局现状 0.35）。布局解析从 `settings-layout` 提升为 `panel-layout`，窄屏 ⇒ 单页 + 分区下拉这条判断只有一处。
+**外壳参数化，不复制。** `components/settings/SettingsShell.tsx` 改成泛型组件：分区 id 类型、分组列表、`activeSectionId` 与 `onSelectSection`、`isDirty`、`titleIdOf`、`panelStyle` 全部由 props 注入，外壳不再 import 任何具体注册表。全局设置把自己的注册表展开成 `groups` 传进去，项目设置传自己的一份；两边各自保留手写页映射 + `satisfies`，「注册表加了分区却没写页就编译失败」这条守卫因此对两个面板同时成立。差异只有两处数据：宽高（820×640 对 920×760）与 rail 宽度（CSS 变量 `--panel-rail-width`，200px 对 216px），前者写成面板自己的 `.window` 类设的三个 CSS 变量，由外壳的 `.panel` 与 `.rail` 读默认值，几何仍然只有一处定义。遮罩 alpha 不设差异：两个面板都走 `useModalAnimation` 的默认值，看起来是同一层东西。布局解析从 `settings-layout` 提升为 `panel-layout`，窄屏 ⇒ 单页 + 分区下拉这条判断只有一处。
 
-**四个分区统一即时保存。** 改动当场写，成功即落定；失败回滚到上一个已确认值并弹一条错误提示，没有 Save / Cancel。debounce（输入型与逐项勾选 400ms）、串行化（同一分区同一时刻只有一个在途请求，期间的新改动合并成一次后续写入）、失败回滚与上报，全部住在一个纯 module `lib/client/instant-save.ts` 里，React 侧只有 `useSyncExternalStore` 的一层薄绑定。四个分区各自 `useMemo` 建一个 saver、提供自己的 `write` 与 `report`，不各写一份状态机。
+**四个分区统一即时保存。** 改动当场写，成功即落定；失败回滚到上一个已确认值并弹一条错误提示，没有 Save / Cancel。debounce（输入型与逐项勾选 400ms）、串行化（同一分区同一时刻只有一个在途请求，期间的新改动合并成一次后续写入）、失败回滚与上报，全部住在一个纯 module `lib/client/instant-save.ts` 里，React 侧只有 `hooks/useInstantSave.ts` 这一层薄绑定：它用 ref 持住最新的 `write` 与 `report`，用 `useSyncExternalStore` 取快照，并在卸载时先 `flush()` 再 `dispose()`。因此切分区或关面板都不会丢掉 debounce 窗口里那一次待写改动。四个分区各自调一次这个 hook、提供自己的 `write` 与 `report`，不各写一份状态机，也不各写一份「外部值变化时同步 draft」的 effect——把 `stored` 交给 hook 就够了。
+
+**分区 id 与分组 id 用 cwd 术语。** 分组是 `sessions` 与 `cwd`，分区是 `sessions` / `tools` / `alias` / `icon` / `memory`；`project` 只作为界面文案出现（分组标签「Project」、分区标题「Project alias」），不进代码、类型、类名与 id。
 
 **「浏览会话」并进设置面板。** 它从「分组被截断时才出现的菜单行」变成常驻的会话分区：按该 cwd 自己拉 `/api/sessions`（`limit=20` + 搜索 + cursor），分页合并与「滚动到底加载更多」复用侧栏已有的纯函数，顶部显示该 cwd 的会话总数与运行中数量。点一条会话先关面板再选中，让注意力落回对话。
+
+**记忆分区的全局状态靠轮询，不写全局设置 store。** 记忆开关要同时知道「全局记忆是否开启」与「这个 cwd 是否开启」。全局那一半由面板打开期间轮询 `GET /api/memory/cwd`（5s，返回 `{ cwd, enabled, globalEnabled }`）保持新鲜，写完之后用 `PUT` 的响应就地刷新；这属于本地 state，面板不去读、更不去写 `hooks/settingsStore`，否则一个分区的轮询会盖掉全局设置里别处的改动。全局关闭时 cwd 级一律显示为关且开关禁用，面板打开期间全局被别处打开则无需重开面板即可用。
 
 **两个整屏面板层级互斥。** `lib/shared/overlay-layers.ts` 新增 `cwdSettings`，位置紧跟 `settings` 之后；`AppShell` 在打开一个时关掉另一个。Esc、遮罩点击与返回手势不新写监听，都从既有的 `resolveTopOverlay` + `useOverlayHistory` 推导。
 
@@ -49,7 +53,7 @@ Accepted。
 - 新增一个 cwd 级设置项现在只落在一处：分区注册表 + 页映射；导航、标题、页内容都从它派生。
 - 写失败时界面上的值始终等于磁盘上的值，代价是快速连续修改时有一次回滚跳变，提示负责解释它。
 - 会话分区的列表状态不再是侧栏分组状态的一部分，两者各拉各的数据、各滚各的位置。
-- 面板遮罩 alpha 是 0.45，与全局设置当前的 0.35 不同；这是本面板的选择，全局设置的行为未改。
+- 面板遮罩 alpha 与全局设置同为默认值，两个面板看起来是同一层；全局设置的行为未改。
 - 记忆分区不提供跳进全局设置的入口（避免弹窗套弹窗），只在全局记忆关闭时给一行文字说明。
 
 参见 ADR-0137（浮层层序与返回手势）、ADR-0043（设置面板的视觉语法）、ADR-0009（保存语义随输入形态）、ADR-0138（cwd 记忆开关默认关）、ADR-0030（cwd 默认工具的兜底常量）。
