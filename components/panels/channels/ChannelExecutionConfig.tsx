@@ -1,9 +1,25 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { Tooltip } from "@/components/ui/Tooltip";
+import {
+  ExecutionFieldShell,
+  ExecutionModelSelect,
+  ExecutionSandboxPolicySelect,
+  ExecutionThinkingSelect,
+  ExecutionToolsSelect,
+} from "@/components/execution-config/ExecutionConfigControls";
+import type { ChannelExecutionPatch } from "@/lib/client/channels-io";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
+import { CHANNEL_SANDBOX_OPTIONS } from "@/lib/shared/channel-execution-config";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
+import type { ToolInfo } from "@/lib/shared/types";
+
+function shortenPath(path: string, max = 40): string {
+  if (path.length <= max) return path;
+  return "…" + path.slice(path.length - max + 1);
+}
 
 function modelName(
   meta: SchedulerModelMeta | null,
@@ -16,52 +32,194 @@ function modelName(
   return found?.name ?? model.modelId;
 }
 
-const rowStyle = { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "6px 12px", fontSize: 12 } as const;
-const labelStyle = { color: "var(--text-muted)" } as const;
-const valueStyle = { color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
+const menuStyle = {
+  position: "absolute",
+  top: "calc(100% + 4px)",
+  left: 0,
+  right: 0,
+  zIndex: 10,
+  background: "var(--bg)",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius-sm)",
+  boxShadow: "var(--elevation-prominent)",
+  maxHeight: 240,
+  overflowY: "auto",
+} as const;
+
+function WorkspaceRow({
+  current,
+  broken,
+  cwds,
+  onPick,
+}: {
+  current: string | null;
+  broken: boolean;
+  cwds: readonly string[];
+  onPick: (cwd: string) => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  return (
+    <ExecutionFieldShell label={t("channels.configWorkspace")}>
+      <div ref={rootRef} style={{ position: "relative" }} data-scroll-inset>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-label={`${t("channels.configWorkspace")}: ${current ?? t("channels.notSet")}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            width: "100%",
+            height: 32,
+            padding: "0 10px",
+            boxSizing: "border-box",
+            background: open ? "var(--bg-hover)" : "none",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-md)",
+            color: broken ? "var(--error)" : "var(--text-muted)",
+            cursor: "pointer",
+            fontSize: 12,
+            fontFamily: "var(--font-mono)",
+            textAlign: "left",
+            overflow: "hidden",
+          }}
+        >
+          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {current ? shortenPath(current) : t("channels.notSet")}
+            {broken ? ` (${t("channels.workspaceUnavailable")})` : ""}
+          </span>
+        </button>
+        {open && (
+          <div data-scroll-inset style={menuStyle}>
+            {cwds.length === 0 ? (
+              <div style={{ padding: 12, fontSize: 12, color: "var(--text-muted)" }}>{t("channels.noWorkspaces")}</div>
+            ) : (
+              cwds.map((cwd) => (
+                <Tooltip key={cwd} content={cwd}>
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={cwd === current}
+                    onClick={() => {
+                      setOpen(false);
+                      if (cwd !== current) onPick(cwd);
+                    }}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      padding: "6px 10px",
+                      background: cwd === current ? "var(--bg-selected)" : "none",
+                      border: "none",
+                      textAlign: "left",
+                      cursor: "pointer",
+                      color: cwd === current ? "var(--text)" : "var(--text-muted)",
+                      fontSize: 11,
+                      fontFamily: "var(--font-mono)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {shortenPath(cwd)}
+                  </button>
+                </Tooltip>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </ExecutionFieldShell>
+  );
+}
 
 export function ChannelExecutionConfig({
   channel,
   modelMeta,
-  workspace,
+  availableTools,
+  toolsLoading,
+  toolsError,
+  workspaceCwds,
+  workspaceBroken = false,
+  onRetryTools,
+  onChange,
 }: {
   channel: ChannelRecord;
   modelMeta: SchedulerModelMeta | null;
-  workspace: ReactNode;
+  availableTools: ToolInfo[];
+  toolsLoading: boolean;
+  toolsError: string | null;
+  workspaceCwds: readonly string[];
+  workspaceBroken?: boolean;
+  onRetryTools: () => void;
+  onChange: (patch: ChannelExecutionPatch) => void;
 }) {
   const { t } = useI18n();
+  const [customExpanded, setCustomExpanded] = useState(false);
   const defaultModelName = modelName(modelMeta, modelMeta?.defaultModel ?? null);
   const followingDefault = defaultModelName
     ? t("channels.configDefault", { model: defaultModelName })
     : t("channels.configDefaultUnknown");
-  const pickedModel = modelName(
-    modelMeta,
-    channel.modelProvider && channel.modelId
-      ? { provider: channel.modelProvider, modelId: channel.modelId }
-      : null,
-  );
-  const tools =
-    channel.toolNames === "all" ? t("channels.toolsAll") : channel.toolNames.join(", ");
-  const sandbox =
-    channel.sandboxPolicy.mode === "full-access"
-      ? t("channels.sandboxFullAccess")
-      : t("channels.sandboxAutoDeny");
+  const model = {
+    provider: channel.modelProvider,
+    modelId: channel.modelId,
+    thinkingLevel: channel.thinkingLevel,
+  };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <span style={labelStyle}>{t("channels.executionConfig")}</span>
-      <div style={rowStyle}>
-        <span style={labelStyle}>{t("channels.configWorkspace")}</span>
-        <div style={{ minWidth: 0 }}>{workspace}</div>
-        <span style={labelStyle}>{t("channels.configModel")}</span>
-        <span style={valueStyle}>{pickedModel ?? followingDefault}</span>
-        <span style={labelStyle}>{t("channels.configThinking")}</span>
-        <span style={valueStyle}>{channel.thinkingLevel ?? followingDefault}</span>
-        <span style={labelStyle}>{t("channels.configSandbox")}</span>
-        <span style={valueStyle}>{sandbox}</span>
-        <span style={labelStyle}>{t("channels.configTools")}</span>
-        <span style={valueStyle}>{tools}</span>
-      </div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <WorkspaceRow
+        current={channel.workspaceId}
+        broken={workspaceBroken}
+        cwds={workspaceCwds}
+        onPick={(workspaceId) => onChange({ workspaceId })}
+      />
+      <ExecutionModelSelect
+        value={model}
+        meta={modelMeta}
+        emptyLabel={followingDefault}
+        onChange={(change) =>
+          onChange({
+            modelProvider: change.provider,
+            modelId: change.modelId,
+            ...(change.thinkingLevel ? { thinkingLevel: change.thinkingLevel } : {}),
+          })
+        }
+      />
+      <ExecutionThinkingSelect
+        value={model}
+        meta={modelMeta}
+        emptyLabel={followingDefault}
+        onChange={(thinkingLevel) => onChange({ thinkingLevel })}
+      />
+      <ExecutionSandboxPolicySelect
+        value={channel.sandboxPolicy}
+        options={CHANNEL_SANDBOX_OPTIONS}
+        onChange={(sandboxPolicy) => onChange({ sandboxPolicy })}
+      />
+      <ExecutionToolsSelect
+        toolSelection={channel.toolNames}
+        availableTools={availableTools}
+        toolsLoading={toolsLoading}
+        toolsError={toolsError}
+        customExpanded={customExpanded}
+        onToggleCustomExpanded={() => setCustomExpanded((value) => !value)}
+        onRetry={async () => onRetryTools()}
+        onChange={(toolNames) => onChange({ toolNames })}
+      />
     </div>
   );
 }
