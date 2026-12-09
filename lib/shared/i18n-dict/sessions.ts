@@ -29,6 +29,8 @@ export const sessions = {
   "Icons": "图标",
   "Emoji": "表情",
   "No icons match": "没有匹配的图标",
+  "Restore default icon": "恢复默认图标",
+  "Failed to save the icon": "保存图标失败",
 
   "Memory": "记忆",
   "Memory management": "记忆管理",
