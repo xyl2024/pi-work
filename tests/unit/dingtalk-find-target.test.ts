@@ -12,6 +12,7 @@ import {
   type DingtalkActionDeps,
 } from "@/lib/server/self-tools/dingtalk-actions";
 import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { DWS_AUTH_STATUS_ARGV, DWS_VERSION_ARGV } from "@/lib/server/dingtalk/status";
 import { PLATFORM_CAPABILITIES } from "@/lib/server/self-tools/platform-capabilities";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 
@@ -30,6 +31,10 @@ function deps(route: Route) {
 
 function isAuth(argv: readonly string[]): boolean {
   return argv[0] === "auth";
+}
+
+function isBusinessCall(calls: [readonly string[]][]): boolean {
+  return calls.some(([argv]) => !isAuth(argv) && argv[0] !== "--version");
 }
 
 const PEOPLE = {
@@ -166,7 +171,8 @@ describe("find_dingtalk_target 看会话与成员", () => {
     const { content, details } = await findDingtalkTarget({ target: "conversation", query: "cidA" }, d);
 
     expect(runDws.mock.calls.map(([argv]) => argv)).toEqual([
-      ["auth", "status", "--readonly", "-f", "json"],
+      [...DWS_AUTH_STATUS_ARGV],
+      [...DWS_VERSION_ARGV],
       dingtalkConversationInfoArgv("cidA"),
       dingtalkGroupMembersArgv("cidA", ""),
     ]);
@@ -257,7 +263,7 @@ describe("未登录与未安装都不是裸错误", () => {
     expect(details.error).toBe("dingtalk_not_signed_in");
     expect(content[0].text).toContain("DingTalk is not signed in");
     expect(content[0].text).toContain("DingTalk connections main view");
-    expect(runDws).toHaveBeenCalledTimes(1);
+    expect(isBusinessCall(runDws.mock.calls)).toBe(false);
   });
 
   it("登录态读不出来时把 dws 的原话带出来", async () => {
