@@ -631,9 +631,9 @@ describe("ShellStatusBar", () => {
     expect(text).toContain("+3");
     expect(text).toContain("-1");
     expect(text).toContain("Active sessions: 2");
-    expect(text).toContain("Channels: 2");
+    expect(text).toContain("WeChat connections: 2");
     expect(text).toContain("Today: 1,2345 tokens $0.0500");
-    expect(text.indexOf("Active sessions: 2")).toBeLessThan(text.indexOf("Channels: 2"));
+    expect(text.indexOf("Active sessions: 2")).toBeLessThan(text.indexOf("WeChat connections: 2"));
   });
 
   it("lists the running sessions only after the active counter is clicked", () => {
@@ -799,7 +799,7 @@ describe("NarrowTopBar", () => {
     expect(text).toContain("+3");
     expect(text).toContain("-1");
     expect(text).toContain("Active sessions: 2");
-    expect(text).toContain("Channels: 2");
+    expect(text).toContain("WeChat connections: 2");
     expect(text).toContain("Today: 1,2345 tokens $0.0500");
     expect(text).toContain("In 1.5k");
     expect(text).toContain("Out 420");

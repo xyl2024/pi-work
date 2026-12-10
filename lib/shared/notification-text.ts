@@ -2,7 +2,7 @@ import type { Locale } from "@/lib/shared/i18n-dict";
 import type { TaskNotification } from "@/lib/shared/notifications";
 
 const EMPTY: Record<Locale, string> = { zh: "未配置", en: "none" };
-const NO_CHANNELS: Record<Locale, string> = { zh: "无频道", en: "no channels" };
+const NO_CHANNELS: Record<Locale, string> = { zh: "无微信连接", en: "no WeChat connections" };
 
 function wrap(locale: Locale, text: string): string {
   return locale === "zh" ? `（${text}）` : ` (${text})`;

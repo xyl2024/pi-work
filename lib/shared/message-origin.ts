@@ -104,7 +104,7 @@ export function messageOriginDisplay(
     return {
       icon: MESSAGE_ORIGIN_ICONS.channel,
       label: resolved.name,
-      hover: { key: "Message from channel {channel}", params: { channel: resolved.name } },
+      hover: { key: "Message from WeChat connection {channel}", params: { channel: resolved.name } },
     };
   }
   if (resolved.kind === "scheduled-task") {

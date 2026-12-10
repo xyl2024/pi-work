@@ -702,7 +702,7 @@ describe("panelTabs registry → command palette", () => {
     });
 
     const commands = buildCommands(ctx, (key) => key).filter(
-      (cmd) => cmd.title === "Open channels",
+      (cmd) => cmd.title === "Open WeChat connections",
     );
 
     expect(commands).toHaveLength(1);

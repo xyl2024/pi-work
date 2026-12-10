@@ -63,11 +63,11 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
   channels: {
     kind: "channels",
     navPriority: 4,
-    labelKey: "External channels",
+    labelKey: "WeChat connections",
     commands: [
       {
-        labelKey: "Open channels",
-        keywords: ["channels", "wechat", "weixin", "im", "platform", "微信", "频道", "消息"],
+        labelKey: "Open WeChat connections",
+        keywords: ["wechat", "weixin", "connection", "channels", "im", "微信", "微信连接", "连接", "消息"],
       },
     ],
   },

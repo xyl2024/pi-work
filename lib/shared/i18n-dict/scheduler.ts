@@ -138,7 +138,7 @@ export const scheduler = {
   "Task not found": "未找到该任务",
   "Select a task to see its details": "选择一个任务查看详情",
   "Timezone": "时区",
-  "WeChat channel": "微信频道",
-  "Select a channel": "选择频道",
-  "Please select a WeChat channel": "请选择微信频道",
+  "WeChat channel": "微信连接",
+  "Select a channel": "选择微信连接",
+  "Please select a WeChat channel": "请选择微信连接",
 } as const;

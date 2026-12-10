@@ -282,7 +282,7 @@ export function NarrowTopBar({
         {reading(
           "channels",
           <span>
-            {t("Channels")}: {statusBar.channels}
+            {t("WeChat connections")}: {statusBar.channels}
           </span>,
         )}
         {usageEntries.map((entry) =>

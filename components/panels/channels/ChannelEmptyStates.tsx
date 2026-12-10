@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/hooks/useI18n";
 import { openChannelForm } from "@/lib/client/channels-panel";
-import { GlobeIcon, PlusIcon } from "@/components/ui/icons";
+import { PlusIcon, WeChatIcon } from "@/components/ui/icons";
 
 export function ChannelSelectHint() {
   const { t } = useI18n();
@@ -39,7 +39,7 @@ export function ChannelCreateGuide() {
         color: "var(--text-muted)",
       }}
     >
-      <GlobeIcon size={56} strokeWidth={1.2} style={{ color: "var(--text-muted)", margin: "0 auto 12px", display: "block" }} />
+      <WeChatIcon size={56} style={{ color: "var(--text-muted)", margin: "0 auto 12px", display: "block" }} />
       <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", marginBottom: 6 }}>
         {t("channels.noChannels")}
       </div>

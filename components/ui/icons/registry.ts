@@ -51,6 +51,7 @@ import {
   TrashIcon,
   UserIcon,
   VolumeIcon,
+  WeChatIcon,
 } from "./primitives";
 import { GitBranchIcon, TerminalBoxIcon } from "./filled";
 import {
@@ -118,6 +119,7 @@ export const ICONS = {
   trash: TrashIcon,
   user: UserIcon,
   volume: VolumeIcon,
+  wechat: WeChatIcon,
 } as const satisfies Record<string, ComponentType<never>>;
 
 export const ANIMATED_ICONS = {

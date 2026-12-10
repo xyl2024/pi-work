@@ -22,7 +22,7 @@ export const commands = {
   "Open HTTP debug": "打开 HTTP 调试",
   "Open models config": "打开模型配置",
   "Open settings": "打开设置",
-  "Open channels": "打开频道",
+  "Open WeChat connections": "打开微信连接",
   "Open skills": "打开技能",
   "Language: English": "语言：English",
   "Language: Chinese": "语言：中文",

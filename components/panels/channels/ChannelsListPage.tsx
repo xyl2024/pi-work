@@ -40,7 +40,7 @@ export function ChannelsListPage() {
   return (
     <MainViewContainer>
       <MainViewHeader
-        title={t("Channels")}
+        title={t("WeChat connections")}
         count={channels.length > 0 ? t("{n} channels", { n: channels.length }) : null}
         onNew={openChannelForm}
         newLabel={t("New channel")}
@@ -89,7 +89,7 @@ export function ChannelsListPage() {
         onRetry={reloadChannels}
         onClearSearch={() => setChannelsQuery("")}
         empty={t("channels.noChannels")}
-        ariaLabel={t("Channels")}
+        ariaLabel={t("WeChat connections")}
       />
     </MainViewContainer>
   );

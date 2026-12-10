@@ -381,7 +381,7 @@ export const chat = {
   "Full output: {path}": "完整输出：{path}",
   "ran {duration}": "已跑 {duration}",
 
-  "Message from channel {channel}": "来自频道 {channel}",
+  "Message from WeChat connection {channel}": "来自微信连接 {channel}",
   "Message from scheduled task {task}": "来自定时任务 {task}",
   "Message from session {session}": "来自会话 {session}",
   "Message from open API {project}": "来自开放接口 {project}",

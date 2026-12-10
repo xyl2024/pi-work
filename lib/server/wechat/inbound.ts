@@ -145,13 +145,13 @@ async function processMessage(
   if (!channel.workspaceId) {
     log.warn("inbound dropped — channel has no workspace", { channelId, fromUserId: msg.fromUserId });
     pushActivity(channelId, { kind: "workspace_missing", fromUserId: msg.fromUserId });
-    await safeReplyIfActive(account, msg, "当前未设置 workspace，请到 pi-work 频道面板里选一个。");
+    await safeReplyIfActive(account, msg, "当前未设置 workspace，请到 pi-work 的微信连接面板里选一个。");
     return;
   }
   if (!workspaceUsable(channel.workspaceId)) {
     log.warn("inbound paused — workspace unusable", { channelId, workspaceId: channel.workspaceId });
     pushActivity(channelId, { kind: "workspace_unusable", fromUserId: msg.fromUserId, detail: channel.workspaceId });
-    await safeReplyIfActive(account, msg, "当前 workspace 不可用，请在频道面板重新选择。");
+    await safeReplyIfActive(account, msg, "当前 workspace 不可用，请在微信连接面板重新选择。");
     return;
   }
 

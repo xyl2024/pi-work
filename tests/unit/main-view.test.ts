@@ -169,12 +169,12 @@ describe("mainView registry", () => {
 
   it("registers channels as a main view in the fourth navigation slot", () => {
     expect(MAIN_VIEW_KINDS).toContain("channels");
-    expect(MAIN_VIEW_SPEC_BY_KIND.channels.labelKey).toBe("External channels");
+    expect(MAIN_VIEW_SPEC_BY_KIND.channels.labelKey).toBe("WeChat connections");
     expect(MAIN_VIEW_SPEC_BY_KIND.channels.navPriority).toBe(4);
-    expect(ZH_TRANSLATIONS["Channels"]).toBe("频道");
-    expect(MAIN_VIEW_SPEC_BY_KIND.channels.commands?.[0]?.labelKey).toBe("Open channels");
+    expect(ZH_TRANSLATIONS["WeChat connections"]).toBe("微信连接");
+    expect(MAIN_VIEW_SPEC_BY_KIND.channels.commands?.[0]?.labelKey).toBe("Open WeChat connections");
     expect(MAIN_VIEW_SPEC_BY_KIND.channels.commands?.[0]?.keywords).toEqual(
-      expect.arrayContaining(["channels", "wechat", "微信", "频道", "消息"]),
+      expect.arrayContaining(["channels", "wechat", "微信", "微信连接", "消息"]),
     );
   });
 

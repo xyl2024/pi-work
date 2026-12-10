@@ -2,14 +2,14 @@
 
 import type { ReactNode } from "react";
 import { Brain, ChartSpline, Clock, Plug, Puzzle, SlidersHorizontal } from "lucide-react";
-import { GlobeIcon } from "@/components/ui/icons";
+import { GlobeIcon, WeChatIcon } from "@/components/ui/icons";
 import type { MainViewKind } from "@/lib/shared/mainView";
 
 const MAIN_VIEW_ICON_BY_KIND: { [K in MainViewKind]: (props: { size: number }) => ReactNode } = {
   scheduler: ({ size }) => <Clock size={size} />,
   modelsConfig: ({ size }) => <SlidersHorizontal size={size} />,
   skills: ({ size }) => <Puzzle size={size} />,
-  channels: ({ size }) => <GlobeIcon width={size} height={size} />,
+  channels: ({ size }) => <WeChatIcon width={size} height={size} />,
   tokens: ({ size }) => <ChartSpline size={size} />,
   memory: ({ size }) => <Brain size={size} />,
   openManagement: ({ size }) => <GlobeIcon width={size} height={size} />,

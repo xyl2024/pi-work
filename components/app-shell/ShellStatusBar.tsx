@@ -183,7 +183,7 @@ export function ShellStatusBar({
       ))}
       {shown("channels") && (
         <span style={{ marginLeft: 8 }}>
-          {t("Channels")}: {statusBar.channels}
+          {t("WeChat connections")}: {statusBar.channels}
         </span>
       )}
       {shown("usage") && statusBar.session && usageItems(statusBar.session)}

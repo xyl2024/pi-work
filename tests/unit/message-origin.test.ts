@@ -119,7 +119,7 @@ describe("buildMessageOriginEntryData", () => {
 });
 
 describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
-  it("频道：频道图标 + 频道名 + 来自频道的悬停键", () => {
+  it("微信连接：连接图标 + 连接名 + 来自微信连接的悬停键", () => {
     const d = messageOriginDisplay({
       kind: "channel",
       channelId: "c",
@@ -128,7 +128,7 @@ describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
     });
     expect(d.icon).toBe("MessageCircle");
     expect(d.label).toBe("互助群");
-    expect(d.hover).toEqual({ key: "Message from channel {channel}", params: { channel: "互助群" } });
+    expect(d.hover).toEqual({ key: "Message from WeChat connection {channel}", params: { channel: "互助群" } });
   });
 
   it("定时任务：任务图标 + 任务名", () => {
