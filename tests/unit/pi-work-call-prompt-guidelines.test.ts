@@ -74,4 +74,12 @@ describe("使用纪律挂在各自的能力上", () => {
     expect(mentions(guidelines, "repeat the channel", "cannot be unsent")).toBe(true);
     expect(mentions(guidelines, "own reply")).toBe(true);
   });
+
+  it("发钉钉面：先复述收件人与正文，收不回，多候选停下问人", () => {
+    const guidelines = guidelinesOf("send_dingtalk_message");
+    expect(mentions(guidelines, "repeat the recipient and the body", "cannot be unsent")).toBe(true);
+    expect(mentions(guidelines, "let the user choose", "never pick one yourself")).toBe(true);
+    expect(mentions(guidelines, "no such target")).toBe(true);
+    expect(mentions(guidelines, "never build `dws` commands in bash")).toBe(true);
+  });
 });

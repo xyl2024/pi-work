@@ -11,7 +11,11 @@ import {
 import {
   findDingtalkTarget,
   FIND_DINGTALK_TARGET_GUIDELINES,
+  sendDingtalkMessage,
+  SEND_DINGTALK_MESSAGE_GUIDELINES,
+  MAX_DINGTALK_TEXT,
   type DingtalkActionDeps,
+  type DingtalkSendDetails,
   type DingtalkTargetDetails,
 } from "./dingtalk-actions";
 import {
@@ -76,6 +80,7 @@ export type PiWorkCallDetails =
   | SendWechatMessageDetails
   | DingtalkTargetDetails
   | DingtalkReadDetails
+  | DingtalkSendDetails
   | PiWorkCallErrorDetails;
 
 export interface PiWorkCallResult {
@@ -583,6 +588,63 @@ export const PLATFORM_CAPABILITIES = {
     ),
     guidelines: READ_DINGTALK_MESSAGES_GUIDELINES,
     run: (args, { dingtalk }) => readDingtalkMessages(args, dingtalk),
+  }),
+  send_dingtalk_message: definePlatformCapability<{
+    target?: string;
+    recipient?: string;
+    text?: string;
+    markdown?: boolean;
+  }>({
+    summary: "sends a real DingTalk message to a person or group — arrives at once, cannot be unsent",
+    keywords: [
+      "dingtalk",
+      "ding",
+      "send",
+      "message",
+      "notify",
+      "direct message",
+      "group chat",
+      "钉钉",
+      "发钉钉",
+      "发送消息",
+      "发通知",
+      "单聊",
+      "群聊",
+    ],
+    parameters: Type.Object(
+      {
+        target: Type.Optional(
+          Type.Union([Type.Literal("person"), Type.Literal("group")], {
+            description:
+              "'person' delivers to one person's single chat, 'group' delivers into one group chat.",
+          }),
+        ),
+        recipient: Type.Optional(
+          Type.String({
+            minLength: 1,
+            description:
+              "Who receives it: for 'person' a userId, an openDingTalkId, or a name looked up in the contact directory; for 'group' an openConversationId or a group name. A name that matches several people or groups comes back as candidates and nothing is sent.",
+          }),
+        ),
+        text: Type.Optional(
+          Type.String({
+            minLength: 1,
+            maxLength: MAX_DINGTALK_TEXT,
+            description: `The message body, sent verbatim over stdin at most ${MAX_DINGTALK_TEXT} chars; line breaks and Markdown survive.`,
+          }),
+        ),
+        markdown: Type.Optional(
+          Type.Boolean({
+            default: true,
+            description:
+              "Send as Markdown (default true) so headings, lists and tables render; false sends plain text.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    guidelines: SEND_DINGTALK_MESSAGE_GUIDELINES,
+    run: (args, { dingtalk }) => sendDingtalkMessage(args, dingtalk),
   }),
 } satisfies Record<string, PlatformCapability>;
 

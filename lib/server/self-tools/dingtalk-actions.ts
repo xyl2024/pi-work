@@ -49,24 +49,23 @@ export type DingtalkActionErrorCode =
   | "dws_not_installed"
   | "dingtalk_not_signed_in"
   | "dws_failed"
-  | "dws_unparsable";
+  | "dws_unparsable"
+  | "target_not_found"
+  | "target_ambiguous";
 
-export interface DingtalkTargetDetails {
+export interface DingtalkFailureDetails {
+  error?: DingtalkActionErrorCode;
+  errorMessage?: string;
+  dws?: DingtalkDwsFailure;
+}
+
+export interface DingtalkTargetDetails extends DingtalkFailureDetails {
   capability: "find_dingtalk_target";
   target: DingtalkTargetKind | null;
   query: string;
   people: DingtalkPersonCandidate[];
   groups: DingtalkGroupCandidate[];
   conversation: DingtalkConversationDetails | null;
-  error?: DingtalkActionErrorCode;
-  errorMessage?: string;
-  dws?: DingtalkDwsFailure;
-}
-
-export interface DingtalkFailureDetails {
-  error?: DingtalkActionErrorCode;
-  errorMessage?: string;
-  dws?: DingtalkDwsFailure;
 }
 
 export interface DingtalkTextResult<Details> {
@@ -75,11 +74,11 @@ export interface DingtalkTextResult<Details> {
 }
 
 export interface DingtalkActionDeps {
-  runDws: (argv: readonly string[]) => Promise<DingTalkDwsOutput>;
+  runDws: (argv: readonly string[], input?: string) => Promise<DingTalkDwsOutput>;
 }
 
 export const dingtalkActionDeps: DingtalkActionDeps = {
-  runDws: (argv) => defaultDingTalkDwsRunner.run(argv),
+  runDws: (argv, input) => defaultDingTalkDwsRunner.run(argv, { input }),
 };
 
 export const DINGTALK_SHARED_GUIDELINES: readonly string[] = [
@@ -122,9 +121,12 @@ export type DingtalkJsonRun =
   | { kind: "payload"; payload: unknown }
   | { kind: "failure"; code: DingtalkActionErrorCode; message: string; dws?: DingtalkDwsFailure };
 
-type ConversationLookup<T extends DingtalkFailureDetails> =
-  | { kind: "id"; id: string }
+type DingtalkJsonFailure = Extract<DingtalkJsonRun, { kind: "failure" }>;
+
+export type ConversationLookup<T extends DingtalkFailureDetails> =
+  | { kind: "id"; id: string; group: DingtalkGroupCandidate | null }
   | { kind: "groups"; groups: DingtalkGroupCandidate[] }
+  | { kind: "none" }
   | { kind: "done"; result: TextResult<T> };
 
 export function dingtalkResult<T>(text: string, details: T): TextResult<T> {
@@ -143,18 +145,6 @@ export function dingtalkFailure<T extends DingtalkFailureDetails>(
     errorMessage: message,
     ...(dws === undefined ? {} : { dws }),
   });
-}
-
-function result<T>(text: string, details: T): TextResult<T> {
-  return dingtalkResult(text, details);
-}
-
-function failure(
-  details: DingtalkTargetDetails,
-  code: DingtalkActionErrorCode,
-  message: string,
-): TextResult<DingtalkTargetDetails> {
-  return dingtalkFailure(details, code, message);
 }
 
 export function clampDingtalkLimit(limit: number | undefined): number {
@@ -192,7 +182,7 @@ function dwsFailure(argv: readonly string[], output: DingTalkDwsOutput): Dingtal
   return { argv: [...argv], exitCode: output.exitCode, stdout: output.stdout, stderr: output.stderr };
 }
 
-function outputFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkJsonRun {
+function outputFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkJsonFailure {
   const code = output.exitCode === null ? "unknown" : String(output.exitCode);
   const stdout = output.stdout.trim();
   const stderr = output.stderr.trim();
@@ -204,7 +194,7 @@ function outputFailure(argv: readonly string[], output: DingTalkDwsOutput): Ding
   return { kind: "failure", code: "dws_failed", message, dws: dwsFailure(argv, output) };
 }
 
-function unparsableFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkJsonRun {
+function unparsableFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkJsonFailure {
   const stdout = output.stdout.trim();
   const message = [
     `dws exited with 0 for \`${commandLine(argv)}\` but its \`-f json\` output is not JSON.`,
@@ -258,11 +248,7 @@ export async function dingtalkSignInGate(deps: DingtalkActionDeps): Promise<Ding
   return { ok: true };
 }
 
-async function runJson(argv: readonly string[], deps: DingtalkActionDeps): Promise<DingtalkJsonRun> {
-  return runDingtalkJson(argv, deps);
-}
-
-function failedRun<T extends DingtalkFailureDetails>(
+export function failedRun<T extends DingtalkFailureDetails>(
   details: T,
   run: Extract<DingtalkJsonRun, { kind: "failure" }>,
 ): TextResult<T> {
@@ -396,15 +382,23 @@ export function extractMembers(payload: unknown): {
   };
 }
 
-function personLine(person: DingtalkPersonCandidate, index: number): string {
+function personFacts(person: DingtalkPersonCandidate): string {
   const parts = [`name=${person.name || "(no name)"}`];
   if (person.userId) parts.push(`userId=${person.userId}`);
   if (person.openDingTalkId) parts.push(`openDingTalkId=${person.openDingTalkId}`);
-  return `${index + 1}. ${parts.join(" ")}`;
+  return parts.join(" ");
+}
+
+function groupFacts(group: DingtalkGroupCandidate): string {
+  return `name=${group.name || "(no name)"} openConversationId=${group.openConversationId}`;
+}
+
+function personLine(person: DingtalkPersonCandidate, index: number): string {
+  return `${index + 1}. ${personFacts(person)}`;
 }
 
 function groupLine(group: DingtalkGroupCandidate, index: number): string {
-  return `${index + 1}. name=${group.name || "(no name)"} openConversationId=${group.openConversationId}`;
+  return `${index + 1}. ${groupFacts(group)}`;
 }
 
 function candidatesHint(count: number): string {
@@ -457,10 +451,10 @@ async function findPeople(
   limit: number,
   deps: DingtalkActionDeps,
 ): Promise<TextResult<DingtalkTargetDetails>> {
-  const run = await runJson(findDingtalkPersonArgv(query), deps);
+  const run = await runDingtalkJson(findDingtalkPersonArgv(query), deps);
   if (run.kind === "failure") return failedRun(details, run);
   const people = extractPeople(run.payload).slice(0, limit);
-  return result(peopleText(query, people), { ...details, people });
+  return dingtalkResult(peopleText(query, people), { ...details, people });
 }
 
 async function findGroups(
@@ -469,10 +463,10 @@ async function findGroups(
   limit: number,
   deps: DingtalkActionDeps,
 ): Promise<TextResult<DingtalkTargetDetails>> {
-  const run = await runJson(findDingtalkGroupArgv(query, limit), deps);
+  const run = await runDingtalkJson(findDingtalkGroupArgv(query, limit), deps);
   if (run.kind === "failure") return failedRun(details, run);
   const groups = extractGroups(run.payload).slice(0, limit);
-  return result(groupsText(query, groups), { ...details, groups });
+  return dingtalkResult(groupsText(query, groups), { ...details, groups });
 }
 
 export async function lookupDingtalkConversation<T extends DingtalkFailureDetails>(
@@ -481,15 +475,13 @@ export async function lookupDingtalkConversation<T extends DingtalkFailureDetail
   limit: number,
   deps: DingtalkActionDeps,
 ): Promise<ConversationLookup<T>> {
-  if (isOpenConversationId(query)) return { kind: "id", id: query };
-  const run = await runJson(findDingtalkGroupArgv(query, limit), deps);
+  if (isOpenConversationId(query)) return { kind: "id", id: query, group: null };
+  const run = await runDingtalkJson(findDingtalkGroupArgv(query, limit), deps);
   if (run.kind === "failure") return { kind: "done", result: failedRun(details, run) };
   const groups = extractGroups(run.payload).slice(0, limit);
-  if (groups.length === 0) {
-    return { kind: "done", result: result(groupsText(query, groups), { ...details, groups }) };
-  }
+  if (groups.length === 0) return { kind: "none" };
   if (groups.length > 1) return { kind: "groups", groups };
-  return { kind: "id", id: groups[0].openConversationId };
+  return { kind: "id", id: groups[0].openConversationId, group: groups[0] };
 }
 
 async function describeConversation(
@@ -501,14 +493,17 @@ async function describeConversation(
 ): Promise<TextResult<DingtalkTargetDetails>> {
   const lookup = await lookupDingtalkConversation(details, query, limit, deps);
   if (lookup.kind === "done") return lookup.result;
+  if (lookup.kind === "none") {
+    return dingtalkResult(groupsText(query, []), { ...details, groups: [] });
+  }
   if (lookup.kind === "groups") {
-    return result(groupsText(query, lookup.groups), { ...details, groups: lookup.groups });
+    return dingtalkResult(groupsText(query, lookup.groups), { ...details, groups: lookup.groups });
   }
 
   const id = lookup.id;
-  const infoRun = await runJson(dingtalkConversationInfoArgv(id), deps);
+  const infoRun = await runDingtalkJson(dingtalkConversationInfoArgv(id), deps);
   if (infoRun.kind === "failure") return failedRun(details, infoRun);
-  const membersRun = await runJson(dingtalkGroupMembersArgv(id, cursor), deps);
+  const membersRun = await runDingtalkJson(dingtalkGroupMembersArgv(id, cursor), deps);
   if (membersRun.kind === "failure") return failedRun(details, membersRun);
 
   const profile = extractConversation(infoRun.payload, id);
@@ -519,7 +514,7 @@ async function describeConversation(
     hasMore: members.hasMore,
     nextCursor: members.nextCursor,
   };
-  return result(conversationText(conversation), { ...details, conversation });
+  return dingtalkResult(conversationText(conversation), { ...details, conversation });
 }
 
 export async function findDingtalkTarget(
@@ -540,10 +535,10 @@ export async function findDingtalkTarget(
   };
 
   if (!isTargetKind(target)) {
-    return failure(details, "validation", `target must be one of ${DINGTALK_TARGET_KINDS.join(", ")}.`);
+    return dingtalkFailure(details, "validation", `target must be one of ${DINGTALK_TARGET_KINDS.join(", ")}.`);
   }
   if (query === "") {
-    return failure(details, "validation", "query is required: give the name to look up, or one conversation id.");
+    return dingtalkFailure(details, "validation", "query is required: give the name to look up, or one conversation id.");
   }
 
   const gate = await dingtalkSignInGate(deps);
@@ -552,4 +547,276 @@ export async function findDingtalkTarget(
   if (target === "person") return await findPeople(details, query, limit, deps);
   if (target === "group") return await findGroups(details, query, limit, deps);
   return await describeConversation(details, query, limit, cursor, deps);
+}
+
+export const MAX_DINGTALK_TEXT = 50_000;
+
+export type DingtalkSendTarget = "person" | "group";
+
+export const DINGTALK_SEND_TARGETS: readonly DingtalkSendTarget[] = ["person", "group"];
+
+export interface DingtalkSentTarget {
+  kind: DingtalkSendTarget;
+  name: string | null;
+  id: string;
+  idKind: "userId" | "openDingTalkId" | "openConversationId";
+}
+
+export interface DingtalkSendReceipt {
+  conversationId: string | null;
+  messageId: string | null;
+  taskId: string | null;
+}
+
+export interface DingtalkSendDetails extends DingtalkFailureDetails {
+  capability: "send_dingtalk_message";
+  target: DingtalkSendTarget | null;
+  recipient: string;
+  markdown: boolean;
+  sent: boolean;
+  to: DingtalkSentTarget | null;
+  receipt: DingtalkSendReceipt;
+  people: DingtalkPersonCandidate[];
+  groups: DingtalkGroupCandidate[];
+}
+
+export interface SendDingtalkMessageParams {
+  target?: string;
+  recipient?: string;
+  text?: string;
+  markdown?: boolean;
+}
+
+export const SEND_DINGTALK_MESSAGE_GUIDELINES: readonly string[] = [
+  ...DINGTALK_SHARED_GUIDELINES,
+  "Repeat the recipient and the body back to the user once before sending a DingTalk message, and send only the message they asked for: this opens a real conversation with a real person and cannot be unsent.",
+  "A DingTalk send whose receipt carries no message id may still have been delivered: report the ids dws returned instead of sending the same text again or re-targeting it.",
+  "When a DingTalk send finds nobody or no group under that name, say that DingTalk has no such target; never describe it as handled or sent.",
+];
+
+const SEND_COMMAND_HEAD = ["chat", "+messages-send", "--as", "user"] as const;
+const SEND_COMMAND_TAIL = ["--body-stdin", "--yes", "-f", "json"] as const;
+const OPEN_DINGTALK_ID_PATTERN = /^D[A-Za-z0-9+/=_-]{8,}$/;
+const USER_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@+-]+$/;
+
+export function isOpenDingTalkId(value: string): boolean {
+  return OPEN_DINGTALK_ID_PATTERN.test(value);
+}
+
+function looksLikeUserId(value: string): boolean {
+  return !isOpenConversationId(value) && USER_ID_PATTERN.test(value);
+}
+
+function sendBodyFlags(markdown: boolean): readonly string[] {
+  return markdown ? ["--markdown", "-"] : ["--text", "-"];
+}
+
+function sendTargetFlags(to: DingtalkSentTarget): readonly string[] {
+  if (to.idKind === "openConversationId") return ["--chat-id", to.id];
+  if (to.idKind === "openDingTalkId") return ["--open-dingtalk-id", to.id];
+  return ["--user", to.id];
+}
+
+export function sendDingtalkMessageArgv(to: DingtalkSentTarget, markdown: boolean): readonly string[] {
+  return [...SEND_COMMAND_HEAD, ...sendTargetFlags(to), ...sendBodyFlags(markdown), ...SEND_COMMAND_TAIL];
+}
+
+const MESSAGE_ID_KEYS = ["openMessageId", "messageId", "msgId"] as const;
+const TASK_ID_KEYS = ["openTaskId", "taskId"] as const;
+const CONVERSATION_ID_KEYS = ["openConversationId", "conversationId", "openCid"] as const;
+
+function deepText(value: unknown, keys: readonly string[], depth = 0): string | null {
+  const row = rowOf(value);
+  if (!row || depth > 3) return null;
+  const direct = firstText(row, keys);
+  if (direct !== null) return direct;
+  for (const child of Object.values(row)) {
+    const nested = deepText(child, keys, depth + 1);
+    if (nested !== null) return nested;
+  }
+  return null;
+}
+
+export function readSendReceipt(payload: unknown, to: DingtalkSentTarget): DingtalkSendReceipt {
+  return {
+    conversationId:
+      deepText(payload, CONVERSATION_ID_KEYS) ?? (to.idKind === "openConversationId" ? to.id : null),
+    messageId: deepText(payload, MESSAGE_ID_KEYS),
+    taskId: deepText(payload, TASK_ID_KEYS),
+  };
+}
+
+type RecipientLookup =
+  | { kind: "resolved"; to: DingtalkSentTarget }
+  | { kind: "candidates"; people: DingtalkPersonCandidate[]; groups: DingtalkGroupCandidate[] }
+  | { kind: "missing" }
+  | { kind: "failed"; result: TextResult<DingtalkSendDetails> };
+
+function resolved(to: DingtalkSentTarget): RecipientLookup {
+  return { kind: "resolved", to };
+}
+
+function groupTarget(group: DingtalkGroupCandidate): DingtalkSentTarget {
+  return { kind: "group", name: group.name || null, id: group.openConversationId, idKind: "openConversationId" };
+}
+
+function personTarget(person: DingtalkPersonCandidate): DingtalkSentTarget {
+  const name = person.name || null;
+  if (person.openDingTalkId) {
+    return { kind: "person", name, id: person.openDingTalkId, idKind: "openDingTalkId" };
+  }
+  return { kind: "person", name, id: person.userId, idKind: "userId" };
+}
+
+async function resolveGroupRecipient(
+  details: DingtalkSendDetails,
+  recipient: string,
+  deps: DingtalkActionDeps,
+): Promise<RecipientLookup> {
+  if (isOpenConversationId(recipient)) {
+    return resolved({ kind: "group", name: null, id: recipient, idKind: "openConversationId" });
+  }
+  const lookup = await lookupDingtalkConversation(details, recipient, DEFAULT_LIMIT, deps);
+  if (lookup.kind === "done") return { kind: "failed", result: lookup.result };
+  if (lookup.kind === "none") return { kind: "missing" };
+  if (lookup.kind === "groups") return { kind: "candidates", people: [], groups: lookup.groups };
+  if (lookup.group === null) {
+    return resolved({ kind: "group", name: null, id: lookup.id, idKind: "openConversationId" });
+  }
+  return resolved(groupTarget(lookup.group));
+}
+
+async function resolvePersonRecipient(
+  details: DingtalkSendDetails,
+  recipient: string,
+  deps: DingtalkActionDeps,
+): Promise<RecipientLookup> {
+  if (isOpenDingTalkId(recipient)) {
+    return resolved({ kind: "person", name: null, id: recipient, idKind: "openDingTalkId" });
+  }
+  const run = await runDingtalkJson(findDingtalkPersonArgv(recipient), deps);
+  if (run.kind === "failure") return { kind: "failed", result: failedRun(details, run) };
+  const people = extractPeople(run.payload).slice(0, DEFAULT_LIMIT);
+  const exact = people.find((person) => person.userId === recipient || person.openDingTalkId === recipient);
+  if (exact) return resolved(personTarget(exact));
+  if (people.length === 1) return resolved(personTarget(people[0]));
+  if (people.length === 0) {
+    return looksLikeUserId(recipient)
+      ? resolved({ kind: "person", name: null, id: recipient, idKind: "userId" })
+      : { kind: "missing" };
+  }
+  return { kind: "candidates", people, groups: [] };
+}
+
+function sendTargetText(to: DingtalkSentTarget): string {
+  const label = to.kind === "group" ? "group" : "person";
+  const name = to.name ? ` "${to.name}"` : "";
+  return `${label}${name} (${to.idKind}=${to.id})`;
+}
+
+function candidateLines(people: DingtalkPersonCandidate[], groups: DingtalkGroupCandidate[]): string[] {
+  return [...people.map(personFacts), ...groups.map(groupFacts)].map(
+    (facts, index) => `${index + 1}. ${facts}`,
+  );
+}
+
+function ambiguityText(
+  target: DingtalkSendTarget,
+  recipient: string,
+  people: DingtalkPersonCandidate[],
+  groups: DingtalkGroupCandidate[],
+): string {
+  const noun = target === "group" ? "group" : "person";
+  return [
+    `More than one DingTalk ${noun} matches "${recipient}":`,
+    ...candidateLines(people, groups),
+    "Nothing was sent. Show these candidates to the user, let them choose one, then call this capability again with that id.",
+  ].join("\n");
+}
+
+function notFoundText(target: DingtalkSendTarget, recipient: string): string {
+  const noun = target === "group" ? "group" : "person";
+  return `No DingTalk ${noun} matches "${recipient}". Nothing was sent; ask the user for another name or for the exact id.`;
+}
+
+function sentText(markdown: boolean, to: DingtalkSentTarget, receipt: DingtalkSendReceipt): string {
+  const lines = [`Sent a DingTalk ${markdown ? "Markdown" : "plain text"} message to ${sendTargetText(to)}.`];
+  lines.push(`conversation: ${receipt.conversationId ?? "(dws did not report one)"}`);
+  lines.push(`message id: ${receipt.messageId ?? "(dws reported no message id yet)"}`);
+  if (receipt.taskId) lines.push(`send task id: ${receipt.taskId}`);
+  return lines.join("\n");
+}
+
+export async function sendDingtalkMessage(
+  params: SendDingtalkMessageParams,
+  deps: DingtalkActionDeps = dingtalkActionDeps,
+): Promise<TextResult<DingtalkSendDetails>> {
+  const target = params.target;
+  const recipient = (params.recipient ?? "").trim();
+  const text = params.text ?? "";
+  const markdown = params.markdown !== false;
+  const details: DingtalkSendDetails = {
+    capability: "send_dingtalk_message",
+    target: isSendTarget(target) ? target : null,
+    recipient,
+    markdown,
+    sent: false,
+    to: null,
+    receipt: { conversationId: null, messageId: null, taskId: null },
+    people: [],
+    groups: [],
+  };
+
+  if (!isSendTarget(target)) {
+    return dingtalkFailure(details, "validation", `target must be one of ${DINGTALK_SEND_TARGETS.join(", ")}.`);
+  }
+  if (recipient === "") {
+    return dingtalkFailure(details, "validation", "recipient is required: give a person or group name, or a stable id.");
+  }
+  if (text.trim() === "") {
+    return dingtalkFailure(details, "validation", "text is required: give the message body to send.");
+  }
+
+  const gate = await dingtalkSignInGate(deps);
+  if (!gate.ok) return dingtalkFailure(details, gate.code, gate.message);
+
+  const lookup =
+    target === "group"
+      ? await resolveGroupRecipient(details, recipient, deps)
+      : await resolvePersonRecipient(details, recipient, deps);
+  if (lookup.kind === "failed") return lookup.result;
+  if (lookup.kind === "missing") {
+    return dingtalkFailure(details, "target_not_found", notFoundText(target, recipient));
+  }
+  if (lookup.kind === "candidates") {
+    return dingtalkResult(ambiguityText(target, recipient, lookup.people, lookup.groups), {
+      ...details,
+      people: lookup.people,
+      groups: lookup.groups,
+      error: "target_ambiguous",
+      errorMessage: "nothing was sent",
+    });
+  }
+
+  const to = lookup.to;
+  const argv = sendDingtalkMessageArgv(to, markdown);
+  const output = await deps.runDws(argv, text);
+  if (output.notFound) {
+    return dingtalkFailure({ ...details, to }, "dws_not_installed", DINGTALK_DWS_NOT_INSTALLED_MESSAGE);
+  }
+  if (output.exitCode !== 0) return failedRun({ ...details, to }, outputFailure(argv, output));
+
+  const payload = parseJson(output.stdout);
+  const receipt = readSendReceipt(payload, to);
+  const sent = { ...details, to, sent: true, receipt };
+  const lines = [sentText(markdown, to, receipt)];
+  if (payload === null) {
+    const raw = output.stdout.trim();
+    lines.push(`dws exited 0 but its \`-f json\` output is not JSON: ${raw === "" ? "(empty)" : raw}`);
+  }
+  return dingtalkResult(lines.join("\n"), sent);
+}
+
+function isSendTarget(value: string | undefined): value is DingtalkSendTarget {
+  return value !== undefined && (DINGTALK_SEND_TARGETS as readonly string[]).includes(value);
 }

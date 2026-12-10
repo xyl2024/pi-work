@@ -6,6 +6,7 @@ import {
   dingtalkGroupMembersArgv,
   dingtalkResult,
   dingtalkSignInGate,
+  failedRun,
   conversationText,
   extractConversation,
   extractMembers,
@@ -20,7 +21,6 @@ import {
   type DingtalkConversationDetails,
   type DingtalkFailureDetails,
   type DingtalkGroupCandidate,
-  type DingtalkJsonRun,
   type DingtalkTextResult,
 } from "./dingtalk-actions";
 
@@ -305,13 +305,6 @@ export function extractDingtalkIdentity(payload: unknown): DingtalkIdentity {
   };
 }
 
-function failed(
-  details: DingtalkReadDetails,
-  run: Extract<DingtalkJsonRun, { kind: "failure" }>,
-): DingtalkTextResult<DingtalkReadDetails> {
-  return dingtalkFailure(details, run.code, run.message, run.dws);
-}
-
 function isReadMode(value: string | undefined): value is DingtalkReadMode {
   return value !== undefined && (DINGTALK_READ_MODES as readonly string[]).includes(value);
 }
@@ -418,7 +411,7 @@ async function readIdentity(
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const run = await runDingtalkJson(dingtalkIdentityArgv(), deps);
-  if (run.kind === "failure") return failed(details, run);
+  if (run.kind === "failure") return failedRun(details, run);
   const identity = extractDingtalkIdentity(run.payload);
   return dingtalkResult(identityText(identity), { ...details, identity, count: 1, hasMore: false, nextCursor: null });
 }
@@ -429,7 +422,7 @@ async function readUnread(
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const run = await runDingtalkJson(dingtalkUnreadConversationsArgv(limit), deps);
-  if (run.kind === "failure") return failed(details, run);
+  if (run.kind === "failure") return failedRun(details, run);
   const conversations = extractDingtalkUnreadConversations(run.payload).slice(0, limit);
   const page = shapedPage(conversations.length, limit, { hasMore: null, nextCursor: null });
   return dingtalkResult(unreadText(conversations, limit, page), {
@@ -449,7 +442,7 @@ async function readMessagePage(
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const run = await runDingtalkJson(argv, deps);
-  if (run.kind === "failure") return failed(details, run);
+  if (run.kind === "failure") return failedRun(details, run);
   const messages = extractDingtalkMessages(run.payload).slice(0, limit);
   const page = shapedPage(messages.length, limit, extractDingtalkReadPage(run.payload));
   return dingtalkResult(messagesText(headline, messages, page), {
@@ -470,6 +463,15 @@ async function readConversationMembers(
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const lookup = await lookupDingtalkConversation(details, target, limit, deps);
   if (lookup.kind === "done") return lookup.result;
+  if (lookup.kind === "none") {
+    return dingtalkResult(groupsText(target, []), {
+      ...details,
+      groups: [],
+      count: 0,
+      hasMore: null,
+      nextCursor: null,
+    });
+  }
   if (lookup.kind === "groups") {
     return dingtalkResult(groupsText(target, lookup.groups), {
       ...details,
@@ -482,9 +484,9 @@ async function readConversationMembers(
 
   const id = lookup.id;
   const infoRun = await runDingtalkJson(dingtalkConversationInfoArgv(id), deps);
-  if (infoRun.kind === "failure") return failed(details, infoRun);
+  if (infoRun.kind === "failure") return failedRun(details, infoRun);
   const membersRun = await runDingtalkJson(dingtalkGroupMembersArgv(id, cursor), deps);
-  if (membersRun.kind === "failure") return failed(details, membersRun);
+  if (membersRun.kind === "failure") return failedRun(details, membersRun);
 
   const members = extractMembers(membersRun.payload);
   const conversation: DingtalkConversationDetails = {
@@ -563,6 +565,15 @@ export async function readDingtalkMessages(
   const boundary = cursor !== "" ? cursor : (until !== "" ? until : since);
   const lookup = await lookupDingtalkConversation(details, target, limit, deps);
   if (lookup.kind === "done") return lookup.result;
+  if (lookup.kind === "none") {
+    return dingtalkResult(groupsText(target, []), {
+      ...details,
+      groups: [],
+      count: 0,
+      hasMore: null,
+      nextCursor: null,
+    });
+  }
   if (lookup.kind === "groups") {
     return dingtalkResult(groupsText(target, lookup.groups), {
       ...details,

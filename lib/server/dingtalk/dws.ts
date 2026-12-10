@@ -8,6 +8,7 @@ const DWS_MAX_BUFFER_BYTES = 4 * 1024 * 1024;
 
 export interface DingTalkDwsRunOptions {
   timeoutMs?: number;
+  input?: string;
 }
 
 export interface DingTalkDwsRunner {
@@ -65,7 +66,7 @@ export function createDingTalkDwsRunner(binary: string = DWS_BINARY): DingTalkDw
     },
     run(argv, options = {}) {
       return new Promise((resolve) => {
-        execFile(
+        const child = execFile(
           binary,
           [...argv],
           {
@@ -89,6 +90,7 @@ export function createDingTalkDwsRunner(binary: string = DWS_BINARY): DingTalkDw
             });
           },
         );
+        child.stdin?.end(options.input ?? "");
       });
     },
   };
