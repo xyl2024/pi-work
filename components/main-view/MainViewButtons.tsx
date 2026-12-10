@@ -24,3 +24,11 @@ export function MainViewGhostButton({ children, onClick, disabled = false }: Mai
     </button>
   );
 }
+
+export function MainViewDangerTextButton({ children, onClick, disabled = false }: MainViewButtonProps) {
+  return (
+    <button type="button" data-hit data-hit-surface className={styles.dangerTextButton} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}

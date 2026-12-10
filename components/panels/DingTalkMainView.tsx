@@ -6,7 +6,12 @@ import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
 import { copyText } from "@/lib/client/clipboard";
 import { MainViewBackProvider } from "@/components/panels/MainViewBackButton";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
-import { MainViewGhostButton, MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
+import {
+  MainViewDangerTextButton,
+  MainViewGhostButton,
+  MainViewPrimaryButton,
+} from "@/components/main-view/MainViewButtons";
+import { MainViewSelect } from "@/components/main-view/MainViewSelect";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewState } from "@/components/main-view/MainViewState";
 import {
@@ -15,6 +20,7 @@ import {
   reloadDingTalkStatus,
   signInToDingTalk,
   signOutOfDingTalk,
+  switchDingTalkProfile,
   useDingTalkPanel,
   type DingTalkLoginState,
 } from "@/lib/client/dingtalk-panel";
@@ -24,10 +30,12 @@ import {
   DINGTALK_DWS_INSTALL_COMMAND,
   dingtalkActionErrorKey,
   dingtalkAuthLabelKey,
+  dingtalkProfileLabel,
   dingtalkTokenLabelKey,
   type DingTalkAuthSnapshot,
   type DingTalkAuthStatus,
   type DingTalkDwsVersion,
+  type DingTalkProfileOverview,
 } from "@/lib/shared/dingtalk-auth";
 
 const MUTED = { fontSize: 12, color: "var(--text-muted)" } as const;
@@ -104,9 +112,11 @@ export function DingTalkMainView({
           {phase === "ready" && view.status !== null && (
             <AuthStatus
               status={view.status}
+              profiles={view.profiles}
               login={view.login}
               acting={view.acting}
               actionError={view.actionError}
+              actionDetail={view.actionDetail}
             />
           )}
         </div>
@@ -117,14 +127,18 @@ export function DingTalkMainView({
 
 function AuthStatus({
   status,
+  profiles,
   login,
   acting,
   actionError,
+  actionDetail,
 }: {
   status: DingTalkAuthSnapshot;
+  profiles: DingTalkProfileOverview | null;
   login: DingTalkLoginState;
   acting: boolean;
   actionError: string | null;
+  actionDetail: string | null;
 }) {
   const { t } = useI18n();
 
@@ -142,6 +156,7 @@ function AuthStatus({
             primary={{ label: t("Sign in"), run: () => void signInToDingTalk() }}
             acting={acting}
             actionError={actionError}
+            actionDetail={actionDetail}
           />
         ))}
       {status.phase === "signed-in" && status.account !== null && (
@@ -156,12 +171,15 @@ function AuthStatus({
               {t(dingtalkTokenLabelKey("expired"))}
             </div>
           )}
+          <IdentityPicker profiles={profiles} />
           <Actions
             primary={{ label: t("Sign in again"), run: () => void signInToDingTalk() }}
-            secondary={{ label: t("Sign out"), run: () => void signOutOfDingTalk() }}
+            danger={{ label: t("Sign out"), run: () => void signOutOfDingTalk() }}
             acting={acting}
             actionError={actionError}
+            actionDetail={actionDetail}
           />
+          <div style={MUTED}>{t("dingtalk.logoutScope")}</div>
         </>
       )}
       {status.phase === "unreadable" && <UnreadableDetail status={status} />}
@@ -230,16 +248,37 @@ function LoginFlow({ login, acting }: { login: DingTalkLoginState; acting: boole
   );
 }
 
+function IdentityPicker({ profiles }: { profiles: DingTalkProfileOverview | null }) {
+  const { t } = useI18n();
+  if (profiles === null) return null;
+  if (profiles.error !== null) return <div style={MUTED}>{t("dingtalk.profileUnreadable")}</div>;
+  if (profiles.currentId === null || profiles.profiles.length < 2) return null;
+
+  return (
+    <MainViewSelect
+      label={t("Organization identity")}
+      value={profiles.currentId}
+      options={profiles.profiles.map((profile) => ({
+        value: profile.id,
+        label: dingtalkProfileLabel(profile),
+      }))}
+      onChange={(id) => void switchDingTalkProfile(id)}
+    />
+  );
+}
+
 function Actions({
   primary,
-  secondary,
+  danger,
   acting,
   actionError,
+  actionDetail,
 }: {
   primary: Entry;
-  secondary?: Entry;
+  danger?: Entry;
   acting: boolean;
   actionError: string | null;
+  actionDetail: string | null;
 }) {
   const { t } = useI18n();
 
@@ -249,15 +288,16 @@ function Actions({
         <MainViewPrimaryButton onClick={primary.run} disabled={acting}>
           {primary.label}
         </MainViewPrimaryButton>
-        {secondary !== undefined && (
-          <MainViewGhostButton onClick={secondary.run} disabled={acting}>
-            {secondary.label}
-          </MainViewGhostButton>
+        {danger !== undefined && (
+          <MainViewDangerTextButton onClick={danger.run} disabled={acting}>
+            {danger.label}
+          </MainViewDangerTextButton>
         )}
       </div>
       {actionError !== null && (
         <div style={MUTED}>{t(dingtalkActionErrorKey(actionError))}</div>
       )}
+      {actionDetail !== null && <pre style={SHELL}>{actionDetail}</pre>}
     </div>
   );
 }
@@ -268,9 +308,7 @@ function UnreadableDetail({ status }: { status: DingTalkAuthStatus }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={MUTED}>{t("dingtalk.unreadableHint")}</div>
-      <pre
-        style={SHELL}
-      >
+      <pre style={SHELL}>
         {[status.reason, status.detail].filter((line) => line !== null).join("\n")}
       </pre>
     </div>

@@ -7,6 +7,7 @@ import {
   DINGTALK_DWS_INSTALL_COMMAND,
   DINGTALK_DWS_MIN_VERSION,
   type DingTalkAuthSnapshot,
+  type DingTalkProfileOverview,
 } from "@/lib/shared/dingtalk-auth";
 
 const panel = vi.hoisted(() => ({
@@ -14,8 +15,10 @@ const panel = vi.hoisted(() => ({
     loaded: true,
     loadError: null,
     status: null,
+    profiles: null,
     acting: false,
     actionError: null,
+    actionDetail: null,
     login: {
       sessionId: null,
       cursor: 0,
@@ -29,8 +32,10 @@ const panel = vi.hoisted(() => ({
     loaded: boolean;
     loadError: string | null;
     status: DingTalkAuthSnapshot | null;
+    profiles: DingTalkProfileOverview | null;
     acting: boolean;
     actionError: string | null;
+    actionDetail: string | null;
     login: {
       sessionId: number | null;
       cursor: number;
@@ -49,6 +54,7 @@ vi.mock("@/lib/client/dingtalk-panel", () => ({
   reloadDingTalkStatus: vi.fn(),
   signInToDingTalk: vi.fn(),
   signOutOfDingTalk: vi.fn(),
+  switchDingTalkProfile: vi.fn(),
   useDingTalkPanel: () => ({ view: panel.view, pages: [] }),
 }));
 
@@ -65,6 +71,15 @@ function snapshot(partial: Partial<DingTalkAuthSnapshot>): DingTalkAuthSnapshot 
     ...partial,
   };
 }
+
+const TWO_IDENTITIES: DingTalkProfileOverview = {
+  currentId: "ding-acme:u1",
+  profiles: [
+    { id: "ding-acme:u1", corpName: "Acme", userName: "Zhang San", current: true },
+    { id: "ding-beta:u2", corpName: "Beta", userName: "Li Si", current: false },
+  ],
+  error: null,
+};
 
 const SIGNED_IN = snapshot({
   phase: "signed-in",
@@ -83,8 +98,10 @@ function markup(status: DingTalkAuthSnapshot, extra: Partial<typeof panel.view> 
     loaded: true,
     loadError: null,
     status,
+    profiles: null,
     acting: false,
     actionError: null,
+    actionDetail: null,
     login: IDLE_LOGIN,
     ...extra,
   };
@@ -163,6 +180,56 @@ describe("dingtalk main view renders the dws state it was handed", () => {
     const html = markup(SIGNED_IN);
 
     expect(html).not.toContain(DINGTALK_DWS_MIN_VERSION);
+  });
+
+  it("offers the other dws identities as a choice once there are several", () => {
+    const html = markup(SIGNED_IN, { profiles: TWO_IDENTITIES });
+
+    expect(html).toContain("<select");
+    expect(html).toContain("Acme · Zhang San");
+    expect(html).toContain("Beta · Li Si");
+    expect(html).toContain("selected");
+  });
+
+  it("keeps the selector out of the way when dws knows only one identity", () => {
+    const html = markup(SIGNED_IN, {
+      profiles: {
+        currentId: "ding-acme:u1",
+        profiles: [{ id: "ding-acme:u1", corpName: "Acme", userName: "Zhang San", current: true }],
+        error: null,
+      },
+    });
+
+    expect(html).not.toContain("<select");
+  });
+
+  it("still shows the login state when the identity list could not be read", () => {
+    const html = markup(SIGNED_IN, {
+      profiles: {
+        profiles: [],
+        currentId: null,
+        error: "dws exited with 3: unknown flag: -f",
+      },
+    });
+
+    expect(html).toContain("Acme · Zhang San");
+    expect(html).toContain("Could not read the organization identities");
+  });
+
+  it("says signing out only clears the local dws credentials", () => {
+    const html = markup(SIGNED_IN);
+
+    expect(html).toContain("only clears the dws credentials on this machine");
+  });
+
+  it("shows what a failed action said, in dws words", () => {
+    const html = markup(SIGNED_IN, {
+      actionError: "dws_failed",
+      actionDetail: "dws exited with 3: unknown profile",
+    });
+
+    expect(html).toContain("dws reported an error only it knows about");
+    expect(html).toContain("dws exited with 3: unknown profile");
   });
 
   it("shows what an unwired action reported", () => {

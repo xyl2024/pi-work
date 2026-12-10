@@ -51,6 +51,22 @@ export interface DingTalkAuthSnapshot extends DingTalkAuthStatus {
   tokenExpired: boolean;
 }
 
+export interface DingTalkProfile {
+  id: string;
+  corpName: string | null;
+  userName: string | null;
+  current: boolean;
+}
+
+export interface DingTalkProfileList {
+  profiles: DingTalkProfile[];
+  currentId: string | null;
+}
+
+export interface DingTalkProfileOverview extends DingTalkProfileList {
+  error: string | null;
+}
+
 const PHASE_LABEL_KEYS: Record<DingTalkAuthPhase, string> = {
   "not-installed": "dws is not installed on this machine",
   "signed-out": "Not signed in to DingTalk",
@@ -65,6 +81,12 @@ const TOKEN_LABEL_KEYS: Record<DingTalkTokenState, string> = {
 
 const VERSION_PATTERN = /(?:^|[^\d.])v?(\d+)\.(\d+)\.(\d+)/;
 
+const ACTION_ERROR_KEYS: Record<string, string> = {
+  [DINGTALK_ACTION_NOT_IMPLEMENTED]: "dingtalk.actionNotWired",
+  dws_failed: "dingtalk.dwsFailed",
+  profile_id_required: "dingtalk.profileIdRequired",
+};
+
 export function dingtalkAuthLabelKey(phase: DingTalkAuthPhase): string {
   return PHASE_LABEL_KEYS[phase];
 }
@@ -74,7 +96,7 @@ export function dingtalkTokenLabelKey(state: DingTalkTokenState): string {
 }
 
 export function dingtalkActionErrorKey(code: string): string {
-  return code === DINGTALK_ACTION_NOT_IMPLEMENTED ? "dingtalk.actionNotWired" : code;
+  return ACTION_ERROR_KEYS[code] ?? code;
 }
 
 export function normalizeDingTalkAuth(
@@ -181,6 +203,67 @@ export function unreadableDingTalkStatus(detail: string): DingTalkAuthSnapshot {
     },
     0,
   );
+}
+
+export function normalizeDingTalkProfiles(output: DingTalkDwsOutput): DingTalkProfileList | null {
+  if (output.notFound || output.exitCode !== 0) return null;
+  const payload = parseDingTalkJson(output.stdout);
+  const rows = profileRows(payload);
+  if (rows === null) return null;
+  const profiles = rows.flatMap((row) => {
+    const id = readText(row, "id");
+    if (id === null) return [];
+    return [
+      {
+        id,
+        corpName: readText(row, "corp_name"),
+        userName: readText(row, "user_name"),
+        current: readFlag(row, "current"),
+      },
+    ];
+  });
+  return { profiles, currentId: readCurrentProfileId(payload, profiles) };
+}
+
+export function dingtalkProfileLabel(profile: DingTalkProfile): string {
+  const label = [profile.corpName, profile.userName].filter((part) => part !== null).join(" · ");
+  return label === "" ? profile.id : label;
+}
+
+export function describeDingTalkDwsFailure(output: DingTalkDwsOutput): string {
+  return describeOutput(output);
+}
+
+function profileRows(payload: unknown): Record<string, unknown>[] | null {
+  if (Array.isArray(payload)) return records(payload);
+  if (!isRecord(payload)) return null;
+  const rows = payload.profiles;
+  return Array.isArray(rows) ? records(rows) : null;
+}
+
+function records(values: unknown[]): Record<string, unknown>[] {
+  return values.filter(isRecord);
+}
+
+function readCurrentProfileId(
+  payload: unknown,
+  profiles: readonly DingTalkProfile[],
+): string | null {
+  const named = isRecord(payload)
+    ? (readText(payload, "current") ?? readText(payload, "current_profile"))
+    : null;
+  if (named !== null) return named;
+  return profiles.find((profile) => profile.current)?.id ?? null;
+}
+
+function parseDingTalkJson(stdout: string): unknown {
+  const trimmed = stdout.trim();
+  if (trimmed === "") return null;
+  try {
+    return JSON.parse(trimmed) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 function unreadable(detail: string, reason: string | null, version: DingTalkDwsVersion): DingTalkAuthStatus {
