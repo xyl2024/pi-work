@@ -99,6 +99,7 @@ describe("平台能力注册表", () => {
 
   it("有真实外部副作用的能力在摘要行里明写", () => {
     expect(PLATFORM_CAPABILITIES.send_wechat_message.summary).toMatch(/cannot be unsent/);
+    expect(PLATFORM_CAPABILITIES.send_dingtalk_message.summary).toMatch(/cannot be unsent/);
     expect(PLATFORM_CAPABILITIES.change_scheduled_task.summary).toMatch(/writes immediately/);
   });
 
