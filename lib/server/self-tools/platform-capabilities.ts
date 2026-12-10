@@ -425,5 +425,3 @@ export const PLATFORM_CAPABILITY_NAMES = Object.keys(PLATFORM_CAPABILITIES) as P
 export function platformCapabilitySummaryLine(name: PlatformCapabilityName): string {
   return `${name} — ${PLATFORM_CAPABILITIES[name].summary}`;
 }
-
-export const PLATFORM_CAPABILITY_CATALOG = PLATFORM_CAPABILITY_NAMES.map(platformCapabilitySummaryLine).join("\n");
