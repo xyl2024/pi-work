@@ -223,6 +223,7 @@ export const EN_TRANSLATIONS = {
   "channels.act.reply": "Replied",
   "channels.act.replyFailed": "Reply failed",
   "channels.act.sessionReset": "Session reset",
+  "channels.act.steer": "Steered: previous turn stopped",
   "channels.act.workspaceMissing": "Workspace not set; processing paused",
   "channels.act.workspaceUnusable": "Workspace unavailable; processing paused",
   "channels.act.tokenExpired": "Login expired; scan again",

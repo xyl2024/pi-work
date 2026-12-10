@@ -1,9 +1,11 @@
 import { existsSync, statSync } from "fs";
 import { api } from "@/lib/server/wechat";
 import { runTurnRpcSession } from "@/lib/server/turn/rpc-factory";
+import type { TurnResult } from "@/lib/server/turn";
 import { runSerial } from "@/lib/server/serial-chain";
 import { logSessionEvent } from "./sessions-log";
 import { toInboundReply } from "./inbound-reply";
+import { bindActiveTurn, interruptActiveTurn, parseSteerCommand, STEER_ABORT_REASON } from "./steer";
 import { createLogger } from "@/lib/server/logger";
 import { getChannel, updateChannel } from "@/lib/server/channels";
 import { pushActivity } from "@/lib/server/channels/activity";
@@ -17,6 +19,7 @@ import {
 import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
 import { rememberRecipient } from "@/lib/server/channels/recipients";
 import { readModelCatalog, type ModelCatalog } from "@/lib/server/execution-catalog";
+import type { MessageOrigin } from "@/lib/shared/message-origin";
 import {
   channelExecutionConfigOf,
   isThinkingLevelOption,
@@ -28,7 +31,7 @@ import type { WeChatAccount } from "@/lib/shared/wechat/types";
 
 const log = createLogger("wechat/inbound");
 
-const AGENT_END_TIMEOUT_MS = 5 * 60 * 1000;
+const STEER_USAGE = "用法：/steer <消息>。不带前缀的消息默认排队发送。";
 
 const MODEL_CATALOG_TTL_MS = 60 * 1000;
 
@@ -88,7 +91,28 @@ export async function handleInbound(msg: InboundMessage): Promise<void> {
   const claim = claimMessage(msg.channelId, messageKey);
   if (claim !== "accepted") return;
 
-  return runSerial(msg.channelId, () => handleInboundImpl(msg, messageKey));
+  const steerText = parseSteerCommand(msg.text);
+  if (steerText === null) {
+    return runSerial(msg.channelId, () => handleInboundImpl(msg, messageKey));
+  }
+  if (steerText.length === 0) {
+    return runSerial(msg.channelId, () => replySteerUsage(msg, messageKey));
+  }
+  logSessionEvent({ kind: "command", fromUserId: msg.fromUserId, command: "/steer" });
+  interruptActiveTurn(msg.channelId);
+  return runSerial(msg.channelId, () => handleInboundImpl({ ...msg, text: steerText }, messageKey));
+}
+
+async function replySteerUsage(msg: InboundMessage, messageKey: string): Promise<void> {
+  const channel = getChannel(msg.channelId);
+  const account = channel?.status === "connected" ? loadChannelAccount(msg.channelId) : null;
+  if (!channel || !account) {
+    abandonMessage(msg.channelId, messageKey);
+    return;
+  }
+  rememberRecipient(msg.channelId, msg.fromUserId);
+  await safeReplyIfActive(account, msg, STEER_USAGE);
+  markProcessed(msg.channelId, messageKey);
 }
 
 async function handleInboundImpl(msg: InboundMessage, messageKey: string): Promise<void> {
@@ -187,51 +211,26 @@ async function processMessage(
       });
     }
 
-    const result = await runTurnRpcSession({
-      cwd: workspaceId,
-      prompt: msg.text,
-      ...(effective.modelProvider && effective.modelId
-        ? { model: { provider: effective.modelProvider, modelId: effective.modelId } }
-        : {}),
-      ...(isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
-      toolNames: effective.toolNames,
-      sandboxPolicy: effective.sandboxPolicy,
-      applyExecutionOnReuse: true,
-      executionOwnership: "caller",
-      channelId: channel.id,
-      source: "channel",
-      purpose: "channel",
+    const result = await runActiveTurn({
+      channelId,
+      msg,
+      workspaceId,
+      sessionId,
+      effective,
       origin,
-      session: sessionId ? { kind: "reuse", sessionId } : { kind: "fresh" },
-      timeoutMs: AGENT_END_TIMEOUT_MS,
-      onSession: ({ realSessionId }) => {
-        if (!coldStart) {
-          pushActivity(channelId, {
-            kind: "agent_sent",
-            sessionId: realSessionId,
-            fromUserId: msg.fromUserId,
-            text: msg.text,
-          });
-          return;
-        }
+      coldStart,
+      onRealSession: (realSessionId) => {
         sessionId = realSessionId;
-        updateChannel(channelId, { currentSessionId: realSessionId });
-        pushActivity(channelId, {
-          kind: "session_started",
-          sessionId: realSessionId,
-          fromUserId: msg.fromUserId,
-          text: msg.text,
-        });
-        logSessionEvent({
-          kind: "cold_start",
-          sessionId: realSessionId,
-          cwd: workspaceId,
-          fromUserId: msg.fromUserId,
-        });
       },
     });
 
-    const reply = toInboundReply(result, AGENT_END_TIMEOUT_MS);
+    if (isSteerInterrupted(result)) {
+      logSessionEvent({ kind: "steer", sessionId: result.realSessionId, fromUserId: msg.fromUserId });
+      pushActivity(channelId, { kind: "steer", sessionId: result.realSessionId, fromUserId: msg.fromUserId });
+      return;
+    }
+
+    const reply = toInboundReply(result);
     if (!reply.ok) {
       throw new Error(reply.error ?? `turn ${result.status}`);
     }
@@ -265,6 +264,75 @@ async function processMessage(
       detail: err instanceof Error ? err.message : String(err),
     });
     await safeReplyIfActive(account, msg, `处理失败：${String(err).slice(0, 200)}`);
+  }
+}
+
+interface ActiveTurnRequest {
+  channelId: string;
+  msg: InboundMessage;
+  workspaceId: string;
+  sessionId: string | null;
+  effective: ChannelExecutionConfig;
+  origin: MessageOrigin;
+  coldStart: boolean;
+  onRealSession: (sessionId: string) => void;
+}
+
+function isSteerInterrupted(result: TurnResult): boolean {
+  return result.status === "cancelled" && result.error === STEER_ABORT_REASON;
+}
+
+async function runActiveTurn(request: ActiveTurnRequest): Promise<TurnResult> {
+  const controller = new AbortController();
+  const releaseTurn = bindActiveTurn(request.channelId, () => controller.abort());
+  const { channelId, msg, effective, sessionId } = request;
+  try {
+    return await runTurnRpcSession({
+      cwd: request.workspaceId,
+      prompt: msg.text,
+      ...(effective.modelProvider && effective.modelId
+        ? { model: { provider: effective.modelProvider, modelId: effective.modelId } }
+        : {}),
+      ...(isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
+      toolNames: effective.toolNames,
+      sandboxPolicy: effective.sandboxPolicy,
+      applyExecutionOnReuse: true,
+      executionOwnership: "caller",
+      channelId,
+      source: "channel",
+      purpose: "channel",
+      origin: request.origin,
+      session: sessionId ? { kind: "reuse", sessionId } : { kind: "fresh" },
+      abortSources: [{ signal: controller.signal, reason: STEER_ABORT_REASON }],
+      confirmStop: true,
+      onSession: ({ realSessionId }) => {
+        if (!request.coldStart) {
+          pushActivity(channelId, {
+            kind: "agent_sent",
+            sessionId: realSessionId,
+            fromUserId: msg.fromUserId,
+            text: msg.text,
+          });
+          return;
+        }
+        request.onRealSession(realSessionId);
+        updateChannel(channelId, { currentSessionId: realSessionId });
+        pushActivity(channelId, {
+          kind: "session_started",
+          sessionId: realSessionId,
+          fromUserId: msg.fromUserId,
+          text: msg.text,
+        });
+        logSessionEvent({
+          kind: "cold_start",
+          sessionId: realSessionId,
+          cwd: request.workspaceId,
+          fromUserId: msg.fromUserId,
+        });
+      },
+    });
+  } finally {
+    releaseTurn();
   }
 }
 

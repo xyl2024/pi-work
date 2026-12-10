@@ -156,13 +156,15 @@ async function tick(channelId: string, runtime: WorkerRuntime): Promise<void> {
       if (!message.from_user_id) continue;
       const text = extractPreview(message);
       if (!text) continue;
-      await handleInbound({
+      void handleInbound({
         channelId,
         fromUserId: message.from_user_id,
         text,
         contextToken: message.context_token,
         messageId: message.message_id,
         createTimeMs: message.create_time_ms,
+      }).catch((error: unknown) => {
+        log.warn("inbound handler failed", { channelId, error: String(error) });
       });
     }
   } catch (error) {

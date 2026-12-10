@@ -91,6 +91,7 @@ export const channels = {
   "channels.act.reply": "已回复",
   "channels.act.replyFailed": "回复失败",
   "channels.act.sessionReset": "已重置会话",
+  "channels.act.steer": "已插话，停掉上一轮",
   "channels.act.workspaceMissing": "未设置 workspace，暂停处理",
   "channels.act.workspaceUnusable": "workspace 不可用，暂停处理",
   "channels.act.tokenExpired": "登录已过期，需重新扫码",

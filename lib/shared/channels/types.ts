@@ -36,6 +36,7 @@ export interface ChannelActivity {
     | "reply"
     | "reply_failed"
     | "session_reset"
+    | "steer"
     | "workspace_missing"
     | "workspace_unusable"
     | "token_expired"

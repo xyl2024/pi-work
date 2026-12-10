@@ -25,7 +25,7 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
     {
       cwd: spec.cwd,
       prompt: spec.prompt,
-      timeoutMs: spec.timeoutMs,
+      ...(spec.timeoutMs !== undefined ? { timeoutMs: spec.timeoutMs } : {}),
       ...(spec.model ? { model: spec.model } : {}),
       ...(spec.thinkingLevel !== undefined ? { thinkingLevel: spec.thinkingLevel } : {}),
       ...(spec.toolNames !== undefined ? { toolNames: spec.toolNames } : {}),

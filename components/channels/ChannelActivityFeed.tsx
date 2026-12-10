@@ -16,6 +16,7 @@ const KIND_COLOR: Record<ChannelActivity["kind"], string> = {
   reply: "#22c55e",
   reply_failed: "#ef4444",
   session_reset: "var(--text-muted)",
+  steer: "#f59e0b",
   workspace_missing: "#f59e0b",
   workspace_unusable: "#f59e0b",
   token_expired: "#ef4444",

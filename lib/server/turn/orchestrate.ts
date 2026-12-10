@@ -61,7 +61,7 @@ export interface RunTurnSpec {
   applyExecutionOnReuse?: boolean;
   executionOwnership?: ExecutionOwnership;
   channelId?: string;
-  timeoutMs: number;
+  timeoutMs?: number;
   abortSources?: TurnAbortSource[];
   confirmStop?: boolean;
   onSession?: (ids: { sessionId: string; realSessionId: string }) => void;
@@ -205,7 +205,7 @@ export async function runTurn(spec: RunTurnSpec, createSession: TurnSessionFacto
   }
 
   const watched = watchSettled(session, {
-    timeoutMs: spec.timeoutMs,
+    ...(spec.timeoutMs !== undefined ? { timeoutMs: spec.timeoutMs } : {}),
     ...(spec.abortSources ? { abortSources: spec.abortSources } : {}),
     ...(spec.confirmStop ? { confirmStop: true } : {}),
   });

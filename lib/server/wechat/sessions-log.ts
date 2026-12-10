@@ -9,6 +9,7 @@ export type SessionLogEvent =
   | { kind: "typing"; sessionId: string; fromUserId: string }
   | { kind: "agent_end"; sessionId: string; fromUserId: string; durationMs: number; replyText: string }
   | { kind: "agent_error"; sessionId: string; fromUserId: string; error: string }
+  | { kind: "steer"; sessionId: string; fromUserId: string }
   | { kind: "reply"; sessionId: string; fromUserId: string; length: number; messageId?: number }
   | { kind: "reply_failed"; sessionId: string; fromUserId: string; error: string };
 
