@@ -1,0 +1,130 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@/hooks/useI18n";
+import { DingTalkMainView } from "@/components/panels/DingTalkMainView";
+import {
+  DINGTALK_DWS_INSTALL_COMMAND,
+  DINGTALK_DWS_MIN_VERSION,
+  type DingTalkAuthSnapshot,
+} from "@/lib/shared/dingtalk-auth";
+
+const panel = vi.hoisted(() => ({
+  view: { loaded: true, loadError: null, status: null, acting: false, actionError: null } as {
+    loaded: boolean;
+    loadError: string | null;
+    status: DingTalkAuthSnapshot | null;
+    acting: boolean;
+    actionError: string | null;
+  },
+}));
+
+vi.mock("@/lib/client/dingtalk-panel", () => ({
+  openDingTalk: vi.fn(),
+  reloadDingTalkStatus: vi.fn(),
+  signInToDingTalk: vi.fn(),
+  signOutOfDingTalk: vi.fn(),
+  useDingTalkPanel: () => ({ view: panel.view, pages: [] }),
+}));
+
+const VERSION = { current: "1.0.72", required: DINGTALK_DWS_MIN_VERSION, outdated: false };
+
+function snapshot(partial: Partial<DingTalkAuthSnapshot>): DingTalkAuthSnapshot {
+  return {
+    phase: "signed-out",
+    account: null,
+    reason: null,
+    detail: null,
+    version: VERSION,
+    tokenExpired: false,
+    ...partial,
+  };
+}
+
+const SIGNED_IN = snapshot({
+  phase: "signed-in",
+  account: {
+    corpName: "Acme",
+    userName: "Zhang San",
+    expiresAt: "2026-12-31T08:00:00Z",
+    tokenValid: true,
+    refreshTokenValid: true,
+  },
+});
+
+function markup(status: DingTalkAuthSnapshot, extra: Partial<typeof panel.view> = {}): string {
+  panel.view = { loaded: true, loadError: null, status, acting: false, actionError: null, ...extra };
+  return renderToStaticMarkup(
+    createElement(I18nProvider, null, createElement(DingTalkMainView, { visible: false })),
+  );
+}
+
+describe("dingtalk main view renders the dws state it was handed", () => {
+  it("shows the install command when dws is missing", () => {
+    const html = markup(snapshot({ phase: "not-installed" }));
+
+    expect(html).toContain(DINGTALK_DWS_INSTALL_COMMAND);
+    expect(html).not.toContain(">Sign in<");
+  });
+
+  it("offers one sign-in entry when dws has nobody signed in", () => {
+    const html = markup(snapshot({ phase: "signed-out" }));
+
+    expect(html).toContain(">Sign in<");
+    expect(html).not.toContain(">Sign out<");
+    expect(html).not.toContain(DINGTALK_DWS_INSTALL_COMMAND);
+  });
+
+  it("shows the organization, the account and the expiry once signed in", () => {
+    const html = markup(SIGNED_IN);
+
+    expect(html).toContain("Acme · Zhang San");
+    expect(html).toContain("Token expires");
+    expect(html).toContain(">Sign in again<");
+    expect(html).toContain(">Sign out<");
+  });
+
+  it("tells an expired token apart from never signing in", () => {
+    const html = markup({ ...SIGNED_IN, tokenExpired: true });
+
+    expect(html).toContain("DingTalk token expired, sign in again to refresh it");
+    expect(html).toContain(">Sign in again<");
+    expect(html).not.toContain("Not signed in to DingTalk");
+  });
+
+  it("sends a broken read to the command that can explain it instead of calling it signed out", () => {
+    const html = markup(
+      snapshot({
+        phase: "unreadable",
+        reason: "token store is corrupt",
+        detail: "dws exited with 2: token store is corrupt",
+      }),
+    );
+
+    expect(html).toContain("Run dws auth status on this machine");
+    expect(html).toContain("token store is corrupt");
+    expect(html).not.toContain("Not signed in to DingTalk");
+    expect(html).not.toContain(">Sign in<");
+  });
+
+  it("asks for an upgrade when dws is older than the capabilities need", () => {
+    const html = markup(
+      snapshot({ version: { current: "0.1.0", required: DINGTALK_DWS_MIN_VERSION, outdated: true } }),
+    );
+
+    expect(html).toContain("0.1.0");
+    expect(html).toContain(DINGTALK_DWS_MIN_VERSION);
+  });
+
+  it("says nothing about versions when the probe could not read one", () => {
+    const html = markup(SIGNED_IN);
+
+    expect(html).not.toContain(DINGTALK_DWS_MIN_VERSION);
+  });
+
+  it("shows what an unwired action reported", () => {
+    const html = markup(snapshot({ phase: "signed-out" }), { actionError: "not_implemented" });
+
+    expect(html).toContain("This step is not wired up yet.");
+  });
+});

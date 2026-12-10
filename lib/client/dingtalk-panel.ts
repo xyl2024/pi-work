@@ -5,15 +5,21 @@ import {
   type PanelViewAdapter,
   type PanelViewStore,
 } from "./panel-view-store";
-import { fetchDingTalkStatus } from "./dingtalk-io";
+import {
+  fetchDingTalkStatus,
+  startDingTalkLogin,
+  startDingTalkLogout,
+} from "./dingtalk-io";
 import { errorMessage } from "@/lib/shared/error-message";
-import type { DingTalkAuthStatus } from "@/lib/shared/dingtalk-auth";
+import type { DingTalkAuthSnapshot } from "@/lib/shared/dingtalk-auth";
 
 export interface DingTalkViewState {
   loading: boolean;
   loaded: boolean;
   loadError: string | null;
-  status: DingTalkAuthStatus | null;
+  status: DingTalkAuthSnapshot | null;
+  acting: boolean;
+  actionError: string | null;
 }
 
 type DingTalkPage = { kind: "root" };
@@ -25,7 +31,11 @@ const INITIAL: DingTalkViewState = {
   loaded: false,
   loadError: null,
   status: null,
+  acting: false,
+  actionError: null,
 };
+
+let actionGeneration = 0;
 
 const dingtalkAdapter: PanelViewAdapter<DingTalkViewState, DingTalkPage, void, string> = {
   kind: "dingtalk",
@@ -42,7 +52,9 @@ const dingtalkAdapter: PanelViewAdapter<DingTalkViewState, DingTalkPage, void, s
       patch({ loading: false, loaded: false, loadError: errorMessage(error) });
     }
   },
-  release() {},
+  release() {
+    actionGeneration += 1;
+  },
 };
 
 export const dingtalkPanel: PanelViewStore<DingTalkViewState, DingTalkPage, void> =
@@ -56,6 +68,34 @@ export function reloadDingTalkStatus(): void {
   dingtalkPanel.reload();
 }
 
+export async function signInToDingTalk(): Promise<void> {
+  await runDingTalkAction(startDingTalkLogin);
+}
+
+export async function signOutOfDingTalk(): Promise<void> {
+  await runDingTalkAction(startDingTalkLogout);
+}
+
 export function useDingTalkPanel() {
   return dingtalkPanel.useSnapshot();
+}
+
+async function runDingTalkAction(action: () => Promise<void>): Promise<void> {
+  const generation = actionGeneration + 1;
+  actionGeneration = generation;
+  dingtalkPanel.patch({ acting: true, actionError: null });
+  try {
+    await action();
+  } catch (error) {
+    if (!current(generation)) return;
+    dingtalkPanel.patch({ acting: false, actionError: errorMessage(error) });
+    return;
+  }
+  if (!current(generation)) return;
+  dingtalkPanel.patch({ acting: false, actionError: null });
+  dingtalkPanel.reload();
+}
+
+function current(generation: number): boolean {
+  return generation === actionGeneration && !dingtalkPanel.isReleased();
 }

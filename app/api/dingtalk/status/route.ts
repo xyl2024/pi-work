@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import { readDingTalkAuthStatus } from "@/lib/server/dingtalk/status";
 import { errorMessage } from "@/lib/shared/error-message";
-import type { DingTalkAuthStatus } from "@/lib/shared/dingtalk-auth";
+import { unreadableDingTalkStatus } from "@/lib/shared/dingtalk-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +22,6 @@ export async function GET() {
       error: errorMessage(error),
       durationMs: elapsedMs(startedAt),
     });
-    const status: DingTalkAuthStatus = {
-      phase: "unreadable",
-      account: null,
-      reason: null,
-      detail: errorMessage(error),
-    };
-    return NextResponse.json(status);
+    return NextResponse.json(unreadableDingTalkStatus(errorMessage(error)));
   }
 }
