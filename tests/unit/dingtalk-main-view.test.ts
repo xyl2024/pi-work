@@ -232,10 +232,38 @@ describe("dingtalk main view renders the dws state it was handed", () => {
     expect(html).toContain("dws exited with 3: unknown profile");
   });
 
-  it("shows what an unwired action reported", () => {
-    const html = markup(snapshot({ phase: "signed-out" }), { actionError: "not_implemented" });
+  it("sends a code it does not know to one generic sentence and keeps dws words apart", () => {
+    const html = markup(snapshot({ phase: "signed-out" }), {
+      actionError: "invalid_json",
+      actionDetail: "{\"error\":\"invalid_json\"}",
+    });
 
-    expect(html).toContain("This step is not wired up yet.");
+    expect(html).toContain("The request the page sent was incomplete");
+    expect(html).toContain("invalid_json");
+  });
+
+  it("falls back to one generic sentence for a code no layer defined", () => {
+    const html = markup(snapshot({ phase: "signed-out" }), { actionError: "HTTP 500" });
+
+    expect(html).toContain("That step did not go through");
+    expect(html).not.toContain(">HTTP 500<");
+  });
+
+  it("says an admin has to turn on CLI access management before signing in", () => {
+    const html = markup(snapshot({ phase: "signed-out" }));
+
+    expect(html).toContain("CLI access management");
+  });
+
+  it("says the same when the dws login state cannot be read", () => {
+    const html = markup(snapshot({ phase: "unreadable", detail: "dws exited with 2: locked" }));
+
+    expect(html).toContain("CLI access management");
+    expect(html).toContain("dws exited with 2: locked");
+  });
+
+  it("keeps the admin note out of the signed-in state", () => {
+    expect(markup(SIGNED_IN)).not.toContain("CLI access management");
   });
 });
 

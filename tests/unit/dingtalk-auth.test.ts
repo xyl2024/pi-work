@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EN_TRANSLATIONS, ZH_TRANSLATIONS } from "@/lib/shared/i18n-dict";
 import {
+  DINGTALK_ACTION_ERROR_CODES,
+  DINGTALK_ACTION_ERROR_FALLBACK,
   DINGTALK_AUTH_PHASES,
   DINGTALK_DWS_INSTALL_COMMAND,
   DINGTALK_DWS_MIN_VERSION,
@@ -248,6 +250,18 @@ describe("dingtalk auth unreadable", () => {
     expect(status.reason).toBe("token store is corrupt");
   });
 
+  it("reads an authenticated snapshot as signed in even when dws adds a reason", () => {
+    const status = normalizeDingTalkAuth(
+      output({
+        stdout: JSON.stringify({ authenticated: true, user_name: "张三", reason: "profile note" }),
+      }),
+    );
+
+    expect(status.phase).toBe("signed-in");
+    expect(status.account?.userName).toBe("张三");
+    expect(status.detail).toBeNull();
+  });
+
   it("ignores an empty reason", () => {
     const status = normalizeDingTalkAuth(
       output({ stdout: JSON.stringify({ authenticated: false, reason: "  " }) }),
@@ -314,11 +328,23 @@ describe("dingtalk auth copy", () => {
     expect(en["dingtalk.dwsOutdated"]).toContain("{required}");
   });
 
-  it("maps the stub error code to a sentence a person can read", () => {
-    expect(dingtalkActionErrorKey("not_implemented")).toBe("dingtalk.actionNotWired");
-    expect(dingtalkActionErrorKey("HTTP 500")).toBe("HTTP 500");
-    expect(zh["dingtalk.actionNotWired"]).toBeTruthy();
-    expect(en["dingtalk.actionNotWired"]).toBeTruthy();
+  it("只把已知错误码翻成人话，未知码回落到一句通用文案", () => {
+    for (const code of DINGTALK_ACTION_ERROR_CODES) {
+      const key = dingtalkActionErrorKey(code);
+      expect(key, code).not.toBe(code);
+      expect(zh[key], code).toBeTruthy();
+      expect(en[key], code).toBeTruthy();
+    }
+    expect(dingtalkActionErrorKey("HTTP 500")).toBe(DINGTALK_ACTION_ERROR_FALLBACK);
+    expect(dingtalkActionErrorKey("not_implemented")).toBe(DINGTALK_ACTION_ERROR_FALLBACK);
+    expect(zh[DINGTALK_ACTION_ERROR_FALLBACK]).toBeTruthy();
+    expect(en[DINGTALK_ACTION_ERROR_FALLBACK]).toBeTruthy();
+    expect(zh[DINGTALK_ACTION_ERROR_FALLBACK]).not.toBe(DINGTALK_ACTION_ERROR_FALLBACK);
+  });
+
+  it("落一句企业管理员要开 CLI 访问管理的前置条件", () => {
+    expect(ZH_TRANSLATIONS["dingtalk.cliAccess"]).toContain("CLI 访问管理");
+    expect(EN_TRANSLATIONS["dingtalk.cliAccess"]).toContain("CLI access management");
   });
 
   it("offers one install command that can be pasted as is", () => {

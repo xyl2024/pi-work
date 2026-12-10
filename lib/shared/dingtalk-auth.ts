@@ -16,7 +16,17 @@ export const DINGTALK_DWS_INSTALL_COMMAND =
 
 export const DINGTALK_DWS_MIN_VERSION = "0.2.14";
 
-export const DINGTALK_ACTION_NOT_IMPLEMENTED = "not_implemented";
+export const DINGTALK_ACTION_ERROR_CODES = [
+  "dws_failed",
+  "profile_id_required",
+  "invalid_json",
+  "invalid_session",
+  "expired",
+] as const;
+
+export type DingTalkActionErrorCode = (typeof DINGTALK_ACTION_ERROR_CODES)[number];
+
+export const DINGTALK_ACTION_ERROR_FALLBACK = "dingtalk.actionFailed";
 
 export interface DingTalkDwsOutput {
   exitCode: number | null;
@@ -81,10 +91,12 @@ const TOKEN_LABEL_KEYS: Record<DingTalkTokenState, string> = {
 
 const VERSION_PATTERN = /(?:^|[^\d.])v?(\d+)\.(\d+)\.(\d+)/;
 
-const ACTION_ERROR_KEYS: Record<string, string> = {
-  [DINGTALK_ACTION_NOT_IMPLEMENTED]: "dingtalk.actionNotWired",
+const ACTION_ERROR_KEYS: Record<DingTalkActionErrorCode, string> = {
   dws_failed: "dingtalk.dwsFailed",
   profile_id_required: "dingtalk.profileIdRequired",
+  invalid_json: "dingtalk.invalidRequest",
+  invalid_session: "dingtalk.loginSessionGone",
+  expired: "dingtalk.loginSessionGone",
 };
 
 export function dingtalkAuthLabelKey(phase: DingTalkAuthPhase): string {
@@ -96,7 +108,8 @@ export function dingtalkTokenLabelKey(state: DingTalkTokenState): string {
 }
 
 export function dingtalkActionErrorKey(code: string): string {
-  return ACTION_ERROR_KEYS[code] ?? code;
+  const known = (ACTION_ERROR_KEYS as Record<string, string | undefined>)[code];
+  return known ?? DINGTALK_ACTION_ERROR_FALLBACK;
 }
 
 export function normalizeDingTalkAuth(
@@ -111,9 +124,9 @@ export function normalizeDingTalkAuth(
   if (output.exitCode !== 0) return unreadable(detail, null, version);
   const payload = parseAuthJson(output.stdout);
   if (payload === null) return unreadable(detail, null, version);
-  const reason = readText(payload, "reason");
-  if (reason !== null) return unreadable(detail, reason, version);
   if (!readFlag(payload, "authenticated")) {
+    const reason = readText(payload, "reason");
+    if (reason !== null) return unreadable(detail, reason, version);
     return { phase: "signed-out", account: null, reason: null, detail: null, version };
   }
   return {

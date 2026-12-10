@@ -331,15 +331,15 @@ describe("dingtalk panel actions", () => {
     expect(io.startDingTalkLogout).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the error code from a stubbed action so the view can say what happened", async () => {
+  it("keeps the error code an action reported so the view can say what happened", async () => {
     io.fetchDingTalkStatus.mockResolvedValue(SIGNED_OUT);
-    io.startDingTalkLogin.mockRejectedValue(new Error("not_implemented"));
+    io.startDingTalkLogin.mockRejectedValue(new Error("dws_failed"));
     await openPage();
 
     await signInToDingTalk();
     await settle();
 
-    expect(dingtalkPanel.get()).toMatchObject({ acting: false, actionError: "not_implemented" });
+    expect(dingtalkPanel.get()).toMatchObject({ acting: false, actionError: "dws_failed" });
     expect(io.fetchDingTalkStatus).toHaveBeenCalledTimes(1);
   });
 

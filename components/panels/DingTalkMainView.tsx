@@ -148,17 +148,21 @@ function AuthStatus({
         {t(dingtalkAuthLabelKey(status.phase))}
       </div>
       {status.phase === "not-installed" && <InstallCommand />}
-      {status.phase === "signed-out" &&
-        (login.pending || login.phase === "failed" ? (
-          <LoginFlow login={login} acting={acting} />
-        ) : (
-          <Actions
-            primary={{ label: t("Sign in"), run: () => void signInToDingTalk() }}
-            acting={acting}
-            actionError={actionError}
-            actionDetail={actionDetail}
-          />
-        ))}
+      {status.phase === "signed-out" && (
+        <>
+          {login.pending || login.phase === "failed" ? (
+            <LoginFlow login={login} acting={acting} />
+          ) : (
+            <Actions
+              primary={{ label: t("Sign in"), run: () => void signInToDingTalk() }}
+              acting={acting}
+              actionError={actionError}
+              actionDetail={actionDetail}
+            />
+          )}
+          <div style={MUTED}>{t("dingtalk.cliAccess")}</div>
+        </>
+      )}
       {status.phase === "signed-in" && status.account !== null && (
         <>
           <AccountLine
@@ -182,7 +186,12 @@ function AuthStatus({
           <div style={MUTED}>{t("dingtalk.logoutScope")}</div>
         </>
       )}
-      {status.phase === "unreadable" && <UnreadableDetail status={status} />}
+      {status.phase === "unreadable" && (
+        <>
+          <UnreadableDetail status={status} />
+          <div style={MUTED}>{t("dingtalk.cliAccess")}</div>
+        </>
+      )}
       {status.version.outdated && <OutdatedVersion version={status.version} />}
       <div style={MUTED}>{t("dingtalk.sendOnly")}</div>
     </>
