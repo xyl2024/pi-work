@@ -372,42 +372,104 @@ function unreadText(conversations: DingtalkUnreadConversation[], limit: number, 
   return [headline, ...conversations.map(unreadConversationLine), pageNote(conversations.length, page)].join("\n");
 }
 
-function shapeProblem(read: DingtalkReadMode, target: string, since: string, until: string, cursor: string): string | null {
+interface ReadRequest {
+  target: string;
+  since: string;
+  until: string;
+  cursor: string;
+  limit: number;
+}
+
+type ReadExecutor = (
+  details: DingtalkReadDetails,
+  request: ReadRequest,
+  deps: DingtalkActionDeps,
+) => Promise<DingtalkTextResult<DingtalkReadDetails>>;
+
+type TargetRule =
+  | { kind: "forbidden"; problem: string | null }
+  | { kind: "required"; problem: string };
+
+type RangeRule = "allowed" | "forbidden" | "at-most-one";
+
+interface ReadSpec {
+  target: TargetRule;
+  range: RangeRule;
+  cursor: boolean;
+  execute: ReadExecutor;
+}
+
+const READ_SPECS: Record<DingtalkReadMode, ReadSpec> = {
+  identity: {
+    target: { kind: "forbidden", problem: null },
+    range: "forbidden",
+    cursor: false,
+    execute: readIdentity,
+  },
+  unread: {
+    target: { kind: "forbidden", problem: null },
+    range: "forbidden",
+    cursor: false,
+    execute: readUnread,
+  },
+  mentions: {
+    target: {
+      kind: "forbidden",
+      problem: 'read="mentions" takes no `target`: it reads mentions across every conversation.',
+    },
+    range: "allowed",
+    cursor: true,
+    execute: readMentions,
+  },
+  members: {
+    target: {
+      kind: "required",
+      problem: 'read="members" needs `target`: one openConversationId or a group name.',
+    },
+    range: "forbidden",
+    cursor: true,
+    execute: readMembers,
+  },
+  search: {
+    target: {
+      kind: "required",
+      problem: 'read="search" needs `target`: the keyword to search for.',
+    },
+    range: "allowed",
+    cursor: true,
+    execute: readSearch,
+  },
+  history: {
+    target: {
+      kind: "required",
+      problem: 'read="history" needs `target`: one openConversationId or a group name.',
+    },
+    range: "at-most-one",
+    cursor: true,
+    execute: readHistory,
+  },
+};
+
+function shapeProblem(read: DingtalkReadMode, request: ReadRequest): string | null {
+  const spec = READ_SPECS[read];
   const extra = (what: string) => `read="${read}" takes no ${what}.`;
-  if (read === "identity") {
-    if (target !== "") return extra("`target`");
-    if (since !== "" || until !== "") return extra("time range");
-    if (cursor !== "") return extra("`cursor`");
-    return null;
+  if (spec.target.kind === "forbidden" && request.target !== "") {
+    return spec.target.problem ?? extra("`target`");
   }
-  if (read === "unread") {
-    if (target !== "") return extra("`target`");
-    if (since !== "" || until !== "") return extra("time range");
-    if (cursor !== "") return extra("`cursor`");
-    return null;
+  if (spec.target.kind === "required" && request.target === "") return spec.target.problem;
+  if (spec.range === "forbidden" && (request.since !== "" || request.until !== "")) {
+    return extra("time range");
   }
-  if (read === "mentions") {
-    if (target !== "") return extra("`target`: it reads mentions across every conversation.");
-    return null;
+  if (spec.range === "at-most-one" && request.since !== "" && request.until !== "") {
+    return `read="${read}" takes one time boundary: give \`since\` to read forward from it, or \`until\` to read back from it, not both.`;
   }
-  if (read === "members") {
-    if (target === "") return 'read="members" needs `target`: one openConversationId or a group name.';
-    if (since !== "" || until !== "") return extra("time range");
-    return null;
-  }
-  if (target === "") {
-    return read === "search"
-      ? 'read="search" needs `target`: the keyword to search for.'
-      : 'read="history" needs `target`: one openConversationId or a group name.';
-  }
-  if (read === "history" && since !== "" && until !== "") {
-    return 'read="history" takes one time boundary: give `since` to read forward from it, or `until` to read back from it, not both.';
-  }
+  if (!spec.cursor && request.cursor !== "") return extra("`cursor`");
   return null;
 }
 
 async function readIdentity(
   details: DingtalkReadDetails,
+  _request: ReadRequest,
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const run = await runDingtalkJson(dingtalkIdentityArgv(), deps);
@@ -418,14 +480,14 @@ async function readIdentity(
 
 async function readUnread(
   details: DingtalkReadDetails,
-  limit: number,
+  request: ReadRequest,
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
-  const run = await runDingtalkJson(dingtalkUnreadConversationsArgv(limit), deps);
+  const run = await runDingtalkJson(dingtalkUnreadConversationsArgv(request.limit), deps);
   if (run.kind === "failure") return failedRun(details, run);
-  const conversations = extractDingtalkUnreadConversations(run.payload).slice(0, limit);
-  const page = shapedPage(conversations.length, limit, { hasMore: null, nextCursor: null });
-  return dingtalkResult(unreadText(conversations, limit, page), {
+  const conversations = extractDingtalkUnreadConversations(run.payload).slice(0, request.limit);
+  const page = shapedPage(conversations.length, request.limit, { hasMore: null, nextCursor: null });
+  return dingtalkResult(unreadText(conversations, request.limit, page), {
     ...details,
     conversations,
     count: conversations.length,
@@ -454,44 +516,89 @@ async function readMessagePage(
   });
 }
 
-async function readConversationMembers(
+async function readMentions(
   details: DingtalkReadDetails,
-  target: string,
-  limit: number,
-  cursor: string,
+  request: ReadRequest,
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
-  const lookup = await lookupDingtalkConversation(details, target, limit, deps);
-  if (lookup.kind === "done") return lookup.result;
+  return await readMessagePage(
+    details,
+    dingtalkMentionsArgv(request.since, request.until, request.limit, request.cursor),
+    "DingTalk messages that mention you",
+    request.limit,
+    deps,
+  );
+}
+
+async function readSearch(
+  details: DingtalkReadDetails,
+  request: ReadRequest,
+  deps: DingtalkActionDeps,
+): Promise<DingtalkTextResult<DingtalkReadDetails>> {
+  return await readMessagePage(
+    details,
+    dingtalkMessageSearchArgv(request.target, request.since, request.until, request.limit, request.cursor),
+    `DingTalk messages matching "${request.target}"`,
+    request.limit,
+    deps,
+  );
+}
+
+type DingtalkConversationRoute =
+  | { kind: "conversation"; id: string }
+  | { kind: "result"; result: DingtalkTextResult<DingtalkReadDetails> };
+
+async function conversationFor(
+  details: DingtalkReadDetails,
+  request: ReadRequest,
+  deps: DingtalkActionDeps,
+): Promise<DingtalkConversationRoute> {
+  const lookup = await lookupDingtalkConversation(details, request.target, request.limit, deps);
+  if (lookup.kind === "done") return { kind: "result", result: lookup.result };
   if (lookup.kind === "none") {
-    return dingtalkResult(groupsText(target, []), {
-      ...details,
-      groups: [],
-      count: 0,
-      hasMore: null,
-      nextCursor: null,
-    });
+    return {
+      kind: "result",
+      result: dingtalkResult(groupsText(request.target, []), {
+        ...details,
+        groups: [],
+        count: 0,
+        hasMore: null,
+        nextCursor: null,
+      }),
+    };
   }
   if (lookup.kind === "groups") {
-    return dingtalkResult(groupsText(target, lookup.groups), {
-      ...details,
-      groups: lookup.groups,
-      count: lookup.groups.length,
-      hasMore: null,
-      nextCursor: null,
-    });
+    return {
+      kind: "result",
+      result: dingtalkResult(groupsText(request.target, lookup.groups), {
+        ...details,
+        groups: lookup.groups,
+        count: lookup.groups.length,
+        hasMore: null,
+        nextCursor: null,
+      }),
+    };
   }
+  return { kind: "conversation", id: lookup.id };
+}
 
-  const id = lookup.id;
-  const infoRun = await runDingtalkJson(dingtalkConversationInfoArgv(id), deps);
+async function readMembers(
+  details: DingtalkReadDetails,
+  request: ReadRequest,
+  deps: DingtalkActionDeps,
+): Promise<DingtalkTextResult<DingtalkReadDetails>> {
+  const route = await conversationFor(details, request, deps);
+  if (route.kind === "result") return route.result;
+
+  const infoRun = await runDingtalkJson(dingtalkConversationInfoArgv(route.id), deps);
   if (infoRun.kind === "failure") return failedRun(details, infoRun);
-  const membersRun = await runDingtalkJson(dingtalkGroupMembersArgv(id, cursor), deps);
+  const membersRun = await runDingtalkJson(dingtalkGroupMembersArgv(route.id, request.cursor), deps);
   if (membersRun.kind === "failure") return failedRun(details, membersRun);
 
   const members = extractMembers(membersRun.payload);
   const conversation: DingtalkConversationDetails = {
-    ...extractConversation(infoRun.payload, id),
-    members: members.members.slice(0, limit),
+    ...extractConversation(infoRun.payload, route.id),
+    members: members.members.slice(0, request.limit),
     hasMore: members.hasMore,
     nextCursor: members.nextCursor,
   };
@@ -504,22 +611,43 @@ async function readConversationMembers(
   });
 }
 
+async function readHistory(
+  details: DingtalkReadDetails,
+  request: ReadRequest,
+  deps: DingtalkActionDeps,
+): Promise<DingtalkTextResult<DingtalkReadDetails>> {
+  const direction = request.since === "" ? "older" : "newer";
+  const boundary =
+    request.cursor !== "" ? request.cursor : request.until !== "" ? request.until : request.since;
+  const route = await conversationFor(details, request, deps);
+  if (route.kind === "result") return route.result;
+  return await readMessagePage(
+    { ...details, conversation: emptyConversation(route.id) },
+    dingtalkHistoryArgv(route.id, boundary, direction, request.limit),
+    `Messages in DingTalk conversation ${route.id}`,
+    request.limit,
+    deps,
+  );
+}
+
 export async function readDingtalkMessages(
   params: ReadDingtalkMessagesParams,
   deps: DingtalkActionDeps = dingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const read = params.read;
-  const target = (params.target ?? "").trim();
-  const since = (params.since ?? "").trim();
-  const until = (params.until ?? "").trim();
-  const cursor = (params.cursor ?? "").trim();
-  const limit = clampDingtalkLimit(params.limit);
+  const request: ReadRequest = {
+    target: (params.target ?? "").trim(),
+    since: (params.since ?? "").trim(),
+    until: (params.until ?? "").trim(),
+    cursor: (params.cursor ?? "").trim(),
+    limit: clampDingtalkLimit(params.limit),
+  };
   const details: DingtalkReadDetails = {
     capability: "read_dingtalk_messages",
     read: isReadMode(read) ? read : null,
-    target,
-    since: since === "" ? null : since,
-    until: until === "" ? null : until,
+    target: request.target,
+    since: request.since === "" ? null : request.since,
+    until: request.until === "" ? null : request.until,
     count: 0,
     hasMore: null,
     nextCursor: null,
@@ -533,63 +661,13 @@ export async function readDingtalkMessages(
   if (!isReadMode(read)) {
     return dingtalkFailure(details, "validation", `read must be one of ${DINGTALK_READ_MODES.join(", ")}.`);
   }
-  const problem = shapeProblem(read, target, since, until, cursor);
+  const problem = shapeProblem(read, request);
   if (problem !== null) return dingtalkFailure(details, "validation", problem);
 
   const gate = await dingtalkSignInGate(deps);
   if (!gate.ok) return dingtalkFailure(details, gate.code, gate.message);
 
-  if (read === "identity") return await readIdentity(details, deps);
-  if (read === "unread") return await readUnread(details, limit, deps);
-  if (read === "mentions") {
-    return await readMessagePage(
-      details,
-      dingtalkMentionsArgv(since, until, limit, cursor),
-      "DingTalk messages that mention you",
-      limit,
-      deps,
-    );
-  }
-  if (read === "search") {
-    return await readMessagePage(
-      details,
-      dingtalkMessageSearchArgv(target, since, until, limit, cursor),
-      `DingTalk messages matching "${target}"`,
-      limit,
-      deps,
-    );
-  }
-  if (read === "members") return await readConversationMembers(details, target, limit, cursor, deps);
-
-  const direction = since === "" ? "older" : "newer";
-  const boundary = cursor !== "" ? cursor : (until !== "" ? until : since);
-  const lookup = await lookupDingtalkConversation(details, target, limit, deps);
-  if (lookup.kind === "done") return lookup.result;
-  if (lookup.kind === "none") {
-    return dingtalkResult(groupsText(target, []), {
-      ...details,
-      groups: [],
-      count: 0,
-      hasMore: null,
-      nextCursor: null,
-    });
-  }
-  if (lookup.kind === "groups") {
-    return dingtalkResult(groupsText(target, lookup.groups), {
-      ...details,
-      groups: lookup.groups,
-      count: lookup.groups.length,
-      hasMore: null,
-      nextCursor: null,
-    });
-  }
-  return await readMessagePage(
-    { ...details, conversation: { ...emptyConversation(lookup.id), members: [], hasMore: false, nextCursor: null } },
-    dingtalkHistoryArgv(lookup.id, boundary, direction, limit),
-    `Messages in DingTalk conversation ${lookup.id}`,
-    limit,
-    deps,
-  );
+  return await READ_SPECS[read].execute(details, request, deps);
 }
 
 function emptyConversation(conversationId: string): DingtalkConversationDetails {
