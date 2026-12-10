@@ -17,6 +17,7 @@ export interface SessionHeaderScan {
   firstMessage?: string;
   assistant?: boolean;
   source?: SessionSourceKind;
+  channelId?: string;
 }
 
 const HEAD_CHUNK_BYTES = 16 * 1024;
@@ -53,6 +54,7 @@ class HeaderParser {
   private firstMessage: string | undefined;
   private assistant = false;
   private source: SessionSourceKind | undefined;
+  private channelId: string | undefined;
 
   feed(buffer: Buffer): void {
     this.consume(this.decoder.write(buffer));
@@ -88,6 +90,7 @@ class HeaderParser {
     if (this.firstMessage !== undefined) result.firstMessage = this.firstMessage;
     if (this.assistant) result.assistant = true;
     if (this.source !== undefined) result.source = this.source;
+    if (this.channelId !== undefined) result.channelId = this.channelId;
     return result;
   }
 
@@ -134,7 +137,10 @@ class HeaderParser {
       (entry as { customType?: unknown }).customType === SESSION_SOURCE_ENTRY_TYPE
     ) {
       const data = (entry as { data?: unknown }).data;
-      if (isSessionSourceMarkerData(data)) this.source = data.source;
+      if (isSessionSourceMarkerData(data)) {
+        this.source = data.source;
+        if (data.channelId !== undefined) this.channelId = data.channelId;
+      }
       return;
     }
     if (entryType === "session_info" && typeof (entry as { name?: unknown }).name === "string") {

@@ -3,6 +3,7 @@ import {
   DEFAULT_SESSION_SOURCE,
   SESSION_SOURCE_ENTRY_TYPE,
   buildSessionSourceMarkerData,
+  isBackgroundSessionSource,
   isSessionSourceMarkerData,
   matchesSessionSources,
   parseSessionSourceList,
@@ -20,6 +21,22 @@ describe("session source marker", () => {
     expect(buildSessionSourceMarkerData("h5")).toEqual({ version: 1, source: "h5" });
     expect(buildSessionSourceMarkerData("scheduled")).toEqual({ version: 1, source: "scheduled" });
     expect(buildSessionSourceMarkerData("subagent")).toEqual({ version: 1, source: "subagent" });
+    expect(buildSessionSourceMarkerData("channel")).toEqual({ version: 1, source: "channel" });
+  });
+
+  it("keeps the channel id on a channel marker only", () => {
+    expect(buildSessionSourceMarkerData("channel", "chan-1")).toEqual({
+      version: 1,
+      source: "channel",
+      channelId: "chan-1",
+    });
+    expect(buildSessionSourceMarkerData("web", "chan-1")).toEqual({ version: 1, source: "web" });
+    expect(buildSessionSourceMarkerData("channel", null)).toEqual({ version: 1, source: "channel" });
+  });
+
+  it("accepts a marker with a channel id and rejects a non string one", () => {
+    expect(isSessionSourceMarkerData({ version: 1, source: "channel", channelId: "chan-1" })).toBe(true);
+    expect(isSessionSourceMarkerData({ version: 1, source: "channel", channelId: 7 })).toBe(false);
   });
 
   it("accepts only version 1 markers with a known source", () => {
@@ -38,6 +55,15 @@ describe("session source marker", () => {
     expect(runtimeSourceToSessionSource("h5")).toBe("h5");
     expect(runtimeSourceToSessionSource("scheduled")).toBe("scheduled");
     expect(runtimeSourceToSessionSource("subagent")).toBe("subagent");
+    expect(runtimeSourceToSessionSource("channel")).toBe("channel");
+  });
+
+  it("keeps a channel session in the foreground", () => {
+    expect(isBackgroundSessionSource("channel")).toBe(false);
+    expect(isBackgroundSessionSource("scheduled")).toBe(true);
+    expect(isBackgroundSessionSource("subagent")).toBe(true);
+    expect(isBackgroundSessionSource("dreaming")).toBe(true);
+    expect(isBackgroundSessionSource("user")).toBe(false);
   });
 
   it("treats a missing source as the web source", () => {
@@ -59,6 +85,7 @@ describe("session source marker", () => {
       "scheduled",
       "subagent",
     ]);
+    expect(parseSessionSourceList("channel")).toEqual(["channel"]);
     expect(parseSessionSourceList("web,telegram")).toBeUndefined();
     expect(parseSessionSourceList("cli")).toBeUndefined();
   });

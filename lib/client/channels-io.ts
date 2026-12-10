@@ -35,6 +35,27 @@ export async function patchChannel(
   return data.channel;
 }
 
+export type ChannelExecutionPatch = Partial<
+  Pick<
+    ChannelRecord,
+    "workspaceId" | "modelProvider" | "modelId" | "thinkingLevel" | "toolNames" | "sandboxPolicy"
+  >
+>;
+
+export async function updateChannelExecution(
+  channelId: string,
+  patch: ChannelExecutionPatch,
+): Promise<ChannelRecord> {
+  const res = await fetch(`/api/channels/${channelId}/execution`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error(await errorCode(res));
+  const data = (await res.json()) as { channel: ChannelRecord };
+  return data.channel;
+}
+
 export async function deleteChannel(channelId: string): Promise<void> {
   const res = await fetch(`/api/channels/${channelId}`, { method: "DELETE" });
   if (!res.ok) throw new Error(await errorCode(res));
@@ -44,12 +65,7 @@ export async function switchChannelWorkspace(
   channelId: string,
   workspaceId: string,
 ): Promise<void> {
-  const res = await fetch(`/api/channels/${channelId}/workspace`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ workspaceId }),
-  });
-  if (!res.ok) throw new Error(await errorCode(res));
+  await updateChannelExecution(channelId, { workspaceId });
 }
 
 export interface ChannelStatusDetail {
@@ -88,6 +104,13 @@ export async function fetchChannelActivity(
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = (await res.json()) as { activity?: ChannelActivity[] };
   return data.activity ?? [];
+}
+
+export async function fetchChannelWorkspaceOptions(): Promise<string[]> {
+  const res = await fetch("/api/channels/workspace-options", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => ({}))) as { roots?: string[] };
+  return data.roots ?? [];
 }
 
 export async function fetchRecentCwds(limit = 30): Promise<string[]> {

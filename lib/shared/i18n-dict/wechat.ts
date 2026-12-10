@@ -29,7 +29,6 @@ export const wechat = {
   "Not started": "未启动",
   "Not set": "未设置",
   "Switch workspace": "切换 Workspace",
-  "Workspace switched": "Workspace 已切换",
   "No workspaces yet": "暂无 Workspace",
   "Account expired — please scan again": "账号已过期，请重新扫码",
 } as const;

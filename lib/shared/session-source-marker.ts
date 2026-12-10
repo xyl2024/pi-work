@@ -1,16 +1,24 @@
 export const SESSION_SOURCE_ENTRY_TYPE = "pi_work_session_source";
 
-export type SessionSourceKind = "web" | "h5" | "scheduled" | "subagent" | "dreaming";
+export type SessionSourceKind = "web" | "h5" | "scheduled" | "subagent" | "dreaming" | "channel";
 
-export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5" | "dreaming";
+export type RuntimeSessionSource = "user" | "scheduled" | "subagent" | "h5" | "dreaming" | "channel";
 
 export const DEFAULT_SESSION_SOURCE: SessionSourceKind = "web";
 
-export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = ["web", "h5", "scheduled", "subagent", "dreaming"];
+export const SESSION_SOURCE_KINDS: readonly SessionSourceKind[] = [
+  "web",
+  "h5",
+  "scheduled",
+  "subagent",
+  "dreaming",
+  "channel",
+];
 
 export interface SessionSourceMarkerData {
   version: 1;
   source: SessionSourceKind;
+  channelId?: string;
 }
 
 export function isBackgroundSessionSource(source: string): boolean {
@@ -24,11 +32,17 @@ export function isSessionSourceKind(value: unknown): value is SessionSourceKind 
 export function isSessionSourceMarkerData(value: unknown): value is SessionSourceMarkerData {
   if (typeof value !== "object" || value === null) return false;
   const data = value as Record<string, unknown>;
-  return data.version === 1 && isSessionSourceKind(data.source);
+  if (data.version !== 1 || !isSessionSourceKind(data.source)) return false;
+  return data.channelId === undefined || typeof data.channelId === "string";
 }
 
-export function buildSessionSourceMarkerData(source: SessionSourceKind): SessionSourceMarkerData {
-  return { version: 1, source };
+export function buildSessionSourceMarkerData(
+  source: SessionSourceKind,
+  channelId?: string | null,
+): SessionSourceMarkerData {
+  const data: SessionSourceMarkerData = { version: 1, source };
+  if (source === "channel" && channelId) data.channelId = channelId;
+  return data;
 }
 
 export function runtimeSourceToSessionSource(source: RuntimeSessionSource): SessionSourceKind {

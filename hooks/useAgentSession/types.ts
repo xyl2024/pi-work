@@ -9,6 +9,7 @@ import type {
 } from "@/lib/shared/session-runtime-state";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
@@ -162,6 +163,7 @@ export interface UseAgentSessionResult {
   thinkingLevel: ThinkingLevelOption;
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
+  executionOwnership: ExecutionOwnership;
   systemPrompt: string | null;
   currentModel: { provider: string; modelId: string } | null;
   displayModel: { provider: string; modelId: string } | null;

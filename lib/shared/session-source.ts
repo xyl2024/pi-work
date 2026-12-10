@@ -8,6 +8,7 @@ import type {
   ToolSelection,
 } from "./types";
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "./session-runtime-state";
+import type { ExecutionOwnership } from "./session-runtime";
 import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
 import type { SandboxMode, SandboxPolicy } from "./sandbox-policy";
@@ -80,6 +81,7 @@ export interface SessionSourceState {
   thinkingLevel: ThinkingLevelOption;
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
+  executionOwnership: ExecutionOwnership;
   toolSelection: ToolSelection;
   availableTools: ToolInfo[];
   toolsLoading: boolean;

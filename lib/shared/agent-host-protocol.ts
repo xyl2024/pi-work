@@ -1,6 +1,10 @@
 import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
-import type { SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session-runtime";
+import type {
+  ExecutionOwnership,
+  SessionRuntimeCommand,
+  SessionRuntimeSendOptions,
+} from "./session-runtime";
 import type { SubagentTaskOrigin, SubagentTaskStatus, ToolSelection } from "./types";
 
 import type { LegacyPermissionMode, SandboxPolicy } from "./sandbox-policy";
@@ -17,7 +21,14 @@ export const AGENT_HOST_HOST_STATUSES = ["ready", "busy", "idle", "shutdown"] as
 
 export type AgentHostHostStatus = (typeof AGENT_HOST_HOST_STATUSES)[number];
 
-export const AGENT_HOST_SESSION_SOURCES = ["user", "scheduled", "subagent", "h5", "dreaming"] as const;
+export const AGENT_HOST_SESSION_SOURCES = [
+  "user",
+  "scheduled",
+  "subagent",
+  "h5",
+  "dreaming",
+  "channel",
+] as const;
 
 export type AgentHostSessionSource = (typeof AGENT_HOST_SESSION_SOURCES)[number];
 
@@ -43,6 +54,8 @@ export interface AgentHostSessionOptions {
   permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;
   assistant?: boolean;
+  executionOwnership?: ExecutionOwnership;
+  channelId?: string;
 }
 
 export interface AgentHostOpenSessionRequest {
@@ -61,6 +74,7 @@ export interface AgentHostSessionSnapshot {
   toolSelection: ToolSelection;
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
+  executionOwnership: ExecutionOwnership;
   model: { id: string; provider: string } | null;
   source: LlmAuditSource;
   isAlive: boolean;

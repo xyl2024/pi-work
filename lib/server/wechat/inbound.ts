@@ -16,11 +16,57 @@ import {
 } from "@/lib/server/channels/messages";
 import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
 import { rememberRecipient } from "@/lib/server/channels/recipients";
+import { readModelCatalog, type ModelCatalog } from "@/lib/server/execution-catalog";
+import {
+  channelExecutionConfigOf,
+  isThinkingLevelOption,
+  normalizeChannelExecutionConfig,
+  type ChannelExecutionAvailability,
+  type ChannelExecutionConfig,
+} from "@/lib/shared/channel-execution-config";
 import type { WeChatAccount } from "@/lib/shared/wechat/types";
 
 const log = createLogger("wechat/inbound");
 
 const AGENT_END_TIMEOUT_MS = 5 * 60 * 1000;
+
+const MODEL_CATALOG_TTL_MS = 60 * 1000;
+
+let modelCatalogCache: { readAt: number; catalog: ModelCatalog } | null = null;
+
+async function declaredToolNames(cwd: string): Promise<string[] | undefined> {
+  try {
+    const { listDeclarableTools } = await import("@/lib/server/tool-catalog");
+    return listDeclarableTools({ cwd, source: "user" }).map((tool) => tool.name);
+  } catch (err) {
+    log.debug("tool catalog unavailable (ignored)", { cwd, error: String(err) });
+    return undefined;
+  }
+}
+
+async function readExecutionAvailability(
+  config: ChannelExecutionConfig,
+  cwd: string,
+): Promise<ChannelExecutionAvailability> {
+  const availability: ChannelExecutionAvailability = {};
+  if (config.toolNames !== "all") availability.toolNames = await declaredToolNames(cwd);
+  if (!config.modelProvider && !config.modelId && !config.thinkingLevel) return availability;
+  try {
+    if (!modelCatalogCache || Date.now() - modelCatalogCache.readAt >= MODEL_CATALOG_TTL_MS) {
+      modelCatalogCache = { readAt: Date.now(), catalog: (await readModelCatalog()).catalog };
+    }
+    const { catalog } = modelCatalogCache;
+    return {
+      ...availability,
+      models: catalog.available,
+      thinkingLevels: catalog.thinkingLevels,
+      defaultModel: catalog.defaultModel,
+    };
+  } catch (err) {
+    log.debug("execution availability unavailable (ignored)", { error: String(err) });
+    return availability;
+  }
+}
 
 export interface InboundMessage {
   channelId: string;
@@ -119,6 +165,8 @@ async function processMessage(
   }
 
   const workspaceId = channel.workspaceId;
+  const config = channelExecutionConfigOf(channel);
+  const { effective } = normalizeChannelExecutionConfig(config, await readExecutionAvailability(config, workspaceId));
   const origin = {
     kind: "channel" as const,
     channelId: channel.id,
@@ -142,8 +190,16 @@ async function processMessage(
     const result = await runTurnRpcSession({
       cwd: workspaceId,
       prompt: msg.text,
-      ...(coldStart ? { toolNames: "all" as const } : {}),
-      source: "user",
+      ...(effective.modelProvider && effective.modelId
+        ? { model: { provider: effective.modelProvider, modelId: effective.modelId } }
+        : {}),
+      ...(isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
+      toolNames: effective.toolNames,
+      sandboxPolicy: effective.sandboxPolicy,
+      applyExecutionOnReuse: true,
+      executionOwnership: "caller",
+      channelId: channel.id,
+      source: "channel",
       purpose: "channel",
       origin,
       session: sessionId ? { kind: "reuse", sessionId } : { kind: "fresh" },

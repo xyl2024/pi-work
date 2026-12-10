@@ -1,25 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { TrashIcon } from "@/components/ui/icons";
 import { MainViewDetailHeader } from "@/components/main-view/MainViewDetailHeader";
 import { MainViewDangerIconButton } from "@/components/main-view/MainViewDangerIconButton";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
-import { fetchChannelStatus, fetchRecentCwds, type ChannelStatusDetail } from "@/lib/client/channels-io";
+import { listToolsForCwd } from "@/lib/client/agent-client";
+import {
+  fetchChannelStatus,
+  fetchChannelWorkspaceOptions,
+  fetchRecentCwds,
+  type ChannelExecutionPatch,
+  type ChannelStatusDetail,
+} from "@/lib/client/channels-io";
+import { fetchSchedulerModelMeta } from "@/lib/client/scheduler-io";
+import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
+import type { ToolInfo } from "@/lib/shared/types";
 import {
   refreshLoginQr,
   removeChannel,
   saveChannelRename,
   selectChannelsDraftState,
+  setChannelExecution,
   setChannelRenameDraft,
-  setChannelWorkspace,
   setLoginCode,
   startLogin,
   submitLoginCode,
@@ -27,13 +36,10 @@ import {
   useChannelsPanel,
 } from "@/lib/client/channels-panel";
 import { loginPhaseLabelKey } from "@/lib/shared/channels-login";
+import { mergeChannelWorkspaceChoices } from "@/lib/shared/channels-workspace-options";
 import { ChannelActivityFeed } from "@/components/channels/ChannelActivityFeed";
+import { ChannelExecutionConfig } from "./ChannelExecutionConfig";
 import { channelStatusLabelKey } from "./channelStatus";
-
-function shortenPath(p: string, max = 36): string {
-  if (p.length <= max) return p;
-  return "…" + p.slice(p.length - max + 1);
-}
 
 function fmtAgo(iso: string): string {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -94,10 +100,13 @@ export function ChannelDetailPage({
   const login = loginState.channelId === channelId ? loginState : null;
   const draft = selectChannelsDraftState(view);
 
-  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [recentCwds, setRecentCwds] = useState<string[]>([]);
+  const [allowedRoots, setAllowedRoots] = useState<string[]>([]);
   const [status, setStatus] = useState<ChannelStatusDetail | null>(null);
-  const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
+  const [modelMeta, setModelMeta] = useState<SchedulerModelMeta | null>(null);
+  const [availableTools, setAvailableTools] = useState<ToolInfo[]>([]);
+  const [toolsLoading, setToolsLoading] = useState(false);
+  const [toolsError, setToolsError] = useState<string | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -117,15 +126,33 @@ export function ChannelDetailPage({
   }, []);
 
   useEffect(() => {
-    if (!workspaceMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (workspaceMenuRef.current && !workspaceMenuRef.current.contains(e.target as Node)) {
-        setWorkspaceMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [workspaceMenuOpen]);
+    void fetchChannelWorkspaceOptions().then(setAllowedRoots);
+  }, []);
+
+  useEffect(() => {
+    void fetchSchedulerModelMeta().then(setModelMeta).catch(() => {});
+  }, []);
+
+  const workspaceId = channel?.workspaceId ?? null;
+  const loadTools = useCallback(async () => {
+    if (!workspaceId) {
+      setAvailableTools([]);
+      return;
+    }
+    setToolsLoading(true);
+    setToolsError(null);
+    try {
+      setAvailableTools(await listToolsForCwd(workspaceId));
+    } catch (error) {
+      setToolsError(error instanceof Error ? error.message : t("Failed to load tools"));
+    } finally {
+      setToolsLoading(false);
+    }
+  }, [workspaceId, t]);
+
+  useEffect(() => {
+    void loadTools();
+  }, [loadTools]);
 
   const loginPhase = loginState.channelId === channelId ? loginState.phase : null;
   useEffect(() => {
@@ -137,24 +164,32 @@ export function ChannelDetailPage({
     }
   }, [loginPhase, refreshStatus, toast, t]);
 
+  const workspaceChoices = mergeChannelWorkspaceChoices({
+    current: channel?.workspaceId ?? null,
+    allowedRoots,
+    recentCwds,
+  });
+
   const submitRename = useCallback(async () => {
     if (!channel) return;
     const result = await saveChannelRename();
     if (result.ok) toast.show({ kind: "success", message: t("channels.renamed") });
   }, [channel, toast, t]);
 
-  const switchWorkspace = useCallback(
-    async (workspaceId: string) => {
+  const saveExecution = useCallback(
+    async (patch: ChannelExecutionPatch) => {
       if (!channel) return;
-      setWorkspaceMenuOpen(false);
-      const result = await setChannelWorkspace(channel.id, workspaceId);
+      const result = await setChannelExecution(channel.id, patch);
       if (!result.ok) {
         toast.show({ kind: "error", message: result.error ?? t("channels.operationFailed") });
         return;
       }
-      toast.show({ kind: "info", message: t("Workspace switched") });
+      if (patch.workspaceId) {
+        void refreshStatus();
+        toast.show({ kind: "info", message: t("channels.workspaceSwitched") });
+      }
     },
-    [channel, toast, t],
+    [channel, refreshStatus, toast, t],
   );
 
   const startScan = useCallback(async () => {
@@ -194,7 +229,6 @@ export function ChannelDetailPage({
   }
 
   const userId = status?.userId ?? channel.userId;
-  const workspace = status?.currentWorkspaceId ?? channel.workspaceId;
   const workspaceBroken = status?.workspaceAvailable === false;
   const health = status?.health;
   const healthLines = [
@@ -245,13 +279,6 @@ export function ChannelDetailPage({
           <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "6px 12px", fontSize: 12 }}>
             <span style={{ color: "var(--text-muted)" }}>{t("channels.boundUser")}</span>
             <code style={{ fontFamily: "var(--font-mono)", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{userId ?? t("channels.notScanned")}</code>
-            <span style={{ color: "var(--text-muted)" }}>{t("channels.currentWorkspace")}</span>
-            <Tooltip content={workspace ?? undefined}>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: workspaceBroken ? "var(--error)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {workspace ? shortenPath(workspace) : t("channels.notSet")}
-                {workspaceBroken ? ` (${t("channels.workspaceUnavailable")})` : ""}
-              </span>
-            </Tooltip>
           </div>
         </section>
 
@@ -272,39 +299,18 @@ export function ChannelDetailPage({
           </div>
         </section>
 
-        <section ref={workspaceMenuRef} style={{ ...sectionStyle, position: "relative" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-            <span style={{ color: "var(--text-muted)", flexShrink: 0 }}>{t("channels.switchWorkspace")}</span>
-            <button
-              type="button"
-              onClick={() => setWorkspaceMenuOpen((v) => !v)}
-              style={{ marginLeft: "auto", background: "var(--bg-hover)", border: "1px solid var(--border)", color: "var(--text-muted)", borderRadius: "var(--radius-sm)", padding: "3px 10px", fontSize: 11, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}
-            >
-              {t("channels.recent")}
-            </button>
-          </div>
-          {workspaceMenuOpen && (
-            <div
-              data-scroll-inset
-              style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 10, marginTop: 4, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "var(--elevation-prominent)", maxHeight: 240, overflowY: "auto" }}
-            >
-              {recentCwds.length === 0 ? (
-                <div style={{ padding: 12, fontSize: 12, color: "var(--text-muted)" }}>{t("channels.noWorkspaces")}</div>
-              ) : (
-                recentCwds.map((cwd) => (
-                  <Tooltip key={cwd} content={cwd}>
-                    <button
-                      type="button"
-                      onClick={() => void switchWorkspace(cwd)}
-                      style={{ display: "block", width: "100%", padding: "6px 10px", background: cwd === workspace ? "var(--bg-selected)" : "none", border: "none", textAlign: "left", cursor: "pointer", color: cwd === workspace ? "var(--text)" : "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                    >
-                      {shortenPath(cwd, 40)}
-                    </button>
-                  </Tooltip>
-                ))
-              )}
-            </div>
-          )}
+        <section style={sectionStyle}>
+          <ChannelExecutionConfig
+            channel={channel}
+            modelMeta={modelMeta}
+            availableTools={availableTools}
+            toolsLoading={toolsLoading}
+            toolsError={toolsError}
+            workspaceCwds={workspaceChoices}
+            workspaceBroken={workspaceBroken}
+            onRetryTools={loadTools}
+            onChange={(patch) => void saveExecution(patch)}
+          />
         </section>
 
         <section style={{ ...sectionStyle, alignItems: "center" }}>

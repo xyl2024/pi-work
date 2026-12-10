@@ -19,6 +19,11 @@ export interface SandboxPolicy {
   roots?: SandboxRoots;
 }
 
+export interface SandboxPolicyOption {
+  value: SandboxPolicy;
+  labelKey: string;
+}
+
 export interface SessionSandboxState {
   policy: SandboxPolicy;
   background: boolean;

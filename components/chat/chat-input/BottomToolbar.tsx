@@ -30,6 +30,7 @@ import type { ComposerPicker as ComposerPickerStore } from "@/lib/client/compose
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import type { ContextUsage, SessionStats } from "@/hooks/sessionUiStore";
 import type { ContextComposition } from "@/lib/shared/context-composition";
+import styles from "./BottomToolbar.module.css";
 
 type ThinkingLevelOption = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -72,6 +73,7 @@ export interface BottomToolbarProps {
   toolDropdownOpen: boolean;
   setToolDropdownOpen: (open: boolean) => void;
   onToolSelectionChange?: (selection: ToolSelection) => void;
+  executionReadOnly?: boolean;
   onEnsureAvailableTools?: () => Promise<void>;
   customExpanded: boolean;
   toggleCustomExpanded: () => void;
@@ -108,7 +110,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
     toolSelection, availableTools, toolsLoading, toolsError,
     toolDropdownRef,
-    onToolSelectionChange, onEnsureAvailableTools,
+    onToolSelectionChange, executionReadOnly = false, onEnsureAvailableTools,
     customExpanded, toggleCustomExpanded,
     showNotifyPicker = false, notifyChannelId = null, onNotifyChannelChange,
     voiceInput = null,
@@ -210,7 +212,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
         },
       });
     }
-    if (toolsCollapsed && !isStreaming && onToolSelectionChange) {
+    if (toolsCollapsed && !isStreaming && onToolSelectionChange && !executionReadOnly) {
       entries.push({
         key: "tools",
         label: t("Tools"),
@@ -229,7 +231,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     return entries;
   }, [
     thinkingCollapsed, toolsCollapsed, cwdCollapsed,
-    onThinkingLevelChange, onToolSelectionChange, onCwdChange, isStreaming,
+    onThinkingLevelChange, onToolSelectionChange, executionReadOnly, onCwdChange, isStreaming,
     t, currentThinkingDisplay, currentThinkingLevel, availableLevels, cwd,
   ]);
 
@@ -262,6 +264,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             onClick={() => setModelPickerOpen(true)}
             disabled={isStreaming}
             aria-label={showModelName ? t("Switch model") : `${t("Switch model")}: ${currentModelName}`}
+            className={styles.button}
             style={{
               display: "flex", alignItems: "center", justifyContent: showModelName ? "flex-start" : "center",
               gap: chatInputMetrics.groupGap + 4,
@@ -269,24 +272,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
               height: chatInputMetrics.toolbarButton,
               width: showModelName ? undefined : chatInputMetrics.toolbarButton,
               maxWidth: layout.modelLabelWidth ?? chatInputMetrics.toolbarButton,
-              flexShrink: 0, overflow: "hidden",
-              background: "none",
-              border: "none",
               borderRadius: chatInputMetrics.toolbarRadius,
-              color: "var(--text-muted)",
-              cursor: isStreaming ? "not-allowed" : "pointer",
               fontSize: chatInputMetrics.font,
-              opacity: isStreaming ? 0.5 : 1,
-              transition: "background var(--dur-base), color var(--dur-base)",
-            }}
-            onMouseEnter={(e) => {
-              if (isStreaming) return;
-              e.currentTarget.style.background = "var(--bg-hover)";
-              e.currentTarget.style.color = "var(--text)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "none";
-              e.currentTarget.style.color = "var(--text-muted)";
             }}
           >
             <ProviderIcon
@@ -363,43 +350,38 @@ export function BottomToolbar(props: BottomToolbarProps) {
         )}
         {!isStreaming && !toolsCollapsed && onToolSelectionChange && (
           <div ref={toolDropdownRef}>
-            <button
-              type="button"
-              data-hit
-              onClick={() => setToolsPickerOpen(true)}
-              aria-label={t("Tools")}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: showToolsLabel ? "flex-start" : "center", gap: 6,
-                padding: showToolsLabel ? chatInputMetrics.toolbarLabelPadding : 0, height: chatInputMetrics.toolbarButton,
-                width: showToolsLabel ? undefined : chatInputMetrics.toolbarButton, flexShrink: 0,
-                overflow: "hidden",
-                background: toolsPickerOpen ? "var(--bg-hover)" : "none",
-                border: "none", borderRadius: chatInputMetrics.toolbarRadius,
-                color: "var(--text-muted)",
-                cursor: "pointer",
-                fontSize: chatInputMetrics.font,
-                transition: "background var(--dur-base), color var(--dur-base)",
-              }}
-              onMouseEnter={(e) => {
-                if (toolsPickerOpen) return;
-                e.currentTarget.style.background = "var(--bg-hover)";
-                e.currentTarget.style.color = "var(--text)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = toolsPickerOpen ? "var(--bg-hover)" : "none";
-                e.currentTarget.style.color = "var(--text-muted)";
-              }}
-            >
-              <ToolsIcon />
-              {showToolsLabel && (
-                <span style={{ whiteSpace: "nowrap" }}>
-                  {t("Tools")}
-                </span>
-              )}
-            </button>
+            <Tooltip content={executionReadOnly ? t("channels.executionReadOnly") : null}>
+              <button
+                type="button"
+                data-hit
+                data-open={toolsPickerOpen ? "true" : undefined}
+                data-readonly={executionReadOnly ? "true" : undefined}
+                onClick={() => {
+                  if (executionReadOnly) return;
+                  setToolsPickerOpen(true);
+                }}
+                aria-label={t("Tools")}
+                aria-disabled={executionReadOnly || undefined}
+                className={styles.button}
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: showToolsLabel ? "flex-start" : "center", gap: 6,
+                  padding: showToolsLabel ? chatInputMetrics.toolbarLabelPadding : 0, height: chatInputMetrics.toolbarButton,
+                  width: showToolsLabel ? undefined : chatInputMetrics.toolbarButton,
+                  borderRadius: chatInputMetrics.toolbarRadius,
+                  fontSize: chatInputMetrics.font,
+                }}
+              >
+                <ToolsIcon />
+                {showToolsLabel && (
+                  <span style={{ whiteSpace: "nowrap" }}>
+                    {t("Tools")}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
           </div>
         )}
-        {!isStreaming && onToolSelectionChange && (
+        {!isStreaming && onToolSelectionChange && !executionReadOnly && (
           <ToolsPickerModal
             open={toolsPickerOpen}
             toolSelection={toolSelection}
@@ -417,6 +399,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
           <SandboxPolicySelect
             value={effectivePolicy}
             modeOnly
+            readOnly={executionReadOnly}
+            readOnlyReason={executionReadOnly ? t("channels.executionReadOnly") : undefined}
             onChange={(policy) => onSandboxModeChange(policy.mode)}
           />
         )}

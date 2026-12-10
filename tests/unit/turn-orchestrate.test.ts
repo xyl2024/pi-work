@@ -228,6 +228,65 @@ describe("runTurn — one call runs the whole turn", () => {
     expect(existing.sent.map((command) => command.type)).toEqual(["prompt"]);
   });
 
+  it("applies the caller's execution parameters to a reused session when the caller opts in", async () => {
+    const existing = new FakeTurnSession("real-9");
+    existing.settleOnPrompt = true;
+
+    await runTurn(
+      baseSpec({
+        session: { kind: "reuse", sessionId: "real-9" },
+        applyExecutionOnReuse: true,
+        model: { provider: "anthropic", modelId: "claude-x" },
+        thinkingLevel: "high",
+        toolNames: ["read"],
+        sandboxPolicy: { mode: "full-access", approval: "never" },
+      }),
+      makeFactory([existing], []),
+    );
+
+    expect(existing.sent).toEqual([
+      { type: "set_model", provider: "anthropic", modelId: "claude-x" },
+      { type: "set_thinking_level", level: "high" },
+      { type: "set_tools", toolNames: ["read"] },
+      { type: "set_sandbox_mode", mode: "full-access" },
+      { type: "prompt", message: "do the thing" },
+    ]);
+  });
+
+  it("applies only the execution parameters the opted-in caller actually carries", async () => {
+    const existing = new FakeTurnSession("real-9");
+    existing.settleOnPrompt = true;
+
+    await runTurn(
+      baseSpec({
+        session: { kind: "reuse", sessionId: "real-9" },
+        applyExecutionOnReuse: true,
+        sandboxPolicy: { mode: "workspace-write", approval: "never" },
+      }),
+      makeFactory([existing], []),
+    );
+
+    expect(existing.sent.map((command) => command.type)).toEqual(["set_sandbox_mode", "prompt"]);
+  });
+
+  it("leaves a reused session's tools and sandbox alone when the caller does not opt in", async () => {
+    const existing = new FakeTurnSession("real-9");
+    existing.settleOnPrompt = true;
+
+    await runTurn(
+      baseSpec({
+        session: { kind: "reuse", sessionId: "real-9" },
+        model: { provider: "anthropic", modelId: "claude-x" },
+        thinkingLevel: "high",
+        toolNames: ["read"],
+        sandboxPolicy: { mode: "full-access", approval: "never" },
+      }),
+      makeFactory([existing], []),
+    );
+
+    expect(existing.sent.map((command) => command.type)).toEqual(["set_model", "set_thinking_level", "prompt"]);
+  });
+
   it("waits for agent_settled — a retrying agent_end does not end the turn", async () => {
     const sessions: FakeTurnSession[] = [];
     const session = new FakeTurnSession("real-1");

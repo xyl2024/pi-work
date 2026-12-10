@@ -71,6 +71,7 @@ import { jumpScrollToRow } from "@/lib/client/jump-scroll";
 import { useStreamingViewportHeight } from "./chat-window/hooks/useStreamingViewportHeight";
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
+import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
 
 interface Props {
   source: SessionSource;
@@ -135,7 +136,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     entryTimestamps, compactionPoints, changeMarkers, inFlightToolResults, activeLeafId,
     isRunning: agentRunning, isStreaming, agentPhase, retryInfo, displayModel: displayModelValue,
     modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
-    sandboxPolicy, isBackgroundSession, toolSelection, availableTools, toolsLoading, toolsError,
+    sandboxPolicy, isBackgroundSession, executionOwnership, toolSelection, availableTools, toolsLoading, toolsError,
     userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
     contextComposition, newSessionModel, pendingPermission,
     askUserQuestions, askUserQuestionAnswers,
@@ -318,6 +319,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }, [messages]);
 
   const canSwitchSandboxMode = !isBackgroundSession;
+  const executionReadOnly = sessionExecutionIsCallerOwned({ executionOwnership });
 
   const frostMaskStyle = getChatBottomFrostMaskStyle();
   const handleOpenFile = useCallback(
@@ -826,6 +828,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         toolsLoading={toolsLoading}
         toolsError={toolsError}
         onToolSelectionChange={handleToolSelectionChange}
+        executionReadOnly={executionReadOnly}
         onEnsureAvailableTools={ensureAvailableTools}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}

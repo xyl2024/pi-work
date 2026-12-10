@@ -5,6 +5,7 @@ const io = vi.hoisted(() => ({
   createChannel: vi.fn(),
   deleteChannel: vi.fn(async () => {}),
   patchChannel: vi.fn(),
+  updateChannelExecution: vi.fn(),
   switchChannelWorkspace: vi.fn(async () => {}),
   fetchWechatLoginStatus: vi.fn(async () => ({ kind: "phase", phase: "waiting" })),
   startWechatLogin: vi.fn(async () => ({
@@ -30,6 +31,7 @@ import {
   openChannelForm,
   saveChannelRename,
   setChannelRenameDraft,
+  setChannelExecution,
   setChannelsNameDraft,
   setChannelWorkspaceDraft,
 } from "@/lib/client/channels-panel";
@@ -43,6 +45,11 @@ const CHANNEL: ChannelRecord = {
   provider: "wechat",
   status: "connected",
   workspaceId: null,
+  modelProvider: null,
+  modelId: null,
+  thinkingLevel: null,
+  toolNames: "all",
+  sandboxPolicy: { mode: "workspace-write", approval: "never" },
   currentSessionId: null,
   syncBuf: "",
   accountId: null,
@@ -230,7 +237,6 @@ describe("channels draft guard", () => {
 });
 
 describe("channels create form", () => {
-
   it("creates from the form draft and returns to browse with the new channel selected", async () => {
     io.createChannel.mockResolvedValue({
       id: "ch-new",
@@ -257,5 +263,28 @@ describe("channels create form", () => {
     expect(channelsPanel.pages().map((page) => page.kind)).toEqual(["browse"]);
     expect(channelsPanel.get().selectedChannelId).toBe("ch-new");
     expect(channelsPanel.get().nameDraft).toBe("");
+  });
+});
+
+describe("channels execution config", () => {
+  it("saves a change right away and keeps the channel the server returned", async () => {
+    await openStoreWithChannel();
+    io.updateChannelExecution.mockResolvedValue({ ...CHANNEL, toolNames: ["bash", "read"] });
+
+    const result = await setChannelExecution("ch1", { toolNames: ["bash", "read"] });
+
+    expect(result.ok).toBe(true);
+    expect(io.updateChannelExecution).toHaveBeenCalledWith("ch1", { toolNames: ["bash", "read"] });
+    expect(channelsPanel.get().channels[0]?.toolNames).toEqual(["bash", "read"]);
+  });
+
+  it("keeps the old value and reports why the change was rejected", async () => {
+    await openStoreWithChannel();
+    io.updateChannelExecution.mockRejectedValue(new Error("invalid_tool_names"));
+
+    const result = await setChannelExecution("ch1", { toolNames: [] });
+
+    expect(result).toEqual({ ok: false, error: "invalid_tool_names" });
+    expect(channelsPanel.get().channels[0]?.toolNames).toBe("all");
   });
 });

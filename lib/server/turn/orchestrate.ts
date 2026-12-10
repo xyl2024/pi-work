@@ -13,6 +13,7 @@ import type { LlmAuditSource } from "../../shared/llm-audit-types";
 import type { CallPurpose, ModelCallCommandOptions } from "../../shared/token-audit-types";
 import type { MessageOrigin } from "../../shared/message-origin";
 import type { SandboxPolicy } from "../../shared/sandbox-policy";
+import type { ExecutionOwnership } from "../../shared/session-runtime";
 
 export type TurnSendOptions = ModelCallCommandOptions;
 
@@ -42,6 +43,8 @@ export type TurnSessionFactory = (
   source: LlmAuditSource,
   policy: TurnSessionPolicy,
   sandboxPolicy?: SandboxPolicy,
+  executionOwnership?: ExecutionOwnership,
+  channelId?: string,
 ) => Promise<AcquiredTurnSession>;
 
 export interface RunTurnSpec {
@@ -55,6 +58,9 @@ export interface RunTurnSpec {
   purpose?: CallPurpose;
   session?: TurnSessionPolicy;
   sandboxPolicy?: SandboxPolicy;
+  applyExecutionOnReuse?: boolean;
+  executionOwnership?: ExecutionOwnership;
+  channelId?: string;
   timeoutMs: number;
   abortSources?: TurnAbortSource[];
   confirmStop?: boolean;
@@ -172,6 +178,8 @@ export async function runTurn(spec: RunTurnSpec, createSession: TurnSessionFacto
     spec.source ?? "user",
     policy,
     spec.sandboxPolicy,
+    spec.executionOwnership,
+    spec.channelId,
   );
   const ids = { sessionId, realSessionId };
 
@@ -182,6 +190,14 @@ export async function runTurn(spec: RunTurnSpec, createSession: TurnSessionFacto
     }
     if (spec.thinkingLevel !== undefined) {
       await session.send({ type: "set_thinking_level", level: spec.thinkingLevel });
+    }
+    if (policy.kind === "reuse" && spec.applyExecutionOnReuse === true) {
+      if (spec.toolNames !== undefined) {
+        await session.send({ type: "set_tools", toolNames: spec.toolNames });
+      }
+      if (spec.sandboxPolicy) {
+        await session.send({ type: "set_sandbox_mode", mode: spec.sandboxPolicy.mode });
+      }
     }
   } catch (error) {
     session.destroy();

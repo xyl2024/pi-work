@@ -10,16 +10,63 @@ import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "@/components/chat/chat-in
 import {
   SANDBOX_MODES,
   SANDBOX_MODE_LABEL,
+  sameSandboxPolicy,
+  type SandboxMode,
   type SandboxPolicy,
+  type SandboxPolicyOption,
 } from "@/lib/shared/sandbox-policy";
-import { sandboxModeChoice } from "@/lib/shared/sandbox-capability";
+import { sandboxModeChoice, type SandboxModeChoice } from "@/lib/shared/sandbox-capability";
 import styles from "./SandboxPolicySelect.module.css";
+
+export type { SandboxPolicyOption };
+
+function OptionButton({
+  label,
+  mode,
+  selected,
+  choice,
+  onPick,
+}: {
+  label: string;
+  mode: SandboxMode;
+  selected: boolean;
+  choice: SandboxModeChoice;
+  onPick: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={selected}
+      disabled={!choice.available}
+      className={[
+        styles.option,
+        selected ? styles.optionSelected : "",
+        choice.available ? "" : styles.optionUnavailable,
+        mode === "full-access" ? styles.optionDanger : "",
+      ].filter(Boolean).join(" ")}
+      onClick={() => {
+        if (choice.available) onPick();
+      }}
+    >
+      <span className={styles.optionRow}>
+        <span className={styles.optionLabel}>{label}</span>
+        {selected ? <CheckIcon size={10} className={styles.check} /> : <span className={styles.checkGap} />}
+      </span>
+      {choice.note !== null && <span className={styles.note}>{t(choice.note)}</span>}
+    </button>
+  );
+}
 
 export interface SandboxPolicySelectProps {
   value: SandboxPolicy;
   onChange: (policy: SandboxPolicy) => void;
   modeOnly?: boolean;
   variant?: "toolbar" | "field";
+  readOnly?: boolean;
+  readOnlyReason?: string;
+  options?: readonly SandboxPolicyOption[];
 }
 
 export function SandboxPolicySelect({
@@ -27,6 +74,9 @@ export function SandboxPolicySelect({
   onChange,
   modeOnly = false,
   variant = "toolbar",
+  readOnly = false,
+  readOnlyReason,
+  options,
 }: SandboxPolicySelectProps) {
   const { t } = useI18n();
   const capability = useSandboxCapability();
@@ -34,7 +84,7 @@ export function SandboxPolicySelect({
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || readOnly) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
@@ -49,24 +99,32 @@ export function SandboxPolicySelect({
       document.removeEventListener("touchstart", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, readOnly]);
 
-  const label = t(SANDBOX_MODE_LABEL[value.mode]);
+  const presets: readonly SandboxPolicyOption[] =
+    options ?? SANDBOX_MODES.map((mode) => ({ value: { mode, approval: value.approval }, labelKey: SANDBOX_MODE_LABEL[mode] }));
+  const current = options?.find((option) => sameSandboxPolicy(option.value, value));
+  const label = options && current ? t(current.labelKey) : t(SANDBOX_MODE_LABEL[value.mode]);
   const currentNote = sandboxModeChoice(capability, value.mode).note;
   const triggerClass = [
     variant === "field" ? styles.fieldTrigger : styles.trigger,
     open ? styles.open : "",
     value.mode === "full-access" ? styles.danger : "",
+    readOnly ? styles.readOnly : "",
   ].filter(Boolean).join(" ");
 
-  const trigger = variant === "field" ? (
+  const triggerBody = variant === "field" ? (
     <button
       type="button"
       aria-label={`${t("Sandbox mode")}: ${label}`}
       aria-haspopup="menu"
       aria-expanded={open}
       className={triggerClass}
-      onClick={() => setOpen((o) => !o)}
+      aria-disabled={readOnly || undefined}
+      onClick={() => {
+        if (readOnly) return;
+        setOpen((o) => !o);
+      }}
     >
       <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
       <span className={styles.fieldLabel}>{label}</span>
@@ -80,11 +138,21 @@ export function SandboxPolicySelect({
         aria-expanded={open}
         className={triggerClass}
         style={{ width: chatInputMetrics.toolbarButton, height: chatInputMetrics.toolbarButton }}
-        onClick={() => setOpen((o) => !o)}
+        aria-disabled={readOnly || undefined}
+        onClick={() => {
+          if (readOnly) return;
+          setOpen((o) => !o);
+        }}
       >
         <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
       </button>
     </Tooltip>
+  );
+
+  const trigger = readOnly && readOnlyReason ? (
+    <Tooltip content={readOnlyReason}>{triggerBody}</Tooltip>
+  ) : (
+    triggerBody
   );
 
   return (
@@ -92,45 +160,26 @@ export function SandboxPolicySelect({
       <div ref={rootRef} className={styles.root}>
         {trigger}
         <AnimatedPopover
-          open={open}
+          open={open && !readOnly}
           role="menu"
           className={[styles.panel, variant === "field" ? styles.panelField : styles.panelToolbar].join(" ")}
         >
           <div className={styles.menu}>
-            {SANDBOX_MODES.map((mode) => {
-              const choice = sandboxModeChoice(capability, mode);
-              const selected = mode === value.mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  disabled={!choice.available}
-                  className={[
-                    styles.option,
-                    selected ? styles.optionSelected : "",
-                    choice.available ? "" : styles.optionUnavailable,
-                    mode === "full-access" ? styles.optionDanger : "",
-                  ].filter(Boolean).join(" ")}
-                  onClick={() => {
-                    if (!choice.available) return;
-                    onChange({ ...value, mode });
-                    setOpen(false);
-                  }}
-                >
-                  <span className={styles.optionRow}>
-                    <span className={styles.optionLabel}>{t(SANDBOX_MODE_LABEL[mode])}</span>
-                    {selected
-                      ? <CheckIcon size={10} className={styles.check} />
-                      : <span className={styles.checkGap} />}
-                  </span>
-                  {choice.note !== null && <span className={styles.note}>{t(choice.note)}</span>}
-                </button>
-              );
-            })}
-            {!modeOnly && <div className={styles.separator} />}
-            {!modeOnly && (
+            {presets.map((preset) => (
+              <OptionButton
+                key={`${preset.value.mode}/${preset.value.approval}`}
+                label={t(preset.labelKey)}
+                mode={preset.value.mode}
+                selected={sameSandboxPolicy(preset.value, value)}
+                choice={sandboxModeChoice(capability, preset.value.mode)}
+                onPick={() => {
+                  onChange({ ...preset.value });
+                  setOpen(false);
+                }}
+              />
+            ))}
+            {!options && !modeOnly && <div className={styles.separator} />}
+            {!options && !modeOnly && (
               <button
                 type="button"
                 role="menuitemcheckbox"

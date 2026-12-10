@@ -2,6 +2,7 @@ import { createAgentSession, isToolCallEventType, ModelRuntime, type AgentSessio
 import { cacheSessionPath, invalidateSessionListCache, stripSessionInfoNodes, fallbackSessionLeafId } from "./session-reader";
 import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
 import type {
+  ExecutionOwnership,
   SessionRuntime,
   SessionRuntimeBackgroundWork,
   SessionRuntimeModel,
@@ -131,6 +132,8 @@ export class AgentSessionWrapper implements SessionRuntime {
   private _sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY;
   private readonly piDocsManaged: boolean;
   private readonly background: boolean;
+  readonly executionOwnership: ExecutionOwnership;
+  private readonly persistsSessionConfig: boolean;
   private readonly skillSources: readonly SkillSource[];
   private contextComposition: ContextComposition | null = null;
   private compositionRefreshId = 0;
@@ -152,11 +155,14 @@ export class AgentSessionWrapper implements SessionRuntime {
       piDocsManaged?: boolean;
       background?: boolean;
       skillSources?: readonly SkillSource[];
+      executionOwnership?: ExecutionOwnership;
     } = {},
   ) {
     this._sandboxPolicy = sandboxPolicy;
     this.piDocsManaged = options.piDocsManaged ?? false;
     this.background = options.background ?? false;
+    this.executionOwnership = options.executionOwnership ?? "session";
+    this.persistsSessionConfig = this.executionOwnership === "session";
     this.skillSources = options.skillSources ?? [];
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
@@ -172,7 +178,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       throw new Error("Sandbox mode is fixed for an unattended session");
     }
     const policy = { ...this._sandboxPolicy, mode };
-    if (!writeSessionSandboxPolicy(this.sessionId, policy)) {
+    if (this.persistsSessionConfig && !writeSessionSandboxPolicy(this.sessionId, policy)) {
       log.warn("failed to persist session sandbox policy", {
         sessionId: this.sessionId,
         mode,
@@ -185,7 +191,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private recordSessionMode(mode: SandboxMode): boolean {
     if (this.background) return false;
     const policy = { ...this._sandboxPolicy, mode };
-    if (!writeSessionSandboxPolicy(this.sessionId, policy)) {
+    if (this.persistsSessionConfig && !writeSessionSandboxPolicy(this.sessionId, policy)) {
       log.warn("session-wide approval could not be persisted", {
         sessionId: this.sessionId,
         mode,
@@ -787,6 +793,7 @@ export class AgentSessionWrapper implements SessionRuntime {
           thinkingLevel: this.inner.agent.state?.thinkingLevel ?? "off",
           sandboxPolicy: this.sandboxPolicy,
           background: this.isBackgroundSession,
+          executionOwnership: this.executionOwnership,
           toolNames: this.toolSelection,
           autoRetryEnabled: this.inner.autoRetryEnabled,
         };
@@ -882,7 +889,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         const toolNames = command.toolNames as ToolSelection;
         this.setToolSelection(toolNames);
         this.applyActiveTools();
-        if (!writeSessionToolSelection(this.sessionId, toolNames)) {
+        if (this.persistsSessionConfig && !writeSessionToolSelection(this.sessionId, toolNames)) {
           log.warn("failed to persist session tool selection", { sessionId: this.sessionId });
         }
         return null;
@@ -992,6 +999,8 @@ export interface StartRpcSessionOptions {
   permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;
   assistant?: boolean;
+  executionOwnership?: ExecutionOwnership;
+  channelId?: string;
 }
 
 export async function startRpcSession(
@@ -1002,10 +1011,11 @@ export async function startRpcSession(
   source: RuntimeSessionSource = "user",
   options: StartRpcSessionOptions = {},
 ): Promise<StartedSessionRuntime> {
+  const callerOwned = options.executionOwnership === "caller";
   const effectiveToolNames: ToolSelection =
     toolNames !== undefined
       ? toolNames
-      : sessionFile
+      : sessionFile && !callerOwned
         ? readSessionToolSelection(sessionId) ?? resolveCwdToolSelection(cwd)
         : resolveCwdToolSelection(cwd);
   if (toolNames === undefined) {
@@ -1341,7 +1351,7 @@ export async function startRpcSession(
     if (isNewSession) {
       inner.sessionManager.appendCustomEntry(
         SESSION_SOURCE_ENTRY_TYPE,
-        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource)),
+        buildSessionSourceMarkerData(runtimeSourceToSessionSource(capturedSource), options.channelId),
       );
     }
 
@@ -1369,13 +1379,21 @@ export async function startRpcSession(
     const requestedPolicy = parseSandboxPolicyInput(options.permissionMode);
     const sandboxPolicy = isSandboxPolicy(options.sandboxPolicy)
       ? options.sandboxPolicy
-      : requestedPolicy ?? (background ? { ...DEFAULT_SANDBOX_POLICY } : readSessionSandboxPolicy(inner.sessionId));
+      : requestedPolicy ??
+        (background || callerOwned
+          ? { ...DEFAULT_SANDBOX_POLICY }
+          : readSessionSandboxPolicy(inner.sessionId));
     const wrapper = new AgentSessionWrapper(
       inner,
       source,
       cwd,
       sandboxPolicy,
-      { piDocsManaged, background, skillSources: resourceLoader.getSkills().skills },
+      {
+        piDocsManaged,
+        background,
+        skillSources: resourceLoader.getSkills().skills,
+        ...(callerOwned ? { executionOwnership: "caller" as const } : {}),
+      },
     );
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;
@@ -1384,10 +1402,10 @@ export async function startRpcSession(
     const realSessionId = inner.sessionId as string;
     const realSessionFile = inner.sessionFile as string | undefined;
     if (realSessionFile) cacheSessionPath(realSessionId, realSessionFile);
-    if (options.persistToolSelection !== false) {
+    if (options.persistToolSelection !== false && !callerOwned) {
       writeSessionToolSelection(realSessionId, effectiveToolNames);
     }
-    if (!background && options.sandboxPolicy && !writeSessionSandboxPolicy(realSessionId, sandboxPolicy)) {
+    if (!background && !callerOwned && options.sandboxPolicy && !writeSessionSandboxPolicy(realSessionId, sandboxPolicy)) {
       log.warn("failed to persist session sandbox policy", { sessionId: realSessionId });
     }
 

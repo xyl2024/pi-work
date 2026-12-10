@@ -80,6 +80,26 @@ describe("client snapshot input", () => {
     expect(next.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
   });
 
+  it("adopts the execution ownership a snapshot reports", () => {
+    const callerOwned = snapshot(createSessionRuntimeState(), {
+      type: "client_snapshot",
+      snapshot: { running: false, state: { executionOwnership: "caller" } },
+    });
+    expect(callerOwned.state.executionOwnership).toBe("caller");
+
+    const backToSelf = snapshot(callerOwned.state, {
+      type: "client_snapshot",
+      snapshot: { running: false, state: { executionOwnership: "session" } },
+    });
+    expect(backToSelf.state.executionOwnership).toBe("session");
+
+    const untouched = snapshot(createSessionRuntimeState(), {
+      type: "client_snapshot",
+      snapshot: { running: false, state: {} },
+    });
+    expect(untouched.state.executionOwnership).toBe("session");
+  });
+
   it("never reads a malformed sandbox policy as full access", () => {
     const plain = snapshot(createSessionRuntimeState(), {
       type: "client_snapshot",

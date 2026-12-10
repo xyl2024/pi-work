@@ -5,9 +5,9 @@ import type { TaskNotification } from "@/lib/shared/notifications";
 import type { SchedulerCapability, SchedulerErrorCode } from "@/lib/server/scheduler/capability";
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/capability";
 import type {
-  SchedulerModelCatalog,
-  SchedulerToolOption,
-  SchedulerWorkspaceCatalog,
+  ModelCatalog,
+  ToolCatalogOption,
+  WorkspaceCatalog,
 } from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun, TaskRunStatus } from "@/lib/server/scheduler/store";
 import { truncate } from "./text";
@@ -268,9 +268,9 @@ export async function listTaskRuns(
 
 export interface ListModelsDetails {
   capability: "list_models";
-  models: SchedulerModelCatalog["available"];
-  defaultModel: SchedulerModelCatalog["defaultModel"];
-  thinkingLevels: SchedulerModelCatalog["thinkingLevels"];
+  models: ModelCatalog["available"];
+  defaultModel: ModelCatalog["defaultModel"];
+  thinkingLevels: ModelCatalog["thinkingLevels"];
   count: number;
   error?: ActionErrorCode;
   errorMessage?: string;
@@ -279,7 +279,7 @@ export interface ListModelsDetails {
 export interface ListWorkspacesDetails {
   capability: "list_workspaces";
   serverCwd: string;
-  workspaces: SchedulerWorkspaceCatalog["roots"];
+  workspaces: WorkspaceCatalog["roots"];
   count: number;
   error?: ActionErrorCode;
   errorMessage?: string;
@@ -288,13 +288,13 @@ export interface ListWorkspacesDetails {
 export interface ListToolsDetails {
   capability: "list_tools";
   cwd: string;
-  tools: SchedulerToolOption[];
+  tools: ToolCatalogOption[];
   count: number;
   error?: ActionErrorCode;
   errorMessage?: string;
 }
 
-function modelsText(catalog: SchedulerModelCatalog): string {
+function modelsText(catalog: ModelCatalog): string {
   const defaultModel = catalog.defaultModel
     ? `${catalog.defaultModel.provider}/${catalog.defaultModel.modelId}`
     : "none";
@@ -331,7 +331,7 @@ export async function listModels(cap: Pick<SchedulerCapability, "listModels">): 
   }
 }
 
-function workspacesText(catalog: SchedulerWorkspaceCatalog): string {
+function workspacesText(catalog: WorkspaceCatalog): string {
   if (catalog.roots.length === 0) return `No workspaces allowed. Server cwd: ${catalog.serverCwd}.`;
   const lines = catalog.roots.map((root) => {
     const tools = root.defaultTools === "all" ? "all" : root.defaultTools.join(", ") || "none";

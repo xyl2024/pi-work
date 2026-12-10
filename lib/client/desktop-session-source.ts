@@ -6,6 +6,8 @@ import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/sh
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
+import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
 import {
   sessionSourceCanSend,
   type SessionPermissionDecision,
@@ -56,6 +58,7 @@ export interface DesktopSessionSnapshot {
   thinkingLevel: ThinkingLevelOption;
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
+  executionOwnership: ExecutionOwnership;
   toolSelection: ToolSelection;
   availableTools: ToolInfo[];
   toolsLoading: boolean;
@@ -108,6 +111,7 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     thinkingLevel: input.thinkingLevel,
     sandboxPolicy: input.sandboxPolicy,
     isBackgroundSession: input.isBackgroundSession,
+    executionOwnership: input.executionOwnership,
     toolSelection: input.toolSelection,
     availableTools: input.availableTools,
     toolsLoading: input.toolsLoading,
@@ -195,12 +199,14 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
       await settle(() => port.setThinkingLevel(level));
     },
     async selectTools(selection) {
+      if (sessionExecutionIsCallerOwned(getState())) return;
       await settle(() => port.setTools(selection));
     },
     async ensureTools() {
       await settle(() => port.ensureTools());
     },
     async setSandboxMode(mode) {
+      if (sessionExecutionIsCallerOwned(getState())) return;
       await settle(() => port.setSandboxMode(mode));
     },
     async navigate(entryId) {
@@ -261,6 +267,7 @@ function desktopSessionSnapshot(
     thinkingLevel: agent.thinkingLevel,
     sandboxPolicy: agent.sandboxPolicy,
     isBackgroundSession: agent.isBackgroundSession,
+    executionOwnership: agent.executionOwnership,
     toolSelection: agent.toolSelection,
     availableTools: agent.availableTools,
     toolsLoading: agent.toolsLoading,
@@ -406,7 +413,7 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
 
   const { isActive = true, controllerId } = options;
   const sandboxPolicy = agent.sandboxPolicy;
-  const canSwitchSandboxMode = !agent.isBackgroundSession;
+  const canSwitchSandboxMode = !agent.isBackgroundSession && !sessionExecutionIsCallerOwned(agent);
   const handleAbort = agent.handleAbort;
   const handleSandboxModeChange = agent.handleSandboxModeChange;
   useEffect(() => {

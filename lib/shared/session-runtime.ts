@@ -26,6 +26,8 @@ export interface SessionRuntimeSuggestion {
   generatedAt: number;
 }
 
+export type ExecutionOwnership = "session" | "caller";
+
 export interface SessionRuntimeBackgroundWork {
   runningJobs: number;
   unfinishedSubagentTasks: number;
@@ -39,6 +41,7 @@ export interface SessionRuntime {
   readonly toolSelection: ToolSelection;
   readonly sandboxPolicy: SandboxPolicy;
   readonly isBackgroundSession: boolean;
+  readonly executionOwnership: ExecutionOwnership;
   readonly model: SessionRuntimeModel | null;
   readonly source: LlmAuditSource;
 
