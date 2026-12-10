@@ -33,6 +33,8 @@ function post(channelId: string, body: unknown): Promise<Response> {
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "pi-work-channel-exec-route-"));
   process.env.PI_WORK_CHANNELS_DB = join(dir, "channels.db");
+  globalThis.__piCreatedSpaceRoots = new Set([dir]);
+  (await import("@/lib/server/file-access")).invalidateAllowedRootsCache();
   resetDb();
   db = await import("@/lib/server/channels/db");
   activity = await import("@/lib/server/channels/activity");
@@ -41,6 +43,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   resetDb();
+  globalThis.__piCreatedSpaceRoots = undefined;
+  void import("@/lib/server/file-access").then((mod) => mod.invalidateAllowedRootsCache());
   delete process.env.PI_WORK_CHANNELS_DB;
   rmSync(dir, { recursive: true, force: true });
 });
@@ -199,8 +203,9 @@ describe("config change activity", () => {
     const channel = db.createChannel("频道");
     db.updateChannel(channel.id, { currentSessionId: "session-1" });
 
-    await post(channel.id, { workspaceId: dir });
+    const res = await post(channel.id, { workspaceId: dir });
 
+    expect(res.status).toBe(200);
     expect(db.getChannel(channel.id)?.currentSessionId).toBeNull();
     expect(recordedChanges(channel.id)).toEqual([{ field: "workspace", before: null, after: dir }]);
   });
