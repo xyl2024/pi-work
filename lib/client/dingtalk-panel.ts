@@ -6,20 +6,25 @@ import {
   type PanelViewStore,
 } from "./panel-view-store";
 import {
+  dingTalkActionFailure,
+  fetchDingTalkProfiles,
   fetchDingTalkStatus,
   startDingTalkLogin,
   startDingTalkLogout,
+  startDingTalkProfileSwitch,
 } from "./dingtalk-io";
 import { errorMessage } from "@/lib/shared/error-message";
-import type { DingTalkAuthSnapshot } from "@/lib/shared/dingtalk-auth";
+import type { DingTalkAuthSnapshot, DingTalkProfileOverview } from "@/lib/shared/dingtalk-auth";
 
 export interface DingTalkViewState {
   loading: boolean;
   loaded: boolean;
   loadError: string | null;
   status: DingTalkAuthSnapshot | null;
+  profiles: DingTalkProfileOverview | null;
   acting: boolean;
   actionError: string | null;
+  actionDetail: string | null;
 }
 
 type DingTalkPage = { kind: "root" };
@@ -31,8 +36,10 @@ const INITIAL: DingTalkViewState = {
   loaded: false,
   loadError: null,
   status: null,
+  profiles: null,
   acting: false,
   actionError: null,
+  actionDetail: null,
 };
 
 let actionGeneration = 0;
@@ -45,11 +52,19 @@ const dingtalkAdapter: PanelViewAdapter<DingTalkViewState, DingTalkPage, void, s
   key: () => "dingtalk",
   async load(_key, { patch, signal }) {
     patch({ loading: true, loadError: null });
+    let status: DingTalkAuthSnapshot;
     try {
-      const status = await fetchDingTalkStatus(signal);
-      patch({ loading: false, loaded: true, status });
+      status = await fetchDingTalkStatus(signal);
     } catch (error) {
       patch({ loading: false, loaded: false, loadError: errorMessage(error) });
+      return;
+    }
+    patch({ loading: false, loaded: true, status, profiles: null });
+    if (status.phase !== "signed-in") return;
+    try {
+      patch({ profiles: await fetchDingTalkProfiles(signal) });
+    } catch (error) {
+      patch({ profiles: { profiles: [], currentId: null, error: errorMessage(error) } });
     }
   },
   release() {
@@ -69,11 +84,15 @@ export function reloadDingTalkStatus(): void {
 }
 
 export async function signInToDingTalk(): Promise<void> {
-  await runDingTalkAction(startDingTalkLogin);
+  await runDingTalkAction(() => startDingTalkLogin());
 }
 
 export async function signOutOfDingTalk(): Promise<void> {
-  await runDingTalkAction(startDingTalkLogout);
+  await runDingTalkAction(() => startDingTalkLogout());
+}
+
+export async function switchDingTalkProfile(id: string): Promise<void> {
+  await runDingTalkAction(() => startDingTalkProfileSwitch(id));
 }
 
 export function useDingTalkPanel() {
@@ -83,16 +102,21 @@ export function useDingTalkPanel() {
 async function runDingTalkAction(action: () => Promise<void>): Promise<void> {
   const generation = actionGeneration + 1;
   actionGeneration = generation;
-  dingtalkPanel.patch({ acting: true, actionError: null });
+  dingtalkPanel.patch({ acting: true, actionError: null, actionDetail: null });
   try {
     await action();
   } catch (error) {
     if (!current(generation)) return;
-    dingtalkPanel.patch({ acting: false, actionError: errorMessage(error) });
+    const failure = dingTalkActionFailure(error);
+    dingtalkPanel.patch({
+      acting: false,
+      actionError: failure.code,
+      actionDetail: failure.detail,
+    });
     return;
   }
   if (!current(generation)) return;
-  dingtalkPanel.patch({ acting: false, actionError: null });
+  dingtalkPanel.patch({ acting: false, actionError: null, actionDetail: null });
   dingtalkPanel.reload();
 }
 

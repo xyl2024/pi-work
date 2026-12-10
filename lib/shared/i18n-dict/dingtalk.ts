@@ -15,5 +15,10 @@ export const dingtalk = {
   "dingtalk.tokenExpiresAt": "令牌到期 {at}",
   "dingtalk.dwsOutdated": "你的 dws 需要升级：当前 {current}，至少要 {required}。",
   "dingtalk.actionNotWired": "这一步还没接通。",
+  "Organization identity": "组织身份",
+  "dingtalk.profileUnreadable": "读不出组织身份列表，登录态本身不受影响。",
+  "dingtalk.logoutScope": "登出只清掉本机 dws 的凭据，不动钉钉账号本身。",
+  "dingtalk.dwsFailed": "dws 报了个只有它自己知道的错误：",
+  "dingtalk.profileIdRequired": "没给组织身份 id。",
   "dingtalk.sendOnly": "当前只会主动发送，钉钉里收到的消息不会自动回复。",
 };
