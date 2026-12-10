@@ -36,7 +36,23 @@ Date: 2026-12
 ## 后果
 
 - 注册表只加三条注册表项，分发层不出现具体能力名（延续 ADR-0093）。`PlatformCapabilityContext` 多一个 `dingtalk: DingtalkActionDeps` 注入点，`runPiWorkCall` 多一个默认参数；测试注入假 `runDws`，不 spawn 真实进程。
-- 三个能力共用一批 guidelines（只用能力不用 bash、不支持的能力明说不支持、多候选摆给用户选、没开能力就直说）。共用的是同一个常量，不是各抄一份。
+- 三个能力共用一批 guidelines（只用能力不用 bash、不支持的能力明说不支持、多候选摆给用户选、没开能力就直说）。共用的是同一个常量，不是各抄一份。这条由 `tests/unit/platform-capabilities.test.ts` 守住：共用纪律只能来自显式导出的共用集合（`PLATFORM_SHARED_GUIDELINES`、`DINGTALK_SHARED_GUIDELINES`），集合里的每一条都必须真的被两个以上能力引用，其余每条纪律只许属于一个能力。往集合里加一条等于新增一处真实共用，不给「白名单」。
 - `dws` 改了 flag，能力会开始报 validation 错误并把 `dws` 的原话交给模型；同时要改的是 argv 拼装函数与对应测试，不是 schema 自省逻辑。
-- 能力名与 `dws` 命令的对应关系成为一张要长期维护的映射表：`find_dingtalk_target` → `contact user search` / `chat search` / `chat conversation-info` / `chat group members`。
+- 能力名与 `dws` 命令的对应关系是一张要长期维护的映射表，下表以代码为准（`lib/server/self-tools/dingtalk-actions.ts`、`dingtalk-read-actions.ts`），`<…>` 是调用参数，`[…]` 是条件出现的 flag：
+
+| 能力（参数） | 完整 argv |
+|---|---|
+| `find_dingtalk_target`（`target: "person"`） | `dws contact user search --query <query> -f json` |
+| `find_dingtalk_target`（`target: "group"`） | `dws chat search --query <query> --limit <n> -f json` |
+| `find_dingtalk_target`（`target: "conversation"`） | 群名先 `dws chat search --query <query> --limit <n> -f json` 解析成 `openConversationId`，再 `dws chat conversation-info --conversation-id <cid> -f json` + `dws chat group members --id <cid> [--cursor <c>] -f json` |
+| `read_dingtalk_messages`（`read: "identity"`） | `dws contact user get-self -f json` |
+| `read_dingtalk_messages`（`read: "mentions"`） | `dws chat message list-mentions [--start <since>] [--end <until>] --limit <n> [--cursor <c>] -f json` |
+| `read_dingtalk_messages`（`read: "unread"`） | `dws chat message list-unread-conversations --count <n> -f json` |
+| `read_dingtalk_messages`（`read: "history"`） | 群名先 `dws chat search --query <query> --limit <n> -f json`；再 `dws chat message list --conversation-id <cid> [--time <boundary>] --direction <newer\|older> --limit <n> -f json`，`boundary` 取 `cursor` → `until` → `since`，给了 `since` 就是 `newer`、否则 `older` |
+| `read_dingtalk_messages`（`read: "search"`） | `dws chat message search --query <query> [--start <since>] [--end <until>] --limit <n> [--cursor <c>] -f json` |
+| `read_dingtalk_messages`（`read: "members"`） | 群名先 `dws chat search --query <query> --limit <n> -f json`；再 `dws chat conversation-info --conversation-id <cid> -f json` + `dws chat group members --id <cid> [--cursor <c>] -f json` |
+| `send_dingtalk_message` | 收件人先解析（姓名 → `dws contact user search --query <query> -f json`，群名 → `dws chat search --query <query> --limit <n> -f json`，id 直接用）；再 `dws chat +messages-send --as user (--chat-id <openConversationId> \| --open-dingtalk-id <id> \| --user <userId>) (--markdown - \| --text -) --body-stdin --yes -f json`，正文经 stdin 交给 `--body-stdin` |
+
+- 读取方式的参数形状也是表驱动的：`READ_SPECS` 一条一种读法，写清 `target` 是「禁 / 必填 / 随便」、时间范围是「禁 / 随便 / 只收一个边界」、要不要 `cursor`，以及对应执行函数；未知读法在进表之前就被 `DINGTALK_READ_MODES` 挡成 `validation` 错误，不会静默落进某一种读法。加一种读法只加一条表项。
+- **登录有一个 Pi Work 做不了的前置条件：企业管理员必须先在钉钉开放平台开启「CLI 访问管理」**，否则设备流授权后会被拒。这条落成「钉钉连接」主视图未登录态与读不出来态各一句 `dingtalk.cliAccess`（中英成对，见 `lib/shared/i18n-dict/dingtalk.ts`），不为此新建用户文档目录。
 - 「只用能力、不用 bash」只能靠 guidelines 约束：agent 用 bash 跑 `dws` 是允许的（读 keychain 不受沙箱拦），一期接受这个状态。

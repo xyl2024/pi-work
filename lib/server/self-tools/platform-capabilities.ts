@@ -141,6 +141,8 @@ const GUIDELINE_RECIPIENT_FROM_USER =
 const GUIDELINE_NO_RELAY_OWN_REPLY =
   "Do not relay a turn's own reply through send_wechat_message: a WeChat-originated session already answers its user, and the tool is for messages the user asked you to deliver out of band.";
 
+export const PLATFORM_SHARED_GUIDELINES: readonly string[] = [GUIDELINE_LOOK_UP_BEFORE_GUESSING];
+
 const WECHAT_RECIPIENT_PATTERN = `^.+${WECHAT_USER_SUFFIX.replace(/\./g, "\\.")}$`;
 
 export const PLATFORM_CAPABILITIES = {

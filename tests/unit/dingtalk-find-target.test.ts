@@ -335,6 +335,10 @@ describe("注册表里的 find_dingtalk_target", () => {
     expect(guidelines).toContain("let the user choose");
     expect(guidelines).toContain("no dingtalk ability");
     expect(PLATFORM_CAPABILITIES.find_dingtalk_target.guidelines).toBe(FIND_DINGTALK_TARGET_GUIDELINES);
-    expect(DINGTALK_SHARED_GUIDELINES.length).toBeGreaterThanOrEqual(4);
+    for (const name of ["find_dingtalk_target", "read_dingtalk_messages", "send_dingtalk_message"] as const) {
+      for (const guideline of DINGTALK_SHARED_GUIDELINES) {
+        expect(PLATFORM_CAPABILITIES[name].guidelines, name).toContain(guideline);
+      }
+    }
   });
 });

@@ -214,11 +214,13 @@ export async function runPiWorkCall(
   return callPlatformCapability(params.name ?? "", params.arguments, { scheduler, turn, channels, dingtalk });
 }
 
-const DESCRIPTION_HEADER =
+const PI_WORK_CALL_DESCRIPTION_HEADER =
   "Pi Work platform capabilities. Search one for its parameter shape and rules; call it with `name` and `arguments`.";
 
-const CAPABILITY_LIST_POINTER =
+const PI_WORK_CALL_DESCRIPTION_POINTER =
   "Call `search` with no query to list every platform capability with its summary.";
+
+export const PI_WORK_CALL_DESCRIPTION = `${PI_WORK_CALL_DESCRIPTION_HEADER}\n${PI_WORK_CALL_DESCRIPTION_POINTER}`;
 
 const SEARCH_FIRST_GUIDELINE =
   "When you are unsure of a platform capability's parameter shape, call `search` first — the `invalid_arguments` error body repeats the correct schema.";
@@ -226,7 +228,7 @@ const SEARCH_FIRST_GUIDELINE =
 export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDetails>({
   name: PI_WORK_CALL_TOOL,
   label: "Pi Work Call",
-  description: `${DESCRIPTION_HEADER}\n${CAPABILITY_LIST_POINTER}`,
+  description: PI_WORK_CALL_DESCRIPTION,
   parameters: PiWorkCallParams,
   executionMode: "sequential",
   promptSnippet:
