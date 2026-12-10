@@ -4,8 +4,8 @@ import {
   createPanelViewStore,
   type PanelViewAdapter,
   type PanelViewStore,
-  type PanelViewWriter,
 } from "./panel-view-store";
+import { createLoginPoll } from "./login-poll";
 import {
   dingTalkActionFailure,
   fetchDingTalkLoginFrame,
@@ -70,12 +70,25 @@ const INITIAL: DingTalkViewState = {
   login: IDLE_LOGIN,
 };
 
-export const LOGIN_POLL_MS = 2000;
-
 let actionGeneration = 0;
-let loginGeneration = 0;
-let loginPollWriter: PanelViewWriter<DingTalkViewState, DingTalkPage> | null = null;
-let loginPollTimer: ReturnType<typeof setTimeout> | null = null;
+
+const loginPoll = createLoginPoll<DingTalkViewState>({
+  active: (state) => state.login.pending && state.login.sessionId !== null,
+  async tick(writer, isCurrent) {
+    const { sessionId, cursor } = writer.get().login;
+    if (sessionId === null) return;
+    const frame = await fetchDingTalkLoginFrame(sessionId, cursor);
+    if (!isCurrent()) return;
+    if (frame === null) {
+      writer.patch({
+        login: { ...writer.get().login, pending: false, phase: "failed", detail: null },
+      });
+      return;
+    }
+    writer.patch({ login: mergeFrame(writer.get().login, frame) });
+    if (!frame.pending && frame.phase === "signed-in") dingtalkPanel.reload();
+  },
+});
 
 const dingtalkAdapter: PanelViewAdapter<DingTalkViewState, DingTalkPage, void, string> = {
   kind: "dingtalk",
@@ -101,8 +114,7 @@ const dingtalkAdapter: PanelViewAdapter<DingTalkViewState, DingTalkPage, void, s
     }
   },
   start(writer) {
-    loginPollWriter = writer;
-    scheduleLoginPoll();
+    loginPoll.start(writer);
   },
   stop: stopDingTalkRuntime,
   release: stopDingTalkRuntime,
@@ -124,8 +136,7 @@ export function reloadDingTalkStatus(): void {
 
 export async function signInToDingTalk(): Promise<void> {
   const generation = beginAction();
-  stopLoginPoll();
-  loginGeneration += 1;
+  loginPoll.invalidate();
   dingtalkPanel.patch({ login: IDLE_LOGIN });
   let frame: DingTalkLoginFrame;
   try {
@@ -136,7 +147,7 @@ export async function signInToDingTalk(): Promise<void> {
   }
   if (!current(generation)) return;
   dingtalkPanel.patch({ acting: false, login: mergeFrame(IDLE_LOGIN, frame) });
-  scheduleLoginPoll();
+  loginPoll.schedule();
 }
 
 export async function signOutOfDingTalk(): Promise<void> {
@@ -148,8 +159,7 @@ export async function switchDingTalkProfile(id: string): Promise<void> {
 }
 
 export function cancelDingTalkLogin(): void {
-  stopLoginPoll();
-  loginGeneration += 1;
+  loginPoll.invalidate();
   dingtalkPanel.patch({ login: IDLE_LOGIN });
 }
 
@@ -187,52 +197,8 @@ function failAction(generation: number, error: unknown): void {
   });
 }
 
-function stopLoginPoll(): void {
-  if (loginPollTimer === null) return;
-  clearTimeout(loginPollTimer);
-  loginPollTimer = null;
-}
-
 function stopDingTalkRuntime(): void {
-  stopLoginPoll();
-  loginGeneration += 1;
-  loginPollWriter = null;
-}
-
-function scheduleLoginPoll(): void {
-  if (loginPollTimer !== null) return;
-  const writer = loginPollWriter;
-  if (writer === null) return;
-  if (!writer.get().login.pending) return;
-  loginPollTimer = setTimeout(() => {
-    loginPollTimer = null;
-    void pollLogin();
-  }, LOGIN_POLL_MS);
-}
-
-async function pollLogin(): Promise<void> {
-  const writer = loginPollWriter;
-  if (writer === null) return;
-  const { sessionId, cursor } = writer.get().login;
-  if (sessionId === null) return;
-  const generation = loginGeneration;
-  try {
-    const frame = await fetchDingTalkLoginFrame(sessionId, cursor);
-    if (generation !== loginGeneration || loginPollWriter !== writer) return;
-    if (frame === null) {
-      writer.patch({
-        login: { ...writer.get().login, pending: false, phase: "failed", detail: null },
-      });
-      return;
-    }
-    writer.patch({ login: mergeFrame(writer.get().login, frame) });
-    if (!frame.pending) {
-      if (frame.phase === "signed-in") dingtalkPanel.reload();
-      return;
-    }
-  } catch {}
-  if (generation !== loginGeneration) return;
-  scheduleLoginPoll();
+  loginPoll.stop();
 }
 
 function mergeFrame(login: DingTalkLoginState, frame: DingTalkLoginFrame): DingTalkLoginState {

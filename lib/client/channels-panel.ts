@@ -4,8 +4,8 @@ import {
   createPanelViewStore,
   type PanelViewAdapter,
   type PanelViewStore,
-  type PanelViewWriter,
 } from "./panel-view-store";
+import { createLoginPoll } from "./login-poll";
 import {
   createChannel,
   deleteChannel,
@@ -81,45 +81,17 @@ const INITIAL: ChannelsViewState = {
 };
 
 const BROWSE_PAGE: ChannelsPage = { kind: "browse" };
-const LOGIN_POLL_MS = 2000;
 
-let loginPollWriter: PanelViewWriter<ChannelsViewState, ChannelsPage> | null = null;
-let loginPollTimer: ReturnType<typeof setTimeout> | null = null;
-let loginGeneration = 0;
-
-function stopLoginPoll(): void {
-  if (loginPollTimer !== null) {
-    clearTimeout(loginPollTimer);
-    loginPollTimer = null;
-  }
-}
-
-function stopChannelsRuntime(): void {
-  stopLoginPoll();
-  loginGeneration += 1;
-  loginPollWriter = null;
-}
-
-function scheduleLoginPoll(): void {
-  if (loginPollTimer !== null) return;
-  const writer = loginPollWriter;
-  if (!writer) return;
-  if (!isLoginInProgress(writer.get().login.phase)) return;
-  loginPollTimer = setTimeout(() => {
-    loginPollTimer = null;
-    void pollLogin();
-  }, LOGIN_POLL_MS);
-}
-
-async function pollLogin(): Promise<void> {
-  const writer = loginPollWriter;
-  if (!writer) return;
-  const { channelId, sessionKey } = writer.get().login;
-  if (!channelId || !sessionKey) return;
-  const generation = loginGeneration;
-  try {
+const loginPoll = createLoginPoll<ChannelsViewState>({
+  active: (state) =>
+    isLoginInProgress(state.login.phase) &&
+    state.login.channelId !== null &&
+    state.login.sessionKey !== null,
+  async tick(writer, isCurrent) {
+    const { channelId, sessionKey } = writer.get().login;
+    if (!channelId || !sessionKey) return;
     const result = await fetchWechatLoginStatus(channelId, sessionKey);
-    if (generation !== loginGeneration || loginPollWriter !== writer) return;
+    if (!isCurrent()) return;
     if (result.kind === "expired") {
       writer.patch({
         login: {
@@ -133,24 +105,21 @@ async function pollLogin(): Promise<void> {
     writer.patch({
       login: { ...writer.get().login, phase: result.phase, phaseMessage: result.message ?? null },
     });
-    if (result.phase === "confirmed") {
-      channelsPanel.reload();
-      return;
-    }
-  } catch {
-  }
-  if (generation !== loginGeneration) return;
-  scheduleLoginPoll();
+    if (result.phase === "confirmed") channelsPanel.reload();
+  },
+});
+
+function stopChannelsRuntime(): void {
+  loginPoll.stop();
 }
 
 export async function startLogin(channelId: string): Promise<{ ok: boolean; error?: string }> {
-  stopLoginPoll();
-  const generation = ++loginGeneration;
+  const generation = loginPoll.invalidate();
   const scope = channelsPanel.scope();
   scope.patch({ login: { ...IDLE_LOGIN, channelId, phase: "waiting", busy: true } });
   try {
     const info = await startWechatLogin(channelId);
-    if (generation !== loginGeneration) return { ok: false };
+    if (generation !== loginPoll.epoch()) return { ok: false };
     scope.patch({
       login: {
         channelId,
@@ -164,10 +133,10 @@ export async function startLogin(channelId: string): Promise<{ ok: boolean; erro
         busy: false,
       },
     });
-    scheduleLoginPoll();
+    loginPoll.schedule();
     return { ok: true };
   } catch (e) {
-    if (generation === loginGeneration) scope.patch({ login: IDLE_LOGIN });
+    if (generation === loginPoll.epoch()) scope.patch({ login: IDLE_LOGIN });
     return { ok: false, error: errorMessage(e) };
   }
 }
@@ -198,8 +167,7 @@ export function refreshLoginQr(channelId: string): void {
 }
 
 export function stopLogin(): void {
-  stopLoginPoll();
-  loginGeneration += 1;
+  loginPoll.invalidate();
   channelsPanel.patch({ login: IDLE_LOGIN });
 }
 
@@ -410,8 +378,7 @@ const channelsAdapter: PanelViewAdapter<ChannelsViewState, ChannelsPage, void, s
     }
   },
   start(writer) {
-    loginPollWriter = writer;
-    scheduleLoginPoll();
+    loginPoll.start(writer);
   },
   stop: stopChannelsRuntime,
   release: stopChannelsRuntime,
