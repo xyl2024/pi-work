@@ -5,6 +5,7 @@ import { defineTool, type ExtensionToolContext } from "@earendil-works/pi-coding
 import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
 import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION, type PiWorkCallAction } from "@/lib/shared/pi-work-call-actions";
 import { channelActionDeps, type ChannelActionDeps } from "./channel-actions";
+import { dingtalkActionDeps, type DingtalkActionDeps } from "./dingtalk-actions";
 import { nameAffinity } from "./capability-name-match";
 import {
   PLATFORM_CAPABILITIES,
@@ -187,6 +188,7 @@ interface PiWorkCallDependencies {
   scheduler: SchedulerCapability;
   turn: PiWorkCallTurn;
   channels: ChannelActionDeps;
+  dingtalk: DingtalkActionDeps;
 }
 
 async function callPlatformCapability(
@@ -206,9 +208,10 @@ export async function runPiWorkCall(
   scheduler: SchedulerCapability = schedulerCapability,
   turn: PiWorkCallTurn = { sessionId: "" },
   channels: ChannelActionDeps = channelActionDeps,
+  dingtalk: DingtalkActionDeps = dingtalkActionDeps,
 ): Promise<PiWorkCallResult> {
   if (params.action === PI_WORK_CALL_SEARCH_ACTION) return searchPlatformCapabilities(params.query, params.limit);
-  return callPlatformCapability(params.name ?? "", params.arguments, { scheduler, turn, channels });
+  return callPlatformCapability(params.name ?? "", params.arguments, { scheduler, turn, channels, dingtalk });
 }
 
 const DESCRIPTION_HEADER =
