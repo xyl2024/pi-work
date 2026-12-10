@@ -370,4 +370,9 @@ export const EN_TRANSLATIONS = {
   "dingtalk.dwsOutdated": "Your dws needs an upgrade: {current} is installed, {required} or newer is required.",
   "dingtalk.actionNotWired": "This step is not wired up yet.",
   "dingtalk.sendOnly": "Pi Work only sends for you; messages that arrive in DingTalk are not answered automatically.",
+  "dingtalk.loginWaiting": "Open the link below and approve the code in DingTalk; this page follows along.",
+  "dingtalk.loginCode": "Code",
+  "dingtalk.loginOpenLink": "Open the DingTalk approval page",
+  "dingtalk.loginFailed": "Signing in did not finish (exit code {code}).",
+  "dingtalk.loginCancel": "Cancel",
 } as const;

@@ -16,4 +16,9 @@ export const dingtalk = {
   "dingtalk.dwsOutdated": "你的 dws 需要升级：当前 {current}，至少要 {required}。",
   "dingtalk.actionNotWired": "这一步还没接通。",
   "dingtalk.sendOnly": "当前只会主动发送，钉钉里收到的消息不会自动回复。",
+  "dingtalk.loginWaiting": "在钉钉里打开下面的链接并确认授权码，确认后这一页会自己变成已登录。",
+  "dingtalk.loginCode": "授权码",
+  "dingtalk.loginOpenLink": "打开钉钉授权页",
+  "dingtalk.loginFailed": "登录没有完成（退出码 {code}）。",
+  "dingtalk.loginCancel": "取消",
 };
