@@ -63,6 +63,17 @@ export interface DingtalkTargetDetails {
   dws?: DingtalkDwsFailure;
 }
 
+export interface DingtalkFailureDetails {
+  error?: DingtalkActionErrorCode;
+  errorMessage?: string;
+  dws?: DingtalkDwsFailure;
+}
+
+export interface DingtalkTextResult<Details> {
+  content: { type: "text"; text: string }[];
+  details: Details;
+}
+
 export interface DingtalkActionDeps {
   runDws: (argv: readonly string[]) => Promise<DingTalkDwsOutput>;
 }
@@ -76,15 +87,10 @@ export const DINGTALK_SHARED_GUIDELINES: readonly string[] = [
   "Creating groups, removing members, DING reminders and AI cards are not supported in this release: say so plainly instead of trying a command.",
   "When a lookup returns more than one candidate, list them with their ids and let the user choose; never pick one yourself and never invent an id.",
   "If this session's tool set does not include the DingTalk capabilities, say that this session has no DingTalk ability instead of making a result up.",
+  "A DingTalk capability that reports the user is not signed in means the user has to sign in on the DingTalk connections main view; relay that instead of retrying with other arguments.",
 ];
 
-const GUIDELINE_SIGN_IN =
-  "A DingTalk capability that reports the user is not signed in means the user has to sign in on the DingTalk connections main view; relay that instead of retrying with other arguments.";
-
-export const FIND_DINGTALK_TARGET_GUIDELINES: readonly string[] = [
-  ...DINGTALK_SHARED_GUIDELINES,
-  GUIDELINE_SIGN_IN,
-];
+export const FIND_DINGTALK_TARGET_GUIDELINES: readonly string[] = [...DINGTALK_SHARED_GUIDELINES];
 
 export function findDingtalkPersonArgv(query: string): readonly string[] {
   return ["contact", "user", "search", "--query", query, "-f", "json"];
@@ -110,17 +116,37 @@ export interface FindDingtalkTargetParams {
   cursor?: string;
 }
 
-type TextResult<T> = { content: { type: "text"; text: string }[]; details: T };
+type TextResult<T> = DingtalkTextResult<T>;
 
-type JsonRun = { kind: "payload"; payload: unknown } | { kind: "failure"; result: TextResult<DingtalkTargetDetails> };
+export type DingtalkJsonRun =
+  | { kind: "payload"; payload: unknown }
+  | { kind: "failure"; code: DingtalkActionErrorCode; message: string; dws?: DingtalkDwsFailure };
 
-type ConversationLookup =
+type ConversationLookup<T extends DingtalkFailureDetails> =
   | { kind: "id"; id: string }
   | { kind: "groups"; groups: DingtalkGroupCandidate[] }
-  | { kind: "done"; result: TextResult<DingtalkTargetDetails> };
+  | { kind: "done"; result: TextResult<T> };
+
+export function dingtalkResult<T>(text: string, details: T): TextResult<T> {
+  return { content: [{ type: "text", text: truncate(text) }], details };
+}
+
+export function dingtalkFailure<T extends DingtalkFailureDetails>(
+  details: T,
+  code: DingtalkActionErrorCode,
+  message: string,
+  dws?: DingtalkDwsFailure,
+): TextResult<T> {
+  return dingtalkResult(`Error [${code}]: ${message}`, {
+    ...details,
+    error: code,
+    errorMessage: message,
+    ...(dws === undefined ? {} : { dws }),
+  });
+}
 
 function result<T>(text: string, details: T): TextResult<T> {
-  return { content: [{ type: "text", text: truncate(text) }], details };
+  return dingtalkResult(text, details);
 }
 
 function failure(
@@ -128,10 +154,10 @@ function failure(
   code: DingtalkActionErrorCode,
   message: string,
 ): TextResult<DingtalkTargetDetails> {
-  return result(`Error [${code}]: ${message}`, { ...details, error: code, errorMessage: message });
+  return dingtalkFailure(details, code, message);
 }
 
-function clampLimit(limit: number | undefined): number {
+export function clampDingtalkLimit(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_LIMIT;
   return Math.min(Math.max(Math.trunc(limit), 1), MAX_LIMIT);
 }
@@ -154,7 +180,7 @@ function parseJson(stdout: string): unknown {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -162,11 +188,11 @@ function commandLine(argv: readonly string[]): string {
   return `dws ${argv.join(" ")}`;
 }
 
-function outputFailure(
-  argv: readonly string[],
-  output: DingTalkDwsOutput,
-  details: DingtalkTargetDetails,
-): TextResult<DingtalkTargetDetails> {
+function dwsFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkDwsFailure {
+  return { argv: [...argv], exitCode: output.exitCode, stdout: output.stdout, stderr: output.stderr };
+}
+
+function outputFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkJsonRun {
   const code = output.exitCode === null ? "unknown" : String(output.exitCode);
   const stdout = output.stdout.trim();
   const stderr = output.stderr.trim();
@@ -175,54 +201,75 @@ function outputFailure(
     `stdout: ${stdout === "" ? "(empty)" : stdout}`,
     `stderr: ${stderr === "" ? "(empty)" : stderr}`,
   ].join("\n");
-  return failure(
-    { ...details, dws: { argv: [...argv], exitCode: output.exitCode, stdout: output.stdout, stderr: output.stderr } },
-    "dws_failed",
-    message,
-  );
+  return { kind: "failure", code: "dws_failed", message, dws: dwsFailure(argv, output) };
 }
 
-function unparsableFailure(
-  argv: readonly string[],
-  output: DingTalkDwsOutput,
-  details: DingtalkTargetDetails,
-): TextResult<DingtalkTargetDetails> {
+function unparsableFailure(argv: readonly string[], output: DingTalkDwsOutput): DingtalkJsonRun {
   const stdout = output.stdout.trim();
   const message = [
     `dws exited with 0 for \`${commandLine(argv)}\` but its \`-f json\` output is not JSON.`,
     `stdout: ${stdout === "" ? "(empty)" : stdout}`,
     `stderr: ${output.stderr.trim() === "" ? "(empty)" : output.stderr.trim()}`,
   ].join("\n");
-  return failure(
-    { ...details, dws: { argv: [...argv], exitCode: output.exitCode, stdout: output.stdout, stderr: output.stderr } },
-    "dws_unparsable",
-    message,
-  );
+  return { kind: "failure", code: "dws_unparsable", message, dws: dwsFailure(argv, output) };
 }
 
-async function runJson(
+export const DINGTALK_DWS_NOT_INSTALLED_MESSAGE =
+  "dws is not installed on this machine, so DingTalk capabilities cannot run. Install dws first; the DingTalk connections main view has the install command.";
+
+export async function runDingtalkJson(
   argv: readonly string[],
-  details: DingtalkTargetDetails,
   deps: DingtalkActionDeps,
-): Promise<JsonRun> {
+): Promise<DingtalkJsonRun> {
   const output = await deps.runDws(argv);
   if (output.notFound) {
-    return {
-      kind: "failure",
-      result: failure(
-        details,
-        "dws_not_installed",
-        "dws is not installed on this machine, so DingTalk capabilities cannot run. Install dws first; the DingTalk connections main view has the install command.",
-      ),
-    };
+    return { kind: "failure", code: "dws_not_installed", message: DINGTALK_DWS_NOT_INSTALLED_MESSAGE };
   }
-  if (output.exitCode !== 0) return { kind: "failure", result: outputFailure(argv, output, details) };
+  if (output.exitCode !== 0) return outputFailure(argv, output);
   const payload = parseJson(output.stdout);
-  if (payload === null) return { kind: "failure", result: unparsableFailure(argv, output, details) };
+  if (payload === null) return unparsableFailure(argv, output);
   return { kind: "payload", payload };
 }
 
-function sourceRows(value: unknown, keys: readonly string[]): unknown[] {
+export type DingtalkSignInGate =
+  | { ok: true }
+  | { ok: false; code: DingtalkActionErrorCode; message: string };
+
+export async function dingtalkSignInGate(deps: DingtalkActionDeps): Promise<DingtalkSignInGate> {
+  const auth = await readDingTalkAuthStatus({ run: (argv) => deps.runDws(argv) });
+  if (auth.phase === "not-installed") {
+    return { ok: false, code: "dws_not_installed", message: DINGTALK_DWS_NOT_INSTALLED_MESSAGE };
+  }
+  if (auth.phase === "unreadable") {
+    return {
+      ok: false,
+      code: "dws_failed",
+      message: `dws could not report its login state: ${auth.detail ?? "no output"}. Open the DingTalk connections main view in Pi Work to check the connection.`,
+    };
+  }
+  if (auth.phase !== "signed-in") {
+    return {
+      ok: false,
+      code: "dingtalk_not_signed_in",
+      message:
+        "DingTalk is not signed in. Sign in on the DingTalk connections main view in Pi Work, then call this capability again.",
+    };
+  }
+  return { ok: true };
+}
+
+async function runJson(argv: readonly string[], deps: DingtalkActionDeps): Promise<DingtalkJsonRun> {
+  return runDingtalkJson(argv, deps);
+}
+
+function failedRun<T extends DingtalkFailureDetails>(
+  details: T,
+  run: Extract<DingtalkJsonRun, { kind: "failure" }>,
+): TextResult<T> {
+  return dingtalkFailure(details, run.code, run.message, run.dws);
+}
+
+export function sourceRows(value: unknown, keys: readonly string[]): unknown[] {
   if (Array.isArray(value)) return value;
   if (!isRecord(value)) return [];
   for (const key of keys) {
@@ -236,7 +283,7 @@ function sourceRows(value: unknown, keys: readonly string[]): unknown[] {
   return [];
 }
 
-function firstText(row: Record<string, unknown>, keys: readonly string[]): string | null {
+export function firstText(row: Record<string, unknown>, keys: readonly string[]): string | null {
   for (const key of keys) {
     const value = row[key];
     if (typeof value === "string") {
@@ -248,7 +295,7 @@ function firstText(row: Record<string, unknown>, keys: readonly string[]): strin
   return null;
 }
 
-function firstNumber(row: Record<string, unknown>, keys: readonly string[]): number | null {
+export function firstNumber(row: Record<string, unknown>, keys: readonly string[]): number | null {
   for (const key of keys) {
     const value = row[key];
     if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -260,7 +307,7 @@ function firstNumber(row: Record<string, unknown>, keys: readonly string[]): num
   return null;
 }
 
-function rowOf(value: unknown): Record<string, unknown> | null {
+export function rowOf(value: unknown): Record<string, unknown> | null {
   return isRecord(value) ? value : null;
 }
 
@@ -374,7 +421,7 @@ function peopleText(query: string, people: DingtalkPersonCandidate[]): string {
   return lines.join("\n");
 }
 
-function groupsText(query: string, groups: DingtalkGroupCandidate[]): string {
+export function groupsText(query: string, groups: DingtalkGroupCandidate[]): string {
   if (groups.length === 0) return `No DingTalk group matches "${query}".`;
   const lines = [`DingTalk groups matching "${query}" (${groups.length}):`, ...groups.map(groupLine)];
   const hint = candidatesHint(groups.length);
@@ -389,7 +436,7 @@ function memberLine(member: DingtalkConversationMember, index: number): string {
   return `${index + 1}. ${parts.join(" ")}`;
 }
 
-function conversationText(conversation: DingtalkConversationDetails): string {
+export function conversationText(conversation: DingtalkConversationDetails): string {
   const count = conversation.memberCount === null ? "unknown" : String(conversation.memberCount);
   const lines = [
     `DingTalk conversation ${conversation.openConversationId}`,
@@ -410,8 +457,8 @@ async function findPeople(
   limit: number,
   deps: DingtalkActionDeps,
 ): Promise<TextResult<DingtalkTargetDetails>> {
-  const run = await runJson(findDingtalkPersonArgv(query), details, deps);
-  if (run.kind === "failure") return run.result;
+  const run = await runJson(findDingtalkPersonArgv(query), deps);
+  if (run.kind === "failure") return failedRun(details, run);
   const people = extractPeople(run.payload).slice(0, limit);
   return result(peopleText(query, people), { ...details, people });
 }
@@ -422,21 +469,21 @@ async function findGroups(
   limit: number,
   deps: DingtalkActionDeps,
 ): Promise<TextResult<DingtalkTargetDetails>> {
-  const run = await runJson(findDingtalkGroupArgv(query, limit), details, deps);
-  if (run.kind === "failure") return run.result;
+  const run = await runJson(findDingtalkGroupArgv(query, limit), deps);
+  if (run.kind === "failure") return failedRun(details, run);
   const groups = extractGroups(run.payload).slice(0, limit);
   return result(groupsText(query, groups), { ...details, groups });
 }
 
-async function lookupConversation(
-  details: DingtalkTargetDetails,
+export async function lookupDingtalkConversation<T extends DingtalkFailureDetails>(
+  details: T,
   query: string,
   limit: number,
   deps: DingtalkActionDeps,
-): Promise<ConversationLookup> {
+): Promise<ConversationLookup<T>> {
   if (isOpenConversationId(query)) return { kind: "id", id: query };
-  const run = await runJson(findDingtalkGroupArgv(query, limit), details, deps);
-  if (run.kind === "failure") return { kind: "done", result: run.result };
+  const run = await runJson(findDingtalkGroupArgv(query, limit), deps);
+  if (run.kind === "failure") return { kind: "done", result: failedRun(details, run) };
   const groups = extractGroups(run.payload).slice(0, limit);
   if (groups.length === 0) {
     return { kind: "done", result: result(groupsText(query, groups), { ...details, groups }) };
@@ -452,17 +499,17 @@ async function describeConversation(
   cursor: string,
   deps: DingtalkActionDeps,
 ): Promise<TextResult<DingtalkTargetDetails>> {
-  const lookup = await lookupConversation(details, query, limit, deps);
+  const lookup = await lookupDingtalkConversation(details, query, limit, deps);
   if (lookup.kind === "done") return lookup.result;
   if (lookup.kind === "groups") {
     return result(groupsText(query, lookup.groups), { ...details, groups: lookup.groups });
   }
 
   const id = lookup.id;
-  const infoRun = await runJson(dingtalkConversationInfoArgv(id), details, deps);
-  if (infoRun.kind === "failure") return infoRun.result;
-  const membersRun = await runJson(dingtalkGroupMembersArgv(id, cursor), details, deps);
-  if (membersRun.kind === "failure") return membersRun.result;
+  const infoRun = await runJson(dingtalkConversationInfoArgv(id), deps);
+  if (infoRun.kind === "failure") return failedRun(details, infoRun);
+  const membersRun = await runJson(dingtalkGroupMembersArgv(id, cursor), deps);
+  if (membersRun.kind === "failure") return failedRun(details, membersRun);
 
   const profile = extractConversation(infoRun.payload, id);
   const members = extractMembers(membersRun.payload);
@@ -481,7 +528,7 @@ export async function findDingtalkTarget(
 ): Promise<TextResult<DingtalkTargetDetails>> {
   const target = params.target;
   const query = (params.query ?? "").trim();
-  const limit = clampLimit(params.limit);
+  const limit = clampDingtalkLimit(params.limit);
   const cursor = (params.cursor ?? "").trim();
   const details: DingtalkTargetDetails = {
     capability: "find_dingtalk_target",
@@ -499,28 +546,8 @@ export async function findDingtalkTarget(
     return failure(details, "validation", "query is required: give the name to look up, or one conversation id.");
   }
 
-  const auth = await readDingTalkAuthStatus({ run: (argv) => deps.runDws(argv) });
-  if (auth.phase === "not-installed") {
-    return failure(
-      details,
-      "dws_not_installed",
-      "dws is not installed on this machine, so DingTalk capabilities cannot run. Install dws first; the DingTalk connections main view has the install command.",
-    );
-  }
-  if (auth.phase === "unreadable") {
-    return failure(
-      details,
-      "dws_failed",
-      `dws could not report its login state: ${auth.detail ?? "no output"}. Open the DingTalk connections main view in Pi Work to check the connection.`,
-    );
-  }
-  if (auth.phase !== "signed-in") {
-    return failure(
-      details,
-      "dingtalk_not_signed_in",
-      "DingTalk is not signed in. Sign in on the DingTalk connections main view in Pi Work, then call this capability again.",
-    );
-  }
+  const gate = await dingtalkSignInGate(deps);
+  if (!gate.ok) return dingtalkFailure(details, gate.code, gate.message);
 
   if (target === "person") return await findPeople(details, query, limit, deps);
   if (target === "group") return await findGroups(details, query, limit, deps);
