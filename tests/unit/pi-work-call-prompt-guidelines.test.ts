@@ -23,10 +23,11 @@ describe("工具级提示文本", () => {
     expect(mentions(snippet, "search", "call")).toBe(true);
   });
 
-  it("描述里不再有扁平动作的长篇说明，只剩开场一句与能力清单", () => {
+  it("描述里不再有扁平动作的长篇说明，只有开场一句与指路去 search 的一句", () => {
     const lines = piWorkCallTool.description.split("\n");
-    expect(lines).toHaveLength(1 + 12);
+    expect(lines.length).toBeLessThanOrEqual(2);
     expect(mentions(lines[0], "search", "call")).toBe(true);
+    expect(mentions(lines.join("\n"), "search")).toBe(true);
   });
 });
 

@@ -8,7 +8,6 @@ import { channelActionDeps, type ChannelActionDeps } from "./channel-actions";
 import { nameAffinity } from "./capability-name-match";
 import {
   PLATFORM_CAPABILITIES,
-  PLATFORM_CAPABILITY_CATALOG,
   PLATFORM_CAPABILITY_NAMES,
   type PiWorkCallDetails,
   type PiWorkCallErrorDetails,
@@ -56,7 +55,7 @@ const PiWorkCallParams = Type.Object(
     ),
     name: Type.Optional(
       Type.String({
-        description: `call only: the platform capability name, exactly as listed by '${PI_WORK_CALL_SEARCH_ACTION}' or in this tool's description.`,
+        description: `call only: the platform capability name, exactly as '${PI_WORK_CALL_SEARCH_ACTION}' lists it.`,
       }),
     ),
     arguments: Type.Optional(
@@ -215,13 +214,16 @@ export async function runPiWorkCall(
 const DESCRIPTION_HEADER =
   "Pi Work platform capabilities. Search one for its parameter shape and rules; call it with `name` and `arguments`.";
 
+const CAPABILITY_LIST_POINTER =
+  "Call `search` with no query to list every platform capability with its summary.";
+
 const SEARCH_FIRST_GUIDELINE =
   "When you are unsure of a platform capability's parameter shape, call `search` first — the `invalid_arguments` error body repeats the correct schema.";
 
 export const piWorkCallTool = defineTool<typeof PiWorkCallParams, PiWorkCallDetails>({
   name: PI_WORK_CALL_TOOL,
   label: "Pi Work Call",
-  description: `${DESCRIPTION_HEADER}\n${PLATFORM_CAPABILITY_CATALOG}`,
+  description: `${DESCRIPTION_HEADER}\n${CAPABILITY_LIST_POINTER}`,
   parameters: PiWorkCallParams,
   executionMode: "sequential",
   promptSnippet:

@@ -36,9 +36,9 @@ function schemaViolations(
 }
 
 const descriptionLines = piWorkCallTool.description.split("\n");
-const capabilityLines = descriptionLines.filter((line) => /^[a-z][a-z_]* — /.test(line));
-const describedNames = capabilityLines.map((line) => line.split(" — ")[0]);
-const summaryLine = (name: string) => capabilityLines.find((line) => line.startsWith(`${name} — `)) ?? "";
+const capabilityNamesInDescription = PLATFORM_CAPABILITY_NAMES.filter((name) =>
+  new RegExp(`\\b${name}\\b`).test(piWorkCallTool.description),
+);
 
 describe("平台能力注册表", () => {
   it("每个平台能力都登记了唯一的名字、摘要、检索词与执行函数", () => {
@@ -78,26 +78,27 @@ describe("平台能力注册表", () => {
     expect(pattern.test("wxid_alice")).toBe(false);
   });
 
-  it("工具描述里列出的名字集合与注册表键集合完全一致", () => {
-    expect(new Set(describedNames)).toEqual(new Set(PLATFORM_CAPABILITY_NAMES));
-    expect(describedNames).toHaveLength(PLATFORM_CAPABILITY_NAMES.length);
-  });
-
-  it("工具描述一行一个能力，名字与半句摘要都从注册表派生", () => {
+  it("工具描述不再逐条列出能力，只留一句指路的话", () => {
+    expect(piWorkCallTool.description).toMatch(/search/);
+    expect(piWorkCallTool.description).not.toMatch(/^[a-z][a-z_]* — /m);
     for (const name of PLATFORM_CAPABILITY_NAMES) {
-      expect(piWorkCallTool.description).toContain(`${name} — ${PLATFORM_CAPABILITIES[name].summary}`);
+      expect(piWorkCallTool.description).not.toContain(PLATFORM_CAPABILITIES[name].summary);
     }
   });
 
-  it("工具描述在 900 字符以内，开场说明在清单之前", () => {
+  it("工具描述里出现的能力名不超过一个", () => {
+    expect(capabilityNamesInDescription.length).toBeLessThanOrEqual(1);
+  });
+
+  it("工具描述在 900 字符以内，开场说明点到 search 与 call", () => {
     expect(piWorkCallTool.description.length).toBeLessThanOrEqual(DESCRIPTION_LIMIT);
     expect(descriptionLines[0]).toMatch(/search/i);
     expect(descriptionLines[0]).toMatch(/call/i);
   });
 
   it("有真实外部副作用的能力在摘要行里明写", () => {
-    expect(summaryLine("send_wechat_message")).toMatch(/cannot be unsent/);
-    expect(summaryLine("change_scheduled_task")).toMatch(/writes immediately/);
+    expect(PLATFORM_CAPABILITIES.send_wechat_message.summary).toMatch(/cannot be unsent/);
+    expect(PLATFORM_CAPABILITIES.change_scheduled_task.summary).toMatch(/writes immediately/);
   });
 
   it("每条纪律都挂在某个能力上，唯一共用的只有查目录那条", () => {
