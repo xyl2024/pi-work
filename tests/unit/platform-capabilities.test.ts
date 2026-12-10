@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
 import { piWorkCallTool, runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { DINGTALK_SHARED_GUIDELINES } from "@/lib/server/self-tools/dingtalk-actions";
 import { PLATFORM_CAPABILITIES, PLATFORM_CAPABILITY_NAMES } from "@/lib/server/self-tools/platform-capabilities";
 import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "@/lib/server/self-tools/wechat-limits";
 
@@ -101,7 +102,7 @@ describe("平台能力注册表", () => {
     expect(PLATFORM_CAPABILITIES.change_scheduled_task.summary).toMatch(/writes immediately/);
   });
 
-  it("每条纪律都挂在某个能力上，唯一共用的只有查目录那条", () => {
+  it("每条纪律都挂在某个能力上，唯一可共用的是查目录那条与钉钉能力共用的那几条", () => {
     const attached = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].guidelines);
     for (const name of PLATFORM_CAPABILITY_NAMES) {
       for (const guideline of PLATFORM_CAPABILITIES[name].guidelines) {
@@ -110,8 +111,9 @@ describe("平台能力注册表", () => {
       }
     }
     const repeated = attached.filter((guideline, index) => attached.indexOf(guideline) !== index);
-    expect(new Set(repeated).size).toBe(1);
-    expect(PLATFORM_CAPABILITIES.list_tools.guidelines).toContain(repeated[0]);
+    const allowedShared = new Set([...PLATFORM_CAPABILITIES.list_tools.guidelines, ...DINGTALK_SHARED_GUIDELINES]);
+    for (const guideline of new Set(repeated)) expect(allowedShared.has(guideline), guideline).toBe(true);
+    expect(PLATFORM_CAPABILITIES.list_tools.guidelines.some((guideline) => repeated.includes(guideline))).toBe(true);
     expect(attached.length).toBeGreaterThan(0);
   });
 

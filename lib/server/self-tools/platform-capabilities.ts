@@ -9,6 +9,12 @@ import {
   type SendWechatMessageDetails,
 } from "./channel-actions";
 import {
+  findDingtalkTarget,
+  FIND_DINGTALK_TARGET_GUIDELINES,
+  type DingtalkActionDeps,
+  type DingtalkTargetDetails,
+} from "./dingtalk-actions";
+import {
   getScheduledTask,
   listModels,
   listScheduledTasks,
@@ -63,6 +69,7 @@ export type PiWorkCallDetails =
   | ChangeScheduledTaskDetails
   | ListChannelsDetails
   | SendWechatMessageDetails
+  | DingtalkTargetDetails
   | PiWorkCallErrorDetails;
 
 export interface PiWorkCallResult {
@@ -85,6 +92,7 @@ export interface PlatformCapabilityContext {
   scheduler: SchedulerCapability;
   turn: PiWorkCallTurn;
   channels: ChannelActionDeps;
+  dingtalk: DingtalkActionDeps;
 }
 
 export interface PlatformCapability {
@@ -415,6 +423,73 @@ export const PLATFORM_CAPABILITIES = {
     ),
     guidelines: [GUIDELINE_LIST_CHANNELS_FIRST, GUIDELINE_RECIPIENT_FROM_USER, GUIDELINE_NO_RELAY_OWN_REPLY],
     run: (args, { channels, turn }) => sendWechatMessage(args, channels, turn.sessionId),
+  }),
+  find_dingtalk_target: definePlatformCapability<{
+    target?: string;
+    query?: string;
+    limit?: number;
+    cursor?: string;
+  }>({
+    summary:
+      "finds DingTalk people, groups or one conversation's profile and members (`target`, `query`) — read-only",
+    keywords: [
+      "dingtalk",
+      "ding",
+      "person",
+      "contact",
+      "group",
+      "conversation",
+      "members",
+      "userId",
+      "openConversationId",
+      "钉钉",
+      "找人",
+      "找群",
+      "群成员",
+      "通讯录",
+      "会话",
+    ],
+    parameters: Type.Object(
+      {
+        target: Type.Optional(
+          Type.Union(
+            [
+              Type.Literal("person"),
+              Type.Literal("group"),
+              Type.Literal("conversation"),
+            ],
+            {
+              description:
+                "'person' searches the contact directory by name, 'group' searches the groups the user belongs to by name, 'conversation' reads one conversation's profile and members.",
+            },
+          ),
+        ),
+        query: Type.Optional(
+          Type.String({
+            minLength: 1,
+            description:
+              "The name to look up; for 'conversation' either an openConversationId returned earlier or a group name to resolve first.",
+          }),
+        ),
+        limit: Type.Optional(
+          Type.Integer({
+            minimum: 1,
+            maximum: 50,
+            default: 20,
+            description: "How many candidates or members to return (1-50, default 20).",
+          }),
+        ),
+        cursor: Type.Optional(
+          Type.String({
+            description:
+              "conversation only: the nextCursor from a previous call, to read the next page of members.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    guidelines: FIND_DINGTALK_TARGET_GUIDELINES,
+    run: (args, { dingtalk }) => findDingtalkTarget(args, dingtalk),
   }),
 } satisfies Record<string, PlatformCapability>;
 
