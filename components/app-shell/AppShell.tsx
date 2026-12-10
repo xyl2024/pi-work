@@ -19,6 +19,7 @@ import { BrowserPanel } from "../panels/BrowserPanel";
 import { TranslatePanel } from "../panels/TranslatePanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
 import { TokensPanel } from "../panels/TokensPanel";
+import { DingTalkMainView } from "../panels/DingTalkMainView";
 import { LlmAuditPanel } from "../panels/LlmAuditPanel";
 import { GitPanel } from "../panels/GitPanel";
 import { Tooltip } from "../ui/Tooltip";
@@ -192,6 +193,7 @@ const MAIN_VIEW_BODY_BY_KIND: Record<MainViewKind, (ctx: MainViewBodyCtx) => Rea
   modelsConfig: (ctx) => <ModelsConfigPanel onExit={ctx.onExit} visible={ctx.visible} />,
   skills: (ctx) => <SkillsPanel cwd={ctx.cwd} onExit={ctx.onExit} visible={ctx.visible} />,
   channels: (ctx) => <ChannelsMainView onExit={ctx.onExit} visible={ctx.visible} />,
+  dingtalk: (ctx) => <DingTalkMainView onExit={ctx.onExit} visible={ctx.visible} />,
   tokens: (ctx) => <TokensPanel onExit={ctx.onExit} visible={ctx.visible} />,
   memory: (ctx) => (
     <MemoryPanel
