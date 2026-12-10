@@ -7,8 +7,16 @@ export const DINGTALK_AUTH_PHASES: readonly DingTalkAuthPhase[] = [
   "unreadable",
 ];
 
+export type DingTalkTokenState = "valid" | "expired";
+
+export const DINGTALK_TOKEN_STATES: readonly DingTalkTokenState[] = ["valid", "expired"];
+
 export const DINGTALK_DWS_INSTALL_COMMAND =
   "curl -fsSL https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.sh | sh";
+
+export const DINGTALK_DWS_MIN_VERSION = "0.2.14";
+
+export const DINGTALK_ACTION_NOT_IMPLEMENTED = "not_implemented";
 
 export interface DingTalkDwsOutput {
   exitCode: number | null;
@@ -25,11 +33,22 @@ export interface DingTalkAccount {
   refreshTokenValid: boolean;
 }
 
+export interface DingTalkDwsVersion {
+  current: string | null;
+  required: string;
+  outdated: boolean;
+}
+
 export interface DingTalkAuthStatus {
   phase: DingTalkAuthPhase;
   account: DingTalkAccount | null;
   reason: string | null;
   detail: string | null;
+  version: DingTalkDwsVersion;
+}
+
+export interface DingTalkAuthSnapshot extends DingTalkAuthStatus {
+  tokenExpired: boolean;
 }
 
 const PHASE_LABEL_KEYS: Record<DingTalkAuthPhase, string> = {
@@ -39,22 +58,41 @@ const PHASE_LABEL_KEYS: Record<DingTalkAuthPhase, string> = {
   unreadable: "Could not read the dws login state",
 };
 
+const TOKEN_LABEL_KEYS: Record<DingTalkTokenState, string> = {
+  valid: "DingTalk token is valid",
+  expired: "DingTalk token expired, sign in again to refresh it",
+};
+
+const VERSION_PATTERN = /(?:^|[^\d.])v?(\d+)\.(\d+)\.(\d+)/;
+
 export function dingtalkAuthLabelKey(phase: DingTalkAuthPhase): string {
   return PHASE_LABEL_KEYS[phase];
 }
 
-export function normalizeDingTalkAuth(output: DingTalkDwsOutput | null): DingTalkAuthStatus {
+export function dingtalkTokenLabelKey(state: DingTalkTokenState): string {
+  return TOKEN_LABEL_KEYS[state];
+}
+
+export function dingtalkActionErrorKey(code: string): string {
+  return code === DINGTALK_ACTION_NOT_IMPLEMENTED ? "dingtalk.actionNotWired" : code;
+}
+
+export function normalizeDingTalkAuth(
+  output: DingTalkDwsOutput | null,
+  versionOutput: DingTalkDwsOutput | null = null,
+): DingTalkAuthStatus {
+  const version = normalizeDingTalkDwsVersion(versionOutput);
   if (output === null || output.notFound) {
-    return { phase: "not-installed", account: null, reason: null, detail: null };
+    return { phase: "not-installed", account: null, reason: null, detail: null, version };
   }
   const detail = describeOutput(output);
-  if (output.exitCode !== 0) return unreadable(detail, null);
+  if (output.exitCode !== 0) return unreadable(detail, null, version);
   const payload = parseAuthJson(output.stdout);
-  if (payload === null) return unreadable(detail, null);
+  if (payload === null) return unreadable(detail, null, version);
   const reason = readText(payload, "reason");
-  if (reason !== null) return unreadable(detail, reason);
+  if (reason !== null) return unreadable(detail, reason, version);
   if (!readFlag(payload, "authenticated")) {
-    return { phase: "signed-out", account: null, reason: null, detail: null };
+    return { phase: "signed-out", account: null, reason: null, detail: null, version };
   }
   return {
     phase: "signed-in",
@@ -67,11 +105,86 @@ export function normalizeDingTalkAuth(output: DingTalkDwsOutput | null): DingTal
     },
     reason: null,
     detail: null,
+    version,
   };
 }
 
-function unreadable(detail: string, reason: string | null): DingTalkAuthStatus {
-  return { phase: "unreadable", account: null, reason, detail };
+export function withDingTalkTokenState(
+  status: DingTalkAuthStatus,
+  now: number,
+): DingTalkAuthSnapshot {
+  return {
+    ...status,
+    tokenExpired:
+      status.account !== null && selectDingTalkTokenState(status.account, now) === "expired",
+  };
+}
+
+export function selectDingTalkTokenState(
+  account: DingTalkAccount,
+  now: number,
+): DingTalkTokenState {
+  const expiresAt = account.expiresAt === null ? Number.NaN : Date.parse(account.expiresAt);
+  if (!Number.isNaN(expiresAt)) return expiresAt <= now ? "expired" : "valid";
+  return !account.tokenValid && account.refreshTokenValid ? "expired" : "valid";
+}
+
+export function normalizeDingTalkDwsVersion(output: DingTalkDwsOutput | null): DingTalkDwsVersion {
+  const current = readVersion(output);
+  return {
+    current,
+    required: DINGTALK_DWS_MIN_VERSION,
+    outdated: isDingTalkVersionOutdated(current),
+  };
+}
+
+export function isDingTalkVersionOutdated(current: string | null): boolean {
+  if (current === null) return false;
+  return compareDingTalkVersions(current, DINGTALK_DWS_MIN_VERSION) < 0;
+}
+
+export function compareDingTalkVersions(left: string, right: string): number {
+  const leftParts = parseVersionNumber(left);
+  const rightParts = parseVersionNumber(right);
+  if (leftParts === null || rightParts === null) return 0;
+  for (let index = 0; index < leftParts.length; index += 1) {
+    const delta = leftParts[index] - rightParts[index];
+    if (delta !== 0) return delta;
+  }
+  return 0;
+}
+
+export function parseDingTalkDwsVersion(text: string): string | null {
+  const parts = parseVersionNumber(text);
+  return parts === null ? null : parts.join(".");
+}
+
+function readVersion(output: DingTalkDwsOutput | null): string | null {
+  if (output === null || output.notFound || output.exitCode !== 0) return null;
+  return parseDingTalkDwsVersion(`${output.stdout}\n${output.stderr}`);
+}
+
+function parseVersionNumber(text: string): [number, number, number] | null {
+  const match = VERSION_PATTERN.exec(text);
+  if (match === null) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+export function unreadableDingTalkStatus(detail: string): DingTalkAuthSnapshot {
+  return withDingTalkTokenState(
+    {
+      phase: "unreadable",
+      account: null,
+      reason: null,
+      detail,
+      version: normalizeDingTalkDwsVersion(null),
+    },
+    0,
+  );
+}
+
+function unreadable(detail: string, reason: string | null, version: DingTalkDwsVersion): DingTalkAuthStatus {
+  return { phase: "unreadable", account: null, reason, detail, version };
 }
 
 function describeOutput(output: DingTalkDwsOutput): string {

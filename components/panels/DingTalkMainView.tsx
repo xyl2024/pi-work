@@ -6,20 +6,33 @@ import { usePanelEscapeGuard } from "@/hooks/usePanelEscapeGuard";
 import { copyText } from "@/lib/client/clipboard";
 import { MainViewBackProvider } from "@/components/panels/MainViewBackButton";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
-import { MainViewGhostButton } from "@/components/main-view/MainViewButtons";
+import { MainViewGhostButton, MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewState } from "@/components/main-view/MainViewState";
 import {
   openDingTalk,
   reloadDingTalkStatus,
+  signInToDingTalk,
+  signOutOfDingTalk,
   useDingTalkPanel,
 } from "@/lib/client/dingtalk-panel";
 import { selectMainViewContentPhase } from "@/lib/shared/main-view-list-state";
 import {
   DINGTALK_DWS_INSTALL_COMMAND,
+  dingtalkActionErrorKey,
   dingtalkAuthLabelKey,
+  dingtalkTokenLabelKey,
+  type DingTalkAuthSnapshot,
   type DingTalkAuthStatus,
+  type DingTalkDwsVersion,
 } from "@/lib/shared/dingtalk-auth";
+
+const MUTED = { fontSize: 12, color: "var(--text-muted)" } as const;
+
+interface Entry {
+  label: string;
+  run: () => void;
+}
 
 export function DingTalkMainView({
   onExit,
@@ -71,14 +84,28 @@ export function DingTalkMainView({
             />
           )}
           {phase === "loading" && <MainViewState phase="loading" skeletonRows={2} />}
-          {phase === "ready" && view.status !== null && <AuthStatus status={view.status} />}
+          {phase === "ready" && view.status !== null && (
+            <AuthStatus
+              status={view.status}
+              acting={view.acting}
+              actionError={view.actionError}
+            />
+          )}
         </div>
       </MainViewContainer>
     </MainViewBackProvider>
   );
 }
 
-function AuthStatus({ status }: { status: DingTalkAuthStatus }) {
+function AuthStatus({
+  status,
+  acting,
+  actionError,
+}: {
+  status: DingTalkAuthSnapshot;
+  acting: boolean;
+  actionError: string | null;
+}) {
   const { t } = useI18n();
 
   return (
@@ -87,39 +114,107 @@ function AuthStatus({ status }: { status: DingTalkAuthStatus }) {
         {t(dingtalkAuthLabelKey(status.phase))}
       </div>
       {status.phase === "not-installed" && <InstallCommand />}
-      {status.phase === "signed-in" && status.account !== null && (
-        <AccountLine
-          corpName={status.account.corpName}
-          userName={status.account.userName}
-          expiresAt={status.account.expiresAt}
+      {status.phase === "signed-out" && (
+        <Actions
+          primary={{ label: t("Sign in"), run: () => void signInToDingTalk() }}
+          acting={acting}
+          actionError={actionError}
         />
       )}
-      {status.phase === "unreadable" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            {t("dingtalk.unreadableHint")}
-          </div>
-          <pre
-            style={{
-              margin: 0,
-              fontFamily: "var(--font-mono)",
-              fontSize: 11,
-              lineHeight: 1.6,
-              color: "var(--text-muted)",
-              background: "var(--bg)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-sm)",
-              padding: "8px 10px",
-              overflowX: "auto",
-              whiteSpace: "pre-wrap",
-            }}
-          >
-            {[status.reason, status.detail].filter((line) => line !== null).join("\n")}
-          </pre>
-        </div>
+      {status.phase === "signed-in" && status.account !== null && (
+        <>
+          <AccountLine
+            corpName={status.account.corpName}
+            userName={status.account.userName}
+            expiresAt={status.account.expiresAt}
+          />
+          {status.tokenExpired && (
+            <div style={{ fontSize: 12, color: "var(--warning)" }}>
+              {t(dingtalkTokenLabelKey("expired"))}
+            </div>
+          )}
+          <Actions
+            primary={{ label: t("Sign in again"), run: () => void signInToDingTalk() }}
+            secondary={{ label: t("Sign out"), run: () => void signOutOfDingTalk() }}
+            acting={acting}
+            actionError={actionError}
+          />
+        </>
       )}
-      <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("dingtalk.sendOnly")}</div>
+      {status.phase === "unreadable" && <UnreadableDetail status={status} />}
+      {status.version.outdated && <OutdatedVersion version={status.version} />}
+      <div style={MUTED}>{t("dingtalk.sendOnly")}</div>
     </>
+  );
+}
+
+function Actions({
+  primary,
+  secondary,
+  acting,
+  actionError,
+}: {
+  primary: Entry;
+  secondary?: Entry;
+  acting: boolean;
+  actionError: string | null;
+}) {
+  const { t } = useI18n();
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <MainViewPrimaryButton onClick={primary.run} disabled={acting}>
+          {primary.label}
+        </MainViewPrimaryButton>
+        {secondary !== undefined && (
+          <MainViewGhostButton onClick={secondary.run} disabled={acting}>
+            {secondary.label}
+          </MainViewGhostButton>
+        )}
+      </div>
+      {actionError !== null && (
+        <div style={MUTED}>{t(dingtalkActionErrorKey(actionError))}</div>
+      )}
+    </div>
+  );
+}
+
+function UnreadableDetail({ status }: { status: DingTalkAuthStatus }) {
+  const { t } = useI18n();
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={MUTED}>{t("dingtalk.unreadableHint")}</div>
+      <pre
+        style={{
+          margin: 0,
+          fontFamily: "var(--font-mono)",
+          fontSize: 11,
+          lineHeight: 1.6,
+          color: "var(--text-muted)",
+          background: "var(--bg)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-sm)",
+          padding: "8px 10px",
+          overflowX: "auto",
+          whiteSpace: "pre-wrap",
+        }}
+      >
+        {[status.reason, status.detail].filter((line) => line !== null).join("\n")}
+      </pre>
+    </div>
+  );
+}
+
+function OutdatedVersion({ version }: { version: DingTalkDwsVersion }) {
+  const { t } = useI18n();
+  if (version.current === null) return null;
+
+  return (
+    <div style={MUTED}>
+      {t("dingtalk.dwsOutdated", { current: version.current, required: version.required })}
+    </div>
   );
 }
 
@@ -161,7 +256,7 @@ function InstallCommand() {
           {copied ? t("Copied") : t("Copy")}
         </MainViewGhostButton>
       </div>
-      <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("dingtalk.installHint")}</div>
+      <div style={MUTED}>{t("dingtalk.installHint")}</div>
     </div>
   );
 }
@@ -181,11 +276,9 @@ function AccountLine({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      {identity !== "" && (
-        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{identity}</div>
-      )}
+      {identity !== "" && <div style={MUTED}>{identity}</div>}
       {expires !== null && !Number.isNaN(expires) && (
-        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+        <div style={MUTED}>
           {t("dingtalk.tokenExpiresAt", { at: new Date(expires).toLocaleString() })}
         </div>
       )}
