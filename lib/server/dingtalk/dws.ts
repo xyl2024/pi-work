@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { sanitizeChildEnv } from "@/lib/server/env-sanitize";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 
@@ -14,8 +14,55 @@ export interface DingTalkDwsRunner {
   run(argv: readonly string[], options?: DingTalkDwsRunOptions): Promise<DingTalkDwsOutput>;
 }
 
-export function createDingTalkDwsRunner(binary: string = DWS_BINARY): DingTalkDwsRunner {
+export interface DingTalkDwsStreamOptions {
+  onStderr?: (chunk: string) => void;
+}
+
+export interface DingTalkDwsExit {
+  exitCode: number | null;
+  notFound: boolean;
+}
+
+export interface DingTalkDwsStream {
+  exited: Promise<DingTalkDwsExit>;
+  cancel(): void;
+}
+
+export interface DingTalkDwsStreamer {
+  stream(argv: readonly string[], options?: DingTalkDwsStreamOptions): DingTalkDwsStream;
+}
+
+export interface DingTalkDwsGateway extends DingTalkDwsRunner, DingTalkDwsStreamer {}
+
+export function createDingTalkDwsRunner(binary: string = DWS_BINARY): DingTalkDwsGateway {
   return {
+    stream(argv, options = {}) {
+      const child = spawn(binary, [...argv], {
+        env: sanitizeChildEnv(),
+        stdio: ["ignore", "ignore", "pipe"],
+        windowsHide: true,
+      });
+      const exited = new Promise<DingTalkDwsExit>((resolve) => {
+        let settled = false;
+        const settle = (exit: DingTalkDwsExit): void => {
+          if (settled) return;
+          settled = true;
+          resolve(exit);
+        };
+        child.stderr?.setEncoding("utf8");
+        child.stderr?.on("data", (chunk: string) => options.onStderr?.(chunk));
+        child.on("error", (error: NodeJS.ErrnoException) =>
+          settle({ exitCode: null, notFound: error.code === "ENOENT" }),
+        );
+        child.on("close", (code) => settle({ exitCode: code, notFound: false }));
+      });
+      return {
+        exited,
+        cancel() {
+          child.kill("SIGTERM");
+        },
+      };
+    },
     run(argv, options = {}) {
       return new Promise((resolve) => {
         execFile(
@@ -47,4 +94,4 @@ export function createDingTalkDwsRunner(binary: string = DWS_BINARY): DingTalkDw
   };
 }
 
-export const defaultDingTalkDwsRunner: DingTalkDwsRunner = createDingTalkDwsRunner();
+export const defaultDingTalkDwsRunner: DingTalkDwsGateway = createDingTalkDwsRunner();

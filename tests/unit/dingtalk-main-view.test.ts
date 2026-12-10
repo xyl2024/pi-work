@@ -10,16 +10,41 @@ import {
 } from "@/lib/shared/dingtalk-auth";
 
 const panel = vi.hoisted(() => ({
-  view: { loaded: true, loadError: null, status: null, acting: false, actionError: null } as {
+  view: {
+    loaded: true,
+    loadError: null,
+    status: null,
+    acting: false,
+    actionError: null,
+    login: {
+      sessionId: null,
+      cursor: 0,
+      output: "",
+      pending: false,
+      phase: null,
+      exitCode: null,
+      detail: null,
+    },
+  } as {
     loaded: boolean;
     loadError: string | null;
     status: DingTalkAuthSnapshot | null;
     acting: boolean;
     actionError: string | null;
+    login: {
+      sessionId: number | null;
+      cursor: number;
+      output: string;
+      pending: boolean;
+      phase: "waiting" | "signed-in" | "failed" | null;
+      exitCode: number | null;
+      detail: string | null;
+    };
   },
 }));
 
 vi.mock("@/lib/client/dingtalk-panel", () => ({
+  cancelDingTalkLogin: vi.fn(),
   openDingTalk: vi.fn(),
   reloadDingTalkStatus: vi.fn(),
   signInToDingTalk: vi.fn(),
@@ -53,10 +78,28 @@ const SIGNED_IN = snapshot({
 });
 
 function markup(status: DingTalkAuthSnapshot, extra: Partial<typeof panel.view> = {}): string {
-  panel.view = { loaded: true, loadError: null, status, acting: false, actionError: null, ...extra };
+  panel.view = {
+    ...panel.view,
+    loaded: true,
+    loadError: null,
+    status,
+    acting: false,
+    actionError: null,
+    login: IDLE_LOGIN,
+    ...extra,
+  };
   return renderToStaticMarkup(
     createElement(I18nProvider, null, createElement(DingTalkMainView, { visible: false })),
   );
+}
+
+const DINGTALK_DEVICE_LOG =
+  "To sign in, open https://login.example.test/device and enter the code ABCD-1234.\n";
+
+const IDLE_LOGIN = panel.view.login;
+
+function waiting(output: string, partial: Partial<typeof panel.view.login> = {}) {
+  return { login: { ...IDLE_LOGIN, sessionId: 7, pending: true, phase: "waiting" as const, output, ...partial } };
 }
 
 describe("dingtalk main view renders the dws state it was handed", () => {
@@ -126,5 +169,40 @@ describe("dingtalk main view renders the dws state it was handed", () => {
     const html = markup(snapshot({ phase: "signed-out" }), { actionError: "not_implemented" });
 
     expect(html).toContain("This step is not wired up yet.");
+  });
+});
+
+describe("dingtalk main view follows a device login", () => {
+  it("puts the authorization code up front and keeps the raw output", () => {
+    const html = markup(snapshot({ phase: "signed-out" }), waiting(DINGTALK_DEVICE_LOG));
+
+    expect(html).toContain("ABCD-1234");
+    expect(html).toContain("data-dingtalk-log");
+    expect(html).toContain("enter the code ABCD-1234");
+    expect(html).not.toContain(">Sign in<");
+  });
+
+  it("makes the verification link clickable", () => {
+    const html = markup(snapshot({ phase: "signed-out" }), waiting(DINGTALK_DEVICE_LOG));
+
+    expect(html).toContain('href="https://login.example.test/device"');
+    expect(html).toContain("Open the DingTalk approval page");
+  });
+
+  it("shows why the login died instead of waiting forever", () => {
+    const html = markup(snapshot({ phase: "signed-out" }), {
+      login: {
+        ...IDLE_LOGIN,
+        sessionId: 7,
+        pending: false,
+        phase: "failed",
+        exitCode: 3,
+        detail: "error: the admin has not enabled CLI access",
+      },
+    });
+
+    expect(html).toContain("exit code 3");
+    expect(html).toContain("the admin has not enabled CLI access");
+    expect(html).toContain(">Sign in again<");
   });
 });
