@@ -15,6 +15,11 @@ import {
   type DingtalkTargetDetails,
 } from "./dingtalk-actions";
 import {
+  readDingtalkMessages,
+  READ_DINGTALK_MESSAGES_GUIDELINES,
+  type DingtalkReadDetails,
+} from "./dingtalk-read-actions";
+import {
   getScheduledTask,
   listModels,
   listScheduledTasks,
@@ -70,6 +75,7 @@ export type PiWorkCallDetails =
   | ListChannelsDetails
   | SendWechatMessageDetails
   | DingtalkTargetDetails
+  | DingtalkReadDetails
   | PiWorkCallErrorDetails;
 
 export interface PiWorkCallResult {
@@ -490,6 +496,93 @@ export const PLATFORM_CAPABILITIES = {
     ),
     guidelines: FIND_DINGTALK_TARGET_GUIDELINES,
     run: (args, { dingtalk }) => findDingtalkTarget(args, dingtalk),
+  }),
+  read_dingtalk_messages: definePlatformCapability<{
+    read?: string;
+    target?: string;
+    since?: string;
+    until?: string;
+    limit?: number;
+    cursor?: string;
+  }>({
+    summary:
+      "reads who you are, your @-mentions, unread conversations, one conversation's history, keyword hits or group members (`read`) — read-only, one page",
+    keywords: [
+      "dingtalk",
+      "messages",
+      "read",
+      "mentions",
+      "at me",
+      "unread",
+      "history",
+      "search messages",
+      "who am i",
+      "group members",
+      "钉钉",
+      "读消息",
+      "@我",
+      "未读",
+      "聊天记录",
+      "搜消息",
+      "我是谁",
+      "群成员",
+    ],
+    parameters: Type.Object(
+      {
+        read: Type.Optional(
+          Type.Union(
+            [
+              Type.Literal("identity"),
+              Type.Literal("mentions"),
+              Type.Literal("unread"),
+              Type.Literal("history"),
+              Type.Literal("search"),
+              Type.Literal("members"),
+            ],
+            {
+              description:
+                "'identity' reads the signed-in account and its org, 'mentions' reads messages that @-mention you, 'unread' lists conversations with unread messages, 'history' reads one conversation's messages, 'search' finds messages by keyword, 'members' lists one group's members.",
+            },
+          ),
+        ),
+        target: Type.Optional(
+          Type.String({
+            minLength: 1,
+            description:
+              "The keyword for 'search'; for 'history' and 'members' either an openConversationId returned earlier or a group name to resolve first. Not used by the other reads.",
+          }),
+        ),
+        since: Type.Optional(
+          Type.String({
+            description:
+              "ISO-8601 lower time bound for 'mentions' and 'search'; for 'history' it reads forward from this moment instead of reading back.",
+          }),
+        ),
+        until: Type.Optional(
+          Type.String({
+            description:
+              "ISO-8601 upper time bound for 'mentions' and 'search'; for 'history' it reads back from this moment. 'history' takes `since` or `until`, never both.",
+          }),
+        ),
+        limit: Type.Optional(
+          Type.Integer({
+            minimum: 1,
+            maximum: 50,
+            default: 20,
+            description: "How many messages, conversations or members to return (1-50, default 20).",
+          }),
+        ),
+        cursor: Type.Optional(
+          Type.String({
+            description:
+              "The nextCursor from a previous call of the same read, to fetch the next page; omit it to read the first page.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    guidelines: READ_DINGTALK_MESSAGES_GUIDELINES,
+    run: (args, { dingtalk }) => readDingtalkMessages(args, dingtalk),
   }),
 } satisfies Record<string, PlatformCapability>;
 
