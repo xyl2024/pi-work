@@ -11,11 +11,11 @@ ADR-0147 定了轮询收敛的方向，ADR-0149–0156 把 `global` / `session` 
 - **运行记录。** `SchedulerDetailPage` 同样随 `global` 帧重读 `runs`，原来按「有没有运行中的记录」在两档之间切换的判据消失。任务开跑与结束本来就会推一帧（`recordRunStart` / `recordRunEnd` 之后 `notifyStatus("global")`），运行记录的到点刷新因此比 2 秒轮询还快。
 - **子代理任务列表。** 随 `session` 帧重读：子代理任务的状态迁移就是某个会话开始或结束，正是 `session` 主题推的东西。按钮弹出时另重读一次，避免「关着时收不到帧」导致打开即旧。
 
-**二、页面可见性只剩一处定义。** 上面四条都交出了自己的 `document.hidden` 判断与 `visibilitychange` 监听：页面隐藏时 `lib/client/status-stream.ts` 关掉连接、不再有帧，也就不会有人重读；恢复可见时重连、首帧快照到达，四条在同一时刻被同一次重读补齐。守卫测试把 `document.hidden` 与 `visibilitychange` 限定在两个文件：`lib/client/status-stream.ts`，以及 `components/sessions/SessionSidebar.tsx`（它按本地日期边界重算「今天」，不是暂停轮询）。
+**二、页面可见性只剩一处定义。** 上面四条都交出了自己的 `document.hidden` 判断与 `visibilitychange` 监听：页面隐藏时 `lib/client/status-stream.ts` 关掉连接、不再有帧，也就不会有人重读；恢复可见时重连、首帧快照到达，四条在同一时刻被同一次重读补齐。守卫测试把 `document.hidden` 与 `visibilitychange` 限定在三个文件：`lib/client/status-stream.ts`；`components/sessions/SessionSidebar.tsx`（按本地日期边界重算「今天」，不是暂停轮询）；以及 `components/app-shell/AppShell.tsx`——它给 `/api/status-bar` 的请求挂 `AbortController`，页面隐藏与卸载时 abort 在飞请求，恢复可见时重取一次，不暂停任何定时器。
 
 **三、只为轮询存在的端点被删掉。** `/api/sessions/running` 与 `/api/channels/[channelId]/activity` 的载荷已分别由 `session` 主题与 `global.channels[].activity` 推送，仓内再没有第二个消费者，两个 route 删除；提供数据的模块（`lib/shared/running-sessions.ts`、`lib/server/channels/activity.ts`）留着，它们现在是数据源的一部分。`/api/git` 与 `/api/h5/<slug>/git` 保留：前者仍是 Files 面板的文件级明细来源，后者是 H5 右侧 git diff 的明细来源，两者都不是摘要，也都不再被定时调用。
 
-**四、兜底轮询只剩一套机制。** `global` 数据源原来那根裸 `setInterval` 换成 `createFallbackPoll`（与 `cwd` 同一条路，ADR-0153），定时器 `unref`，随最后一个订阅者离开停掉，测试与脚本进程不会再被它挂住；节奏做成 `createStatusSources({ fallbackPollMs })` 的可注入参数，默认仍是 30 秒。`global` 不设去重窗口：它的快照没有子进程成本，而跳过一跳会把「跨进程写入的频道状态」的最迟可见时间从 30 秒变成 60 秒。
+**四、兜底轮询只剩一套机制。** `global` 数据源原来那根裸 `setInterval` 换成 `createFallbackPoll`（与 `cwd` 同一条路，ADR-0153），定时器 `unref`，随最后一个订阅者离开停掉，测试与脚本进程不会再被它挂住；节奏做成 `createStatusSources({ fallbackPollMs })` 的可注入参数，默认仍是 30 秒。`global` 不设去重窗口：它的快照没有子进程成本，而跳过一跳会把「跨进程写入的频道状态」的最迟可见时间从 30 秒变成 60 秒。变更信号本身另有一层 75ms 的合并窗口（`lib/server/status-stream/coalesce.ts`，窗口可注入）：token 审计与频道写入常常成串到达，合并后一次重算而不是每写一次重算一次；兜底节拍不走这层窗口，仍是 30 秒。
 
 **五、明确不动的轮询，写在这里免得后来人以为漏了。**
 

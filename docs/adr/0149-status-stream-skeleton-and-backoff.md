@@ -5,13 +5,13 @@ ADR-0147 定了「轮询收敛为一条状态推送流」的方向，ADR-0148 �
 **我们决定**把这条流的骨架分成四块，每块只有一个定义处：
 
 - **协议在共享层**（`lib/shared/status-stream.ts`、`status-stream-types.ts`）：主题表、主题编解码、帧联合类型、帧编解码、以及「主题 + revision + 载荷 → 帧」的唯一构造函数。服务端广播器与客户端 store 都只从这里取形状，谁也不各写一份。
-- **主题编解码按 URL 约定**：连接参数是 `?topics=global,session,cwd:%2Fpath`，每个主题 `encodeURIComponent` 后逗号拼接。拼接前先按 `global` → `session` → `cwd:*` 字典序排序，订阅到达顺序不影响 URL——否则同一组订阅会因为注册先后得到不同 URL，白白触发一次重连。
+- **主题编解码按 URL 约定**：连接参数是 `?topics=global,session,cwd:%2Fpath`，每个主题 `encodeURIComponent` 后逗号拼接。拼接前先按 `global` → `session` → `cwd:*` 字典序排序，订阅到达顺序不影响 URL——否则同一组订阅会因为注册先后得到不同 URL，白白触发一次重连。解析端从原始 query 里取 `topics=` 的未解码片段再按逗号拆分、逐段 `decodeURIComponent`（`statusTopicsOfUrl`），不走 `URLSearchParams.get`——那会提前把 `%2C` 还原成逗号，把 cwd 里带逗号的路径拆断。
 - **广播器拿着引用计数**：主题的第一个订阅者到达才 `factory(topic)`，最后一个离开就 `dispose()`；`revision` 计数器住在广播器自己的 Map 里，**不随订阅者清空而重置**，所以退出页面再回来不会让新帧被当成旧帧丢掉。同一轮里的多次变更信号合并成一次快照、一帧。
 - **客户端只有一条连接**：`createStatusStreamStore(transport)` 拥有重连与退避，transport 只负责「开一条、报告开了还是掉了」。EventSource 自带重连，必须在我们这一层 `close()` 掉，否则会与我们自己的退避各跑一套。revision 基准在每次建连时清空——新连接的第一帧就是首帧快照，它必须被接受。
 
 ## 落地时改掉的两处设计稿
 
-**一、`global` 主题里的调度器载荷不是「未读条数」，而是「运行中数目 + 最近结束的 run 列表」。** 未读的基线是本机时间戳（ADR-0037 的结论：服务端不存 seen-at，单机应用不值得为它建表），而 `global` 主题是按主题共享的一份快照——两个浏览器可以有不同基线，服务端算不出一个对两者都对的数。所以服务端只推事实（哪些 run 在什么时候以什么状态结束），由客户端拿本地基线做归并。归并函数 `schedulerUnreadSince` 与原有的 `tallySchedulerUnread` 同在 `lib/shared/scheduler-unread.ts`，判定口径一字不差。代价是载荷里带一份有上限的列表（最近 100 条，与 `task_runs` 的保留量同量级），收益是服务端重新变成无状态的。
+**一、`global` 主题里的调度器载荷不是「未读条数」，而是「运行中数目 + 最近结束的 run 列表」。** 未读的基线是本机时间戳（ADR-0037 的结论：服务端不存 seen-at，单机应用不值得为它建表），而 `global` 主题是按主题共享的一份快照——两个浏览器可以有不同基线，服务端算不出一个对两者都对的数。所以服务端只推事实（哪些 run 在什么时候以什么状态结束），由客户端拿本地基线做归并。归并函数 `schedulerUnreadSince` 与原有的 `tallySchedulerUnread` 同在 `lib/shared/scheduler-unread.ts`，判定口径一字不差。代价是载荷里带一份有上限的列表（最近 100 条，与 `task_runs` 的保留量同量级）。上限不会让角标少算：角标显示到 `99+` 就封顶，100 条足够覆盖「未读超过 99 条」这一档。收益是服务端重新变成无状态的。
 
 **二、调度器「有任务在跑」的圆点走 `global` 主题，不再由面板轮询推导。** 这条圆点原本是面板 `tasks.some(lastRunStatus === "running")` 的副产品，等于把一个后台事实绑在「面板开着并且轮询着」上。现在它随 `global` 帧到达。面板自己的列表轮询不在本片范围内（06 / 09 收编），但角标的点亮与熄灭从此与它无关。
 
@@ -28,4 +28,4 @@ ADR-0147 定了「轮询收敛为一条状态推送流」的方向，ADR-0148 �
 - 帧里没有时间戳，只有 `revision`；跨进程、跨浏览器的一致性不靠时间比较。
 - 心跳注释帧 25 秒一次、响应带 `X-Accel-Buffering: no`，与既有的文件监听流一致，反向代理不缓冲。
 - 新增主题时改动处固定为：`STATUS_FRAME_TYPES`、`StatusFrame`、`decodeStatusFrame` 的 switch、客户端 store 的分发 switch；少改一处即是编译错误。
-- 只为主机内运行的数据这根第一颗子弹服务：`session` / `cwd` 主题的帧形状已定，数据源工厂对它们显式抛错，不会静默返回空快照。
+- 只服务于第一颗子弹的那句旧限制已不成立：`session` / `cwd` 主题的数据源都已就位（ADR-0150–0156），工厂对三个主题都返回真实数据源，不再有「显式抛错占位」的分支，也不会静默返回空快照。

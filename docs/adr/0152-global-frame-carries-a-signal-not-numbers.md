@@ -14,13 +14,13 @@ ADR-0148 定了「宿主链路承载全局帧」，本篇定的是这一帧长�
 
 同一个呐喊函数在两种进程里落点不同：在 agent 宿主里走链路回推帧，不在宿主里（母进程自己也可能写这张表）直接 `notifyStatus("global")`。判定复用既有的 `isInsideAgentHost()`，不新造环境探测。
 
-**分发处一律穷尽。** 宿主侧的 `main.ts`、母进程侧的 `supervisor.ts` 与 `runtime.ts`、动作处理器 `mother-actions.ts`，都改成对 `frame.type` 的 switch，把每种帧显式列出；没有 `default`、没有 `if (type !== "x") return`。多一种帧时，漏改任何一处都是编译错误，而不是静默丢弃（ADR-0148 的「两侧显式处理未知帧」靠 `decodeAgentHostFrame` 的 `unknown_type` 兜底，不靠分发处的默认分支）。
+**分发处一律穷尽。** 宿主侧的 `main.ts`、母进程侧的 `supervisor.ts` 与 `runtime.ts`、动作处理器 `mother-actions.ts`，都改成对 `frame.type` 的 switch，把每种帧显式列出，并以 `const exhaustive: never = frame` 收口；没有 `default`、没有 `if (type !== "x") return`。多一种帧时，漏改任何一处都是编译错误，而不是静默丢弃（ADR-0148 的「两侧显式处理未知帧」靠 `decodeAgentHostFrame` 的 `unknown_type` 兜底，不靠分发处的默认分支）。
 
 ## Consequences
 
 - 全局帧不落盘、不重放。母进程重启或宿主进程重启后，订阅者靠 `global` 主题的首帧快照对齐；重启期间发生的变化不会补发，也不需要补发——它们已经在库里。
 - 一帧最多换来一次 `summarize` 查询，与刷新状态栏的那一次同价；广播器的「同一轮合并成一次快照、一帧」让连发的多帧不会连查多次。
-- 客户端状态栏的 today 项改读 `useGlobalStatus().today`，HTTP 轮询那份作为未连上推送时的兜底；接口 `/api/status-bar` 的 `today` 字段暂时保留，收编留给后续 ticket。
+- 客户端状态栏的 today 项直接读 `useGlobalStatus().today`；`/api/status-bar` 的 `today` 字段已随轮询一起删掉（ADR-0157），端点只剩推不到的 `os` / `shell` / 当前会话用量，挂载取一次，不再有 HTTP 轮询兼作兜底。
 
 ## 例外
 
