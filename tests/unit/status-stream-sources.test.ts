@@ -1,0 +1,92 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { createStatusSources } from "@/lib/server/status-stream/sources";
+import { notifyStatus } from "@/lib/server/status-stream/events";
+import { createTask, recordRunEnd, recordRunStart } from "@/lib/server/scheduler/store";
+import type { GlobalStatus } from "@/lib/shared/status-stream-types";
+
+let dir: string;
+let savedDb: string | undefined;
+
+function resetSchedulerGlobals(): void {
+  const globals = globalThis as { __piSchedulerDb?: { close: () => void }; __piSchedulerMigrated?: boolean };
+  globals.__piSchedulerDb?.close();
+  delete globals.__piSchedulerDb;
+  delete globals.__piSchedulerMigrated;
+}
+
+beforeEach(() => {
+  savedDb = process.env.PI_WORK_SCHEDULER_DB;
+  dir = mkdtempSync(join(tmpdir(), "status-stream-sources-"));
+  resetSchedulerGlobals();
+  process.env.PI_WORK_SCHEDULER_DB = join(dir, "scheduler.db");
+});
+
+afterEach(() => {
+  resetSchedulerGlobals();
+  if (savedDb === undefined) delete process.env.PI_WORK_SCHEDULER_DB;
+  else process.env.PI_WORK_SCHEDULER_DB = savedDb;
+  rmSync(dir, { recursive: true, force: true });
+  vi.useRealTimers();
+});
+
+function newTask(): string {
+  return createTask({ name: "nightly", cron: "0 3 * * *", cwd: dir, prompt: "run" }).id;
+}
+
+async function snapshotOf(source: ReturnType<ReturnType<typeof createStatusSources>>): Promise<GlobalStatus> {
+  return (await source.snapshot()) as GlobalStatus;
+}
+
+describe("status sources", () => {
+  it("refuses the topics no ticket has filled in yet", () => {
+    const factory = createStatusSources();
+
+    expect(() => factory("session")).toThrow(/not implemented/);
+    expect(() => factory("cwd:/work")).toThrow(/not implemented/);
+  });
+
+  it("reports the scheduler of the current process as the global snapshot", async () => {
+    const factory = createStatusSources();
+    const source = factory("global");
+    const taskId = newTask();
+    const run = recordRunStart(taskId);
+
+    expect((await snapshotOf(source)).scheduler.running).toBe(1);
+
+    recordRunEnd(run.id, { status: "error" });
+
+    const status = await snapshotOf(source);
+    expect(status.scheduler.running).toBe(0);
+    expect(status.scheduler.finished).toEqual([{ status: "error", endedAt: expect.any(Number) }]);
+  });
+
+  it("leaves the run history empty while the scheduler database does not exist", async () => {
+    rmSync(join(dir, "scheduler.db"), { force: true });
+    resetSchedulerGlobals();
+    const source = createStatusSources()("global");
+
+    expect(await snapshotOf(source)).toEqual({ scheduler: { running: 0, finished: [] } });
+  });
+
+  it("fires the change signal the moment a run starts and ends", () => {
+    const source = createStatusSources()("global");
+    const onChange = vi.fn();
+    const stop = source.subscribe(onChange);
+    const taskId = newTask();
+
+    const run = recordRunStart(taskId);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    recordRunEnd(run.id, { status: "success" });
+    expect(onChange).toHaveBeenCalledTimes(2);
+
+    stop();
+    notifyStatus("global");
+    expect(onChange).toHaveBeenCalledTimes(2);
+    source.dispose();
+  });
+});

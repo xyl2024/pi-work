@@ -5,6 +5,11 @@ export interface SchedulerUnreadCounts {
   failed: number;
 }
 
+export interface SchedulerFinishedRun {
+  status: TaskRunStatus;
+  endedAt: number;
+}
+
 export const NO_SCHEDULER_UNREAD: SchedulerUnreadCounts = { success: 0, failed: 0 };
 
 export function isSchedulerRunFailure(status: TaskRunStatus): boolean {
@@ -20,6 +25,18 @@ export function tallySchedulerUnread(countByStatus: Partial<Record<TaskRunStatus
     else success += count;
   }
   return { success, failed };
+}
+
+export function schedulerUnreadSince(
+  finished: readonly SchedulerFinishedRun[],
+  seenAt: number,
+): SchedulerUnreadCounts {
+  const countByStatus: Partial<Record<TaskRunStatus, number>> = {};
+  for (const run of finished) {
+    if (run.endedAt <= seenAt) continue;
+    countByStatus[run.status] = (countByStatus[run.status] ?? 0) + 1;
+  }
+  return tallySchedulerUnread(countByStatus);
 }
 
 export function hasSchedulerUnread(counts: SchedulerUnreadCounts): boolean {
