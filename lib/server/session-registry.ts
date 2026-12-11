@@ -1,3 +1,4 @@
+import { notifyStatus } from "./status-stream/events";
 import type { SessionRuntime } from "../shared/session-runtime";
 
 declare global {
@@ -25,4 +26,14 @@ export function listRunningRpcSessions(): { id: string; running: boolean }[] {
     out.push({ id, running: session.isRunning() });
   }
   return out;
+}
+
+export function registerSessionRuntime(sessionId: string, runtime: SessionRuntime): void {
+  getRegistry().set(sessionId, runtime);
+  notifyStatus("session");
+}
+
+export function unregisterSessionRuntime(sessionId: string): void {
+  if (!getRegistry().delete(sessionId)) return;
+  notifyStatus("session");
 }
