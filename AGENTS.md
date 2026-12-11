@@ -11,6 +11,7 @@ Pi Work 是 pi coding agent 的 Web UI。
 - 需要测试时，阅读 `tests/README.md`
 - 验证改动跑受影响的测试文件加 `pnpm exec tsc --noEmit`；全量 `pnpm run test:hermetic` 只在收尾跑一次，同一时刻只跑一个测试进程（并行 worktree 各跑一份会把机器压到满核、swap 打满，看起来像「测试变慢了」）。
 - 全量测试挂住又不说卡在哪个文件时，跑 `pnpm run test:locate`（加 `--shard=9/16` 可复现 vitest 的同一分片）自动二分定位。
+- 代码格式由 Prettier 决定（`pnpm run format`），不要手排换行与缩进；范围是 `ts/tsx/css`，`printWidth` 120，豁免入口只有 `.prettierignore`，规则见 ADR-0158。
 - 只 lint 改动的目录或文件（`npx eslint <路径>`），全量 `eslint .` 留给 CI。
 ## Agent skills
 
