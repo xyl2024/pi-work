@@ -30,6 +30,8 @@ import {
   type SandboxCallReport,
 } from "@/lib/server/sandbox/outcome";
 import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
+import { announceBackgroundJobs } from "@/lib/server/agent-host/global-signal";
+import { backgroundJobsSnapshot } from "@/lib/server/background-jobs-status";
 
 export const COMMAND_SYNC_WAIT_SECONDS = 120;
 export const HANDOVER_EXIT_CODE = 124;
@@ -64,9 +66,16 @@ export interface BackgroundShellSignals {
   kill(pid: number | undefined): void;
 }
 
+export interface BackgroundJobsChange {
+  sessionId: string;
+  cwd: string;
+  jobs: readonly BackgroundShellJob[];
+}
+
 export interface BackgroundShellJobsOptions {
   timers?: BackgroundShellTimers;
   signals?: BackgroundShellSignals;
+  onChange?: (change: BackgroundJobsChange) => void;
 }
 
 export class BackgroundJobLimitError extends Error {
@@ -231,10 +240,12 @@ export class BackgroundShellJobs {
   private readonly retentionTimers = new Map<BackgroundShellJob, unknown>();
   private readonly timers: BackgroundShellTimers;
   private readonly signals: BackgroundShellSignals;
+  private readonly onChange: ((change: BackgroundJobsChange) => void) | null;
 
   constructor(options: BackgroundShellJobsOptions = {}) {
     this.timers = options.timers ?? defaultTimers;
     this.signals = options.signals ?? defaultSignals;
+    this.onChange = options.onChange ?? null;
   }
 
   registerJob(input: {
@@ -262,7 +273,11 @@ export class BackgroundShellJobs {
     });
     session.jobs.set(id, job);
     job.adopt(input.captured ?? []);
-    job.onExit(() => this.scheduleRetention(job));
+    job.onExit(() => {
+      this.scheduleRetention(job);
+      this.emitChange(job);
+    });
+    this.emitChange(job);
     return job;
   }
 
@@ -287,6 +302,7 @@ export class BackgroundShellJobs {
 
   async cancel(job: BackgroundShellJob): Promise<void> {
     if (!job.requestCancel()) return;
+    this.emitChange(job);
     this.signals.terminate(job.pid);
     if (await this.waitForExit(job, CANCEL_GRACE_MS)) return;
     this.signals.kill(job.pid);
@@ -296,6 +312,7 @@ export class BackgroundShellJobs {
   killSessionJobs(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (!session) return;
+    const last = [...session.jobs.values()].at(-1);
     for (const job of [...session.jobs.values()]) {
       if (!job.hasEnded) {
         job.requestCancel();
@@ -304,6 +321,7 @@ export class BackgroundShellJobs {
       this.forget(job);
     }
     this.sessions.delete(sessionId);
+    if (last) this.emitChange(last);
   }
 
   private activeCount(session: { jobs: Map<string, BackgroundShellJob> }): number {
@@ -313,7 +331,15 @@ export class BackgroundShellJobs {
   }
 
   private scheduleRetention(job: BackgroundShellJob): void {
-    this.retentionTimers.set(job, armTimer(this.timers, () => this.forget(job), JOB_RETENTION_MS));
+    this.retentionTimers.set(job, armTimer(this.timers, () => {
+      this.forget(job);
+      this.emitChange(job);
+    }, JOB_RETENTION_MS));
+  }
+
+  private emitChange(job: BackgroundShellJob): void {
+    if (!this.onChange) return;
+    this.onChange({ sessionId: job.sessionId, cwd: job.cwd, jobs: this.list(job.sessionId) });
   }
 
   private forget(job: BackgroundShellJob): void {
@@ -357,7 +383,10 @@ export class BackgroundShellJobs {
 let sharedJobs: BackgroundShellJobs | null = null;
 
 export function getBackgroundShellJobs(): BackgroundShellJobs {
-  sharedJobs ??= new BackgroundShellJobs();
+  sharedJobs ??= new BackgroundShellJobs({
+    onChange: (change) =>
+      announceBackgroundJobs(backgroundJobsSnapshot(change.sessionId, change.cwd, change.jobs)),
+  });
   return sharedJobs;
 }
 

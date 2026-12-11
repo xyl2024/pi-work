@@ -21,7 +21,7 @@ export const AGENT_HOST_HOST_STATUSES = ["ready", "busy", "idle", "shutdown"] as
 
 export type AgentHostHostStatus = (typeof AGENT_HOST_HOST_STATUSES)[number];
 
-export const AGENT_HOST_GLOBAL_SIGNALS = ["token_audit"] as const;
+export const AGENT_HOST_GLOBAL_SIGNALS = ["token_audit", "background_jobs"] as const;
 
 export type AgentHostGlobalSignal = (typeof AGENT_HOST_GLOBAL_SIGNALS)[number];
 
@@ -163,6 +163,8 @@ export const AGENT_HOST_QUERY_ACTIONS = [
 
 export type AgentHostQueryAction = (typeof AGENT_HOST_QUERY_ACTIONS)[number];
 
+export const BACKGROUND_JOB_STATUSES = ["running", "exited", "cancelled"] as const;
+
 export interface AgentHostToolCatalogEntry {
   name: string;
   description: string;
@@ -291,11 +293,20 @@ export interface AgentHostHostStatusFrame {
   at: number;
 }
 
-export interface AgentHostGlobalStatusFrame {
-  type: "global_status";
-  signal: AgentHostGlobalSignal;
-  at: number;
+export interface AgentHostBackgroundJobsSnapshot {
+  sessionId: string;
+  cwd: string;
+  jobs: BackgroundJobView[];
 }
+
+export type AgentHostGlobalStatusFrame =
+  | { type: "global_status"; signal: "token_audit"; at: number }
+  | {
+      type: "global_status";
+      signal: "background_jobs";
+      at: number;
+      backgroundJobs: AgentHostBackgroundJobsSnapshot;
+    };
 
 export type AgentHostFrame =
   | AgentHostCommandFrame
@@ -326,6 +337,7 @@ const GATE_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_GATE_ACTIONS);
 const ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_ACTIONS);
 const QUERY_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_QUERY_ACTIONS);
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(AGENT_HOST_ERROR_CODES);
+const BACKGROUND_JOB_STATUS_SET: ReadonlySet<string> = new Set(BACKGROUND_JOB_STATUSES);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -404,7 +416,18 @@ export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
       return { ok: false, reason: "malformed", detail: previewOf(parsed.signal) };
     }
     const at = typeof parsed.at === "number" && Number.isFinite(parsed.at) ? parsed.at : 0;
-    return { ok: true, frame: { type: "global_status", signal: parsed.signal as AgentHostGlobalSignal, at } };
+    const signal = parsed.signal as AgentHostGlobalSignal;
+    switch (signal) {
+      case "token_audit":
+        return { ok: true, frame: { type: "global_status", signal, at } };
+      case "background_jobs": {
+        const backgroundJobs = decodeBackgroundJobsSnapshot(parsed.backgroundJobs);
+        if (!backgroundJobs) {
+          return { ok: false, reason: "malformed", detail: "background_jobs without a job snapshot" };
+        }
+        return { ok: true, frame: { type: "global_status", signal, at, backgroundJobs } };
+      }
+    }
   }
   if (type === "event") {
     if (!nonEmptyString(parsed.sessionId)) {
@@ -448,6 +471,39 @@ export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
     ? error.message
     : "host reported a failure";
   return { ok: true, frame: { type: "response", id: parsed.id, ok: false, error: { code, message } } };
+}
+
+function decodeBackgroundJobView(value: unknown): BackgroundJobView | null {
+  if (!isRecord(value)) return null;
+  if (!nonEmptyString(value.jobId) || typeof value.command !== "string") return null;
+  if (typeof value.cwd !== "string" || typeof value.status !== "string") return null;
+  if (!BACKGROUND_JOB_STATUS_SET.has(value.status)) return null;
+  if (typeof value.startedAt !== "number" || typeof value.output !== "string") return null;
+  if (typeof value.outputTruncated !== "boolean") return null;
+  return {
+    jobId: value.jobId,
+    command: value.command,
+    cwd: value.cwd,
+    status: value.status as BackgroundJobView["status"],
+    exitCode: typeof value.exitCode === "number" ? value.exitCode : null,
+    startedAt: value.startedAt,
+    endedAt: typeof value.endedAt === "number" ? value.endedAt : null,
+    output: value.output,
+    outputTruncated: value.outputTruncated,
+  };
+}
+
+function decodeBackgroundJobsSnapshot(value: unknown): AgentHostBackgroundJobsSnapshot | null {
+  if (!isRecord(value)) return null;
+  if (!nonEmptyString(value.sessionId) || !nonEmptyString(value.cwd)) return null;
+  if (!Array.isArray(value.jobs)) return null;
+  const jobs: BackgroundJobView[] = [];
+  for (const raw of value.jobs) {
+    const job = decodeBackgroundJobView(raw);
+    if (!job) return null;
+    jobs.push(job);
+  }
+  return { sessionId: value.sessionId, cwd: value.cwd, jobs };
 }
 
 function decodeEventState(state: Record<string, unknown>): AgentHostEventState {

@@ -27,7 +27,10 @@ const GLOBAL_STATUS: GlobalStatus = {
     ],
   },
 };
-const CWD_STATUS: CwdStatus = { git: { branch: "main", changedFiles: 2, additions: 3, deletions: 4 } };
+const CWD_STATUS: CwdStatus = {
+  git: { branch: "main", changedFiles: 2, additions: 3, deletions: 4 },
+  jobs: {},
+};
 
 describe("status topics", () => {
   it("builds a cwd topic from a path", () => {

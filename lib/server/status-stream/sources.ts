@@ -5,6 +5,7 @@ import { countRunningRuns, listRecentFinishedRuns } from "@/lib/server/scheduler
 import { listRunningRpcSessions } from "@/lib/server/session-registry";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { readGitSummary } from "@/lib/server/status-bar";
+import { backgroundJobsOfCwd } from "@/lib/server/background-jobs-status";
 import { summarize } from "@/lib/server/token-audit-store";
 import { listActivity } from "@/lib/server/channels/activity";
 import { listChannels } from "@/lib/server/channels/db";
@@ -121,7 +122,7 @@ export function createCwdSource(
       forced = false;
       const git = await readGitSummary(cwd, { force });
       poll.noteFetch();
-      return { git };
+      return { git, jobs: backgroundJobsOfCwd(cwd) };
     },
     subscribe: (onChange) => {
       listener = onChange;

@@ -84,6 +84,28 @@ describe("agent host protocol codec", () => {
       eventFrame({ type: "agent_start" }),
       { type: "host_status", status: "idle", at: 1 },
       { type: "global_status", signal: "token_audit", at: 1 },
+      {
+        type: "global_status",
+        signal: "background_jobs",
+        at: 1,
+        backgroundJobs: {
+          sessionId: "s1",
+          cwd: "/home/xyl/p",
+          jobs: [
+            {
+              jobId: "job-1",
+              command: "npm run build",
+              cwd: "/home/xyl/p",
+              status: "running",
+              exitCode: null,
+              startedAt: 1,
+              endedAt: null,
+              output: "building\n",
+              outputTruncated: false,
+            },
+          ],
+        },
+      },
     ];
     for (const frame of frames) {
       expect(roundTrip(frame)).toEqual(frame);
@@ -186,6 +208,23 @@ describe("agent host protocol codec", () => {
       ok: false,
       reason: "malformed",
     });
+  });
+
+  it("reports a job signal that carries no usable snapshot as malformed", () => {
+    expect(decodeAgentHostFrame('{"type":"global_status","signal":"background_jobs","at":1}')).toMatchObject({
+      ok: false,
+      reason: "malformed",
+    });
+    expect(
+      decodeAgentHostFrame(
+        '{"type":"global_status","signal":"background_jobs","at":1,"backgroundJobs":{"cwd":"/p","jobs":[]}}',
+      ),
+    ).toMatchObject({ ok: false, reason: "malformed" });
+    expect(
+      decodeAgentHostFrame(
+        '{"type":"global_status","signal":"background_jobs","at":1,"backgroundJobs":{"sessionId":"s1","cwd":"/p","jobs":[{"jobId":"job-1"}]}}',
+      ),
+    ).toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("reports a command frame without an id", () => {

@@ -1,4 +1,4 @@
-import type { AgentHostCommand, AgentHostGlobalSignal } from "../../shared/agent-host-protocol";
+import type { AgentHostCommand, AgentHostGlobalStatusFrame } from "../../shared/agent-host-protocol";
 import { createLogger } from "../logger";
 import type { AgentHostLink } from "./link";
 import { nextAgentHostRequestId, runningHostLink, type AgentHostCallOptions } from "./host-link";
@@ -25,8 +25,8 @@ export function isInsideAgentHost(): boolean {
   return motherLink !== null;
 }
 
-export function reportGlobalSignalToMother(signal: AgentHostGlobalSignal): void {
-  motherLink?.send({ type: "global_status", signal, at: Date.now() });
+export function reportGlobalSignalToMother(frame: AgentHostGlobalStatusFrame): void {
+  motherLink?.send(frame);
 }
 
 export async function askMother(

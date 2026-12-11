@@ -1274,7 +1274,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
             <MoreActionsRow />
             <BackgroundJobsButton
               sessionId={session?.id ?? currentSessionId}
-              busy={agentRunning}
+              cwd={session?.cwd ?? cwd ?? null}
             />
             <SubagentSessionsButton
               parentSessionId={session?.id ?? currentSessionId}

@@ -1,16 +1,14 @@
-import {
-  getBackgroundShellJobs,
-  type BackgroundShellJob,
-  type BackgroundShellJobs,
-} from "@/lib/server/background-shell-jobs";
-import { BACKGROUND_JOB_OUTPUT_TAIL_BYTES, type BackgroundJobView } from "@/lib/shared/background-jobs";
+import { getBackgroundShellJobs, type BackgroundShellJobs } from "@/lib/server/background-shell-jobs";
+import type { BackgroundJobView } from "@/lib/shared/background-jobs";
 import type { AgentHostBackgroundJobDetail } from "@/lib/shared/agent-host-protocol";
 import type { AgentRuntimeMode } from "./agent-host/mode";
 import { readHostDetailOrLocal } from "./agent-host/query";
+import { backgroundJobViews } from "./background-job-view";
 
 export interface ReadBackgroundJobViewsOptions {
   jobs?: BackgroundShellJobs;
   maxOutputBytes?: number;
+  limit?: number;
 }
 
 export interface ReadBackgroundJobViewsForSessionOptions extends ReadBackgroundJobViewsOptions {
@@ -18,28 +16,12 @@ export interface ReadBackgroundJobViewsForSessionOptions extends ReadBackgroundJ
   mode?: AgentRuntimeMode;
 }
 
-function toView(job: BackgroundShellJob, maxOutputBytes: number): BackgroundJobView {
-  const output = job.readOutputTail(maxOutputBytes);
-  return {
-    jobId: job.id,
-    command: job.command,
-    cwd: job.cwd,
-    status: job.status,
-    exitCode: job.exitCode,
-    startedAt: job.startedAt,
-    endedAt: job.endedAt,
-    output: output.text,
-    outputTruncated: output.truncated,
-  };
-}
-
 export function readBackgroundJobViews(
   sessionId: string,
   options: ReadBackgroundJobViewsOptions = {},
 ): BackgroundJobView[] {
   const jobs = options.jobs ?? getBackgroundShellJobs();
-  const maxOutputBytes = options.maxOutputBytes ?? BACKGROUND_JOB_OUTPUT_TAIL_BYTES;
-  return jobs.list(sessionId).reverse().map((job) => toView(job, maxOutputBytes));
+  return backgroundJobViews(jobs.list(sessionId), options);
 }
 
 export async function readBackgroundJobViewsForSession(

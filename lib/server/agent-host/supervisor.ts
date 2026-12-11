@@ -4,7 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { nodeCommandArgs } from "../../../bin/node-args.js";
 import { createLogger } from "../logger";
-import { notifyStatus } from "../status-stream/events";
+import { clearBackgroundJobs } from "../background-jobs-status";
+import { applyGlobalStatusFrame } from "./global-signal";
 import { createAgentHostLink, type AgentHostDuplex, type AgentHostLink } from "./link";
 import { installMotherActionHandlers } from "./mother-actions";
 
@@ -318,7 +319,7 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
           if (frame.status === "shutdown") entry.graceful = true;
           return;
         case "global_status":
-          notifyStatus("global");
+          applyGlobalStatusFrame(frame);
           return;
         case "command":
         case "response":
@@ -331,6 +332,7 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
       current = null;
       stopListening();
       link.close();
+      clearBackgroundJobs();
       if (entry.graceful) {
         log.info("agent host shut down", { pid: child.pid });
         broadcastLost("agent host shut down");
