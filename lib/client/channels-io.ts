@@ -1,6 +1,7 @@
 "use client";
 
-import type { ChannelActivity, ChannelRecord } from "@/lib/shared/channels/types";
+import type { ChannelRecord } from "@/lib/shared/channels/types";
+import type { ChannelWorkerHealthView } from "@/lib/shared/channels-health";
 import type { LoginPhase } from "@/lib/shared/channels-login";
 
 export async function fetchChannels(signal?: AbortSignal): Promise<ChannelRecord[]> {
@@ -77,33 +78,13 @@ export interface ChannelStatusDetail {
   currentSessionId: string | null;
   workspaceAvailable: boolean | null;
   monitorRunning: boolean;
-  health?: {
-    alive: boolean;
-    backingOff: boolean;
-    consecutiveFailures: number;
-    lastPollAt: string | null;
-    lastFailureAt: string | null;
-    nextRetryAt: string | null;
-    retryInMs: number | null;
-  };
+  health: ChannelWorkerHealthView | null;
 }
 
 export async function fetchChannelStatus(channelId: string): Promise<ChannelStatusDetail> {
   const res = await fetch(`/api/channels/${channelId}/wechat/status`, { cache: "no-store" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as ChannelStatusDetail;
-}
-
-export async function fetchChannelActivity(
-  channelId: string,
-  limit = 50,
-): Promise<ChannelActivity[]> {
-  const res = await fetch(`/api/channels/${channelId}/activity?limit=${limit}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = (await res.json()) as { activity?: ChannelActivity[] };
-  return data.activity ?? [];
 }
 
 export async function fetchChannelWorkspaceOptions(): Promise<string[]> {

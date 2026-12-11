@@ -105,7 +105,7 @@ function H5Workspace({
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
   const source = useH5SessionSource({ slug, instanceId, surface });
   const state = useSessionSourceState(source);
-  const statusBar = useH5StatusBar(slug, instanceId);
+  const statusBar = useH5StatusBar(slug, instanceId, cwd, state.isRunning);
   const sessionListSource = useMemo(() => createH5SessionListSource(slug, cwd), [slug, cwd]);
   const fileAccess = useMemo(() => createH5FileAccess(slug), [slug]);
   const [panelTabs, dispatchPanelTabs] = useReducer(
@@ -364,7 +364,7 @@ function H5Workspace({
           rightPanel: h5ShellHasRegion(config, "rightPanel") ? (
             <H5RightPanel
               slug={slug}
-              cwd="/"
+              cwd={cwd}
               tab={activePanelTab}
               onClose={() => dispatchPanelTabs({ type: "set_mode", mode: "closed" })}
             />

@@ -22,6 +22,9 @@
   悬浮文字只走 `components/ui/Tooltip`，`<iframe title>` 才是例外（ADR-0119）。
   `adr-numbers.test.ts` 校验 `docs/adr/` 的编号：文件名唯一、从 `0001` 连续、标题里的 `# ADR-NNNN:`
   与文件编号一致。并行 worktree 各自取最大号加一必撞号，撞红就是它。
+  `status-stream-no-polling.test.ts` 是状态推送迁移的源码守卫：已迁移数据的路径上不许留 `setInterval` /
+  `setTimeout`，`document.hidden` 与 `visibilitychange` 只许出现在拥有它们的三个文件里，只为轮询存在的旧端点
+  与调度器节奏模块必须已删除（ADR-0157）。
 - **client 模块契约测试**：直接 import `lib/client` 里的无渲染 module，用假 adapter
   驱动它的 external interface，如 `panel-view-store.test.ts` 驱动
   `createPanelViewStore` 的页栈、保活 / 释放、加载策略与关闭确认。这类测试不渲染

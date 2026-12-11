@@ -95,10 +95,9 @@ function JobRow({ job }: { job: BackgroundJobView }) {
 interface Props {
   jobs: BackgroundJobView[];
   loading: boolean;
-  error: boolean;
 }
 
-export function BackgroundJobsPopover({ jobs, loading, error }: Props) {
+export function BackgroundJobsPopover({ jobs, loading }: Props) {
   const { t } = useI18n();
 
   return (
@@ -109,10 +108,6 @@ export function BackgroundJobsPopover({ jobs, loading, error }: Props) {
       <div style={{ minHeight: 0, overflowY: "auto", padding: "0 2px 2px" }}>
         {loading ? (
           <div style={{ padding: "12px 8px", color: "var(--text-dim)", fontSize: 11 }}>{t("Loading...")}</div>
-        ) : error ? (
-          <div style={{ padding: "12px 8px", color: "var(--error)", fontSize: 11 }}>
-            {t("Failed to load background jobs")}
-          </div>
         ) : jobs.length === 0 ? (
           <div style={{ padding: "12px 8px", color: "var(--text-dim)", fontSize: 11 }}>{t("No background jobs")}</div>
         ) : (

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   createAgentHostFrameSplitter,
   decodeAgentHostFrame,
@@ -24,6 +26,20 @@ function roundTrip(frame: AgentHostFrame): AgentHostFrame {
   if (!result.ok) throw new Error(`decode failed: ${result.reason} ${result.detail}`);
   return result.frame;
 }
+
+describe("frame dispatch is exhaustive on both sides", () => {
+  const DISPATCHERS = [
+    "lib/server/agent-host/main.ts",
+    "lib/server/agent-host/supervisor.ts",
+    "lib/server/agent-host/runtime.ts",
+    "lib/server/agent-host/mother-actions.ts",
+  ];
+
+  it.each(DISPATCHERS)("%s closes its frame switch with a never", (file) => {
+    const source = readFileSync(join(process.cwd(), file), "utf8");
+    expect(source).toContain("const exhaustive: never = frame");
+  });
+});
 
 describe("agent host protocol codec", () => {
   it("round-trips every frame type", () => {
@@ -83,6 +99,29 @@ describe("agent host protocol codec", () => {
       { type: "response", id: "8", ok: false, error: { code: "not_implemented", message: "no" } },
       eventFrame({ type: "agent_start" }),
       { type: "host_status", status: "idle", at: 1 },
+      { type: "global_status", signal: "token_audit", at: 1 },
+      {
+        type: "global_status",
+        signal: "background_jobs",
+        at: 1,
+        backgroundJobs: {
+          sessionId: "s1",
+          cwd: "/home/xyl/p",
+          jobs: [
+            {
+              jobId: "job-1",
+              command: "npm run build",
+              cwd: "/home/xyl/p",
+              status: "running",
+              exitCode: null,
+              startedAt: 1,
+              endedAt: null,
+              output: "building\n",
+              outputTruncated: false,
+            },
+          ],
+        },
+      },
     ];
     for (const frame of frames) {
       expect(roundTrip(frame)).toEqual(frame);
@@ -167,6 +206,41 @@ describe("agent host protocol codec", () => {
       ok: false,
       reason: "unknown_type",
     });
+  });
+
+  it("decodes a global frame that carries no session and no request id", () => {
+    expect(decodeAgentHostFrame('{"type":"global_status","signal":"token_audit","at":42}')).toEqual({
+      ok: true,
+      frame: { type: "global_status", signal: "token_audit", at: 42 },
+    });
+  });
+
+  it("reports a global frame with a signal the protocol does not know as malformed", () => {
+    expect(decodeAgentHostFrame('{"type":"global_status","signal":"weather","at":1}')).toMatchObject({
+      ok: false,
+      reason: "malformed",
+    });
+    expect(decodeAgentHostFrame('{"type":"global_status","at":1}')).toMatchObject({
+      ok: false,
+      reason: "malformed",
+    });
+  });
+
+  it("reports a job signal that carries no usable snapshot as malformed", () => {
+    expect(decodeAgentHostFrame('{"type":"global_status","signal":"background_jobs","at":1}')).toMatchObject({
+      ok: false,
+      reason: "malformed",
+    });
+    expect(
+      decodeAgentHostFrame(
+        '{"type":"global_status","signal":"background_jobs","at":1,"backgroundJobs":{"cwd":"/p","jobs":[]}}',
+      ),
+    ).toMatchObject({ ok: false, reason: "malformed" });
+    expect(
+      decodeAgentHostFrame(
+        '{"type":"global_status","signal":"background_jobs","at":1,"backgroundJobs":{"sessionId":"s1","cwd":"/p","jobs":[{"jobId":"job-1"}]}}',
+      ),
+    ).toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("reports a command frame without an id", () => {

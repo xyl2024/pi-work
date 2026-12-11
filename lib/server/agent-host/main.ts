@@ -89,7 +89,20 @@ const host = createAgentHost({
 });
 
 link.onFrame((frame) => {
-  if (frame.type === "command") host.handleCommand(frame);
+  switch (frame.type) {
+    case "command":
+      host.handleCommand(frame);
+      return;
+    case "global_status":
+    case "host_status":
+    case "response":
+    case "event":
+      return;
+    default: {
+      const exhaustive: never = frame;
+      return exhaustive;
+    }
+  }
 });
 
 link.onClose(() => {

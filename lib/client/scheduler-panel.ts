@@ -18,7 +18,7 @@ import {
 import { isSchedulerFormDirty } from "@/lib/shared/scheduler-close";
 import type { MainViewLeaveIntent } from "@/lib/shared/main-view-leave";
 import { registerMainViewLeaveGuard, requestMainViewLeave } from "./main-view-leave";
-import { schedulerPollDelayMs } from "@/lib/shared/scheduler-cadence";
+import { statusStream } from "./status-stream";
 import { schedulerSelectedAfterDelete, type SchedulerFilter } from "@/lib/shared/scheduler-filter";
 import {
   browserTimezone,
@@ -55,7 +55,6 @@ export interface SchedulerViewState {
   saving: boolean;
   saveError: string | null;
   triggering: boolean;
-  runsVisible: boolean;
 }
 
 const ROOT_PAGE: SchedulerPage = { kind: "browse" };
@@ -65,7 +64,6 @@ const CLEARED_FORM_STATE: Partial<SchedulerViewState> = {
   formTaskId: null,
   formBaseline: null,
   saveError: null,
-  runsVisible: false,
 };
 
 const INITIAL: SchedulerViewState = {
@@ -84,13 +82,12 @@ const INITIAL: SchedulerViewState = {
   saving: false,
   saveError: null,
   triggering: false,
-  runsVisible: false,
 };
 
-let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let pollInFlight = false;
 let polling = false;
 let pollWriter: PanelViewWriter<SchedulerViewState, SchedulerPage> | null = null;
+let unsubscribeFrames: (() => void) | null = null;
 let writeGeneration = 0;
 let writesInFlight = 0;
 
@@ -104,27 +101,9 @@ function endWrite(): void {
   writeGeneration += 1;
 }
 
-function schedulePoll(): void {
-  if (!polling) return;
-  if (pollTimer) clearTimeout(pollTimer);
-  const writer = pollWriter;
-  if (!writer) return;
-  const view = writer.get();
-  const delay = schedulerPollDelayMs({
-    runsVisible: view.runsVisible,
-    hidden: typeof document !== "undefined" && document.hidden,
-  });
-  if (delay === null) return;
-  pollTimer = setTimeout(() => void poll(), delay);
-}
-
 async function poll(): Promise<void> {
   if (!polling) return;
-  if (typeof document !== "undefined" && document.hidden) return;
-  if (pollInFlight) {
-    schedulePoll();
-    return;
-  }
+  if (pollInFlight) return;
   pollInFlight = true;
   const generation = writeGeneration;
   try {
@@ -136,30 +115,14 @@ async function poll(): Promise<void> {
   } catch {
   } finally {
     pollInFlight = false;
-    schedulePoll();
   }
-}
-
-function onVisibilityChange(): void {
-  if (typeof document === "undefined") return;
-  if (document.hidden) {
-    if (pollTimer) clearTimeout(pollTimer);
-    pollTimer = null;
-    return;
-  }
-  void poll();
 }
 
 function clearPollingResources(): void {
   polling = false;
   pollWriter = null;
-  if (pollTimer) {
-    clearTimeout(pollTimer);
-    pollTimer = null;
-  }
-  if (typeof document !== "undefined") {
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-  }
+  unsubscribeFrames?.();
+  unsubscribeFrames = null;
 }
 
 export function discardSchedulerForm(): void {
@@ -172,10 +135,6 @@ export function discardSchedulerForm(): void {
 
 function requestSchedulerLeave(intent: MainViewLeaveIntent): Promise<boolean> {
   return requestMainViewLeave({ view: "scheduler", intent });
-}
-
-export function setSchedulerRunsVisible(runsVisible: boolean): void {
-  schedulerPanel.patch({ runsVisible });
 }
 
 export function setSchedulerFilter(filter: SchedulerFilter): void {
@@ -197,7 +156,7 @@ export async function openSchedulerTask(taskId: string): Promise<boolean> {
 }
 
 export function clearSchedulerSelection(): void {
-  schedulerPanel.patch({ selectedTaskId: null, selectedRunId: null, runsVisible: false });
+  schedulerPanel.patch({ selectedTaskId: null, selectedRunId: null });
 }
 
 export function setSchedulerRunSelected(selectedRunId: string | null): void {
@@ -215,7 +174,6 @@ export async function openSchedulerForm(task: ScheduledTask | null, cwd: string 
     formTaskId: task?.id ?? null,
     formBaseline: { ...form },
     saveError: null,
-    runsVisible: false,
   });
   return true;
 }
@@ -269,7 +227,6 @@ export async function saveSchedulerForm(): Promise<{ ok: boolean; error?: string
       selectedTaskId: saved.id,
       selectedRunId: null,
       saveError: null,
-      runsVisible: false,
     });
     schedulerPanel.resetPages();
     scope.patch({
@@ -365,10 +322,9 @@ const schedulerAdapter: PanelViewAdapter<SchedulerViewState, SchedulerPage, void
   start(writer) {
     pollWriter = writer;
     polling = true;
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", onVisibilityChange);
+    if (unsubscribeFrames === null) {
+      unsubscribeFrames = statusStream.subscribe("global", () => void poll());
     }
-    void poll();
   },
   stop() {
     clearPollingResources();
@@ -380,7 +336,6 @@ const schedulerAdapter: PanelViewAdapter<SchedulerViewState, SchedulerPage, void
     if (popped?.kind === "form") {
       writer.patch(CLEARED_FORM_STATE);
     }
-    writer.patch({ runsVisible: false });
   },
   status(state) {
     return state.tasks.some((task) => task.lastRunStatus === "running");

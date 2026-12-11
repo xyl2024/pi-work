@@ -1,0 +1,51 @@
+"use client";
+
+import { useCallback, useSyncExternalStore } from "react";
+import { cwdTopic, type StatusTopic } from "@/lib/shared/status-stream";
+import type { CwdStatus, GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
+import {
+  statusStream,
+  type StatusStreamConnectionState,
+  type StatusStreamStore,
+} from "./status-stream";
+
+function useStatusTopic<T>(store: StatusStreamStore, topic: StatusTopic | null): T | undefined {
+  const subscribe = useCallback(
+    (listener: () => void) => (topic === null ? () => {} : store.subscribe(topic, listener)),
+    [store, topic],
+  );
+  const getSnapshot = useCallback(
+    () => (topic === null ? undefined : store.getSnapshot<T>(topic)),
+    [store, topic],
+  );
+  const getServerSnapshot = useCallback(() => undefined, []);
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+export function useStatusTopicOf<T>(
+  store: StatusStreamStore,
+  topic: StatusTopic | null,
+): T | undefined {
+  return useStatusTopic<T>(store, topic);
+}
+
+export function useGlobalStatus(): GlobalStatus | undefined {
+  return useStatusTopic<GlobalStatus>(statusStream, "global");
+}
+
+export function useSessionStatus(): SessionStatus | undefined {
+  return useStatusTopic<SessionStatus>(statusStream, "session");
+}
+
+export function useCwdStatus(cwd: string | null): CwdStatus | undefined {
+  return useStatusTopic<CwdStatus>(statusStream, cwd === null ? null : cwdTopic(cwd));
+}
+
+export function useStatusStreamConnection(): StatusStreamConnectionState {
+  const subscribe = useCallback(
+    (listener: () => void) => statusStream.subscribeConnection(listener),
+    [],
+  );
+  const getServerSnapshot = useCallback((): StatusStreamConnectionState => "connecting", []);
+  return useSyncExternalStore(subscribe, statusStream.getConnection, getServerSnapshot);
+}

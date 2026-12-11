@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { getRepoStatus } from "./git-diff";
+import { summarizeSessions } from "./token-audit-store";
+import { listDescendantSubagentSessionIds } from "./subagent-store";
 import { EMPTY_GIT_SUMMARY, type GitWorkingSummary } from "@/lib/shared/git-summary";
+import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
 
 function linuxDistributionName(): string | null {
   try {
@@ -25,10 +28,13 @@ export function machineOsName(): string {
 
 export async function readGitSummary(
   cwd: string | null | undefined,
+  options: { force?: boolean } = {},
 ): Promise<GitWorkingSummary> {
   if (!cwd) return EMPTY_GIT_SUMMARY;
   try {
-    const status = await getRepoStatus(cwd);
+    const status = options.force
+      ? await getRepoStatus(cwd, { force: true })
+      : await getRepoStatus(cwd);
     return {
       branch: status.branch,
       changedFiles: status.files.length,
@@ -38,4 +44,14 @@ export async function readGitSummary(
   } catch {
     return EMPTY_GIT_SUMMARY;
   }
+}
+
+export function sessionUsageSummary(sessionId: string | null): SessionUsageSummary | null {
+  if (!sessionId) return null;
+  let subagentSessionIds: string[] = [];
+  try {
+    subagentSessionIds = listDescendantSubagentSessionIds(sessionId);
+  } catch {
+  }
+  return summarizeSessions([sessionId, ...subagentSessionIds]);
 }

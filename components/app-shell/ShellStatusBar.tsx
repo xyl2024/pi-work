@@ -6,6 +6,7 @@ import { ICONS } from "../ui/icons";
 import { ActiveSessionsButton } from "./ActiveSessionsButton";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useI18n } from "@/hooks/useI18n";
+import { useStatusStreamConnection } from "@/lib/client/status-stream-hooks";
 import {
   formatTodayTokens,
   hasSessionUsage,
@@ -66,6 +67,8 @@ export function ShellStatusBar({
   const { t } = useI18n();
   const { formatCost } = useFormatCurrency();
   const shown = (item: ShellStatusBarItem): boolean => items.includes(item);
+  const stale = useStatusStreamConnection() === "unavailable";
+  const cellState = stale ? "stale" : undefined;
 
   const usageItems = (usage: SessionUsageSummary): ReactNode => {
     if (!hasSessionUsage(usage)) return null;
@@ -137,6 +140,7 @@ export function ShellStatusBar({
           type="button"
           onClick={onOpenGitDiff}
           aria-label={t("Open git diff")}
+          data-cell-state={cellState}
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -188,7 +192,7 @@ export function ShellStatusBar({
       )}
       {shown("usage") && statusBar.session && usageItems(statusBar.session)}
       {shown("today") && (
-        <span style={{ marginLeft: "auto" }}>
+        <span data-cell-state={cellState} style={{ marginLeft: "auto" }}>
           Today: {formatTodayTokens(statusBar.today.tokens)} tokens ${statusBar.today.cost.toFixed(4)}
         </span>
       )}

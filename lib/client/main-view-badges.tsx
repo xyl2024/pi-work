@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import { MAIN_VIEW_KINDS, type MainViewKind } from "@/lib/shared/mainView";
-import { schedulerPanel } from "./scheduler-panel";
 import { channelsPanel, selectChannelsDraftState } from "./channels-panel";
 import { countMemoryUnsavedChanges, memoryPanel } from "./memory-panel";
 import { selectModelsConfigChangeCount, useModelsConfigPanel } from "./models-config-panel";
 import { selectOpenManagementDirtyProjectCount, useOpenManagementPanel } from "./open-management-panel-store";
 import { useSchedulerUnread } from "./scheduler-unread";
+import { useGlobalStatus } from "./status-stream-hooks";
 import {
   formatUnreadSegment,
   hasSchedulerUnread,
@@ -68,7 +68,7 @@ function OpenManagementDirtyBadge() {
 }
 
 function SchedulerBadge() {
-  const running = schedulerPanel.useStatus() === true;
+  const running = (useGlobalStatus()?.scheduler.running ?? 0) > 0;
   const unread = useSchedulerUnread();
   const showUnread = hasSchedulerUnread(unread);
   if (!running && !showUnread) return null;

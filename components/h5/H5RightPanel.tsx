@@ -18,7 +18,7 @@ export interface H5RightPanelProps {
 export function H5RightPanel({ slug, cwd, tab, onClose }: H5RightPanelProps) {
   const { t } = useI18n();
   const gitDiffActive = tab?.kind === "gitDiff";
-  const gitStatus = useH5GitStatus(slug, gitDiffActive);
+  const gitStatus = useH5GitStatus(slug, cwd, gitDiffActive);
 
   const title =
     tab === null

@@ -170,7 +170,7 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   session_tree_update: "Replaces the live conversation tree and the active leaf.",
   tool_execution_start: "Adds an in-flight tool call (name + args), reports it to the tool-call stats, and refreshes the subagent panel for a spawning call.",
   tool_execution_update: "Merges a partial tool result into the in-flight tool call.",
-  tool_execution_end: "Retires the in-flight tool call; the args recorded at start decide git invalidation and the result drives the celebration, the file preview and the stats.",
+  tool_execution_end: "Retires the in-flight tool call; the result drives the celebration, the file preview and the stats.",
   auto_retry_start: "Shows the auto-retry counter.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
@@ -303,7 +303,6 @@ export type SessionEventEffect =
   | { kind: "pending_ask_user_questions"; toolCallId: string }
   | { kind: "clear_pending_ask_user_questions"; toolCallId: string }
   | { kind: "play_ui_sound"; sound: UiSoundEventId }
-  | { kind: "invalidate_git_status"; force: boolean }
   | { kind: "celebrate"; details: CelebrateDetails | undefined }
   | { kind: "refresh_subagent_panel"; toolCallId: string }
   | { kind: "flash_bot_state"; stateKey: string }
@@ -328,8 +327,6 @@ export interface SessionEventReduction {
   state: SessionRuntimeState;
   effects: SessionEventEffect[];
 }
-
-const WORKTREE_MUTATING_TOOL_NAMES = new Set(["edit", "write"]);
 
 const TOOL_ERROR_BOT_STATE = "suspicious";
 
@@ -400,13 +397,6 @@ function isBodyMessage(msg: AgentMessage): boolean {
     if (typedBlock.type === "toolUse") hasToolUse = true;
   }
   return hasText && !hasToolUse;
-}
-
-function bashCommandTouchesGit(args: unknown): boolean {
-  if (!args || typeof args !== "object") return false;
-  const command = (args as { command?: unknown }).command;
-  if (typeof command !== "string" || command.length === 0) return false;
-  return /\bgit\b/.test(command);
 }
 
 function textBlocksOf(content: unknown): string[] {
@@ -617,12 +607,6 @@ function reduceReducedSessionEvent(
       if (isError) effects.push({ kind: "flash_bot_state", stateKey: TOOL_ERROR_BOT_STATE });
       if (toolName && SUBAGENT_TOOL_NAMES.has(toolName) && state.seenSubagentToolEndIds.claim(toolCallId)) {
         effects.push({ kind: "refresh_subagent_panel", toolCallId });
-      }
-      if (toolName && WORKTREE_MUTATING_TOOL_NAMES.has(toolName)) {
-        effects.push({ kind: "invalidate_git_status", force: false });
-      }
-      if (toolName === "bash" && bashCommandTouchesGit(inFlight?.args)) {
-        effects.push({ kind: "invalidate_git_status", force: true });
       }
       if (toolName === CELEBRATE_TOOL_NAME && state.seenCelebrateToolEndIds.claim(toolCallId)) {
         effects.push({ kind: "celebrate", details: resultParts?.details as CelebrateDetails | undefined });

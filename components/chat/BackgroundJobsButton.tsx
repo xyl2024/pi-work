@@ -1,70 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { SquareTerminal } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
-import { hasRunningBackgroundJob, type BackgroundJobView } from "@/lib/shared/background-jobs";
+import { hasRunningBackgroundJob } from "@/lib/shared/background-jobs";
+import { useCwdStatus } from "@/lib/client/status-stream-hooks";
 import { PopoverPortal, useDismissableLayer } from "@/components/ui/popover";
 import { BackgroundJobsPopover } from "./background-jobs/BackgroundJobsPopover";
 
-const OPEN_POLL_MS = 2_000;
-const IDLE_POLL_MS = 5_000;
-
 interface Props {
   sessionId: string | null;
-  busy: boolean;
+  cwd: string | null;
 }
 
-export function BackgroundJobsButton({ sessionId, busy }: Props) {
+export function BackgroundJobsButton({ sessionId, cwd }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [jobs, setJobs] = useState<BackgroundJobView[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const loadedRef = useRef(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
-  const loadJobs = useCallback(async () => {
-    if (!sessionId) return;
-    if (!loadedRef.current) setLoading(true);
-    try {
-      const response = await fetch(
-        `/api/sessions/${encodeURIComponent(sessionId)}/background-jobs`,
-        { cache: "no-store" },
-      );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json() as { jobs?: BackgroundJobView[] };
-      setJobs(Array.isArray(data.jobs) ? data.jobs : []);
-      setError(false);
-      loadedRef.current = true;
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [sessionId]);
-
-  useEffect(() => {
-    setJobs([]);
-    setError(false);
-    loadedRef.current = false;
-    if (sessionId) void loadJobs();
-  }, [loadJobs, sessionId]);
-
-  useEffect(() => {
-    if (!sessionId) return;
-    if (!open && !busy && jobs.length === 0) return;
-    const timer = setInterval(() => {
-      void loadJobs();
-    }, open ? OPEN_POLL_MS : IDLE_POLL_MS);
-    return () => clearInterval(timer);
-  }, [busy, jobs.length, loadJobs, open, sessionId]);
-
-  useEffect(() => {
-    if ((busy || open) && sessionId) void loadJobs();
-  }, [busy, loadJobs, open, sessionId]);
+  const status = useCwdStatus(cwd);
+  const jobs = (sessionId === null ? undefined : status?.jobs[sessionId]) ?? [];
+  const loading = status === undefined && cwd !== null;
 
   const handleDismiss = useCallback(() => setOpen(false), []);
 
@@ -133,7 +91,7 @@ export function BackgroundJobsButton({ sessionId, busy }: Props) {
         popoverRef={popoverRef}
         align="end"
         gap={8}
-        contentDeps={[jobs, loading, error]}
+        contentDeps={[jobs, loading]}
         ariaLabel={t("Background jobs")}
         style={{
           width: 560,
@@ -150,7 +108,7 @@ export function BackgroundJobsButton({ sessionId, busy }: Props) {
           boxShadow: "var(--elevation-prominent)",
         }}
       >
-        <BackgroundJobsPopover jobs={jobs} loading={loading} error={error} />
+        <BackgroundJobsPopover jobs={jobs} loading={loading} />
       </PopoverPortal>
     </div>
   );

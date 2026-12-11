@@ -19,6 +19,8 @@ import {
   type ChannelExecutionPatch,
   type ChannelStatusDetail,
 } from "@/lib/client/channels-io";
+import { useGlobalStatus } from "@/lib/client/status-stream-hooks";
+import { channelWorkerHealthView, type ChannelWorkerHealthView } from "@/lib/shared/channels-health";
 import { fetchSchedulerModelMeta } from "@/lib/client/scheduler-io";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
@@ -99,6 +101,7 @@ export function ChannelDetailPage({
   const channel = channels.find((item) => item.id === channelId) ?? null;
   const login = loginState.channelId === channelId ? loginState : null;
   const draft = selectChannelsDraftState(view);
+  const pushedChannels = useGlobalStatus()?.channels;
 
   const [recentCwds, setRecentCwds] = useState<string[]>([]);
   const [allowedRoots, setAllowedRoots] = useState<string[]>([]);
@@ -117,8 +120,6 @@ export function ChannelDetailPage({
 
   useEffect(() => {
     void refreshStatus();
-    const id = setInterval(() => void refreshStatus(), 5000);
-    return () => clearInterval(id);
   }, [refreshStatus]);
 
   useEffect(() => {
@@ -229,10 +230,13 @@ export function ChannelDetailPage({
   }
 
   const userId = status?.userId ?? channel.userId;
-  const workspaceBroken = status?.workspaceAvailable === false;
-  const health = status?.health;
+  const pulse = pushedChannels?.live.find((item) => item.id === channelId) ?? null;
+  const workspaceBroken = (pulse ? pulse.workspaceAvailable : status?.workspaceAvailable) === false;
+  const health: ChannelWorkerHealthView | null = pulse
+    ? channelWorkerHealthView(pulse.health, Date.now())
+    : (status?.health ?? null);
   const healthLines = [
-    status?.monitorRunning ? t("channels.statusLive") : t("channels.statusIdle"),
+    (pulse ? pulse.monitorRunning : status?.monitorRunning) ? t("channels.statusLive") : t("channels.statusIdle"),
     health?.lastPollAt
       ? `${t("channels.healthLastPoll")} ${t("channels.healthAgo", { s: fmtAgo(health.lastPollAt) })}`
       : `${t("channels.healthLastPoll")} —`,
@@ -383,7 +387,7 @@ export function ChannelDetailPage({
           ))}
         </section>
 
-        <ChannelActivityFeed channelId={channel.id} />
+        <ChannelActivityFeed activity={pulse?.activity ?? []} />
       </div>
 
       <MainViewSaveBar

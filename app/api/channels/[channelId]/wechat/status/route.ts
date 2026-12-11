@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { existsSync, statSync } from "fs";
 import { getChannel, isRunning } from "@/lib/server/channels";
 import { getWorkerHealth } from "@/lib/server/channels/health";
+import { channelWorkspaceAvailable } from "@/lib/server/channels/workspace";
 import { loadChannelAccount } from "@/lib/server/channels/credentials";
-import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
+import { channelWorkerHealthView } from "@/lib/shared/channels-health";
 
 export const dynamic = "force-dynamic";
 
@@ -13,30 +13,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ channelId:
   if (!channel) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const account = loadChannelAccount(channelId);
 
-  let workspaceAvailable: boolean | null = null;
-  if (channel.workspaceId) {
-    try {
-      workspaceAvailable =
-        existsSync(channel.workspaceId) &&
-        statSync(channel.workspaceId).isDirectory() &&
-        isPathAllowed(channel.workspaceId, await getAllowedRoots());
-    } catch {
-      workspaceAvailable = false;
-    }
-  }
-
-  const health = getWorkerHealth(channelId);
-  const now = Date.now();
-  const FRESH_MS = 30_000;
-  const parse = (iso: string | null) => (iso ? Date.parse(iso) : 0);
-  const lastPollMs = health?.lastPollAt ? Date.parse(health.lastPollAt) : 0;
-  const alive =
-    (health?.lastPollAt != null && isNaN(lastPollMs) ? false : now - lastPollMs < FRESH_MS);
-  const backingOff =
-    (health?.consecutiveFailures ?? 0) > 0 &&
-    (health?.nextRetryAt != null && now < parse(health.nextRetryAt));
-  const retryInMs = backingOff && health?.nextRetryAt ? Math.max(0, parse(health.nextRetryAt) - now) : null;
-
   return NextResponse.json({
     channel,
     configured: Boolean(account),
@@ -45,16 +21,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ channelId:
     status: channel.status,
     currentWorkspaceId: channel.workspaceId,
     currentSessionId: channel.currentSessionId,
-    workspaceAvailable,
+    workspaceAvailable: await channelWorkspaceAvailable(channel.workspaceId),
     monitorRunning: isRunning(channelId),
-    health: {
-      alive,
-      backingOff,
-      consecutiveFailures: health?.consecutiveFailures ?? 0,
-      lastPollAt: health?.lastPollAt ?? null,
-      lastFailureAt: health?.lastFailureAt ?? null,
-      nextRetryAt: health?.nextRetryAt ?? null,
-      retryInMs,
-    },
+    health: channelWorkerHealthView(getWorkerHealth(channelId), Date.now()),
   });
 }

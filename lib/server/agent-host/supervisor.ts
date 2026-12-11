@@ -4,6 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { nodeCommandArgs } from "../../../bin/node-args.js";
 import { createLogger } from "../logger";
+import { clearBackgroundJobs } from "../background-jobs-status";
+import { applyGlobalStatusFrame } from "./global-signal";
 import { createAgentHostLink, type AgentHostDuplex, type AgentHostLink } from "./link";
 import { installMotherActionHandlers } from "./mother-actions";
 
@@ -312,13 +314,29 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
     current = entry;
     log.info("agent host spawned", { pid: child.pid, file: resolved.launch.file });
     const stopListening = link.onFrame((frame) => {
-      if (frame.type === "host_status" && frame.status === "shutdown") entry.graceful = true;
+      switch (frame.type) {
+        case "host_status":
+          if (frame.status === "shutdown") entry.graceful = true;
+          return;
+        case "global_status":
+          applyGlobalStatusFrame(frame);
+          return;
+        case "command":
+        case "response":
+        case "event":
+          return;
+        default: {
+          const exhaustive: never = frame;
+          return exhaustive;
+        }
+      }
     });
     const handleGone = (): void => {
       if (current !== entry) return;
       current = null;
       stopListening();
       link.close();
+      clearBackgroundJobs();
       if (entry.graceful) {
         log.info("agent host shut down", { pid: child.pid });
         broadcastLost("agent host shut down");

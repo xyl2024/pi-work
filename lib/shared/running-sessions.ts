@@ -34,3 +34,20 @@ export function runningSessionsPayload(
     });
   return { sessions: [...refs], active };
 }
+
+export interface RunningSessionsSnapshot {
+  byId: Map<string, boolean>;
+  count: number;
+  active: readonly ActiveSessionRow[];
+}
+
+const EMPTY_RUNNING_SESSIONS: RunningSessionsSnapshot = { byId: new Map(), count: 0, active: [] };
+
+export function runningSessionsSnapshot(payload: RunningSessionsPayload | undefined): RunningSessionsSnapshot {
+  if (payload === undefined) return EMPTY_RUNNING_SESSIONS;
+  return {
+    byId: new Map(payload.sessions.map((session) => [session.id, session.running] as const)),
+    count: payload.active.length,
+    active: payload.active,
+  };
+}

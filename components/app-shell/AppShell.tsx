@@ -113,10 +113,12 @@ import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { MainViewPopProvider, type MainViewPopHandler } from "@/components/main-view/MainViewPop";
 import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
+import { useCwdStatus, useGlobalStatus } from "@/lib/client/status-stream-hooks";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { usePendingPermissions } from "@/hooks/usePendingPermissions";
 import { EMPTY_GIT_SUMMARY } from "@/lib/shared/git-summary";
+import type { StatusBarSnapshot } from "@/lib/shared/status-bar-format";
 import {
   APP_TITLE,
   createDraftTabId,
@@ -1143,38 +1145,57 @@ export function AppShell() {
 
   const selectedSessionId = selectedSession?.id ?? null;
   const selectedCwd = selectedSession?.cwd ?? newSessionCwd ?? null;
-  const [statusBar, setStatusBar] = useState<ShellStatusBarData>({
-    os: "—",
-    shell: "—",
-    channels: 0,
-    git: EMPTY_GIT_SUMMARY,
-    today: { tokens: 0, cost: 0 },
-    session: null,
-  });
+  const [machine, setMachine] = useState<StatusBarSnapshot>({ os: "—", shell: "—", session: null });
   const { active: runningSessions } = useRunningSessions();
+  const pushedCwdStatus = useCwdStatus(selectedCwd);
+  const pushedGlobalStatus = useGlobalStatus();
+  const shellStatusBar: ShellStatusBarData = {
+    os: machine.os,
+    shell: machine.shell,
+    channels: pushedGlobalStatus?.channels.connected ?? 0,
+    git: pushedCwdStatus?.git ?? EMPTY_GIT_SUMMARY,
+    today: pushedGlobalStatus?.today ?? { tokens: 0, cost: 0 },
+    session: machine.session,
+  };
 
   useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      try {
-        const params = new URLSearchParams();
-        if (selectedCwd) params.set("cwd", selectedCwd);
-        if (selectedSessionId) params.set("sessionId", selectedSessionId);
-        const query = params.toString();
-        const response = await fetch(`/api/status-bar${query ? `?${query}` : ""}`, { cache: "no-store" });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (!cancelled) setStatusBar(data);
-      } catch {
+    let active: AbortController | null = null;
+    const refresh = () => {
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      const query = selectedSessionId
+        ? `?sessionId=${encodeURIComponent(selectedSessionId)}`
+        : "";
+      void (async () => {
+        try {
+          const response = await fetch(`/api/status-bar${query}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (!response.ok) return;
+          const data = (await response.json()) as StatusBarSnapshot;
+          if (active === controller) setMachine(data);
+        } catch {
+        }
+      })();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        active?.abort();
+        active = null;
+        return;
       }
+      refresh();
     };
-    void refresh();
-    const timer = window.setInterval(refresh, 5000);
+    refresh();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      cancelled = true;
-      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      active?.abort();
+      active = null;
     };
-  }, [selectedCwd, selectedSessionId]);
+  }, [selectedSessionId, pushedGlobalStatus]);
 
   const rightBarCtx: RightBarCtx = {
     rightPanelState,
@@ -1599,7 +1620,7 @@ export function AppShell() {
           statusBar: (
             <ShellStatusBar
               sizes={layout.sizes}
-              statusBar={statusBar}
+              statusBar={shellStatusBar}
               runningSessions={runningSessions}
               terminalOpen={terminalOpen}
               onToggleTerminal={toggleTerminal}
@@ -1613,7 +1634,7 @@ export function AppShell() {
               title={narrowTitle}
               sidebarOpen={sidebarOpen}
               onToggleSidebar={() => setSidebarOpen((open) => !open)}
-              statusBar={statusBar}
+              statusBar={shellStatusBar}
               runningSessions={runningSessions}
               onOpenGitDiff={() => handleTogglePanel("gitDiff")}
               onOpenActiveSession={handleOpenScheduledSession}

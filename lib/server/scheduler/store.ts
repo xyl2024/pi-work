@@ -2,8 +2,9 @@ import { Cron } from "croner";
 import { migrateToolName } from "../../shared/subagent";
 import { existsSync } from "fs";
 import { getSchedulerDb, hasSchedulerStore } from "./db";
+import { notifyStatus } from "@/lib/server/status-stream/events";
 import { sanitizeNotification } from "@/lib/server/notifications";
-import { tallySchedulerUnread, type SchedulerUnreadCounts } from "@/lib/shared/scheduler-unread";
+import { type SchedulerFinishedRun } from "@/lib/shared/scheduler-unread";
 import { createLogger } from "../logger";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import {
@@ -520,18 +521,26 @@ export function listRunningRuns(): RunningTaskRun[] {
   }));
 }
 
-export function countUnreadRuns(since: number): SchedulerUnreadCounts {
+export function listRecentFinishedRuns(limit: number): SchedulerFinishedRun[] {
+  if (!hasSchedulerStore()) return [];
   const rows = getSchedulerDb()
     .prepare(
-      `SELECT status, COUNT(*) AS count
+      `SELECT status, ended_at
          FROM task_runs
-        WHERE ended_at IS NOT NULL AND ended_at > ? AND status != 'running'
-        GROUP BY status`
+        WHERE ended_at IS NOT NULL AND status != 'running'
+        ORDER BY ended_at DESC
+        LIMIT ?`
     )
-    .all(Math.max(0, Math.floor(since))) as Array<{ status: TaskRunStatus; count: number }>;
-  const countByStatus: Partial<Record<TaskRunStatus, number>> = {};
-  for (const row of rows) countByStatus[row.status] = row.count;
-  return tallySchedulerUnread(countByStatus);
+    .all(Math.max(1, Math.floor(limit))) as Array<{ status: TaskRunStatus; ended_at: number }>;
+  return rows.map((row) => ({ status: row.status, endedAt: row.ended_at }));
+}
+
+export function countRunningRuns(): number {
+  if (!hasSchedulerStore()) return 0;
+  const row = getSchedulerDb()
+    .prepare("SELECT COUNT(*) AS count FROM task_runs WHERE status = 'running'")
+    .get() as { count: number };
+  return row.count;
 }
 
 export function listRuns(taskId: string, limit: number = DEFAULT_RUNS_LIMIT): TaskRun[] {
@@ -616,6 +625,7 @@ export function recordRunStart(taskId: string): TaskRun {
        VALUES (?, ?, ?, 'running', ?)`
     )
     .run(id, taskId, startedAt, JSON.stringify(policy));
+  notifyStatus("global");
   return {
     id,
     taskId,
@@ -646,6 +656,7 @@ export function recordRunEnd(runId: string, input: RecordRunEndInput): TaskRun {
     .prepare("UPDATE scheduled_tasks SET last_run_at = ? WHERE id = ?")
     .run(now, existing.taskId);
 
+  notifyStatus("global");
   return getRun(runId)!;
 }
 

@@ -1,8 +1,7 @@
 import { useCallback, useRef, type Dispatch } from "react";
-import type { SessionInfo, ToolSelection } from "@/lib/shared/types";
+import type { ToolSelection } from "@/lib/shared/types";
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { SessionRuntimeState, StateUpdater } from "@/lib/shared/session-runtime-state";
-import { notifyMutated } from "@/lib/client/git-status-store";
 import { playUiSoundEvent } from "@/lib/client/ui-sounds";
 import { setGrokbotConfig } from "@/lib/client/grokbot-store";
 import { triggerCelebration } from "@/lib/client/celebrate-store";
@@ -44,8 +43,6 @@ type PermissionRef = {
 type AgentSessionEventsOptions = {
   controllerId: string;
   isActive: boolean;
-  session: SessionInfo | null;
-  newSessionCwd: string | null;
   onAgentEnd?: () => void;
   onFirstAssistantReady?: () => void;
   onSuggestedPrompt?: (push: { leafId: string; suggestion: string; generatedAt: number }) => void;
@@ -79,8 +76,6 @@ function performEffect(
   const {
     controllerId,
     isActive,
-    session,
-    newSessionCwd,
     onAgentEnd,
     onFirstAssistantReady,
     permissionsRef,
@@ -139,11 +134,6 @@ function performEffect(
     case "play_ui_sound":
       playUiSoundEvent(effect.sound);
       return;
-    case "invalidate_git_status": {
-      const cwd = session?.cwd ?? newSessionCwd;
-      if (cwd) notifyMutated(cwd, effect.force);
-      return;
-    }
     case "celebrate":
       triggerCelebration(effect.details);
       return;

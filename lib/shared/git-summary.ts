@@ -11,3 +11,8 @@ export const EMPTY_GIT_SUMMARY: GitWorkingSummary = {
   additions: 0,
   deletions: 0,
 };
+
+export function gitSummaryKey(git: GitWorkingSummary | undefined): string {
+  if (!git) return "";
+  return [git.branch ?? "", git.changedFiles, git.additions, git.deletions].join("\u0000");
+}

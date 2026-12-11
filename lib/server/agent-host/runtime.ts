@@ -25,6 +25,7 @@ import {
   type SandboxPolicy,
 } from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
+import { forgetWorktreeSignals, signalWorktreeMutations } from "../status-stream/worktree";
 import type { AgentHostLink } from "./link";
 import { getAgentHostSupervisor } from "./supervisor";
 
@@ -111,6 +112,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     running = false;
     compacting = false;
     pendingGates = [];
+    forgetWorktreeSignals(sessionId);
     settleAllPending(new Error(reason));
     listeners.clear();
     for (const callback of [...destroyCallbacks]) {
@@ -178,39 +180,53 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   };
 
   const stop = link.onFrame((frame) => {
-    if (frame.type === "response") {
-      const entry = pending.get(frame.id);
-      if (!entry) return;
-      pending.delete(frame.id);
-      if (frame.ok) {
-        entry.resolve(frame.result ?? null);
+    switch (frame.type) {
+      case "command":
+      case "global_status":
+      case "host_status":
+        return;
+      case "response": {
+        const entry = pending.get(frame.id);
+        if (!entry) return;
+        pending.delete(frame.id);
+        if (frame.ok) {
+          entry.resolve(frame.result ?? null);
+          return;
+        }
+        if (frame.error?.code === "unknown_session") markGone(`Session runtime is gone: ${sessionId}`);
+        entry.reject(new Error(frame.error?.message ?? "agent host command failed"));
         return;
       }
-      if (frame.error?.code === "unknown_session") markGone(`Session runtime is gone: ${sessionId}`);
-      entry.reject(new Error(frame.error?.message ?? "agent host command failed"));
-      return;
-    }
-    if (frame.type !== "event" || frame.sessionId !== sessionId) return;
-    if (frame.state) {
-      running = frame.state.isRunning;
-      compacting = frame.state.isCompacting;
-      contextUsage = frame.state.contextUsage;
-      if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
-    }
-    if (frame.event.type === "sandbox_policy_changed") {
-      sandboxPolicy = frame.event.policy;
-    }
-    if (frame.event.type === "message_end") {
-      const message = frame.event.message as AgentMessage | undefined;
-      if (message && typeof message === "object" && message.role === "assistant") {
-        lastAssistant = message;
+      case "event": {
+        if (frame.sessionId !== sessionId) return;
+        if (frame.state) {
+          running = frame.state.isRunning;
+          compacting = frame.state.isCompacting;
+          contextUsage = frame.state.contextUsage;
+          if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
+        }
+        if (frame.event.type === "sandbox_policy_changed") {
+          sandboxPolicy = frame.event.policy;
+        }
+        if (frame.event.type === "message_end") {
+          const message = frame.event.message as AgentMessage | undefined;
+          if (message && typeof message === "object" && message.role === "assistant") {
+            lastAssistant = message;
+          }
+        }
+        if (!alive) {
+          droppedEvents += 1;
+          return;
+        }
+        signalWorktreeMutations(sessionId, request.cwd, frame.event);
+        emitLocal(frame.event);
+        return;
+      }
+      default: {
+        const exhaustive: never = frame;
+        return exhaustive;
       }
     }
-    if (!alive) {
-      droppedEvents += 1;
-      return;
-    }
-    emitLocal(frame.event);
   });
 
   const stopClose = link.onClose(() => {
