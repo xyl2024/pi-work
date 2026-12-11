@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | `piwork-base:node24-dev` | [`node24-dev/Dockerfile`](node24-dev/Dockerfile) | Node 24（bookworm-slim）+ Python 3 + Git + build-essential/cmake 等基础开发工具；可直接作为根目录 `Dockerfile` 的 `BASE_IMAGE` |
 | `piwork-base:node24-dws` | [`node24-dws/Dockerfile`](node24-dws/Dockerfile) | 增量自 `node24-dev`：加装钉钉 [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) CLI（`/usr/local/bin/dws`）+ 16 个 `dingtalk-*` Agent Skills |
+| `piwork-base:node24-playwright-cli` | [`node24-playwright-cli/Dockerfile`](node24-playwright-cli/Dockerfile) | 增量自 `node24-dev`：加装 [`@playwright/cli`](https://github.com/microsoft/playwright-cli)（`playwright-cli` 命令）+ Chromium/headless shell/ffmpeg + 浏览器系统依赖 + `playwright-cli` Agent Skill |
 
 ## 网络与代理（这台机器实测结论）
 
@@ -39,6 +40,63 @@ apt 代理临时写进 `/etc/apt/apt.conf.d/99-build-proxy` 并在同一层删�
 
 ```bash
 cd docker-base-images && ./build.sh node24-dev node24-dws
+```
+
+## Playwright CLI 增量镜像（node24-playwright-cli）
+
+`piwork-base:node24-playwright-cli` ≈ 2.75GB，是一条从零到「agent 能自己开浏览器」的完整链路：
+
+| 步骤 | 命令 | 产物 |
+| --- | --- | --- |
+| CLI 本体 | `npm install -g @playwright/cli@latest` | `/usr/local/bin/playwright-cli`（自带 playwright-core，非单独装 `playwright` 包） |
+| 浏览器 + 系统依赖 | `playwright-cli install-browser chromium --with-deps` | `/opt/ms-playwright/{chromium,chromium_headless_shell,ffmpeg}`（≈700MB）+ apt 库（≈250MB） |
+| Agent Skill | `HOME=/opt/playwright-cli-home playwright-cli install --skills=agents --global` | `/opt/playwright-cli-home/.agents/skills/playwright-cli`（SKILL.md + 10 篇 references，104KB） |
+| 运行时播种 | `ENTRYPOINT /usr/local/bin/piwork-entrypoint.sh` | 启动时把 skill 拷到 `$HOME/.agents/skills`、`$HOME/.pi/agent/skills`、`$HOME/.pi-work/skills`（已存在的不覆盖） |
+
+几个必须知道的点（都是本机实测踩出来的）：
+
+- **`PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`**：默认落盘在 `$HOME/.cache/ms-playwright`，而运行容器会把宿主机目录挂到 `/root`，会被整个盖掉。ENV 固定后浏览器二进制不受挂载影响。
+- **`PLAYWRIGHT_MCP_BROWSER=chromium`**：CLI 默认开 `chrome` channel，只装 chromium 时裸跑 `playwright-cli open` 会报
+  `Chromium distribution 'chrome' is not found at /opt/google/chrome/chrome`。ENV 给了开箱可用的默认值，命令行 `--browser=chrome` 仍可覆盖。
+- **`--with-deps` 会顺带装 `fonts-wqy-zenhei`**，中文页面截图不会豆腐块；`fonts-noto-color-emoji`/`fonts-liberation` 也在其中。
+- **`xvfb` + `xauth`**：容器里没有 X server，`--headed` 会 `Missing X server or $DISPLAY` 直接退出。要看真实窗口就用
+  `xvfb-run -a --server-args="-screen 0 1280x800x24" playwright-cli open <url> --headed`（实测可用）。headless 不需要。
+- **构建期代理**：`install-browser --with-deps` 内部的 apt 和 CDN 下载都吃 `HTTP(S)_PROXY` 环境变量，`build.sh` 已经传好，
+  配合 `--network host` 才通。二进制默认走官方 CDN（`cdn.playwright.dev`），偶发 `prss.microsoft.com` 超时后会自动重试成功。
+- **CLI 自己的缓存**（`$HOME/.cache/ms-playwright/cli-update-check.json`、daemon 日志）仍会写在挂载的 `$HOME` 里，属于运行期数据，不影响功能。
+
+可调参数（`build.sh` 只转发 `UPSTREAM_IMAGE`／`PNPM_VERSION`，其余手动传 `--build-arg`）：
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `PLAYWRIGHT_CLI_VERSION` | `latest` | 固定 CLI 版本（实测 `0.1.26`，自带 playwright-core `1.66.0-alpha-2026-12-10`） |
+| `PLAYWRIGHT_BROWSERS` | `chromium` | 空格分隔多装几个，如 `"chromium firefox webkit"`（每多一个 +100~200MB） |
+| `PLAYWRIGHT_SKILL_MODE` | `agents` | `claude` 则落 `.claude/skills` |
+| `PLAYWRIGHT_DOWNLOAD_HOST` | 空（官方 CDN） | 二进制镜像站，如 `https://cdn.npmmirror.com/binaries/playwright` |
+| `NPM_REGISTRY` | `https://registry.npmjs.org` | 只影响 CLI 安装层 |
+
+实测验证过的行为：
+
+```bash
+# 构建（约 6 分钟，主要是 700MB 浏览器下载）
+cd docker-base-images && ./build.sh node24-dev node24-playwright-cli
+
+# 冒烟（构建期自检已经跑过同样一套：open data: URL → eval → screenshot → close）
+docker run --rm --network host -w /app piwork-base:node24-playwright-cli \
+  bash -lc 'playwright-cli open https://example.com && playwright-cli screenshot --filename=/tmp/s.png && playwright-cli close'
+
+# 模拟 pi-work 的 HOME 挂载：浏览器仍在 /opt、skill 被播种进 $HOME
+docker run --rm --network host -v /tmp/fakehome:/root -w /app piwork-base:node24-playwright-cli \
+  bash -lc 'ls $HOME/.agents/skills && playwright-cli open https://example.com'
+```
+
+交互链路（`open` → `find` → `fill/click` → `eval` → `screenshot`）也在 `https://demo.playwright.dev/todomvc/` 上跑通过。
+
+**注意**：`ENTRYPOINT` 会被 pi-work 根目录 `Dockerfile` 的 runtime 阶段覆盖，走 `BASE_IMAGE=piwork-base:node24-playwright-cli`
+构建出来的 `pi-work` 镜像不会自动播种 skills（与 `node24-dws` 同一取舍）。需要时在容器内手动拷一次：
+
+```bash
+cp -a /opt/playwright-cli-home/.agents/skills/playwright-cli "$HOME/.agents/skills/"
 ```
 
 ## 用法
