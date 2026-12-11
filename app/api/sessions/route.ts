@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 import { matchesSessionDate, parseSessionDateRange } from "@/lib/shared/session-date-filter";
 import { isUserVisibleSession } from "@/lib/shared/session-visibility";
 import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/session-source-marker";
-import {
-  listAllSessionsHeaderOnly,
-  searchSessionsPaged,
-} from "@/lib/server/session-reader";
+import { listAllSessionsHeaderOnly, searchSessionsPaged } from "@/lib/server/session-reader";
 import { getRpcSession } from "@/lib/server/session-registry";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 import { resolveSessionSandboxPolicies, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
@@ -70,17 +67,16 @@ export async function GET(request: Request) {
     if (q && limit > 0) {
       if (!cwd) {
         log.warn("sessions search requires cwd", { durationMs: elapsedMs(startedAt) });
-        return NextResponse.json(
-          { error: "cwd is required when q is set" },
-          { status: 400 },
-        );
+        return NextResponse.json({ error: "cwd is required when q is set" }, { status: 400 });
       }
       const cursorId = cursor?.id ?? null;
       const search = await searchSessionsPaged(cwd, q, limit, cursorId);
-      const enriched = search.results.map((s) => withSandboxPolicy({
-        ...s,
-        running: getRpcSession(s.id)?.isRunning() ?? false,
-      }));
+      const enriched = search.results.map((s) =>
+        withSandboxPolicy({
+          ...s,
+          running: getRpcSession(s.id)?.isRunning() ?? false,
+        }),
+      );
       log.info("sessions search completed", {
         cwd,
         returned: enriched.length,
@@ -89,9 +85,7 @@ export async function GET(request: Request) {
         hasNextCursor: search.nextCursor !== null,
         durationMs: elapsedMs(startedAt),
       });
-      const nextCursor = search.nextCursor
-        ? encodeSessionCursor({ modified: "", id: search.nextCursor })
-        : null;
+      const nextCursor = search.nextCursor ? encodeSessionCursor({ modified: "", id: search.nextCursor }) : null;
       return NextResponse.json({
         sessions: enriched,
         recentCwds: recent,
@@ -123,10 +117,12 @@ export async function GET(request: Request) {
       }
     }
 
-    const enriched = page.map((s) => withSandboxPolicy({
-      ...s,
-      running: getRpcSession(s.id)?.isRunning() ?? false,
-    }));
+    const enriched = page.map((s) =>
+      withSandboxPolicy({
+        ...s,
+        running: getRpcSession(s.id)?.isRunning() ?? false,
+      }),
+    );
 
     log.info("list sessions completed", {
       returned: enriched.length,
@@ -143,9 +139,6 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     log.error("list sessions failed", { error, cwd, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: String(error) }, { status: 500 });
   }
 }

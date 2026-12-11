@@ -3,9 +3,9 @@ import { parseAttachmentFileName } from "@/lib/client/request-body-download";
 
 describe("parseAttachmentFileName", () => {
   it("reads a quoted filename", () => {
-    expect(
-      parseAttachmentFileName('attachment; filename="request-body-deepseek-chat-20231114T221320Z.json"'),
-    ).toBe("request-body-deepseek-chat-20231114T221320Z.json");
+    expect(parseAttachmentFileName('attachment; filename="request-body-deepseek-chat-20231114T221320Z.json"')).toBe(
+      "request-body-deepseek-chat-20231114T221320Z.json",
+    );
   });
 
   it("reads an unquoted filename", () => {
@@ -14,9 +14,7 @@ describe("parseAttachmentFileName", () => {
 
   it("prefers the RFC 5987 encoded name when both are present", () => {
     expect(
-      parseAttachmentFileName(
-        `attachment; filename="fallback.json"; filename*=UTF-8''request%2Dbody%2Dgpt.json`,
-      ),
+      parseAttachmentFileName(`attachment; filename="fallback.json"; filename*=UTF-8''request%2Dbody%2Dgpt.json`),
     ).toBe("request-body-gpt.json");
   });
 

@@ -1,6 +1,4 @@
-import type {
-  OpenApiExecutionConfig,
-} from "@/lib/shared/open-api-execution-config";
+import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ToolSelection } from "@/lib/shared/types";
 import type { ExecutionModelValue } from "@/components/execution-config/ExecutionConfigControls";

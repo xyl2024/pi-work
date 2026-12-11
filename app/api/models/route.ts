@@ -64,18 +64,16 @@ async function readModelIcons(): Promise<Record<string, string>> {
     const providers = (raw as { providers?: Record<string, unknown> } | null)?.providers;
     if (!providers) return icons;
     for (const [providerName, p] of Object.entries(providers)) {
-      const pIcon = typeof (p as { icon?: unknown } | null)?.icon === "string"
-        ? (p as { icon: string }).icon.trim()
-        : "";
+      const pIcon =
+        typeof (p as { icon?: unknown } | null)?.icon === "string" ? (p as { icon: string }).icon.trim() : "";
       if (pIcon && !icons[providerName]) icons[providerName] = pIcon;
       const models = (p as { models?: unknown } | null)?.models;
       if (!Array.isArray(models)) continue;
       for (const m of models) {
         const id = (m as { id?: unknown } | null)?.id;
         if (typeof id !== "string" || !id) continue;
-        const mIcon = typeof (m as { icon?: unknown } | null)?.icon === "string"
-          ? (m as { icon: string }).icon.trim()
-          : "";
+        const mIcon =
+          typeof (m as { icon?: unknown } | null)?.icon === "string" ? (m as { icon: string }).icon.trim() : "";
         if (!mIcon) continue;
         const qualified = `${providerName}:${id}`;
         if (!icons[qualified]) icons[qualified] = mIcon;
@@ -175,5 +173,13 @@ export async function GET(req: Request) {
     log.warn("models load failed; returning empty list", { error, durationMs: elapsedMs(startedAt) });
   }
 
-  return Response.json({ models: Object.fromEntries(nameMap), modelList, catalog, defaultModel, thinkingLevels, thinkingLevelMaps, modelIcons });
+  return Response.json({
+    models: Object.fromEntries(nameMap),
+    modelList,
+    catalog,
+    defaultModel,
+    thinkingLevels,
+    thinkingLevelMaps,
+    modelIcons,
+  });
 }

@@ -31,11 +31,7 @@ function bucket(result: ContextComposition, id: ContextBucketId) {
 
 const sum = (values: Array<number | null>) => values.reduce((total: number, value) => total + (value ?? 0), 0);
 
-function expectPartition(
-  result: ContextComposition,
-  id: ContextBucketId,
-  rows: ContextCompositionRow[],
-) {
+function expectPartition(result: ContextComposition, id: ContextBucketId, rows: ContextCompositionRow[]) {
   const source = bucket(result, id);
   expect(sum(rows.map((row) => row.localTokens))).toBe(source.localTokens);
   expect(sum(rows.map((row) => row.tokens))).toBe(source.tokens ?? 0);

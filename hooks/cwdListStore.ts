@@ -46,8 +46,7 @@ export function initCwdList() {
       state = { cwds: ws.workspaces.map((w) => w.cwd) };
       fetched = true;
     })
-    .catch(() => {
-    })
+    .catch(() => {})
     .finally(() => {
       fetching = false;
       emit();

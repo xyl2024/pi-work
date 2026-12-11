@@ -4,8 +4,7 @@ export const CONTEXT_DANGER_TOKENS = 250_000;
 
 export type ContextUsageTier = "ok" | "warn" | "danger";
 
-export const CONTEXT_WARN_MESSAGE =
-  "You are leaving the model's Smart Zone — hallucinations become possible.";
+export const CONTEXT_WARN_MESSAGE = "You are leaving the model's Smart Zone — hallucinations become possible.";
 export const CONTEXT_DANGER_MESSAGE =
   "Context is nearly full — the model will hallucinate badly. Compact the session or start a new one.";
 

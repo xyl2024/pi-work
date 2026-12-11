@@ -9,7 +9,9 @@ vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ show: vi.fn() }) })
 vi.mock("@/hooks/useI18n", () => ({ useI18n: () => ({ t: (s: string) => s }) }));
 vi.mock("@/hooks/useAgentSession/transport", () => ({
   useAgentSessionTransport: () => ({
-    closeEvents: () => {}, connectEvents: () => {}, ensureEventsConnected: async () => {},
+    closeEvents: () => {},
+    connectEvents: () => {},
+    ensureEventsConnected: async () => {},
   }),
 }));
 
@@ -37,14 +39,18 @@ async function sendFirstMessage(assistantSession: boolean): Promise<Record<strin
       isActive: false,
       assistantSession,
     });
-    useLayoutEffect(() => { current = result; }, [result]);
+    useLayoutEffect(() => {
+      current = result;
+    }, [result]);
     return null;
   }
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => root?.render(createElement(Harness)));
-  await act(async () => { await current?.handleSend("你好"); });
+  await act(async () => {
+    await current?.handleSend("你好");
+  });
   const call = fetchMock.mock.calls.find(([url]) => url === "/api/agent/new");
   expect(call).toBeDefined();
   return JSON.parse(String(call?.[1]?.body)) as Record<string, unknown>;

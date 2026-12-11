@@ -10,7 +10,6 @@ import type { AgentHostFrame } from "@/lib/shared/agent-host-protocol";
 import { createFakeAgentSession, type FakeAgentSession } from "./support/fake-agent-session";
 import { createMemoryLinkPair, type AgentHostLinkPair } from "./support/agent-host-memory-link";
 
-
 let dataDir: string;
 
 beforeAll(() => {
@@ -192,9 +191,7 @@ describe("agent host", () => {
     });
     expect(response).toMatchObject({ ok: true, result: null });
     const events = harness.frames.filter((frame) => frame.type === "event");
-    expect(events.map((frame) => (frame as { event: { type: string } }).event.type)).toEqual([
-      "session_tree_update",
-    ]);
+    expect(events.map((frame) => (frame as { event: { type: string } }).event.type)).toEqual(["session_tree_update"]);
   });
 
   it("drives a turn through the session it hosts", async () => {
@@ -282,7 +279,6 @@ describe("agent host idle window", () => {
     expect(resolveAgentHostIdleExitMs({ PI_WORK_AGENT_IDLE_EXIT_MS: "  " })).toBe(5 * 60 * 1000);
   });
 });
-
 
 describe("agent host activity sources", () => {
   function stubRuntime(source: "user" | "scheduled", isRunning: () => boolean): SessionRuntime {

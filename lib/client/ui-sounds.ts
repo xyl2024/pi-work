@@ -258,10 +258,7 @@ function buildEnvelope(
   if (envelope.curve === "ramp") {
     if (attack > 0) node.gain.exponentialRampToValueAtTime(peak, start + attack);
     else node.gain.setValueAtTime(peak, start);
-    node.gain.exponentialRampToValueAtTime(
-      SILENCE,
-      start + attack + Math.max(decay, 0.001),
-    );
+    node.gain.exponentialRampToValueAtTime(SILENCE, start + attack + Math.max(decay, 0.001));
   } else {
     if (attack > 0) node.gain.linearRampToValueAtTime(gain, start + attack);
     else node.gain.setValueAtTime(gain, start);
@@ -311,9 +308,7 @@ function createDelayEffect(ctx: AudioContext, effect: SoundDelay): EffectGraph {
   lowpass.connect(wetGain);
   wetGain.connect(output);
 
-  const tail = feedback <= 0
-    ? delaySeconds
-    : delaySeconds * (1 + Math.ceil(Math.log(0.001) / Math.log(feedback)));
+  const tail = feedback <= 0 ? delaySeconds : delaySeconds * (1 + Math.ceil(Math.log(0.001) / Math.log(feedback)));
   return {
     input,
     output,
@@ -423,8 +418,7 @@ function renderLayer(ctx: AudioContext, layer: SoundLayer, destination: AudioNod
     for (const node of nodes) {
       try {
         node.disconnect();
-      } catch {
-      }
+      } catch {}
     }
   }, cleanupMs);
 }
@@ -443,8 +437,7 @@ export function playSound(patch: SoundPatch, options?: { volume?: number }): voi
       renderLayer(ctx, layer, destination, options?.volume ?? 1);
     }
     lastPlayedAt = now;
-  } catch {
-  }
+  } catch {}
 }
 
 export function playNamedSound(id: string, options?: { volume?: number }): void {

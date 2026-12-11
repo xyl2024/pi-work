@@ -97,10 +97,13 @@ export function TranslateBubble() {
           setModel({ provider: list[0].provider, modelId: list[0].id });
         }
       } catch (e) {
-        if (!cancelled) toast.show({ kind: "error", message: e instanceof Error ? e.message : t("Translation failed") });
+        if (!cancelled)
+          toast.show({ kind: "error", message: e instanceof Error ? e.message : t("Translation failed") });
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [toast, t]);
 
   const { output, isStreaming, error, start, stop } = useTranslationStream();
@@ -203,25 +206,30 @@ export function TranslateBubble() {
       onMouseDown={(e) => {
         e.stopPropagation();
       }}
-      style={{
-        position: "fixed",
-        ...(pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }),
-        width: BUBBLE_WIDTH,
-        zIndex: 8000,
-        display: "flex", flexDirection: "column",
-        background: "var(--bg-panel)",
-        color: "var(--text)",
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius-md)",
-        boxShadow: "var(--elevation-prominent)",
-        animation: "translate-bubble-in 0.14s var(--ease-standard) forwards",
-        transformOrigin: "bottom center",
-        overflow: "hidden",
-      } as React.CSSProperties}
+      style={
+        {
+          position: "fixed",
+          ...(pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }),
+          width: BUBBLE_WIDTH,
+          zIndex: 8000,
+          display: "flex",
+          flexDirection: "column",
+          background: "var(--bg-panel)",
+          color: "var(--text)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-md)",
+          boxShadow: "var(--elevation-prominent)",
+          animation: "translate-bubble-in 0.14s var(--ease-standard) forwards",
+          transformOrigin: "bottom center",
+          overflow: "hidden",
+        } as React.CSSProperties
+      }
     >
       <div
         style={{
-          display: "flex", alignItems: "center", gap: 6,
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
           padding: "6px 8px",
           borderBottom: "1px solid var(--border)",
           flexShrink: 0,
@@ -233,9 +241,13 @@ export function TranslateBubble() {
             role="img"
             aria-label={currentName ?? t("Model")}
             style={{
-              display: "flex", alignItems: "center", gap: 5,
-              padding: "4px 8px", height: 24,
-              maxWidth: 200, overflow: "hidden",
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "4px 8px",
+              height: 24,
+              maxWidth: 200,
+              overflow: "hidden",
               background: "transparent",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-sm)",
@@ -262,10 +274,16 @@ export function TranslateBubble() {
             disabled={!output}
             aria-label={t("Copy")}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 22, height: 22, padding: 0,
-              background: "transparent", color: "var(--text-muted)",
-              border: "none", borderRadius: "var(--radius-xs)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 22,
+              height: 22,
+              padding: 0,
+              background: "transparent",
+              color: "var(--text-muted)",
+              border: "none",
+              borderRadius: "var(--radius-xs)",
               cursor: !output ? "not-allowed" : "pointer",
               opacity: !output ? 0.5 : 1,
             }}
@@ -278,19 +296,39 @@ export function TranslateBubble() {
             onClick={isStreaming ? handleStop : handleClose}
             aria-label={isStreaming ? t("Stop") : t("Close")}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 22, height: 22, padding: 0,
-              background: "transparent", color: "var(--text-muted)",
-              border: "none", borderRadius: "var(--radius-xs)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 22,
+              height: 22,
+              padding: 0,
+              background: "transparent",
+              color: "var(--text-muted)",
+              border: "none",
+              borderRadius: "var(--radius-xs)",
               cursor: "pointer",
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = "var(--text)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-muted)"; }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = "var(--text)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = "var(--text-muted)";
+            }}
           >
             {isStreaming ? (
-              <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1" /></svg>
+              <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor">
+                <rect x="1" y="1" width="8" height="8" rx="1" />
+              </svg>
             ) : (
-              <svg width="11" height="11" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              >
                 <line x1="2" y1="2" x2="8" y2="8" />
                 <line x1="8" y1="2" x2="2" y2="8" />
               </svg>
@@ -309,23 +347,32 @@ export function TranslateBubble() {
           overflowY: "auto",
           background: "transparent",
           color: error ? "var(--error)" : "var(--text)",
-          fontSize: 12.5, lineHeight: 1.6,
-          whiteSpace: "pre-wrap", wordBreak: "break-word",
+          fontSize: 12.5,
+          lineHeight: 1.6,
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
           fontFamily: "var(--font-mono)",
         }}
       >
-        {error ? error : output || (
-          !model ? (
-            <span style={{ color: "var(--text-dim)" }}>{t("Loading…")}</span>
-          ) : (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-dim)" }}>
-              <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" style={{ animation: "pulse 1.2s infinite" }}>
-                <circle cx="5" cy="5" r="3" />
-              </svg>
-              <span>{t("Translating…")}</span>
-            </span>
-          )
-        )}
+        {error
+          ? error
+          : output ||
+            (!model ? (
+              <span style={{ color: "var(--text-dim)" }}>{t("Loading…")}</span>
+            ) : (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-dim)" }}>
+                <svg
+                  width="9"
+                  height="9"
+                  viewBox="0 0 10 10"
+                  fill="currentColor"
+                  style={{ animation: "pulse 1.2s infinite" }}
+                >
+                  <circle cx="5" cy="5" r="3" />
+                </svg>
+                <span>{t("Translating…")}</span>
+              </span>
+            ))}
       </div>
     </div>
   );

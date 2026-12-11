@@ -22,7 +22,22 @@ import type {
 
 const log = createLogger("token-audit-store");
 
-export type { CallPurpose, CallSource, CallStatus, HourBucket, Range, GroupBy, MessageCallMetrics, ModelCallInsert, Source, SummaryBucket, SummarizeResult, TokenCall, TokenCallInsert, ListCallsParams };
+export type {
+  CallPurpose,
+  CallSource,
+  CallStatus,
+  HourBucket,
+  Range,
+  GroupBy,
+  MessageCallMetrics,
+  ModelCallInsert,
+  Source,
+  SummaryBucket,
+  SummarizeResult,
+  TokenCall,
+  TokenCallInsert,
+  ListCallsParams,
+};
 
 const CALL_PURPOSES = new Set<CallPurpose>([
   "chat",
@@ -265,13 +280,9 @@ export function listCalls(p: ListCallsParams): { rows: TokenCall[]; total: numbe
   const db = getTokenAuditDb();
   const { sql, args } = unifiedCallsQuery(p.range, p.sessionId);
 
-  const totalRow = db
-    .prepare(`SELECT COUNT(*) AS n FROM (${sql})`)
-    .get(...args) as { n: number };
+  const totalRow = db.prepare(`SELECT COUNT(*) AS n FROM (${sql})`).get(...args) as { n: number };
   const rows = db
-    .prepare(
-      `SELECT * FROM (${sql}) ORDER BY started_at DESC, call_id DESC LIMIT ? OFFSET ?`,
-    )
+    .prepare(`SELECT * FROM (${sql}) ORDER BY started_at DESC, call_id DESC LIMIT ? OFFSET ?`)
     .all(...args, p.limit, p.offset) as Row[];
 
   return { rows: rows.map(rowToCall), total: totalRow.n };
@@ -305,14 +316,16 @@ export function listMessageCallMetrics(sessionId: string): MessageCallMetrics[] 
       generationDurationMs: r.generation_duration_ms,
       durationMs: r.duration_ms,
     });
-    return [{
-      messageId: r.message_id,
-      status,
-      ttftMs: r.ttft_ms,
-      generationDurationMs: r.generation_duration_ms,
-      generationTps,
-      outputTokens: r.output_tokens,
-    }];
+    return [
+      {
+        messageId: r.message_id,
+        status,
+        ttftMs: r.ttft_ms,
+        generationDurationMs: r.generation_duration_ms,
+        generationTps,
+        outputTokens: r.output_tokens,
+      },
+    ];
   });
 }
 
@@ -402,9 +415,7 @@ export function summarize(range: Range, groupBy: GroupBy, sessionIds?: string[])
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   if (groupBy === "none") {
-    const row = db
-      .prepare(`SELECT ${AGG_COLS} FROM token_calls ${whereSql}`)
-      .get(...args) as AggregateRow | undefined;
+    const row = db.prepare(`SELECT ${AGG_COLS} FROM token_calls ${whereSql}`).get(...args) as AggregateRow | undefined;
     const totals = row ? rowToBucket({ ...row, key: "*" }) : emptyBucket();
     return { buckets: [], totals };
   }
@@ -423,9 +434,7 @@ export function summarize(range: Range, groupBy: GroupBy, sessionIds?: string[])
       MAX(ts)                     AS lastAt
     `;
     const rows = db
-      .prepare(
-        `SELECT ${hourCols} FROM token_calls ${whereSql} GROUP BY key ORDER BY key ASC`,
-      )
+      .prepare(`SELECT ${hourCols} FROM token_calls ${whereSql} GROUP BY key ORDER BY key ASC`)
       .all(...args) as AggregateRow[];
     const buckets: HourBucket[] = rows.map((r) => {
       const b = rowToBucket(r);
@@ -433,9 +442,8 @@ export function summarize(range: Range, groupBy: GroupBy, sessionIds?: string[])
       const avgDurationMs = b.calls > 0 ? b.durationMs / b.calls : 0;
       return { ...b, tsMs, avgDurationMs };
     });
-    const totRow = db
-      .prepare(`SELECT ${AGG_COLS} FROM token_calls ${whereSql}`)
-      .get(...args) as AggregateRow | undefined;
+    const totRow = db.prepare(`SELECT ${AGG_COLS} FROM token_calls ${whereSql}`).get(...args) as
+      AggregateRow | undefined;
     const totals = totRow ? rowToBucket({ ...totRow, key: "*" }) : emptyBucket();
     return { buckets, totals };
   }
@@ -563,10 +571,7 @@ export function summarizeSessions(sessionIds: readonly string[]): SessionUsageSu
       ttftCount += 1;
     }
     if (mapPurpose(row.purpose) !== "chat") continue;
-    if (
-      typeof row.generation_duration_ms !== "number" ||
-      row.generation_duration_ms < MIN_GENERATION_WINDOW_MS
-    ) {
+    if (typeof row.generation_duration_ms !== "number" || row.generation_duration_ms < MIN_GENERATION_WINDOW_MS) {
       continue;
     }
     const { generationTps } = deriveCallThroughput({
@@ -590,8 +595,7 @@ export function summarizeSessions(sessionIds: readonly string[]): SessionUsageSu
     costTotal: totals?.costTotal ?? 0,
     cacheHitRate: hitDenom > 0 ? cacheReadTokens / hitDenom : null,
     avgTtftMs: ttftCount > 0 ? ttftSum / ttftCount : null,
-    avgGenerationTps:
-      throughputDurationMs > 0 ? (throughputTokens * 1000) / throughputDurationMs : null,
+    avgGenerationTps: throughputDurationMs > 0 ? (throughputTokens * 1000) / throughputDurationMs : null,
   };
 }
 

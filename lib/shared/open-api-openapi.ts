@@ -27,7 +27,11 @@ const statusResponse = {
     phase: { type: ["string", "null"], enum: [null, "streaming", "compacting", "permission_gate"] },
     lastAssistantMessage: {
       type: ["object", "null"],
-      properties: { text: { type: ["string", "null"] }, stopReason: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+      properties: {
+        text: { type: ["string", "null"] },
+        stopReason: { type: ["string", "null"] },
+        error: { type: ["string", "null"] },
+      },
     },
     contextUsage: {
       type: ["object", "null"],
@@ -68,12 +72,27 @@ export function openApiSpec(): Record<string, unknown> {
           responses: {
             "202": {
               description: "Accepted; the response says whether the task was dispatched or queued.",
-              content: jsonResponse({ type: "object", properties: { dispatched: { type: "string", enum: ["prompt", "steer", "follow_up"] } } }),
+              content: jsonResponse({
+                type: "object",
+                properties: { dispatched: { type: "string", enum: ["prompt", "steer", "follow_up"] } },
+              }),
             },
-            "400": { description: "Invalid request body", content: jsonResponse({ $ref: "#/components/schemas/error" }) },
-            "401": { description: "Missing or invalid token", content: jsonResponse({ $ref: "#/components/schemas/error" }) },
-            "500": { description: "Failed to start the session or dispatch the task", content: jsonResponse({ $ref: "#/components/schemas/error" }) },
-            "504": { description: "Queued task timed out", content: jsonResponse({ $ref: "#/components/schemas/error" }) },
+            "400": {
+              description: "Invalid request body",
+              content: jsonResponse({ $ref: "#/components/schemas/error" }),
+            },
+            "401": {
+              description: "Missing or invalid token",
+              content: jsonResponse({ $ref: "#/components/schemas/error" }),
+            },
+            "500": {
+              description: "Failed to start the session or dispatch the task",
+              content: jsonResponse({ $ref: "#/components/schemas/error" }),
+            },
+            "504": {
+              description: "Queued task timed out",
+              content: jsonResponse({ $ref: "#/components/schemas/error" }),
+            },
           },
         },
       },
@@ -81,8 +100,14 @@ export function openApiSpec(): Record<string, unknown> {
         get: {
           summary: "Check the current task status",
           responses: {
-            "200": { description: "Current session snapshot; idle shape when no session exists.", content: jsonResponse(statusResponse) },
-            "401": { description: "Missing or invalid token", content: jsonResponse({ $ref: "#/components/schemas/error" }) },
+            "200": {
+              description: "Current session snapshot; idle shape when no session exists.",
+              content: jsonResponse(statusResponse),
+            },
+            "401": {
+              description: "Missing or invalid token",
+              content: jsonResponse({ $ref: "#/components/schemas/error" }),
+            },
           },
         },
       },
@@ -90,8 +115,14 @@ export function openApiSpec(): Record<string, unknown> {
         post: {
           summary: "Abort the current task",
           responses: {
-            "200": { description: "Whether a running task was aborted.", content: jsonResponse({ type: "object", properties: { aborted: { type: "boolean" } } }) },
-            "401": { description: "Missing or invalid token", content: jsonResponse({ $ref: "#/components/schemas/error" }) },
+            "200": {
+              description: "Whether a running task was aborted.",
+              content: jsonResponse({ type: "object", properties: { aborted: { type: "boolean" } } }),
+            },
+            "401": {
+              description: "Missing or invalid token",
+              content: jsonResponse({ $ref: "#/components/schemas/error" }),
+            },
           },
         },
       },

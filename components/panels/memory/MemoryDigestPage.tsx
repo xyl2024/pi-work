@@ -14,10 +14,7 @@ export function MemoryDigestPage() {
   return (
     <MainViewContainer>
       <MainViewDetailHeader title={t("What the next session reads")} />
-      <div
-        data-scroll-wide
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 16px" }}
-      >
+      <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 16px" }}>
         <div className={styles.digest}>
           {view.digest.lines.map((line) => (
             <div key={line} className={styles.digestLine}>
@@ -28,9 +25,7 @@ export function MemoryDigestPage() {
             <div className={styles.digestNote}>{t("No memory notes yet, so nothing is injected.")}</div>
           )}
           {view.digest.omitted > 0 && (
-            <div className={styles.digestOmitted}>
-              {t("{n} more notes are not listed", { n: view.digest.omitted })}
-            </div>
+            <div className={styles.digestOmitted}>{t("{n} more notes are not listed", { n: view.digest.omitted })}</div>
           )}
           <div className={styles.digestNote}>
             {t("Sessions read memory once when they start, so edits show up in the next session.")}

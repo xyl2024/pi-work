@@ -23,14 +23,7 @@ interface PromptItem {
   text: string;
 }
 
-const AGENTS_SEGMENT_COLORS = [
-  "#3b82f6",
-  "#a855f7",
-  "#ec4899",
-  "#f59e0b",
-  "#10b981",
-  "#06b6d4",
-];
+const AGENTS_SEGMENT_COLORS = ["#3b82f6", "#a855f7", "#ec4899", "#f59e0b", "#10b981", "#06b6d4"];
 
 const BASE_BLOCK_LABEL_KEYS: Record<string, string> = {
   "available-tools": "Available tools",
@@ -103,7 +96,9 @@ function CollapsibleRow({
         <span style={{ display: "inline-flex", flexShrink: 0, color: "var(--text-dim)" }}>
           {expanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
         </span>
-        {color && <span style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", flexShrink: 0, background: color }} />}
+        {color && (
+          <span style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", flexShrink: 0, background: color }} />
+        )}
         <Tooltip content={label}>
           <span
             style={{
@@ -133,11 +128,8 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
   const [loadingSession, setLoadingSession] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const data = entry?.sessionId === sessionId
-    ? entry.data
-    : sessionId
-      ? cacheRef.current.get(sessionId) ?? null
-      : null;
+  const data =
+    entry?.sessionId === sessionId ? entry.data : sessionId ? (cacheRef.current.get(sessionId) ?? null) : null;
   const loading = loadingSession === sessionId && data === null;
 
   const load = useCallback(async (id: string) => {
@@ -231,10 +223,7 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
     return items;
   }, [segments, pathColor, t]);
 
-  const tools = useMemo(
-    () => [...(data?.tools ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
-    [data?.tools],
-  );
+  const tools = useMemo(() => [...(data?.tools ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [data?.tools]);
 
   if (!sessionId) {
     return (
@@ -272,7 +261,9 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
       <section style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}>
         <div style={SECTION_TITLE_STYLE}>{t("System Prompt")}</div>
         {data === null ? (
-          loading ? <div style={{ fontStyle: "italic" }}>{t("Loading…")}</div> : null
+          loading ? (
+            <div style={{ fontStyle: "italic" }}>{t("Loading…")}</div>
+          ) : null
         ) : promptItems.length === 0 ? (
           <div style={{ fontStyle: "italic" }}>{t("System prompt is empty (tools are disabled)")}</div>
         ) : (
@@ -294,7 +285,9 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
       <section style={{ padding: "12px 16px" }}>
         <div style={SECTION_TITLE_STYLE}>{t("Tools")}</div>
         {data === null ? (
-          loading ? <div style={{ fontStyle: "italic" }}>{t("Loading tools...")}</div> : null
+          loading ? (
+            <div style={{ fontStyle: "italic" }}>{t("Loading tools...")}</div>
+          ) : null
         ) : (
           tools.map((tool) => {
             const id = `tool-${tool.name}`;
@@ -308,9 +301,7 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
                 expanded={expanded.has(id)}
                 onToggle={() => toggle(id)}
               >
-                <pre style={{ ...ROW_TEXT_STYLE, margin: "0 0 8px" }}>
-                  {tool.description || t("No description")}
-                </pre>
+                <pre style={{ ...ROW_TEXT_STYLE, margin: "0 0 8px" }}>{tool.description || t("No description")}</pre>
                 {schema && <pre style={{ ...ROW_TEXT_STYLE, margin: 0 }}>{schema}</pre>}
               </CollapsibleRow>
             );

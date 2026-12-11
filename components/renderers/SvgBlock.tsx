@@ -43,10 +43,7 @@ export function SvgBlock({ code, isStreaming }: Props) {
 
   const onDownload = useCallback(() => {
     if (!svg) return;
-    const blob = new Blob(
-      ['<?xml version="1.0" encoding="UTF-8"?>\n', svg],
-      { type: "image/svg+xml;charset=utf-8" },
-    );
+    const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -71,10 +68,7 @@ export function SvgBlock({ code, isStreaming }: Props) {
         alignItems: "center",
       }}
     >
-      <div
-        dangerouslySetInnerHTML={{ __html: svg }}
-        style={{ maxWidth: "100%" }}
-      />
+      <div dangerouslySetInnerHTML={{ __html: svg }} style={{ maxWidth: "100%" }} />
     </div>
   ) : (
     <pre
@@ -149,10 +143,7 @@ export function SvgBlock({ code, isStreaming }: Props) {
                 justifyContent: "center",
               }}
             >
-              <div
-                dangerouslySetInnerHTML={{ __html: svg }}
-                style={{ maxWidth: "100%", minWidth: "min-content" }}
-              />
+              <div dangerouslySetInnerHTML={{ __html: svg }} style={{ maxWidth: "100%", minWidth: "min-content" }} />
             </div>
           ) : (
             <pre
@@ -240,11 +231,7 @@ function Header({
         >
           ↓
         </HeaderButton>
-        <HeaderButton
-          onClick={onCopy}
-          ariaLabel={t("copy")}
-          title={t("copy")}
-        >
+        <HeaderButton onClick={onCopy} ariaLabel={t("copy")} title={t("copy")}>
           {copied ? t("copied") : t("copy")}
         </HeaderButton>
       </div>

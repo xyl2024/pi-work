@@ -102,7 +102,10 @@ describe("save bar phases", () => {
     updateModelsConfigProvider("alpha", { api: "openai-completions", baseUrl: "https://x" });
     let finish: (value: { ok: boolean }) => void = () => {};
     vi.mocked(putModelsConfig).mockImplementation(
-      () => new Promise((resolve) => { finish = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
     );
     const pending = saveModelsConfig();
     expect(savePhase()).toBe("saving");

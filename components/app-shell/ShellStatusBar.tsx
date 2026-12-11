@@ -7,11 +7,7 @@ import { ActiveSessionsButton } from "./ActiveSessionsButton";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useI18n } from "@/hooks/useI18n";
 import { useStatusStreamConnection } from "@/lib/client/status-stream-hooks";
-import {
-  formatTodayTokens,
-  hasSessionUsage,
-  sessionUsageEntries,
-} from "@/lib/shared/status-bar-format";
+import { formatTodayTokens, hasSessionUsage, sessionUsageEntries } from "@/lib/shared/status-bar-format";
 import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
 import type { ShellLayoutSizes } from "@/lib/shared/shell-layout";
 import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
@@ -26,13 +22,7 @@ export interface ShellStatusBarData {
   session: SessionUsageSummary | null;
 }
 
-export type ShellStatusBarItem =
-  | "machine"
-  | "git"
-  | "activeSessions"
-  | "channels"
-  | "usage"
-  | "today";
+export type ShellStatusBarItem = "machine" | "git" | "activeSessions" | "channels" | "usage" | "today";
 
 export const SHELL_STATUS_BAR_ITEMS: readonly ShellStatusBarItem[] = [
   "machine",
@@ -100,41 +90,46 @@ export function ShellStatusBar({
         overflow: "hidden",
       }}
     >
-      {shown("machine") && (onToggleTerminal ? <button
-        type="button"
-        onClick={onToggleTerminal}
-        aria-label={t("Toggle terminal")}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 2,
-          border: "none",
-          borderRadius: "var(--radius-xs)",
-          background: "transparent",
-          color: terminalOpen ? "var(--accent)" : "inherit",
-          padding: "2px 0",
-          margin: 0,
-          font: "inherit",
-          lineHeight: 1,
-          whiteSpace: "nowrap",
-          cursor: "pointer",
-          transition: "background-color 0.12s ease",
-        }}
-        onMouseEnter={(event) => {
-          event.currentTarget.style.background = "color-mix(in srgb, var(--accent) 12%, transparent)";
-        }}
-        onMouseLeave={(event) => {
-          event.currentTarget.style.background = "transparent";
-        }}
-      >
-        <ICONS.terminalBox size={12} />
-        {statusBar.os} : {statusBar.shell}
-      </button> : (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 0", whiteSpace: "nowrap" }}>
-          <ICONS.terminalBox size={12} />
-          {statusBar.os} : {statusBar.shell}
-        </span>
-      ))}
+      {shown("machine") &&
+        (onToggleTerminal ? (
+          <button
+            type="button"
+            onClick={onToggleTerminal}
+            aria-label={t("Toggle terminal")}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 2,
+              border: "none",
+              borderRadius: "var(--radius-xs)",
+              background: "transparent",
+              color: terminalOpen ? "var(--accent)" : "inherit",
+              padding: "2px 0",
+              margin: 0,
+              font: "inherit",
+              lineHeight: 1,
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              transition: "background-color 0.12s ease",
+            }}
+            onMouseEnter={(event) => {
+              event.currentTarget.style.background = "color-mix(in srgb, var(--accent) 12%, transparent)";
+            }}
+            onMouseLeave={(event) => {
+              event.currentTarget.style.background = "transparent";
+            }}
+          >
+            <ICONS.terminalBox size={12} />
+            {statusBar.os} : {statusBar.shell}
+          </button>
+        ) : (
+          <span
+            style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 0", whiteSpace: "nowrap" }}
+          >
+            <ICONS.terminalBox size={12} />
+            {statusBar.os} : {statusBar.shell}
+          </span>
+        ))}
       {shown("git") && statusBar.git.branch != null && (
         <button
           type="button"
@@ -175,16 +170,17 @@ export function ShellStatusBar({
           </span>
         </button>
       )}
-      {shown("activeSessions") && (onOpenActiveSession ? (
-        <ActiveSessionsButton sessions={runningSessions} onOpenSession={onOpenActiveSession} />
-      ) : (
-        <span style={{ marginLeft: 8 }}>
-          {t("Active sessions")}:{" "}
-          <span style={{ color: runningSessions.length > 0 ? "var(--accent)" : "inherit" }}>
-            {runningSessions.length}
+      {shown("activeSessions") &&
+        (onOpenActiveSession ? (
+          <ActiveSessionsButton sessions={runningSessions} onOpenSession={onOpenActiveSession} />
+        ) : (
+          <span style={{ marginLeft: 8 }}>
+            {t("Active sessions")}:{" "}
+            <span style={{ color: runningSessions.length > 0 ? "var(--accent)" : "inherit" }}>
+              {runningSessions.length}
+            </span>
           </span>
-        </span>
-      ))}
+        ))}
       {shown("channels") && (
         <span style={{ marginLeft: 8 }}>
           {t("WeChat connections")}: {statusBar.channels}

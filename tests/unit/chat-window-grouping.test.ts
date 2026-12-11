@@ -11,7 +11,12 @@ describe("carriesPiWorkUiCard", () => {
     expect(
       carriesPiWorkUiCard(
         assistant([
-          { type: "toolCall", toolCallId: "1", toolName: "pi_work_ui", input: { action: "render", ui: "root = Stack([])" } },
+          {
+            type: "toolCall",
+            toolCallId: "1",
+            toolName: "pi_work_ui",
+            input: { action: "render", ui: "root = Stack([])" },
+          },
         ]),
       ),
     ).toBe(true);
@@ -35,8 +40,6 @@ describe("carriesPiWorkUiCard", () => {
 
   it("ignores messages without tool calls", () => {
     expect(carriesPiWorkUiCard(assistant([{ type: "text", text: "hi" }]))).toBe(false);
-    expect(
-      carriesPiWorkUiCard({ role: "user", content: "hi" } as unknown as AgentMessage),
-    ).toBe(false);
+    expect(carriesPiWorkUiCard({ role: "user", content: "hi" } as unknown as AgentMessage)).toBe(false);
   });
 });

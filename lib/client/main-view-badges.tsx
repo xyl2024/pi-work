@@ -8,10 +8,7 @@ import { selectModelsConfigChangeCount, useModelsConfigPanel } from "./models-co
 import { selectOpenManagementDirtyProjectCount, useOpenManagementPanel } from "./open-management-panel-store";
 import { useSchedulerUnread } from "./scheduler-unread";
 import { useGlobalStatus } from "./status-stream-hooks";
-import {
-  formatUnreadSegment,
-  hasSchedulerUnread,
-} from "@/lib/shared/scheduler-unread";
+import { formatUnreadSegment, hasSchedulerUnread } from "@/lib/shared/scheduler-unread";
 
 const dirtyPillStyle = {
   display: "flex",

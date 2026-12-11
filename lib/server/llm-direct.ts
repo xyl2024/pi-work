@@ -127,10 +127,14 @@ export async function directPrompt(promptText: string, opts: DirectPromptOptions
         }, timeoutMs);
       }),
     ]);
-    try { unsub(); } catch {}
+    try {
+      unsub();
+    } catch {}
     return fullText;
   } finally {
     if (timeoutHandle) clearTimeout(timeoutHandle);
-    try { agentSession.dispose(); } catch {}
+    try {
+      agentSession.dispose();
+    } catch {}
   }
 }

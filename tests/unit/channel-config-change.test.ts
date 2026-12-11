@@ -125,9 +125,7 @@ describe("channel config change detail", () => {
     expect(detailOf(config(), config({ modelProvider: "anthropic", modelId: "claude-sonnet" }), zh)).toBe(
       "模型：跟随默认 → anthropic/claude-sonnet",
     );
-    expect(detailOf(config({ thinkingLevel: "low" }), config(), en)).toBe(
-      "Thinking level: low → Follow default",
-    );
+    expect(detailOf(config({ thinkingLevel: "low" }), config(), en)).toBe("Thinking level: low → Follow default");
   });
 
   it("reports the working directory", () => {

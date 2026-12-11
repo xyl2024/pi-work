@@ -22,9 +22,7 @@ export function AboutSection() {
           </span>
         </SettingsRow>
         <SettingsRow title={t("Pi version")}>
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-muted)" }}>
-            v{piVersion}
-          </span>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-muted)" }}>v{piVersion}</span>
         </SettingsRow>
         <SettingsRow
           title={t("Sandbox")}
@@ -34,10 +32,7 @@ export function AboutSection() {
             {capability === null ? "—" : sandboxCapabilityDiagnostic(capability)}
           </span>
         </SettingsRow>
-        <SettingsRow
-          title={t("GitHub repository")}
-          description={t("View source code and report issues on GitHub.")}
-        >
+        <SettingsRow title={t("GitHub repository")} description={t("View source code and report issues on GitHub.")}>
           <a
             href={GITHUB_URL}
             target="_blank"

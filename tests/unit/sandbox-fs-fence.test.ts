@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sandboxDenialMarker } from "@/lib/shared/sandbox-denial";
@@ -197,7 +207,9 @@ describe("fenced writes", () => {
     mkdirSync(locked, { mode: 0o500 });
     const operations = createSandboxedWriteOperations(() => within([root]));
 
-    const error = (await denialOf(() => operations.writeFile(join(locked, "note.md"), "nope"))) as NodeJS.ErrnoException;
+    const error = (await denialOf(() =>
+      operations.writeFile(join(locked, "note.md"), "nope"),
+    )) as NodeJS.ErrnoException;
 
     expect((error as { code?: unknown }).code).toBe("EACCES");
     expect(isSandboxDeniedError(error)).toBe(false);
@@ -238,7 +250,13 @@ describe("fenced fs tools", () => {
     const cwd = tempDir("pi-work-fs-tools-cwd-");
     const tool = createPiWorkWriteTool(cwd, () => within([cwd]));
 
-    const result = await tool.execute("call-1", { path: "note.md", content: "hello" }, undefined, undefined, toolContext(cwd));
+    const result = await tool.execute(
+      "call-1",
+      { path: "note.md", content: "hello" },
+      undefined,
+      undefined,
+      toolContext(cwd),
+    );
 
     expect(readFileSync(join(cwd, "note.md"), "utf-8")).toBe("hello");
     expect(sandboxOf(result)).toEqual({
@@ -255,7 +273,13 @@ describe("fenced fs tools", () => {
     const target = join(outside, "escaped.md");
     const tool = createPiWorkWriteTool(cwd, () => within([cwd]));
 
-    const result = await tool.execute("call-1", { path: target, content: "nope" }, undefined, undefined, toolContext(cwd));
+    const result = await tool.execute(
+      "call-1",
+      { path: target, content: "nope" },
+      undefined,
+      undefined,
+      toolContext(cwd),
+    );
 
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain(sandboxDenialMarker("workspace-write"));

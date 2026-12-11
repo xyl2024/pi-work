@@ -1,26 +1,13 @@
-import {
-  readdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "fs";
+import { readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { getRpcSession } from "@/lib/server/session-registry";
-import {
-  deleteSessionName,
-  writeSessionName,
-} from "@/lib/server/session-names";
+import { deleteSessionName, writeSessionName } from "@/lib/server/session-names";
 import { deleteSessionNotify } from "@/lib/server/session-notify";
 import { deleteSessionToolSelection } from "@/lib/server/session-tools-config";
 import { deleteSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { deleteSuggestions } from "@/lib/server/suggested-prompt-store";
-import {
-  invalidateSessionListCache,
-  invalidateSessionPathCache,
-  resolveSessionPath,
-} from "./reader";
+import { invalidateSessionListCache, invalidateSessionPathCache, resolveSessionPath } from "./reader";
 import { createLogger } from "@/lib/server/logger";
 
 const log = createLogger("sessions/mutations");
@@ -48,16 +35,12 @@ function atomicReplace(filePath: string, content: string, tmpPath: string): void
   } catch (error) {
     try {
       unlinkSync(tmpPath);
-    } catch {
-    }
+    } catch {}
     throw error;
   }
 }
 
-export async function renameSession(
-  sessionId: string,
-  name: string,
-): Promise<RenameSessionResult | null> {
+export async function renameSession(sessionId: string, name: string): Promise<RenameSessionResult | null> {
   const filePath = await resolveSessionPath(sessionId);
   if (!filePath) return null;
 
@@ -103,8 +86,7 @@ function writeSessionInfoLine(filePath: string, cleanName: string): void {
         lastInfoIdx = i;
         break;
       }
-    } catch {
-    }
+    } catch {}
   }
 
   if (lastInfoIdx >= 0) {
@@ -131,8 +113,7 @@ export async function deleteSession(
   try {
     const header = JSON.parse(firstLine) as { type?: string; parentSession?: string };
     if (header.type === "session") parentSessionPath = header.parentSession;
-  } catch {
-  }
+  } catch {}
 
   const dir = filePath.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
   let reparentedChildren = 0;
@@ -150,20 +131,14 @@ export async function deleteSession(
           atomicReplace(childPath, lines.join("\n"), `${childPath}.reparent.tmp`);
           reparentedChildren += 1;
         }
-      } catch {
-      }
+      } catch {}
     }
-  } catch {
-  }
+  } catch {}
 
   await destroyRunningSession(sessionId);
-  const { killBackgroundJobsForSession } = await import(
-    "@/lib/server/background-shell-jobs"
-  );
+  const { killBackgroundJobsForSession } = await import("@/lib/server/background-shell-jobs");
   killBackgroundJobsForSession(sessionId);
-  const { stopAllSubagentTasksForParent, SUBAGENT_PARENT_DELETED } = await import(
-    "@/lib/server/subagent-tasks"
-  );
+  const { stopAllSubagentTasksForParent, SUBAGENT_PARENT_DELETED } = await import("@/lib/server/subagent-tasks");
   stopAllSubagentTasksForParent(sessionId, SUBAGENT_PARENT_DELETED);
   unlinkSync(filePath);
   invalidateSessionPathCache(sessionId);

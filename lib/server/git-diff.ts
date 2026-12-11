@@ -7,7 +7,8 @@ import type { GitDiffFile, GitFileStatus, GitStatusResponse } from "@/lib/shared
 
 declare global {
   var __piRepoRootCache: Map<string, { root: string | null; expiresAt: number }> | undefined;
-  var __piRepoStatusCache: Map<string, { value: Awaited<ReturnType<typeof getRepoStatus>>; expiresAt: number }> | undefined;
+  var __piRepoStatusCache:
+    Map<string, { value: Awaited<ReturnType<typeof getRepoStatus>>; expiresAt: number }> | undefined;
 }
 
 const execFileAsync = promisify(execFile);
@@ -65,7 +66,9 @@ async function getBranch(cwd: string): Promise<string | null> {
   return branch || null;
 }
 
-function parseStatusZ(output: string): { path: string; status: GitFileStatus; hasStaged: boolean; hasUnstaged: boolean }[] {
+function parseStatusZ(
+  output: string,
+): { path: string; status: GitFileStatus; hasStaged: boolean; hasUnstaged: boolean }[] {
   const records: { path: string; status: GitFileStatus; hasStaged: boolean; hasUnstaged: boolean }[] = [];
   const tokens = output.split("\0");
   for (let i = 0; i < tokens.length; i++) {
@@ -80,9 +83,7 @@ function parseStatusZ(output: string): { path: string; status: GitFileStatus; ha
 
     const hasStaged = xy !== "??" && xy[0] !== " ";
     const hasUnstaged = xy !== "??" && xy[1] !== " ";
-    const status: GitFileStatus = xy === "??"
-      ? "??"
-      : (xy[0] !== " " ? xy[0] : xy[1]) as GitFileStatus;
+    const status: GitFileStatus = xy === "??" ? "??" : ((xy[0] !== " " ? xy[0] : xy[1]) as GitFileStatus);
 
     if (!filePath) continue;
     records.push({ path: filePath, status, hasStaged, hasUnstaged });
@@ -174,10 +175,14 @@ async function computeRepoStatus(cwd: string): Promise<GitStatusResponse> {
   for (const rec of records) {
     if (cwdRelToRepo === null || !rec.path.startsWith(stripPrefix)) continue;
 
-    let add = 0, del = 0;
+    let add = 0,
+      del = 0;
     if (rec.status === "??") {
       const counted = countUntrackedLines(repoRoot, rec.path);
-      if (counted) { add = counted.add; del = counted.del; }
+      if (counted) {
+        add = counted.add;
+        del = counted.del;
+      }
     } else {
       const u = unstagedStats.get(rec.path);
       const s = stagedStats.get(rec.path);
@@ -247,13 +252,17 @@ export async function getFileDiff(
   return { diff: capDiff(res.stdout), truncated: res.stdout.length > MAX_DIFF_CHARS };
 }
 
-async function diffAgainstDevNull(repoRoot: string, filePath: string): Promise<{ diff: string | null; truncated: boolean }> {
+async function diffAgainstDevNull(
+  repoRoot: string,
+  filePath: string,
+): Promise<{ diff: string | null; truncated: boolean }> {
   try {
-    const { stdout } = await execFileAsync(
-      "git",
-      ["diff", "--no-index", "/dev/null", path.join(repoRoot, filePath)],
-      { cwd: repoRoot, timeout: GIT_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
-    );
+    const { stdout } = await execFileAsync("git", ["diff", "--no-index", "/dev/null", path.join(repoRoot, filePath)], {
+      cwd: repoRoot,
+      timeout: GIT_TIMEOUT_MS,
+      maxBuffer: 16 * 1024 * 1024,
+      windowsHide: true,
+    });
     return { diff: capDiff(stdout), truncated: stdout.length > MAX_DIFF_CHARS };
   } catch (err) {
     const code = (err as { code?: number | string }).code;

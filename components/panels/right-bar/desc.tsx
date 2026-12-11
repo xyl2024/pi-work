@@ -9,13 +9,7 @@ import {
   type PanelTabKind,
   type PanelViewKind,
 } from "@/lib/shared/panelTabs";
-import {
-  Eye,
-  GitGraph,
-  Globe,
-  Languages,
-  PanelRight,
-} from "lucide-react";
+import { Eye, GitGraph, Globe, Languages, PanelRight } from "lucide-react";
 import { ConversationTreeGlyphIcon, LlmAuditGlyphIcon } from "../../ui/icons";
 
 export interface PanelIconOptions {
@@ -116,42 +110,33 @@ export const RIGHT_BAR_DESCRIPTORS: readonly RightBarDescriptor[] = [
   ...PANEL_TAB_KINDS.map((kind) => PANEL_DESCRIPTOR_BY_KIND[kind]),
 ];
 
-export const PANEL_TAB_ICON_BY_KIND: Record<PanelViewKind, PanelIcon> =
-  Object.fromEntries(
-    PANEL_TAB_KINDS.map((kind) => [kind, PANEL_DESCRIPTOR_BY_KIND[kind].icon]),
-  ) as Record<PanelViewKind, PanelIcon>;
+export const PANEL_TAB_ICON_BY_KIND: Record<PanelViewKind, PanelIcon> = Object.fromEntries(
+  PANEL_TAB_KINDS.map((kind) => [kind, PANEL_DESCRIPTOR_BY_KIND[kind].icon]),
+) as Record<PanelViewKind, PanelIcon>;
 
-export const PANEL_COMMAND_ICON_BY_KIND: Partial<Record<PanelViewKind, ReactNode>> =
-  Object.fromEntries(
-    PANEL_TAB_SPECS.filter((spec) => spec.commands?.length).map((spec) => [
-      spec.kind,
-      PANEL_TAB_ICON_BY_KIND[spec.kind]({ size: 16, active: false }),
-    ]),
-  ) as Partial<Record<PanelViewKind, ReactNode>>;
+export const PANEL_COMMAND_ICON_BY_KIND: Partial<Record<PanelViewKind, ReactNode>> = Object.fromEntries(
+  PANEL_TAB_SPECS.filter((spec) => spec.commands?.length).map((spec) => [
+    spec.kind,
+    PANEL_TAB_ICON_BY_KIND[spec.kind]({ size: 16, active: false }),
+  ]),
+) as Partial<Record<PanelViewKind, ReactNode>>;
 
-export const RIGHT_BAR_BUTTON_IDS: readonly RightBarButtonId[] =
-  RIGHT_BAR_DESCRIPTORS.filter((d) => d.kind === "configurable").map(
-    (d) => d.id as RightBarButtonId,
-  );
+export const RIGHT_BAR_BUTTON_IDS: readonly RightBarButtonId[] = RIGHT_BAR_DESCRIPTORS.filter(
+  (d) => d.kind === "configurable",
+).map((d) => d.id as RightBarButtonId);
 
 export function isSessionBoundDescriptor(desc: RightBarDescriptor): boolean {
   return desc.sessionBound === true;
 }
 
-export const RIGHT_BAR_DESCRIPTOR_BY_ID: ReadonlyMap<
-  RightBarDescriptor["id"],
-  RightBarDescriptor
-> = new Map(RIGHT_BAR_DESCRIPTORS.map((d) => [d.id, d]));
+export const RIGHT_BAR_DESCRIPTOR_BY_ID: ReadonlyMap<RightBarDescriptor["id"], RightBarDescriptor> = new Map(
+  RIGHT_BAR_DESCRIPTORS.map((d) => [d.id, d]),
+);
 
-export function resolveButtonLabel(
-  desc: RightBarDescriptor,
-  ctx: RightBarCtx,
-): string {
+export function resolveButtonLabel(desc: RightBarDescriptor, ctx: RightBarCtx): string {
   switch (desc.id) {
     case "panelToggle":
-      return ctx.t(
-        ctx.rightPanelState !== "closed" ? "Hide file panel" : "Show file panel",
-      );
+      return ctx.t(ctx.rightPanelState !== "closed" ? "Hide file panel" : "Show file panel");
     default:
       return ctx.t(desc.labelKey);
   }

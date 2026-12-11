@@ -147,18 +147,14 @@ describe("importMcpServersJson (local)", () => {
   });
 
   it("rejects a local entry with non-string args", () => {
-    const result = importMcpServersJson(
-      JSON.stringify({ mcpServers: { bad: { command: "npx", args: ["-y", 3] } } }),
-    );
+    const result = importMcpServersJson(JSON.stringify({ mcpServers: { bad: { command: "npx", args: ["-y", 3] } } }));
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toContain("bad");
   });
 
   it("rejects a local entry with non-string env values", () => {
-    const result = importMcpServersJson(
-      JSON.stringify({ mcpServers: { bad: { command: "npx", env: { KEY: 1 } } } }),
-    );
+    const result = importMcpServersJson(JSON.stringify({ mcpServers: { bad: { command: "npx", env: { KEY: 1 } } } }));
     expect(result.ok).toBe(false);
   });
 

@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  openTokens,
-  reloadTokens,
-  setTokensCwd,
-  setTokensRange,
-  tokensPanel,
-} from "@/lib/client/tokens-panel";
+import { openTokens, reloadTokens, setTokensCwd, setTokensRange, tokensPanel } from "@/lib/client/tokens-panel";
 
 function summary() {
   return {

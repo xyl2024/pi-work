@@ -142,14 +142,20 @@ export function LlmAuditPanel({ currentSessionId }: LlmAuditPanelProps) {
         onRefresh={() => load()}
       />
 
-      <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 16px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
+      <div
+        data-scroll-wide
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          padding: "12px 16px 20px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
         {total > PAGE_LIMIT && (
-          <Pagination
-            offset={offset}
-            total={total}
-            pageSize={PAGE_LIMIT}
-            onChangeOffset={setOffset}
-          />
+          <Pagination offset={offset} total={total} pageSize={PAGE_LIMIT} onChangeOffset={setOffset} />
         )}
 
         <div style={{ display: "flex", gap: 12 }}>
@@ -233,7 +239,12 @@ function Pagination({
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
       <Tooltip content={t("Previous page")} side="top">
-        <button disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)} style={pageBtnStyle(false, currentPage <= 1)} aria-label={t("Previous page")}>
+        <button
+          disabled={currentPage <= 1}
+          onClick={() => goToPage(currentPage - 1)}
+          style={pageBtnStyle(false, currentPage <= 1)}
+          aria-label={t("Previous page")}
+        >
           ‹
         </button>
       </Tooltip>
@@ -259,7 +270,12 @@ function Pagination({
       )}
 
       <Tooltip content={t("Next page")} side="top">
-        <button disabled={currentPage >= pageCount} onClick={() => goToPage(currentPage + 1)} style={pageBtnStyle(false, currentPage >= pageCount)} aria-label={t("Next page")}>
+        <button
+          disabled={currentPage >= pageCount}
+          onClick={() => goToPage(currentPage + 1)}
+          style={pageBtnStyle(false, currentPage >= pageCount)}
+          aria-label={t("Next page")}
+        >
           ›
         </button>
       </Tooltip>
@@ -351,15 +367,17 @@ function Toolbar({
       </div>
 
       <div style={{ display: "flex", gap: 4 }}>
-        {([
-          ["", t("All sources")],
-          ["user", t("User")],
-          ["scheduled", t("Scheduled")],
-          ["subagent", t("Subagent")],
-          ["h5", t("H5")],
-          ["direct", t("Direct")],
-          ["unknown", t("Unknown")],
-        ] as Array<[SourceFilter, string]>).map(([value, label]) => (
+        {(
+          [
+            ["", t("All sources")],
+            ["user", t("User")],
+            ["scheduled", t("Scheduled")],
+            ["subagent", t("Subagent")],
+            ["h5", t("H5")],
+            ["direct", t("Direct")],
+            ["unknown", t("Unknown")],
+          ] as Array<[SourceFilter, string]>
+        ).map(([value, label]) => (
           <button
             key={value}
             onClick={() => onChangeSourceFilter(value)}
@@ -463,16 +481,38 @@ function CallList({
                   textAlign: "center",
                   color: "#fff",
                   background:
-                    row.status === null ? "var(--danger)" : row.status >= 500 ? "var(--danger)" : row.status >= 400 ? "var(--warning)" : "var(--success)",
+                    row.status === null
+                      ? "var(--danger)"
+                      : row.status >= 500
+                        ? "var(--danger)"
+                        : row.status >= 400
+                          ? "var(--warning)"
+                          : "var(--success)",
                 }}
               >
                 {statusLabel(row.status)}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {row.provider ? `${row.provider}/${row.modelId ?? "?"}` : row.modelId ?? row.url}
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 500,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {row.provider ? `${row.provider}/${row.modelId ?? "?"}` : (row.modelId ?? row.url)}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: "var(--text-muted)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {fmtTime(row.ts)} · {row.attempt > 1 ? `${t("Call")} ${row.attempt} · ` : ""}
                   {fmtDuration(row.durationMs)}
                 </div>
@@ -481,7 +521,18 @@ function CallList({
             </button>
 
             {isOpen && (
-              <div data-scroll-wide style={{ borderTop: "1px solid var(--border)", padding: "12px", display: "flex", flexDirection: "column", gap: 10, maxHeight: "60vh", overflowY: "auto" }}>
+              <div
+                data-scroll-wide
+                style={{
+                  borderTop: "1px solid var(--border)",
+                  padding: "12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  maxHeight: "60vh",
+                  overflowY: "auto",
+                }}
+              >
                 {detailLoading ? (
                   <div style={{ color: "var(--text-muted)", fontSize: 12 }}>{t("Loading")}…</div>
                 ) : detail ? (
@@ -518,18 +569,22 @@ function DetailView({ row }: { row: ProviderCall }) {
       <Section title={`${t("Request URL")}`} body={row.url} mono />
 
       {row.error && (
-        <div style={{ color: "var(--danger)", background: "var(--error-bg)", border: "1px solid rgba(229,72,77,0.3)", borderRadius: "var(--radius-sm)", padding: "8px 10px" }}>
+        <div
+          style={{
+            color: "var(--danger)",
+            background: "var(--error-bg)",
+            border: "1px solid rgba(229,72,77,0.3)",
+            borderRadius: "var(--radius-sm)",
+            padding: "8px 10px",
+          }}
+        >
           {row.error}
         </div>
       )}
 
-      {requestHeaders && (
-        <Section title={t("Request headers")} body={JSON.stringify(requestHeaders, null, 2)} mono />
-      )}
+      {requestHeaders && <Section title={t("Request headers")} body={JSON.stringify(requestHeaders, null, 2)} mono />}
 
-      {row.requestBody && (
-        <Section title={t("Request body")} body={formatBody(row.requestBody)} mono />
-      )}
+      {row.requestBody && <Section title={t("Request body")} body={formatBody(row.requestBody)} mono />}
 
       {responseHeaders && (
         <Section title={t("Response headers")} body={JSON.stringify(responseHeaders, null, 2)} mono />
@@ -601,7 +656,16 @@ function Section({ title, body, mono }: { title: string; body: string; mono?: bo
               e.currentTarget.style.background = "transparent";
             }}
           >
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <rect x="3.5" y="3.5" width="6" height="6" rx="1" />
               <path d="M8.5 3.5V2.5a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1" />
             </svg>

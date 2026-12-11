@@ -12,8 +12,7 @@ export function parseAttachmentFileName(header: string | null): string | null {
   if (encoded) {
     try {
       name = decodeURIComponent(name);
-    } catch {
-    }
+    } catch {}
   }
   const segment = name.split(/[\\/]/).pop()?.trim();
   return segment || null;
@@ -42,8 +41,7 @@ export async function downloadMessageRequestBody(params: {
     if (response.status === 404) return "not-recorded";
     if (!response.ok) return "failed";
     const fileName =
-      parseAttachmentFileName(response.headers.get("content-disposition")) ??
-      `request-body-${messageId}.json`;
+      parseAttachmentFileName(response.headers.get("content-disposition")) ?? `request-body-${messageId}.json`;
     saveBlob(await response.blob(), fileName);
     return "ok";
   } catch (error) {

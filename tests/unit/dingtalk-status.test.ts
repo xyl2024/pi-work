@@ -1,23 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDingTalkDwsRunner, type DingTalkDwsRunner } from "@/lib/server/dingtalk/dws";
-import {
-  DWS_AUTH_STATUS_ARGV,
-  DWS_VERSION_ARGV,
-  readDingTalkAuthStatus,
-} from "@/lib/server/dingtalk/status";
+import { DWS_AUTH_STATUS_ARGV, DWS_VERSION_ARGV, readDingTalkAuthStatus } from "@/lib/server/dingtalk/status";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 
 function runner(output: DingTalkDwsOutput): DingTalkDwsRunner & { run: ReturnType<typeof vi.fn> } {
   return { run: vi.fn(async () => output) };
 }
 
-function runnerByArgv(
-  answers: { auth: DingTalkDwsOutput; version: DingTalkDwsOutput },
-): DingTalkDwsRunner & { run: ReturnType<typeof vi.fn> } {
+function runnerByArgv(answers: {
+  auth: DingTalkDwsOutput;
+  version: DingTalkDwsOutput;
+}): DingTalkDwsRunner & { run: ReturnType<typeof vi.fn> } {
   return {
-    run: vi.fn(async (argv: readonly string[]) =>
-      argv[0] === "auth" ? answers.auth : answers.version,
-    ),
+    run: vi.fn(async (argv: readonly string[]) => (argv[0] === "auth" ? answers.auth : answers.version)),
   };
 }
 
@@ -50,10 +45,7 @@ describe("dingtalk auth status reads through the dws seam", () => {
 
     const status = await readDingTalkAuthStatus(dws);
 
-    expect(dws.run.mock.calls.map((call) => call[0])).toEqual([
-      DWS_AUTH_STATUS_ARGV,
-      DWS_VERSION_ARGV,
-    ]);
+    expect(dws.run.mock.calls.map((call) => call[0])).toEqual([DWS_AUTH_STATUS_ARGV, DWS_VERSION_ARGV]);
     expect(status.version).toEqual({ current: "1.0.72", required: "0.2.14", outdated: false });
   });
 

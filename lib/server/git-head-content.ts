@@ -52,12 +52,7 @@ export async function readHeadText(cwd: string, filePath: string): Promise<strin
 
   const shown = await runGitCapture(repoRoot, ["show", `HEAD:${relative}`]);
   if (shown.exitCode !== 0) {
-    const probe = await runGitCapture(repoRoot, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `HEAD:${relative}`,
-    ]);
+    const probe = await runGitCapture(repoRoot, ["rev-parse", "--verify", "--quiet", `HEAD:${relative}`]);
     return probe.exitCode === 1 ? "" : null;
   }
 

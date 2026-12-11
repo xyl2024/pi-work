@@ -1,10 +1,6 @@
 import { listProviderCallsByCallIds } from "./llm-audit-db";
 import { listMessageCallIds } from "./token-audit-store";
-import {
-  formatRequestBody,
-  requestBodyFileName,
-  selectRequestAttempt,
-} from "../shared/llm-audit-message-body";
+import { formatRequestBody, requestBodyFileName, selectRequestAttempt } from "../shared/llm-audit-message-body";
 
 export interface MessageRequestBody {
   fileName: string;
@@ -16,9 +12,7 @@ export interface MessageRequestBodyParams {
   messageId: string | null;
 }
 
-export function getMessageRequestBody(
-  params: MessageRequestBodyParams,
-): MessageRequestBody | null {
+export function getMessageRequestBody(params: MessageRequestBodyParams): MessageRequestBody | null {
   const { sessionId, messageId } = params;
   if (!sessionId || !messageId) return null;
 

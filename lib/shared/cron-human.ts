@@ -11,7 +11,10 @@ export const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 export function parseDowList(dow: string): number[] {
   if (dow === "*") return [...DAY_ORDER];
   const set = new Set<number>();
-  for (const part of dow.split(",").map((s) => s.trim()).filter(Boolean)) {
+  for (const part of dow
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)) {
     if (part.includes("-")) {
       const [lo, hi] = part.split("-").map(Number);
       if (Number.isInteger(lo) && Number.isInteger(hi) && lo >= 0 && hi <= 7 && lo <= hi) {
@@ -44,8 +47,7 @@ export function isOnceCron(cron: string): boolean {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 7) return false;
   const [sec, min, hour, dom, mon, dow, year] = parts;
-  return sec === "0" && dow === "*" && /^\d{4}$/.test(year)
-    && isInt(min) && isInt(hour) && isInt(dom) && isInt(mon);
+  return sec === "0" && dow === "*" && /^\d{4}$/.test(year) && isInt(min) && isInt(hour) && isInt(dom) && isInt(mon);
 }
 
 export function isOnceTaskDone(task: { cron: string; nextRunAt: number | null; lastRunAt: number | null }): boolean {
@@ -75,8 +77,7 @@ function cronHumanize(cron: string, locale: Locale): string {
 
   if (parts.length === 7) {
     const [sec, min, hour, dom, mon, dow, year] = parts;
-    if (sec === "0" && dow === "*" && /^\d{4}$/.test(year)
-      && isInt(min) && isInt(hour) && isInt(dom) && isInt(mon)) {
+    if (sec === "0" && dow === "*" && /^\d{4}$/.test(year) && isInt(min) && isInt(hour) && isInt(dom) && isInt(mon)) {
       const d = new Date(Number(year), Number(mon) - 1, Number(dom), Number(hour), Number(min));
       if (!Number.isNaN(d.getTime())) {
         return zh
@@ -96,8 +97,15 @@ function cronHumanize(cron: string, locale: Locale): string {
   }
 
   if (min === "0" && hour === "*" && dom === "*" && mon === "*" && dow === "*") return zh ? "每小时整点" : "every hour";
-  if (min === "0" && hour === "0" && dom === "*" && mon === "*" && dow === "*") return zh ? "每天 00:00" : "daily at 00:00";
-  if (min === "0" && hour === "0" && dom === "*" && mon === "*" && (dow === "1" || dow === "1-5" || dow === "MON-FRI")) {
+  if (min === "0" && hour === "0" && dom === "*" && mon === "*" && dow === "*")
+    return zh ? "每天 00:00" : "daily at 00:00";
+  if (
+    min === "0" &&
+    hour === "0" &&
+    dom === "*" &&
+    mon === "*" &&
+    (dow === "1" || dow === "1-5" || dow === "MON-FRI")
+  ) {
     if (dow === "1") return zh ? "每周一" : "every Monday";
     return zh ? "每个工作日" : "every weekday";
   }
@@ -113,7 +121,9 @@ function cronHumanize(cron: string, locale: Locale): string {
   if (isInt(min) && isInt(hour) && dom === "*" && mon === "*") {
     const days = parseDowList(dow);
     if (days.length > 0) {
-      return zh ? `每${joinNames(locale, days)} ${pad(hour)}:${pad(min)}` : `every ${joinNames(locale, days)} at ${pad(hour)}:${pad(min)}`;
+      return zh
+        ? `每${joinNames(locale, days)} ${pad(hour)}:${pad(min)}`
+        : `every ${joinNames(locale, days)} at ${pad(hour)}:${pad(min)}`;
     }
   }
 

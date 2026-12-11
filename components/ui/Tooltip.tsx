@@ -15,7 +15,17 @@ interface Props {
   maxWidth?: number;
 }
 
-export function Tooltip({ content, children, side, align, delayDuration = 500, open, onOpenChange, interactive = false, maxWidth: maxWidthProp }: Props) {
+export function Tooltip({
+  content,
+  children,
+  side,
+  align,
+  delayDuration = 500,
+  open,
+  onOpenChange,
+  interactive = false,
+  maxWidth: maxWidthProp,
+}: Props) {
   const [interactiveOpen, setInteractiveOpen] = useState(false);
   const interactiveUncontrolled = interactive && open === undefined;
   const effectiveOpen = interactiveUncontrolled ? interactiveOpen : open;
@@ -40,9 +50,7 @@ export function Tooltip({ content, children, side, align, delayDuration = 500, o
         onOpenChange={handleOpenChange}
         disableHoverableContent={!interactive}
       >
-        <TooltipPrimitive.Trigger asChild>
-          {children}
-        </TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content
             side={side}
@@ -67,11 +75,7 @@ export function Tooltip({ content, children, side, align, delayDuration = 500, o
             }}
           >
             {content}
-            <TooltipPrimitive.Arrow
-              style={{ fill: "var(--bg-elevated)" }}
-              width={8}
-              height={4}
-            />
+            <TooltipPrimitive.Arrow style={{ fill: "var(--bg-elevated)" }} width={8} height={4} />
           </TooltipPrimitive.Content>
         </TooltipPrimitive.Portal>
       </TooltipPrimitive.Root>

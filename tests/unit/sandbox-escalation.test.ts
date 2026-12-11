@@ -34,20 +34,26 @@ describe("what a call is asking for", () => {
   });
 
   it("asks for nothing when only a justification arrives, because no target mode was named", () => {
-    expect(planEscalation({ sandbox_permissions: "undefined", justification: "needs /etc" }, "workspace-write")).toEqual({
+    expect(
+      planEscalation({ sandbox_permissions: "undefined", justification: "needs /etc" }, "workspace-write"),
+    ).toEqual({
       kind: "none",
     });
     expect(planEscalation({ justification: "reach a toolchain outside" }, "workspace-write")).toEqual({ kind: "none" });
   });
 
   it("reads the permission-mode names other harnesses use for the same two targets", () => {
-    expect(planEscalation({ sandbox_permissions: "acceptEdits", justification: "edit in the project" }, "read-only")).toEqual({
+    expect(
+      planEscalation({ sandbox_permissions: "acceptEdits", justification: "edit in the project" }, "read-only"),
+    ).toEqual({
       kind: "ask",
       mode: "workspace-write",
       justification: "edit in the project",
     });
     for (const target of ["require_escalated", "bypassPermissions", "danger-full-access", "full_access"]) {
-      expect(planEscalation({ sandbox_permissions: target, justification: "reach the toolchain" }, "workspace-write")).toEqual({
+      expect(
+        planEscalation({ sandbox_permissions: target, justification: "reach the toolchain" }, "workspace-write"),
+      ).toEqual({
         kind: "ask",
         mode: "full-access",
         justification: "reach the toolchain",
@@ -61,24 +67,34 @@ describe("what a call is asking for", () => {
       mode: "full-access",
       justification: "the toolchain lives outside the project",
     });
-    expect(planEscalation({ sandbox_permissions: "workspace-write", justification: "needs a repo" }, "read-only")).toMatchObject({
+    expect(
+      planEscalation({ sandbox_permissions: "workspace-write", justification: "needs a repo" }, "read-only"),
+    ).toMatchObject({
       kind: "ask",
       mode: "workspace-write",
     });
   });
 
   it("grants the session's own mode without asking when the target is the same", () => {
-    expect(planEscalation({ sandbox_permissions: "workspace-write", justification: "  " }, "workspace-write")).toMatchObject({
+    expect(
+      planEscalation({ sandbox_permissions: "workspace-write", justification: "  " }, "workspace-write"),
+    ).toMatchObject({
       kind: "invalid",
     });
     expect(
-      planEscalation({ sandbox_permissions: "workspace-write", justification: "rewrite a file in the project" }, "workspace-write"),
+      planEscalation(
+        { sandbox_permissions: "workspace-write", justification: "rewrite a file in the project" },
+        "workspace-write",
+      ),
     ).toEqual({ kind: "settled", mode: "workspace-write" });
   });
 
   it("keeps the wider session mode when the call asks for a weaker one", () => {
     expect(
-      planEscalation({ sandbox_permissions: "workspace-write", justification: "one file in the project" }, "full-access"),
+      planEscalation(
+        { sandbox_permissions: "workspace-write", justification: "one file in the project" },
+        "full-access",
+      ),
     ).toEqual({ kind: "settled", mode: "full-access" });
   });
 
@@ -98,7 +114,9 @@ describe("what a call is asking for", () => {
 
   it("rejects an empty or non-text justification", () => {
     for (const justification of ["", "   ", 7, null]) {
-      expect(planEscalation({ sandbox_permissions: "full-access", justification }, "workspace-write").kind).toBe("invalid");
+      expect(planEscalation({ sandbox_permissions: "full-access", justification }, "workspace-write").kind).toBe(
+        "invalid",
+      );
     }
   });
 });
@@ -163,7 +181,10 @@ describe("turning an escalation into the mode this call runs under", () => {
   });
 
   it("refuses with the reason the gate gave for a cancel or an empty room", async () => {
-    for (const reason of ["Denied: nobody could approve this request.", "Denied: the approval request was cancelled before anyone answered."]) {
+    for (const reason of [
+      "Denied: nobody could approve this request.",
+      "Denied: the approval request was cancelled before anyone answered.",
+    ]) {
       const { ask } = askerOf({ decision: "deny", reason });
       const outcome = await resolveCallSandbox(callOf({ ask }));
 
@@ -211,7 +232,13 @@ describe("turning an escalation into the mode this call runs under", () => {
       kind: "session-mode",
     });
     await expect(
-      resolveCallSandbox(callOf({ ask, baseMode: "full-access", params: { sandbox_permissions: "workspace-write", justification: "one file" } })),
+      resolveCallSandbox(
+        callOf({
+          ask,
+          baseMode: "full-access",
+          params: { sandbox_permissions: "workspace-write", justification: "one file" },
+        }),
+      ),
     ).resolves.toEqual({ kind: "session-mode" });
     expect(seen).toEqual([]);
   });
@@ -219,9 +246,9 @@ describe("turning an escalation into the mode this call runs under", () => {
   it("has nothing to escalate when no sandbox policy is in force and the call asks for nothing", async () => {
     const { ask, seen } = askerOf({ decision: "allow" });
 
-    await expect(
-      resolveCallSandbox(callOf({ ask, baseMode: null, params: { command: "ls" } })),
-    ).resolves.toEqual({ kind: "session-mode" });
+    await expect(resolveCallSandbox(callOf({ ask, baseMode: null, params: { command: "ls" } }))).resolves.toEqual({
+      kind: "session-mode",
+    });
     expect(seen).toEqual([]);
   });
 

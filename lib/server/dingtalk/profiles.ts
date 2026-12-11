@@ -42,10 +42,7 @@ export async function signOutDingTalkAccount(
   return runDwsAction(DWS_AUTH_LOGOUT_ARGV, runner);
 }
 
-async function runDwsAction(
-  argv: readonly string[],
-  runner: DingTalkDwsRunner,
-): Promise<DingTalkActionOutcome> {
+async function runDwsAction(argv: readonly string[], runner: DingTalkDwsRunner): Promise<DingTalkActionOutcome> {
   const output = await runner.run(argv);
   if (output.exitCode === 0) return { ok: true };
   return { ok: false, detail: describeDingTalkDwsFailure(output) };

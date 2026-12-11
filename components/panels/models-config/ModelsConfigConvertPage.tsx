@@ -55,7 +55,9 @@ export function ModelsConfigConvertPage({ providerId }: { providerId: string }) 
               <button
                 type="button"
                 className={`${styles.button} ${styles.primary}`}
-                onClick={() => { void convert(); }}
+                onClick={() => {
+                  void convert();
+                }}
                 disabled={submitting || checkedIds.size === 0}
               >
                 {submitting ? t("Converting...") : t("Convert {n} models", { n: checkedIds.size })}
@@ -73,7 +75,9 @@ export function ModelsConfigConvertPage({ providerId }: { providerId: string }) 
               <input
                 type="checkbox"
                 checked={allChecked}
-                ref={(node) => { if (node) node.indeterminate = partiallyChecked; }}
+                ref={(node) => {
+                  if (node) node.indeterminate = partiallyChecked;
+                }}
                 onChange={toggleAll}
               />
               <span className={styles.convertName}>{t("Select all")}</span>

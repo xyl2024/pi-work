@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n, type Locale } from "@/hooks/useI18n";
-import {
-  PickerTrigger,
-  PopoverPortal,
-  useControllableOpen,
-  useDismissableLayer,
-} from "@/components/ui/popover";
+import { PickerTrigger, PopoverPortal, useControllableOpen, useDismissableLayer } from "@/components/ui/popover";
 
 interface DatePickerProps {
   value: number | null | undefined;
@@ -57,13 +52,26 @@ function formatTriggerLabel(ts: number, locale: Locale): string {
 }
 
 const MONTH_NAMES: Record<Locale, string[]> = {
-  en: ["January","February","March","April","May","June","July","August","September","October","November","December"],
-  zh: ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"],
+  en: [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ],
+  zh: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
 };
 
 const WEEKDAY_SHORT: Record<Locale, string[]> = {
-  en: ["Su","Mo","Tu","We","Th","Fr","Sa"],
-  zh: ["日","一","二","三","四","五","六"],
+  en: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
+  zh: ["日", "一", "二", "三", "四", "五", "六"],
 };
 
 export function DatePicker({
@@ -225,7 +233,16 @@ export function DatePicker({
       >
         <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 8 }}>
           <button type="button" onClick={goPrevMonth} aria-label={t("Previous month")} style={navBtnStyle}>
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <polyline points="6 2 3 5 6 8" />
             </svg>
           </button>
@@ -233,7 +250,16 @@ export function DatePicker({
             {MONTH_NAMES[loc][viewMonth]} {viewYear}
           </div>
           <button type="button" onClick={goNextMonth} aria-label={t("Next month")} style={navBtnStyle}>
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <polyline points="4 2 7 5 4 8" />
             </svg>
           </button>
@@ -241,7 +267,10 @@ export function DatePicker({
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 2 }}>
           {WEEKDAY_SHORT[loc].map((w) => (
-            <div key={w} style={{ textAlign: "center", fontSize: 10, color: "var(--text-dim)", padding: "2px 0", fontWeight: 500 }}>
+            <div
+              key={w}
+              style={{ textAlign: "center", fontSize: 10, color: "var(--text-dim)", padding: "2px 0", fontWeight: 500 }}
+            >
               {w}
             </div>
           ))}
@@ -270,7 +299,9 @@ export function DatePicker({
                 aria-pressed={isSelected}
                 style={{
                   aspectRatio: "1 / 1",
-                  display: "flex", alignItems: "center", justifyContent: "center",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                   fontSize: 11,
                   border: "none",
                   borderRadius: "var(--radius-sm)",
@@ -291,12 +322,16 @@ export function DatePicker({
           })}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
-          <button
-            type="button"
-            onClick={handleClear}
-            style={footerBtnStyle}
-          >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            marginTop: 8,
+            paddingTop: 8,
+            borderTop: "1px solid var(--border)",
+          }}
+        >
+          <button type="button" onClick={handleClear} style={footerBtnStyle}>
             {t("Clear")}
           </button>
           <button
@@ -313,8 +348,11 @@ export function DatePicker({
 }
 
 const navBtnStyle: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", justifyContent: "center",
-  width: 22, height: 22,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 22,
+  height: 22,
   background: "transparent",
   border: "1px solid var(--border)",
   borderRadius: "var(--radius-xs)",

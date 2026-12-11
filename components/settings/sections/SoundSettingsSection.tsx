@@ -8,11 +8,7 @@ import { SecondaryButton, Select } from "../controls";
 import { SettingsGroup, SettingsRow } from "../rows";
 import { SOUND_IDS, playNamedSound } from "@/lib/client/ui-sounds";
 import { DEFAULT_UI_SOUND_EVENTS } from "@/lib/shared/ui-sounds-defaults";
-import {
-  UI_SOUND_EVENT_IDS,
-  type PiWorkConfig,
-  type UiSoundEventId,
-} from "@/lib/shared/config-types";
+import { UI_SOUND_EVENT_IDS, type PiWorkConfig, type UiSoundEventId } from "@/lib/shared/config-types";
 
 const EVENT_LABEL_KEYS: Record<UiSoundEventId, string> = {
   toast_success: "Event: toast success",
@@ -111,7 +107,15 @@ export function SoundSettingsSection({
               onKeyUp={commitVolume}
               style={{ flex: 1, accentColor: "var(--accent)" }}
             />
-            <span style={{ fontSize: 12, color: "var(--text-muted)", width: 38, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+            <span
+              style={{
+                fontSize: 12,
+                color: "var(--text-muted)",
+                width: 38,
+                textAlign: "right",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
               {volume}%
             </span>
           </div>
@@ -127,10 +131,7 @@ export function SoundSettingsSection({
                 id={`sound-event-${eventId}`}
                 value={current}
                 required
-                options={[
-                  { value: "", label: t("No sound") },
-                  ...SOUND_IDS.map((id) => ({ value: id, label: t(id) })),
-                ]}
+                options={[{ value: "", label: t("No sound") }, ...SOUND_IDS.map((id) => ({ value: id, label: t(id) }))]}
                 onChange={(value) => setEventSound(eventId, value)}
                 style={{ width: 200 }}
               />
@@ -139,7 +140,10 @@ export function SoundSettingsSection({
         })}
       </SettingsGroup>
 
-      <SettingsGroup title={t("Preview")} action={<SecondaryButton onClick={restoreDefaults}>{t("Restore sound defaults")}</SecondaryButton>}>
+      <SettingsGroup
+        title={t("Preview")}
+        action={<SecondaryButton onClick={restoreDefaults}>{t("Restore sound defaults")}</SecondaryButton>}
+      >
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 10 }}>
           {SOUND_IDS.map((id) => (
             <SecondaryButton key={id} onClick={() => playNamedSound(id)}>

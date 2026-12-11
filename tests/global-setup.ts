@@ -91,15 +91,13 @@ export async function teardown(): Promise<void> {
   if (!owned || !server?.pid) return;
   try {
     process.kill(-server.pid, "SIGTERM");
-  } catch {
-  }
+  } catch {}
   const exited = new Promise<void>((resolve) => server?.on("exit", () => resolve()));
   const killer = new Promise<void>((resolve) =>
     setTimeout(() => {
       try {
         if (server?.pid) process.kill(-server.pid, "SIGKILL");
-      } catch {
-      }
+      } catch {}
       resolve();
     }, 10_000),
   );

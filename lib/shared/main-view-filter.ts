@@ -5,11 +5,7 @@ export function matchesMainViewQuery(query: string, fields: readonly string[]): 
   return fields.some((field) => field.toLowerCase().includes(query));
 }
 
-export function filterMainViewRows<T>(
-  rows: readonly T[],
-  query: string,
-  fieldsOf: MainViewRowOf<T>,
-): T[] {
+export function filterMainViewRows<T>(rows: readonly T[], query: string, fieldsOf: MainViewRowOf<T>): T[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return [...rows];
   return rows.filter((row) => matchesMainViewQuery(needle, fieldsOf(row)));

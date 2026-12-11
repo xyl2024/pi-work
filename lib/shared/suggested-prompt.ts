@@ -9,8 +9,7 @@ export interface SuggestedPromptEligibilityInput {
 }
 
 export type SuggestedPromptEligibilityDecision =
-  | { kind: "proceed" }
-  | { kind: "abandon"; reason: SuggestedPromptAbandonReason };
+  { kind: "proceed" } | { kind: "abandon"; reason: SuggestedPromptAbandonReason };
 
 export function decideSuggestedPromptEligibility(
   input: SuggestedPromptEligibilityInput,
@@ -25,9 +24,7 @@ export interface SuggestedPromptAdoptInput {
   suggestion: string | null | undefined;
 }
 
-export type SuggestedPromptAdoptDecision =
-  | { kind: "adopt"; text: string }
-  | { kind: "none" };
+export type SuggestedPromptAdoptDecision = { kind: "adopt"; text: string } | { kind: "none" };
 
 export function decideSuggestedPromptAdopt(input: SuggestedPromptAdoptInput): SuggestedPromptAdoptDecision {
   if (input.inputText.trim()) return { kind: "none" };
@@ -41,8 +38,7 @@ export const MAX_SUGGESTION_CHARS = 150;
 export type SuggestionCleanupReason = "empty-suggestion" | "suggestion-too-long";
 
 export type SuggestionCleanupDecision =
-  | { kind: "use"; suggestion: string }
-  | { kind: "abandon"; reason: SuggestionCleanupReason };
+  { kind: "use"; suggestion: string } | { kind: "abandon"; reason: SuggestionCleanupReason };
 
 const LEADING_MARKUP = /^[\s"'‘’“”「『`《\[#*\-–—>]+/;
 const TRAILING_MARKUP = /[\s"'‘’“”」』`》\]*_\];,.]+$/;
@@ -57,10 +53,7 @@ export function cleanSuggestion(raw: string | null | undefined): SuggestionClean
   return { kind: "use", suggestion };
 }
 
-export function resolveActivePath(
-  entries: readonly SessionEntry[],
-  leafId: string | null | undefined,
-): SessionEntry[] {
+export function resolveActivePath(entries: readonly SessionEntry[], leafId: string | null | undefined): SessionEntry[] {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   let cursor = leafId ? leafId : entries.at(-1)?.id;
   const path: SessionEntry[] = [];
@@ -75,28 +68,17 @@ export function resolveActivePath(
   return path.reverse();
 }
 
-const CONVERSATION_ENTRY_TYPES: ReadonlySet<string> = new Set([
-  "message",
-  "custom_message",
-  "branch_summary",
-]);
+const CONVERSATION_ENTRY_TYPES: ReadonlySet<string> = new Set(["message", "custom_message", "branch_summary"]);
 
 export function resolveSuggestionLeafId(path: readonly SessionEntry[]): string | null {
   return path.findLast((entry) => CONVERSATION_ENTRY_TYPES.has(entry.type))?.id ?? null;
 }
 
-export type NormalEndAbandonReason =
-  | "no-assistant-message"
-  | "turn-not-complete"
-  | "empty-assistant-text";
+export type NormalEndAbandonReason = "no-assistant-message" | "turn-not-complete" | "empty-assistant-text";
 
-export type NormalEndDecision =
-  | { kind: "proceed" }
-  | { kind: "abandon"; reason: NormalEndAbandonReason };
+export type NormalEndDecision = { kind: "proceed" } | { kind: "abandon"; reason: NormalEndAbandonReason };
 
-function isAssistantMessageEntry(
-  entry: SessionEntry,
-): entry is SessionMessageEntry & { message: AssistantMessage } {
+function isAssistantMessageEntry(entry: SessionEntry): entry is SessionMessageEntry & { message: AssistantMessage } {
   return entry.type === "message" && entry.message.role === "assistant";
 }
 
@@ -115,9 +97,7 @@ export interface SuggestedPromptContextEntry {
   text: string;
 }
 
-export function extractSuggestedPromptContext(
-  path: readonly SessionEntry[],
-): SuggestedPromptContextEntry[] {
+export function extractSuggestedPromptContext(path: readonly SessionEntry[]): SuggestedPromptContextEntry[] {
   const context: SuggestedPromptContextEntry[] = [];
   for (const entry of path) {
     if (entry.type !== "message") continue;

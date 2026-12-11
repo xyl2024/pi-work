@@ -33,18 +33,10 @@ function getServerSnapshot(): State {
   return EMPTY;
 }
 
-export function setSessionSandboxPolicy(
-  sessionId: string,
-  policy: SandboxPolicy,
-  background = false,
-): void {
+export function setSessionSandboxPolicy(sessionId: string, policy: SandboxPolicy, background = false): void {
   if (!sessionId) return;
   const existing = state.get(sessionId);
-  if (
-    existing
-    && sameSandboxPolicy(existing.policy, policy)
-    && existing.background === background
-  ) return;
+  if (existing && sameSandboxPolicy(existing.policy, policy) && existing.background === background) return;
   const next = new Map(state);
   next.set(sessionId, { policy, background });
   state = next;

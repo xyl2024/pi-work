@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  createPanelViewStore,
-  type PanelViewAdapter,
-  type PanelViewStore,
-} from "./panel-view-store";
+import { createPanelViewStore, type PanelViewAdapter, type PanelViewStore } from "./panel-view-store";
 import {
   MemoryConflictError,
   MemoryDisabledError,
@@ -565,8 +561,7 @@ const memoryAdapter: PanelViewAdapter<MemoryViewState, MemoryPage, void, void> =
   },
 };
 
-export const memoryPanel: PanelViewStore<MemoryViewState, MemoryPage, void> =
-  createPanelViewStore(memoryAdapter);
+export const memoryPanel: PanelViewStore<MemoryViewState, MemoryPage, void> = createPanelViewStore(memoryAdapter);
 
 registerMainViewLeaveGuard("memory", {
   dirty: () => isMemoryDirty(memoryPanel.get()),

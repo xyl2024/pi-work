@@ -21,10 +21,7 @@ import {
   SUBAGENT_PARENT_STOPPED,
   type SubagentTaskManager,
 } from "@/lib/server/subagent-tasks";
-import {
-  getSubagentTask,
-  type SubagentTask,
-} from "@/lib/server/subagent-store";
+import { getSubagentTask, type SubagentTask } from "@/lib/server/subagent-store";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { deleteSession } from "@/lib/server/sessions/mutations";
 import { cacheSessionPath } from "@/lib/server/sessions/reader";
@@ -85,16 +82,12 @@ function parentContext(parentSessionId: string): SubagentParentContext {
   };
 }
 
-async function run(
-  params: ExecuteParams,
-  parentSessionId: string,
-  signal?: AbortSignal,
-) {
+async function run(params: ExecuteParams, parentSessionId: string, signal?: AbortSignal) {
   return subagentTool.execute!("call-1", params, signal, undefined, fakeContext(parentSessionId));
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function setup(parentSessionId: string) {

@@ -33,8 +33,6 @@ describe("models config page kinds", () => {
 
   it("names the provider and model forms as edit forms", () => {
     expect(modelsConfigPageTitleKey({ kind: "provider", name: "openai" })).toBe("Edit provider");
-    expect(modelsConfigPageTitleKey({ kind: "model", providerName: "openai", index: 0 })).toBe(
-      "Edit model",
-    );
+    expect(modelsConfigPageTitleKey({ kind: "model", providerName: "openai", index: 0 })).toBe("Edit model");
   });
 });

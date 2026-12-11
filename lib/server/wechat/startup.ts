@@ -1,10 +1,5 @@
 import { tryBecomeMonitorHost } from "./monitor-lock";
-import {
-  createWeChatWorker,
-  listChannels,
-  registerWorker,
-  startChannel,
-} from "@/lib/server/channels";
+import { createWeChatWorker, listChannels, registerWorker, startChannel } from "@/lib/server/channels";
 import { createLogger } from "@/lib/server/logger";
 
 const log = createLogger("wechat/startup");
@@ -26,6 +21,9 @@ export function bootstrap(): void {
     if (channel.status === "connected") startChannel(channel.id);
   }
   if (channels.length > 0) {
-    log.info("channel workers ready", { count: channels.length, connected: channels.filter((c) => c.status === "connected").length });
+    log.info("channel workers ready", {
+      count: channels.length,
+      connected: channels.filter((c) => c.status === "connected").length,
+    });
   }
 }

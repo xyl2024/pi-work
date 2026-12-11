@@ -19,12 +19,8 @@ function hasTools(names: string[]) {
 
 describe("web tool prompt guidance", () => {
   it("only includes the guidance block for a tool the session actually has", () => {
-    expect(webToolGuidanceBlocks(hasTools([WEB_SEARCH_TOOL_NAME]))).toEqual([
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
-    ]);
-    expect(webToolGuidanceBlocks(hasTools([WEB_FETCH_TOOL_NAME]))).toEqual([
-      WEB_FETCH_SYSTEM_PROMPT_BLOCK,
-    ]);
+    expect(webToolGuidanceBlocks(hasTools([WEB_SEARCH_TOOL_NAME]))).toEqual([WEB_SEARCH_SYSTEM_PROMPT_BLOCK]);
+    expect(webToolGuidanceBlocks(hasTools([WEB_FETCH_TOOL_NAME]))).toEqual([WEB_FETCH_SYSTEM_PROMPT_BLOCK]);
     expect(webToolGuidanceBlocks(hasTools([]))).toEqual([]);
   });
 
@@ -38,7 +34,13 @@ describe("web tool prompt guidance", () => {
         sessionBlocks: ["session"],
         webBlocks: blocks,
       }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "session", WEB_SEARCH_SYSTEM_PROMPT_BLOCK, WEB_FETCH_SYSTEM_PROMPT_BLOCK]);
+    ).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "base",
+      "session",
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+      WEB_FETCH_SYSTEM_PROMPT_BLOCK,
+    ]);
   });
 
   it("appends only the web guidance in prefix mode, leaving the existing blocks untouched", () => {

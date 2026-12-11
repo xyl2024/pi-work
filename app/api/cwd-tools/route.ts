@@ -11,7 +11,7 @@ export async function GET(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const body = await req.json() as { cwd?: unknown; selection?: unknown };
+    const body = (await req.json()) as { cwd?: unknown; selection?: unknown };
     if (typeof body.cwd !== "string" || !body.cwd) {
       return NextResponse.json({ error: "cwd is required" }, { status: 400 });
     }

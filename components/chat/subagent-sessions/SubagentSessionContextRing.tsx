@@ -38,14 +38,9 @@ export function SubagentSessionContextRing({ context }: SubagentSessionContextRi
           `${tokens.toLocaleString()} / ${context.contextWindow.toLocaleString()} tokens`,
           ...(context.live ? [] : [t("Last recorded value")]),
         ]
-      : [
-          `${t("Context")}: ${t("Unknown")} / ${windowText}`,
-          unknownTooltipLine,
-        ];
+      : [`${t("Context")}: ${t("Unknown")} / ${windowText}`, unknownTooltipLine];
 
-  const valueText = known
-    ? `${formatPercent(percent)} · ${formatContextTokensK(tokens)} / ${windowText}`
-    : "—";
+  const valueText = known ? `${formatPercent(percent)} · ${formatContextTokensK(tokens)} / ${windowText}` : "—";
   const ringColor = known ? "var(--accent)" : "var(--text-muted)";
 
   return (
@@ -86,7 +81,10 @@ export function SubagentSessionContextRing({ context }: SubagentSessionContextRi
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={CIRCUMFERENCE * (1 - percent / 100)}
             transform="rotate(-90 8 8)"
-            style={{ transition: "stroke-dashoffset var(--dur-slow) var(--ease-standard), stroke var(--dur-base) var(--ease-standard)" }}
+            style={{
+              transition:
+                "stroke-dashoffset var(--dur-slow) var(--ease-standard), stroke var(--dur-base) var(--ease-standard)",
+            }}
           />
         </svg>
         <span style={{ fontWeight: 600 }}>{valueText}</span>

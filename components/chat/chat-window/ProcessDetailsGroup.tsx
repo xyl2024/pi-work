@@ -70,20 +70,12 @@ export function ProcessDetailsGroup({
   const visibleItems = items.slice(foldWindow.start, foldWindow.end);
 
   const durationText =
-    turnDuration && turnDuration.endMs !== undefined
-      ? formatDuration(turnDuration.endMs - turnDuration.startMs)
-      : null;
+    turnDuration && turnDuration.endMs !== undefined ? formatDuration(turnDuration.endMs - turnDuration.startMs) : null;
   const headline = durationText
-    ? t("Turn summary")
-        .replace("{duration}", durationText)
-        .replace("{count}", String(total))
+    ? t("Turn summary").replace("{duration}", durationText).replace("{count}", String(total))
     : t("{n} messages").replace("{n}", String(total));
 
-  const bodyHeight = collapsed
-    ? 0
-    : motion === "instant"
-      ? "auto"
-      : (contentHeight ?? "auto");
+  const bodyHeight = collapsed ? 0 : motion === "instant" ? "auto" : (contentHeight ?? "auto");
 
   return (
     <div ref={rootRef} style={{ marginBottom: 0 }}>
@@ -130,7 +122,9 @@ export function ProcessDetailsGroup({
         >
           <polyline points="4 2.5 7.5 6 4 9.5" />
         </svg>
-        <span style={{ minWidth: 0, flex: "1 1 auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span
+          style={{ minWidth: 0, flex: "1 1 auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
           {headline}
         </span>
         {actions.length > 0 && (

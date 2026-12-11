@@ -39,14 +39,16 @@ function sandbox(): { agentDir: string } {
 }
 
 function headerLine(id: string, extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    type: "session",
-    version: 3,
-    id,
-    timestamp: "2026-01-02T03:04:05.000Z",
-    cwd: "/tmp/project",
-    ...extra,
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "session",
+      version: 3,
+      id,
+      timestamp: "2026-01-02T03:04:05.000Z",
+      cwd: "/tmp/project",
+      ...extra,
+    }) + "\n"
+  );
 }
 
 function writeSession(agentDir: string, fileName: string, header: string, ...lines: string[]): string {
@@ -126,19 +128,20 @@ describe("readSessionDetails: no global session scan", () => {
 });
 
 describe("firstMessage never carries pi's placeholder", () => {
-  const imageOnlyMessage = JSON.stringify({
-    type: "message",
-    id: "m1",
-    parentId: null,
-    timestamp: "2026-01-02T03:04:06.000Z",
-    message: {
-      role: "user",
-      timestamp: 1,
-      content: [{ type: "image", data: "AAAA", mimeType: "image/png" }],
-    },
-  }) + "\n";
+  const imageOnlyMessage =
+    JSON.stringify({
+      type: "message",
+      id: "m1",
+      parentId: null,
+      timestamp: "2026-01-02T03:04:06.000Z",
+      message: {
+        role: "user",
+        timestamp: 1,
+        content: [{ type: "image", data: "AAAA", mimeType: "image/png" }],
+      },
+    }) + "\n";
 
-  it("header-only listing reports \"\" for an image-only first turn and for an empty file", async () => {
+  it('header-only listing reports "" for an image-only first turn and for an empty file', async () => {
     const { agentDir } = sandbox();
     writeSession(agentDir, "image.jsonl", headerLine("image-1"), imageOnlyMessage);
     writeSession(agentDir, "header.jsonl", headerLine("header-1"));
@@ -151,7 +154,7 @@ describe("firstMessage never carries pi's placeholder", () => {
     expect(byId.get("header-1")).toBe("");
   });
 
-  it("readSessionDetails reports \"\" for an image-only first turn", async () => {
+  it('readSessionDetails reports "" for an image-only first turn', async () => {
     const { agentDir } = sandbox();
     writeSession(agentDir, "image.jsonl", headerLine("image-2"), imageOnlyMessage);
     clearCaches();
@@ -164,25 +167,27 @@ describe("firstMessage never carries pi's placeholder", () => {
 describe("the first user message is found past a huge system-prompt entry", () => {
   it("keeps scanning past an entry larger than one chunk", async () => {
     const { agentDir } = sandbox();
-    const systemEntry = JSON.stringify({
-      type: "message",
-      id: "s1",
-      parentId: null,
-      timestamp: "2026-01-02T03:04:06.000Z",
-      message: {
-        role: "system",
-        content: "",
-        sections: [{ title: "identity", body: "y".repeat(40 * 1024) }],
-        timestamp: 1,
-      },
-    }) + "\n";
-    const userEntry = JSON.stringify({
-      type: "message",
-      id: "u1",
-      parentId: "s1",
-      timestamp: "2026-01-02T03:04:07.000Z",
-      message: { role: "user", timestamp: 2, content: [{ type: "text", text: "move the language switch" }] },
-    }) + "\n";
+    const systemEntry =
+      JSON.stringify({
+        type: "message",
+        id: "s1",
+        parentId: null,
+        timestamp: "2026-01-02T03:04:06.000Z",
+        message: {
+          role: "system",
+          content: "",
+          sections: [{ title: "identity", body: "y".repeat(40 * 1024) }],
+          timestamp: 1,
+        },
+      }) + "\n";
+    const userEntry =
+      JSON.stringify({
+        type: "message",
+        id: "u1",
+        parentId: "s1",
+        timestamp: "2026-01-02T03:04:07.000Z",
+        message: { role: "user", timestamp: 2, content: [{ type: "text", text: "move the language switch" }] },
+      }) + "\n";
     writeSession(agentDir, "deep.jsonl", headerLine("deep-1"), systemEntry, userEntry);
     clearCaches();
 
@@ -192,36 +197,90 @@ describe("the first user message is found past a huge system-prompt entry", () =
 });
 
 describe("session change markers", () => {
-  function messageLine(id: string, parentId: string | null, role: "user" | "assistant", text: string, timestamp: string): string {
-    return JSON.stringify({
-      type: "message",
-      id,
-      parentId,
-      timestamp,
-      message: {
-        role,
-        ...(role === "assistant" ? { model: "test-model", provider: "test-provider" } : {}),
-        timestamp: 1,
-        content: [{ type: "text", text }],
-      },
-    }) + "\n";
+  function messageLine(
+    id: string,
+    parentId: string | null,
+    role: "user" | "assistant",
+    text: string,
+    timestamp: string,
+  ): string {
+    return (
+      JSON.stringify({
+        type: "message",
+        id,
+        parentId,
+        timestamp,
+        message: {
+          role,
+          ...(role === "assistant" ? { model: "test-model", provider: "test-provider" } : {}),
+          timestamp: 1,
+          content: [{ type: "text", text }],
+        },
+      }) + "\n"
+    );
   }
 
   it("collects model and thinking-level changes in tree order, anchored to the next visible message", async () => {
     const { agentDir } = sandbox();
     const user1 = messageLine("u1", null, "user", "one", "2026-01-02T03:04:06.000Z");
-    const model1 = JSON.stringify({ type: "model_change", id: "mc1", parentId: "u1", timestamp: "2026-01-02T03:04:07.000Z", provider: "anthropic", modelId: "claude-x" }) + "\n";
+    const model1 =
+      JSON.stringify({
+        type: "model_change",
+        id: "mc1",
+        parentId: "u1",
+        timestamp: "2026-01-02T03:04:07.000Z",
+        provider: "anthropic",
+        modelId: "claude-x",
+      }) + "\n";
     const user2 = messageLine("u2", "mc1", "user", "two", "2026-01-02T03:04:08.000Z");
-    const thinking1 = JSON.stringify({ type: "thinking_level_change", id: "tl1", parentId: "u2", timestamp: "2026-01-02T03:04:09.000Z", thinkingLevel: "high" }) + "\n";
+    const thinking1 =
+      JSON.stringify({
+        type: "thinking_level_change",
+        id: "tl1",
+        parentId: "u2",
+        timestamp: "2026-01-02T03:04:09.000Z",
+        thinkingLevel: "high",
+      }) + "\n";
     const assistant1 = messageLine("a1", "tl1", "assistant", "three", "2026-01-02T03:04:10.000Z");
-    const model2 = JSON.stringify({ type: "model_change", id: "mc2", parentId: "a1", timestamp: "2026-01-02T03:04:11.000Z", provider: "openai", modelId: "gpt-x" }) + "\n";
-    writeSession(agentDir, "changes.jsonl", headerLine("changes-1"), user1, model1, user2, thinking1, assistant1, model2);
+    const model2 =
+      JSON.stringify({
+        type: "model_change",
+        id: "mc2",
+        parentId: "a1",
+        timestamp: "2026-01-02T03:04:11.000Z",
+        provider: "openai",
+        modelId: "gpt-x",
+      }) + "\n";
+    writeSession(
+      agentDir,
+      "changes.jsonl",
+      headerLine("changes-1"),
+      user1,
+      model1,
+      user2,
+      thinking1,
+      assistant1,
+      model2,
+    );
     clearCaches();
 
     const details = await readSessionDetails("changes-1");
     expect(details?.context.changeMarkers).toEqual([
-      { entryId: "mc1", kind: "model", provider: "anthropic", modelId: "claude-x", beforeMessageEntryId: "u2", timestamp: "2026-01-02T03:04:07.000Z" },
-      { entryId: "tl1", kind: "thinking_level", thinkingLevel: "high", beforeMessageEntryId: "a1", timestamp: "2026-01-02T03:04:09.000Z" },
+      {
+        entryId: "mc1",
+        kind: "model",
+        provider: "anthropic",
+        modelId: "claude-x",
+        beforeMessageEntryId: "u2",
+        timestamp: "2026-01-02T03:04:07.000Z",
+      },
+      {
+        entryId: "tl1",
+        kind: "thinking_level",
+        thinkingLevel: "high",
+        beforeMessageEntryId: "a1",
+        timestamp: "2026-01-02T03:04:09.000Z",
+      },
       { entryId: "mc2", kind: "model", provider: "openai", modelId: "gpt-x", timestamp: "2026-01-02T03:04:11.000Z" },
     ]);
   });
@@ -229,14 +288,27 @@ describe("session change markers", () => {
   it("collects a thinking-level change anchored to the next visible message", async () => {
     const { agentDir } = sandbox();
     const user1 = messageLine("u1", null, "user", "one", "2026-01-02T03:04:06.000Z");
-    const thinking1 = JSON.stringify({ type: "thinking_level_change", id: "tl1", parentId: "u1", timestamp: "2026-01-02T03:04:07.000Z", thinkingLevel: "medium" }) + "\n";
+    const thinking1 =
+      JSON.stringify({
+        type: "thinking_level_change",
+        id: "tl1",
+        parentId: "u1",
+        timestamp: "2026-01-02T03:04:07.000Z",
+        thinkingLevel: "medium",
+      }) + "\n";
     const assistant1 = messageLine("a1", "tl1", "assistant", "two", "2026-01-02T03:04:08.000Z");
     writeSession(agentDir, "thinking.jsonl", headerLine("thinking-1"), user1, thinking1, assistant1);
     clearCaches();
 
     const details = await readSessionDetails("thinking-1");
     expect(details?.context.changeMarkers).toEqual([
-      { entryId: "tl1", kind: "thinking_level", thinkingLevel: "medium", beforeMessageEntryId: "a1", timestamp: "2026-01-02T03:04:07.000Z" },
+      {
+        entryId: "tl1",
+        kind: "thinking_level",
+        thinkingLevel: "medium",
+        beforeMessageEntryId: "a1",
+        timestamp: "2026-01-02T03:04:07.000Z",
+      },
     ]);
   });
 

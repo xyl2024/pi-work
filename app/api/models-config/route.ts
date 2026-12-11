@@ -34,9 +34,10 @@ export async function GET() {
   const startedAt = Date.now();
   try {
     const data = readModelsJson();
-    const providers = data.providers && typeof data.providers === "object"
-      ? Object.keys(data.providers as Record<string, unknown>).length
-      : 0;
+    const providers =
+      data.providers && typeof data.providers === "object"
+        ? Object.keys(data.providers as Record<string, unknown>).length
+        : 0;
     log.info("models config read", {
       path: getModelsPath(),
       providers,
@@ -52,12 +53,13 @@ export async function GET() {
 export async function PUT(req: Request) {
   const startedAt = Date.now();
   try {
-    const body = await req.json() as Record<string, unknown>;
+    const body = (await req.json()) as Record<string, unknown>;
     writeModelsJson(body);
     const runtimeRefreshed = await refreshAuditModelRuntime();
-    const providers = body.providers && typeof body.providers === "object"
-      ? Object.keys(body.providers as Record<string, unknown>).length
-      : 0;
+    const providers =
+      body.providers && typeof body.providers === "object"
+        ? Object.keys(body.providers as Record<string, unknown>).length
+        : 0;
     log.info("models config written", {
       path: getModelsPath(),
       providers,

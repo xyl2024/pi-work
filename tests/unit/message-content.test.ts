@@ -8,13 +8,7 @@ import {
   extractToolResultContent,
   imageContentSrc,
 } from "@/lib/shared/message-content";
-import type {
-  AssistantMessage,
-  CustomMessage,
-  ImageContent,
-  ToolResultMessage,
-  UserMessage,
-} from "@/lib/shared/types";
+import type { AssistantMessage, CustomMessage, ImageContent, ToolResultMessage, UserMessage } from "@/lib/shared/types";
 
 const image = (data: string): ImageContent => ({
   type: "image",
@@ -50,14 +44,9 @@ describe("extractMessageText", () => {
   });
 
   it("drops a user message's image blocks", () => {
-    expect(
-      extractMessageText(
-        userMessage([
-          { type: "text", text: "look at this" },
-          image("AAAA"),
-        ]),
-      ),
-    ).toBe("look at this");
+    expect(extractMessageText(userMessage([{ type: "text", text: "look at this" }, image("AAAA")]))).toBe(
+      "look at this",
+    );
   });
 
   it("joins an assistant message's text blocks and ignores thinking / tool calls", () => {
@@ -77,11 +66,7 @@ describe("extractMessageText", () => {
   it("joins a toolResult message's text blocks", () => {
     expect(
       extractMessageText(
-        toolResultMessage([
-          { type: "text", text: "line one" },
-          { type: "text", text: "line two" },
-          image("CCCC"),
-        ]),
+        toolResultMessage([{ type: "text", text: "line one" }, { type: "text", text: "line two" }, image("CCCC")]),
       ),
     ).toBe("line one\nline two");
   });
@@ -101,7 +86,10 @@ describe("extractMessageText", () => {
       role: "custom",
       customType: "note",
       display: true,
-      content: [{ type: "text", text: "a" }, { type: "text", text: "b" }],
+      content: [
+        { type: "text", text: "a" },
+        { type: "text", text: "b" },
+      ],
     };
     expect(extractMessageText(stringCustom)).toBe("note text");
     expect(extractMessageText(blocksCustom)).toBe("a\nb");
@@ -110,11 +98,7 @@ describe("extractMessageText", () => {
 
 describe("extractMessageImages / countImages", () => {
   it("returns a user message's image blocks in order", () => {
-    const message = userMessage([
-      { type: "text", text: "see" },
-      image("AAAA"),
-      image("BBBB"),
-    ]);
+    const message = userMessage([{ type: "text", text: "see" }, image("AAAA"), image("BBBB")]);
     expect(extractMessageImages(message).map((block) => block.source.data)).toEqual(["AAAA", "BBBB"]);
     expect(countImages(message)).toBe(2);
   });
@@ -149,11 +133,7 @@ describe("countContentChars", () => {
   });
 
   it("counts an empty tool-call input as its serialized empty object", () => {
-    expect(
-      countContentChars([
-        { type: "toolCall", toolCallId: "call-1", toolName: "read", input: {} },
-      ]),
-    ).toBe(2);
+    expect(countContentChars([{ type: "toolCall", toolCallId: "call-1", toolName: "read", input: {} }])).toBe(2);
   });
 
   it("ignores image blocks and returns 0 for no blocks", () => {
@@ -194,9 +174,7 @@ describe("extractToolResultContent", () => {
   });
 
   it("returns images and empty text for an image-only result", () => {
-    const projected = extractToolResultContent(
-      toolResultMessage([image("AAAA"), image("BBBB")]),
-    );
+    const projected = extractToolResultContent(toolResultMessage([image("AAAA"), image("BBBB")]));
     expect(projected.text).toBe("");
     expect(projected.images.map((block) => block.source.data)).toEqual(["AAAA", "BBBB"]);
   });
@@ -230,9 +208,9 @@ describe("imageContentSrc", () => {
   });
 
   it("falls back to the legacy flat image shape", () => {
-    expect(
-      imageContentSrc({ type: "image", data: "BBBB", mimeType: "image/jpeg" } as unknown as ImageContent),
-    ).toBe("data:image/jpeg;base64,BBBB");
+    expect(imageContentSrc({ type: "image", data: "BBBB", mimeType: "image/jpeg" } as unknown as ImageContent)).toBe(
+      "data:image/jpeg;base64,BBBB",
+    );
   });
 
   it("returns an empty string when no source data is present", () => {

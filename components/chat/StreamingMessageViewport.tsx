@@ -18,12 +18,24 @@ interface Props {
   onHeightIncrease?: (heightDelta: number) => void;
 }
 
-export function StreamingMessageViewport({ tabId, streaming, maxHeight, children, userScrollingUpRef, onResumeAutoScroll, onHeightIncrease }: Props) {
+export function StreamingMessageViewport({
+  tabId,
+  streaming,
+  maxHeight,
+  children,
+  userScrollingUpRef,
+  onResumeAutoScroll,
+  onHeightIncrease,
+}: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousViewportHeightRef = useRef<number | null>(null);
   const reader = useMemo(() => streaming ?? tabStreamingReader(tabId), [streaming, tabId]);
-  const { streamingMessage } = useSyncExternalStore(reader.subscribe, reader.getSnapshot, () => EMPTY_STREAMING_SNAPSHOT);
+  const { streamingMessage } = useSyncExternalStore(
+    reader.subscribe,
+    reader.getSnapshot,
+    () => EMPTY_STREAMING_SNAPSHOT,
+  );
   const scrollbarDragRef = useRef(false);
   const touchStartYRef = useRef<number | null>(null);
 
@@ -53,55 +65,64 @@ export function StreamingMessageViewport({ tabId, streaming, maxHeight, children
     scrollbarDragRef.current = false;
   }, []);
 
-  const handleWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
-    if (event.deltaY < 0) {
-      userScrollingUpRef.current = true;
-      return;
-    }
-    if (event.deltaY > 0 && userScrollingUpRef.current) {
-      const viewport = viewportRef.current;
-      if (!viewport) return;
-      const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-      if (distanceFromBottom <= BOTTOM_THRESHOLD_PX) {
-        userScrollingUpRef.current = false;
-        onResumeAutoScroll?.();
+  const handleWheel = useCallback(
+    (event: React.WheelEvent<HTMLDivElement>) => {
+      if (event.deltaY < 0) {
+        userScrollingUpRef.current = true;
+        return;
       }
-    }
-  }, [onResumeAutoScroll, userScrollingUpRef]);
+      if (event.deltaY > 0 && userScrollingUpRef.current) {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+        const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+        if (distanceFromBottom <= BOTTOM_THRESHOLD_PX) {
+          userScrollingUpRef.current = false;
+          onResumeAutoScroll?.();
+        }
+      }
+    },
+    [onResumeAutoScroll, userScrollingUpRef],
+  );
 
   const handleTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     touchStartYRef.current = event.touches[0]?.clientY ?? null;
   }, []);
 
-  const handleTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
-    const touchStartY = touchStartYRef.current;
-    const touchCurrentY = event.touches[0]?.clientY;
-    if (touchStartY === null || touchCurrentY === undefined) return;
-    if (!isUpwardTouchScroll({ touchStartY, touchCurrentY })) return;
-    userScrollingUpRef.current = true;
-  }, [userScrollingUpRef]);
+  const handleTouchMove = useCallback(
+    (event: React.TouchEvent<HTMLDivElement>) => {
+      const touchStartY = touchStartYRef.current;
+      const touchCurrentY = event.touches[0]?.clientY;
+      if (touchStartY === null || touchCurrentY === undefined) return;
+      if (!isUpwardTouchScroll({ touchStartY, touchCurrentY })) return;
+      userScrollingUpRef.current = true;
+    },
+    [userScrollingUpRef],
+  );
 
   const handleTouchEnd = useCallback(() => {
     touchStartYRef.current = null;
   }, []);
 
-  const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const scrollingKeys = ["ArrowUp", "PageUp", "Home", "ArrowDown", "PageDown", "End"];
-    if (!scrollingKeys.includes(event.key)) return;
-    if (event.key === "ArrowUp" || event.key === "PageUp" || event.key === "Home") {
-      userScrollingUpRef.current = true;
-      return;
-    }
-    if (userScrollingUpRef.current) {
-      const viewport = viewportRef.current;
-      if (!viewport) return;
-      const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-      if (distanceFromBottom <= BOTTOM_THRESHOLD_PX) {
-        userScrollingUpRef.current = false;
-        onResumeAutoScroll?.();
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const scrollingKeys = ["ArrowUp", "PageUp", "Home", "ArrowDown", "PageDown", "End"];
+      if (!scrollingKeys.includes(event.key)) return;
+      if (event.key === "ArrowUp" || event.key === "PageUp" || event.key === "Home") {
+        userScrollingUpRef.current = true;
+        return;
       }
-    }
-  }, [onResumeAutoScroll, userScrollingUpRef]);
+      if (userScrollingUpRef.current) {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+        const distanceFromBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+        if (distanceFromBottom <= BOTTOM_THRESHOLD_PX) {
+          userScrollingUpRef.current = false;
+          onResumeAutoScroll?.();
+        }
+      }
+    },
+    [onResumeAutoScroll, userScrollingUpRef],
+  );
 
   const scrollToBottom = useCallback(() => {
     const viewport = viewportRef.current;
@@ -120,20 +141,23 @@ export function StreamingMessageViewport({ tabId, streaming, maxHeight, children
     return firstFrame;
   }, [syncScrollToBottom]);
 
-  const handleResize = useCallback((entries: ResizeObserverEntry[]) => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
+  const handleResize = useCallback(
+    (entries: ResizeObserverEntry[]) => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
 
-    if (entries.some((entry) => entry.target === viewport)) {
-      const height = viewport.offsetHeight;
-      const previousHeight = previousViewportHeightRef.current ?? 0;
-      const heightDelta = height - previousHeight;
-      previousViewportHeightRef.current = height;
-      if (heightDelta > 0) onHeightIncrease?.(heightDelta);
-    }
+      if (entries.some((entry) => entry.target === viewport)) {
+        const height = viewport.offsetHeight;
+        const previousHeight = previousViewportHeightRef.current ?? 0;
+        const heightDelta = height - previousHeight;
+        previousViewportHeightRef.current = height;
+        if (heightDelta > 0) onHeightIncrease?.(heightDelta);
+      }
 
-    scheduleScrollToBottom();
-  }, [onHeightIncrease, scheduleScrollToBottom]);
+      scheduleScrollToBottom();
+    },
+    [onHeightIncrease, scheduleScrollToBottom],
+  );
 
   useEffect(() => {
     const content = contentRef.current;
@@ -173,7 +197,9 @@ export function StreamingMessageViewport({ tabId, streaming, maxHeight, children
         marginBottom: STREAMING_VIEWPORT_MARGIN_BOTTOM_PX,
       }}
     >
-      <div ref={contentRef} className="streaming-message-viewport-content">{children}</div>
+      <div ref={contentRef} className="streaming-message-viewport-content">
+        {children}
+      </div>
     </div>
   );
 }

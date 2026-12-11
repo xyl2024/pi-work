@@ -65,12 +65,14 @@ function parseRetry(raw: unknown): AgentRetryConfig {
   const obj = raw;
   return {
     enabled: typeof obj.enabled === "boolean" ? obj.enabled : DEFAULT_AGENT_RETRY.enabled,
-    maxRetries: typeof obj.maxRetries === "number" && Number.isFinite(obj.maxRetries) && obj.maxRetries >= 0
-      ? obj.maxRetries
-      : DEFAULT_AGENT_RETRY.maxRetries,
-    baseDelayMs: typeof obj.baseDelayMs === "number" && Number.isFinite(obj.baseDelayMs) && obj.baseDelayMs >= 0
-      ? obj.baseDelayMs
-      : DEFAULT_AGENT_RETRY.baseDelayMs,
+    maxRetries:
+      typeof obj.maxRetries === "number" && Number.isFinite(obj.maxRetries) && obj.maxRetries >= 0
+        ? obj.maxRetries
+        : DEFAULT_AGENT_RETRY.maxRetries,
+    baseDelayMs:
+      typeof obj.baseDelayMs === "number" && Number.isFinite(obj.baseDelayMs) && obj.baseDelayMs >= 0
+        ? obj.baseDelayMs
+        : DEFAULT_AGENT_RETRY.baseDelayMs,
     provider: parseProviderRetry(obj.provider),
   };
 }
@@ -134,8 +136,7 @@ async function writeRawSettingsAtomic(next: Record<string, unknown>): Promise<vo
     log.error("agent settings write failed", { path, tmpPath, error: String(err) });
     try {
       if (existsSync(tmpPath)) unlinkSync(tmpPath);
-    } catch {
-    }
+    } catch {}
     throw err;
   }
 }
@@ -245,8 +246,12 @@ export async function writeAgentCompaction(next: CompactionConfig): Promise<Reco
 export async function resetAgentCompaction(): Promise<Record<string, unknown>> {
   const current = await readRawSettings();
   if (!isPlainObject(current.compaction)) return current;
-  const { enabled: _enabled, reserveTokens: _reserveTokens, keepRecentTokens: _keepRecentTokens, ...rest } =
-    current.compaction;
+  const {
+    enabled: _enabled,
+    reserveTokens: _reserveTokens,
+    keepRecentTokens: _keepRecentTokens,
+    ...rest
+  } = current.compaction;
   void _enabled;
   void _reserveTokens;
   void _keepRecentTokens;

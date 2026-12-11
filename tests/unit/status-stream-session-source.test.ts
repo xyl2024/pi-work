@@ -3,11 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import {
-  getRegistry,
-  registerSessionRuntime,
-  unregisterSessionRuntime,
-} from "@/lib/server/session-registry";
+import { getRegistry, registerSessionRuntime, unregisterSessionRuntime } from "@/lib/server/session-registry";
 import { invalidateSessionListCache } from "@/lib/server/session-reader";
 import { createStatusSources } from "@/lib/server/status-stream/sources";
 import { onStatusChange } from "@/lib/server/status-stream/events";
@@ -46,23 +42,27 @@ afterEach(() => {
 });
 
 function headerLine(id: string, cwd: string): string {
-  return JSON.stringify({
-    type: "session",
-    version: 3,
-    id,
-    timestamp: "2026-01-02T03:04:05.000Z",
-    cwd,
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "session",
+      version: 3,
+      id,
+      timestamp: "2026-01-02T03:04:05.000Z",
+      cwd,
+    }) + "\n"
+  );
 }
 
 function messageLine(id: string, text: string): string {
-  return JSON.stringify({
-    type: "message",
-    id,
-    parentId: null,
-    timestamp: "2026-01-02T03:04:06.000Z",
-    message: { role: "user", timestamp: 1, content: [{ type: "text", text }] },
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "message",
+      id,
+      parentId: null,
+      timestamp: "2026-01-02T03:04:06.000Z",
+      message: { role: "user", timestamp: 1, content: [{ type: "text", text }] },
+    }) + "\n"
+  );
 }
 
 function writeSession(id: string, cwd: string, text: string): void {
@@ -88,9 +88,7 @@ describe("session status source", () => {
 
     const status = await sessionSnapshot();
 
-    expect(status.active).toEqual([
-      { id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" },
-    ]);
+    expect(status.active).toEqual([{ id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" }]);
     expect(status.sessions).toEqual([
       { id: "alpha", running: true },
       { id: "beta", running: false },

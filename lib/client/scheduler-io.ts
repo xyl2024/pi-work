@@ -22,8 +22,7 @@ async function request<T>(input: string, init?: RequestInit): Promise<T> {
     try {
       const data = (await res.json()) as { error?: string };
       if (data?.error) detail = data.error;
-    } catch {
-    }
+    } catch {}
     throw new Error(detail);
   }
   if (res.status === 204) return undefined as T;
@@ -36,9 +35,7 @@ export async function fetchScheduledTasks(): Promise<ScheduledTask[]> {
 }
 
 export async function fetchTaskRuns(taskId: string): Promise<TaskRun[]> {
-  const data = await request<{ runs?: TaskRun[] }>(
-    `/api/scheduled-tasks/${encodeURIComponent(taskId)}/runs`,
-  );
+  const data = await request<{ runs?: TaskRun[] }>(`/api/scheduled-tasks/${encodeURIComponent(taskId)}/runs`);
   return data.runs ?? [];
 }
 

@@ -88,7 +88,9 @@ export function SubagentEditor({
   const [error, setError] = useState<string | null>(null);
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
-  useEffect(() => { setPortalEl(document.body); }, []);
+  useEffect(() => {
+    setPortalEl(document.body);
+  }, []);
   const { requestClose, backdropStyle, panelStyle, isVisible } = useModalAnimation({
     isOpen: portalEl !== null,
     onClose,
@@ -114,11 +116,17 @@ export function SubagentEditor({
     }
     const timeoutMinutes = Number(draft.timeoutMinutes);
     const timeoutMs = Math.round(timeoutMinutes * 60_000);
-    if (!Number.isFinite(timeoutMinutes) || timeoutMs < MIN_SUBAGENT_TIMEOUT_MS || timeoutMs > MAX_SUBAGENT_TIMEOUT_MS) {
-      setError(t("Timeout must be between {min} and {max} minutes.", {
-        min: Math.ceil(MIN_SUBAGENT_TIMEOUT_MS / 60_000),
-        max: Math.round(MAX_SUBAGENT_TIMEOUT_MS / 60_000),
-      }));
+    if (
+      !Number.isFinite(timeoutMinutes) ||
+      timeoutMs < MIN_SUBAGENT_TIMEOUT_MS ||
+      timeoutMs > MAX_SUBAGENT_TIMEOUT_MS
+    ) {
+      setError(
+        t("Timeout must be between {min} and {max} minutes.", {
+          min: Math.ceil(MIN_SUBAGENT_TIMEOUT_MS / 60_000),
+          max: Math.round(MAX_SUBAGENT_TIMEOUT_MS / 60_000),
+        }),
+      );
       return;
     }
 
@@ -141,7 +149,7 @@ export function SubagentEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await response.json().catch(() => ({})) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
         setError(data.error ?? t("Failed to save subagent"));
         return;
@@ -162,7 +170,9 @@ export function SubagentEditor({
       aria-modal="true"
       aria-label={isNew ? t("New subagent") : t("Edit subagent")}
       style={backdropStyle}
-      onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) requestClose();
+      }}
     >
       <div
         style={{
@@ -179,15 +189,48 @@ export function SubagentEditor({
         }}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div style={{ display: "flex", alignItems: "center", padding: "12px 16px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
-          <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{isNew ? t("New subagent") : t("Edit subagent")}</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            padding: "12px 16px",
+            borderBottom: "1px solid var(--border)",
+            flexShrink: 0,
+          }}
+        >
+          <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>
+            {isNew ? t("New subagent") : t("Edit subagent")}
+          </span>
           <button
             type="button"
             onClick={requestClose}
             aria-label={t("Close")}
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, padding: 0, background: "none", border: "none", borderRadius: 6, color: "var(--text-dim)", cursor: "pointer" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 24,
+              height: 24,
+              padding: 0,
+              background: "none",
+              border: "none",
+              borderRadius: 6,
+              color: "var(--text-dim)",
+              cursor: "pointer",
+            }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="4" y1="4" x2="20" y2="20" /><line x1="20" y1="4" x2="4" y2="20" /></svg>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <line x1="4" y1="4" x2="20" y2="20" />
+              <line x1="20" y1="4" x2="4" y2="20" />
+            </svg>
           </button>
         </div>
 
@@ -281,7 +324,9 @@ export function SubagentEditor({
           </Field>
           <div style={{ fontSize: 10, color: "var(--text-dim)", marginTop: -8 }}>
             {draft.inheritSystemPrompt
-              ? t("The child starts with a verbatim copy of the parent's current system prompt. The text above is kept as the fallback.")
+              ? t(
+                  "The child starts with a verbatim copy of the parent's current system prompt. The text above is kept as the fallback.",
+                )
               : t("The child's working directory is appended automatically at run time.")}
           </div>
 
@@ -296,15 +341,36 @@ export function SubagentEditor({
           </div>
 
           {error && (
-            <div style={{ fontSize: 12, color: "var(--error)", padding: "8px 10px", border: "1px solid var(--error)", borderRadius: 8 }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--error)",
+                padding: "8px 10px",
+                border: "1px solid var(--error)",
+                borderRadius: 8,
+              }}
+            >
               {error}
             </div>
           )}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 16px", borderTop: "1px solid var(--border)", flexShrink: 0 }}>
-          <SecondaryButton onClick={requestClose} disabled={saving}>{t("Cancel")}</SecondaryButton>
-          <PrimaryButton onClick={() => void save()} disabled={saving}>{saving ? t("Saving...") : t("Save")}</PrimaryButton>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 8,
+            padding: "10px 16px",
+            borderTop: "1px solid var(--border)",
+            flexShrink: 0,
+          }}
+        >
+          <SecondaryButton onClick={requestClose} disabled={saving}>
+            {t("Cancel")}
+          </SecondaryButton>
+          <PrimaryButton onClick={() => void save()} disabled={saving}>
+            {saving ? t("Saving...") : t("Save")}
+          </PrimaryButton>
         </div>
       </div>
     </div>,

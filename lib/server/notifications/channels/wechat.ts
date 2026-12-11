@@ -38,9 +38,10 @@ const wechatChannel: NotificationChannel = {
       throw new Error(msg);
     }
 
-    const body = payload.detail && payload.text && payload.detail.startsWith(payload.text)
-      ? payload.detail
-      : [payload.text, payload.detail ? `\n${payload.detail.slice(0, 500)}` : ""].join("\n");
+    const body =
+      payload.detail && payload.text && payload.detail.startsWith(payload.text)
+        ? payload.detail
+        : [payload.text, payload.detail ? `\n${payload.detail.slice(0, 500)}` : ""].join("\n");
     const text = [`【${payload.taskName}】`, "", body].join("\n");
 
     const clientId = api.newClientId();

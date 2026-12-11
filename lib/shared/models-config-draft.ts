@@ -19,11 +19,7 @@ export interface ModelsConfigProviderRawEdit {
 }
 
 export type ModelsConfigProblemReason =
-  | "syntax"
-  | "not-object"
-  | "provider-name"
-  | "provider-name-conflict"
-  | "empty-model-id";
+  "syntax" | "not-object" | "provider-name" | "provider-name-conflict" | "empty-model-id";
 
 export interface ModelsConfigProblemLocation {
   providerName: string | null;

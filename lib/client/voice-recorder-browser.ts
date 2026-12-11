@@ -82,9 +82,7 @@ export function createBrowserVoiceRecorderAdapter(): VoiceRecorderAdapter {
   };
 }
 
-export function createBrowserVoiceRecorder(
-  options: Pick<VoiceRecorderOptions, "onAutoStop"> = {},
-): VoiceRecorder {
+export function createBrowserVoiceRecorder(options: Pick<VoiceRecorderOptions, "onAutoStop"> = {}): VoiceRecorder {
   return createVoiceRecorder({
     adapter: createBrowserVoiceRecorderAdapter(),
     onAutoStop: options.onAutoStop,

@@ -7,20 +7,11 @@ const testSettingsPath = join(tmpDir, "settings.json");
 process.env.PI_CODING_AGENT_DIR = tmpDir;
 
 const realSettingsPath = join(homedir(), ".pi", "agent", "settings.json");
-const realSettingsMtimeBefore = existsSync(realSettingsPath)
-  ? statSync(realSettingsPath).mtimeMs
-  : null;
+const realSettingsMtimeBefore = existsSync(realSettingsPath) ? statSync(realSettingsPath).mtimeMs : null;
 const realSettingsContentBeforeSnapshot: string | null =
-  realSettingsMtimeBefore !== null
-    ? readFileSync(realSettingsPath, "utf8")
-    : null;
+  realSettingsMtimeBefore !== null ? readFileSync(realSettingsPath, "utf8") : null;
 
-import {
-  DEFAULT_AGENT_RETRY,
-  readAgentRetry,
-  resetAgentRetry,
-  writeAgentRetry,
-} from "@/lib/server/agent-settings";
+import { DEFAULT_AGENT_RETRY, readAgentRetry, resetAgentRetry, writeAgentRetry } from "@/lib/server/agent-settings";
 
 let pass = 0;
 let fail = 0;
@@ -67,9 +58,7 @@ function readRaw(): string {
 
 function listTmp(): string[] {
   if (!existsSync(tmpDir)) return [];
-  return readdirSync(tmpDir).filter(
-    (f) => f.includes(".tmp.") || f.includes(".bak."),
-  );
+  return readdirSync(tmpDir).filter((f) => f.includes(".tmp.") || f.includes(".bak."));
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -154,14 +143,16 @@ async function main() {
   assertTrue(parsedPartial.provider.maxRetryDelayMs === undefined, "provider.maxRetryDelayMs falls back to undefined");
 
   section("7. read with malformed retry block (wrong types)");
-  writeRaw(JSON.stringify({
-    retry: {
-      enabled: "yes",
-      maxRetries: "3",
-      baseDelayMs: -1,
-      provider: "oops",
-    },
-  }));
+  writeRaw(
+    JSON.stringify({
+      retry: {
+        enabled: "yes",
+        maxRetries: "3",
+        baseDelayMs: -1,
+        provider: "oops",
+      },
+    }),
+  );
   const parsedBad = await readAgentRetry();
   assertEqual(parsedBad.enabled, DEFAULT_AGENT_RETRY.enabled, "boolean string falls back to default");
   assertEqual(parsedBad.maxRetries, DEFAULT_AGENT_RETRY.maxRetries, "string falls back to default");
@@ -199,12 +190,16 @@ async function main() {
   assertEqual(afterWrite.skills, ["+skills/playwright-cli/SKILL.md"], "skills preserved");
   assertEqual(afterWrite.enableSkillCommands, true, "enableSkillCommands preserved");
   assertEqual(afterWrite.futureKey, { foo: "bar" }, "futureKey preserved");
-  assertEqual(afterWrite.retry, {
-    enabled: false,
-    maxRetries: 5,
-    baseDelayMs: 3000,
-    provider: { maxRetryDelayMs: 30000 },
-  }, "retry block written");
+  assertEqual(
+    afterWrite.retry,
+    {
+      enabled: false,
+      maxRetries: 5,
+      baseDelayMs: 3000,
+      provider: { maxRetryDelayMs: 30000 },
+    },
+    "retry block written",
+  );
 
   section("9. write round-trip");
   writeRaw(JSON.stringify({ defaultProvider: "p", defaultModel: "m" }));
@@ -300,7 +295,10 @@ async function main() {
     const got = await readAgentRetry();
     assertTrue(got.maxRetries === 3 + i, `iter ${i}: maxRetries ${got.maxRetries}`);
     assertTrue(got.baseDelayMs === 1000 * (i + 1), `iter ${i}: baseDelayMs ${got.baseDelayMs}`);
-    assertTrue(got.provider.maxRetryDelayMs === 60000 + i, `iter ${i}: maxRetryDelayMs ${got.provider.maxRetryDelayMs}`);
+    assertTrue(
+      got.provider.maxRetryDelayMs === 60000 + i,
+      `iter ${i}: maxRetryDelayMs ${got.provider.maxRetryDelayMs}`,
+    );
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
@@ -319,8 +317,7 @@ async function main() {
   }
   try {
     rmSync(tmpDir, { recursive: true, force: true });
-  } catch {
-  }
+  } catch {}
   process.exit(fail === 0 ? 0 : 1);
 }
 

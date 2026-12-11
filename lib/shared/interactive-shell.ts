@@ -7,11 +7,7 @@ export interface InteractiveShellInput {
 const WINDOWS_POWERSHELL_CANDIDATES = ["pwsh.exe", "powershell.exe"];
 const POSIX_SHELL_CANDIDATES = ["zsh", "fish", "bash", "sh"];
 
-export function resolveInteractiveShell({
-  platform,
-  env,
-  findCommand,
-}: InteractiveShellInput): string {
+export function resolveInteractiveShell({ platform, env, findCommand }: InteractiveShellInput): string {
   if (platform === "win32") {
     for (const candidate of WINDOWS_POWERSHELL_CANDIDATES) {
       const found = findCommand(candidate);

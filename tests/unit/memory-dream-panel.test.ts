@@ -69,9 +69,7 @@ beforeEach(() => {
     text: "# Memory dream run-1",
     record: {
       runId: "run-1",
-      changes: [
-        { action: "revise", file: "bottleneck.md", reason: "记录里写的是 16G", sources: ["s1:e1"] },
-      ],
+      changes: [{ action: "revise", file: "bottleneck.md", reason: "记录里写的是 16G", sources: ["s1:e1"] }],
       skipped: [{ file: "other.md", reason: "the note changed on disk while dreaming" }],
       notDone: [{ action: "merge", reason: "没有重复笔记" }],
     },
@@ -170,9 +168,7 @@ describe("memory dreaming in the main view", () => {
     await vi.waitFor(() => expect(memoryPanel.get().dreamRecord).not.toBeNull());
 
     expect(memoryPanel.get().openDreamRunId).toBe("run-1");
-    expect(memoryPanel.get().dreamRecord?.record?.changes.map((change) => change.file)).toEqual([
-      "bottleneck.md",
-    ]);
+    expect(memoryPanel.get().dreamRecord?.record?.changes.map((change) => change.file)).toEqual(["bottleneck.md"]);
     expect(memoryPanel.get().dreamRecord?.record?.skipped).toHaveLength(1);
 
     toggleMemoryDreamRun("run-1");

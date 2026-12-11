@@ -37,18 +37,13 @@ export async function POST(req: Request) {
     return Response.json({ error: "text is required" }, { status: 400 });
   }
   if (trimmed.length > MAX_INPUT_CHARS) {
-    return Response.json(
-      { error: `text exceeds ${MAX_INPUT_CHARS} characters` },
-      { status: 400 },
-    );
+    return Response.json({ error: `text exceeds ${MAX_INPUT_CHARS} characters` }, { status: 400 });
   }
 
   const requestedProvider = typeof body.provider === "string" ? body.provider : null;
   const requestedModelId = typeof body.modelId === "string" ? body.modelId : null;
 
-  const target: LanguageCode = isLanguageCode(body.target)
-    ? body.target
-    : DEFAULT_TARGET_LANGUAGE;
+  const target: LanguageCode = isLanguageCode(body.target) ? body.target : DEFAULT_TARGET_LANGUAGE;
   const systemPrompt = TRANSLATE_PROMPTS[target];
   if (systemPrompt.length > MAX_TRANSLATE_PROMPT_CHARS) {
     return Response.json(
@@ -71,7 +66,12 @@ export async function POST(req: Request) {
 
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
-  let session: { prompt: (text: string) => Promise<unknown>; subscribe: (handler: (e: { type: string; [k: string]: unknown }) => void) => () => void; abort: () => Promise<void>; dispose: () => void } | null = null;
+  let session: {
+    prompt: (text: string) => Promise<unknown>;
+    subscribe: (handler: (e: { type: string; [k: string]: unknown }) => void) => () => void;
+    abort: () => Promise<void>;
+    dispose: () => void;
+  } | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   let closed = false;
 
@@ -89,30 +89,41 @@ export async function POST(req: Request) {
       const cleanup = () => {
         if (closed) return;
         closed = true;
-        if (heartbeat) { clearInterval(heartbeat); heartbeat = null; }
-        if (unsubscribe) { try { unsubscribe(); } catch {} unsubscribe = null; }
+        if (heartbeat) {
+          clearInterval(heartbeat);
+          heartbeat = null;
+        }
+        if (unsubscribe) {
+          try {
+            unsubscribe();
+          } catch {}
+          unsubscribe = null;
+        }
         if (session) {
           session.abort().catch(() => {});
-          try { session.dispose(); } catch {}
+          try {
+            session.dispose();
+          } catch {}
           session = null;
         }
-        try { controller.close(); } catch {}
+        try {
+          controller.close();
+        } catch {}
       };
 
       heartbeat = setInterval(() => {
         if (closed) return;
-        try { controller.enqueue(encoder.encode(":\n\n")); } catch { closed = true; }
+        try {
+          controller.enqueue(encoder.encode(":\n\n"));
+        } catch {
+          closed = true;
+        }
       }, 30_000);
 
       req.signal?.addEventListener("abort", cleanup);
 
       try {
-        const created = await createDirectLlmSession(
-          model.provider,
-          model.id,
-          systemPrompt,
-          "off",
-        );
+        const created = await createDirectLlmSession(model.provider, model.id, systemPrompt, "off");
         session = created;
         log.info("translate session created", {
           model: { provider: model.provider, id: model.id },
@@ -153,11 +164,21 @@ export async function POST(req: Request) {
     },
     cancel() {
       closed = true;
-      if (heartbeat) { clearInterval(heartbeat); heartbeat = null; }
-      if (unsubscribe) { try { unsubscribe(); } catch {} unsubscribe = null; }
+      if (heartbeat) {
+        clearInterval(heartbeat);
+        heartbeat = null;
+      }
+      if (unsubscribe) {
+        try {
+          unsubscribe();
+        } catch {}
+        unsubscribe = null;
+      }
       if (session) {
         session.abort().catch(() => {});
-        try { session.dispose(); } catch {}
+        try {
+          session.dispose();
+        } catch {}
         session = null;
       }
     },

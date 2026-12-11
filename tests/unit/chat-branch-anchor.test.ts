@@ -18,8 +18,12 @@ const assistant = (blocks: AssistantMessage["content"], timestamp = 2): Assistan
   timestamp,
 });
 
-const toolCall = (toolCallId: string) =>
-  ({ type: "toolCall" as const, toolCallId, toolName: "read", input: { path: "/tmp/a.ts" } });
+const toolCall = (toolCallId: string) => ({
+  type: "toolCall" as const,
+  toolCallId,
+  toolName: "read",
+  input: { path: "/tmp/a.ts" },
+});
 
 const toolResult = (toolCallId: string, timestamp = 3): ToolResultMessage => ({
   role: "toolResult",
@@ -64,13 +68,15 @@ afterEach(() => {
 });
 
 function entryLine(id: string, parentId: string | null, message: unknown): string {
-  return JSON.stringify({
-    type: "message",
-    id,
-    parentId,
-    timestamp: new Date(1700000000000).toISOString(),
-    message,
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "message",
+      id,
+      parentId,
+      timestamp: new Date(1700000000000).toISOString(),
+      message,
+    }) + "\n"
+  );
 }
 
 function readContext(lines: string[]) {

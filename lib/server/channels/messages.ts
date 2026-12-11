@@ -46,23 +46,17 @@ export function claimMessage(channelId: string, messageKey: string): ClaimResult
 
 export function markProcessed(channelId: string, messageKey: string): void {
   db()
-    .prepare(
-      "UPDATE channel_messages SET status = 'done', processed_at = ? WHERE channel_id = ? AND message_key = ?",
-    )
+    .prepare("UPDATE channel_messages SET status = 'done', processed_at = ? WHERE channel_id = ? AND message_key = ?")
     .run(nowIso(), channelId, messageKey);
 }
 
 export function abandonMessage(channelId: string, messageKey: string): void {
-  db()
-    .prepare("DELETE FROM channel_messages WHERE channel_id = ? AND message_key = ?")
-    .run(channelId, messageKey);
+  db().prepare("DELETE FROM channel_messages WHERE channel_id = ? AND message_key = ?").run(channelId, messageKey);
 }
 
 export function pruneMessages(olderThanMs = 48 * 60 * 60 * 1000): number {
   const cutoff = new Date(Date.now() - olderThanMs).toISOString();
-  const result = db()
-    .prepare("DELETE FROM channel_messages WHERE received_at < ?")
-    .run(cutoff);
+  const result = db().prepare("DELETE FROM channel_messages WHERE received_at < ?").run(cutoff);
   return result.changes;
 }
 

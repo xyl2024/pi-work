@@ -240,9 +240,7 @@ describe("summarizeFoldWindow", () => {
 
 describe("processFoldActions", () => {
   it("offers only expand-all when the turn fits in one page", () => {
-    expect(processFoldActions(collapsed, 4)).toEqual([
-      { type: "reveal-all", count: 4, revealsRest: true },
-    ]);
+    expect(processFoldActions(collapsed, 4)).toEqual([{ type: "reveal-all", count: 4, revealsRest: true }]);
   });
 
   it("offers last page plus expand-all when the turn is longer", () => {
@@ -260,12 +258,8 @@ describe("processFoldActions", () => {
   });
 
   it("offers only the remaining rows when they fit in one page", () => {
-    expect(processFoldActions(partial(5), 10)).toEqual([
-      { type: "reveal-next", count: 5, revealsRest: true },
-    ]);
-    expect(processFoldActions(partial(5), 8)).toEqual([
-      { type: "reveal-next", count: 3, revealsRest: true },
-    ]);
+    expect(processFoldActions(partial(5), 10)).toEqual([{ type: "reveal-next", count: 5, revealsRest: true }]);
+    expect(processFoldActions(partial(5), 8)).toEqual([{ type: "reveal-next", count: 3, revealsRest: true }]);
   });
 
   it("offers nothing when everything is shown", () => {

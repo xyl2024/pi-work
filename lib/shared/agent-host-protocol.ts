@@ -1,10 +1,6 @@
 import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
-import type {
-  ExecutionOwnership,
-  SessionRuntimeCommand,
-  SessionRuntimeSendOptions,
-} from "./session-runtime";
+import type { ExecutionOwnership, SessionRuntimeCommand, SessionRuntimeSendOptions } from "./session-runtime";
 import type { SubagentTaskOrigin, SubagentTaskStatus, ToolSelection } from "./types";
 
 import type { LegacyPermissionMode, SandboxPolicy } from "./sandbox-policy";
@@ -27,14 +23,7 @@ export const AGENT_HOST_GLOBAL_SIGNALS = ["token_audit", "background_jobs"] as c
 
 export type AgentHostGlobalSignal = (typeof AGENT_HOST_GLOBAL_SIGNALS)[number];
 
-export const AGENT_HOST_SESSION_SOURCES = [
-  "user",
-  "scheduled",
-  "subagent",
-  "h5",
-  "dreaming",
-  "channel",
-] as const;
+export const AGENT_HOST_SESSION_SOURCES = ["user", "scheduled", "subagent", "h5", "dreaming", "channel"] as const;
 
 export type AgentHostSessionSource = (typeof AGENT_HOST_SESSION_SOURCES)[number];
 
@@ -99,10 +88,7 @@ export const AGENT_HOST_HOST_SIDE_ACTIONS = ["rename_session", "subagent_manual_
 
 export const AGENT_HOST_MOTHER_SIDE_ACTIONS = ["send_wechat_message"] as const;
 
-export const AGENT_HOST_ACTIONS = [
-  ...AGENT_HOST_HOST_SIDE_ACTIONS,
-  ...AGENT_HOST_MOTHER_SIDE_ACTIONS,
-] as const;
+export const AGENT_HOST_ACTIONS = [...AGENT_HOST_HOST_SIDE_ACTIONS, ...AGENT_HOST_MOTHER_SIDE_ACTIONS] as const;
 
 export type AgentHostAction = (typeof AGENT_HOST_ACTIONS)[number];
 
@@ -228,11 +214,7 @@ export const AGENT_HOST_COMMAND_KINDS = [
   "ping",
 ] as const;
 
-export const AGENT_HOST_READ_ONLY_SEND_COMMANDS = [
-  "get_state",
-  "get_tools",
-  "get_context_composition",
-] as const;
+export const AGENT_HOST_READ_ONLY_SEND_COMMANDS = ["get_state", "get_tools", "get_context_composition"] as const;
 
 export const AGENT_HOST_TURN_SEND_COMMANDS = [
   "prompt",
@@ -242,10 +224,7 @@ export const AGENT_HOST_TURN_SEND_COMMANDS = [
   "ask_user_questions_answer",
 ] as const;
 
-export const AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS = [
-  "append_session_info",
-  "append_custom_entry",
-] as const;
+export const AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS = ["append_session_info", "append_custom_entry"] as const;
 
 export const AGENT_HOST_GATE_SEND_COMMANDS = ["permission_decision"] as const;
 
@@ -317,15 +296,10 @@ export type AgentHostFrame =
   | AgentHostHostStatusFrame
   | AgentHostGlobalStatusFrame;
 
-export type AgentHostDecodeFailure =
-  | "not_json"
-  | "unknown_type"
-  | "missing_id"
-  | "malformed";
+export type AgentHostDecodeFailure = "not_json" | "unknown_type" | "missing_id" | "malformed";
 
 export type AgentHostDecodeResult =
-  | { ok: true; frame: AgentHostFrame }
-  | { ok: false; reason: AgentHostDecodeFailure; detail: string };
+  { ok: true; frame: AgentHostFrame } | { ok: false; reason: AgentHostDecodeFailure; detail: string };
 
 export function encodeAgentHostFrame(frame: AgentHostFrame): string {
   return JSON.stringify(frame);
@@ -466,12 +440,11 @@ export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
     return { ok: true, frame: { type: "response", id: parsed.id, ok: true, result: parsed.result } };
   }
   const error = parsed.error;
-  const code = isRecord(error) && typeof error.code === "string" && ERROR_CODE_SET.has(error.code)
-    ? (error.code as AgentHostErrorCode)
-    : "internal";
-  const message = isRecord(error) && typeof error.message === "string"
-    ? error.message
-    : "host reported a failure";
+  const code =
+    isRecord(error) && typeof error.code === "string" && ERROR_CODE_SET.has(error.code)
+      ? (error.code as AgentHostErrorCode)
+      : "internal";
+  const message = isRecord(error) && typeof error.message === "string" ? error.message : "host reported a failure";
   return { ok: true, frame: { type: "response", id: parsed.id, ok: false, error: { code, message } } };
 }
 

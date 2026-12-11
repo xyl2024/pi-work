@@ -47,9 +47,7 @@ describe("normalizeMessageOrigin (缺省回退)", () => {
 describe("isMessageOrigin (类型守卫)", () => {
   it("接受六种合法形状", () => {
     expect(isMessageOrigin({ kind: "web" })).toBe(true);
-    expect(
-      isMessageOrigin({ kind: "channel", channelId: "c", provider: "wechat", name: "n" }),
-    ).toBe(true);
+    expect(isMessageOrigin({ kind: "channel", channelId: "c", provider: "wechat", name: "n" })).toBe(true);
     expect(isMessageOrigin({ kind: "scheduled-task", taskId: "t", name: "n" })).toBe(true);
     expect(
       isMessageOrigin({
@@ -110,10 +108,8 @@ describe("buildMessageOriginEntryData", () => {
 
   it("守卫拒绝非法 entry 数据", () => {
     expect(isMessageOriginEntryData(undefined)).toBe(false);
-    expect(isMessageOriginEntryData({ origin: { kind: "web" }, timestamp: "x", messagePrefix: "" }))
-      .toBe(false);
-    expect(isMessageOriginEntryData({ origin: { kind: "bogus" }, timestamp: 1, messagePrefix: "" }))
-      .toBe(false);
+    expect(isMessageOriginEntryData({ origin: { kind: "web" }, timestamp: "x", messagePrefix: "" })).toBe(false);
+    expect(isMessageOriginEntryData({ origin: { kind: "bogus" }, timestamp: 1, messagePrefix: "" })).toBe(false);
     expect(isMessageOriginEntryData({ origin: { kind: "web" }, timestamp: 1 })).toBe(false);
   });
 });

@@ -215,14 +215,7 @@ export interface SessionInfo {
 export const MAX_CONCURRENT_SUBAGENT_RUNS = 4;
 
 export type SubagentTaskStatus =
-  | "queued"
-  | "creating"
-  | "running"
-  | "stopping"
-  | "completed"
-  | "failed"
-  | "cancelled"
-  | "interrupted";
+  "queued" | "creating" | "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
 
 export type SubagentTerminalStatus = "completed" | "failed" | "cancelled" | "interrupted";
 export const SUBAGENT_TERMINAL_STATUSES: readonly SubagentTerminalStatus[] = [

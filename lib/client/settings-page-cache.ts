@@ -49,10 +49,12 @@ export function createSettingsPageCache(): SettingsPageDataCache {
     const running = inflight.get(key);
     if (running) {
       if (!force) return running as Promise<SettingsPageDataMap[K]>;
-      const queued = running.catch(() => undefined).then(() => {
-        inflight.delete(key);
-        return load(key, loader, true);
-      });
+      const queued = running
+        .catch(() => undefined)
+        .then(() => {
+          inflight.delete(key);
+          return load(key, loader, true);
+        });
       inflight.set(key, queued);
       return queued;
     }
@@ -72,9 +74,11 @@ export function createSettingsPageCache(): SettingsPageDataCache {
       });
 
     inflight.set(key, request);
-    void request.finally(() => {
-      if (inflight.get(key) === request) inflight.delete(key);
-    }).catch(() => {});
+    void request
+      .finally(() => {
+        if (inflight.get(key) === request) inflight.delete(key);
+      })
+      .catch(() => {});
     return request;
   }
 

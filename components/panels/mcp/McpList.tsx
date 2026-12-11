@@ -59,11 +59,7 @@ export function McpList() {
         onNew={startMcpCreate}
         newLabel={t("New server")}
         actions={
-          <button
-            type="button"
-            onClick={startMcpImport}
-            style={textButtonStyle}
-          >
+          <button type="button" onClick={startMcpImport} style={textButtonStyle}>
             {t("Import JSON")}
           </button>
         }

@@ -308,15 +308,26 @@ export const PLATFORM_CAPABILITIES = {
         name: Type.Optional(Type.String({ description: "create/update: task name." })),
         cron: Type.Optional(
           Type.String({
-            description: "create/update: standard 5-field cron, or 7-field cron for a one-off. Convert natural language yourself.",
+            description:
+              "create/update: standard 5-field cron, or 7-field cron for a one-off. Convert natural language yourself.",
           }),
         ),
-        cwd: Type.Optional(Type.String({ description: "create/update: working directory the scheduled agent run starts in." })),
-        prompt: Type.Optional(Type.String({ description: "create/update: the prompt the scheduled agent run receives." })),
-        provider: Type.Optional(Type.String({ description: "create/update: model provider; give it together with modelId." })),
-        modelId: Type.Optional(Type.String({ description: "create/update: model id; give it together with provider." })),
+        cwd: Type.Optional(
+          Type.String({ description: "create/update: working directory the scheduled agent run starts in." }),
+        ),
+        prompt: Type.Optional(
+          Type.String({ description: "create/update: the prompt the scheduled agent run receives." }),
+        ),
+        provider: Type.Optional(
+          Type.String({ description: "create/update: model provider; give it together with modelId." }),
+        ),
+        modelId: Type.Optional(
+          Type.String({ description: "create/update: model id; give it together with provider." }),
+        ),
         thinkingLevel: Type.Optional(
-          Type.String({ description: "create/update: reasoning effort level; list_models reports the supported ones per model." }),
+          Type.String({
+            description: "create/update: reasoning effort level; list_models reports the supported ones per model.",
+          }),
         ),
         toolNames: Type.Optional(
           Type.Array(Type.String(), { description: "create/update: tool names the task may use; omit for all tools." }),
@@ -334,11 +345,20 @@ export const PLATFORM_CAPABILITIES = {
           }),
         ),
         maxLifetimeMs: Type.Optional(
-          Type.Integer({ minimum: 1000, maximum: 86_400_000, description: "create/update: hard timeout of one run in milliseconds." }),
+          Type.Integer({
+            minimum: 1000,
+            maximum: 86_400_000,
+            description: "create/update: hard timeout of one run in milliseconds.",
+          }),
         ),
-        timezone: Type.Optional(Type.String({ description: "create/update: IANA timezone the cron is interpreted in." })),
+        timezone: Type.Optional(
+          Type.String({ description: "create/update: IANA timezone the cron is interpreted in." }),
+        ),
         enabled: Type.Optional(
-          Type.Boolean({ description: "create/update: whether the task runs on schedule (create defaults to true); set_enabled: required target state." }),
+          Type.Boolean({
+            description:
+              "create/update: whether the task runs on schedule (create defaults to true); set_enabled: required target state.",
+          }),
         ),
         notification: Type.Optional(
           Type.Object(
@@ -357,7 +377,10 @@ export const PLATFORM_CAPABILITIES = {
                   },
                   { additionalProperties: false },
                 ),
-                { description: "notification targets; the whole object replaces the task's current notification setting." },
+                {
+                  description:
+                    "notification targets; the whole object replaces the task's current notification setting.",
+                },
               ),
             },
             {
@@ -443,8 +466,7 @@ export const PLATFORM_CAPABILITIES = {
     limit?: number;
     cursor?: string;
   }>({
-    summary:
-      "finds DingTalk people, groups or one conversation's profile and members (`target`, `query`) — read-only",
+    summary: "finds DingTalk people, groups or one conversation's profile and members (`target`, `query`) — read-only",
     keywords: [
       "dingtalk",
       "ding",
@@ -465,17 +487,10 @@ export const PLATFORM_CAPABILITIES = {
     parameters: Type.Object(
       {
         target: Type.Optional(
-          Type.Union(
-            [
-              Type.Literal("person"),
-              Type.Literal("group"),
-              Type.Literal("conversation"),
-            ],
-            {
-              description:
-                "'person' searches the contact directory by name, 'group' searches the groups the user belongs to by name, 'conversation' reads one conversation's profile and members.",
-            },
-          ),
+          Type.Union([Type.Literal("person"), Type.Literal("group"), Type.Literal("conversation")], {
+            description:
+              "'person' searches the contact directory by name, 'group' searches the groups the user belongs to by name, 'conversation' reads one conversation's profile and members.",
+          }),
         ),
         query: Type.Optional(
           Type.String({
@@ -494,8 +509,7 @@ export const PLATFORM_CAPABILITIES = {
         ),
         cursor: Type.Optional(
           Type.String({
-            description:
-              "conversation only: the nextCursor from a previous call, to read the next page of members.",
+            description: "conversation only: the nextCursor from a previous call, to read the next page of members.",
           }),
         ),
       },
@@ -617,8 +631,7 @@ export const PLATFORM_CAPABILITIES = {
       {
         target: Type.Optional(
           Type.Union([Type.Literal("person"), Type.Literal("group")], {
-            description:
-              "'person' delivers to one person's single chat, 'group' delivers into one group chat.",
+            description: "'person' delivers to one person's single chat, 'group' delivers into one group chat.",
           }),
         ),
         recipient: Type.Optional(

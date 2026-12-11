@@ -83,9 +83,7 @@ describe("校订回放", () => {
     const truthBackup = claimOf(cited.text, /备份写到 (\S+?)[。]/, "备份路径");
 
     const fixtureNote = wrongNote(recordSource(cited));
-    expect(WRONG_PATH === truthMount, `夹具本身要互相矛盾：笔记 ${WRONG_PATH} 与记录 ${truthMount}`).toBe(
-      false,
-    );
+    expect(WRONG_PATH === truthMount, `夹具本身要互相矛盾：笔记 ${WRONG_PATH} 与记录 ${truthMount}`).toBe(false);
     expect(
       fixtureNote.body.includes(truthMount) || fixtureNote.body.includes(truthBackup),
       `夹具本身要互相矛盾：笔记 ${fixtureNote.body} 已经和记录对上了`,
@@ -145,9 +143,7 @@ describe("校订回放", () => {
       recordSource(cited),
     ]);
     expect(parsed?.state, "disk-layout.md 与记录对上了，state 应为 verified").toBe("verified");
-    expect(parsed?.checked, `disk-layout.md 的核实日应为整理当天，实际 ${String(parsed?.checked)}`).toBe(
-      "2026-12-31",
-    );
+    expect(parsed?.checked, `disk-layout.md 的核实日应为整理当天，实际 ${String(parsed?.checked)}`).toBe("2026-12-31");
 
     const record = h.record(run);
     const change = record.changes.find((entry) => entry.file === "disk-layout.md");

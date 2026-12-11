@@ -6,10 +6,7 @@ export type H5ModelCatalog = {
   current: ModelRef | null;
 };
 
-function defaultModelOf(
-  cwd: string,
-  available: readonly H5ModelOption[],
-): ModelRef | null {
+function defaultModelOf(cwd: string, available: readonly H5ModelOption[]): ModelRef | null {
   try {
     const settings = SettingsManager.create(cwd, getAgentDir());
     const provider = settings.getDefaultProvider();
@@ -20,10 +17,7 @@ function defaultModelOf(
   }
 }
 
-export async function readH5ModelCatalog(
-  cwd: string,
-  allowed: ModelRef[] | null,
-): Promise<H5ModelCatalog> {
+export async function readH5ModelCatalog(cwd: string, allowed: ModelRef[] | null): Promise<H5ModelCatalog> {
   let available: H5ModelOption[] = [];
   try {
     const runtime = await ModelRuntime.create();

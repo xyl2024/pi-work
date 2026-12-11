@@ -99,9 +99,7 @@ export interface ConversationTreeLayout {
   heightRows: number;
 }
 
-export function layoutConversationTree(
-  cards: ConversationCard[],
-): ConversationTreeLayout {
+export function layoutConversationTree(cards: ConversationCard[]): ConversationTreeLayout {
   if (cards.length === 0) {
     return { cards: [], edges: [], widthCols: 0, heightRows: 0 };
   }

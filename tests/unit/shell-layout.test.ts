@@ -65,30 +65,18 @@ function slots(): ShellSlots {
 
 describe("shell layout mode", () => {
   it("calls a viewport narrower than 768 wide narrow and 768 itself wide", () => {
-    expect(
-      resolveShellLayoutMode({ viewportWidth: 767, viewportHeight: 900, coarsePointer: false }),
-    ).toBe("narrow");
-    expect(
-      resolveShellLayoutMode({ viewportWidth: 768, viewportHeight: 900, coarsePointer: false }),
-    ).toBe("wide");
+    expect(resolveShellLayoutMode({ viewportWidth: 767, viewportHeight: 900, coarsePointer: false })).toBe("narrow");
+    expect(resolveShellLayoutMode({ viewportWidth: 768, viewportHeight: 900, coarsePointer: false })).toBe("wide");
   });
 
   it("calls a wide viewport with a coarse pointer narrow only while it is short", () => {
-    expect(
-      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: true }),
-    ).toBe("narrow");
-    expect(
-      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 900, coarsePointer: true }),
-    ).toBe("wide");
-    expect(
-      resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: false }),
-    ).toBe("wide");
+    expect(resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: true })).toBe("narrow");
+    expect(resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 900, coarsePointer: true })).toBe("wide");
+    expect(resolveShellLayoutMode({ viewportWidth: 800, viewportHeight: 500, coarsePointer: false })).toBe("wide");
   });
 
   it("calls a narrow viewport narrow whatever the pointer is", () => {
-    expect(
-      resolveShellLayoutMode({ viewportWidth: 360, viewportHeight: 800, coarsePointer: false }),
-    ).toBe("narrow");
+    expect(resolveShellLayoutMode({ viewportWidth: 360, viewportHeight: 800, coarsePointer: false })).toBe("narrow");
   });
 
   it("spells the same criterion out for css, narrow and desktop complementing each other", () => {
@@ -151,10 +139,7 @@ describe("shell layout configuration", () => {
 
     expect(dropped).toEqual(["rightPanel"]);
     expect(withoutRightPanel.sizes).toEqual(SHELL_DESKTOP_LAYOUT.sizes);
-    expect(regionsInGroup(withoutRightPanel, "row").map((region) => region.id)).toEqual([
-      "sidebar",
-      "rightBar",
-    ]);
+    expect(regionsInGroup(withoutRightPanel, "row").map((region) => region.id)).toEqual(["sidebar", "rightBar"]);
   });
 
   it("turns the sizes into the width tokens the panels use", () => {
@@ -309,15 +294,7 @@ function withRegionOrder(ids: string[]): ShellLayoutConfig {
 describe("ShellLayout", () => {
   it("renders the regions in the order the configuration gives", () => {
     render();
-    expect(renderRegions()).toEqual([
-      "sidebar",
-      "chat",
-      "mainView",
-      "terminal",
-      "rightPanel",
-      "statusBar",
-      "rightBar",
-    ]);
+    expect(renderRegions()).toEqual(["sidebar", "chat", "mainView", "terminal", "rightPanel", "statusBar", "rightBar"]);
   });
 
   it("stacks the center regions in the order the configuration gives", () => {
@@ -327,15 +304,7 @@ describe("ShellLayout", () => {
           I18nProvider,
           null,
           createElement(ShellLayout, {
-            layout: withRegionOrder([
-              "sidebar",
-              "mainView",
-              "chat",
-              "terminal",
-              "rightPanel",
-              "statusBar",
-              "rightBar",
-            ]),
+            layout: withRegionOrder(["sidebar", "mainView", "chat", "terminal", "rightPanel", "statusBar", "rightBar"]),
             state: openState,
             slots: slots(),
             onCloseSidebar: () => {},
@@ -420,15 +389,7 @@ describe("ShellLayout", () => {
   it("leaves the desktop shell without narrow-only parts", () => {
     render();
 
-    expect(renderRegions()).toEqual([
-      "sidebar",
-      "chat",
-      "mainView",
-      "terminal",
-      "rightPanel",
-      "statusBar",
-      "rightBar",
-    ]);
+    expect(renderRegions()).toEqual(["sidebar", "chat", "mainView", "terminal", "rightPanel", "statusBar", "rightBar"]);
     expect(container.querySelector("[data-shell-bar]")).toBeNull();
     expect(region("sidebar").hasAttribute("data-shell-drawer")).toBe(false);
   });
@@ -479,15 +440,7 @@ describe("narrow shell", () => {
 
     render(openState, "wide");
 
-    expect(renderRegions()).toEqual([
-      "sidebar",
-      "chat",
-      "mainView",
-      "terminal",
-      "rightPanel",
-      "statusBar",
-      "rightBar",
-    ]);
+    expect(renderRegions()).toEqual(["sidebar", "chat", "mainView", "terminal", "rightPanel", "statusBar", "rightBar"]);
     expect(container.querySelector("[data-shell-bar]")).toBeNull();
     expect(region("sidebar").hasAttribute("inert")).toBe(false);
   });
@@ -642,13 +595,10 @@ describe("ShellStatusBar", () => {
     expect(activeRows()).toHaveLength(0);
 
     act(() => {
-      container.querySelector<HTMLElement>('[data-shell-active-trigger]')?.click();
+      container.querySelector<HTMLElement>("[data-shell-active-trigger]")?.click();
     });
 
-    expect(activeRows().map((row) => row.textContent)).toEqual([
-      "Refactor the parserpi-work",
-      "Write the docssite",
-    ]);
+    expect(activeRows().map((row) => row.textContent)).toEqual(["Refactor the parserpi-work", "Write the docssite"]);
   });
 
   it("reports the clicked running session and closes the list", () => {
@@ -656,7 +606,7 @@ describe("ShellStatusBar", () => {
     renderStatusBar(data, runningSessions, (id) => opened.push(id));
 
     act(() => {
-      container.querySelector<HTMLElement>('[data-shell-active-trigger]')?.click();
+      container.querySelector<HTMLElement>("[data-shell-active-trigger]")?.click();
     });
     act(() => {
       activeRows()[1]?.click();
@@ -672,7 +622,7 @@ describe("ShellStatusBar", () => {
     expect(container.textContent).toContain("Active sessions: 0");
 
     act(() => {
-      container.querySelector<HTMLElement>('[data-shell-active-trigger]')?.click();
+      container.querySelector<HTMLElement>("[data-shell-active-trigger]")?.click();
     });
 
     expect(document.body.textContent).toContain("No running sessions");
@@ -748,13 +698,23 @@ describe("NarrowTopBar", () => {
           createElement(NarrowTopBar, {
             title: "Refactor the parser",
             sidebarOpen: false,
-            onToggleSidebar: () => { calls.sidebar += 1; },
+            onToggleSidebar: () => {
+              calls.sidebar += 1;
+            },
             statusBar,
             runningSessions: sessions,
-            onOpenGitDiff: () => { calls.git += 1; },
-            onOpenActiveSession: (id: string) => { calls.opened.push(id); },
-            onOpenSettings: () => { calls.settings += 1; },
-            onOpenPalette: () => { calls.palette += 1; },
+            onOpenGitDiff: () => {
+              calls.git += 1;
+            },
+            onOpenActiveSession: (id: string) => {
+              calls.opened.push(id);
+            },
+            onOpenSettings: () => {
+              calls.settings += 1;
+            },
+            onOpenPalette: () => {
+              calls.palette += 1;
+            },
           }),
         ),
       );
@@ -775,9 +735,7 @@ describe("NarrowTopBar", () => {
   it("shows the current session title between the drawer and the overflow trigger", () => {
     renderTopBar();
     expect(container.textContent).toContain("Refactor the parser");
-    expect(
-      container.querySelector('[data-narrow-top-bar="drawer"]')?.getAttribute("aria-label"),
-    ).toBe("Show sidebar");
+    expect(container.querySelector('[data-narrow-top-bar="drawer"]')?.getAttribute("aria-label")).toBe("Show sidebar");
     expect(overflowTrigger().getAttribute("aria-label")).toBe("Session menu");
     expect(document.body.textContent).not.toContain("Today:");
   });
@@ -848,9 +806,13 @@ describe("NarrowBottomBar", () => {
           createElement(NarrowBottomBar, {
             panelOpenCount,
             panelMode,
-            onTogglePanel: () => { calls.panel += 1; },
+            onTogglePanel: () => {
+              calls.panel += 1;
+            },
             terminalOpen: false,
-            onToggleTerminal: () => { calls.terminal += 1; },
+            onToggleTerminal: () => {
+              calls.terminal += 1;
+            },
           }),
         ),
       );

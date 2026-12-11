@@ -53,12 +53,7 @@ export interface SkillSubFileResponse {
 
 export type SkillGroup = "pi-work" | "global" | "project" | "path";
 
-export const SKILL_GROUP_ORDER: readonly SkillGroup[] = [
-  "pi-work",
-  "project",
-  "global",
-  "path",
-];
+export const SKILL_GROUP_ORDER: readonly SkillGroup[] = ["pi-work", "project", "global", "path"];
 
 export function skillGroup(skill: Skill): SkillGroup {
   const src = skill.sourceInfo?.source;
@@ -73,15 +68,11 @@ export function filterSkills(skills: readonly Skill[], query: string): Skill[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...skills];
   return skills.filter(
-    (skill) =>
-      skill.name.toLowerCase().includes(needle) ||
-      skill.description.toLowerCase().includes(needle),
+    (skill) => skill.name.toLowerCase().includes(needle) || skill.description.toLowerCase().includes(needle),
   );
 }
 
-export function groupSkills(
-  skills: readonly Skill[],
-): { group: SkillGroup; skills: Skill[] }[] {
+export function groupSkills(skills: readonly Skill[]): { group: SkillGroup; skills: Skill[] }[] {
   const groups: { group: SkillGroup; skills: Skill[] }[] = [];
   for (const group of SKILL_GROUP_ORDER) {
     const bucket = skills.filter((skill) => skillGroup(skill) === group);

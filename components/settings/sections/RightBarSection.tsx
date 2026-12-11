@@ -24,9 +24,7 @@ export function RightBarSection({
 }) {
   const { t } = useI18n();
 
-  const resolveRightBarOrder = useCallback((
-    overrides: readonly RightBarButtonId[] | undefined,
-  ): RightBarButtonId[] => {
+  const resolveRightBarOrder = useCallback((overrides: readonly RightBarButtonId[] | undefined): RightBarButtonId[] => {
     const valid = new Set<string>(RIGHT_BAR_BUTTON_IDS);
     const out: RightBarButtonId[] = [];
     const seen = new Set<string>();
@@ -47,9 +45,7 @@ export function RightBarSection({
     return out;
   }, []);
 
-  const currentRightBarOrder = resolveRightBarOrder(
-    config.right_side_bar.order,
-  );
+  const currentRightBarOrder = resolveRightBarOrder(config.right_side_bar.order);
 
   const handleRightBarToggle = (id: RightBarButtonId) => {
     void apply((prev) => {
@@ -62,11 +58,7 @@ export function RightBarSection({
     });
   };
 
-  const swapAdjacent = (
-    list: RightBarButtonId[],
-    id: RightBarButtonId,
-    direction: "up" | "down",
-  ): boolean => {
+  const swapAdjacent = (list: RightBarButtonId[], id: RightBarButtonId, direction: "up" | "down"): boolean => {
     const idx = list.indexOf(id);
     if (idx === -1) return false;
     const target = direction === "up" ? idx - 1 : idx + 1;
@@ -75,11 +67,7 @@ export function RightBarSection({
     return true;
   };
 
-  const handleRightBarMove = (
-    id: RightBarButtonId,
-    direction: "up" | "down",
-    group: boolean | null,
-  ) => {
+  const handleRightBarMove = (id: RightBarButtonId, direction: "up" | "down", group: boolean | null) => {
     void apply((prev) => {
       const order = [...resolveRightBarOrder(prev.right_side_bar.order)];
       const isSessionBoundId = (candidate: RightBarButtonId) =>
@@ -90,15 +78,9 @@ export function RightBarSection({
         const sessionBound = order.filter(isSessionBoundId);
         const global = order.filter((candidate) => !isSessionBoundId(candidate));
         if (!swapAdjacent(group ? sessionBound : global, id, direction)) return prev;
-        const alignment = resolveSessionBoundAlignment(
-          prev.right_side_bar.session_bound_alignment,
-        );
+        const alignment = resolveSessionBoundAlignment(prev.right_side_bar.session_bound_alignment);
         order.length = 0;
-        order.push(
-          ...(alignment === "top"
-            ? [...sessionBound, ...global]
-            : [...global, ...sessionBound]),
-        );
+        order.push(...(alignment === "top" ? [...sessionBound, ...global] : [...global, ...sessionBound]));
       }
       const nextRightSideBar: RightSideBarConfig = {
         ...prev.right_side_bar,
@@ -116,8 +98,9 @@ export function RightBarSection({
     });
   };
 
-  const currentAlignment: SessionBoundAlignment =
-    resolveSessionBoundAlignment(config.right_side_bar.session_bound_alignment);
+  const currentAlignment: SessionBoundAlignment = resolveSessionBoundAlignment(
+    config.right_side_bar.session_bound_alignment,
+  );
 
   const handleRightBarAlignmentChange = (next: SessionBoundAlignment) => {
     void apply((prev) => {
@@ -132,8 +115,7 @@ export function RightBarSection({
     });
   };
 
-  const isSessionBoundId = (id: RightBarButtonId) =>
-    RIGHT_BAR_DESCRIPTOR_BY_ID.get(id)?.sessionBound === true;
+  const isSessionBoundId = (id: RightBarButtonId) => RIGHT_BAR_DESCRIPTOR_BY_ID.get(id)?.sessionBound === true;
   const sessionBoundIds = currentRightBarOrder.filter(isSessionBoundId);
   const globalIds = currentRightBarOrder.filter((id) => !isSessionBoundId(id));
   const orderGroups: { key: string; sessionBound: boolean | null; ids: RightBarButtonId[] }[] =
@@ -152,13 +134,11 @@ export function RightBarSection({
   return (
     <>
       <SettingsGroup
-        action={config.right_side_bar.order !== undefined
-          ? (
-            <SecondaryButton onClick={handleRightBarResetOrder}>
-              {t("Reset to defaults")}
-            </SecondaryButton>
-          )
-          : undefined}
+        action={
+          config.right_side_bar.order !== undefined ? (
+            <SecondaryButton onClick={handleRightBarResetOrder}>{t("Reset to defaults")}</SecondaryButton>
+          ) : undefined
+        }
       >
         {orderGroups.map((group, groupIdx) => (
           <div key={group.key}>
@@ -198,7 +178,7 @@ export function RightBarSection({
               return (
                 <SettingsRow
                   key={id}
-                  title={(
+                  title={
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                       <span
                         aria-hidden="true"
@@ -210,11 +190,9 @@ export function RightBarSection({
                       >
                         {descriptor?.icon({ size: 14, active: false })}
                       </span>
-                      <span style={{ color: enabled ? "var(--text)" : "var(--text-dim)" }}>
-                        {t(labelKey)}
-                      </span>
+                      <span style={{ color: enabled ? "var(--text)" : "var(--text-dim)" }}>{t(labelKey)}</span>
                     </span>
-                  )}
+                  }
                 >
                   <ToggleSwitch
                     size="sm"
@@ -244,17 +222,14 @@ export function RightBarSection({
       </SettingsGroup>
 
       <SettingsGroup title={t("Session-bound button alignment")}>
-        {([
-          { value: "top" as const,    labelKey: "Align session-bound buttons to the top" },
+        {[
+          { value: "top" as const, labelKey: "Align session-bound buttons to the top" },
           { value: "bottom" as const, labelKey: "Align session-bound buttons to the bottom (default)" },
           { value: "inline" as const, labelKey: "Inline with button order (legacy)" },
-        ]).map((opt) => {
+        ].map((opt) => {
           const checked = currentAlignment === opt.value;
           return (
-            <SettingsRow
-              key={opt.value}
-              title={t(opt.labelKey)}
-            >
+            <SettingsRow key={opt.value} title={t(opt.labelKey)}>
               <input
                 type="radio"
                 name="right-bar-session-bound-alignment"

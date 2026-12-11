@@ -5,16 +5,15 @@ import { Tooltip } from "../ui/Tooltip";
 import { formatTime } from "./message-view/utils";
 import type { ModelChangeMarker, ThinkingLevelChangeMarker } from "@/lib/shared/types";
 
-type Props =
-  | (ModelChangeMarker & { modelName: string })
-  | ThinkingLevelChangeMarker;
+type Props = (ModelChangeMarker & { modelName: string }) | ThinkingLevelChangeMarker;
 
 export function ChangeDivider(props: Props) {
   const { t } = useI18n();
   const marker = props;
-  const label = marker.kind === "model"
-    ? t("Model changed to {model}", { model: marker.modelName })
-    : t("Thinking level changed to {level}", { level: marker.thinkingLevel });
+  const label =
+    marker.kind === "model"
+      ? t("Model changed to {model}", { model: marker.modelName })
+      : t("Thinking level changed to {level}", { level: marker.thinkingLevel });
   const timestamp = marker.timestamp ? formatTime(new Date(marker.timestamp).getTime()) : null;
   const line = (
     <div
@@ -37,7 +36,9 @@ export function ChangeDivider(props: Props) {
   if (!timestamp) return line;
   return (
     <Tooltip content={timestamp}>
-      <div tabIndex={0} style={{ outline: "none" }}>{line}</div>
+      <div tabIndex={0} style={{ outline: "none" }}>
+        {line}
+      </div>
     </Tooltip>
   );
 }

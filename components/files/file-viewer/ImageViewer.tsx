@@ -80,24 +80,33 @@ export function ImageViewer({ filePath }: { filePath: string }) {
         }}
       >
         <span>{ext || "image"}</span>
-        {naturalSize && <span>{naturalSize.w} × {naturalSize.h}</span>}
+        {naturalSize && (
+          <span>
+            {naturalSize.w} × {naturalSize.h}
+          </span>
+        )}
         {formatSizeStr && <span>{formatSizeStr}</span>}
         <Tooltip content={watching ? t("Live sync active") : t("Not watching")}>
-        <span
-          style={{ display: "flex", alignItems: "center", gap: 4, color: watching ? "var(--success)" : "var(--text-dim)" }}
-        >
           <span
             style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: watching ? "var(--success)" : "var(--border)",
-              display: "inline-block",
-              boxShadow: watching ? "0 0 4px var(--success)" : "none",
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              color: watching ? "var(--success)" : "var(--text-dim)",
             }}
-          />
-          {watching ? t("live") : t("static")}
-        </span>
+          >
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: watching ? "var(--success)" : "var(--border)",
+                display: "inline-block",
+                boxShadow: watching ? "0 0 4px var(--success)" : "none",
+              }}
+            />
+            {watching ? t("live") : t("static")}
+          </span>
         </Tooltip>
       </div>
       <div

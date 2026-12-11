@@ -12,12 +12,7 @@ import { copyText } from "@/lib/client/clipboard";
 import { ICONS } from "@/components/ui/icons";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
 import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
-import {
-  hasLivePane,
-  panesInPhase,
-  prunePanes,
-  type TerminalPanePhase,
-} from "@/lib/shared/terminal-panes";
+import { hasLivePane, panesInPhase, prunePanes, type TerminalPanePhase } from "@/lib/shared/terminal-panes";
 
 const CWD_KEY = "pi-terminal-cwd";
 const STATE_KEY = "pi-terminal-tabs-state";
@@ -75,7 +70,12 @@ function loadPersistedState(): PersistedTerminalState | null {
     const parsed = JSON.parse(raw) as PersistedTerminalState;
     if (!Array.isArray(parsed.tabs) || typeof parsed.nextId !== "number") return null;
     const tabs = parsed.tabs.filter(
-      (tab) => tab && typeof tab.id === "number" && typeof tab.cwd === "string" && Array.isArray(tab.panes) && tab.panes.length > 0,
+      (tab) =>
+        tab &&
+        typeof tab.id === "number" &&
+        typeof tab.cwd === "string" &&
+        Array.isArray(tab.panes) &&
+        tab.panes.length > 0,
     );
     for (const tab of tabs) {
       tab.sessionIds = { ...tab.sessionIds };
@@ -234,8 +234,7 @@ function TerminalInstance({
     if (focusedRef.current) term.focus();
     try {
       fit.fit();
-    } catch {
-    }
+    } catch {}
     termRef.current = term;
     fitRef.current = fit;
 
@@ -345,8 +344,7 @@ function TerminalInstance({
     const ro = new ResizeObserver(() => {
       try {
         fit.fit();
-      } catch {
-      }
+      } catch {}
     });
     ro.observe(container);
 
@@ -360,8 +358,7 @@ function TerminalInstance({
       ro.disconnect();
       try {
         ws.close();
-      } catch {
-      }
+      } catch {}
       wsRef.current = null;
       termRef.current = null;
       fitRef.current = null;
@@ -373,8 +370,7 @@ function TerminalInstance({
     if (!active) return;
     try {
       fitRef.current?.fit();
-    } catch {
-    }
+    } catch {}
   }, [active]);
 
   useEffect(() => {
@@ -402,7 +398,9 @@ function TerminalInstance({
           {phase === "connecting" && <span>{t("Connecting")}…</span>}
           {phase === "error" && (
             <>
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{statusMsg}</span>
+              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {statusMsg}
+              </span>
               <button style={smallButtonStyle} onClick={() => setRetryKey((k) => k + 1)}>
                 {t("Retry")}
               </button>
@@ -443,8 +441,7 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
         focusedPane,
       };
       localStorage.setItem(STATE_KEY, JSON.stringify(state));
-    } catch {
-    }
+    } catch {}
   }, [tabs, activeId, splitRatio, focusedPane]);
 
   const createTerminal = useCallback((cwd: string) => {
@@ -452,9 +449,11 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
     const paneKey = `${id}`;
     try {
       localStorage.setItem(CWD_KEY, cwd);
-    } catch {
-    }
-    setTabs((prev) => [...prev, { id, cwd, title: terminalBasename(cwd), panes: [paneKey], sessionIds: { [paneKey]: newSessionId() } }]);
+    } catch {}
+    setTabs((prev) => [
+      ...prev,
+      { id, cwd, title: terminalBasename(cwd), panes: [paneKey], sessionIds: { [paneKey]: newSessionId() } },
+    ]);
     setActiveId(id);
   }, []);
 
@@ -548,32 +547,29 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
     });
   }, []);
 
-  const startSplitDrag = useCallback(
-    (tabId: number, startRatio: number, e: React.PointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const wrapper = e.currentTarget.parentElement;
-      if (!wrapper) return;
-      const width = wrapper.getBoundingClientRect().width;
-      if (width < MIN_PANE_WIDTH * 2) return;
-      const startX = e.clientX;
-      const min = MIN_PANE_WIDTH / width;
-      const onMove = (ev: PointerEvent) => {
-        const next = Math.min(1 - min, Math.max(min, startRatio + (ev.clientX - startX) / width));
-        setSplitRatio((prev) => ({ ...prev, [tabId]: next }));
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        document.body.style.userSelect = "";
-        document.body.style.cursor = "";
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      document.body.style.userSelect = "none";
-      document.body.style.cursor = "col-resize";
-    },
-    [],
-  );
+  const startSplitDrag = useCallback((tabId: number, startRatio: number, e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const wrapper = e.currentTarget.parentElement;
+    if (!wrapper) return;
+    const width = wrapper.getBoundingClientRect().width;
+    if (width < MIN_PANE_WIDTH * 2) return;
+    const startX = e.clientX;
+    const min = MIN_PANE_WIDTH / width;
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.min(1 - min, Math.max(min, startRatio + (ev.clientX - startX) / width));
+      setSplitRatio((prev) => ({ ...prev, [tabId]: next }));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+  }, []);
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingValue, setEditingValue] = useState("");
@@ -586,11 +582,7 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
   const commitRename = useCallback(() => {
     if (editingId === null) return;
     const next = editingValue.trim();
-    setTabs((prev) =>
-      prev.map((tab) =>
-        tab.id === editingId ? { ...tab, title: next || undefined } : tab,
-      ),
-    );
+    setTabs((prev) => prev.map((tab) => (tab.id === editingId ? { ...tab, title: next || undefined } : tab)));
     setEditingId(null);
     setEditingValue("");
   }, [editingId, editingValue]);
@@ -655,198 +647,224 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
             gap: 2,
           }}
         >
-        {tabs.map((tab) => {
-          const active = tab.id === activeId;
-          return (
-            <Tooltip key={tab.id} content={tab.cwd}>
-            <div
-              onClick={() => setActiveId(tab.id)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                const index = tabs.findIndex((item) => item.id === tab.id);
-                const splitItems: ContextMenuItem[] =
-                  tab.panes.length === 1
-                    ? [
-                        {
-                          key: "split",
-                          label: t("Split tab"),
-                          onSelect: () => splitTerminal(tab.id),
-                        },
-                      ]
-                    : [
-                        {
-                          key: "unsplit",
-                          label: t("Unsplit tab"),
-                          onSelect: () => closePane(tab.id, tab.panes[1]),
-                        },
-                      ];
-                const closeItems: ContextMenuItem[] = [
-                  { key: "close", label: t("Close tab"), onSelect: () => closeTerminal(tab.id) },
-                  {
-                    key: "close-left",
-                    label: t("Close tabs to the left"),
-                    disabled: index <= 0,
-                    onSelect: () => closeTabsExcept(new Set(tabs.slice(index).map((item) => item.id))),
-                  },
-                  {
-                    key: "close-right",
-                    label: t("Close tabs to the right"),
-                    disabled: index >= tabs.length - 1,
-                    onSelect: () => closeTabsExcept(new Set(tabs.slice(0, index + 1).map((item) => item.id))),
-                  },
-                  {
-                    key: "close-others",
-                    label: t("Close other tabs"),
-                    disabled: tabs.length <= 1,
-                    onSelect: () => closeTabsExcept(new Set([tab.id])),
-                  },
-                ];
-                const items: ContextMenuItem[] = [
-                  ...splitItems,
-                  ...closeItems.map((item, itemIndex) =>
-                    itemIndex === 0 ? { ...item, separatorBefore: true } : item,
-                  ),
-                ];
-                cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                startRename(tab);
-              }}
+          {tabs.map((tab) => {
+            const active = tab.id === activeId;
+            return (
+              <Tooltip key={tab.id} content={tab.cwd}>
+                <div
+                  onClick={() => setActiveId(tab.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    const index = tabs.findIndex((item) => item.id === tab.id);
+                    const splitItems: ContextMenuItem[] =
+                      tab.panes.length === 1
+                        ? [
+                            {
+                              key: "split",
+                              label: t("Split tab"),
+                              onSelect: () => splitTerminal(tab.id),
+                            },
+                          ]
+                        : [
+                            {
+                              key: "unsplit",
+                              label: t("Unsplit tab"),
+                              onSelect: () => closePane(tab.id, tab.panes[1]),
+                            },
+                          ];
+                    const closeItems: ContextMenuItem[] = [
+                      { key: "close", label: t("Close tab"), onSelect: () => closeTerminal(tab.id) },
+                      {
+                        key: "close-left",
+                        label: t("Close tabs to the left"),
+                        disabled: index <= 0,
+                        onSelect: () => closeTabsExcept(new Set(tabs.slice(index).map((item) => item.id))),
+                      },
+                      {
+                        key: "close-right",
+                        label: t("Close tabs to the right"),
+                        disabled: index >= tabs.length - 1,
+                        onSelect: () => closeTabsExcept(new Set(tabs.slice(0, index + 1).map((item) => item.id))),
+                      },
+                      {
+                        key: "close-others",
+                        label: t("Close other tabs"),
+                        disabled: tabs.length <= 1,
+                        onSelect: () => closeTabsExcept(new Set([tab.id])),
+                      },
+                    ];
+                    const items: ContextMenuItem[] = [
+                      ...splitItems,
+                      ...closeItems.map((item, itemIndex) =>
+                        itemIndex === 0 ? { ...item, separatorBefore: true } : item,
+                      ),
+                    ];
+                    cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    startRename(tab);
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    flexShrink: 0,
+                    maxWidth: 200,
+                    height: 24,
+                    padding: "0 4px 0 8px",
+                    borderRadius: "var(--radius-xs)",
+                    cursor: "pointer",
+                    background: active ? "var(--bg-selected)" : "transparent",
+                    color: active ? "var(--text)" : "var(--text-muted)",
+                    fontSize: 12,
+                  }}
+                >
+                  <TerminalTabIcon />
+                  {editingId === tab.id ? (
+                    <input
+                      autoFocus
+                      value={editingValue}
+                      onChange={(e) => setEditingValue(e.target.value)}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          commitRename();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          cancelRename();
+                        }
+                        e.stopPropagation();
+                      }}
+                      onBlur={commitRename}
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        width: "100%",
+                        background: "var(--bg)",
+                        color: "var(--text)",
+                        border: "1px solid var(--accent)",
+                        borderRadius: "var(--radius-xs)",
+                        padding: "0 4px",
+                        height: 18,
+                        fontSize: 12,
+                        fontFamily: "var(--font-sans)",
+                      }}
+                    />
+                  ) : (
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {tab.title || terminalBasename(tab.cwd)}
+                    </span>
+                  )}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTerminal(tab.id);
+                    }}
+                    aria-label={t("Close terminal")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 16,
+                      height: 16,
+                      padding: 0,
+                      background: "transparent",
+                      border: "none",
+                      borderRadius: "var(--radius-xs)",
+                      color: "var(--text-muted)",
+                      cursor: "pointer",
+                      fontSize: 13,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              </Tooltip>
+            );
+          })}
+          <Tooltip content={t("New terminal")}>
+            <button
+              onClick={() => createTerminal(defaultCwd || "~")}
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 4,
-                flexShrink: 0,
-                maxWidth: 200,
+                justifyContent: "center",
+                width: 24,
                 height: 24,
-                padding: "0 4px 0 8px",
+                padding: 0,
+                background: "transparent",
+                border: "none",
                 borderRadius: "var(--radius-xs)",
+                color: "var(--text-muted)",
                 cursor: "pointer",
-                background: active ? "var(--bg-selected)" : "transparent",
-                color: active ? "var(--text)" : "var(--text-muted)",
-                fontSize: 12,
+                fontSize: 16,
+                flexShrink: 0,
               }}
             >
-              <TerminalTabIcon />
-              {editingId === tab.id ? (
-                <input
-                  autoFocus
-                  value={editingValue}
-                  onChange={(e) => setEditingValue(e.target.value)}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      commitRename();
-                    } else if (e.key === "Escape") {
-                      e.preventDefault();
-                      cancelRename();
-                    }
-                    e.stopPropagation();
+              +
+            </button>
+          </Tooltip>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", flexShrink: 0, gap: 2 }}>
+          {narrow ? (
+            <>
+              <Tooltip content={t("Half screen")}>
+                <button
+                  onClick={() => {
+                    if (fullscreen) onToggleFullscreen();
                   }}
-                  onBlur={commitRename}
-                  onClick={(e) => e.stopPropagation()}
-                  onDoubleClick={(e) => e.stopPropagation()}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    width: "100%",
-                    background: "var(--bg)",
-                    color: "var(--text)",
-                    border: "1px solid var(--accent)",
-                    borderRadius: "var(--radius-xs)",
-                    padding: "0 4px",
-                    height: 18,
-                    fontSize: 12,
-                    fontFamily: "var(--font-sans)",
+                  aria-label={t("Half screen")}
+                  aria-pressed={!fullscreen}
+                  style={terminalSizeButtonStyle(!fullscreen)}
+                >
+                  <ICONS.minimize size={14} />
+                </button>
+              </Tooltip>
+              <Tooltip content={t("Full screen")}>
+                <button
+                  onClick={() => {
+                    if (!fullscreen) onToggleFullscreen();
                   }}
-                />
-              ) : (
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {tab.title || terminalBasename(tab.cwd)}
-                </span>
-              )}
+                  aria-label={t("Full screen")}
+                  aria-pressed={fullscreen}
+                  style={terminalSizeButtonStyle(fullscreen)}
+                >
+                  <ICONS.maximize size={14} />
+                </button>
+              </Tooltip>
+            </>
+          ) : (
+            <Tooltip content={t(fullscreen ? "Restore terminal" : "Maximize terminal")}>
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeTerminal(tab.id);
-                }}
-                aria-label={t("Close terminal")}
+                onClick={onToggleFullscreen}
+                aria-label={t(fullscreen ? "Restore terminal" : "Maximize terminal")}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 16,
-                  height: 16,
+                  width: 24,
+                  height: 24,
                   padding: 0,
                   background: "transparent",
                   border: "none",
                   borderRadius: "var(--radius-xs)",
                   color: "var(--text-muted)",
                   cursor: "pointer",
-                  fontSize: 13,
-                  lineHeight: 1,
+                  flexShrink: 0,
                 }}
               >
-                ×
-              </button>
-            </div>
-            </Tooltip>
-          );
-        })}
-        <Tooltip content={t("New terminal")}>
-        <button
-          onClick={() => createTerminal(defaultCwd || "~")}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 24,
-            height: 24,
-            padding: 0,
-            background: "transparent",
-            border: "none",
-            borderRadius: "var(--radius-xs)",
-            color: "var(--text-muted)",
-            cursor: "pointer",
-            fontSize: 16,
-            flexShrink: 0,
-          }}
-        >
-          +
-        </button>
-        </Tooltip>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", flexShrink: 0, gap: 2 }}>
-        {narrow ? (
-          <>
-            <Tooltip content={t("Half screen")}>
-              <button
-                onClick={() => { if (fullscreen) onToggleFullscreen(); }}
-                aria-label={t("Half screen")}
-                aria-pressed={!fullscreen}
-                style={terminalSizeButtonStyle(!fullscreen)}
-              >
-                <ICONS.minimize size={14} />
+                {fullscreen ? <ICONS.minimize size={14} /> : <ICONS.maximize size={14} />}
               </button>
             </Tooltip>
-            <Tooltip content={t("Full screen")}>
-              <button
-                onClick={() => { if (!fullscreen) onToggleFullscreen(); }}
-                aria-label={t("Full screen")}
-                aria-pressed={fullscreen}
-                style={terminalSizeButtonStyle(fullscreen)}
-              >
-                <ICONS.maximize size={14} />
-              </button>
-            </Tooltip>
-          </>
-        ) : (
-          <Tooltip content={t(fullscreen ? "Restore terminal" : "Maximize terminal")}>
+          )}
+          <Tooltip content={t("Hide terminal")}>
             <button
-              onClick={onToggleFullscreen}
-              aria-label={t(fullscreen ? "Restore terminal" : "Maximize terminal")}
+              onClick={onClosePanel}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -862,35 +880,22 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
                 flexShrink: 0,
               }}
             >
-              {fullscreen ? <ICONS.minimize size={14} /> : <ICONS.maximize size={14} />}
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
             </button>
           </Tooltip>
-        )}
-        <Tooltip content={t("Hide terminal")}>
-        <button
-          onClick={onClosePanel}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 24,
-            height: 24,
-            padding: 0,
-            background: "transparent",
-            border: "none",
-            borderRadius: "var(--radius-xs)",
-            color: "var(--text-muted)",
-            cursor: "pointer",
-            flexShrink: 0,
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-        </Tooltip>
-      </div>
+        </div>
       </div>
 
       <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
@@ -993,7 +998,16 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
 
 function TerminalTabIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect x="2.5" y="3.5" width="19" height="17" rx="2.5" />
       <path d="M7.3 9.4 L9.6 12.5 L7.3 15.6" />
       <line x1="12" y1="15.8" x2="16.5" y2="15.8" />

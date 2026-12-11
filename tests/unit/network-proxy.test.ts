@@ -1,13 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  ALWAYS_BYPASS_HOSTS,
-  type NetworkProxyConfig,
-} from "@/lib/shared/config-types";
+import { ALWAYS_BYPASS_HOSTS, type NetworkProxyConfig } from "@/lib/shared/config-types";
 import { buildNoProxyList, checkProxyUrl } from "@/lib/server/network-proxy";
 import { api, type Json } from "./helpers";
 
 describe("network-proxy: url validation", () => {
-  it("accepts an empty url as \"not configured\"", () => {
+  it('accepts an empty url as "not configured"', () => {
     expect(checkProxyUrl("")).toEqual({ ok: true, url: "" });
     expect(checkProxyUrl("   ")).toEqual({ ok: true, url: "" });
   });
@@ -44,8 +41,9 @@ describe("network-proxy: bypass list", () => {
 
   it("trims, drops empties and de-duplicates", () => {
     expect(buildNoProxyList("   ")).toBe(ALWAYS_BYPASS_HOSTS.join(","));
-    expect(buildNoProxyList("localhost, ,127.0.0.1, example.com ,example.com"))
-      .toBe([...ALWAYS_BYPASS_HOSTS, "example.com"].join(","));
+    expect(buildNoProxyList("localhost, ,127.0.0.1, example.com ,example.com")).toBe(
+      [...ALWAYS_BYPASS_HOSTS, "example.com"].join(","),
+    );
   });
 });
 

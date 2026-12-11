@@ -11,7 +11,10 @@ export const MESSAGE_ACTION_ROW_CLASS = "message-action-row";
 const CARD_BORDER_WIDTH = 2;
 
 function paddingTotals(padding: string): { vertical: number; horizontal: number } {
-  const parts = padding.trim().split(/\s+/).map((p) => parseFloat(p) || 0);
+  const parts = padding
+    .trim()
+    .split(/\s+/)
+    .map((p) => parseFloat(p) || 0);
   if (parts.length === 0) return { vertical: 0, horizontal: 0 };
   if (parts.length === 1) return { vertical: parts[0] * 2, horizontal: parts[0] * 2 };
   if (parts.length === 2) return { vertical: parts[0] * 2, horizontal: parts[1] * 2 };
@@ -19,10 +22,7 @@ function paddingTotals(padding: string): { vertical: number; horizontal: number 
   return { vertical: parts[0] + parts[2], horizontal: parts[1] + parts[3] };
 }
 
-export async function exportMessageAsPng(
-  source: HTMLElement,
-  padding = "0",
-): Promise<void> {
+export async function exportMessageAsPng(source: HTMLElement, padding = "0"): Promise<void> {
   const rootCss = getComputedStyle(document.documentElement);
   const bg = rootCss.getPropertyValue("--bg-panel").trim() || "#ffffff";
   const borderColor = rootCss.getPropertyValue("--border").trim();
@@ -34,8 +34,7 @@ export async function exportMessageAsPng(
     height: source.scrollHeight + pad.vertical + borderWidth,
     pixelRatio: EXPORT_PIXEL_RATIO,
     backgroundColor: bg,
-    filter: (node) =>
-      !(node.classList && node.classList.contains(MESSAGE_ACTION_ROW_CLASS)),
+    filter: (node) => !(node.classList && node.classList.contains(MESSAGE_ACTION_ROW_CLASS)),
     style: {
       overflow: "visible",
       margin: "0",

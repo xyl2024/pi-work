@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { appendSessionDateRange, localSessionDay, matchesSessionDate, parseSessionDateRange } from "@/lib/shared/session-date-filter";
+import {
+  appendSessionDateRange,
+  localSessionDay,
+  matchesSessionDate,
+  parseSessionDateRange,
+} from "@/lib/shared/session-date-filter";
 
 describe("today session date range", () => {
   it("includes local midnight and excludes the following midnight", () => {
@@ -45,6 +50,7 @@ describe("today session date range", () => {
       "modifiedFrom=bad&modifiedBefore=2026-05-04",
       "modifiedFrom=2026-05-04&modifiedBefore=2026-05-03",
       "modifiedFrom=2026-05-03&modifiedBefore=2026-05-03",
-    ]) expect(parseSessionDateRange(new URLSearchParams(query))).toBeUndefined();
+    ])
+      expect(parseSessionDateRange(new URLSearchParams(query))).toBeUndefined();
   });
 });

@@ -58,13 +58,13 @@ describe("cwd status source", () => {
     const onChange = vi.fn();
     source.subscribe(onChange);
 
-    expect((((await source.snapshot()) as CwdStatus).git.changedFiles)).toBe(0);
+    expect(((await source.snapshot()) as CwdStatus).git.changedFiles).toBe(0);
 
     addUntracked("a.txt");
     notifyStatus(topic);
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect((((await source.snapshot()) as CwdStatus).git.changedFiles)).toBe(1);
+    expect(((await source.snapshot()) as CwdStatus).git.changedFiles).toBe(1);
     source.dispose();
   });
 });

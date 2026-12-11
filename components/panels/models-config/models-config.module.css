@@ -4,7 +4,8 @@
   flex-direction: column;
   min-height: 0;
 }
-.toolbar, .modelActions {
+.toolbar,
+.modelActions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -35,7 +36,9 @@
 .search::placeholder {
   color: var(--text-dim);
 }
-.search:focus-visible, .button:focus-visible, .statusButton:focus-visible {
+.search:focus-visible,
+.button:focus-visible,
+.statusButton:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }

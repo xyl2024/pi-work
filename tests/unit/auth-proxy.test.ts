@@ -75,7 +75,9 @@ describe("server track (unchanged behaviour)", () => {
 });
 
 describe("explicit unauthenticated deployment", () => {
-  beforeEach(() => { process.env.PI_WORK_AUTH_DISABLED = "true"; });
+  beforeEach(() => {
+    process.env.PI_WORK_AUTH_DISABLED = "true";
+  });
 
   it.each(["/", "/api", "/api/sessions", "/api/terminal"])("allows %s without a cookie", (path) => {
     const res = authProxy(request(path));

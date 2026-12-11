@@ -29,20 +29,9 @@ describe("runSerial", () => {
       inFlight -= 1;
     };
 
-    await Promise.all([
-      runSerial("a", task("one")),
-      runSerial("a", task("two")),
-      runSerial("a", task("three")),
-    ]);
+    await Promise.all([runSerial("a", task("one")), runSerial("a", task("two")), runSerial("a", task("three"))]);
 
-    expect(log).toEqual([
-      "start one",
-      "end one",
-      "start two",
-      "end two",
-      "start three",
-      "end three",
-    ]);
+    expect(log).toEqual(["start one", "end one", "start two", "end two", "start three", "end three"]);
     expect(maxInFlight).toBe(1);
   });
 

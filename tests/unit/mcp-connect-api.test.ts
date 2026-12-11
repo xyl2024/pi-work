@@ -135,10 +135,9 @@ describe("mcp connect api", () => {
       expectOk(tools.status, tools.body);
       const names = (tools.body.tools as ToolBody[]).map((t) => t.name).sort();
       expect(names).toEqual(["echo", "ping"]);
-      expect(
-        (tools.body.tools as ToolBody[]).find((t) => t.name === "echo")
-          ?.description,
-      ).toBe("Echo back the given message");
+      expect((tools.body.tools as ToolBody[]).find((t) => t.name === "echo")?.description).toBe(
+        "Echo back the given message",
+      );
     });
   });
 
@@ -153,9 +152,7 @@ describe("mcp connect api", () => {
 
     const connections = await api("/api/mcp/connections");
     expectOk(connections.status, connections.body);
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(false);
     expect(entry?.error).toBeTruthy();
   });
@@ -172,9 +169,7 @@ describe("mcp connect api", () => {
     expect(tools.status).toBe(409);
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(false);
     expect(entry?.error).toBeNull();
   });
@@ -194,9 +189,7 @@ describe("mcp connect api", () => {
     expect(storedServers().find((s) => s.id === id)?.name).toBe("renamed");
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(false);
     expect(entry?.error).toBeNull();
   });

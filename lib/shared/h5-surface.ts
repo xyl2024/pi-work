@@ -2,25 +2,13 @@ import type { H5Config, ModelRef } from "./h5-config";
 import type { SandboxPolicy } from "./sandbox-policy";
 import type { SessionSourceKind } from "./session-source-marker";
 
-export type H5Region =
-  | "sidebar"
-  | "conversation"
-  | "mainView"
-  | "rightPanel"
-  | "statusBar"
-  | "edgeRail";
+export type H5Region = "sidebar" | "conversation" | "mainView" | "rightPanel" | "statusBar" | "edgeRail";
 
 export type H5PanelKind = "file" | "gitDiff";
 
 export type H5StatusBarItem = "machine" | "git" | "usage";
 
-export type H5Action =
-  | "attachFiles"
-  | "voiceInput"
-  | "slashMenu"
-  | "terminal"
-  | "settings"
-  | "dragDrop";
+export type H5Action = "attachFiles" | "voiceInput" | "slashMenu" | "terminal" | "settings" | "dragDrop";
 
 export interface H5SurfaceSidebar {
   sessionScope: "cwd";
@@ -45,14 +33,7 @@ export interface H5Surface {
   session: H5SurfaceSession;
 }
 
-const REGIONS: readonly H5Region[] = [
-  "sidebar",
-  "conversation",
-  "mainView",
-  "rightPanel",
-  "statusBar",
-  "edgeRail",
-];
+const REGIONS: readonly H5Region[] = ["sidebar", "conversation", "mainView", "rightPanel", "statusBar", "edgeRail"];
 
 export const H5_PANEL_KINDS: readonly H5PanelKind[] = ["file", "gitDiff"];
 

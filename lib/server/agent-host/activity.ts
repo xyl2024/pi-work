@@ -51,9 +51,7 @@ export function createAgentHostActivityRegistry(): AgentHostActivityRegistry {
   };
 }
 
-export function registerDefaultAgentHostActivitySources(
-  registry: AgentHostActivityRegistry,
-): () => void {
+export function registerDefaultAgentHostActivitySources(registry: AgentHostActivityRegistry): () => void {
   const offJobs = registry.register(AGENT_HOST_ACTIVITY_BACKGROUND_JOBS, () => countRunningBackgroundJobs());
   const offTasks = registry.register(AGENT_HOST_ACTIVITY_SUBAGENT_TASKS, () => countUnfinishedSubagentTasks());
   return () => {

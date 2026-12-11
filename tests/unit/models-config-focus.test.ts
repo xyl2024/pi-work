@@ -17,7 +17,9 @@ function focusWith(activeElement: object, contains: (element: object) => boolean
   let focused = false;
   const container = {
     contains,
-    focus: () => { focused = true; },
+    focus: () => {
+      focused = true;
+    },
   };
   runEffect({ current: container }, { activeElement }, visible, null);
   return focused;

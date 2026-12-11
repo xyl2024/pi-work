@@ -8,10 +8,7 @@ import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import { readSessionToolSelection } from "@/lib/server/session-tools-config";
 import { readSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
-import {
-  createSubagentTaskManager,
-  setSubagentTaskManagerForTests,
-} from "@/lib/server/subagent-tasks";
+import { createSubagentTaskManager, setSubagentTaskManagerForTests } from "@/lib/server/subagent-tasks";
 import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./subagent-runtime";
 
 export interface SessionRuntimeProbe {
@@ -114,10 +111,7 @@ function oneTurn(): SessionEvent[] {
   ];
 }
 
-export function runSessionRuntimeContractTests(
-  name: string,
-  factory: SessionRuntimeContractFactory,
-): void {
+export function runSessionRuntimeContractTests(name: string, factory: SessionRuntimeContractFactory): void {
   const take = async (): Promise<SessionRuntimeProbe> => await factory();
 
   describe(`${name} session runtime contract`, () => {
@@ -221,9 +215,7 @@ export function runSessionRuntimeContractTests(
 
     it("rejects unknown commands", async () => {
       const { runtime } = await take();
-      await expect(runtime.send({ type: "not_a_command" })).rejects.toThrow(
-        "Unsupported command: not_a_command",
-      );
+      await expect(runtime.send({ type: "not_a_command" })).rejects.toThrow("Unsupported command: not_a_command");
     });
 
     it("returns the command result unchanged", async () => {
@@ -507,9 +499,10 @@ export function runSessionRuntimeContractTests(
 
     it("switches the model and keeps reporting the new one", async () => {
       const { runtime } = await take();
-      await expect(
-        runtime.send({ type: "set_model", provider: "provider-2", modelId: "model-2" }),
-      ).resolves.toEqual({ id: "model-2", provider: "provider-2" });
+      await expect(runtime.send({ type: "set_model", provider: "provider-2", modelId: "model-2" })).resolves.toEqual({
+        id: "model-2",
+        provider: "provider-2",
+      });
       expect(runtime.model).toEqual({ id: "model-2", provider: "provider-2" });
       const state = (await runtime.send({ type: "get_state" })) as { model?: unknown };
       expect(state.model).toEqual({ id: "model-2", provider: "provider-2" });
@@ -517,9 +510,9 @@ export function runSessionRuntimeContractTests(
 
     it("refuses a model it does not have", async () => {
       const { runtime } = await take();
-      await expect(
-        runtime.send({ type: "set_model", provider: "provider-9", modelId: "model-9" }),
-      ).rejects.toThrow("Model not found: provider-9/model-9");
+      await expect(runtime.send({ type: "set_model", provider: "provider-9", modelId: "model-9" })).rejects.toThrow(
+        "Model not found: provider-9/model-9",
+      );
     });
 
     it("applies the thinking level that a later state query reports", async () => {

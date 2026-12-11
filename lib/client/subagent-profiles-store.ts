@@ -20,7 +20,7 @@ export async function refreshSubagentProfiles(): Promise<void> {
     try {
       const response = await fetch("/api/subagents", { cache: "no-store" });
       if (!response.ok) return;
-      const data = await response.json() as { profiles?: SubagentProfile[] };
+      const data = (await response.json()) as { profiles?: SubagentProfile[] };
       profiles = Array.isArray(data.profiles) ? data.profiles : EMPTY;
       loaded = true;
       emit();

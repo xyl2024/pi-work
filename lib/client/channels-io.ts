@@ -37,16 +37,10 @@ export async function patchChannel(
 }
 
 export type ChannelExecutionPatch = Partial<
-  Pick<
-    ChannelRecord,
-    "workspaceId" | "modelProvider" | "modelId" | "thinkingLevel" | "toolNames" | "sandboxPolicy"
-  >
+  Pick<ChannelRecord, "workspaceId" | "modelProvider" | "modelId" | "thinkingLevel" | "toolNames" | "sandboxPolicy">
 >;
 
-export async function updateChannelExecution(
-  channelId: string,
-  patch: ChannelExecutionPatch,
-): Promise<ChannelRecord> {
+export async function updateChannelExecution(channelId: string, patch: ChannelExecutionPatch): Promise<ChannelRecord> {
   const res = await fetch(`/api/channels/${channelId}/execution`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -62,10 +56,7 @@ export async function deleteChannel(channelId: string): Promise<void> {
   if (!res.ok) throw new Error(await errorCode(res));
 }
 
-export async function switchChannelWorkspace(
-  channelId: string,
-  workspaceId: string,
-): Promise<void> {
+export async function switchChannelWorkspace(channelId: string, workspaceId: string): Promise<void> {
   await updateChannelExecution(channelId, { workspaceId });
 }
 
@@ -119,29 +110,19 @@ export async function startWechatLogin(channelId: string): Promise<WechatLoginIn
   return (await res.json()) as WechatLoginInfo;
 }
 
-export type WechatLoginStatus =
-  | { kind: "phase"; phase: LoginPhase; message?: string }
-  | { kind: "expired" };
+export type WechatLoginStatus = { kind: "phase"; phase: LoginPhase; message?: string } | { kind: "expired" };
 
-export async function fetchWechatLoginStatus(
-  channelId: string,
-  sessionKey: string,
-): Promise<WechatLoginStatus> {
-  const res = await fetch(
-    `/api/channels/${channelId}/wechat/login?sessionKey=${encodeURIComponent(sessionKey)}`,
-    { cache: "no-store" },
-  );
+export async function fetchWechatLoginStatus(channelId: string, sessionKey: string): Promise<WechatLoginStatus> {
+  const res = await fetch(`/api/channels/${channelId}/wechat/login?sessionKey=${encodeURIComponent(sessionKey)}`, {
+    cache: "no-store",
+  });
   if (res.status === 410) return { kind: "expired" };
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = (await res.json()) as { phase: LoginPhase; message?: string };
   return { kind: "phase", phase: data.phase, message: data.message };
 }
 
-export async function submitWechatLoginCode(
-  channelId: string,
-  sessionKey: string,
-  code: string,
-): Promise<void> {
+export async function submitWechatLoginCode(channelId: string, sessionKey: string, code: string): Promise<void> {
   const res = await fetch(`/api/channels/${channelId}/wechat/login/verify-code`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

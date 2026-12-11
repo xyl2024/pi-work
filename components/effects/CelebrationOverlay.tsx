@@ -5,19 +5,34 @@ import { createPortal } from "react-dom";
 import { subscribeCelebration } from "@/lib/client/celebrate-store";
 import { playUiSoundEffect, playUiSoundEvent } from "@/lib/client/ui-sounds";
 import { CANNON_BOOM } from "@/lib/client/celebrate-sounds";
-import { CELEBRATE_DEFAULT_DURATION_MS, CELEBRATE_MAX_DURATION_MS, type CelebrateDetails } from "@/lib/shared/celebrate-tool-types";
+import {
+  CELEBRATE_DEFAULT_DURATION_MS,
+  CELEBRATE_MAX_DURATION_MS,
+  type CelebrateDetails,
+} from "@/lib/shared/celebrate-tool-types";
 
 const PALETTE = ["#ff5e5b", "#ffb400", "#00c2a8", "#4d8dff", "#c05cff", "#ff7ac8", "#7ae582", "#ffd23f", "#ff9f43"];
 
 interface Confetti {
   kind: "confetti";
-  x: number; y: number; vx: number; vy: number;
-  w: number; h: number;
-  rot: number; rotSpeed: number;
-  flipPhase: number; flipSpeed: number;
-  swayAmp: number; swayFreq: number; swayPhase: number;
-  color: string; alpha: number; decay: number;
-  gravity: number; drag: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  rot: number;
+  rotSpeed: number;
+  flipPhase: number;
+  flipSpeed: number;
+  swayAmp: number;
+  swayFreq: number;
+  swayPhase: number;
+  color: string;
+  alpha: number;
+  decay: number;
+  gravity: number;
+  drag: number;
 }
 type Particle = Confetti;
 

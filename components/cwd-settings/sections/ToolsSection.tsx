@@ -11,9 +11,7 @@ import { ToolChecklist, type ToolOption } from "./ToolChecklist";
 import styles from "./ToolsSection.module.css";
 
 type CatalogState =
-  | { status: "loading" }
-  | { status: "error" }
-  | { status: "ready"; tools: ToolOption[]; selection: ToolSelection };
+  { status: "loading" } | { status: "error" } | { status: "ready"; tools: ToolOption[]; selection: ToolSelection };
 
 function parseTools(body: unknown): ToolOption[] {
   const available = (body as { data?: { available?: unknown } } | null)?.data?.available;
@@ -131,10 +129,7 @@ function ToolsChecklistEditor({
     report: (error) => {
       toast.show({
         kind: "error",
-        message:
-          error instanceof Error && error.message
-            ? error.message
-            : t("Failed to save the default tools"),
+        message: error instanceof Error && error.message ? error.message : t("Failed to save the default tools"),
       });
     },
   });

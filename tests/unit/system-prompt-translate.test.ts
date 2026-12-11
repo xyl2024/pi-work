@@ -27,7 +27,9 @@ const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
   ["role", PI_WORK_ROLE_PROMPT_BLOCK],
   [
     "sandbox",
-    composeAppendSandboxSegment(resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, "/home/alone/p/pi-work")),
+    composeAppendSandboxSegment(
+      resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, "/home/alone/p/pi-work"),
+    ),
   ],
   ...webToolGuidanceBlocks(() => true).map((block, i): [string, string] => [`web[${i}]`, block]),
 ];

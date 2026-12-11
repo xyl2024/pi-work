@@ -249,7 +249,10 @@ describe("listModels / listWorkspaces / listTools", () => {
 
   const catalog = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
     readModels: async () => models,
-    listTools: async () => [{ name: "read", description: "read a file" }, { name: "bash", description: null }],
+    listTools: async () => [
+      { name: "read", description: "read a file" },
+      { name: "bash", description: null },
+    ],
     readCwdToolSelection: () => ["read", "bash"] as ToolSelection,
     readAllowedRoots: async () => new Set([workspace]),
     ...overrides,
@@ -276,9 +279,7 @@ describe("listModels / listWorkspaces / listTools", () => {
   });
 
   it("listWorkspaces 给出允许目录、默认工具集与哪个是服务端 cwd", async () => {
-    const cap = capabilityWithCatalog(
-      catalog({ readAllowedRoots: async () => new Set([process.cwd(), workspace]) }),
-    );
+    const cap = capabilityWithCatalog(catalog({ readAllowedRoots: async () => new Set([process.cwd(), workspace]) }));
 
     const workspaceCatalog = await cap.listWorkspaces();
 

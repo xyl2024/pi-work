@@ -63,9 +63,7 @@ describe("read-aloud shared logic", () => {
       { type: "text", text: "Second answer paragraph." },
     ]);
 
-    expect(readAloudTextFromMessage(message)).toBe(
-      "First answer paragraph.\n\nSecond answer paragraph.",
-    );
+    expect(readAloudTextFromMessage(message)).toBe("First answer paragraph.\n\nSecond answer paragraph.");
   });
 
   it("treats whitespace-only text as unreadable", () => {
@@ -103,14 +101,7 @@ describe("read-aloud shared logic", () => {
     for (const code of ["busy", "timeout", "network"] as const) {
       expect(isReadAloudRetryableError(code)).toBe(true);
     }
-    for (const code of [
-      "missing_key",
-      "too_long",
-      "blocked",
-      "rate_limited",
-      "failed",
-      "invalid_request",
-    ] as const) {
+    for (const code of ["missing_key", "too_long", "blocked", "rate_limited", "failed", "invalid_request"] as const) {
       expect(isReadAloudRetryableError(code)).toBe(false);
     }
   });

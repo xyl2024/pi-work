@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import {
   hasUnansweredRequired,
   isOtherOptionLabel,
@@ -132,23 +141,15 @@ export function useAskUserQuestionsForm({
           labels = [label];
         } else if (checked) {
           const rest = current.selectedLabels.filter((l) => !isOtherOptionLabel(l));
-          labels = multi
-            ? rest.includes(label)
-              ? rest
-              : [...rest, label]
-            : [label];
+          labels = multi ? (rest.includes(label) ? rest : [...rest, label]) : [label];
         } else {
-          labels = multi
-            ? current.selectedLabels.filter((l) => l !== label)
-            : [];
+          labels = multi ? current.selectedLabels.filter((l) => l !== label) : [];
         }
         const hasOther = labels.some(isOtherOptionLabel);
         next[qIdx] = {
           questionIndex: qIdx,
           selectedLabels: labels,
-          otherText: hasOther
-            ? (otherTextsRef.current[qIdx] ?? current.otherText ?? "")
-            : null,
+          otherText: hasOther ? (otherTextsRef.current[qIdx] ?? current.otherText ?? "") : null,
         };
         return next;
       });

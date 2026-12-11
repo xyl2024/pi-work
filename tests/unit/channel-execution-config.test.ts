@@ -58,9 +58,15 @@ describe("channel sandbox options", () => {
   });
 
   it("compares policies with the shared sandbox policy rule", () => {
-    expect(sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "full-access", approval: "never" })).toBe(true);
-    expect(sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "workspace-write", approval: "never" })).toBe(false);
-    expect(sameSandboxPolicy({ mode: "workspace-write", approval: "ask" }, { mode: "workspace-write", approval: "never" })).toBe(false);
+    expect(
+      sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "full-access", approval: "never" }),
+    ).toBe(true);
+    expect(
+      sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "workspace-write", approval: "never" }),
+    ).toBe(false);
+    expect(
+      sameSandboxPolicy({ mode: "workspace-write", approval: "ask" }, { mode: "workspace-write", approval: "never" }),
+    ).toBe(false);
   });
 });
 
@@ -125,7 +131,12 @@ describe("normalizeChannelExecutionConfig", () => {
         toolNames: ["bash", "read"],
         sandboxPolicy: { mode: "full-access", approval: "never" },
       }),
-      { models: MODELS, thinkingLevels: THINKING_LEVELS, defaultModel: DEFAULT_MODEL, toolNames: ["bash", "read", "edit"] },
+      {
+        models: MODELS,
+        thinkingLevels: THINKING_LEVELS,
+        defaultModel: DEFAULT_MODEL,
+        toolNames: ["bash", "read", "edit"],
+      },
     );
 
     expect(result.notes).toEqual([]);
@@ -141,10 +152,11 @@ describe("normalizeChannelExecutionConfig", () => {
   });
 
   it("falls back to the default model when the configured one is gone", () => {
-    const result = normalizeChannelExecutionConfig(
-      config({ modelProvider: "anthropic", modelId: "claude-gone" }),
-      { models: MODELS, thinkingLevels: THINKING_LEVELS, defaultModel: DEFAULT_MODEL },
-    );
+    const result = normalizeChannelExecutionConfig(config({ modelProvider: "anthropic", modelId: "claude-gone" }), {
+      models: MODELS,
+      thinkingLevels: THINKING_LEVELS,
+      defaultModel: DEFAULT_MODEL,
+    });
 
     expect(result.effective.modelProvider).toBeNull();
     expect(result.effective.modelId).toBeNull();
@@ -200,19 +212,19 @@ describe("normalizeChannelExecutionConfig", () => {
   });
 
   it("filters tool names the catalog no longer knows and keeps wildcards", () => {
-    const result = normalizeChannelExecutionConfig(
-      config({ toolNames: ["bash", "gone", "pi_work_*"] }),
-      { toolNames: ["bash", "read", "edit", "pi_work_ui", "pi_work_call"] },
-    );
+    const result = normalizeChannelExecutionConfig(config({ toolNames: ["bash", "gone", "pi_work_*"] }), {
+      toolNames: ["bash", "read", "edit", "pi_work_ui", "pi_work_call"],
+    });
 
     expect(result.effective.toolNames).toEqual(["bash", "pi_work_*"]);
     expect(result.notes).toEqual([{ field: "toolNames", used: "bash, pi_work_*" }]);
   });
 
-  it("leaves every tool and untouched tool lists alone", () => {    expect(normalizeChannelExecutionConfig(config({ toolNames: "all" }), { toolNames: ["bash"] }).effective.toolNames).toBe("all");
+  it("leaves every tool and untouched tool lists alone", () => {
     expect(
-      normalizeChannelExecutionConfig(config({ toolNames: ["gone"] }), {}).effective.toolNames,
-    ).toEqual(["gone"]);
+      normalizeChannelExecutionConfig(config({ toolNames: "all" }), { toolNames: ["bash"] }).effective.toolNames,
+    ).toBe("all");
+    expect(normalizeChannelExecutionConfig(config({ toolNames: ["gone"] }), {}).effective.toolNames).toEqual(["gone"]);
   });
 
   it("falls back to auto-deny when the sandbox value is not one of the two channel options", () => {

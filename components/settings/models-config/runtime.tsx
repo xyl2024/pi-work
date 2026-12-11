@@ -33,7 +33,7 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ apiKey: apiKey.trim() }),
       });
-      const d = await res.json() as { success?: boolean; error?: string };
+      const d = (await res.json()) as { success?: boolean; error?: string };
       if (!res.ok || d.error) {
         setError(d.error ?? `HTTP ${res.status}`);
         toast.show({ kind: "error", message: d.error ?? `HTTP ${res.status}` });
@@ -57,7 +57,7 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
     setError(null);
     try {
       const res = await fetch(`/api/auth/api-key/${encodeURIComponent(provider.id)}`, { method: "DELETE" });
-      const d = await res.json() as { success?: boolean; error?: string };
+      const d = (await res.json()) as { success?: boolean; error?: string };
       if (!res.ok || d.error) {
         setError(d.error ?? `HTTP ${res.status}`);
         toast.show({ kind: "error", message: d.error ?? `HTTP ${res.status}` });
@@ -81,16 +81,17 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
         <SectionTitle>{t("API Key")}</SectionTitle>
         <div className={styles.status} data-configured={provider.configured ? "true" : undefined}>
           <span className={styles.statusDot} />
-          <span className={styles.statusText}>
-            {provider.configured ? t("configured") : t("not configured")}
-          </span>
+          <span className={styles.statusText}>{provider.configured ? t("configured") : t("not configured")}</span>
         </div>
       </div>
 
       <p className={styles.description}>
         {provider.configured
           ? t("API key stored message")
-          : t("Enter your {name} API key to enable {n} models.", { name: provider.displayName, n: provider.modelCount })}
+          : t("Enter your {name} API key to enable {n} models.", {
+              name: provider.displayName,
+              n: provider.modelCount,
+            })}
       </p>
 
       <Field label={t("API Key")}>
@@ -99,7 +100,9 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
             <SecretTextInput
               value={apiKey}
               onChange={setApiKey}
-              onKeyDown={(e) => { if (e.key === "Enter" && apiKey.trim()) handleSave(); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && apiKey.trim()) handleSave();
+              }}
               placeholder={provider.configured ? t("Enter new key to replace...") : "sk-..."}
               autoComplete="new-password"
               spellCheck={false}
@@ -115,7 +118,16 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
             data-saved={savedOk ? "true" : undefined}
           >
             {savedOk && (
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             )}

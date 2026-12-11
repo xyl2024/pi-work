@@ -43,11 +43,7 @@ export function computeLineDiff(baseText: string, currentText: string): LineDiff
 
   let baseEnd = base.length;
   let currentEnd = current.length;
-  while (
-    baseEnd > prefix &&
-    currentEnd > prefix &&
-    base[baseEnd - 1] === current[currentEnd - 1]
-  ) {
+  while (baseEnd > prefix && currentEnd > prefix && base[baseEnd - 1] === current[currentEnd - 1]) {
     baseEnd -= 1;
     currentEnd -= 1;
   }
@@ -77,11 +73,7 @@ export function computeLineDiff(baseText: string, currentText: string): LineDiff
   };
 
   while (i < baseMiddle.length || j < currentMiddle.length) {
-    if (
-      i < baseMiddle.length &&
-      j < currentMiddle.length &&
-      baseMiddle[i] === currentMiddle[j]
-    ) {
+    if (i < baseMiddle.length && j < currentMiddle.length && baseMiddle[i] === currentMiddle[j]) {
       flushDeletion();
       i += 1;
       j += 1;

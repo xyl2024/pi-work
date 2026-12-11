@@ -16,7 +16,6 @@ export function triggerCelebration(details: CelebrateDetails | null | undefined)
   for (const cb of listeners) {
     try {
       cb(details);
-    } catch {
-    }
+    } catch {}
   }
 }

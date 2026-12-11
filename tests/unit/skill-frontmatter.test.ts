@@ -34,17 +34,7 @@ describe("setFrontmatterEntry", () => {
       "",
     ].join("\n");
     expect(setFrontmatterEntry(md, "disable-model-invocation", null)).toBe(
-      [
-        "---",
-        "name: demo",
-        "description: Demo skill",
-        "---",
-        "",
-        "# Demo",
-        "",
-        "Body stays.",
-        "",
-      ].join("\n"),
+      ["---", "name: demo", "description: Demo skill", "---", "", "# Demo", "", "Body stays.", ""].join("\n"),
     );
   });
 

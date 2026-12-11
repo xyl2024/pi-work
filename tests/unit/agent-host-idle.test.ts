@@ -290,9 +290,24 @@ describe("agent host idle sources", () => {
         harness.runtime().compacting = true;
       },
     },
-    { source: AGENT_HOST_ACTIVITY_BACKGROUND_JOBS, hold: (harness) => { harness.counts.jobs = 1; } },
-    { source: AGENT_HOST_ACTIVITY_SUBAGENT_TASKS, hold: (harness) => { harness.counts.tasks = 1; } },
-    { source: CUSTOM_SOURCE, hold: (harness) => { harness.counts.customSource = 1; } },
+    {
+      source: AGENT_HOST_ACTIVITY_BACKGROUND_JOBS,
+      hold: (harness) => {
+        harness.counts.jobs = 1;
+      },
+    },
+    {
+      source: AGENT_HOST_ACTIVITY_SUBAGENT_TASKS,
+      hold: (harness) => {
+        harness.counts.tasks = 1;
+      },
+    },
+    {
+      source: CUSTOM_SOURCE,
+      hold: (harness) => {
+        harness.counts.customSource = 1;
+      },
+    },
   ];
 
   for (const testCase of cases) {

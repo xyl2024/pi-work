@@ -31,7 +31,9 @@ describe("parseOAuthLoginEvent", () => {
       placeholder: null,
       token: "t",
     });
-    expect(parseOAuthLoginEvent({ type: "select_request", message: "pick", token: "t", options: [{ id: "a", label: "A" }] })).toEqual({
+    expect(
+      parseOAuthLoginEvent({ type: "select_request", message: "pick", token: "t", options: [{ id: "a", label: "A" }] }),
+    ).toEqual({
       type: "select_request",
       message: "pick",
       token: "t",
@@ -69,25 +71,55 @@ describe("reduceOAuthLogin: need input", () => {
   });
 
   it("auth carries the URL, opens it, and keeps the token for the paste step", () => {
-    const t = reduceOAuthLogin({ phase: "connecting" }, { type: "auth", url: "https://auth", instructions: "do it", token: "tok" });
+    const t = reduceOAuthLogin(
+      { phase: "connecting" },
+      { type: "auth", url: "https://auth", instructions: "do it", token: "tok" },
+    );
     expect(t.state).toEqual({ phase: "auth", url: "https://auth", instructions: "do it", token: "tok" });
     expect(t.openUrl).toBe("https://auth");
     expect(t.closeStream).toBe(false);
   });
 
   it("prompt_request keeps the token and the placeholder", () => {
-    const t = reduceOAuthLogin({ phase: "connecting" }, { type: "prompt_request", message: "code?", placeholder: "123", token: "tok" });
+    const t = reduceOAuthLogin(
+      { phase: "connecting" },
+      { type: "prompt_request", message: "code?", placeholder: "123", token: "tok" },
+    );
     expect(t.state).toEqual({ phase: "prompt", message: "code?", placeholder: "123", token: "tok" });
     expect(t.closeStream).toBe(false);
   });
 
   it("device_code keeps the code, verification URI and expiry", () => {
-    const t = reduceOAuthLogin({ phase: "connecting" }, { type: "device_code", userCode: "ABCD", verificationUri: "https://v", intervalSeconds: 5, expiresInSeconds: 300 });
-    expect(t.state).toEqual({ phase: "device_code", userCode: "ABCD", verificationUri: "https://v", intervalSeconds: 5, expiresInSeconds: 300 });
+    const t = reduceOAuthLogin(
+      { phase: "connecting" },
+      {
+        type: "device_code",
+        userCode: "ABCD",
+        verificationUri: "https://v",
+        intervalSeconds: 5,
+        expiresInSeconds: 300,
+      },
+    );
+    expect(t.state).toEqual({
+      phase: "device_code",
+      userCode: "ABCD",
+      verificationUri: "https://v",
+      intervalSeconds: 5,
+      expiresInSeconds: 300,
+    });
   });
 
   it("offers the device code itself for copying", () => {
-    const t = reduceOAuthLogin({ phase: "connecting" }, { type: "device_code", userCode: " ABCD-1234 ", verificationUri: "https://v", intervalSeconds: 5, expiresInSeconds: 300 });
+    const t = reduceOAuthLogin(
+      { phase: "connecting" },
+      {
+        type: "device_code",
+        userCode: " ABCD-1234 ",
+        verificationUri: "https://v",
+        intervalSeconds: 5,
+        expiresInSeconds: 300,
+      },
+    );
     expect(oauthDeviceCodeCopyText(t.state)).toBe("ABCD-1234");
   });
 
@@ -99,17 +131,31 @@ describe("reduceOAuthLogin: need input", () => {
   });
 
   it("offers nothing to copy when the code is blank", () => {
-    expect(oauthDeviceCodeCopyText({ phase: "device_code", userCode: "  ", verificationUri: "https://v", intervalSeconds: null, expiresInSeconds: null })).toBeNull();
+    expect(
+      oauthDeviceCodeCopyText({
+        phase: "device_code",
+        userCode: "  ",
+        verificationUri: "https://v",
+        intervalSeconds: null,
+        expiresInSeconds: null,
+      }),
+    ).toBeNull();
   });
 
   it("progress keeps the message", () => {
-    expect(reduceOAuthLogin(OAUTH_LOGIN_IDLE, { type: "progress", message: "Verifying…" }).state).toEqual({ phase: "progress", message: "Verifying…" });
+    expect(reduceOAuthLogin(OAUTH_LOGIN_IDLE, { type: "progress", message: "Verifying…" }).state).toEqual({
+      phase: "progress",
+      message: "Verifying…",
+    });
   });
 });
 
 describe("reduceOAuthLogin: selection", () => {
   it("select_request enters the select phase with the options and token", () => {
-    const t = reduceOAuthLogin({ phase: "connecting" }, { type: "select_request", message: "pick one", options: [{ id: "a", label: "A" }], token: "tok" });
+    const t = reduceOAuthLogin(
+      { phase: "connecting" },
+      { type: "select_request", message: "pick one", options: [{ id: "a", label: "A" }], token: "tok" },
+    );
     expect(t.state).toEqual({ phase: "select", message: "pick one", options: [{ id: "a", label: "A" }], token: "tok" });
     expect(t.closeStream).toBe(false);
   });
@@ -183,7 +229,9 @@ describe("oauth login helpers", () => {
 
   it("reports whether any provider still has a login in flight", () => {
     expect(anyOAuthLoginInProgress([])).toBe(false);
-    expect(anyOAuthLoginInProgress([OAUTH_LOGIN_IDLE, { phase: "success" }, { phase: "error", message: "e" }])).toBe(false);
+    expect(anyOAuthLoginInProgress([OAUTH_LOGIN_IDLE, { phase: "success" }, { phase: "error", message: "e" }])).toBe(
+      false,
+    );
     expect(anyOAuthLoginInProgress([OAUTH_LOGIN_IDLE, { phase: "connecting" }])).toBe(true);
     expect(anyOAuthLoginInProgress([{ phase: "auth", url: "u", instructions: null, token: "t" }])).toBe(true);
   });

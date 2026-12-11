@@ -20,9 +20,7 @@ describe("toolArgsSkeleton", () => {
         flag: { type: "boolean" },
       },
     };
-    expect(toolArgsSkeleton(schema)).toBe(
-      JSON.stringify({ name: "", count: 0, flag: false }, null, 2),
-    );
+    expect(toolArgsSkeleton(schema)).toBe(JSON.stringify({ name: "", count: 0, flag: false }, null, 2));
   });
 
   it("skips optional properties when required lists them out", () => {
@@ -53,9 +51,7 @@ describe("toolArgsSkeleton", () => {
       },
       required: ["filter"],
     };
-    expect(toolArgsSkeleton(schema)).toBe(
-      JSON.stringify({ filter: { tags: [""] } }, null, 2),
-    );
+    expect(toolArgsSkeleton(schema)).toBe(JSON.stringify({ filter: { tags: [""] } }, null, 2));
   });
 
   it("uses the first enum value", () => {

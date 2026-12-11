@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createWebFetchTool,
-  createWebSearchTool,
-  subagentWebTools,
-} from "@/lib/server/web-tools";
+import { createWebFetchTool, createWebSearchTool, subagentWebTools } from "@/lib/server/web-tools";
 import {
   WEB_FETCH_MAX_CHARS,
   WEB_FETCH_TOOL_NAME,
@@ -41,13 +37,7 @@ type ToolResultLike = {
 type WebTool = ReturnType<typeof createWebSearchTool> | ReturnType<typeof createWebFetchTool>;
 
 async function run(tool: WebTool, params: Record<string, unknown>): Promise<ToolResultLike> {
-  return (await tool.execute(
-    "call-1",
-    params as never,
-    undefined,
-    undefined,
-    undefined as never,
-  )) as ToolResultLike;
+  return (await tool.execute("call-1", params as never, undefined, undefined, undefined as never)) as ToolResultLike;
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
@@ -87,7 +77,6 @@ describe("web tools", () => {
     expect(result.details.ok).toBe(true);
     expect(result.details.resultCount).toBe(1);
   });
-
 
   it("caps each search field and the whole search output with truncation markers", async () => {
     const tool = createWebSearchTool(
@@ -185,9 +174,7 @@ describe("web tools", () => {
   });
 
   it("uses the default max_chars when none is requested", async () => {
-    const tool = createWebFetchTool(
-      fakeOptions(async () => jsonResponse({ title: "Page", content: "short" })),
-    );
+    const tool = createWebFetchTool(fakeOptions(async () => jsonResponse({ title: "Page", content: "short" })));
 
     const result = await run(tool, { url: "https://example.com" });
 
@@ -197,8 +184,7 @@ describe("web tools", () => {
   });
 
   it("registers the web tools only for the subagent source", () => {
-    const names = (source: "user" | "scheduled" | "subagent") =>
-      subagentWebTools(source).map((tool) => tool.name);
+    const names = (source: "user" | "scheduled" | "subagent") => subagentWebTools(source).map((tool) => tool.name);
 
     expect(names("user")).toEqual([]);
     expect(names("scheduled")).toEqual([]);

@@ -67,9 +67,6 @@ export function decideChainLoad(input: {
   return true;
 }
 
-export function showChainFallback(input: {
-  metrics: ScrollMetrics | null;
-  hasMore: boolean;
-}): boolean {
+export function showChainFallback(input: { metrics: ScrollMetrics | null; hasMore: boolean }): boolean {
   return input.hasMore && cannotScroll(input.metrics);
 }

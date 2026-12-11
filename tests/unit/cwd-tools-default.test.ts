@@ -13,14 +13,7 @@ describe("cwd default tool set", () => {
     mkdirSync(cwd, { recursive: true });
 
     expect(DEFAULT_CWD_TOOL_NAMES).toEqual(["bash", "read", "edit", "write", "wait_command", "pi_work_ui"]);
-    expect(resolveCwdToolSelection(cwd)).toEqual([
-      "bash",
-      "read",
-      "edit",
-      "write",
-      "wait_command",
-      "pi_work_ui",
-    ]);
+    expect(resolveCwdToolSelection(cwd)).toEqual(["bash", "read", "edit", "write", "wait_command", "pi_work_ui"]);
   });
 
   it("keeps an explicit selection, including no tools at all", async () => {

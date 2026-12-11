@@ -34,50 +34,50 @@ import XiaomiMiMoIcon from "@lobehub/icons/es/XiaomiMiMo/components/Mono";
 type IconComponent = React.ComponentType<{ size?: number | string; style?: React.CSSProperties }>;
 
 const PROVIDER_ICONS: Record<string, { Icon: IconComponent; hasColor: boolean }> = {
-  "anthropic":              { Icon: AnthropicIcon,        hasColor: false },
-  "openai":                 { Icon: OpenAIIcon,           hasColor: false },
-  "openai-codex":           { Icon: OpenAIIcon,           hasColor: false },
-  "google":                 { Icon: GoogleColorIcon,      hasColor: true },
-  "google-vertex":          { Icon: GoogleColorIcon,      hasColor: true },
-  "deepseek":               { Icon: DeepSeekColorIcon,    hasColor: true },
-  "groq":                   { Icon: GroqIcon,             hasColor: false },
-  "mistral":                { Icon: MistralColorIcon,     hasColor: true },
-  "moonshotai":             { Icon: MoonshotIcon,         hasColor: false },
-  "moonshotai-cn":          { Icon: MoonshotIcon,         hasColor: false },
-  "moonshot":               { Icon: MoonshotIcon,         hasColor: false },
-  "minimax":                { Icon: MinimaxColorIcon,     hasColor: true },
-  "minimax-cn":             { Icon: MinimaxColorIcon,     hasColor: true },
-  "fireworks":              { Icon: FireworksColorIcon,   hasColor: true },
-  "huggingface":            { Icon: HuggingFaceColorIcon, hasColor: true },
-  "cerebras":               { Icon: CerebrasColorIcon,    hasColor: true },
-  "openrouter":             { Icon: OpenRouterIcon,       hasColor: false },
-  "xai":                    { Icon: XAIIcon,              hasColor: false },
-  "cloudflare-ai-gateway":  { Icon: CloudflareColorIcon,  hasColor: true },
-  "cloudflare-workers-ai":  { Icon: CloudflareColorIcon,  hasColor: true },
-  "vercel-ai-gateway":      { Icon: VercelIcon,           hasColor: false },
-  "github-copilot":         { Icon: GithubCopilotIcon,    hasColor: false },
-  "amazon-bedrock":         { Icon: AwsColorIcon,         hasColor: true },
-  "azure":                  { Icon: AzureColorIcon,       hasColor: true },
-  "kimi-coding":            { Icon: KimiColorIcon,        hasColor: true },
-  "qwen":                   { Icon: QwenColorIcon,        hasColor: true },
-  "zai":                    { Icon: ZhipuColorIcon,       hasColor: true },
-  "cohere":                 { Icon: CohereColorIcon,      hasColor: true },
-  "perplexity":             { Icon: PerplexityColorIcon,  hasColor: true },
-  "together":               { Icon: TogetherColorIcon,    hasColor: true },
-  "grok":                   { Icon: GrokIcon,             hasColor: false },
-  "opencode":               { Icon: OpenCodeIcon,         hasColor: false },
-  "opencode-go":            { Icon: OpenCodeIcon,         hasColor: false },
-  "nvidia":                 { Icon: NvidiaColorIcon,      hasColor: true },
-  "baseten":                { Icon: BasetenIcon,          hasColor: false },
-  "ant-ling":               { Icon: AntGroupColorIcon,    hasColor: true },
-  "xiaomi":                 { Icon: XiaomiMiMoIcon,       hasColor: false },
-  "xiaomi-token-plan-ams":  { Icon: XiaomiMiMoIcon,       hasColor: false },
-  "xiaomi-token-plan-cn":   { Icon: XiaomiMiMoIcon,       hasColor: false },
-  "xiaomi-token-plan-sgp":  { Icon: XiaomiMiMoIcon,       hasColor: false },
-  "qwen-token-plan":        { Icon: QwenColorIcon,        hasColor: true },
-  "qwen-token-plan-cn":     { Icon: QwenColorIcon,        hasColor: true },
-  "qwen-token-plan-individual": { Icon: QwenColorIcon,    hasColor: true },
-  "zai-coding-cn":          { Icon: ZhipuColorIcon,       hasColor: true },
+  anthropic: { Icon: AnthropicIcon, hasColor: false },
+  openai: { Icon: OpenAIIcon, hasColor: false },
+  "openai-codex": { Icon: OpenAIIcon, hasColor: false },
+  google: { Icon: GoogleColorIcon, hasColor: true },
+  "google-vertex": { Icon: GoogleColorIcon, hasColor: true },
+  deepseek: { Icon: DeepSeekColorIcon, hasColor: true },
+  groq: { Icon: GroqIcon, hasColor: false },
+  mistral: { Icon: MistralColorIcon, hasColor: true },
+  moonshotai: { Icon: MoonshotIcon, hasColor: false },
+  "moonshotai-cn": { Icon: MoonshotIcon, hasColor: false },
+  moonshot: { Icon: MoonshotIcon, hasColor: false },
+  minimax: { Icon: MinimaxColorIcon, hasColor: true },
+  "minimax-cn": { Icon: MinimaxColorIcon, hasColor: true },
+  fireworks: { Icon: FireworksColorIcon, hasColor: true },
+  huggingface: { Icon: HuggingFaceColorIcon, hasColor: true },
+  cerebras: { Icon: CerebrasColorIcon, hasColor: true },
+  openrouter: { Icon: OpenRouterIcon, hasColor: false },
+  xai: { Icon: XAIIcon, hasColor: false },
+  "cloudflare-ai-gateway": { Icon: CloudflareColorIcon, hasColor: true },
+  "cloudflare-workers-ai": { Icon: CloudflareColorIcon, hasColor: true },
+  "vercel-ai-gateway": { Icon: VercelIcon, hasColor: false },
+  "github-copilot": { Icon: GithubCopilotIcon, hasColor: false },
+  "amazon-bedrock": { Icon: AwsColorIcon, hasColor: true },
+  azure: { Icon: AzureColorIcon, hasColor: true },
+  "kimi-coding": { Icon: KimiColorIcon, hasColor: true },
+  qwen: { Icon: QwenColorIcon, hasColor: true },
+  zai: { Icon: ZhipuColorIcon, hasColor: true },
+  cohere: { Icon: CohereColorIcon, hasColor: true },
+  perplexity: { Icon: PerplexityColorIcon, hasColor: true },
+  together: { Icon: TogetherColorIcon, hasColor: true },
+  grok: { Icon: GrokIcon, hasColor: false },
+  opencode: { Icon: OpenCodeIcon, hasColor: false },
+  "opencode-go": { Icon: OpenCodeIcon, hasColor: false },
+  nvidia: { Icon: NvidiaColorIcon, hasColor: true },
+  baseten: { Icon: BasetenIcon, hasColor: false },
+  "ant-ling": { Icon: AntGroupColorIcon, hasColor: true },
+  xiaomi: { Icon: XiaomiMiMoIcon, hasColor: false },
+  "xiaomi-token-plan-ams": { Icon: XiaomiMiMoIcon, hasColor: false },
+  "xiaomi-token-plan-cn": { Icon: XiaomiMiMoIcon, hasColor: false },
+  "xiaomi-token-plan-sgp": { Icon: XiaomiMiMoIcon, hasColor: false },
+  "qwen-token-plan": { Icon: QwenColorIcon, hasColor: true },
+  "qwen-token-plan-cn": { Icon: QwenColorIcon, hasColor: true },
+  "qwen-token-plan-individual": { Icon: QwenColorIcon, hasColor: true },
+  "zai-coding-cn": { Icon: ZhipuColorIcon, hasColor: true },
 };
 
 export function hasProviderIcon(providerId: string | null | undefined): boolean {
@@ -102,10 +102,14 @@ export function ProviderGearIcon({ size, color = "var(--text-muted)" }: { size: 
     >
       <rect x="4" y="4" width="16" height="16" rx="2" />
       <rect x="9" y="9" width="6" height="6" />
-      <line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" />
-      <line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" />
-      <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
-      <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
+      <line x1="9" y1="1" x2="9" y2="4" />
+      <line x1="15" y1="1" x2="15" y2="4" />
+      <line x1="9" y1="20" x2="9" y2="23" />
+      <line x1="15" y1="20" x2="15" y2="23" />
+      <line x1="20" y1="9" x2="23" y2="9" />
+      <line x1="20" y1="14" x2="23" y2="14" />
+      <line x1="1" y1="9" x2="4" y2="9" />
+      <line x1="1" y1="14" x2="4" y2="14" />
     </svg>
   );
 }

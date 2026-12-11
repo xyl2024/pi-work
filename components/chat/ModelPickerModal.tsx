@@ -76,10 +76,11 @@ export function ModelPickerModal({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((opt) =>
-      opt.name.toLowerCase().includes(q) ||
-      opt.modelId.toLowerCase().includes(q) ||
-      opt.provider.toLowerCase().includes(q),
+    return options.filter(
+      (opt) =>
+        opt.name.toLowerCase().includes(q) ||
+        opt.modelId.toLowerCase().includes(q) ||
+        opt.provider.toLowerCase().includes(q),
     );
   }, [options, query]);
 
@@ -170,7 +171,7 @@ export function ModelPickerModal({
 
   if (!isVisible || !portalEl) return null;
 
-  const current = model ? options.find(isActive) ?? null : null;
+  const current = model ? (options.find(isActive) ?? null) : null;
 
   return createPortal(
     <div
@@ -197,22 +198,41 @@ export function ModelPickerModal({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px 10px", flexShrink: 0 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", flex: 1 }}>
-            {t("Switch model")}
-          </span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", flex: 1 }}>{t("Switch model")}</span>
           <button
             onClick={requestClose}
             aria-label={t("Close")}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 24, height: 24, padding: 0,
-              background: "none", border: "none", borderRadius: "var(--radius-sm)",
-              color: "var(--text-dim)", cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 24,
+              height: 24,
+              padding: 0,
+              background: "none",
+              border: "none",
+              borderRadius: "var(--radius-sm)",
+              color: "var(--text-dim)",
+              cursor: "pointer",
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--text-dim)"; }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "var(--bg-hover)";
+              e.currentTarget.style.color = "var(--text)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "none";
+              e.currentTarget.style.color = "var(--text-dim)";
+            }}
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
               <line x1="4" y1="4" x2="20" y2="20" />
               <line x1="20" y1="4" x2="4" y2="20" />
             </svg>
@@ -220,8 +240,28 @@ export function ModelPickerModal({
         </div>
 
         <div style={{ padding: "0 14px 10px", flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "0 8px" }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              background: "var(--bg)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-sm)",
+              padding: "0 8px",
+            }}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="var(--text-dim)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ flexShrink: 0 }}
+            >
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
@@ -233,18 +273,40 @@ export function ModelPickerModal({
               spellCheck={false}
               style={{
                 flex: 1,
-                background: "none", border: "none", outline: "none",
-                color: "var(--text)", fontSize: 13,
-                padding: "8px 2px", minWidth: 0,
+                background: "none",
+                border: "none",
+                outline: "none",
+                color: "var(--text)",
+                fontSize: 13,
+                padding: "8px 2px",
+                minWidth: 0,
               }}
             />
             {query && (
               <button
-                onClick={() => { setQuery(""); inputRef.current?.focus(); }}
+                onClick={() => {
+                  setQuery("");
+                  inputRef.current?.focus();
+                }}
                 aria-label={t("Clear")}
-                style={{ background: "none", border: "none", padding: 2, color: "var(--text-dim)", cursor: "pointer", display: "flex" }}
+                style={{
+                  background: "none",
+                  border: "none",
+                  padding: 2,
+                  color: "var(--text-dim)",
+                  cursor: "pointer",
+                  display: "flex",
+                }}
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
                   <line x1="4" y1="4" x2="20" y2="20" />
                   <line x1="20" y1="4" x2="4" y2="20" />
                 </svg>
@@ -261,8 +323,27 @@ export function ModelPickerModal({
           ) : (
             <>
               {current && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px 8px", fontSize: 11, color: "var(--text-dim)" }}>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "6px 10px 8px",
+                    fontSize: 11,
+                    color: "var(--text-dim)",
+                  }}
+                >
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ flexShrink: 0 }}
+                  >
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -273,68 +354,124 @@ export function ModelPickerModal({
               {groups.map((group, gi) => (
                 <div key={group.provider}>
                   {groups.length > 1 && (
-                    <div style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 10px 3px",
-                      fontSize: 10, fontWeight: 600, color: "var(--text-dim)",
-                      textTransform: "uppercase", letterSpacing: "0.07em",
-                      borderTop: gi > 0 ? "1px solid var(--border)" : "none",
-                    }}>
-                      <ProviderIcon id={resolveProviderIcon(group.provider, undefined, modelIcons) ?? ""} size={10} fallback={<ProviderGearIcon size={9} />} />
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "6px 10px 3px",
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: "var(--text-dim)",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.07em",
+                        borderTop: gi > 0 ? "1px solid var(--border)" : "none",
+                      }}
+                    >
+                      <ProviderIcon
+                        id={resolveProviderIcon(group.provider, undefined, modelIcons) ?? ""}
+                        size={10}
+                        fallback={<ProviderGearIcon size={9} />}
+                      />
                       <span>{group.provider}</span>
                     </div>
                   )}
-                  <div style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-                    gap: 4,
-                    padding: "2px 4px 6px",
-                  }}>
-                  {group.options.map((opt) => {
-                    const idx = filtered.indexOf(opt);
-                    const active = idx === activeIndex;
-                    const currentRow = isActive(opt);
-                    return (
-                      <button
-                        key={`${opt.provider}:${opt.modelId}`}
-                        ref={(el) => { rowRefs.current[idx] = el; }}
-                        onClick={() => selectOption(opt)}
-                        disabled={disabled}
-                        onMouseEnter={() => { if (!disabled) setActiveIndex(idx); }}
-                        style={{
-                          width: "100%",
-                          display: "flex", alignItems: "center", gap: 8,
-                          padding: "7px 10px", textAlign: "left",
-                          background: active ? "var(--bg-selected)" : "none",
-                          border: `1px solid ${currentRow ? "var(--accent)" : "transparent"}`,
-                          borderRadius: "var(--radius-sm)",
-                          cursor: disabled ? "not-allowed" : "pointer",
-                          opacity: disabled ? 0.55 : 1,
-                        }}
-                      >
-                        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 18, flexShrink: 0 }}>
-                          {currentRow && (
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          )}
-                        </span>
-                        <ProviderIcon
-                          id={resolveProviderIcon(opt.provider, opt.modelId, modelIcons) ?? ""}
-                          size={13}
-                          fallback={<ProviderGearIcon size={12} />}
-                        />
-                        <span style={{ flex: 1, minWidth: 0 }}>
-                          <span style={{ display: "block", fontSize: 13, color: active ? "var(--text)" : "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {opt.name}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                      gap: 4,
+                      padding: "2px 4px 6px",
+                    }}
+                  >
+                    {group.options.map((opt) => {
+                      const idx = filtered.indexOf(opt);
+                      const active = idx === activeIndex;
+                      const currentRow = isActive(opt);
+                      return (
+                        <button
+                          key={`${opt.provider}:${opt.modelId}`}
+                          ref={(el) => {
+                            rowRefs.current[idx] = el;
+                          }}
+                          onClick={() => selectOption(opt)}
+                          disabled={disabled}
+                          onMouseEnter={() => {
+                            if (!disabled) setActiveIndex(idx);
+                          }}
+                          style={{
+                            width: "100%",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "7px 10px",
+                            textAlign: "left",
+                            background: active ? "var(--bg-selected)" : "none",
+                            border: `1px solid ${currentRow ? "var(--accent)" : "transparent"}`,
+                            borderRadius: "var(--radius-sm)",
+                            cursor: disabled ? "not-allowed" : "pointer",
+                            opacity: disabled ? 0.55 : 1,
+                          }}
+                        >
+                          <span
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              width: 18,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {currentRow && (
+                              <svg
+                                width="13"
+                                height="13"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="var(--accent)"
+                                strokeWidth="2.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            )}
                           </span>
-                          <span style={{ display: "block", fontSize: 11, color: "var(--text-dim)", fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {opt.modelId}
+                          <ProviderIcon
+                            id={resolveProviderIcon(opt.provider, opt.modelId, modelIcons) ?? ""}
+                            size={13}
+                            fallback={<ProviderGearIcon size={12} />}
+                          />
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span
+                              style={{
+                                display: "block",
+                                fontSize: 13,
+                                color: active ? "var(--text)" : "var(--text-muted)",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {opt.name}
+                            </span>
+                            <span
+                              style={{
+                                display: "block",
+                                fontSize: 11,
+                                color: "var(--text-dim)",
+                                fontFamily: "var(--font-mono)",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {opt.modelId}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -342,14 +479,28 @@ export function ModelPickerModal({
           )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 14px", borderTop: "1px solid var(--border)", fontSize: 11, color: "var(--text-dim)", flexShrink: 0 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            padding: "8px 14px",
+            borderTop: "1px solid var(--border)",
+            fontSize: 11,
+            color: "var(--text-dim)",
+            flexShrink: 0,
+          }}
+        >
           {disabled ? (
             <span>{t("Model locked while agent is running")}</span>
           ) : (
             <span>{t("↑↓←→ select · Enter confirm · Esc close")}</span>
           )}
           {filtered.length > 0 && (
-            <span style={{ fontFamily: "var(--font-mono)" }}>{filtered.length} {t("models")}</span>
+            <span style={{ fontFamily: "var(--font-mono)" }}>
+              {filtered.length} {t("models")}
+            </span>
           )}
         </div>
       </div>

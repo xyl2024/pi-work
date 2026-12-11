@@ -77,9 +77,7 @@ export function voiceInputErrorCodeForStatus(status: number): VoiceInputErrorCod
 
 export function voiceInputErrorCodeForRecorderError(error: unknown): VoiceInputErrorCode {
   const name =
-    typeof error === "object" && error !== null && "name" in error
-      ? (error as { name: unknown }).name
-      : null;
+    typeof error === "object" && error !== null && "name" in error ? (error as { name: unknown }).name : null;
   if (name === "NotAllowedError" || name === "SecurityError") return "permission_denied";
   return "failed";
 }

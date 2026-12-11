@@ -2,11 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  createChildSessionFactory,
-  createFakeTimers,
-  createScriptedRunner,
-} from "./support/subagent-runtime";
+import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./support/subagent-runtime";
 import {
   createSubagentTaskManager,
   resolveSubagentTaskConfig,
@@ -88,7 +84,12 @@ describe("spawn: stable id, snapshot and independent wait", () => {
   it("assigns a stable task id and persists the config snapshot before the child exists", async () => {
     const runner = createScriptedRunner();
     const manager = makeManager({ runTurn: runner.runTurn });
-    const progress = manager.spawn({ parentSessionId: "parent-1", description: "explore", prompt: "look around", config: configFor() });
+    const progress = manager.spawn({
+      parentSessionId: "parent-1",
+      description: "explore",
+      prompt: "look around",
+      config: configFor(),
+    });
 
     expect(progress.taskId).toMatch(/^\d{4,}$/);
     expect(progress.status).toBe("creating");
@@ -130,7 +131,12 @@ describe("spawn: stable id, snapshot and independent wait", () => {
     const child = createChildSessionFactory();
     const manager = makeManager({ runTurn: runner.runTurn, timers: timers.timers, createChildSession: child.factory });
 
-    const task = manager.spawn({ parentSessionId: "parent-2", description: "long job", prompt: "work", config: configFor() });
+    const task = manager.spawn({
+      parentSessionId: "parent-2",
+      description: "long job",
+      prompt: "work",
+      config: configFor(),
+    });
     const waiting = manager.wait("parent-2", task.taskId);
 
     await Promise.resolve();
@@ -162,7 +168,12 @@ describe("spawn: stable id, snapshot and independent wait", () => {
     const child = createChildSessionFactory();
     const manager = makeManager({ runTurn: runner.runTurn, createChildSession: child.factory });
 
-    const task = manager.spawn({ parentSessionId: "parent-3", description: "quick", prompt: "go", config: configFor() });
+    const task = manager.spawn({
+      parentSessionId: "parent-3",
+      description: "quick",
+      prompt: "go",
+      config: configFor(),
+    });
     const immediate = await manager.wait("parent-3", task.taskId, { timeoutMs: 0 });
     expect(immediate.waitExpired).toBe(true);
     expect(immediate.childSessionId).toBeNull();
@@ -183,12 +194,14 @@ describe("scheduling", () => {
   async function startMany(manager: SubagentTaskManager, count: number) {
     const tasks = [];
     for (let i = 0; i < count; i += 1) {
-      tasks.push(manager.spawn({
-        parentSessionId: "parent-sched",
-        description: `task ${i}`,
-        prompt: `job ${i}`,
-        config: configFor(),
-      }));
+      tasks.push(
+        manager.spawn({
+          parentSessionId: "parent-sched",
+          description: `task ${i}`,
+          prompt: `job ${i}`,
+          config: configFor(),
+        }),
+      );
     }
     return tasks;
   }
@@ -261,7 +274,13 @@ describe("stops and persistence", () => {
     manager.stop("parent-stop", task.taskId, "user stop");
     expect(getSubagentTask("parent-stop", task.taskId)!.status).toBe("stopping");
 
-    await runner.turns[0].settle({ status: "cancelled", text: "", hasReply: false, error: "user stop", realSessionId: child.created[0] });
+    await runner.turns[0].settle({
+      status: "cancelled",
+      text: "",
+      hasReply: false,
+      error: "user stop",
+      realSessionId: child.created[0],
+    });
     await manager.idle();
     expect(getSubagentTask("parent-stop", task.taskId)!.status).toBe("cancelled");
   });
@@ -283,7 +302,13 @@ describe("stops and persistence", () => {
     const observed = await waiting;
     expect(observed.status).toBe("stopping");
 
-    await runner.turns[0].settle({ status: "cancelled", text: "", hasReply: false, error: "Subagent cancelled", realSessionId: child.created[0] });
+    await runner.turns[0].settle({
+      status: "cancelled",
+      text: "",
+      hasReply: false,
+      error: "Subagent cancelled",
+      realSessionId: child.created[0],
+    });
     await manager.idle();
     expect(getSubagentTask("parent-abort", task.taskId)!.status).toBe("cancelled");
   });
@@ -308,7 +333,13 @@ describe("stops and persistence", () => {
     expect(observed.waitExpired).toBe(false);
     expect(getSubagentTask("parent-steer", task.taskId)!.status).toBe("running");
     manager.stop("parent-steer", task.taskId, "cleanup");
-    await runner.turns[0].settle({ status: "cancelled", text: "", hasReply: false, error: "cleanup", realSessionId: child.created[0] });
+    await runner.turns[0].settle({
+      status: "cancelled",
+      text: "",
+      hasReply: false,
+      error: "cleanup",
+      realSessionId: child.created[0],
+    });
     await manager.idle();
   });
 

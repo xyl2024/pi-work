@@ -7,12 +7,7 @@ import authProxy from "@/proxy";
 import { AUTH_COOKIE_NAME, createSessionToken } from "@/lib/server/auth";
 import { disableH5Entry, enableH5Entry } from "@/lib/server/open-api/credentials";
 
-const TRACKED_ENV = [
-  "PI_WORK_DATA_DIR",
-  "PI_WORK_AUTH_DISABLED",
-  "PI_WORK_AUTH_USERNAME",
-  "PI_WORK_AUTH_PASSWORD",
-];
+const TRACKED_ENV = ["PI_WORK_DATA_DIR", "PI_WORK_AUTH_DISABLED", "PI_WORK_AUTH_USERNAME", "PI_WORK_AUTH_PASSWORD"];
 let saved: Record<string, string | undefined> = {};
 let dataDir: string;
 

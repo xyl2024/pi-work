@@ -36,10 +36,16 @@ export async function listRecentSessions(limit = 10) {
     name: session.name ?? "",
     firstUserMessage: truncate(session.firstMessage ?? ""),
   }));
-  const details: ListRecentSessionsDetails = { capability: "list_recent_sessions", sessions, limit: normalizedLimit, count: sessions.length };
-  const text = sessions.length === 0
-    ? "No sessions found."
-    : `Recent sessions (${sessions.length}):\n${sessions.map((s, i) => `${i + 1}. id=${s.id}\n   name=${s.name || "(unnamed)"}\n   firstUserMessage=${s.firstUserMessage || "(none)"}`).join("\n")}`;
+  const details: ListRecentSessionsDetails = {
+    capability: "list_recent_sessions",
+    sessions,
+    limit: normalizedLimit,
+    count: sessions.length,
+  };
+  const text =
+    sessions.length === 0
+      ? "No sessions found."
+      : `Recent sessions (${sessions.length}):\n${sessions.map((s, i) => `${i + 1}. id=${s.id}\n   name=${s.name || "(unnamed)"}\n   firstUserMessage=${s.firstUserMessage || "(none)"}`).join("\n")}`;
   return { content: [{ type: "text" as const, text }], details };
 }
 
@@ -62,7 +68,10 @@ export function listActiveSessions() {
       ? "No sessions are currently loaded in memory."
       : `Active sessions in memory (${count})${running.length ? `, ${running.length} running` : ""}:\n${lines.join("\n")}`;
 
-  return { content: [{ type: "text" as const, text }], details: { capability: "list_active_sessions", sessionIds, running, count } satisfies ListActiveSessionsDetails };
+  return {
+    content: [{ type: "text" as const, text }],
+    details: { capability: "list_active_sessions", sessionIds, running, count } satisfies ListActiveSessionsDetails,
+  };
 }
 
 export interface CompactionInfo {
@@ -106,21 +115,24 @@ function sessionInfoPayload(
   const alive = wrapper?.isAlive() ?? false;
   const running = wrapper?.isRunning() ?? false;
   const info = details?.info ?? null;
-  const context: SessionContext =
-    details?.context ?? {
-      messages: [] as AgentMessage[],
-      entryIds: [],
-      entryTimestamps: [],
-      thinkingLevel: "off",
-      model: null,
-      compactionPoints: [],
-    };
+  const context: SessionContext = details?.context ?? {
+    messages: [] as AgentMessage[],
+    entryIds: [],
+    entryTimestamps: [],
+    thinkingLevel: "off",
+    model: null,
+    compactionPoints: [],
+  };
 
   const messages = context.messages ?? [];
   const firstUser = messages.find((m) => m.role === "user");
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant") as AssistantMessage | undefined;
 
-  let input = 0, output = 0, cacheRead = 0, cacheWrite = 0, cost = 0;
+  let input = 0,
+    output = 0,
+    cacheRead = 0,
+    cacheWrite = 0,
+    cost = 0;
   for (const msg of messages) {
     if (msg.role !== "assistant") continue;
     const u = (msg as AssistantMessage).usage;
@@ -173,7 +185,7 @@ function sessionInfoText(d: GetSessionInfoDetails): string {
   const model = d.model ? `${d.model.provider}/${d.model.modelId}` : "unknown";
   const status = d.lastAssistantStatus.error
     ? `error: ${d.lastAssistantStatus.error}`
-    : d.lastAssistantStatus.stopReason ?? "n/a";
+    : (d.lastAssistantStatus.stopReason ?? "n/a");
 
   const lines: string[] = [
     `sessionId: ${d.sessionId}`,

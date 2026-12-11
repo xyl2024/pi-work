@@ -78,9 +78,7 @@ describe("directory listing", () => {
 
     await listing.navigate("src/nested");
 
-    expect(listing.get().entries).toEqual([
-      { name: "..", path: "src", isDir: true, isParent: true },
-    ]);
+    expect(listing.get().entries).toEqual([{ name: "..", path: "src", isDir: true, isParent: true }]);
     expect(listing.contentEntries()).toEqual([]);
     expect(listing.hasContent()).toBe(false);
   });
@@ -174,7 +172,9 @@ describe("directory listing", () => {
       adapter: {
         list: (_directory, options) => {
           signal = options.signal;
-          return new Promise((resolve) => { resolveListing = resolve; });
+          return new Promise((resolve) => {
+            resolveListing = resolve;
+          });
         },
       },
     });

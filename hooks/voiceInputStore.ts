@@ -17,17 +17,12 @@ const listeners = new Set<() => void>();
 
 function sameEntry(a: VoiceInputEntry | null, b: VoiceInputEntry | null): boolean {
   if (a === null || b === null) return a === b;
-  return (
-    a.phase === b.phase &&
-    a.elapsedMs === b.elapsedMs &&
-    a.level === b.level &&
-    a.disabled === b.disabled
-  );
+  return a.phase === b.phase && a.elapsedMs === b.elapsedMs && a.level === b.level && a.disabled === b.disabled;
 }
 
 export function setVoiceInputEntry(next: VoiceInputEntry | null, nextOwnerId?: string): void {
   if (next === null && nextOwnerId && ownerId !== nextOwnerId) return;
-  const nextOwner = next === null ? null : nextOwnerId ?? ownerId;
+  const nextOwner = next === null ? null : (nextOwnerId ?? ownerId);
   if (sameEntry(state, next) && ownerId === nextOwner) return;
   state = next;
   ownerId = nextOwner;

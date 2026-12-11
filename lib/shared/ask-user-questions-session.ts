@@ -125,9 +125,7 @@ export function resolveAskUserQuestionsCard(
   return { questions: card.questions, answer: card.answer ?? optimisticAnswers.get(toolCallId) ?? null };
 }
 
-export function isAskUserQuestionsRequestEntryData(
-  value: unknown,
-): value is AskUserQuestionsRequestEntryData {
+export function isAskUserQuestionsRequestEntryData(value: unknown): value is AskUserQuestionsRequestEntryData {
   if (typeof value !== "object" || value === null) return false;
   const data = value as Record<string, unknown>;
   return (
@@ -140,9 +138,7 @@ export function isAskUserQuestionsRequestEntryData(
   );
 }
 
-export function isAskUserQuestionsAnswerEntryData(
-  value: unknown,
-): value is AskUserQuestionsAnswerEntryData {
+export function isAskUserQuestionsAnswerEntryData(value: unknown): value is AskUserQuestionsAnswerEntryData {
   if (typeof value !== "object" || value === null) return false;
   const data = value as Record<string, unknown>;
   return (

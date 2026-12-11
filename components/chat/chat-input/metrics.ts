@@ -41,10 +41,7 @@ export const chatInputMetrics = {
 
 export const NARROW_TEXTAREA_MAX_VIEWPORT_RATIO = 0.3;
 
-export function resolveTextAreaMaxHeight(input: {
-  narrow: boolean;
-  viewportHeight: number;
-}): number {
+export function resolveTextAreaMaxHeight(input: { narrow: boolean; viewportHeight: number }): number {
   const desktopCap = chatInputMetrics.textAreaMaxHeight;
   if (!input.narrow) return desktopCap;
   const share = Math.round(input.viewportHeight * NARROW_TEXTAREA_MAX_VIEWPORT_RATIO);

@@ -5,10 +5,7 @@ import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { resolveSessionPath } from "@/lib/server/session-reader";
 import { exportSessionHtmlViaPi } from "@/lib/server/session-export/pi-html";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
-import {
-  parseSessionExportFormat,
-  sessionExportExtension,
-} from "@/lib/shared/session-export";
+import { parseSessionExportFormat, sessionExportExtension } from "@/lib/shared/session-export";
 
 const log = createLogger("api/sessions/[id]/export");
 
@@ -20,10 +17,7 @@ function slugifyTitle(title: string, fallbackId: string): string {
   return cleaned.length > 0 ? cleaned : `session-${fallbackId.slice(0, 8)}`;
 }
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const startedAt = Date.now();
   try {
     const { id } = await params;
@@ -46,17 +40,18 @@ export async function GET(
 
     const sm = SessionManager.open(filePath);
 
-    const sessionName =
-      (typeof sm.getSessionName === "function" ? sm.getSessionName() : "") ?? "";
-    const title =
-      sessionName.length > 0 ? sessionName : `Session ${id.slice(0, 8)}`;
+    const sessionName = (typeof sm.getSessionName === "function" ? sm.getSessionName() : "") ?? "";
+    const title = sessionName.length > 0 ? sessionName : `Session ${id.slice(0, 8)}`;
     const slug = slugifyTitle(title, id);
     const extension = sessionExportExtension(format);
 
     if (format === "jsonl") {
       const body = await readFile(filePath);
       log.info("session exported as jsonl", {
-        id, slug, bytes: body.byteLength, durationMs: elapsedMs(startedAt),
+        id,
+        slug,
+        bytes: body.byteLength,
+        durationMs: elapsedMs(startedAt),
       });
       return new NextResponse(new Uint8Array(body), {
         headers: {
@@ -73,7 +68,10 @@ export async function GET(
     });
 
     log.info("session exported via pi", {
-      id, slug, leafId, themeName,
+      id,
+      slug,
+      leafId,
+      themeName,
       htmlBytes: html.length,
       durationMs: elapsedMs(startedAt),
     });
@@ -87,9 +85,6 @@ export async function GET(
     });
   } catch (error) {
     log.error("export session failed", { error, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }

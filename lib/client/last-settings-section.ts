@@ -1,7 +1,4 @@
-import {
-  isSettingsSectionId,
-  type SettingsSectionId,
-} from "@/components/settings/registry";
+import { isSettingsSectionId, type SettingsSectionId } from "@/components/settings/registry";
 import { getLocalStorage } from "./local-storage";
 
 export const LAST_SETTINGS_SECTION_KEY = "pi-work:last-settings-section";
@@ -28,6 +25,5 @@ export function writeLastSettingsSection(
   if (!storage) return;
   try {
     storage.setItem(LAST_SETTINGS_SECTION_KEY, id);
-  } catch {
-  }
+  } catch {}
 }

@@ -11,11 +11,7 @@ import { isInteractiveKeyboardTarget } from "./composer-picker/keyboard-target";
 import { resolvePickerKeyAction, type PickerKeyRegion } from "@/lib/client/picker-keyboard";
 import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./chat-input/metrics";
 import type { SlashResource } from "@/lib/shared/slash-commands";
-import {
-  COMPOSER_PICKER_ITEMS,
-  type ComposerPicker,
-  type ComposerPickerAction,
-} from "@/lib/client/composer-picker";
+import { COMPOSER_PICKER_ITEMS, type ComposerPicker, type ComposerPickerAction } from "@/lib/client/composer-picker";
 
 const MAIN_WIDTH = 280;
 const SECONDARY_WIDTH = 320;
@@ -59,15 +55,18 @@ export function ComposerPicker({
     const viewportTop = window.visualViewport?.offsetTop ?? 0;
     const maxWidth = Math.max(0, Math.min(viewportWidth - margin * 2, viewportWidth - rect.left - margin));
     const maxHeight = Math.max(0, Math.min(MAX_HEIGHT, rect.top - viewportTop - margin));
-    setAvailable((previous) => previous.maxWidth === maxWidth && previous.maxHeight === maxHeight
-      ? previous
-      : { maxWidth, maxHeight });
+    setAvailable((previous) =>
+      previous.maxWidth === maxWidth && previous.maxHeight === maxHeight ? previous : { maxWidth, maxHeight },
+    );
   }, []);
 
-  const activateItem = useCallback((index: number) => {
-    const result = picker.activate(index);
-    if (result?.action === "image") onPickImage();
-  }, [onPickImage, picker]);
+  const activateItem = useCallback(
+    (index: number) => {
+      const result = picker.activate(index);
+      if (result?.action === "image") onPickImage();
+    },
+    [onPickImage, picker],
+  );
 
   const keyboardRegion = useCallback((target: EventTarget | null): PickerKeyRegion => {
     if (target === triggerRef.current) return "trigger";
@@ -77,9 +76,7 @@ export function ComposerPicker({
   }, []);
 
   const focusMainRow = useCallback((index: number) => {
-    containerRef.current
-      ?.querySelector<HTMLElement>(`[data-picker-main-row="${index}"]`)
-      ?.focus();
+    containerRef.current?.querySelector<HTMLElement>(`[data-picker-main-row="${index}"]`)?.focus();
   }, []);
 
   useEffect(() => {
@@ -152,8 +149,13 @@ export function ComposerPicker({
         aria-haspopup="menu"
         aria-expanded={snapshot.open}
         style={{
-          display: "flex", alignItems: "center", justifyContent: "center",
-          width: chatInputMetrics.toolbarButton, height: chatInputMetrics.toolbarButton, padding: 0, flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: chatInputMetrics.toolbarButton,
+          height: chatInputMetrics.toolbarButton,
+          padding: 0,
+          flexShrink: 0,
           background: snapshot.open ? "var(--bg-hover)" : "none",
           border: "none",
           borderRadius: chatInputMetrics.toolbarRadius,
@@ -170,7 +172,16 @@ export function ComposerPicker({
           event.currentTarget.style.color = snapshot.open ? "var(--text)" : "var(--text-muted)";
         }}
       >
-        <svg width={chatInputMetrics.toolbarIcon} height={chatInputMetrics.toolbarIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TOOLBAR_ICON_STROKE} strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          width={chatInputMetrics.toolbarIcon}
+          height={chatInputMetrics.toolbarIcon}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={TOOLBAR_ICON_STROKE}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
@@ -233,7 +244,15 @@ export function ComposerPicker({
   );
 }
 
-function PickerRow({ index, action, active, opensView, label, onActivate, onHover }: {
+function PickerRow({
+  index,
+  action,
+  active,
+  opensView,
+  label,
+  onActivate,
+  onHover,
+}: {
   index: number;
   action: ComposerPickerAction;
   active: boolean;
@@ -255,18 +274,43 @@ function PickerRow({ index, action, active, opensView, label, onActivate, onHove
       onFocus={onHover}
       onClick={onActivate}
       style={{
-        display: "flex", alignItems: "center", gap: 10,
-        width: "100%", padding: "9px 10px",
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        width: "100%",
+        padding: "9px 10px",
         background: active ? "var(--bg-selected)" : "none",
-        border: "none", borderRadius: "var(--radius-sm)",
+        border: "none",
+        borderRadius: "var(--radius-sm)",
         color: active ? "var(--text)" : "var(--text-muted)",
-        cursor: "pointer", textAlign: "left", fontSize: 12,
+        cursor: "pointer",
+        textAlign: "left",
+        fontSize: 12,
         transition: "background var(--dur-base), color var(--dur-base)",
       }}
     >
-      <span aria-hidden="true" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 17, flexShrink: 0, color: "var(--accent)" }}>
+      <span
+        aria-hidden="true"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 17,
+          flexShrink: 0,
+          color: "var(--accent)",
+        }}
+      >
         {action === "image" ? (
-          <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width={15}
+            height={15}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
             <circle cx="8.5" cy="8.5" r="1.5" />
             <polyline points="21 15 16 10 5 21" />
@@ -277,9 +321,14 @@ function PickerRow({ index, action, active, opensView, label, onActivate, onHove
           <ICONS.folder size={15} strokeWidth={1.8} />
         )}
       </span>
-      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {label}
+      </span>
       {opensView && (
-        <span aria-hidden="true" style={{ display: "flex", alignItems: "center", color: "var(--text-dim)", flexShrink: 0 }}>
+        <span
+          aria-hidden="true"
+          style={{ display: "flex", alignItems: "center", color: "var(--text-dim)", flexShrink: 0 }}
+        >
           <ICONS.chevronRight size={12} strokeWidth={1.8} />
         </span>
       )}

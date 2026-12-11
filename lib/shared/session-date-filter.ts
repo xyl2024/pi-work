@@ -16,7 +16,10 @@ export function matchesSessionDate(modified: string, range: SessionDateRange | n
   return time >= range.from && time < range.before;
 }
 
-export function parseSessionDateRange(params: URLSearchParams, prefix = "modified"): SessionDateRange | null | undefined {
+export function parseSessionDateRange(
+  params: URLSearchParams,
+  prefix = "modified",
+): SessionDateRange | null | undefined {
   const from = params.get(`${prefix}From`);
   const before = params.get(`${prefix}Before`);
   if (from === null && before === null) return null;
@@ -27,7 +30,11 @@ export function parseSessionDateRange(params: URLSearchParams, prefix = "modifie
   return { from: start, before: end };
 }
 
-export function appendSessionDateRange(params: URLSearchParams, range: SessionDateRange | null, prefix = "modified"): void {
+export function appendSessionDateRange(
+  params: URLSearchParams,
+  range: SessionDateRange | null,
+  prefix = "modified",
+): void {
   if (!range) return;
   params.set(`${prefix}From`, new Date(range.from).toISOString());
   params.set(`${prefix}Before`, new Date(range.before).toISOString());

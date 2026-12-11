@@ -67,9 +67,7 @@ function stubSession(sessionId: string): StubSession {
   return session;
 }
 
-async function readFrame(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-): Promise<{ event?: unknown; done: boolean }> {
+async function readFrame(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<{ event?: unknown; done: boolean }> {
   const chunk = await reader.read();
   if (chunk.done) return { done: true };
   const text = new TextDecoder().decode(chunk.value);

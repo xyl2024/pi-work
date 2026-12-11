@@ -40,8 +40,7 @@ export function writeMemoryCwdEnabled(cwd: string, enabled: boolean): MemoryCwdO
   if (Object.keys(overrides).length === 0) {
     try {
       unlinkSync(path);
-    } catch {
-    }
+    } catch {}
     return overrides;
   }
   writeFileAtomic(path, JSON.stringify(overrides, null, 2) + "\n");

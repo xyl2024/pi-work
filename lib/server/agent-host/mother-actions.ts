@@ -33,10 +33,7 @@ async function runWechatSend(
   return { text: result.content[0]?.text ?? "", details: result.details };
 }
 
-export function installMotherActionHandlers(
-  link: AgentHostLink,
-  deps: AgentHostMotherActionDeps = {},
-): () => void {
+export function installMotherActionHandlers(link: AgentHostLink, deps: AgentHostMotherActionDeps = {}): () => void {
   return link.onFrame((frame) => {
     switch (frame.type) {
       case "command": {

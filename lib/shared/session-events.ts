@@ -162,25 +162,30 @@ export type IgnoredSessionEventType = Exclude<SessionEventType, ReducedSessionEv
 
 export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   agent_start: "Clears the runtime error, marks the session running, opens the streaming view.",
-  agent_end: "Marks one low-level run finished and surfaces its model error unless a retry is already coming; the turn stays open because a retry, a compaction or a queued continuation may follow.",
+  agent_end:
+    "Marks one low-level run finished and surfaces its model error unless a retry is already coming; the turn stays open because a retry, a compaction or a queued continuation may follow.",
   agent_settled: "Closes the turn: nothing is left to retry, compact or continue.",
   message_start: "Opens the streaming view, and refreshes the subagent panel for a new subagent call.",
   message_update: "Feeds a streamed token snapshot into the streaming view.",
-  message_end: "Commits the finished message, records or clears the model error the turn end reads, requests a context-usage refresh.",
+  message_end:
+    "Commits the finished message, records or clears the model error the turn end reads, requests a context-usage refresh.",
   session_tree_update: "Replaces the live conversation tree and the active leaf.",
-  tool_execution_start: "Adds an in-flight tool call (name + args), reports it to the tool-call stats, and refreshes the subagent panel for a spawning call.",
+  tool_execution_start:
+    "Adds an in-flight tool call (name + args), reports it to the tool-call stats, and refreshes the subagent panel for a spawning call.",
   tool_execution_update: "Merges a partial tool result into the in-flight tool call.",
-  tool_execution_end: "Retires the in-flight tool call; the result drives the celebration, the file preview and the stats.",
+  tool_execution_end:
+    "Retires the in-flight tool call; the result drives the celebration, the file preview and the stats.",
   auto_retry_start: "Shows the auto-retry counter.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
-  permission_request: "Hands the confirmation to the permission queue, once per tool call id, and rings. A sandbox escalation carries the mode it asks for and the reason, so the dialog can say what the one approval buys.",
-  ask_user_questions_request:
-    "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
+  permission_request:
+    "Hands the confirmation to the permission queue, once per tool call id, and rings. A sandbox escalation carries the mode it asks for and the reason, so the dialog can say what the one approval buys.",
+  ask_user_questions_request: "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
   ask_user_questions_answer:
     "Records the answers as an optimistic card state and clears the pending mark, so every client shows the batch as answered and the sidebar dot goes out.",
   compaction_start: "Marks the session as compacting; the turn keeps its own running state.",
-  compaction_end: "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
+  compaction_end:
+    "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
   sandbox_policy_changed:
     "Mirrors the session's sandbox mode and approval policy — what drives the toolbar picker, the input border, the badges and the palette entry.",
@@ -246,9 +251,7 @@ export type ReducedSessionEventsAreProtocolTypes = AssertTrue<
   ReducedSessionEventType extends SessionEventType ? true : false
 >;
 
-export type SessionEventTypesAreComplete = AssertTrue<
-  Equal<SessionEventType, (typeof SESSION_EVENT_TYPES)[number]>
->;
+export type SessionEventTypesAreComplete = AssertTrue<Equal<SessionEventType, (typeof SESSION_EVENT_TYPES)[number]>>;
 
 export type ReducedSessionEvent = Extract<SessionEvent, { type: ReducedSessionEventType }>;
 
@@ -341,20 +344,16 @@ function subagentToolCallIdsOf(message: unknown): string[] {
   return content.flatMap((block) => {
     if (!block || typeof block !== "object") return [];
     const value = block as { type?: unknown; toolName?: unknown; toolCallId?: unknown };
-    return value.type === "toolCall"
-      && typeof value.toolName === "string"
-      && SUBAGENT_TOOL_NAMES.has(value.toolName)
-      && typeof value.toolCallId === "string"
+    return value.type === "toolCall" &&
+      typeof value.toolName === "string" &&
+      SUBAGENT_TOOL_NAMES.has(value.toolName) &&
+      typeof value.toolCallId === "string"
       ? [value.toolCallId]
       : [];
   });
 }
 
-function pushSubagentRefreshes(
-  state: SessionRuntimeState,
-  message: unknown,
-  effects: SessionEventEffect[],
-): void {
+function pushSubagentRefreshes(state: SessionRuntimeState, message: unknown, effects: SessionEventEffect[]): void {
   for (const toolCallId of subagentToolCallIdsOf(message)) {
     if (state.seenSubagentToolCallIds.claim(toolCallId)) {
       effects.push({ kind: "refresh_subagent_panel", toolCallId });
@@ -363,9 +362,7 @@ function pushSubagentRefreshes(
 }
 
 function asArgumentRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 }
 
 function sameCompletedMessage(a: AgentMessage, b: AgentMessage): boolean {
@@ -410,7 +407,9 @@ function textBlocksOf(content: unknown): string[] {
   return texts;
 }
 
-function partialToolResultPatch(partial: unknown): { content?: { type: "text"; text: string }[]; details?: unknown } | null {
+function partialToolResultPatch(
+  partial: unknown,
+): { content?: { type: "text"; text: string }[]; details?: unknown } | null {
   if (!partial || typeof partial !== "object") return null;
   const value = partial as { content?: unknown; details?: unknown };
   const content = textBlocksOf(value.content).map((text) => ({ type: "text" as const, text }));
@@ -461,18 +460,12 @@ function sameAgentPhase(a: AgentPhase, b: AgentPhase): boolean {
   });
 }
 
-export function reduceSessionInput(
-  state: SessionRuntimeState,
-  input: SessionRuntimeInput,
-): SessionEventReduction {
+export function reduceSessionInput(state: SessionRuntimeState, input: SessionRuntimeInput): SessionEventReduction {
   if (isClientSessionInput(input)) return reduceClientSessionInput(state, input);
   return reduceSessionEvent(state, input);
 }
 
-function reduceClientSessionInput(
-  state: SessionRuntimeState,
-  input: ClientSessionInput,
-): SessionEventReduction {
+function reduceClientSessionInput(state: SessionRuntimeState, input: ClientSessionInput): SessionEventReduction {
   switch (input.type) {
     case "client_snapshot": {
       const snapshot = input.snapshot;
@@ -502,22 +495,22 @@ function reduceClientSessionInput(
 
       const compacting = live?.isCompacting === true || live?.phase === "compacting";
       const running = Boolean(
-        compacting ||
-        live?.isRunning === true ||
-        live?.isStreaming === true ||
-        (snapshot?.running === true && !live),
+        compacting || live?.isRunning === true || live?.isStreaming === true || (snapshot?.running === true && !live),
       );
 
       const hint = running && !compacting ? derivePendingToolCalls(next.messages) : [];
       const phase: AgentPhase = compacting
         ? { kind: "compacting" }
         : running
-          ? (hint.length > 0 ? { kind: "running_tools", tools: hint } : { kind: "waiting_model" })
+          ? hint.length > 0
+            ? { kind: "running_tools", tools: hint }
+            : { kind: "waiting_model" }
           : null;
       next = patchSessionRuntimeState(next, "agentRunning", running);
       next = patchSessionRuntimeState(next, "isCompacting", compacting);
       next = patchSessionRuntimeState(next, "agentPhase", (previous) =>
-        sameAgentPhase(previous, phase) ? previous : phase);
+        sameAgentPhase(previous, phase) ? previous : phase,
+      );
       if (!running) effects.push({ kind: "end_streaming_view" });
       return { state: next, effects };
     }
@@ -534,20 +527,14 @@ function reduceClientSessionInput(
   }
 }
 
-export function reduceSessionEvent(
-  state: SessionRuntimeState,
-  event: SessionEvent,
-): SessionEventReduction {
+export function reduceSessionEvent(state: SessionRuntimeState, event: SessionEvent): SessionEventReduction {
   if (!isReducedSessionEvent(event)) {
     return { state, effects: [] };
   }
   return reduceReducedSessionEvent(state, event);
 }
 
-function reduceReducedSessionEvent(
-  state: SessionRuntimeState,
-  event: ReducedSessionEvent,
-): SessionEventReduction {
+function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSessionEvent): SessionEventReduction {
   switch (event.type) {
     case "permission_request": {
       if (!state.seenPermissionRequestToolCallIds.claim(event.toolCallId)) {
@@ -571,7 +558,8 @@ function reduceReducedSessionEvent(
       const { toolCallId, toolName, args } = event;
       const argsRecord = asArgumentRecord(args);
       let next = patchSessionRuntimeState(state, "inFlightTools", (previous) =>
-        upsertInFlightTool(previous, toolCallId, toolName, args));
+        upsertInFlightTool(previous, toolCallId, toolName, args),
+      );
       next = patchSessionRuntimeState(next, "agentPhase", (previous) => {
         const tools = previous?.kind === "running_tools" ? [...previous.tools] : [];
         if (!tools.some((tool) => tool.id === toolCallId)) {
@@ -598,9 +586,8 @@ function reduceReducedSessionEvent(
     case "tool_execution_end": {
       const { toolCallId, result } = event;
       const isError = event.isError === true;
-      const resultParts = result && typeof result === "object"
-        ? result as { content?: unknown; details?: unknown }
-        : undefined;
+      const resultParts =
+        result && typeof result === "object" ? (result as { content?: unknown; details?: unknown }) : undefined;
       const inFlight = state.inFlightTools.get(toolCallId);
       const toolName = inFlight?.name ?? event.toolName;
       const effects: SessionEventEffect[] = [];
@@ -612,7 +599,8 @@ function reduceReducedSessionEvent(
         effects.push({ kind: "celebrate", details: resultParts?.details as CelebrateDetails | undefined });
       }
       let next = patchSessionRuntimeState(state, "inFlightTools", (previous) =>
-        removeInFlightTool(previous, toolCallId));
+        removeInFlightTool(previous, toolCallId),
+      );
       next = patchSessionRuntimeState(next, "agentPhase", (previous) => {
         if (previous?.kind !== "running_tools") return previous;
         const tools = previous.tools.filter((tool) => tool.id !== toolCallId);
@@ -621,9 +609,7 @@ function reduceReducedSessionEvent(
       return { state: next, effects };
     }
     case "ask_user_questions_request": {
-      const questions = Array.isArray(event.questions)
-        ? event.questions.filter(isAskUserQuestion)
-        : [];
+      const questions = Array.isArray(event.questions) ? event.questions.filter(isAskUserQuestion) : [];
       if (typeof event.toolCallId !== "string" || questions.length === 0) {
         return { state, effects: [] };
       }
@@ -644,10 +630,12 @@ function reduceReducedSessionEvent(
       }
       const answers = Array.isArray(event.answers) ? event.answers.filter(isAskUserQuestionAnswer) : [];
       return {
-        state: answers.length === 0
-          ? state
-          : patchSessionRuntimeState(state, "askUserQuestionAnswers", (previous) =>
-              new Map(previous).set(event.toolCallId, answers)),
+        state:
+          answers.length === 0
+            ? state
+            : patchSessionRuntimeState(state, "askUserQuestionAnswers", (previous) =>
+                new Map(previous).set(event.toolCallId, answers),
+              ),
         effects: [{ kind: "clear_pending_ask_user_questions", toolCallId: event.toolCallId }],
       };
     }
@@ -682,7 +670,8 @@ function reduceReducedSessionEvent(
         next = patchSessionRuntimeState(next, "messages", (previous) =>
           previous.some((existing) => sameCompletedMessage(existing, normalized))
             ? previous
-            : [...previous, normalized]);
+            : [...previous, normalized],
+        );
       }
       if (completed?.role === "user") {
         const completedText = extractMessageText(completed);
@@ -693,9 +682,11 @@ function reduceReducedSessionEvent(
           const existing = idx === -1 ? undefined : previous[idx];
           const existingText = existing?.role === "user" ? extractMessageText(existing) : null;
           const command = skillBlocks && existingText !== null ? parseSkillCommands(existingText) : null;
-          const replaceContent = command !== null && skillBlocks !== null
-            && command.names.join("\u0000") === skillBlocks.skills.map((skill) => skill.name).join("\u0000")
-            && command.userMessage === skillBlocks.userMessage;
+          const replaceContent =
+            command !== null &&
+            skillBlocks !== null &&
+            command.names.join("\u0000") === skillBlocks.skills.map((skill) => skill.name).join("\u0000") &&
+            command.userMessage === skillBlocks.userMessage;
           const sameMessage = replaceContent || (existingText !== null && existingText === completedText);
           if (existing?.role === "user" && sameMessage) {
             const mergeOrigin = origin && existing.origin === undefined;
@@ -747,11 +738,7 @@ function reduceReducedSessionEvent(
       next = patchSessionRuntimeState(next, "lastAssistantIsBody", false);
       return {
         state: next,
-        effects: [
-          { kind: "begin_stream" },
-          { kind: "refresh_system_prompt" },
-          { kind: "set_bot_baseline" },
-        ],
+        effects: [{ kind: "begin_stream" }, { kind: "refresh_system_prompt" }, { kind: "set_bot_baseline" }],
       };
     }
     case "agent_end": {
@@ -769,9 +756,7 @@ function reduceReducedSessionEvent(
       const isBody = state.lastAssistantIsBody;
       let next = closeTurn(state);
       next = patchSessionRuntimeState(next, "pendingAssistantError", null);
-      const effects: SessionEventEffect[] = [
-        { kind: "settle_stream", message: null, keepForError: hadAssistantError },
-      ];
+      const effects: SessionEventEffect[] = [{ kind: "settle_stream", message: null, keepForError: hadAssistantError }];
       if (hadAssistantError) effects.push({ kind: "play_ui_sound", sound: "agent_failure" });
       else if (isBody) effects.push({ kind: "play_ui_sound", sound: "agent_success" });
       effects.push({ kind: "flash_bot_state", stateKey: isBody ? "happy" : "waking" });
@@ -835,11 +820,7 @@ function reduceReducedSessionEvent(
     }
     case "thinking_level_changed":
       return {
-        state: patchSessionRuntimeState(
-          state,
-          "thinkingLevel",
-          event.level as SessionRuntimeState["thinkingLevel"],
-        ),
+        state: patchSessionRuntimeState(state, "thinkingLevel", event.level as SessionRuntimeState["thinkingLevel"]),
         effects: [],
       };
     case "sandbox_policy_changed": {

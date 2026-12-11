@@ -49,25 +49,20 @@ export interface DeepSeekFetchResult {
   truncated: boolean;
 }
 
-export type DeepSeekResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: string };
+export type DeepSeekResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export type DeepSeekTranscriptionResult =
-  | { ok: true; data: DeepSeekTranscription }
-  | { ok: false; code: DeepSeekTranscriptionErrorCode; error: string };
+  { ok: true; data: DeepSeekTranscription } | { ok: false; code: DeepSeekTranscriptionErrorCode; error: string };
 
 export interface DeepSeekSynthesis {
   audio: Uint8Array;
 }
 
 export type DeepSeekSynthesisResult =
-  | { ok: true; data: DeepSeekSynthesis }
-  | { ok: false; code: DeepSeekSynthesisErrorCode; error: string };
+  { ok: true; data: DeepSeekSynthesis } | { ok: false; code: DeepSeekSynthesisErrorCode; error: string };
 
 type DeepSeekRawResult =
-  | { ok: true; rawBody: string }
-  | { ok: false; code: DeepSeekTranscriptionErrorCode; error: string };
+  { ok: true; rawBody: string } | { ok: false; code: DeepSeekTranscriptionErrorCode; error: string };
 
 export interface DeepSeekClientOptions {
   baseUrl?: string;
@@ -230,11 +225,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}): DeepS
     return options.apiKey !== undefined ? options.apiKey : loadDeepSeekApiKey();
   }
 
-  async function request(
-    path: string,
-    init: RequestInit,
-    signal: AbortSignal | undefined,
-  ): Promise<DeepSeekRawResult> {
+  async function request(path: string, init: RequestInit, signal: AbortSignal | undefined): Promise<DeepSeekRawResult> {
     const key = apiKey();
     if (!key) return { ok: false, code: "missing_key", error: DEEPSEEK_MISSING_KEY_ERROR };
 
@@ -332,9 +323,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}): DeepS
     if (!key) return { ok: false, code: "missing_key", error: DEEPSEEK_MISSING_KEY_ERROR };
 
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
-    const requestSignal = input.signal
-      ? AbortSignal.any([input.signal, timeoutSignal])
-      : timeoutSignal;
+    const requestSignal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal;
 
     let response: Response;
     try {
@@ -408,12 +397,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}): DeepS
 
   return {
     async search(input) {
-      const count = clampInteger(
-        input.count,
-        WEB_SEARCH_MIN_COUNT,
-        WEB_SEARCH_MAX_COUNT,
-        WEB_SEARCH_DEFAULT_COUNT,
-      );
+      const count = clampInteger(input.count, WEB_SEARCH_MIN_COUNT, WEB_SEARCH_MAX_COUNT, WEB_SEARCH_DEFAULT_COUNT);
       const body: Record<string, unknown> = { query: input.query, count };
       if (input.needContent !== undefined) body.need_content = input.needContent;
       const response = await post(DEEPSEEK_SEARCH_PATH, body, input.signal);
@@ -422,12 +406,7 @@ export function createDeepSeekClient(options: DeepSeekClientOptions = {}): DeepS
     },
 
     async fetchPage(input) {
-      const maxChars = clampInteger(
-        input.maxChars,
-        1,
-        WEB_FETCH_MAX_CHARS,
-        WEB_FETCH_DEFAULT_MAX_CHARS,
-      );
+      const maxChars = clampInteger(input.maxChars, 1, WEB_FETCH_MAX_CHARS, WEB_FETCH_DEFAULT_MAX_CHARS);
       const response = await post(DEEPSEEK_FETCH_PATH, { url: input.url }, input.signal);
       if (!response.ok) return response;
       return { ok: true, data: mapFetchResult(response.data, maxChars) };

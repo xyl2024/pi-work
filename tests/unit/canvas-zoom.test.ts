@@ -77,14 +77,10 @@ describe("fitCanvasScale", () => {
   });
 
   it("clamps into the zoom range", () => {
-    expect(fitCanvasScale({ width: 100000, height: 100 }, { width: 300, height: 300 })).toBe(
-      MIN_CANVAS_SCALE,
-    );
+    expect(fitCanvasScale({ width: 100000, height: 100 }, { width: 300, height: 300 })).toBe(MIN_CANVAS_SCALE);
   });
 
   it("falls back for a degenerate canvas", () => {
-    expect(fitCanvasScale({ width: 0, height: 0 }, { width: 300, height: 300 })).toBe(
-      DEFAULT_CANVAS_SCALE,
-    );
+    expect(fitCanvasScale({ width: 0, height: 0 }, { width: 300, height: 300 })).toBe(DEFAULT_CANVAS_SCALE);
   });
 });

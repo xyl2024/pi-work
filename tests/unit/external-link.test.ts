@@ -83,9 +83,7 @@ describe("resolveLinkAction", () => {
 
 describe("resolveExternalHref", () => {
   it("resolves cross-origin http(s) links for the external-link marker", () => {
-    expect(resolveExternalHref({ href: "https://example.com/docs", baseUrl: BASE })).toBe(
-      "https://example.com/docs",
-    );
+    expect(resolveExternalHref({ href: "https://example.com/docs", baseUrl: BASE })).toBe("https://example.com/docs");
     expect(resolveExternalHref({ href: "//example.com/x", baseUrl: BASE })).toBe("http://example.com/x");
   });
 

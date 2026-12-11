@@ -103,17 +103,15 @@ describe("file explorer create/upload api", () => {
       expect(reData.uploaded).toBe(0);
       expect(reData.skipped).toBe(1);
 
-      const readRes = await authedFetch(
-        `/api/files/${enc(scratchDir)}/a.txt?type=read`,
-      );
+      const readRes = await authedFetch(`/api/files/${enc(scratchDir)}/a.txt?type=read`);
       expect(readRes.status).toBe(200);
       const readData = (await readRes.json()) as { content: string };
       expect(readData.content).toBe("hello");
 
-      const badUpload = await authedFetch(
-        `/api/files/${enc(scratchDir)}/a.txt?type=upload`,
-        { method: "POST", body: new FormData() },
-      );
+      const badUpload = await authedFetch(`/api/files/${enc(scratchDir)}/a.txt?type=upload`, {
+        method: "POST",
+        body: new FormData(),
+      });
       expect(badUpload.status).toBe(400);
     } finally {
       const entries = await listEntries(scratchDir);

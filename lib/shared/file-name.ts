@@ -1,6 +1,5 @@
 export type FileNameValidation =
-  | { ok: true; name: string; tooLong?: boolean }
-  | { ok: false; code: string; message: string };
+  { ok: true; name: string; tooLong?: boolean } | { ok: false; code: string; message: string };
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 

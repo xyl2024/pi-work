@@ -22,7 +22,13 @@ export async function GET(req: Request) {
     const modelId = url.searchParams.get("modelId");
     const sourceParam = url.searchParams.get("source");
     const source =
-      sourceParam === "user" || sourceParam === "scheduled" || sourceParam === "subagent" || sourceParam === "h5" || sourceParam === "direct" || sourceParam === "btw" || sourceParam === "unknown"
+      sourceParam === "user" ||
+      sourceParam === "scheduled" ||
+      sourceParam === "subagent" ||
+      sourceParam === "h5" ||
+      sourceParam === "direct" ||
+      sourceParam === "btw" ||
+      sourceParam === "unknown"
         ? sourceParam
         : null;
     const fromRaw = url.searchParams.get("from");

@@ -69,7 +69,10 @@ describe("subagent profile store", () => {
     const { listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
     const profiles = listSubagentProfiles();
     expect(profiles.map((profile) => profile.name).sort()).toEqual([
-      "code_reviewer", "codebase_explorer", "implementer", "web_searcher",
+      "code_reviewer",
+      "codebase_explorer",
+      "implementer",
+      "web_searcher",
     ]);
     for (const profile of profiles) {
       expect(profile.builtin).toBe(true);
@@ -132,11 +135,15 @@ describe("subagent profile store", () => {
         updated_at     INTEGER NOT NULL
       );
     `);
-    legacy.prepare(`
+    legacy
+      .prepare(
+        `
       INSERT INTO subagent_profiles
         (name, description, system_prompt, tools, thinking_level, bot, timeout_ms, builtin, created_at, updated_at)
       VALUES ('codebase_explorer', 'old', 'old prompt', '["read"]', 'off', '{}', 10000, 1, 1, 1)
-    `).run();
+    `,
+      )
+      .run();
     legacy.close();
 
     process.env.PI_WORK_SUBAGENTS_DB = upgradePath;
@@ -146,15 +153,18 @@ describe("subagent profile store", () => {
     const { getSubagentDb } = await import("@/lib/server/subagent-store");
     const upgraded = listSubagentProfiles();
     expect(upgraded.map((profile) => profile.name).sort()).toEqual([
-      "codebase_explorer", "implementer", "web_searcher",
+      "codebase_explorer",
+      "implementer",
+      "web_searcher",
     ]);
     expect(upgraded.find((profile) => profile.name === "codebase_explorer")?.sandboxPolicy).toEqual(DEFAULT_POLICY);
     const implementer = upgraded.find((profile) => profile.name === "implementer");
     expect(implementer?.inheritSystemPrompt).toBe(true);
     expect(implementer?.tools).toEqual(["read", "edit", "write", "bash"]);
     expect(implementer?.sandboxPolicy).toEqual(DEFAULT_POLICY);
-    const columns = (getSubagentDb().prepare("PRAGMA table_info(subagent_profiles)").all() as Array<{ name: string }>)
-      .map((column) => column.name);
+    const columns = (
+      getSubagentDb().prepare("PRAGMA table_info(subagent_profiles)").all() as Array<{ name: string }>
+    ).map((column) => column.name);
     expect(columns).toContain("sandbox_policy");
 
     expect(deleteSubagentProfile("implementer")).toBe(true);
@@ -169,7 +179,9 @@ describe("subagent profile store", () => {
   it("adds only web_searcher when upgrading a version 1 database", async () => {
     const upgradePath = join(dir, "v1-upgrade.db");
     writeProfilesDb(upgradePath, 1, [
-      { name: "codebase_explorer" }, { name: "code_reviewer" }, { name: "implementer" },
+      { name: "codebase_explorer" },
+      { name: "code_reviewer" },
+      { name: "implementer" },
     ]);
 
     process.env.PI_WORK_SUBAGENTS_DB = upgradePath;
@@ -177,7 +189,9 @@ describe("subagent profile store", () => {
     const { listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
     const { getSubagentDb } = await import("@/lib/server/subagent-store");
 
-    const names = listSubagentProfiles().map((profile) => profile.name).sort();
+    const names = listSubagentProfiles()
+      .map((profile) => profile.name)
+      .sort();
     expect(names).toEqual(["code_reviewer", "codebase_explorer", "implementer", "web_searcher"]);
     expect(getSubagentDb().pragma("user_version", { simple: true })).toBe(2);
 
@@ -197,7 +211,9 @@ describe("subagent profile store", () => {
     const { listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
     const profiles = listSubagentProfiles();
     expect(profiles.map((profile) => profile.name).sort()).toEqual([
-      "codebase_explorer", "implementer", "web_searcher",
+      "codebase_explorer",
+      "implementer",
+      "web_searcher",
     ]);
     expect(profiles.find((profile) => profile.name === "codebase_explorer")?.description).toBe("mine");
     expect(profiles.find((profile) => profile.name === "implementer")?.description).toBe("my implementer");
@@ -209,7 +225,9 @@ describe("subagent profile store", () => {
   it("keeps a deleted web_searcher deleted after upgrading", async () => {
     const upgradePath = join(dir, "v1-deleted.db");
     writeProfilesDb(upgradePath, 1, [
-      { name: "codebase_explorer" }, { name: "code_reviewer" }, { name: "implementer" },
+      { name: "codebase_explorer" },
+      { name: "code_reviewer" },
+      { name: "implementer" },
     ]);
 
     process.env.PI_WORK_SUBAGENTS_DB = upgradePath;
@@ -228,9 +246,8 @@ describe("subagent profile store", () => {
 
   it("creates, updates and deletes a custom profile", async () => {
     resetStoreGlobals();
-    const {
-      createSubagentProfile, deleteSubagentProfile, getSubagentProfile, updateSubagentProfile,
-    } = await import("@/lib/server/subagent-profiles");
+    const { createSubagentProfile, deleteSubagentProfile, getSubagentProfile, updateSubagentProfile } =
+      await import("@/lib/server/subagent-profiles");
 
     const created = createSubagentProfile({
       name: "docs_writer",
@@ -267,7 +284,8 @@ describe("subagent profile store", () => {
 
   it("stores memory in a profile tool set so the child session may write it", async () => {
     resetStoreGlobals();
-    const { createSubagentProfile, getSubagentProfile, updateSubagentProfile } = await import("@/lib/server/subagent-profiles");
+    const { createSubagentProfile, getSubagentProfile, updateSubagentProfile } =
+      await import("@/lib/server/subagent-profiles");
 
     const created = createSubagentProfile({
       name: "memory_writer",
@@ -321,7 +339,12 @@ describe("subagent profile store", () => {
       ["legacy_unknown_mode", null, "yolo", DEFAULT_POLICY],
       ["legacy_auto_deny", null, "auto_deny", DEFAULT_POLICY],
       ["legacy_full_access", null, "full_access", { mode: "full-access", approval: "never" }],
-      ["stored_policy", JSON.stringify({ mode: "read-only", approval: "ask" }), "full_access", { mode: "read-only", approval: "ask" }],
+      [
+        "stored_policy",
+        JSON.stringify({ mode: "read-only", approval: "ask" }),
+        "full_access",
+        { mode: "read-only", approval: "ask" },
+      ],
     ];
     for (const [name, stored, legacy, expected] of cases) {
       insert.run(name, stored, legacy);
@@ -391,11 +414,15 @@ describe("subagent profile store", () => {
         finished_at INTEGER
       );
     `);
-    legacy.prepare(`
+    legacy
+      .prepare(
+        `
       INSERT INTO subagent_tasks
         (task_id, parent_session_id, subagent_type, description, prompt, status, created_at)
       VALUES ('t1', 'p1', 'codebase_explorer', 'd', 'p', 'completed', 1)
-    `).run();
+    `,
+      )
+      .run();
     legacy.close();
 
     process.env.PI_WORK_SUBAGENTS_DB = legacyPath;
@@ -416,13 +443,17 @@ describe("profile tool-name migration", () => {
     const { getSubagentDb } = await import("@/lib/server/subagent-store");
     const { getSubagentProfile, listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
     listSubagentProfiles();
-    getSubagentDb().prepare(`
+    getSubagentDb()
+      .prepare(
+        `
       INSERT INTO subagent_profiles
         (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
          thinking_level, bot, timeout_ms, builtin, created_at, updated_at)
       VALUES ('legacy_tools', 'd', 'p', 0, '["read","spawn_subagent"]', NULL, NULL,
               'off', '{}', 30000, 0, 1, 1)
-    `).run();
+    `,
+      )
+      .run();
 
     expect(getSubagentProfile("legacy_tools")!.tools).toEqual(["read", "subagent"]);
   });
@@ -431,23 +462,41 @@ describe("profile tool-name migration", () => {
 describe("normalizeSubagentProfileInput", () => {
   it("rejects an invalid name and empty prompt", async () => {
     const { normalizeSubagentProfileInput, SubagentProfileError } = await import("@/lib/server/subagent-profiles");
-    expect(() => normalizeSubagentProfileInput({ name: "Bad Name", description: "d", systemPrompt: "p" }))
-      .toThrow(SubagentProfileError);
-    expect(() => normalizeSubagentProfileInput({ name: "ok", description: "d", systemPrompt: "" }))
-      .toThrow(SubagentProfileError);
+    expect(() => normalizeSubagentProfileInput({ name: "Bad Name", description: "d", systemPrompt: "p" })).toThrow(
+      SubagentProfileError,
+    );
+    expect(() => normalizeSubagentProfileInput({ name: "ok", description: "d", systemPrompt: "" })).toThrow(
+      SubagentProfileError,
+    );
   });
 
   it("allows an empty prompt only when it inherits the parent prompt", async () => {
     const { normalizeSubagentProfileInput, SubagentProfileError } = await import("@/lib/server/subagent-profiles");
-    expect(() => normalizeSubagentProfileInput({
-      name: "inherits", description: "d", systemPrompt: "", tools: ["read"], inheritSystemPrompt: true,
-    })).not.toThrow();
-    expect(() => normalizeSubagentProfileInput({
-      name: "inherits", description: "d", systemPrompt: "", tools: ["read"], inheritSystemPrompt: false,
-    })).toThrow(SubagentProfileError);
+    expect(() =>
+      normalizeSubagentProfileInput({
+        name: "inherits",
+        description: "d",
+        systemPrompt: "",
+        tools: ["read"],
+        inheritSystemPrompt: true,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      normalizeSubagentProfileInput({
+        name: "inherits",
+        description: "d",
+        systemPrompt: "",
+        tools: ["read"],
+        inheritSystemPrompt: false,
+      }),
+    ).toThrow(SubagentProfileError);
 
     const inherited = normalizeSubagentProfileInput({
-      name: "inherits", description: "d", systemPrompt: "fallback", tools: ["read"], inheritSystemPrompt: true,
+      name: "inherits",
+      description: "d",
+      systemPrompt: "fallback",
+      tools: ["read"],
+      inheritSystemPrompt: true,
     });
     expect(inherited.inheritSystemPrompt).toBe(true);
   });
@@ -476,15 +525,15 @@ describe("normalizeSubagentProfileInput", () => {
     const base = { name: "modes", description: "d", systemPrompt: "p", tools: ["read"] };
     const fullAccess = { mode: "full-access", approval: "never" } as const;
     expect(normalizeSubagentProfileInput({ ...base, sandboxPolicy: fullAccess }).sandboxPolicy).toEqual(fullAccess);
-    expect(normalizeSubagentProfileInput({ ...base, sandboxPolicy: DEFAULT_POLICY }).sandboxPolicy).toEqual(DEFAULT_POLICY);
+    expect(normalizeSubagentProfileInput({ ...base, sandboxPolicy: DEFAULT_POLICY }).sandboxPolicy).toEqual(
+      DEFAULT_POLICY,
+    );
     expect(normalizeSubagentProfileInput({ ...base, permissionMode: "full_access" } as never).sandboxPolicy).toEqual({
       mode: "full-access",
       approval: "never",
     });
     for (const sandboxPolicy of ["yolo", "", { mode: "yolo", approval: "ask" }, { approval: "ask" }]) {
-      expect(() => normalizeSubagentProfileInput({ ...base, sandboxPolicy } as never)).toThrow(
-        SubagentProfileError,
-      );
+      expect(() => normalizeSubagentProfileInput({ ...base, sandboxPolicy } as never)).toThrow(SubagentProfileError);
     }
   });
 });

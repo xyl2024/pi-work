@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 import { api, qr } from "@/lib/server/wechat";
-import {
-  createSession,
-  dropSessionsForChannel,
-  getSession,
-  updateSession,
-} from "@/lib/server/wechat/login-sessions";
+import { createSession, dropSessionsForChannel, getSession, updateSession } from "@/lib/server/wechat/login-sessions";
 import type { LoginSession } from "@/lib/shared/wechat/types";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import {
@@ -100,9 +95,7 @@ export async function GET(req: Request, { params }: Params) {
   return NextResponse.json({
     phase: working.phase,
     message: working.message,
-    account: working.account
-      ? { accountId: working.account.accountId, userId: working.account.userId }
-      : undefined,
+    account: working.account ? { accountId: working.account.accountId, userId: working.account.userId } : undefined,
   });
 }
 

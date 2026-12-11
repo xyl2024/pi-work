@@ -12,11 +12,7 @@ import { contextBucketRows, type ContextCompositionRow } from "@/lib/shared/cont
 import { formatContextTokensK, formatContextWindowCompact } from "@/lib/shared/context-usage";
 import { getToolPreview } from "@/lib/shared/tool-call-display";
 import { Tooltip } from "@/components/ui/Tooltip";
-import {
-  CONTEXT_BUCKET_COLORS,
-  CONTEXT_BUCKET_LABELS,
-  contextRowLabel,
-} from "../chat/context-composition-label";
+import { CONTEXT_BUCKET_COLORS, CONTEXT_BUCKET_LABELS, contextRowLabel } from "../chat/context-composition-label";
 
 interface Props {
   composition: ContextComposition;
@@ -43,7 +39,11 @@ function StackedBar({ segments, height, weight }: { segments: Segment[]; height:
   if (weight <= 0) {
     return (
       <div
-        style={{ height, borderRadius: height / 2, background: "color-mix(in srgb, var(--text-muted) 18%, transparent)" }}
+        style={{
+          height,
+          borderRadius: height / 2,
+          background: "color-mix(in srgb, var(--text-muted) 18%, transparent)",
+        }}
         aria-hidden
       />
     );
@@ -61,12 +61,13 @@ function StackedBar({ segments, height, weight }: { segments: Segment[]; height:
     >
       {segments.map((segment) =>
         segment.value > 0 ? (
-          <Tooltip
-            key={segment.id}
-            content={`${segment.label} ${formatEstimatedTokens(segment.value)}`}
-          >
+          <Tooltip key={segment.id} content={`${segment.label} ${formatEstimatedTokens(segment.value)}`}>
             <div
-              style={{ width: `${(segment.value / weight) * 100}%`, background: segment.color, opacity: segment.opacity }}
+              style={{
+                width: `${(segment.value / weight) * 100}%`,
+                background: segment.color,
+                opacity: segment.opacity,
+              }}
             />
           </Tooltip>
         ) : null,
@@ -108,7 +109,11 @@ function CompositionRow({
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          style={{ flexShrink: 0, transform: expanded ? "rotate(90deg)" : "none", transition: "transform var(--dur-base)" }}
+          style={{
+            flexShrink: 0,
+            transform: expanded ? "rotate(90deg)" : "none",
+            transition: "transform var(--dur-base)",
+          }}
           aria-hidden
         >
           <polyline points="6 3 11 8 6 13" />
@@ -116,7 +121,9 @@ function CompositionRow({
       ) : (
         <span style={{ width: 9, flexShrink: 0 }} />
       )}
-      <span style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", flexShrink: 0, background: color, opacity }} />
+      <span
+        style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", flexShrink: 0, background: color, opacity }}
+      />
       <span
         style={{
           flex: 1,
@@ -169,8 +176,12 @@ function CompositionRow({
           onClick={onToggle}
           aria-expanded={expanded}
           style={{ ...rowStyle, cursor: "pointer" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "none"; }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = "var(--bg-hover)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = "none";
+          }}
         >
           {content}
         </button>
@@ -330,19 +341,19 @@ function TopToolResults({
               type="button"
               onClick={() => onJump(toolCallId)}
               style={{ ...rowStyle, cursor: "pointer" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "none"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "none";
+              }}
             >
               {content}
             </button>
           </Tooltip>
         ) : (
           <Tooltip key={entry.id} content={t("This tool result cannot be located in the conversation")}>
-            <div
-              style={{ ...rowStyle, cursor: "default", opacity: 0.6 }}
-            >
-              {content}
-            </div>
+            <div style={{ ...rowStyle, cursor: "default", opacity: 0.6 }}>{content}</div>
           </Tooltip>
         );
       })}
@@ -366,7 +377,9 @@ export function ContextCompositionView({ composition, contextWindow, fallbackTot
 
   return (
     <div style={{ fontSize: 11, lineHeight: 1.5 }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+      <div
+        style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 6 }}
+      >
         <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
           {total !== null && <span style={{ fontWeight: 600 }}>{formatContextTokensK(total)}</span>}
           <span style={{ color: "var(--text-dim)" }}> / {formatContextWindowCompact(contextWindow)}</span>
@@ -392,7 +405,13 @@ export function ContextCompositionView({ composition, contextWindow, fallbackTot
           return (
             <CompositionRow
               key={bucket.id}
-              row={{ id: bucket.id, localTokens: bucket.localTokens, tokens: bucket.tokens, percent: bucket.percent, children: [] }}
+              row={{
+                id: bucket.id,
+                localTokens: bucket.localTokens,
+                tokens: bucket.tokens,
+                percent: bucket.percent,
+                children: [],
+              }}
               label={{ text: t(CONTEXT_BUCKET_LABELS[bucket.id]), mono: false }}
               color={color}
               opacity={1}

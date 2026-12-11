@@ -19,37 +19,34 @@ const TREE: Record<string, { name: string; isDir: boolean }[]> = {
   [`${CWD}/src/nested`]: [{ name: "deep.ts", isDir: false }],
 };
 
-const stubAccess = vi.hoisted(
-  (): (() => FileAccess) =>
-    () => ({
-      readOnly: false,
-      async listDir(dirPath) {
-        return (TREE[dirPath] ?? []).map((entry) => ({
-          ...entry,
-          size: 1,
-          modified: "2026-01-01T00:00:00.000Z",
-        }));
-      },
-      async statPath() {
-        return null;
-      },
-      async readText() {
-        return { content: "", size: 0 };
-      },
-      async writeText() {},
-      readUrl: () => "",
-      watchUrl: () => null,
-      async loadFileDiff() {
-        return { diff: null, truncated: false };
-      },
-      async readHeadText() {
-        return null;
-      },
-      async loadGitStatus() {
-        return null;
-      },
-    }),
-);
+const stubAccess = vi.hoisted((): (() => FileAccess) => () => ({
+  readOnly: false,
+  async listDir(dirPath) {
+    return (TREE[dirPath] ?? []).map((entry) => ({
+      ...entry,
+      size: 1,
+      modified: "2026-01-01T00:00:00.000Z",
+    }));
+  },
+  async statPath() {
+    return null;
+  },
+  async readText() {
+    return { content: "", size: 0 };
+  },
+  async writeText() {},
+  readUrl: () => "",
+  watchUrl: () => null,
+  async loadFileDiff() {
+    return { diff: null, truncated: false };
+  },
+  async readHeadText() {
+    return null;
+  },
+  async loadGitStatus() {
+    return null;
+  },
+}));
 
 vi.mock("@/components/files/FileAccessProvider", () => {
   const access = stubAccess();

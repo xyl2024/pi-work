@@ -75,7 +75,8 @@ export interface MemoryDreamStore {
   lastFinishedAt(): string | null;
 }
 
-export interface MemoryDreamSessionRef {  sessionId: string;
+export interface MemoryDreamSessionRef {
+  sessionId: string;
   title: string;
   path: string;
   updatedAt: string;
@@ -152,9 +153,7 @@ export interface MemoryDreamPlan {
   notDone: MemoryDreamGap[];
 }
 
-export type MemoryDreamPlanRead =
-  | { plan: MemoryDreamPlan; problems: string[] }
-  | { plan: null; problems: string[] };
+export type MemoryDreamPlanRead = { plan: MemoryDreamPlan; problems: string[] } | { plan: null; problems: string[] };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -323,9 +322,7 @@ export function renderMemoryDreamRecord(input: MemoryDreamRecordInput): string {
     "",
     "## Not done",
     "",
-    ...(input.notDone.length === 0
-      ? ["- none"]
-      : input.notDone.map((gap) => `- ${gap.action} — ${gap.reason}`)),
+    ...(input.notDone.length === 0 ? ["- none"] : input.notDone.map((gap) => `- ${gap.action} — ${gap.reason}`)),
   ];
   const notes = input.notes.trim();
   if (notes !== "") lines.push("", "## Notes", "", notes);
@@ -339,14 +336,14 @@ export interface MemoryDreamRecordView {
   notDone: MemoryDreamGap[];
 }
 
-
 function splitRecordLine(line: string): { head: string; reason: string; sources: string[] } | null {
   const body = line.replace(/^-\s+/, "").trim();
   const segments = body.split(" — ");
   if (segments.length < 2) return null;
-  const sources = segments.length > 2 && isMemorySourceList(segments[segments.length - 1])
-    ? segments[segments.length - 1].split(",").map((entry) => entry.trim())
-    : [];
+  const sources =
+    segments.length > 2 && isMemorySourceList(segments[segments.length - 1])
+      ? segments[segments.length - 1].split(",").map((entry) => entry.trim())
+      : [];
   const reason = (sources.length > 0 ? segments.slice(1, -1) : segments.slice(1)).join(" — ");
   return { head: segments[0].trim(), reason, sources };
 }
@@ -475,9 +472,9 @@ export function renderMemoryDreamPrompt(input: {
     "Work through the window and check every claim against the transcripts. Nothing is deleted: a note leaves the digest only by being archived, and archiving keeps its body.",
     "",
     "Writing rules:",
-    "- Read a note and note its modification time before you rewrite it. When the file changed on disk while you were working, leave that note alone and list it under \"skipped\" with the reason.",
+    '- Read a note and note its modification time before you rewrite it. When the file changed on disk while you were working, leave that note alone and list it under "skipped" with the reason.',
     "- Archiving moves the file into _archive and keeps its body; when _archive already holds that name, add the first 8 characters of the run id before the extension.",
-    "- Every note you touch keeps at least one source \"sessionId:entryId\"; a note without sources stays unverified; checked is YYYY-MM-DD and means the date you last matched the note against a transcript.",
+    '- Every note you touch keeps at least one source "sessionId:entryId"; a note without sources stays unverified; checked is YYYY-MM-DD and means the date you last matched the note against a transcript.',
     "- Fill every field of a note you touch; the body stays under 2000 characters and the summary under 120.",
     "",
     `Limits: at most ${limits.touchedNotes} notes touched, at most ${limits.tokens} tokens, at most ${Math.round(

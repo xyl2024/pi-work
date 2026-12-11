@@ -42,7 +42,11 @@ function hostWithWork(countWork: (sessionId: string) => SessionRuntimeBackground
 
 describe("agent host background work", () => {
   it("encodes and decodes a work status command", () => {
-    const frame = { type: "command" as const, id: "work-1", command: { kind: "work_status" as const, sessionId: SESSION } };
+    const frame = {
+      type: "command" as const,
+      id: "work-1",
+      command: { kind: "work_status" as const, sessionId: SESSION },
+    };
     const decoded = decodeAgentHostFrame(encodeAgentHostFrame(frame));
     expect(decoded.ok).toBe(true);
     expect(decoded.ok && decoded.frame).toEqual(frame);

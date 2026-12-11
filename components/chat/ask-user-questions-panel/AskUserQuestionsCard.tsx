@@ -15,13 +15,7 @@ import { useAskUserQuestionsForm } from "./useAskUserQuestionsForm";
 import { useAskUserQuestionsRuntime } from "./runtime";
 import { CARD_MAX_HEIGHT_PX } from "./constants";
 
-export function AskUserQuestionsCard({
-  toolCallId,
-  questions,
-}: {
-  toolCallId: string;
-  questions: AskUserQuestion[];
-}) {
+export function AskUserQuestionsCard({ toolCallId, questions }: { toolCallId: string; questions: AskUserQuestion[] }) {
   const { cards, optimisticAnswers } = useAskUserQuestionsRuntime();
   const card = resolveAskUserQuestionsCard(toolCallId, questions, cards, optimisticAnswers);
   const resolvedQuestions = card.questions;
@@ -53,7 +47,7 @@ export function AskUserQuestionsCard({
 function answerText(answer: AskUserQuestionAnswer): string {
   if (!isQuestionAnswered(answer)) return "";
   const labels = answer.selectedLabels.map((label) =>
-    isOtherOptionLabel(label) ? answer.otherText ?? "" : stripRecommendedSuffix(label).label,
+    isOtherOptionLabel(label) ? (answer.otherText ?? "") : stripRecommendedSuffix(label).label,
   );
   return labels.filter((label) => label.length > 0).join(", ");
 }
@@ -70,9 +64,7 @@ function AnsweredQuestions({
     <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px" }}>
       {questions.map((question, qIdx) => (
         <div key={qIdx} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <span style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
-            {question.question}
-          </span>
+          <span style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>{question.question}</span>
           <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", lineHeight: 1.5 }}>
             {answerText(answers[qIdx] ?? { questionIndex: qIdx, selectedLabels: [], otherText: null }) ||
               t("No answer")}
@@ -83,13 +75,7 @@ function AnsweredQuestions({
   );
 }
 
-function OpenQuestions({
-  toolCallId,
-  questions,
-}: {
-  toolCallId: string;
-  questions: AskUserQuestion[];
-}) {
+function OpenQuestions({ toolCallId, questions }: { toolCallId: string; questions: AskUserQuestion[] }) {
   const { t } = useI18n();
   const { agentRunning } = useAskUserQuestionsRuntime();
   const form = useAskUserQuestionsForm({
@@ -114,8 +100,7 @@ function OpenQuestions({
     tabScrollRef,
   } = form;
 
-  const regionLabel =
-    count === 1 ? questions[0].header : t("{n} questions", { n: count });
+  const regionLabel = count === 1 ? questions[0].header : t("{n} questions", { n: count });
 
   return (
     <>
@@ -139,11 +124,7 @@ function OpenQuestions({
             {questions.map((q, qIdx) => {
               const isActive = qIdx === safeTab;
               const answeredTab = isQuestionAnswered(answers[qIdx]);
-              const tabColor = q.required
-                ? "var(--accent)"
-                : isActive
-                  ? "var(--text)"
-                  : "var(--text-muted)";
+              const tabColor = q.required ? "var(--accent)" : isActive ? "var(--text)" : "var(--text-muted)";
               return (
                 <Tooltip key={qIdx} content={q.header} side="bottom">
                   <button
@@ -215,9 +196,7 @@ function OpenQuestions({
               question={question}
               answer={answers[safeTab]}
               otherText={otherTexts[safeTab] ?? ""}
-              onToggle={(label, checked) =>
-                updateSelection(safeTab, label, checked, question.multiSelect)
-              }
+              onToggle={(label, checked) => updateSelection(safeTab, label, checked, question.multiSelect)}
               onOtherTextChange={(text) => updateOtherText(safeTab, text)}
             />
           )}
@@ -225,9 +204,7 @@ function OpenQuestions({
       </div>
 
       {submitError && (
-        <div style={{ padding: "0 14px", flexShrink: 0, fontSize: 11, color: "var(--error)" }}>
-          {submitError}
-        </div>
+        <div style={{ padding: "0 14px", flexShrink: 0, fontSize: 11, color: "var(--error)" }}>{submitError}</div>
       )}
 
       <div
@@ -250,7 +227,16 @@ function OpenQuestions({
               onClick={() => setActiveTab((cur) => Math.max(0, cur - 1))}
               className="askq-icon-btn"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </button>
@@ -261,7 +247,16 @@ function OpenQuestions({
               onClick={() => setActiveTab((cur) => Math.min(count - 1, cur + 1))}
               className="askq-icon-btn"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M9 6l6 6-6 6" />
               </svg>
             </button>

@@ -54,9 +54,7 @@ function getParentDirPath(p: string): string | null {
   if (segs.length === 1) return isDriveRoot(segs[0]) ? null : "/";
   const parentSegs = segs.slice(0, -1);
   if (isDriveRoot(parentSegs[0])) {
-    return parentSegs.length === 1
-      ? `${parentSegs[0]}/`
-      : `${parentSegs[0]}/${parentSegs.slice(1).join("/")}`;
+    return parentSegs.length === 1 ? `${parentSegs[0]}/` : `${parentSegs[0]}/${parentSegs.slice(1).join("/")}`;
   }
   if (p.startsWith("//") || p.startsWith("\\\\")) return "//" + parentSegs.join("/");
   return "/" + parentSegs.join("/");
@@ -123,9 +121,7 @@ function DirRow({
       }}
     >
       <FolderIcon size={14} name={name} />
-      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {name}
-      </span>
+      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
     </button>
   );
 }
@@ -160,24 +156,27 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
     startPathRef.current = startPath;
   }, [startPath]);
 
-  const loadDir = useCallback(async (dir: string, keepInput = false) => {
-    const seq = ++loadSeqRef.current;
-    setLoading(true);
-    setLoadError(null);
-    setSelected(null);
-    try {
-      const names = await fetchSubdirs(dir);
-      if (seq !== loadSeqRef.current) return;
-      setCurrentPath(dir);
-      setDirs(names);
-      if (!keepInput) setPathInput(dir);
-    } catch (e) {
-      if (seq !== loadSeqRef.current) return;
-      setLoadError(e instanceof Error ? e.message : t("Failed to load folder"));
-    } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
-    }
-  }, [t]);
+  const loadDir = useCallback(
+    async (dir: string, keepInput = false) => {
+      const seq = ++loadSeqRef.current;
+      setLoading(true);
+      setLoadError(null);
+      setSelected(null);
+      try {
+        const names = await fetchSubdirs(dir);
+        if (seq !== loadSeqRef.current) return;
+        setCurrentPath(dir);
+        setDirs(names);
+        if (!keepInput) setPathInput(dir);
+      } catch (e) {
+        if (seq !== loadSeqRef.current) return;
+        setLoadError(e instanceof Error ? e.message : t("Failed to load folder"));
+      } finally {
+        if (seq === loadSeqRef.current) setLoading(false);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -284,7 +283,15 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
             {t("Select folder")}
           </h2>
           <IconButton label={t("Cancel")} onClick={requestClose}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            >
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </IconButton>
@@ -301,7 +308,16 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
           }}
         >
           <IconButton label={t("Home")} onClick={goHome} disabled={!homeRef.current}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M3 10.5 12 3l9 7.5" />
               <path d="M5 9.5V21h14V9.5" />
             </svg>
@@ -311,7 +327,16 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
             onClick={goUp}
             disabled={!currentPath || !getParentDirPath(currentPath)}
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M12 19V5M5 12l7-7 7 7" />
             </svg>
           </IconButton>
@@ -340,7 +365,16 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
             }}
           />
           <IconButton label={t("Go")} onClick={submitPathInput} disabled={!pathInput.trim()}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </IconButton>
@@ -377,7 +411,16 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
             }}
           >
             {showHidden && (
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="9"
+                height="9"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M4 12.5 9.5 18 20 6.5" />
               </svg>
             )}
@@ -387,8 +430,25 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
 
         <div data-scroll-inset style={{ flex: 1, overflowY: "auto", padding: "6px 8px", minHeight: 0 }}>
           {loading ? (
-            <div style={{ padding: "14px 10px", fontSize: 11, color: "var(--text-dim)", display: "flex", alignItems: "center", gap: 7 }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <div
+              style={{
+                padding: "14px 10px",
+                fontSize: 11,
+                color: "var(--text-dim)",
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+              }}
+            >
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4" />
               </svg>
               {t("Loading...")}
@@ -396,9 +456,7 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
           ) : loadError ? (
             <div style={{ padding: "14px 10px", fontSize: 11, color: "var(--error)" }}>{loadError}</div>
           ) : visibleDirs.length === 0 ? (
-            <div style={{ padding: "14px 10px", fontSize: 11, color: "var(--text-dim)" }}>
-              {t("Empty folder")}
-            </div>
+            <div style={{ padding: "14px 10px", fontSize: 11, color: "var(--text-dim)" }}>{t("Empty folder")}</div>
           ) : (
             visibleDirs.map((name) => (
               <DirRow
@@ -458,6 +516,6 @@ export function CwdFolderDialog({ open, startPath, onClose, onSelect }: CwdFolde
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

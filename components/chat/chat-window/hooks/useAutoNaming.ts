@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { decideAutoNameApply, decideAutoNameStart, shouldConfirmAutoName, type AutoNameMode } from "@/lib/shared/auto-naming";
+import {
+  decideAutoNameApply,
+  decideAutoNameStart,
+  shouldConfirmAutoName,
+  type AutoNameMode,
+} from "@/lib/shared/auto-naming";
 import { claimAutoNamedSession } from "@/lib/client/auto-name-ledger";
 import type { SessionInfo } from "@/lib/shared/types";
 import type { ToastInput } from "@/components/ui/Toast";
@@ -76,17 +81,15 @@ export function useAutoNaming({
 
       setIsAutoNaming(true);
       try {
-        const suggestRes = await fetch(
-          `/api/sessions/${encodeURIComponent(start.sessionId)}/auto-name`,
-          { method: "POST" },
-        );
+        const suggestRes = await fetch(`/api/sessions/${encodeURIComponent(start.sessionId)}/auto-name`, {
+          method: "POST",
+        });
         const suggestBody = (await suggestRes.json().catch(() => ({}))) as {
           name?: unknown;
           error?: unknown;
         };
         if (!suggestRes.ok || typeof suggestBody.name !== "string") {
-          const reason =
-            typeof suggestBody.error === "string" ? suggestBody.error : `HTTP ${suggestRes.status}`;
+          const reason = typeof suggestBody.error === "string" ? suggestBody.error : `HTTP ${suggestRes.status}`;
           throw new Error(reason);
         }
 
@@ -116,8 +119,7 @@ export function useAutoNaming({
         onSessionNameChange?.(applied.name);
         try {
           await onRenameCompleted?.();
-        } catch {
-        }
+        } catch {}
         if (mode === "manual") {
           showToast({ kind: "success", message: `${t("Renamed")} ${applied.name}` });
         }

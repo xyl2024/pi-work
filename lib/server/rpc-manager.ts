@@ -1,5 +1,15 @@
-import { createAgentSession, isToolCallEventType, ModelRuntime, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { cacheSessionPath, invalidateSessionListCache, stripSessionInfoNodes, fallbackSessionLeafId } from "./session-reader";
+import {
+  createAgentSession,
+  isToolCallEventType,
+  ModelRuntime,
+  type AgentSessionEvent,
+} from "@earendil-works/pi-coding-agent";
+import {
+  cacheSessionPath,
+  invalidateSessionListCache,
+  stripSessionInfoNodes,
+  fallbackSessionLeafId,
+} from "./session-reader";
 import type { AgentSessionLike, ContextUsage, ToolInfo } from "./pi-types";
 import type {
   ExecutionOwnership,
@@ -9,7 +19,13 @@ import type {
   SessionRuntimeSuggestion,
 } from "../shared/session-runtime";
 import type { SessionEvent } from "../shared/session-events";
-import { buildMessageOriginEntryData, isMessageOrigin, normalizeMessageOrigin, MESSAGE_ORIGIN_ENTRY_TYPE, type MessageOrigin } from "../shared/message-origin";
+import {
+  buildMessageOriginEntryData,
+  isMessageOrigin,
+  normalizeMessageOrigin,
+  MESSAGE_ORIGIN_ENTRY_TYPE,
+  type MessageOrigin,
+} from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
 import {
   SESSION_SOURCE_ENTRY_TYPE,
@@ -22,10 +38,7 @@ import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
 import { declarableToolNames, expandToolSelection, isDeclarableTool } from "../shared/tool-selection";
-import {
-  stripDefaultSystemPromptSections,
-  stripPiDocumentationSection,
-} from "../shared/system-prompt-segments";
+import { stripDefaultSystemPromptSections, stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
@@ -41,10 +54,7 @@ import type { LlmAuditSource } from "../shared/llm-audit-types";
 import type { ModelCallCommandOptions } from "../shared/token-audit-types";
 import { writeSessionName, deleteSessionName } from "./session-names";
 import { ensureSuggestionForCurrentLeaf } from "./suggested-prompt-background";
-import {
-  readSessionToolSelection,
-  writeSessionToolSelection,
-} from "./session-tools-config";
+import { readSessionToolSelection, writeSessionToolSelection } from "./session-tools-config";
 import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
@@ -221,8 +231,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     for (const l of this.listeners) {
       try {
         l(event);
-      } catch {
-      }
+      } catch {}
     }
   }
 
@@ -253,9 +262,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       return;
     }
     this.inner.setActiveToolsByName(
-      (expandToolSelection(this._toolSelection, allNames) as string[]).filter((name) =>
-        declarableSet.has(name),
-      ),
+      (expandToolSelection(this._toolSelection, allNames) as string[]).filter((name) => declarableSet.has(name)),
     );
   }
 
@@ -286,9 +293,9 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   lastAssistantMessage(): AgentMessage | null {
     const messages = this.inner.agent?.state?.messages ?? [];
-    const last = [...messages].reverse().find(
-      (message) => !!message && typeof message === "object" && message.role === "assistant",
-    );
+    const last = [...messages]
+      .reverse()
+      .find((message) => !!message && typeof message === "object" && message.role === "assistant");
     return (last as AgentMessage | undefined) ?? null;
   }
 
@@ -407,10 +414,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     if (card.answer !== null) {
       throw new Error(`ask_user_questions ${toolCallId} is already answered`);
     }
-    const sanitized = sanitizeAskUserQuestionAnswers(
-      card.questions,
-      answers as AskUserQuestionAnswer[],
-    );
+    const sanitized = sanitizeAskUserQuestionAnswers(card.questions, answers as AskUserQuestionAnswer[]);
     if (hasUnansweredRequired(card.questions, sanitized)) {
       throw new Error("A required question is unanswered");
     }
@@ -447,7 +451,9 @@ export class AgentSessionWrapper implements SessionRuntime {
     const cutoff = Date.now() - 10 * 60_000;
     this.pendingPromptOrigins = this.pendingPromptOrigins.filter((p) => p.timestamp > cutoff);
     if (this.pendingPromptOrigins.length === 0) return;
-    const text = extractMessageText(!event.message ? ({ role: "user", content: [] } as AgentMessage) : event.message as AgentMessage);
+    const text = extractMessageText(
+      !event.message ? ({ role: "user", content: [] } as AgentMessage) : (event.message as AgentMessage),
+    );
     const matchedIdx = this.pendingPromptOrigins.findIndex((p) => text.startsWith(p.messagePrefix));
     const idx = matchedIdx !== -1 ? matchedIdx : this.pendingPromptOrigins.length === 1 ? 0 : -1;
     if (idx === -1) return;
@@ -473,8 +479,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     let language: "en" | "zh" = "en";
     try {
       language = readConfig().agent_language.language;
-    } catch {
-    }
+    } catch {}
     return translateSystemPrompt(this.effectiveSystemPrompt(), language);
   }
 
@@ -541,8 +546,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       for (const l of this.listeners) {
         try {
           l(treeEvent);
-        } catch {
-        }
+        } catch {}
       }
     } catch (e) {
       log.warn("tree update emission failed", {
@@ -554,9 +558,11 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   private logEmptyTerminalReply(event: Extract<SessionEvent, { type: "agent_end" }>): void {
     const messages = Array.isArray(event.messages) ? event.messages : [];
-    const lastAssistant = [...messages].reverse().find((message) => (
-      !!message && typeof message === "object" && (message as { role?: unknown }).role === "assistant"
-    )) as { content?: unknown; stopReason?: unknown; usage?: unknown } | undefined;
+    const lastAssistant = [...messages]
+      .reverse()
+      .find(
+        (message) => !!message && typeof message === "object" && (message as { role?: unknown }).role === "assistant",
+      ) as { content?: unknown; stopReason?: unknown; usage?: unknown } | undefined;
     if (!lastAssistant || !Array.isArray(lastAssistant.content) || lastAssistant.content.length !== 0) return;
 
     const model = this.inner.model;
@@ -583,8 +589,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     let sessionName = "";
     try {
       sessionName = this.inner.sessionManager.getSessionName()?.trim() ?? "";
-    } catch {
-    }
+    } catch {}
     const taskName = sessionName || "Session notification";
     const notification: TaskNotification = {
       onSuccess: true,
@@ -690,17 +695,18 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   private startPrompt(command: Record<string, unknown>): void {
     const images = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
-    this.inner.prompt(this.promptText(command.message), images?.length ? { images } : undefined).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      log.warn("prompt failed", { sessionId: this.sessionId, error });
-      this.pendingPromptOrigins = [];
-      for (const l of this.listeners) {
-        try {
-          l({ type: "prompt_failed", error: message });
-        } catch {
+    this.inner
+      .prompt(this.promptText(command.message), images?.length ? { images } : undefined)
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        log.warn("prompt failed", { sessionId: this.sessionId, error });
+        this.pendingPromptOrigins = [];
+        for (const l of this.listeners) {
+          try {
+            l({ type: "prompt_failed", error: message });
+          } catch {}
         }
-      }
-    });
+      });
   }
 
   private recordPromptOrigin(command: Record<string, unknown>): void {
@@ -731,12 +737,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         return null;
 
       case "compact": {
-        if (
-          this.compactInFlight ||
-          this.isRunning() ||
-          this.inner.isStreaming ||
-          this.inner.isCompacting
-        ) {
+        if (this.compactInFlight || this.isRunning() || this.inner.isStreaming || this.inner.isCompacting) {
           throw new Error("Agent is busy; wait for the current operation to finish before compacting.");
         }
         this.compactInFlight = true;
@@ -844,7 +845,12 @@ export class AgentSessionWrapper implements SessionRuntime {
       case "set_thinking_level": {
         const level = command.level as string;
         this.inner.setThinkingLevel(level);
-        if (level === "xhigh" && (this.inner.model as { compat?: { thinkingFormat?: string } } | null)?.compat?.thinkingFormat === "deepseek" && this.inner.agent?.state) {
+        if (
+          level === "xhigh" &&
+          (this.inner.model as { compat?: { thinkingFormat?: string } } | null)?.compat?.thinkingFormat ===
+            "deepseek" &&
+          this.inner.agent?.state
+        ) {
           this.inner.agent.state.thinkingLevel = "xhigh";
         }
         return null;
@@ -884,13 +890,15 @@ export class AgentSessionWrapper implements SessionRuntime {
       case "get_tools": {
         const all: ToolInfo[] = this.inner.getAllTools();
         const active = new Set<string>(this.inner.getActiveToolNames());
-        return all.filter((t) => isDeclarableTool(t)).map((t) => ({
-          name: t.name,
-          description: t.description,
-          active: active.has(t.name),
-          exposure: t.exposure,
-          parameters: t.parameters,
-        }));
+        return all
+          .filter((t) => isDeclarableTool(t))
+          .map((t) => ({
+            name: t.name,
+            description: t.description,
+            active: active.has(t.name),
+            exposure: t.exposure,
+            parameters: t.parameters,
+          }));
       }
 
       case "set_tools": {
@@ -1025,7 +1033,7 @@ export async function startRpcSession(
     toolNames !== undefined
       ? toolNames
       : sessionFile && !callerOwned
-        ? readSessionToolSelection(sessionId) ?? resolveCwdToolSelection(cwd)
+        ? (readSessionToolSelection(sessionId) ?? resolveCwdToolSelection(cwd))
         : resolveCwdToolSelection(cwd);
   if (toolNames === undefined) {
     log.info("tool selection resolved for session start", {
@@ -1120,8 +1128,7 @@ export async function startRpcSession(
       if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
         appendSystemPromptLoaderOption = [];
       }
-    } catch {
-    }
+    } catch {}
     const promptAppendMode: SystemPromptAppendMode = systemPromptOverride
       ? "override"
       : options.systemPromptPrefix
@@ -1130,8 +1137,8 @@ export async function startRpcSession(
     const sessionHasTool = (name: string): boolean =>
       (!options.allowedToolNames || options.allowedToolNames.includes(name)) &&
       (effectiveToolNames === "all" ||
-        effectiveToolNames.some((entry) =>
-          entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
+        effectiveToolNames.some(
+          (entry) => entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
         ));
     const visualRepliesUiBlock = visualRepliesPromptBlock(visualRepliesEnabled, sessionHasTool);
     const webPromptBlocks = source === "subagent" ? webToolGuidanceBlocks(sessionHasTool) : [];
@@ -1159,48 +1166,66 @@ export async function startRpcSession(
     const loaderOptions: ResourceLoaderOptions = {
       cwd,
       agentDir,
-      ...(appendSystemPromptLoaderOption !== undefined
-        ? { appendSystemPrompt: appendSystemPromptLoaderOption }
-        : {}),
+      ...(appendSystemPromptLoaderOption !== undefined ? { appendSystemPrompt: appendSystemPromptLoaderOption } : {}),
       noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
       skillsOverride: (base) => ({
         ...base,
-        skills: options.systemPromptPrefix || systemPromptOverride
-          ? []
-          : [
-              ...base.skills.filter((skill) => !disabledSkillPaths.has(skill.filePath)),
-              ...loadPiWorkSkillsSafety(),
-            ].filter((skill) => !disabledSkillPaths.has(skill.filePath)),
+        skills:
+          options.systemPromptPrefix || systemPromptOverride
+            ? []
+            : [
+                ...base.skills.filter((skill) => !disabledSkillPaths.has(skill.filePath)),
+                ...loadPiWorkSkillsSafety(),
+              ].filter((skill) => !disabledSkillPaths.has(skill.filePath)),
       }),
       extensionFactories: [
         ...(options.systemPromptPrefix
-          ? [(pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
-              pi.on("before_agent_start", (event) => {
-                const generatedPrompt = options.stripDefaultSystemPromptSections
-                  ? stripDefaultSystemPromptSections(event.systemPrompt)
-                  : event.systemPrompt;
-                return {
-                  systemPrompt: `${options.systemPromptPrefix}\n\n${generatedPrompt}`,
-                };
-              });
-            }]
+          ? [
+              (pi: {
+                on: (
+                  event: "before_agent_start",
+                  handler: (event: { systemPrompt: string }) => { systemPrompt: string },
+                ) => void;
+              }) => {
+                pi.on("before_agent_start", (event) => {
+                  const generatedPrompt = options.stripDefaultSystemPromptSections
+                    ? stripDefaultSystemPromptSections(event.systemPrompt)
+                    : event.systemPrompt;
+                  return {
+                    systemPrompt: `${options.systemPromptPrefix}\n\n${generatedPrompt}`,
+                  };
+                });
+              },
+            ]
           : []),
         ...(systemPromptOverride
-          ? [(pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
-              pi.on("before_agent_start", () => ({
-                systemPrompt: composeOverrideSystemPrompt(
-                  systemPromptOverride!,
-                  webPromptBlocks,
-                  memoryPromptBlock,
-                  visualRepliesUiBlock,
-                  composeAppendSandboxSegment(fencedPolicy()),
-                ),
-              }));
-            }]
+          ? [
+              (pi: {
+                on: (
+                  event: "before_agent_start",
+                  handler: (event: { systemPrompt: string }) => { systemPrompt: string },
+                ) => void;
+              }) => {
+                pi.on("before_agent_start", () => ({
+                  systemPrompt: composeOverrideSystemPrompt(
+                    systemPromptOverride!,
+                    webPromptBlocks,
+                    memoryPromptBlock,
+                    visualRepliesUiBlock,
+                    composeAppendSandboxSegment(fencedPolicy()),
+                  ),
+                }));
+              },
+            ]
           : []),
         ...(piDocsManaged
           ? [
-              (pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string } | undefined) => void }) => {
+              (pi: {
+                on: (
+                  event: "before_agent_start",
+                  handler: (event: { systemPrompt: string }) => { systemPrompt: string } | undefined,
+                ) => void;
+              }) => {
                 pi.on("before_agent_start", (event) => {
                   if (piDocsEnabled()) return undefined;
                   return { systemPrompt: stripPiDocumentationSection(event.systemPrompt) };
@@ -1208,15 +1233,19 @@ export async function startRpcSession(
               },
             ]
           : []),
-        (pi: { on: (event: "before_agent_start", handler: (event: { systemPrompt: string }) => { systemPrompt: string }) => void }) => {
+        (pi: {
+          on: (
+            event: "before_agent_start",
+            handler: (event: { systemPrompt: string }) => { systemPrompt: string },
+          ) => void;
+        }) => {
           pi.on("before_agent_start", (event) => ({
             systemPrompt: translateSystemPrompt(event.systemPrompt, agentLanguage),
           }));
         },
         (pi) => {
           pi.on("tool_call", async (event) => {
-            const isShellCall =
-              isToolCallEventType("bash", event) || isToolCallEventType("powershell", event);
+            const isShellCall = isToolCallEventType("bash", event) || isToolCallEventType("powershell", event);
             if (!isShellCall) return;
             const selfKill = matchSelfKillCommand(event.input.command);
             if (!selfKill) return;
@@ -1251,7 +1280,25 @@ export async function startRpcSession(
         },
         (pi) => {
           pi.on("message_end", (event) => {
-            const ev = event as { message?: { role?: string; provider?: string; model?: string; api?: string; usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number; cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; total?: number } }; timestamp?: number; stopReason?: string; errorMessage?: string } };
+            const ev = event as {
+              message?: {
+                role?: string;
+                provider?: string;
+                model?: string;
+                api?: string;
+                usage?: {
+                  input?: number;
+                  output?: number;
+                  cacheRead?: number;
+                  cacheWrite?: number;
+                  totalTokens?: number;
+                  cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; total?: number };
+                };
+                timestamp?: number;
+                stopReason?: string;
+                errorMessage?: string;
+              };
+            };
             const msg = ev.message;
             if (!msg || msg.role !== "assistant") return;
             if (!capturedSessionId) return;
@@ -1267,8 +1314,7 @@ export async function startRpcSession(
             const costOut = c.output ?? 0;
             const costRead = c.cacheRead ?? 0;
             const costWrite = c.cacheWrite ?? 0;
-            const costTotal =
-              c.total ?? costIn + costOut + costRead + costWrite;
+            const costTotal = c.total ?? costIn + costOut + costRead + costWrite;
             try {
               recordCall({
                 sessionId: capturedSessionId,
@@ -1301,10 +1347,7 @@ export async function startRpcSession(
         },
         (pi) => {
           pi.on("before_agent_start", (event) => {
-            if (
-              effectiveToolNames !== "all" &&
-              event.systemPromptOptions.selectedTools.length === 0
-            ) {
+            if (effectiveToolNames !== "all" && event.systemPromptOptions.selectedTools.length === 0) {
               return { systemPrompt: "" };
             }
             return undefined;
@@ -1352,10 +1395,7 @@ export async function startRpcSession(
     capturedSessionId = inner.sessionId as string;
 
     if (isNewSession && assistantSession) {
-      inner.sessionManager.appendCustomEntry(
-        ASSISTANT_SESSION_ENTRY_TYPE,
-        buildAssistantSessionMarkerData(),
-      );
+      inner.sessionManager.appendCustomEntry(ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData());
     }
 
     if (isNewSession) {
@@ -1382,29 +1422,20 @@ export async function startRpcSession(
         ) as string[]
       ).filter((name) => declarableSet.has(name));
       inner.setActiveToolsByName(expanded);
-
     }
 
     const background = isBackgroundSessionSource(source);
     const requestedPolicy = parseSandboxPolicyInput(options.permissionMode);
     const sandboxPolicy = isSandboxPolicy(options.sandboxPolicy)
       ? options.sandboxPolicy
-      : requestedPolicy ??
-        (background || callerOwned
-          ? { ...DEFAULT_SANDBOX_POLICY }
-          : readSessionSandboxPolicy(inner.sessionId));
-    const wrapper = new AgentSessionWrapper(
-      inner,
-      source,
-      cwd,
-      sandboxPolicy,
-      {
-        piDocsManaged,
-        background,
-        skillSources: resourceLoader.getSkills().skills,
-        ...(callerOwned ? { executionOwnership: "caller" as const } : {}),
-      },
-    );
+      : (requestedPolicy ??
+        (background || callerOwned ? { ...DEFAULT_SANDBOX_POLICY } : readSessionSandboxPolicy(inner.sessionId)));
+    const wrapper = new AgentSessionWrapper(inner, source, cwd, sandboxPolicy, {
+      piDocsManaged,
+      background,
+      skillSources: resourceLoader.getSkills().skills,
+      ...(callerOwned ? { executionOwnership: "caller" as const } : {}),
+    });
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;
     wrapper.start();
@@ -1415,7 +1446,12 @@ export async function startRpcSession(
     if (options.persistToolSelection !== false && !callerOwned) {
       writeSessionToolSelection(realSessionId, effectiveToolNames);
     }
-    if (!background && !callerOwned && options.sandboxPolicy && !writeSessionSandboxPolicy(realSessionId, sandboxPolicy)) {
+    if (
+      !background &&
+      !callerOwned &&
+      options.sandboxPolicy &&
+      !writeSessionSandboxPolicy(realSessionId, sandboxPolicy)
+    ) {
       log.warn("failed to persist session sandbox policy", { sessionId: realSessionId });
     }
 
@@ -1431,16 +1467,18 @@ export async function startRpcSession(
       durationMs: elapsedMs(startedAt),
     });
     return { session: wrapper, realSessionId };
-  })().catch((error) => {
-    log.error("agent session start failed", {
-      sessionId,
-      sessionFile: sessionFile || undefined,
-      cwd,
-      error,
-      durationMs: elapsedMs(startedAt),
-    });
-    throw error;
-  }).finally(() => locks.delete(sessionId));
+  })()
+    .catch((error) => {
+      log.error("agent session start failed", {
+        sessionId,
+        sessionFile: sessionFile || undefined,
+        cwd,
+        error,
+        durationMs: elapsedMs(startedAt),
+      });
+      throw error;
+    })
+    .finally(() => locks.delete(sessionId));
 
   locks.set(sessionId, starting);
   return starting;

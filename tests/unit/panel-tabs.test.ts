@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  GIT_DIFF_TAB_ID,
-  LLM_AUDIT_TAB_ID,
-  CONTEXT_TAB_ID,
-  TRANSLATE_TAB_ID,
-} from "@/lib/shared/types";
+import { GIT_DIFF_TAB_ID, LLM_AUDIT_TAB_ID, CONTEXT_TAB_ID, TRANSLATE_TAB_ID } from "@/lib/shared/types";
 import {
   PANEL_BUTTON_ID_BY_KIND,
   PANEL_TAB_KINDS,
@@ -132,10 +127,7 @@ describe("panelTabs open", () => {
 
   it("remembers the line a file link asked for and refreshes it on every open", () => {
     const path = "/tmp/a.md";
-    const opened = reduce(
-      createPanelTabsState(),
-      { type: "open_file", path, label: "a.md", line: 56 },
-    );
+    const opened = reduce(createPanelTabsState(), { type: "open_file", path, label: "a.md", line: 56 });
     expect(opened.tabs[0].kind === "file" ? opened.tabs[0].params : null).toEqual({
       path,
       line: 56,
@@ -357,16 +349,7 @@ describe("panelTabs selectors", () => {
 });
 
 describe("panelTabs registry", () => {
-  const DELETED_PANEL_KINDS = [
-    "canvas",
-    "json",
-    "githubTrending",
-    "toolCalls",
-    "btw",
-    "notes",
-    "plans",
-    "kanban",
-  ];
+  const DELETED_PANEL_KINDS = ["canvas", "json", "githubTrending", "toolCalls", "btw", "notes", "plans", "kanban"];
 
   it("declares a label key and keywords for every spec and palette entry", () => {
     for (const spec of PANEL_TAB_SPECS) {
@@ -395,14 +378,7 @@ describe("panelTabs registry", () => {
 
   it("covers exactly the panel views the shell knows about", () => {
     expect([...PANEL_TAB_KINDS].sort()).toEqual(
-      [
-        "browser",
-        "context",
-        "conversationTree",
-        "gitDiff",
-        "llmAudit",
-        "translate",
-      ].sort(),
+      ["browser", "context", "conversationTree", "gitDiff", "llmAudit", "translate"].sort(),
     );
   });
 
@@ -417,9 +393,7 @@ describe("panelTabs registry", () => {
 
   it("marks session-bound panels and declares no expanded default", () => {
     const sessionBound = PANEL_TAB_SPECS.filter((spec) => spec.sessionBound).map((spec) => spec.kind);
-    expect([...sessionBound].sort()).toEqual(
-      ["context", "conversationTree", "gitDiff", "llmAudit"].sort(),
-    );
+    expect([...sessionBound].sort()).toEqual(["context", "conversationTree", "gitDiff", "llmAudit"].sort());
     expect(sessionBound).not.toContain("browser");
 
     const expanded = PANEL_TAB_SPECS.filter((spec) => spec.defaultMode === "expanded").map((spec) => spec.kind);
@@ -470,10 +444,7 @@ describe("panelTabs file-deletion cascade", () => {
   });
 
   it("ignores a path that no open tab matches", () => {
-    const before = reduce(
-      createPanelTabsState(),
-      { type: "open_file", path: "/repo/keep.ts", label: "keep.ts" },
-    );
+    const before = reduce(createPanelTabsState(), { type: "open_file", path: "/repo/keep.ts", label: "keep.ts" });
     const after = reduce(before, { type: "close_files_under", path: "/repo/gone" });
 
     expect(after).toBe(before);
@@ -493,8 +464,7 @@ describe("panelTabs open count selector", () => {
 
 describe("panelTabs registry ↔ right-bar presentation", () => {
   it("has exactly one presentation entry per panel view kind", () => {
-    const descriptorKinds = RIGHT_BAR_DESCRIPTORS
-      .map((desc) => desc.panelKind)
+    const descriptorKinds = RIGHT_BAR_DESCRIPTORS.map((desc) => desc.panelKind)
       .filter((kind): kind is NonNullable<typeof kind> => kind !== undefined)
       .sort();
 
@@ -588,9 +558,7 @@ describe("panelTabs registry → command palette", () => {
   );
 
   it("generates one command per opt-in entry, in registry order", () => {
-    expect(panelCommands(commandCtx()).map((cmd) => cmd.id)).toEqual(
-      optInCommands.map((entry) => entry.id),
-    );
+    expect(panelCommands(commandCtx()).map((cmd) => cmd.id)).toEqual(optInCommands.map((entry) => entry.id));
   });
 
   it("keeps the generated palette ids unique", () => {
@@ -603,14 +571,7 @@ describe("panelTabs registry → command palette", () => {
       panelCommands(commandCtx())
         .map((cmd) => cmd.id)
         .sort(),
-    ).toEqual(
-      [
-        "panel.browser",
-        "panel.gitDiff",
-        "panel.llmAudit",
-        "panel.translate",
-      ].sort(),
-    );
+    ).toEqual(["panel.browser", "panel.gitDiff", "panel.llmAudit", "panel.translate"].sort());
   });
 
   it("reaches models config through the main view registry, entering instead of toggling", () => {
@@ -621,9 +582,7 @@ describe("panelTabs registry → command palette", () => {
       togglePanel: (kind) => toggled.push(kind),
     });
 
-    const commands = buildCommands(ctx, (key) => key).filter(
-      (cmd) => cmd.title === "Open models config",
-    );
+    const commands = buildCommands(ctx, (key) => key).filter((cmd) => cmd.title === "Open models config");
 
     expect(commands).toHaveLength(1);
     expect(commands[0].id).toBe("mainView.modelsConfig");
@@ -643,9 +602,7 @@ describe("panelTabs registry → command palette", () => {
       togglePanel: (kind) => toggled.push(kind),
     });
 
-    const commands = buildCommands(ctx, (key) => key).filter(
-      (cmd) => cmd.id === "mainView.skills",
-    );
+    const commands = buildCommands(ctx, (key) => key).filter((cmd) => cmd.id === "mainView.skills");
 
     expect(commands).toHaveLength(1);
     expect(commands[0].title).toBe("Open skills");
@@ -660,12 +617,8 @@ describe("panelTabs registry → command palette", () => {
   it("titles and keywords come from the spec, not from the call site", () => {
     const commands = panelCommands(commandCtx());
 
-    expect(commands.map((cmd) => cmd.title)).toEqual(
-      optInCommands.map((entry) => entry.labelKey),
-    );
-    expect(commands.map((cmd) => cmd.keywords)).toEqual(
-      optInCommands.map((entry) => [...entry.keywords]),
-    );
+    expect(commands.map((cmd) => cmd.title)).toEqual(optInCommands.map((entry) => entry.labelKey));
+    expect(commands.map((cmd) => cmd.keywords)).toEqual(optInCommands.map((entry) => [...entry.keywords]));
     commands.forEach((cmd, index) => {
       expect(cmd.keywords).not.toBe(optInCommands[index].keywords);
     });
@@ -679,9 +632,7 @@ describe("panelTabs registry → command palette", () => {
       togglePanel: (kind) => toggled.push(kind),
     });
 
-    const commands = buildCommands(ctx, (key) => key).filter(
-      (cmd) => cmd.title === "Open scheduled tasks",
-    );
+    const commands = buildCommands(ctx, (key) => key).filter((cmd) => cmd.title === "Open scheduled tasks");
 
     expect(commands).toHaveLength(1);
     expect(commands[0].id).toBe("mainView.scheduler");
@@ -701,9 +652,7 @@ describe("panelTabs registry → command palette", () => {
       togglePanel: (kind) => toggled.push(kind),
     });
 
-    const commands = buildCommands(ctx, (key) => key).filter(
-      (cmd) => cmd.title === "Open WeChat connections",
-    );
+    const commands = buildCommands(ctx, (key) => key).filter((cmd) => cmd.title === "Open WeChat connections");
 
     expect(commands).toHaveLength(1);
     expect(commands[0].id).toBe("mainView.channels");
@@ -722,9 +671,7 @@ describe("panelTabs registry → command palette", () => {
       togglePanel: (kind) => toggled.push(kind),
     });
 
-    const commands = buildCommands(ctx, (key) => key).filter(
-      (cmd) => cmd.title === "Open token audit",
-    );
+    const commands = buildCommands(ctx, (key) => key).filter((cmd) => cmd.title === "Open token audit");
 
     expect(commands.map((cmd) => cmd.id)).toEqual(["mainView.tokens"]);
 

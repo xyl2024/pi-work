@@ -43,7 +43,7 @@ describe("nativeTitlesIn", () => {
       "  return (",
       "    <div>",
       '      <button title="Close">x</button>',
-      '      <span title={label} />',
+      "      <span title={label} />",
       "    </div>",
       "  );",
       "}",

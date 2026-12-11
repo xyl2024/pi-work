@@ -62,9 +62,7 @@ export function SkillPickerView({
     if (action === "move-previous" || action === "move-next") {
       picker.moveActive(action === "move-next" ? 1 : -1, skills.length);
       if (isRow) {
-        listRef.current
-          ?.querySelector<HTMLElement>(`[data-skill-index="${picker.get().activeIndex}"]`)
-          ?.focus();
+        listRef.current?.querySelector<HTMLElement>(`[data-skill-index="${picker.get().activeIndex}"]`)?.focus();
       }
       return;
     }
@@ -199,7 +197,15 @@ export function SkillPickerView({
                   {skill.name}
                 </span>
                 {skill.description && (
-                  <span style={{ fontSize: 11, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      color: "var(--text-dim)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {skill.description}
                   </span>
                 )}

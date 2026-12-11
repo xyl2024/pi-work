@@ -7,11 +7,7 @@ import type {
 } from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun } from "@/lib/server/scheduler/store";
 import type { GetScheduledTaskDetails } from "@/lib/server/self-tools/scheduled-task-actions";
-import {
-  piWorkCallTool,
-  runPiWorkCall,
-  type PiWorkCallParamsInput,
-} from "@/lib/server/self-tools/pi-work-call";
+import { piWorkCallTool, runPiWorkCall, type PiWorkCallParamsInput } from "@/lib/server/self-tools/pi-work-call";
 import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
 
 const MODEL_CATALOG: SchedulerModelCatalog = {
@@ -87,7 +83,9 @@ describe("runPiWorkCall 的定时任务动作", () => {
       listRuns: () => [run],
     });
 
-    expect((await runPiWorkCall(call("list_scheduled_tasks"), cap)).details).toMatchObject({ capability: "list_scheduled_tasks" });
+    expect((await runPiWorkCall(call("list_scheduled_tasks"), cap)).details).toMatchObject({
+      capability: "list_scheduled_tasks",
+    });
     expect((await runPiWorkCall(call("get_scheduled_task", { taskId: "t1" }), cap)).details).toEqual(
       expect.objectContaining({ capability: "get_scheduled_task", taskId: "t1" }),
     );

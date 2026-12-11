@@ -48,8 +48,7 @@ export function useEnsureSettings(): PiWorkConfig | null {
       .then((d: PiWorkConfig | null) => {
         if (d) setSettings(d);
       })
-      .catch(() => {
-      });
+      .catch(() => {});
   }, []);
   return settings;
 }

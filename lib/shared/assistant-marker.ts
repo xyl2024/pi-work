@@ -13,10 +13,6 @@ export function isAssistantSessionMarkerData(value: unknown): value is Assistant
   return typeof data.predecessorSessionId === "string" && data.predecessorSessionId !== "";
 }
 
-export function buildAssistantSessionMarkerData(
-  predecessorSessionId?: string,
-): AssistantSessionMarkerData {
-  return predecessorSessionId
-    ? { version: 1, predecessorSessionId }
-    : { version: 1 };
+export function buildAssistantSessionMarkerData(predecessorSessionId?: string): AssistantSessionMarkerData {
+  return predecessorSessionId ? { version: 1, predecessorSessionId } : { version: 1 };
 }

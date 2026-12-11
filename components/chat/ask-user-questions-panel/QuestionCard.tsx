@@ -18,18 +18,9 @@ interface QuestionCardProps {
   onOtherTextChange: (text: string) => void;
 }
 
-export function QuestionCard({
-  question,
-  answer,
-  otherText,
-  onToggle,
-  onOtherTextChange,
-}: QuestionCardProps) {
+export function QuestionCard({ question, answer, otherText, onToggle, onOtherTextChange }: QuestionCardProps) {
   const { t } = useI18n();
-  const selectedSet = useMemo(
-    () => new Set(answer?.selectedLabels ?? []),
-    [answer?.selectedLabels],
-  );
+  const selectedSet = useMemo(() => new Set(answer?.selectedLabels ?? []), [answer?.selectedLabels]);
   const otherSelected = selectedSet.has(ASK_USER_QUESTIONS_OTHER_LABEL);
   const isMulti = !!question.multiSelect;
 
@@ -59,20 +50,14 @@ export function QuestionCard({
           gap: 6,
         }}
       >
-        {[
-          ...question.options,
-          { label: ASK_USER_QUESTIONS_OTHER_LABEL, description: "" },
-        ].map((opt, i) => {
+        {[...question.options, { label: ASK_USER_QUESTIONS_OTHER_LABEL, description: "" }].map((opt, i) => {
           const checked = selectedSet.has(opt.label);
           const isOther = isOtherOptionLabel(opt.label);
           const resolved = resolveOptionRecommendation(opt);
           const inputId = `ask-opt-${question.header}-${i}`.replace(/\s+/g, "-");
           return (
             <div key={inputId} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label
-                htmlFor={inputId}
-                className={`askq-opt${checked ? " askq-checked" : ""}`}
-              >
+              <label htmlFor={inputId} className={`askq-opt${checked ? " askq-checked" : ""}`}>
                 <input
                   id={inputId}
                   className="askq-input"
@@ -82,10 +67,7 @@ export function QuestionCard({
                   onChange={(e) => onToggle(opt.label, e.target.checked)}
                   tabIndex={0}
                 />
-                <span
-                  aria-hidden
-                  className={`askq-marker ${isMulti ? "askq-checkbox" : "askq-radio"}`}
-                >
+                <span aria-hidden className={`askq-marker ${isMulti ? "askq-checkbox" : "askq-radio"}`}>
                   <svg
                     className="askq-checkbox-check"
                     width="20"
@@ -125,9 +107,7 @@ export function QuestionCard({
                     >
                       {isOther ? t("Other") : resolved.label}
                     </span>
-                    {resolved.recommended && (
-                      <span className="askq-badge">{t("Recommended")}</span>
-                    )}
+                    {resolved.recommended && <span className="askq-badge">{t("Recommended")}</span>}
                   </span>
                   {opt.description && (
                     <span
@@ -150,9 +130,7 @@ export function QuestionCard({
                         paddingLeft: 8,
                       }}
                     >
-                      <span style={{ color: "var(--accent)", fontWeight: 600 }}>
-                        {t("Why recommended")}
-                      </span>
+                      <span style={{ color: "var(--accent)", fontWeight: 600 }}>{t("Why recommended")}</span>
                       {": "}
                       {resolved.reason}
                     </span>

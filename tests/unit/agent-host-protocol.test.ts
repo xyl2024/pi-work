@@ -278,10 +278,14 @@ describe("agent host protocol codec", () => {
 
   it("reports an action the protocol does not know as malformed", () => {
     expect(
-      decodeAgentHostFrame('{"type":"command","id":"1","command":{"kind":"action","sessionId":"s1","action":"delete_everything"}}'),
+      decodeAgentHostFrame(
+        '{"type":"command","id":"1","command":{"kind":"action","sessionId":"s1","action":"delete_everything"}}',
+      ),
     ).toMatchObject({ ok: false, reason: "malformed" });
     expect(
-      decodeAgentHostFrame('{"type":"command","id":"1","command":{"kind":"action","action":"rename_session","name":"x"}}'),
+      decodeAgentHostFrame(
+        '{"type":"command","id":"1","command":{"kind":"action","action":"rename_session","name":"x"}}',
+      ),
     ).toMatchObject({ ok: false, reason: "malformed" });
   });
 

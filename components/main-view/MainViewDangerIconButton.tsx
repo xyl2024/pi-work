@@ -11,12 +11,7 @@ export interface MainViewDangerIconButtonProps {
   disabled?: boolean;
 }
 
-export function MainViewDangerIconButton({
-  label,
-  icon,
-  onClick,
-  disabled = false,
-}: MainViewDangerIconButtonProps) {
+export function MainViewDangerIconButton({ label, icon, onClick, disabled = false }: MainViewDangerIconButtonProps) {
   return (
     <Tooltip content={label}>
       <button

@@ -135,8 +135,7 @@ export function createSqliteMemoryDreamStore(): MemoryDreamStore {
     },
     getRun(id: string): MemoryDreamRun | null {
       const row = getMemoryDreamDb().prepare(`SELECT * FROM memory_dream_runs WHERE id = ?`).get(id) as
-        | DreamRow
-        | undefined;
+        DreamRow | undefined;
       return row ? toRun(row) : null;
     },
     lastFinishedAt(): string | null {
@@ -166,9 +165,13 @@ export function markInterruptedDreamRuns(now: number): number {
     started_at: number;
   }>;
   for (const row of rows) {
-    db.prepare(
-      `UPDATE memory_dream_runs SET status = ?, ended_at = ?, error = ?, duration_ms = ? WHERE id = ?`,
-    ).run("error", now, "the server restarted while dreaming", now - row.started_at, row.id);
+    db.prepare(`UPDATE memory_dream_runs SET status = ?, ended_at = ?, error = ?, duration_ms = ? WHERE id = ?`).run(
+      "error",
+      now,
+      "the server restarted while dreaming",
+      now - row.started_at,
+      row.id,
+    );
   }
   if (rows.length > 0) log.warn("marked interrupted dream runs", { count: rows.length });
   return rows.length;

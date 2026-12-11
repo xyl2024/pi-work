@@ -2,9 +2,7 @@ const WEB_PROTOCOLS = new Set(["http:", "https:"]);
 
 export type LinkAction = "external" | "default";
 
-export type LinkDecision =
-  | { action: "default"; url: null }
-  | { action: "external"; url: string };
+export type LinkDecision = { action: "default"; url: null } | { action: "external"; url: string };
 
 export interface LinkClickInput {
   href?: string | null;
@@ -16,11 +14,7 @@ export interface LinkClickInput {
   altKey?: boolean;
 }
 
-function resolveCrossOriginWebUrl(input: {
-  href?: string | null;
-  download?: boolean;
-  baseUrl: string;
-}): string | null {
+function resolveCrossOriginWebUrl(input: { href?: string | null; download?: boolean; baseUrl: string }): string | null {
   const href = input.href?.trim();
   if (!href || href.startsWith("#") || input.download) return null;
   let url: URL;

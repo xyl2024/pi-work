@@ -65,9 +65,14 @@ describe("memory note files", () => {
     const dir = newNotesDir();
     writeFileSync(join(dir, "bottleneck.md"), serializeMemoryNote(draft()));
     const opened = readMemoryNote("bottleneck.md", dir)!;
-    const written = writeMemoryNote("bottleneck.md", serializeMemoryNote(draft({ summary: "我的改动" })), {
-      openedMtime: opened.mtime,
-    }, dir);
+    const written = writeMemoryNote(
+      "bottleneck.md",
+      serializeMemoryNote(draft({ summary: "我的改动" })),
+      {
+        openedMtime: opened.mtime,
+      },
+      dir,
+    );
 
     expect(written?.status).toBe("written");
     expect(readFileSync(join(dir, "bottleneck.md"), "utf8")).toContain("我的改动");
@@ -75,9 +80,14 @@ describe("memory note files", () => {
     const nudged = new Date(Date.parse(opened.mtime) + 5_000);
     utimesSync(join(dir, "bottleneck.md"), nudged, nudged);
 
-    const stale = writeMemoryNote("bottleneck.md", serializeMemoryNote(draft({ summary: "别人的改动" })), {
-      openedMtime: opened.mtime,
-    }, dir);
+    const stale = writeMemoryNote(
+      "bottleneck.md",
+      serializeMemoryNote(draft({ summary: "别人的改动" })),
+      {
+        openedMtime: opened.mtime,
+      },
+      dir,
+    );
 
     expect(stale).toMatchObject({ status: "conflict" });
     expect(stale?.status === "conflict" && stale.content).toContain("我的改动");

@@ -2,12 +2,7 @@ import { MEMORY_DIGEST_HEADING } from "./memory-note";
 import { splitSystemPromptLeaves } from "./system-prompt-segments";
 import { formatContextTokensK } from "./context-usage";
 
-export const CONTEXT_BUCKET_IDS = [
-  "system-prompt",
-  "system-tools",
-  "skills",
-  "messages",
-] as const;
+export const CONTEXT_BUCKET_IDS = ["system-prompt", "system-tools", "skills", "messages"] as const;
 
 export type ContextBucketId = (typeof CONTEXT_BUCKET_IDS)[number];
 
@@ -112,7 +107,10 @@ function serializeParameters(parameters: unknown): string {
   }
 }
 
-function toolBuckets(tools: readonly ContextToolSchema[] | null | undefined, countTokens: (text: string) => number): RawLeaf[] {
+function toolBuckets(
+  tools: readonly ContextToolSchema[] | null | undefined,
+  countTokens: (text: string) => number,
+): RawLeaf[] {
   const leaves: RawLeaf[] = [];
   (tools ?? []).forEach((tool, index) => {
     const name = typeof tool?.name === "string" ? tool.name : "";
@@ -137,7 +135,10 @@ function contentText(content: unknown): { text: string; images: number } {
   return { text: parts.join("\n"), images };
 }
 
-function messageBuckets(messages: readonly ContextMessage[] | null | undefined, countTokens: (text: string) => number): RawLeaf[] {
+function messageBuckets(
+  messages: readonly ContextMessage[] | null | undefined,
+  countTokens: (text: string) => number,
+): RawLeaf[] {
   const totals = new Map<MessageCompositionLeafId, number>(MESSAGE_COMPOSITION_LEAF_IDS.map((id) => [id, 0]));
   const add = (id: MessageCompositionLeafId, text: string, images = 0) => {
     totals.set(id, (totals.get(id) ?? 0) + countLeaf(text, countTokens) + images * IMAGE_TOKEN_EQUIVALENT);
@@ -245,12 +246,12 @@ function toolCallsById(
       if (!block || typeof block !== "object") continue;
       const typed = block as Record<string, unknown>;
       if (typed.type !== "toolCall") continue;
-      const id =
-        typeof typed.id === "string" ? typed.id : typeof typed.toolCallId === "string" ? typed.toolCallId : "";
+      const id = typeof typed.id === "string" ? typed.id : typeof typed.toolCallId === "string" ? typed.toolCallId : "";
       if (!id) continue;
       const args = typed.arguments ?? typed.input;
       calls.set(id, {
-        toolName: typeof typed.name === "string" ? typed.name : typeof typed.toolName === "string" ? typed.toolName : "",
+        toolName:
+          typeof typed.name === "string" ? typed.name : typeof typed.toolName === "string" ? typed.toolName : "",
         input: args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>) : null,
       });
     }
@@ -266,8 +267,7 @@ function collectTopToolResults(
   const entries: Array<Omit<ContextToolResultEntry, "tokens"> & { index: number }> = [];
   (messages ?? []).forEach((message, index) => {
     if (message?.role !== "toolResult") return;
-    const rawToolCallId =
-      typeof message.toolCallId === "string" && message.toolCallId ? message.toolCallId : null;
+    const rawToolCallId = typeof message.toolCallId === "string" && message.toolCallId ? message.toolCallId : null;
     const call = rawToolCallId ? calls.get(rawToolCallId) : undefined;
     const content = contentText(message.content);
     entries.push({

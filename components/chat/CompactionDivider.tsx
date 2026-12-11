@@ -67,9 +67,7 @@ export function CompactionDivider({ point }: Props) {
           <line x1="14" y1="10" x2="21" y2="3" />
           <line x1="3" y1="21" x2="10" y2="14" />
         </svg>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--accent)" }}>
-          {t("Context compacted")}
-        </span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--accent)" }}>{t("Context compacted")}</span>
         <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
           {t("Compacted from {n} tokens", { n: tokenStr })}
         </span>

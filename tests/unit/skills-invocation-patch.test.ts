@@ -59,12 +59,7 @@ describe("PATCH /api/skills", () => {
   });
 
   it("drops the config override so the frontmatter is the only source", async () => {
-    const { cwd, filePath } = skillWorkspace([
-      "---",
-      "name: demo",
-      "description: Demo skill",
-      "---",
-    ]);
+    const { cwd, filePath } = skillWorkspace(["---", "name: demo", "description: Demo skill", "---"]);
     writeFileSync(
       join(process.env.PI_WORK_DATA_DIR!, "config.yaml"),
       `disabled_skills:\n  ${JSON.stringify(cwd)}:\n    - ${JSON.stringify(filePath)}\n`,

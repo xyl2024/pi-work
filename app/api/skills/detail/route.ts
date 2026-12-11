@@ -7,17 +7,57 @@ import { parseFrontmatter } from "@/lib/shared/skill-frontmatter";
 export const dynamic = "force-dynamic";
 
 const TEXT_EXTS = new Set([
-  ".md", ".mdx", ".txt", ".json", ".yaml", ".yml", ".toml",
-  ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs",
-  ".css", ".scss", ".less", ".html", ".htm",
-  ".sh", ".bash", ".zsh", ".fish",
-  ".py", ".rb", ".go", ".rs", ".java", ".kt", ".swift",
-  ".c", ".cpp", ".h", ".hpp",
-  ".xml", ".svg", ".env", ".example", ".gitignore",
-  ".conf", ".cfg", ".ini", ".properties",
-  ".sql", ".r", ".lua", ".pl",
-  ".vue", ".svelte", ".astro",
-  ".diff", ".patch",
+  ".md",
+  ".mdx",
+  ".txt",
+  ".json",
+  ".yaml",
+  ".yml",
+  ".toml",
+  ".js",
+  ".ts",
+  ".jsx",
+  ".tsx",
+  ".mjs",
+  ".cjs",
+  ".css",
+  ".scss",
+  ".less",
+  ".html",
+  ".htm",
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".fish",
+  ".py",
+  ".rb",
+  ".go",
+  ".rs",
+  ".java",
+  ".kt",
+  ".swift",
+  ".c",
+  ".cpp",
+  ".h",
+  ".hpp",
+  ".xml",
+  ".svg",
+  ".env",
+  ".example",
+  ".gitignore",
+  ".conf",
+  ".cfg",
+  ".ini",
+  ".properties",
+  ".sql",
+  ".r",
+  ".lua",
+  ".pl",
+  ".vue",
+  ".svelte",
+  ".astro",
+  ".diff",
+  ".patch",
 ]);
 
 const SKIP_DIRS = new Set(["node_modules", ".git", ".svn", "__pycache__"]);
@@ -70,8 +110,7 @@ function scanFiles(dir: string, baseDir: string, maxDepth: number): SkillDetailF
         });
       }
     }
-  } catch {
-  }
+  } catch {}
 
   return entries;
 }

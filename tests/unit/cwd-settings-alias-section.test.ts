@@ -57,11 +57,7 @@ beforeEach(async () => {
   root = createRoot(container);
   await act(async () => {
     root.render(
-      createElement(
-        I18nProvider,
-        null,
-        createElement(ToastProvider, null, createElement(AliasSection, { cwd: CWD })),
-      ),
+      createElement(I18nProvider, null, createElement(ToastProvider, null, createElement(AliasSection, { cwd: CWD }))),
     );
   });
 });

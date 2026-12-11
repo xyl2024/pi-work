@@ -47,9 +47,8 @@ afterAll(() => {
 describe("session sandbox visibility", () => {
   it("reads a foreground session's policy from the sidecar", async () => {
     const { writeSessionSandboxPolicy } = await import("@/lib/server/session-sandbox-policy");
-    const { resolveSessionSandboxPolicy, sessionSandboxFields } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy, sessionSandboxFields } =
+      await import("@/lib/server/session-permission-visibility");
 
     writeSessionSandboxPolicy("foreground-full", FULL_ACCESS_NEVER);
 
@@ -63,9 +62,8 @@ describe("session sandbox visibility", () => {
   });
 
   it("leaves the default policy out of the session payload", async () => {
-    const { resolveSessionSandboxPolicy, sessionSandboxFields } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy, sessionSandboxFields } =
+      await import("@/lib/server/session-permission-visibility");
 
     expect(resolveSessionSandboxPolicy("plain-session")).toEqual({
       policy: WRITE_PROJECT_ASK,
@@ -77,9 +75,7 @@ describe("session sandbox visibility", () => {
   it("prefers the live wrapper's runtime policy over any stored source", async () => {
     const { AgentSessionWrapper } = await import("@/lib/server/rpc-manager");
     const { getRegistry } = await import("@/lib/server/session-registry");
-    const { resolveSessionSandboxPolicy } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy } = await import("@/lib/server/session-permission-visibility");
     const inner = {
       sessionId: "live-background",
       sessionFile: undefined,
@@ -104,9 +100,8 @@ describe("session sandbox visibility", () => {
 
   it("maps a subagent task's legacy snapshot onto a policy", async () => {
     const { createSubagentTask, markSubagentRunning } = await import("@/lib/server/subagent-store");
-    const { resolveSessionSandboxPolicy, sessionSandboxFields } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy, sessionSandboxFields } =
+      await import("@/lib/server/session-permission-visibility");
 
     const task = createSubagentTask({
       taskId: "0001",
@@ -130,9 +125,7 @@ describe("session sandbox visibility", () => {
 
   it("reads a legacy subagent snapshot without a mode as write-project and asking", async () => {
     const { createSubagentTask, markSubagentRunning } = await import("@/lib/server/subagent-store");
-    const { resolveSessionSandboxPolicy } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy } = await import("@/lib/server/session-permission-visibility");
 
     const task = createSubagentTask({
       taskId: "0001",
@@ -151,9 +144,7 @@ describe("session sandbox visibility", () => {
   });
 
   it("uses the policy recorded when a scheduled run started", async () => {
-    const { createTask, recordRunEnd, recordRunStart, updateTask } = await import(
-      "@/lib/server/scheduler/store"
-    );
+    const { createTask, recordRunEnd, recordRunStart, updateTask } = await import("@/lib/server/scheduler/store");
     const { resolveSessionSandboxPolicy, resolveSessionSandboxPolicies, sessionSandboxFields } =
       await import("@/lib/server/session-permission-visibility");
 
@@ -181,13 +172,9 @@ describe("session sandbox visibility", () => {
   });
 
   it("reports an old run without a recorded policy as write-project and asking", async () => {
-    const { createTask, recordRunEnd, recordRunStart } = await import(
-      "@/lib/server/scheduler/store"
-    );
+    const { createTask, recordRunEnd, recordRunStart } = await import("@/lib/server/scheduler/store");
     const { getSchedulerDb } = await import("@/lib/server/scheduler/db");
-    const { resolveSessionSandboxPolicy } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy } = await import("@/lib/server/session-permission-visibility");
 
     const task = createTask({
       name: "Nightly",
@@ -210,9 +197,8 @@ describe("session sandbox visibility", () => {
 
   it("resolves multiple subagent snapshots to the latest task in both single and batch paths", async () => {
     const { createSubagentTask, markSubagentRunning } = await import("@/lib/server/subagent-store");
-    const { resolveSessionSandboxPolicy, resolveSessionSandboxPolicies } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { resolveSessionSandboxPolicy, resolveSessionSandboxPolicies } =
+      await import("@/lib/server/session-permission-visibility");
 
     const older = createSubagentTask({
       taskId: "0001",
@@ -244,12 +230,8 @@ describe("session sandbox visibility", () => {
 
   it("resolves many sessions at once with the same precedence", async () => {
     const { writeSessionSandboxPolicy } = await import("@/lib/server/session-sandbox-policy");
-    const { createTask, recordRunEnd, recordRunStart } = await import(
-      "@/lib/server/scheduler/store"
-    );
-    const { resolveSessionSandboxPolicies } = await import(
-      "@/lib/server/session-permission-visibility"
-    );
+    const { createTask, recordRunEnd, recordRunStart } = await import("@/lib/server/scheduler/store");
+    const { resolveSessionSandboxPolicies } = await import("@/lib/server/session-permission-visibility");
 
     writeSessionSandboxPolicy("foreground-full", FULL_ACCESS_NEVER);
     const task = createTask({
@@ -262,9 +244,7 @@ describe("session sandbox visibility", () => {
     const run = recordRunStart(task.id);
     recordRunEnd(run.id, { status: "success", sessionId: "scheduled-full" });
 
-    expect(
-      resolveSessionSandboxPolicies(["foreground-full", "scheduled-full", "plain-session"]),
-    ).toEqual({
+    expect(resolveSessionSandboxPolicies(["foreground-full", "scheduled-full", "plain-session"])).toEqual({
       "foreground-full": { policy: FULL_ACCESS_NEVER, background: false },
       "scheduled-full": { policy: FULL_ACCESS_NEVER, background: true },
       "plain-session": { policy: WRITE_PROJECT_ASK, background: false },

@@ -1,9 +1,5 @@
 import { Type } from "typebox";
-import {
-  SANDBOX_MODES,
-  type SandboxMode,
-  type SandboxPolicy,
-} from "../../shared/sandbox-policy";
+import { SANDBOX_MODES, type SandboxMode, type SandboxPolicy } from "../../shared/sandbox-policy";
 import {
   SANDBOX_APPROVAL_OUTCOMES,
   sandboxEscalationParameterErrorText,
@@ -20,10 +16,7 @@ export type EscalationPlan =
   | { kind: "settled"; mode: SandboxMode }
   | { kind: "ask"; mode: SandboxMode; justification: string };
 
-export function withCallMode(
-  policy: SandboxPolicy | null,
-  mode: SandboxMode | null,
-): SandboxPolicy | null {
+export function withCallMode(policy: SandboxPolicy | null, mode: SandboxMode | null): SandboxPolicy | null {
   if (!policy || !mode || policy.mode === mode) return policy;
   return { ...policy, mode };
 }
@@ -33,8 +26,7 @@ interface EscalationParameters {
   justification?: unknown;
 }
 
-export const NO_BASE_MODE_REASON =
-  "sandbox_permissions needs a sandbox mode to escalate from, and this call has none";
+export const NO_BASE_MODE_REASON = "sandbox_permissions needs a sandbox mode to escalate from, and this call has none";
 
 function absentToken(token: string, extra: readonly string[]): boolean {
   return token === "null" || token === "undefined" || extra.includes(token);
@@ -125,9 +117,7 @@ export interface EscalationAsk {
   signal?: AbortSignal;
 }
 
-export type EscalationVerdict =
-  | { decision: "allow"; scope: ApprovalScope }
-  | { decision: "deny"; reason: string };
+export type EscalationVerdict = { decision: "allow"; scope: ApprovalScope } | { decision: "deny"; reason: string };
 
 export type EscalationAsker = (ask: EscalationAsk) => Promise<EscalationVerdict>;
 
@@ -202,8 +192,7 @@ export const SANDBOX_ESCALATION_TOOL_NOTE = ` A call that needs more than the se
 export const SANDBOX_ESCALATION_PARAMETERS = {
   sandbox_permissions: Type.Optional(
     Type.String({
-      description:
-        `Wider sandbox mode for a call the session's mode blocks: exactly "workspace-write" (write this project) or "full-access" (write anywhere). Omit both parameters unless a sandbox denial made you escalate. Pass it only together with justification; the user decides whether to ${SANDBOX_APPROVAL_OUTCOMES}, and once approved there is no need to ask again. A mode equal to or weaker than the session's own runs without asking.`,
+      description: `Wider sandbox mode for a call the session's mode blocks: exactly "workspace-write" (write this project) or "full-access" (write anywhere). Omit both parameters unless a sandbox denial made you escalate. Pass it only together with justification; the user decides whether to ${SANDBOX_APPROVAL_OUTCOMES}, and once approved there is no need to ask again. A mode equal to or weaker than the session's own runs without asking.`,
     }),
   ),
   justification: Type.Optional(

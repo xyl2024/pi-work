@@ -66,8 +66,8 @@ export const SUBAGENT_PARENT_STOPPED = "Subagent stopped because the parent sess
 export const SUBAGENT_PARENT_DELETED = "Subagent stopped because the parent session was deleted";
 
 export const SUBAGENT_SESSION_BUSY =
-  "This subagent session is busy: it already has a queued, creating, running or stopping task."
-  + " Wait for that task to finish (or cancel it) before continuing the session; inputs are never queued or steered into a running turn.";
+  "This subagent session is busy: it already has a queued, creating, running or stopping task." +
+  " Wait for that task to finish (or cancel it) before continuing the session; inputs are never queued or steered into a running turn.";
 
 export function resolveSubagentSystemPrompt(
   profile: Pick<SubagentProfile, "inheritSystemPrompt" | "systemPrompt">,
@@ -96,9 +96,10 @@ export function resolveSubagentTaskConfig(input: {
     thinkingLevel: input.profile.thinkingLevel,
     sandboxPolicy: input.profile.sandboxPolicy,
     tools: restrictSubagentTools(input.profile.tools),
-    systemPrompt: "systemPromptOverride" in prompt
-      ? { kind: "override", text: prompt.systemPromptOverride }
-      : { kind: "prefix", text: prompt.systemPromptPrefix },
+    systemPrompt:
+      "systemPromptOverride" in prompt
+        ? { kind: "override", text: prompt.systemPromptOverride }
+        : { kind: "prefix", text: prompt.systemPromptPrefix },
     timeoutMs: input.profile.timeoutMs ?? DEFAULT_SUBAGENT_TIMEOUT_MS,
   };
 }
@@ -292,9 +293,7 @@ function childSessionOf(session: SessionRuntime): SubagentChildSession & Session
   return session as SubagentChildSession & SessionRuntime;
 }
 
-export async function openSubagentChildSession(
-  sessionId: string,
-): Promise<SessionRuntime | null> {
+export async function openSubagentChildSession(sessionId: string): Promise<SessionRuntime | null> {
   const { getRpcSession, startRpcSession } = await import("./rpc-manager");
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) return live;
@@ -312,18 +311,11 @@ export async function openSubagentChildSession(
     subagentName: ownerTask.subagentName,
   });
   if (!restored) {
-    const { session } = await startRpcSession(
-      sessionId,
-      sessionFile,
-      headerCwd ?? process.cwd(),
-      [],
-      "subagent",
-      {
-        systemPromptPrefix: LEGACY_SUBAGENT_SYSTEM_PROMPT,
-        stripDefaultSystemPromptSections: true,
-        persistToolSelection: false,
-      },
-    );
+    const { session } = await startRpcSession(sessionId, sessionFile, headerCwd ?? process.cwd(), [], "subagent", {
+      systemPromptPrefix: LEGACY_SUBAGENT_SYSTEM_PROMPT,
+      stripDefaultSystemPromptSections: true,
+      persistToolSelection: false,
+    });
     return session;
   }
   const config = restored.config;
@@ -354,14 +346,7 @@ const startSubagentChildSession: SubagentChildSessionFactory = async (input) => 
     if (!sessionFile) throw new Error(`Session not found: ${sessionId}`);
     const { SessionManager } = await import("@earendil-works/pi-coding-agent");
     const cwd = SessionManager.open(sessionFile).getHeader()?.cwd ?? config.cwd;
-    const { session, realSessionId } = await startRpcSession(
-      sessionId,
-      sessionFile,
-      cwd,
-      tools,
-      "subagent",
-      options,
-    );
+    const { session, realSessionId } = await startRpcSession(sessionId, sessionFile, cwd, tools, "subagent", options);
     return { session: childSessionOf(session), sessionId, realSessionId };
   }
 
@@ -400,8 +385,7 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
     for (const listener of [...task.progressListeners]) {
       try {
         listener(progress);
-      } catch {
-      }
+      } catch {}
     }
   };
 
@@ -436,7 +420,12 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
 
   const finishTerminal = (task: RunningTask, status: SubagentTaskStatus, error?: string) => {
     task.status = status;
-    failSubagentTask(task.parentSessionId, task.taskId, error ?? SUBAGENT_CANCELLED, status as "cancelled" | "failed" | "interrupted");
+    failSubagentTask(
+      task.parentSessionId,
+      task.taskId,
+      error ?? SUBAGENT_CANCELLED,
+      status as "cancelled" | "failed" | "interrupted",
+    );
     finish(task);
   };
 
@@ -557,10 +546,10 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
           ...(task.messageOrigin ? { origin: task.messageOrigin } : {}),
           ...(task.reusedSessionId
             ? {
-              session: { kind: "reuse" as const, sessionId: task.reusedSessionId },
-              model: config.model,
-              thinkingLevel: config.thinkingLevel,
-            }
+                session: { kind: "reuse" as const, sessionId: task.reusedSessionId },
+                model: config.model,
+                thinkingLevel: config.thinkingLevel,
+              }
             : {}),
           timeoutMs: config.timeoutMs,
           abortSources,
@@ -720,9 +709,10 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
     }
 
     const busy = [...running.values()].find(
-      (task) => task.parentSessionId === input.parentSessionId
-        && task.childSessionId === input.childSessionId
-        && !task.finished,
+      (task) =>
+        task.parentSessionId === input.parentSessionId &&
+        task.childSessionId === input.childSessionId &&
+        !task.finished,
     );
     if (busy) throw new Error(SUBAGENT_SESSION_BUSY);
 
@@ -770,26 +760,32 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
     if (timeoutMs <= 0) {
       outcomes.push(Promise.resolve("timeout" as const));
     } else {
-      outcomes.push(new Promise<"timeout">((resolve) => {
-        timer = timers.setTimeout(() => resolve("timeout"), timeoutMs);
-      }));
+      outcomes.push(
+        new Promise<"timeout">((resolve) => {
+          timer = timers.setTimeout(() => resolve("timeout"), timeoutMs);
+        }),
+      );
     }
     const stopSignal = options.stopOnAbort?.signal;
     if (stopSignal) {
       const stopOnAbort = options.stopOnAbort as { isStopRequest?: () => boolean };
-      outcomes.push(new Promise<"stopped" | "observed">((resolve) => {
-        abortListener = () => resolve(stopOnAbort.isStopRequest?.() === false ? "observed" : "stopped");
-        stopSignal.addEventListener("abort", abortListener, { once: true });
-        if (stopSignal.aborted) abortListener();
-      }));
+      outcomes.push(
+        new Promise<"stopped" | "observed">((resolve) => {
+          abortListener = () => resolve(stopOnAbort.isStopRequest?.() === false ? "observed" : "stopped");
+          stopSignal.addEventListener("abort", abortListener, { once: true });
+          if (stopSignal.aborted) abortListener();
+        }),
+      );
     }
     const observeSignal = options.observeAbort;
     if (observeSignal) {
-      outcomes.push(new Promise<"observed">((resolve) => {
-        observeListener = () => resolve("observed");
-        observeSignal.addEventListener("abort", observeListener, { once: true });
-        if (observeSignal.aborted) resolve("observed");
-      }));
+      outcomes.push(
+        new Promise<"observed">((resolve) => {
+          observeListener = () => resolve("observed");
+          observeSignal.addEventListener("abort", observeListener, { once: true });
+          if (observeSignal.aborted) resolve("observed");
+        }),
+      );
     }
 
     const outcome = await Promise.race(outcomes);

@@ -7,8 +7,7 @@ import {
 
 describe("parseSessionNotifyChannelId", () => {
   it("returns the trimmed channel id", () => {
-    expect(parseSessionNotifyChannelId({ channelId: "wx-123", updatedAt: "2026-01-01T00:00:00Z" }))
-      .toBe("wx-123");
+    expect(parseSessionNotifyChannelId({ channelId: "wx-123", updatedAt: "2026-01-01T00:00:00Z" })).toBe("wx-123");
     expect(parseSessionNotifyChannelId({ channelId: "  wx-123  " })).toBe("wx-123");
   });
 
@@ -35,9 +34,9 @@ describe("decideSessionNotifySave", () => {
   });
 
   it("skips before the session exists", () => {
-    expect(
-      decideSessionNotifySave({ currentSessionId: null, pickedChannelId: "wx-1", savedSessionId: null }),
-    ).toEqual({ kind: "skip" });
+    expect(decideSessionNotifySave({ currentSessionId: null, pickedChannelId: "wx-1", savedSessionId: null })).toEqual({
+      kind: "skip",
+    });
     expect(
       decideSessionNotifySave({ currentSessionId: undefined, pickedChannelId: "wx-1", savedSessionId: null }),
     ).toEqual({ kind: "skip" });
@@ -72,20 +71,18 @@ describe("decideSessionNotifySave", () => {
 
 describe("isSessionNotifyBindingLocallySaved", () => {
   it("ignores disk for the session this window just wrote", () => {
-    expect(
-      isSessionNotifyBindingLocallySaved({ sessionId: "01a01ffa-023", savedSessionId: "01a01ffa-023" }),
-    ).toBe(true);
+    expect(isSessionNotifyBindingLocallySaved({ sessionId: "01a01ffa-023", savedSessionId: "01a01ffa-023" })).toBe(
+      true,
+    );
   });
 
   it("trusts disk when nothing was written in memory", () => {
-    expect(
-      isSessionNotifyBindingLocallySaved({ sessionId: "01a01ffa-023", savedSessionId: null }),
-    ).toBe(false);
+    expect(isSessionNotifyBindingLocallySaved({ sessionId: "01a01ffa-023", savedSessionId: null })).toBe(false);
   });
 
   it("trusts disk for a different session", () => {
-    expect(
-      isSessionNotifyBindingLocallySaved({ sessionId: "01a01ffa-023", savedSessionId: "01a01ffa-999" }),
-    ).toBe(false);
+    expect(isSessionNotifyBindingLocallySaved({ sessionId: "01a01ffa-023", savedSessionId: "01a01ffa-999" })).toBe(
+      false,
+    );
   });
 });

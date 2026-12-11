@@ -26,7 +26,6 @@ export function connectionStates(): McpConnectionState[] {
   return [...store().states.values()];
 }
 
-
 function authHeaders(config: McpServerConfig): Record<string, string> {
   if (config.type !== "remote") return {};
   const headers = { ...config.headers };

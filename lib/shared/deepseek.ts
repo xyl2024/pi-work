@@ -5,14 +5,7 @@ export const DEEPSEEK_ASR_PATH = "/v1/tools/asr";
 export const DEEPSEEK_SYNTHESIS_PATH = "/v1/tools/tts";
 
 export type DeepSeekTranscriptionErrorCode =
-  | "missing_key"
-  | "invalid_audio"
-  | "too_large"
-  | "rate_limited"
-  | "busy"
-  | "timeout"
-  | "aborted"
-  | "failed";
+  "missing_key" | "invalid_audio" | "too_large" | "rate_limited" | "busy" | "timeout" | "aborted" | "failed";
 
 export const DEEPSEEK_TRANSCRIPTION_ERROR_STATUS = {
   missing_key: 409,
@@ -25,9 +18,7 @@ export const DEEPSEEK_TRANSCRIPTION_ERROR_STATUS = {
   aborted: 502,
 } as const satisfies Record<DeepSeekTranscriptionErrorCode, number>;
 
-export function deepSeekTranscriptionErrorCodeForStatus(
-  status: number,
-): DeepSeekTranscriptionErrorCode {
+export function deepSeekTranscriptionErrorCodeForStatus(status: number): DeepSeekTranscriptionErrorCode {
   const entries = Object.entries(DEEPSEEK_TRANSCRIPTION_ERROR_STATUS) as Array<
     [DeepSeekTranscriptionErrorCode, number]
   >;
@@ -35,13 +26,7 @@ export function deepSeekTranscriptionErrorCodeForStatus(
 }
 
 export type DeepSeekSynthesisErrorCode =
-  | "missing_key"
-  | "too_long"
-  | "blocked"
-  | "rate_limited"
-  | "busy"
-  | "timeout"
-  | "failed";
+  "missing_key" | "too_long" | "blocked" | "rate_limited" | "busy" | "timeout" | "failed";
 
 export const DEEPSEEK_SYNTHESIS_ERROR_STATUS = {
   missing_key: 409,

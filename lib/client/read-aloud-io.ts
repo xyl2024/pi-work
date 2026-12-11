@@ -5,9 +5,7 @@ import {
   type ReadAloudErrorCode,
 } from "@/lib/shared/read-aloud";
 
-export type ReadAloudSynthesisResult =
-  | { ok: true; audio: Blob }
-  | { ok: false; code: ReadAloudErrorCode };
+export type ReadAloudSynthesisResult = { ok: true; audio: Blob } | { ok: false; code: ReadAloudErrorCode };
 
 export interface ReadAloudSynthesisOptions {
   signal?: AbortSignal;
@@ -40,9 +38,7 @@ export async function synthesizeReadAloud(
     });
   } catch (error) {
     const name =
-      typeof error === "object" && error !== null && "name" in error
-        ? (error as { name: unknown }).name
-        : null;
+      typeof error === "object" && error !== null && "name" in error ? (error as { name: unknown }).name : null;
     if (name === "TimeoutError") return { ok: false, code: "timeout" };
     return { ok: false, code: "network" };
   }

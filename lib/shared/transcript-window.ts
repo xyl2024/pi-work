@@ -103,9 +103,6 @@ export function decidePrepend(
   return distanceFromTopPx <= triggerPx;
 }
 
-export function prependScrollCorrection(
-  scrollHeightBefore: number,
-  scrollHeightAfter: number,
-): number {
+export function prependScrollCorrection(scrollHeightBefore: number, scrollHeightAfter: number): number {
   return scrollHeightAfter - scrollHeightBefore;
 }

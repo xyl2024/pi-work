@@ -16,7 +16,11 @@ export function toSubagentEnd(result: SubagentEndInput, maxRuntimeMs: number): S
   switch (result.status) {
     case "completed":
       if (result.stopReason === "length") {
-        return { status: "failed", error: "Subagent stopped after hitting the model's output token limit", partialOutput: true };
+        return {
+          status: "failed",
+          error: "Subagent stopped after hitting the model's output token limit",
+          partialOutput: true,
+        };
       }
       if (!result.hasReply) {
         return { status: "failed", error: "Subagent stopped without producing any response", partialOutput: false };
@@ -30,7 +34,11 @@ export function toSubagentEnd(result: SubagentEndInput, maxRuntimeMs: number): S
       };
     case "failed":
       return result.stopReason === "error"
-        ? { status: "failed", error: `Subagent run failed: ${result.error ?? "model/provider error"}`, partialOutput: true }
+        ? {
+            status: "failed",
+            error: `Subagent run failed: ${result.error ?? "model/provider error"}`,
+            partialOutput: true,
+          }
         : { status: "failed", error: result.error ?? "Subagent prompt failed", partialOutput: false };
     case "timeout":
       return {

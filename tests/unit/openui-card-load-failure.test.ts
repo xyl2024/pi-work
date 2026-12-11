@@ -38,7 +38,7 @@ async function settle(): Promise<void> {
 describe("the interface card when its runtime cannot load", () => {
   it("shows the one-line failure instead of a permanent skeleton", async () => {
     await act(async () => {
-      root.render(createElement(I18nProvider, null, createElement(OpenUiCard, { program: 'root = Stack([1])' })));
+      root.render(createElement(I18nProvider, null, createElement(OpenUiCard, { program: "root = Stack([1])" })));
     });
     await settle();
 

@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  createPanelViewStore,
-  type PanelViewAdapter,
-  type PanelViewStore,
-} from "./panel-view-store";
+import { createPanelViewStore, type PanelViewAdapter, type PanelViewStore } from "./panel-view-store";
 import { fetchSkills, patchSkillInvocation } from "./skills-io";
 import { errorMessage } from "@/lib/shared/error-message";
 import type { Skill, SkillsPage } from "@/lib/shared/skills";
@@ -49,9 +45,9 @@ export async function toggleSkillInvocation(
   try {
     await patchSkillInvocation({ cwd, filePath, disableModelInvocation });
     scope.patch({
-      skills: scope.get().skills.map((skill) =>
-        skill.filePath === filePath ? { ...skill, disableModelInvocation } : skill,
-      ),
+      skills: scope
+        .get()
+        .skills.map((skill) => (skill.filePath === filePath ? { ...skill, disableModelInvocation } : skill)),
       toggleBusy: scope.get().toggleBusy.filter((busy) => busy !== filePath),
     });
     return { ok: true };

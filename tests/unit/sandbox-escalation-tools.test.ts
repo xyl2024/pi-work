@@ -85,11 +85,7 @@ function recordingAsker(verdict: "allow" | "allow-session" | "reject" | "cancel"
   return { ask, seen };
 }
 
-function bashTool(input: {
-  ask: EscalationAsker | null;
-  backends: SandboxBackends;
-  mode?: SandboxPolicy["mode"];
-}) {
+function bashTool(input: { ask: EscalationAsker | null; backends: SandboxBackends; mode?: SandboxPolicy["mode"] }) {
   return createPiWorkBashTool(CWD, {
     sandboxPolicy: () => ({ ...WORKSPACE_WRITE, mode: input.mode ?? "workspace-write" }),
     sandboxBackends: input.backends,
@@ -171,7 +167,13 @@ describe("a bash call that asks for a wider mode", () => {
     const { ask, seen } = recordingAsker("allow");
     const tool = bashTool({ ask, backends: backendsOf(wrappingBackend(seenArgv)) });
 
-    await tool.execute!("call-4", { ...ESCALATE, command: "echo first", description: "greet" }, undefined, undefined, toolContext(CWD));
+    await tool.execute!(
+      "call-4",
+      { ...ESCALATE, command: "echo first", description: "greet" },
+      undefined,
+      undefined,
+      toolContext(CWD),
+    );
     const second = (await tool.execute!(
       "call-5",
       { command: "echo second", description: "greet" },
@@ -191,7 +193,12 @@ describe("a bash call that asks for a wider mode", () => {
 
     const result = (await bashTool({ ask, backends: backendsOf(wrappingBackend(seenArgv)) }).execute!(
       "call-6",
-      { sandbox_permissions: "workspace-write", justification: "touch a file in the project", command: "echo same", description: "greet" },
+      {
+        sandbox_permissions: "workspace-write",
+        justification: "touch a file in the project",
+        command: "echo same",
+        description: "greet",
+      },
       undefined,
       undefined,
       toolContext(CWD),
@@ -278,7 +285,13 @@ describe("a file call that asks for a wider mode", () => {
     const { ask, seen } = recordingAsker("allow");
     const tool = createPiWorkWriteTool(cwd, () => fsPolicy([cwd]), { escalation: ask });
 
-    await tool.execute("call-10", { path: join(cwd, "inside.md"), content: "hi", ...ESCALATE }, undefined, undefined, toolContext(cwd));
+    await tool.execute(
+      "call-10",
+      { path: join(cwd, "inside.md"), content: "hi", ...ESCALATE },
+      undefined,
+      undefined,
+      toolContext(cwd),
+    );
     const second = (await tool.execute(
       "call-11",
       { path: target, content: "nope" },

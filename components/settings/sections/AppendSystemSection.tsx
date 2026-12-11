@@ -15,9 +15,7 @@ import { useSettingsPageData } from "../use-page-data";
 
 async function loadAppendSystem(): Promise<AppendSystemFile> {
   const response = await fetch("/api/append-system");
-  const data = (await response.json().catch(() => ({}))) as
-    & Partial<AppendSystemFile>
-    & { error?: string };
+  const data = (await response.json().catch(() => ({}))) as Partial<AppendSystemFile> & { error?: string };
   if (!response.ok || data.error || typeof data.content !== "string" || typeof data.path !== "string") {
     throw new Error(data.error ?? `HTTP ${response.status}`);
   }
@@ -73,7 +71,10 @@ export function AppendSystemSection({
       flashAppendSystemSavedOk();
       toast.show({ kind: "success", message: t("Settings saved") });
     } catch (e) {
-      toast.show({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Failed to save append system prompt") });
+      toast.show({
+        kind: "error",
+        message: e instanceof Error && e.message ? e.message : t("Failed to save append system prompt"),
+      });
     } finally {
       setAppendSystemSaving(false);
     }
@@ -82,7 +83,7 @@ export function AppendSystemSection({
   return (
     <>
       <SettingsGroup
-        action={(
+        action={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <UnsavedHint show={appendSystemDirty} />
             <SaveButton
@@ -92,16 +93,16 @@ export function AppendSystemSection({
               onClick={handleAppendSystemSave}
             />
           </div>
-        )}
+        }
       >
         <SettingsRow
           title={t("Append System Prompt")}
-          description={(
+          description={
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, wordBreak: "break-all" }}>
               {appendSystem?.path ?? "~/.pi/agent/APPEND_SYSTEM.md"}
               {appendSystem && !appendSystem.exists && ` (${t("file does not exist yet — saving will create it")})`}
             </span>
-          )}
+          }
           stacked
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -124,7 +125,9 @@ export function AppendSystemSection({
           value={content}
           onChange={setDraft}
           disabled={appendSystemLoading || !appendSystem}
-          placeholder={appendSystemLoading ? t("Loading...") : t("Markdown content appended after the built-in system prompt.")}
+          placeholder={
+            appendSystemLoading ? t("Loading...") : t("Markdown content appended after the built-in system prompt.")
+          }
           mono
           style={{ height: 220, marginTop: 12 }}
         />

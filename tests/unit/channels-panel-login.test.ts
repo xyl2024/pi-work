@@ -23,10 +23,7 @@ vi.mock("react", () => ({
 vi.mock("@/lib/client/channels-io", () => io);
 
 import { channelsPanel, startLogin, stopLogin } from "@/lib/client/channels-panel";
-import {
-  setMainViewLeaveConfirm,
-  requestMainViewLeave,
-} from "@/lib/client/main-view-leave";
+import { setMainViewLeaveConfirm, requestMainViewLeave } from "@/lib/client/main-view-leave";
 import { MAIN_VIEW_LEAVE_CONFIRM } from "@/lib/shared/main-view-leave";
 import type { LoginPhase } from "@/lib/shared/channels-login";
 import { CHANNELS_GUARDED_PHASES } from "@/lib/shared/channels-close";
@@ -155,9 +152,7 @@ describe("channels leave guard", () => {
   it("asks the one shared confirmation before returning to chat", async () => {
     await beginLogin("waiting");
 
-    await expect(
-      requestMainViewLeave({ view: "channels", intent: "leave_main_view" }),
-    ).resolves.toBe(true);
+    await expect(requestMainViewLeave({ view: "channels", intent: "leave_main_view" })).resolves.toBe(true);
 
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith(MAIN_VIEW_LEAVE_CONFIRM);
@@ -167,9 +162,7 @@ describe("channels leave guard", () => {
   it("asks the same single confirmation when switching to another main view", async () => {
     await beginLogin("scanned");
 
-    await expect(
-      requestMainViewLeave({ view: "channels", intent: "switch_main_view" }),
-    ).resolves.toBe(true);
+    await expect(requestMainViewLeave({ view: "channels", intent: "switch_main_view" })).resolves.toBe(true);
 
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith(MAIN_VIEW_LEAVE_CONFIRM);
@@ -179,9 +172,7 @@ describe("channels leave guard", () => {
     confirm.mockResolvedValueOnce(false);
     await beginLogin("verifying");
 
-    await expect(
-      requestMainViewLeave({ view: "channels", intent: "leave_main_view" }),
-    ).resolves.toBe(false);
+    await expect(requestMainViewLeave({ view: "channels", intent: "leave_main_view" })).resolves.toBe(false);
 
     expect(channelsPanel.get().login.phase).toBe("verifying");
   });
@@ -189,9 +180,7 @@ describe("channels leave guard", () => {
   it("never asks when a secondary page goes back inside the view", async () => {
     await beginLogin("waiting");
 
-    await expect(
-      requestMainViewLeave({ view: "channels", intent: "back_to_browse" }),
-    ).resolves.toBe(true);
+    await expect(requestMainViewLeave({ view: "channels", intent: "back_to_browse" })).resolves.toBe(true);
 
     expect(confirm).not.toHaveBeenCalled();
     expect(channelsPanel.get().login.phase).toBe("waiting");
@@ -213,9 +202,7 @@ describe("channels leave guard", () => {
       confirm.mockClear();
       await beginLogin(phase);
 
-      await expect(
-        requestMainViewLeave({ view: "channels", intent: "leave_main_view" }),
-      ).resolves.toBe(true);
+      await expect(requestMainViewLeave({ view: "channels", intent: "leave_main_view" })).resolves.toBe(true);
 
       expect(confirm, phase).not.toHaveBeenCalled();
       expect(channelsPanel.get().login.phase, phase).toBe(phase);
@@ -223,9 +210,7 @@ describe("channels leave guard", () => {
   });
 
   it("lets an idle view leave silently", async () => {
-    await expect(
-      requestMainViewLeave({ view: "channels", intent: "leave_main_view" }),
-    ).resolves.toBe(true);
+    await expect(requestMainViewLeave({ view: "channels", intent: "leave_main_view" })).resolves.toBe(true);
 
     expect(confirm).not.toHaveBeenCalled();
   });

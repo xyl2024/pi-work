@@ -25,9 +25,7 @@ function storedServers(): Json[] {
   return (parsed.servers as Json[]) ?? [];
 }
 
-async function createServer(
-  fields: Json,
-): Promise<{ status: number; body: Json }> {
+async function createServer(fields: Json): Promise<{ status: number; body: Json }> {
   return api("/api/mcp/servers", {
     method: "POST",
     body: JSON.stringify(fields),
@@ -74,9 +72,7 @@ describe("mcp servers api", () => {
 
     const list = await api("/api/mcp/servers");
     expectOk(list.status, list.body);
-    expect(
-      (list.body.servers as ServerBody[]).some((s) => s.id === server.id),
-    ).toBe(true);
+    expect((list.body.servers as ServerBody[]).some((s) => s.id === server.id)).toBe(true);
 
     const persisted = storedServers().find((s) => s.name === name);
     expect(persisted).toBeDefined();
@@ -115,12 +111,9 @@ describe("mcp servers api", () => {
         }),
       });
       expectOk(updated.status, updated.body);
-      expect((updated.body.server as ServerBody).url).toBe(
-        "https://b.example.com",
-      );
+      expect((updated.body.server as ServerBody).url).toBe("https://b.example.com");
 
-      const persisted = storedServers().find((s) => s.id === id) as
-        ServerBody | undefined;
+      const persisted = storedServers().find((s) => s.id === id) as ServerBody | undefined;
       expect(persisted?.url).toBe("https://b.example.com");
       expect(persisted?.bearerToken).toBe("t2");
     });
@@ -212,9 +205,7 @@ describe("mcp servers api", () => {
       expectOk(removed.status, removed.body);
 
       const list = await api("/api/mcp/servers");
-      expect((list.body.servers as ServerBody[]).some((s) => s.id === id)).toBe(
-        false,
-      );
+      expect((list.body.servers as ServerBody[]).some((s) => s.id === id)).toBe(false);
       expect(storedServers().some((s) => s.id === id)).toBe(false);
     });
   });

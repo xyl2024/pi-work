@@ -32,9 +32,7 @@ export type GateAuditEntry =
       justification: string | null;
     };
 
-export type GateOutcome =
-  | { decision: "allow"; scope: ApprovalScope }
-  | { decision: "deny"; reason: string };
+export type GateOutcome = { decision: "allow"; scope: ApprovalScope } | { decision: "deny"; reason: string };
 
 export interface InteractionGatesOptions {
   emit: (event: SessionEvent) => void;
@@ -257,9 +255,7 @@ function noApproverReason(request: PermissionGateRequest): string {
 function denialReason(request: PermissionGateRequest, decision: PermissionDecision): string {
   switch (decision) {
     case "rejected":
-      return request.deniedSubject
-        ? `Denied by user: ${request.deniedSubject}`
-        : "Denied by user";
+      return request.deniedSubject ? `Denied by user: ${request.deniedSubject}` : "Denied by user";
     case "cancelled":
       return "Denied: the approval request was cancelled before anyone answered.";
     default:

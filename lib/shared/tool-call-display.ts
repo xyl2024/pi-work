@@ -2,21 +2,17 @@ import { getFileName, joinFilePath, normalizeFilePathSlashes } from "./file-path
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./subagent";
 import { CELEBRATE_TOOL_NAME } from "./celebrate-tool-types";
 import { ASK_USER_QUESTIONS_TOOL_NAME } from "./ask-user-questions-tool-types";
-import { WAIT_COMMAND_TOOL_NAME, type BackgroundCommandStatus, type WaitCommandDetails } from "./wait-command-tool-types";
+import {
+  WAIT_COMMAND_TOOL_NAME,
+  type BackgroundCommandStatus,
+  type WaitCommandDetails,
+} from "./wait-command-tool-types";
 import { PI_WORK_UI_TOOL_NAME } from "./pi-work-ui-tool-types";
 import { formatToolDuration } from "./tool-duration";
 import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION } from "./pi-work-call-actions";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
-import {
-  extractEditDiffStats,
-  extractWriteDiffStats,
-  type ToolDiffStats,
-} from "./tool-diff-stats";
-import type {
-  TextContent,
-  ToolCallContent,
-  ToolResultMessage,
-} from "./types";
+import { extractEditDiffStats, extractWriteDiffStats, type ToolDiffStats } from "./tool-diff-stats";
+import type { TextContent, ToolCallContent, ToolResultMessage } from "./types";
 
 export type ToolCallKind = "read" | "file-mutation" | "shell" | "other";
 
@@ -92,8 +88,12 @@ function subagentLabelKey(toolName: string, input: unknown): string {
 function subagentActionOf(input: unknown): SubagentAction | null {
   if (!input || typeof input !== "object") return null;
   const action = (input as Record<string, unknown>).action;
-  return action === "spawn" || action === "continue" || action === "wait"
-    || action === "cancel" || action === "list" || action === "get"
+  return action === "spawn" ||
+    action === "continue" ||
+    action === "wait" ||
+    action === "cancel" ||
+    action === "list" ||
+    action === "get"
     ? action
     : null;
 }
@@ -228,11 +228,45 @@ export interface WaitCommandJobView {
 }
 
 export type ToolPanel =
-  | { kind: "shell"; cwdName: string; timeout: string | null; command: string; language: "bash" | "powershell"; output: string | null; outputEmpty: boolean; jobId: string | null }
-  | { kind: "wait-command"; jobId: string | null; state: BackgroundCommandStatus | null; exitCode: number | null; elapsed: string | null; output: string | null; outputEmpty: boolean; fullOutputPath: string | null; jobs: WaitCommandJobView[] }
+  | {
+      kind: "shell";
+      cwdName: string;
+      timeout: string | null;
+      command: string;
+      language: "bash" | "powershell";
+      output: string | null;
+      outputEmpty: boolean;
+      jobId: string | null;
+    }
+  | {
+      kind: "wait-command";
+      jobId: string | null;
+      state: BackgroundCommandStatus | null;
+      exitCode: number | null;
+      elapsed: string | null;
+      output: string | null;
+      outputEmpty: boolean;
+      fullOutputPath: string | null;
+      jobs: WaitCommandJobView[];
+    }
   | { kind: "diff"; path: string; lines: DiffLine[] }
-  | { kind: "text"; headerLabel: string; headerTitle: string | null; headerSub: string | null; body: string | null; bodyEmpty: boolean }
-  | { kind: "subagent"; headerLabel: string; headerSub: string | null; timeout: string | null; prompt: string | null; body: string | null; bodyEmpty: boolean }
+  | {
+      kind: "text";
+      headerLabel: string;
+      headerTitle: string | null;
+      headerSub: string | null;
+      body: string | null;
+      bodyEmpty: boolean;
+    }
+  | {
+      kind: "subagent";
+      headerLabel: string;
+      headerSub: string | null;
+      timeout: string | null;
+      prompt: string | null;
+      body: string | null;
+      bodyEmpty: boolean;
+    }
   | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
 
 export interface ToolCallView {
@@ -284,10 +318,7 @@ function toolRegistryEntry(
   return TOOL_REGISTRY[block.toolName] ?? null;
 }
 
-function waitCommandSummary(
-  panel: Extract<ToolPanel, { kind: "wait-command" }>,
-  translate: ToolTranslator,
-): string {
+function waitCommandSummary(panel: Extract<ToolPanel, { kind: "wait-command" }>, translate: ToolTranslator): string {
   if (panel.jobId !== null) return panel.jobId;
   return panel.jobs.length === 0
     ? translate("No background jobs")
@@ -341,17 +372,17 @@ export function buildDiffLines(toolName: string, input: Record<string, unknown>)
     return content.split("\n").map((text) => ({ kind: "added", text: text.replace(/\r$/, "") }));
   }
 
-  const edits = Array.isArray(input.edits)
-    ? input.edits
-    : [{ oldText: input.oldText, newText: input.newText }];
+  const edits = Array.isArray(input.edits) ? input.edits : [{ oldText: input.oldText, newText: input.newText }];
   const lines: DiffLine[] = [];
   for (const edit of edits) {
     if (!edit || typeof edit !== "object") continue;
     const item = edit as Record<string, unknown>;
     const oldText = typeof item.oldText === "string" ? item.oldText : "";
     const newText = typeof item.newText === "string" ? item.newText : "";
-    if (oldText !== "") for (const text of oldText.split("\n")) lines.push({ kind: "removed", text: text.replace(/\r$/, "") });
-    if (newText !== "") for (const text of newText.split("\n")) lines.push({ kind: "added", text: text.replace(/\r$/, "") });
+    if (oldText !== "")
+      for (const text of oldText.split("\n")) lines.push({ kind: "removed", text: text.replace(/\r$/, "") });
+    if (newText !== "")
+      for (const text of newText.split("\n")) lines.push({ kind: "added", text: text.replace(/\r$/, "") });
   }
   return lines;
 }
@@ -406,7 +437,7 @@ function copyTextOfPanel(panel: ToolPanel): string {
     case "wait-command":
       return panel.jobId === null
         ? panel.jobs.map((job) => `${job.jobId} ${job.state} ${job.elapsed} ${job.command}`).join("\n")
-        : panel.output ?? "";
+        : (panel.output ?? "");
     case "diff":
       return panel.lines.map((line) => `${line.kind === "added" ? "+" : "-"}${line.text}`).join("\n");
     case "text":
@@ -429,7 +460,8 @@ const WAIT_COMMAND_HEAD_PREFIX = "Background job ";
 const WAIT_COMMAND_LIST_HEADER = "Background jobs in this session";
 const WAIT_COMMAND_EMPTY_LIST = "No background jobs in this session.";
 const WAIT_COMMAND_NO_NEW_OUTPUT = "(no new output)";
-const WAIT_COMMAND_TRUNCATION_PATTERN = /\n*\(The new output was truncated to the first [\d.]+KB\. Full output: (.+?)\)\s*$/;
+const WAIT_COMMAND_TRUNCATION_PATTERN =
+  /\n*\(The new output was truncated to the first [\d.]+KB\. Full output: (.+?)\)\s*$/;
 const WAIT_COMMAND_EXITED_PATTERN = /^exited \(code (\d+)\)$/;
 const WAIT_COMMAND_LIST_ROW_PATTERN = /^- (\S+) {2}(.+?) {2}(\S+) {2}(.*)$/;
 
@@ -456,9 +488,8 @@ function waitCommandBodyOf(text: string): { output: string | null; fullOutputPat
   const truncation = text.match(WAIT_COMMAND_TRUNCATION_PATTERN);
   const withoutHint = truncation ? text.slice(0, truncation.index) : text;
   const newline = withoutHint.indexOf("\n");
-  const body = withoutHint.startsWith(WAIT_COMMAND_HEAD_PREFIX) && newline >= 0
-    ? withoutHint.slice(newline + 1)
-    : withoutHint;
+  const body =
+    withoutHint.startsWith(WAIT_COMMAND_HEAD_PREFIX) && newline >= 0 ? withoutHint.slice(newline + 1) : withoutHint;
   const output = body.trim() === "" ? null : body.trim();
   return { output, fullOutputPath: truncation?.[1] ?? null };
 }
@@ -577,9 +608,10 @@ export function describeToolCall(
   { cwd, t }: { cwd?: string | null; t: ToolTranslator },
 ): ToolCallView {
   const entry = toolRegistryEntry(block);
-  const labelKey = block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME
-    ? subagentLabelKey(block.toolName, block.input)
-    : entry?.label ?? null;
+  const labelKey =
+    block.toolName === SUBAGENT_TOOL_NAME || block.toolName === LEGACY_SPAWN_SUBAGENT_TOOL_NAME
+      ? subagentLabelKey(block.toolName, block.input)
+      : (entry?.label ?? null);
   const path = resolveToolPath(block.input?.path, cwd);
   const status = toolCallStatus(result);
   const body = result ? extractToolResultContent(result).text : null;

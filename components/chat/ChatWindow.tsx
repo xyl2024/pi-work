@@ -1,11 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type {
-  AgentMessage,
-  SessionInfo,
-  ToolSelection,
-} from "@/lib/shared/types";
+import type { AgentMessage, SessionInfo, ToolSelection } from "@/lib/shared/types";
 import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import {
@@ -16,7 +12,13 @@ import {
 } from "@/lib/shared/streaming-snapshot";
 import { useSessionSourceState, useSessionStreaming } from "@/hooks/useSessionSource";
 import { getChatBottomFrostMaskStyle } from "@/lib/shared/chatBottomFrostMask";
-import { branchAnchorEntryId, buildChatTimeline, buildTimelineDividers, indexToolResults, isVisibleChatMessage } from "@/lib/shared/chat-timeline";
+import {
+  branchAnchorEntryId,
+  buildChatTimeline,
+  buildTimelineDividers,
+  indexToolResults,
+  isVisibleChatMessage,
+} from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
   decidePrepend,
@@ -59,7 +61,14 @@ import type { SlashResource } from "@/lib/shared/slash-commands";
 import { deliverPendingUsageSend } from "@/lib/client/usage-command";
 import { setToolCallScrollCallback } from "@/hooks/toolCallScrollStore";
 import { SessionSearch } from "../sessions/SessionSearch";
-import { phaseLabel, phaseLoaderVariant, isGroupAnchor, findFinalAssistantIndex, hasDisplayableProcessMessage, carriesPiWorkUiCard } from "./chat-window/utils";
+import {
+  phaseLabel,
+  phaseLoaderVariant,
+  isGroupAnchor,
+  findFinalAssistantIndex,
+  hasDisplayableProcessMessage,
+  carriesPiWorkUiCard,
+} from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
 import { createFirstAssistantAnnouncer } from "@/lib/client/first-assistant-announcer";
@@ -97,17 +106,8 @@ interface Props {
   onSessionInfoLoaded?: (session: SessionInfo) => void;
   onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
   onOpenSkillsPanel?: () => void;
-  onDraftChange?: (draft: {
-    dirty: boolean;
-    text: string;
-    imageCount: number;
-    cursorPosition: number;
-  }) => void;
-  onAgentStatusChange?: (status: {
-    running: boolean;
-    streaming: boolean;
-    error: string | null;
-  }) => void;
+  onDraftChange?: (draft: { dirty: boolean; text: string; imageCount: number; cursorPosition: number }) => void;
+  onAgentStatusChange?: (status: { running: boolean; streaming: boolean; error: string | null }) => void;
   textSelectionEnabled?: boolean;
   attachFiles?: boolean;
   voiceInputEnabled?: boolean;
@@ -118,28 +118,98 @@ interface Props {
   askUserQuestionsCards?: boolean;
 }
 
-function ChatWindowContent({ source, tabId, isActive = true, foreground = true, session, newSessionCwd, onFirstAssistantReady, chatInputRef, scrollToEntryId, onScrollComplete, onNewSessionRequest, onUsageRequest, usageSendSignal = 0, takePendingUsageSend, restorePendingUsageSend, onOpenSession, cwd, onCwdChange, onRenameCompleted, onSessionNameChange, onSessionInfoLoaded, onOpenFile, onOpenSkillsPanel, onDraftChange, onAgentStatusChange, textSelectionEnabled = true, attachFiles = true, voiceInputEnabled = true, slashMenu = true, dragDrop = true, notifyChannels = true, permissionCard = false, askUserQuestionsCards = true }: Props) {
+function ChatWindowContent({
+  source,
+  tabId,
+  isActive = true,
+  foreground = true,
+  session,
+  newSessionCwd,
+  onFirstAssistantReady,
+  chatInputRef,
+  scrollToEntryId,
+  onScrollComplete,
+  onNewSessionRequest,
+  onUsageRequest,
+  usageSendSignal = 0,
+  takePendingUsageSend,
+  restorePendingUsageSend,
+  onOpenSession,
+  cwd,
+  onCwdChange,
+  onRenameCompleted,
+  onSessionNameChange,
+  onSessionInfoLoaded,
+  onOpenFile,
+  onOpenSkillsPanel,
+  onDraftChange,
+  onAgentStatusChange,
+  textSelectionEnabled = true,
+  attachFiles = true,
+  voiceInputEnabled = true,
+  slashMenu = true,
+  dragDrop = true,
+  notifyChannels = true,
+  permissionCard = false,
+  askUserQuestionsCards = true,
+}: Props) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
-  const showToast = useCallback((notification: Parameters<typeof toast.show>[0]) => {
-    if (isActiveRef.current) toast.show(notification);
-  }, [toast]);
+  const showToast = useCallback(
+    (notification: Parameters<typeof toast.show>[0]) => {
+      if (isActiveRef.current) toast.show(notification);
+    },
+    [toast],
+  );
   const [slashResources, setSlashResources] = useState<SlashResource[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const sessionInfoReportedRef = useRef<string | null>(null);
 
   const state = useSessionSourceState(source);
   const {
-    sessionId: currentSessionId, sessionInfo, loading, error, runtimeError, isNew, messages, entryIds,
-    entryTimestamps, compactionPoints, changeMarkers, inFlightToolResults, activeLeafId,
-    isRunning: agentRunning, isStreaming, agentPhase, retryInfo, displayModel: displayModelValue,
-    modelList, modelNames, modelIcons, modelThinkingLevels, modelThinkingLevelMaps, thinkingLevel,
-    sandboxPolicy, isBackgroundSession, executionOwnership, toolSelection, availableTools, toolsLoading, toolsError,
-    userMessageHistory, suggestedPrompt, subagentRefreshKey, contextUsage, sessionStats,
-    contextComposition, newSessionModel, pendingPermission,
-    askUserQuestions, askUserQuestionAnswers,
+    sessionId: currentSessionId,
+    sessionInfo,
+    loading,
+    error,
+    runtimeError,
+    isNew,
+    messages,
+    entryIds,
+    entryTimestamps,
+    compactionPoints,
+    changeMarkers,
+    inFlightToolResults,
+    activeLeafId,
+    isRunning: agentRunning,
+    isStreaming,
+    agentPhase,
+    retryInfo,
+    displayModel: displayModelValue,
+    modelList,
+    modelNames,
+    modelIcons,
+    modelThinkingLevels,
+    modelThinkingLevelMaps,
+    thinkingLevel,
+    sandboxPolicy,
+    isBackgroundSession,
+    executionOwnership,
+    toolSelection,
+    availableTools,
+    toolsLoading,
+    toolsError,
+    userMessageHistory,
+    suggestedPrompt,
+    subagentRefreshKey,
+    contextUsage,
+    sessionStats,
+    contextComposition,
+    newSessionModel,
+    pendingPermission,
+    askUserQuestions,
+    askUserQuestionAnswers,
   } = state;
   const handleAskUserQuestionsSubmit = useCallback(
     (toolCallId: string, answers: AskUserQuestionAnswer[]) =>
@@ -183,10 +253,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   );
   const handleAbort = useCallback(() => source.abort(), [source]);
   const handleNavigate = useMemo(
-    () =>
-      source.navigate
-        ? (entryId: string) => source.navigate?.(entryId) ?? Promise.resolve()
-        : undefined,
+    () => (source.navigate ? (entryId: string) => source.navigate?.(entryId) ?? Promise.resolve() : undefined),
     [source],
   );
   const handleModelChange = useCallback(
@@ -195,31 +262,33 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   );
   const handleThinkingLevelChange = useMemo(
     () =>
-      source.selectThinkingLevel
-        ? (level: ThinkingLevelOption) => source.selectThinkingLevel?.(level)
-        : undefined,
+      source.selectThinkingLevel ? (level: ThinkingLevelOption) => source.selectThinkingLevel?.(level) : undefined,
     [source],
   );
   const handleSandboxModeChange = useMemo(
-    () =>
-      source.setSandboxMode
-        ? (mode: SandboxMode) => source.setSandboxMode?.(mode)
-        : undefined,
+    () => (source.setSandboxMode ? (mode: SandboxMode) => source.setSandboxMode?.(mode) : undefined),
     [source],
   );
   const handleToolSelectionChange = useMemo(
-    () =>
-      source.selectTools
-        ? (selection: ToolSelection) => source.selectTools?.(selection)
-        : undefined,
+    () => (source.selectTools ? (selection: ToolSelection) => source.selectTools?.(selection) : undefined),
     [source],
   );
   const ensureAvailableTools = useMemo(
-    () => (source.ensureTools ? async () => { await source.ensureTools?.(); } : undefined),
+    () =>
+      source.ensureTools
+        ? async () => {
+            await source.ensureTools?.();
+          }
+        : undefined,
     [source],
   );
   const handleCompact = useMemo(
-    () => (source.compact ? async () => { await source.compact?.(); } : undefined),
+    () =>
+      source.compact
+        ? async () => {
+            await source.compact?.();
+          }
+        : undefined,
     [source],
   );
 
@@ -236,7 +305,15 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
         consumedUsageSendSignalRef.current = usageSendSignal;
       },
     });
-  }, [usageSendSignal, tabId, newSessionCwd, newSessionModel, takePendingUsageSend, restorePendingUsageSend, handleSend]);
+  }, [
+    usageSendSignal,
+    tabId,
+    newSessionCwd,
+    newSessionModel,
+    takePendingUsageSend,
+    restorePendingUsageSend,
+    handleSend,
+  ]);
 
   const sendPromptHandler = useMemo<PiWorkUiReplyHandler | undefined>(
     () =>
@@ -273,18 +350,19 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     source,
     (snapshot) => snapshot.isStreaming && isStreamingToolCallMessage(snapshot.streamingMessage),
   );
-  const streamingToolCall = useSessionStreaming(
-    source,
-    (snapshot) => (snapshot.isStreaming ? streamingToolCallBlock(snapshot.streamingMessage) : null),
+  const streamingToolCall = useSessionStreaming(source, (snapshot) =>
+    snapshot.isStreaming ? streamingToolCallBlock(snapshot.streamingMessage) : null,
   );
-  const streamingStoreIsError = useSessionStreaming(
-    source,
-    (snapshot) => isStreamingErrorMessage(snapshot.streamingMessage),
+  const streamingStoreIsError = useSessionStreaming(source, (snapshot) =>
+    isStreamingErrorMessage(snapshot.streamingMessage),
   );
   const streamingStoreHasContent = useSessionStreaming(source, (snapshot) => snapshot.hasContent);
-  const handleQuoteSelection = useCallback((text: string) => {
-    chatInputRef?.current?.insertText(`> ${text}\n\n`);
-  }, [chatInputRef]);
+  const handleQuoteSelection = useCallback(
+    (text: string) => {
+      chatInputRef?.current?.insertText(`> ${text}\n\n`);
+    },
+    [chatInputRef],
+  );
 
   useEffect(() => {
     onAgentStatusChange?.({
@@ -329,49 +407,54 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     [onOpenFile],
   );
 
-  const handleExport = useCallback(async (format: SessionExportFormat) => {
-    if (!currentSessionId || isExporting) return;
-    setIsExporting(true);
-    try {
-      const params = new URLSearchParams();
-      if (activeLeafId) params.set("leafId", activeLeafId);
-      if (locale) params.set("locale", locale);
-      params.set("format", format);
-      const qs = params.toString();
-      const url = `/api/sessions/${encodeURIComponent(currentSessionId)}/export${qs ? `?${qs}` : ""}`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        const { error } = (await res.json().catch(() => ({ error: "" }))) as { error?: string };
-        throw new Error(error || `status ${res.status}`);
+  const handleExport = useCallback(
+    async (format: SessionExportFormat) => {
+      if (!currentSessionId || isExporting) return;
+      setIsExporting(true);
+      try {
+        const params = new URLSearchParams();
+        if (activeLeafId) params.set("leafId", activeLeafId);
+        if (locale) params.set("locale", locale);
+        params.set("format", format);
+        const qs = params.toString();
+        const url = `/api/sessions/${encodeURIComponent(currentSessionId)}/export${qs ? `?${qs}` : ""}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          const { error } = (await res.json().catch(() => ({ error: "" }))) as { error?: string };
+          throw new Error(error || `status ${res.status}`);
+        }
+        const blob = await res.blob();
+        const cd = res.headers.get("content-disposition") ?? "";
+        let filename = `session-${currentSessionId.slice(0, 8)}.${sessionExportExtension(format)}`;
+        const mStar = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+        if (mStar) {
+          try {
+            filename = decodeURIComponent(mStar[1]);
+          } catch {}
+        } else {
+          const mPlain = /filename="?([^";]+)"?/i.exec(cd);
+          if (mPlain) filename = mPlain[1];
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        showToast({ kind: "success", message: t("Exported") });
+      } catch (error) {
+        showToast({
+          kind: "error",
+          message: `${t("Export failed")}: ${error instanceof Error ? error.message : String(error)}`,
+        });
+      } finally {
+        setIsExporting(false);
       }
-      const blob = await res.blob();
-      const cd = res.headers.get("content-disposition") ?? "";
-      let filename = `session-${currentSessionId.slice(0, 8)}.${sessionExportExtension(format)}`;
-      const mStar = /filename\*=UTF-8''([^;]+)/i.exec(cd);
-      if (mStar) {
-        try { filename = decodeURIComponent(mStar[1]); } catch {}
-      } else {
-        const mPlain = /filename="?([^";]+)"?/i.exec(cd);
-        if (mPlain) filename = mPlain[1];
-      }
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-      showToast({ kind: "success", message: t("Exported") });
-    } catch (error) {
-      showToast({
-        kind: "error",
-        message: `${t("Export failed")}: ${error instanceof Error ? error.message : String(error)}`,
-      });
-    } finally {
-      setIsExporting(false);
-    }
-  }, [currentSessionId, activeLeafId, locale, isExporting, showToast, t]);
+    },
+    [currentSessionId, activeLeafId, locale, isExporting, showToast, t],
+  );
 
   const userScrolledUpRef = useRef(false);
   const initialScrollDoneRef = useRef(false);
@@ -420,9 +503,12 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     setCollapseNonce((n) => n + 1);
   }, []);
 
-  const onDrop = useCallback((files: File[]) => {
-    chatInputRef?.current?.addImages(files);
-  }, [chatInputRef]);
+  const onDrop = useCallback(
+    (files: File[]) => {
+      chatInputRef?.current?.addImages(files);
+    },
+    [chatInputRef],
+  );
 
   const dragDropState = useDragDrop(onDrop);
   const isDragOver = dragDrop && dragDropState.isDragOver;
@@ -461,10 +547,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
 
   const applyJumpScroll = useCallback(
     (visibleIndex: number): boolean => {
-      const applied = jumpScrollToRow(
-        messageRefs.current[visibleIndex],
-        scrollContainerRef.current,
-      );
+      const applied = jumpScrollToRow(messageRefs.current[visibleIndex], scrollContainerRef.current);
       if (applied) reengageScrollFollow();
       return applied;
     },
@@ -549,17 +632,17 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     });
   }, [timeline, entryIds, compactionPoints, changeMarkers]);
 
-  const trailingChangeNodes = trailingChangeMarkers.map((marker) => (
-    marker.kind === "model"
-      ? (
-        <ChangeDivider
-          key={`change-tail-${marker.entryId}`}
-          {...marker}
-          modelName={modelDisplayName(modelNames, marker.provider, marker.modelId)}
-        />
-      )
-      : <ChangeDivider key={`change-tail-${marker.entryId}`} {...marker} />
-  ));
+  const trailingChangeNodes = trailingChangeMarkers.map((marker) =>
+    marker.kind === "model" ? (
+      <ChangeDivider
+        key={`change-tail-${marker.entryId}`}
+        {...marker}
+        modelName={modelDisplayName(modelNames, marker.provider, marker.modelId)}
+      />
+    ) : (
+      <ChangeDivider key={`change-tail-${marker.entryId}`} {...marker} />
+    ),
+  );
 
   const optimisticCompactionMessageIdx = useMemo(() => {
     if (trailingCompactionPoints.length === 0) return -1;
@@ -567,22 +650,29 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     return messages[idx] ? idx : -1;
   }, [entryIds, messages, trailingCompactionPoints]);
 
-  const trailingCompactionNodes = optimisticCompactionMessageIdx === -1
-    ? trailingCompactionPoints.map((point) => (
-        <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />
-      ))
-    : [];
+  const trailingCompactionNodes =
+    optimisticCompactionMessageIdx === -1
+      ? trailingCompactionPoints.map((point) => <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />)
+      : [];
   const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes];
 
   const hasCollapsible = useMemo(
-    () => messages.some((m) => hasDisplayableProcessMessage(m) || (m.role === "assistant" && (m.content ?? []).some((b) => b.type === "thinking" || b.type === "toolCall"))),
+    () =>
+      messages.some(
+        (m) =>
+          hasDisplayableProcessMessage(m) ||
+          (m.role === "assistant" && (m.content ?? []).some((b) => b.type === "thinking" || b.type === "toolCall")),
+      ),
     [messages],
   );
   const collapseAllEnabled = hasCollapsible && !agentRunning;
 
   let lastUserIdx = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].role === "user") { lastUserIdx = i; break; }
+    if (messages[i].role === "user") {
+      lastUserIdx = i;
+      break;
+    }
   }
   const liveTurnActive = agentRunning && agentPhase?.kind !== "compacting" && lastUserIdx !== -1;
 
@@ -591,7 +681,11 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     transcriptRef: scrollContainerRef,
     userMessageRef: lastUserMsgRef,
   });
-  const { handleResume: handleStreamingScrollResume, handleHeightIncrease: handleStreamingHeightIncrease, handlePause: pauseScrollFollow } = scrollFollow;
+  const {
+    handleResume: handleStreamingScrollResume,
+    handleHeightIncrease: handleStreamingHeightIncrease,
+    handlePause: pauseScrollFollow,
+  } = scrollFollow;
   const {
     maxHeight: streamingViewportMaxHeight,
     recalculate: recalculateStreamingViewportHeight,
@@ -601,14 +695,17 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     handleStreamingScrollResume();
     recalculateStreamingViewportHeight();
   }, [handleStreamingScrollResume, recalculateStreamingViewportHeight]);
-  const handleStreamingViewportHeightIncrease = useCallback((heightDelta: number) => {
-    if (didUserMessageGrow()) {
-      pauseScrollFollow();
-    } else {
-      handleStreamingHeightIncrease(heightDelta);
-    }
-    recalculateStreamingViewportHeight();
-  }, [didUserMessageGrow, handleStreamingHeightIncrease, pauseScrollFollow, recalculateStreamingViewportHeight]);
+  const handleStreamingViewportHeightIncrease = useCallback(
+    (heightDelta: number) => {
+      if (didUserMessageGrow()) {
+        pauseScrollFollow();
+      } else {
+        handleStreamingHeightIncrease(heightDelta);
+      }
+      recalculateStreamingViewportHeight();
+    },
+    [didUserMessageGrow, handleStreamingHeightIncrease, pauseScrollFollow, recalculateStreamingViewportHeight],
+  );
 
   const lastUserTimestamp = lastUserIdx !== -1 ? messages[lastUserIdx]?.timestamp : undefined;
   const [turnStartedAt, setTurnStartedAt] = useState<number | null>(null);
@@ -631,14 +728,17 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }, [liveTurnActive, streamingStoreHasContent]);
 
   const { highlightEntryId: jumpHighlightEntryId, flash: flashJumpHighlight } = useJumpHighlight();
-  const handleScrollToToolCall = useCallback((toolCallId: string) => {
-    const idx = timeline.toolCallVisibleIndices.get(toolCallId);
-    if (idx === undefined) return;
-    revealVisibleIndex(idx);
-    const sessionIndex = timeline.sessionIndexOfVisible(idx);
-    const entryId = sessionIndex === null ? null : entryIds[sessionIndex] ?? null;
-    flashJumpHighlight(entryId);
-  }, [timeline, entryIds, flashJumpHighlight, revealVisibleIndex]);
+  const handleScrollToToolCall = useCallback(
+    (toolCallId: string) => {
+      const idx = timeline.toolCallVisibleIndices.get(toolCallId);
+      if (idx === undefined) return;
+      revealVisibleIndex(idx);
+      const sessionIndex = timeline.sessionIndexOfVisible(idx);
+      const entryId = sessionIndex === null ? null : (entryIds[sessionIndex] ?? null);
+      flashJumpHighlight(entryId);
+    },
+    [timeline, entryIds, flashJumpHighlight, revealVisibleIndex],
+  );
 
   useEffect(() => {
     if (!isActive) return;
@@ -647,9 +747,8 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }, [isActive, handleScrollToToolCall, tabId]);
 
   const isEmptyNew = isNew && messages.length === 0 && !isStreaming && !agentRunning;
-  const streamingErrorAlreadyRendered = streamingStoreIsError && messages.some((message) =>
-    message.role === "assistant" && message.stopReason === "error",
-  );
+  const streamingErrorAlreadyRendered =
+    streamingStoreIsError && messages.some((message) => message.role === "assistant" && message.stopReason === "error");
   const isStreamingThinking = isStreaming && streamingStoreIsThinking;
   const turnActivity = isStreamingThinking ? (
     <LoadingState label={t("Thinking...")} variant="dot-pulse" elapsedSince={turnElapsedSince} />
@@ -663,7 +762,13 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
           : {
               kind: "running_tools",
               tools: streamingToolCall
-                ? [{ id: streamingToolCall.toolCallId, name: streamingToolCall.toolName, args: streamingToolCall.input }]
+                ? [
+                    {
+                      id: streamingToolCall.toolCallId,
+                      name: streamingToolCall.toolName,
+                      args: streamingToolCall.input,
+                    },
+                  ]
                 : [],
             },
         t,
@@ -672,7 +777,11 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
       elapsedSince={turnElapsedSince}
     />
   ) : agentRunning ? (
-    <LoadingState label={phaseLabel(agentPhase, t)} variant={phaseLoaderVariant(agentPhase)} elapsedSince={turnElapsedSince} />
+    <LoadingState
+      label={phaseLabel(agentPhase, t)}
+      variant={phaseLoaderVariant(agentPhase)}
+      elapsedSince={turnElapsedSince}
+    />
   ) : null;
 
   const availableThinkingLevels = displayModelValue
@@ -690,12 +799,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   }, [sessionId]);
   const confirm = useOptionalConfirm();
 
-  const {
-    isAutoNaming,
-    canAutoName,
-    handleAutoName,
-    handleFirstAssistantReady,
-  } = useAutoNaming({
+  const { isAutoNaming, canAutoName, handleAutoName, handleFirstAssistantReady } = useAutoNaming({
     session,
     agentRunning,
     firstUserMessageText,
@@ -712,35 +816,38 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
       handleFirstAssistantReady();
     }
   }, [firstAssistantAnnouncer, currentSessionId, messages, handleFirstAssistantReady]);
-  const headerActions = useMemo(() => ({
-    onExport: handleExport,
-    exportVisible: Boolean(session) && !agentRunning,
-    isExporting,
-    onAutoName: handleAutoName,
-    autoNameVisible: Boolean(session) && !agentRunning,
-    canAutoName,
-    isAutoNaming,
-    onCompact: handleCompactClick,
-    compactVisible: Boolean(session) && !agentRunning && Boolean(handleCompact),
-    isCompacting: agentPhase?.kind === "compacting",
-    compactDisabled: agentRunning,
-    onSetNotifyChannel: setNotifyChannel,
-    notifyVisible: Boolean(session),
-    currentNotifyChannelId: boundChannelId,
-  }), [
-    agentRunning,
-    handleExport,
-    session,
-    isExporting,
-    handleAutoName,
-    canAutoName,
-    isAutoNaming,
-    handleCompactClick,
-    handleCompact,
-    agentPhase,
-    setNotifyChannel,
-    boundChannelId,
-  ]);
+  const headerActions = useMemo(
+    () => ({
+      onExport: handleExport,
+      exportVisible: Boolean(session) && !agentRunning,
+      isExporting,
+      onAutoName: handleAutoName,
+      autoNameVisible: Boolean(session) && !agentRunning,
+      canAutoName,
+      isAutoNaming,
+      onCompact: handleCompactClick,
+      compactVisible: Boolean(session) && !agentRunning && Boolean(handleCompact),
+      isCompacting: agentPhase?.kind === "compacting",
+      compactDisabled: agentRunning,
+      onSetNotifyChannel: setNotifyChannel,
+      notifyVisible: Boolean(session),
+      currentNotifyChannelId: boundChannelId,
+    }),
+    [
+      agentRunning,
+      handleExport,
+      session,
+      isExporting,
+      handleAutoName,
+      canAutoName,
+      isAutoNaming,
+      handleCompactClick,
+      handleCompact,
+      agentPhase,
+      setNotifyChannel,
+      boundChannelId,
+    ],
+  );
 
   useEffect(() => {
     if (!isActive) return;
@@ -768,7 +875,9 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
     const controller = new AbortController();
     const params = sessionId
       ? `sessionId=${encodeURIComponent(sessionId)}`
-      : newSessionCwd ? `cwd=${encodeURIComponent(newSessionCwd)}` : "";
+      : newSessionCwd
+        ? `cwd=${encodeURIComponent(newSessionCwd)}`
+        : "";
 
     if (!params) {
       setSlashResources([]);
@@ -779,7 +888,7 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
       try {
         const response = await fetch(`/api/slash-commands?${params}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json() as { commands?: SlashResource[] };
+        const data = (await response.json()) as { commands?: SlashResource[] };
         if (!controller.signal.aborted) setSlashResources(data.commands ?? []);
       } catch (error) {
         if (controller.signal.aborted || (error as { name?: string }).name === "AbortError") return;
@@ -805,7 +914,9 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
       .catch(() => {
         if (!cancelled) setUsername(null);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const chatInputElement = (
@@ -866,517 +977,600 @@ function ChatWindowContent({ source, tabId, isActive = true, foreground = true, 
   );
 
   if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center text-text-muted">
-        {t("Loading session...")}
-      </div>
-    );
+    return <div className="flex h-full items-center justify-center text-text-muted">{t("Loading session...")}</div>;
   }
 
   if (error) {
-    return (
-      <div className="flex h-full items-center justify-center text-red-400">
-        {error}
-      </div>
-    );
+    return <div className="flex h-full items-center justify-center text-red-400">{error}</div>;
   }
 
   return (
     <AskUserQuestionsRuntimeProvider value={askUserQuestionsRuntime}>
-    {askUserQuestionsCards && <style>{ASK_PANEL_STYLES}</style>}
-    <div
-      className="relative flex h-full flex-col overflow-hidden"
-      onDragEnter={handleDragEnter}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-    >
-      <TextSelectionToolbar
-        state={selection}
-        onQuote={handleQuoteSelection}
-        onHide={selection.hide}
-      />
-      {isDragOver && (
-        <div className="pointer-events-none absolute inset-0 z-50 flex animate-[drop-zone-in_0.15s_ease_both] items-center justify-center bg-[var(--accent-soft)] backdrop-blur-[1px]">
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            {[0, 0.8, 1.6].map((delay) => (
-              <div
-                key={delay}
-                className="absolute h-[720px] w-[720px] rounded-full border-[1.5px] border-solid border-[var(--accent)] animate-[drop-ripple_2.4s_ease-out_infinite_backwards]"
-                style={{ transformOrigin: "center", animationDelay: `${delay}s` }}
-              />
-            ))}
-          </div>
-          <svg
-            width="280" height="280" viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg"
-            className="shadow-[var(--elevation-2)]"
-          >
-            <rect x="28" y="44" width="84" height="60" rx="8" fill="rgba(37,99,235,0.08)" stroke="rgba(37,99,235,0.50)" strokeWidth="1.8"/>
-            <path d="M36 100 L54 72 L68 88 L80 74 L104 100Z" fill="rgba(37,99,235,0.16)" stroke="rgba(37,99,235,0.40)" strokeWidth="1.4" strokeLinejoin="round"/>
-            <circle cx="96" cy="58" r="8" fill="rgba(37,99,235,0.22)" stroke="rgba(37,99,235,0.55)" strokeWidth="1.6"/>
-            <g stroke="rgba(37,99,235,0.45)" strokeWidth="1.4" strokeLinecap="round">
-              <line x1="96" y1="46" x2="96" y2="43"/>
-              <line x1="96" y1="70" x2="96" y2="73"/>
-              <line x1="84" y1="58" x2="81" y2="58"/>
-              <line x1="108" y1="58" x2="111" y2="58"/>
-              <line x1="87.5" y1="49.5" x2="85.4" y2="47.4"/>
-              <line x1="104.5" y1="66.5" x2="106.6" y2="68.6"/>
-              <line x1="104.5" y1="49.5" x2="106.6" y2="47.4"/>
-              <line x1="87.5" y1="66.5" x2="85.4" y2="68.6"/>
-            </g>
-          </svg>
-        </div>
-      )}
-
-      {permissionCard && pendingPermission && (
-        <PermissionDialog
-          request={{
-            toolCallId: pendingPermission.toolCallId,
-            command: pendingPermission.command,
-            ...(pendingPermission.targetMode ? { targetMode: pendingPermission.targetMode } : {}),
-            ...(pendingPermission.justification ? { justification: pendingPermission.justification } : {}),
-            sessionId: currentSessionId ?? "",
-          }}
-          onDecide={(decision) => {
-            void source.respondPermission(pendingPermission.toolCallId, decision);
-          }}
-        />
-      )}
-      {isEmptyNew ? (
-        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
-          <div className="mb-3 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>
-            <span style={{ fontSize: 22, color: "var(--text)", fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.2 }}>Pi Work</span>
-            <span style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 8 }}>
-              web <span style={{ color: "var(--text)" }}>v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}</span>
-              <span style={{ margin: "0 6px", opacity: 0.5 }}>·</span>
-              pi <span style={{ color: "var(--text)" }}>v{process.env.NEXT_PUBLIC_PI_VERSION ?? "0.0.0"}</span>
-            </span>
-            <span
-              aria-hidden
-              style={{
-                marginTop: 16,
-                fontFamily: "var(--font-sans)",
-                fontSize: 13,
-                fontWeight: 500,
-                color: "var(--text)",
-                lineHeight: 1.5,
-                textAlign: "center",
-                maxWidth: 540,
-                padding: "0 16px",
-              }}
+      {askUserQuestionsCards && <style>{ASK_PANEL_STYLES}</style>}
+      <div
+        className="relative flex h-full flex-col overflow-hidden"
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <TextSelectionToolbar state={selection} onQuote={handleQuoteSelection} onHide={selection.hide} />
+        {isDragOver && (
+          <div className="pointer-events-none absolute inset-0 z-50 flex animate-[drop-zone-in_0.15s_ease_both] items-center justify-center bg-[var(--accent-soft)] backdrop-blur-[1px]">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              {[0, 0.8, 1.6].map((delay) => (
+                <div
+                  key={delay}
+                  className="absolute h-[720px] w-[720px] rounded-full border-[1.5px] border-solid border-[var(--accent)] animate-[drop-ripple_2.4s_ease-out_infinite_backwards]"
+                  style={{ transformOrigin: "center", animationDelay: `${delay}s` }}
+                />
+              ))}
+            </div>
+            <svg
+              width="280"
+              height="280"
+              viewBox="0 0 140 140"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="shadow-[var(--elevation-2)]"
             >
-              {t("Hi, {name}, what shall we create together today?").replace("{name}", username ?? t("Guest"))}
-            </span>
+              <rect
+                x="28"
+                y="44"
+                width="84"
+                height="60"
+                rx="8"
+                fill="rgba(37,99,235,0.08)"
+                stroke="rgba(37,99,235,0.50)"
+                strokeWidth="1.8"
+              />
+              <path
+                d="M36 100 L54 72 L68 88 L80 74 L104 100Z"
+                fill="rgba(37,99,235,0.16)"
+                stroke="rgba(37,99,235,0.40)"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <circle
+                cx="96"
+                cy="58"
+                r="8"
+                fill="rgba(37,99,235,0.22)"
+                stroke="rgba(37,99,235,0.55)"
+                strokeWidth="1.6"
+              />
+              <g stroke="rgba(37,99,235,0.45)" strokeWidth="1.4" strokeLinecap="round">
+                <line x1="96" y1="46" x2="96" y2="43" />
+                <line x1="96" y1="70" x2="96" y2="73" />
+                <line x1="84" y1="58" x2="81" y2="58" />
+                <line x1="108" y1="58" x2="111" y2="58" />
+                <line x1="87.5" y1="49.5" x2="85.4" y2="47.4" />
+                <line x1="104.5" y1="66.5" x2="106.6" y2="68.6" />
+                <line x1="104.5" y1="49.5" x2="106.6" y2="47.4" />
+                <line x1="87.5" y1="66.5" x2="85.4" y2="68.6" />
+              </g>
+            </svg>
           </div>
-          <UsefulTips />
-          <div className="relative w-full">{chatInputElement}</div>
-        </div>
-      ) : (
-      <>
-      <CollapseNonceProvider value={collapseNonce}>
-      <MessageCallMetricsProvider value={messageCallMetrics}>
-      <div className="relative flex flex-1 overflow-hidden">
-        <div ref={scrollContainerRef} data-scroll-wide data-streaming-hide-scroll={liveTurnActive || undefined} onScroll={handleTranscriptScroll} onWheel={scrollFollow.handleWheel} onTouchStart={scrollFollow.handleTouchStart} onTouchMove={scrollFollow.handleTouchMove} onTouchEnd={scrollFollow.handleTouchEnd} onTouchCancel={scrollFollow.handleTouchEnd} style={{ overflowAnchor: "none" }} className="chat-transcript relative flex-1 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-20">
-          <div className="mx-auto max-w-[820px]">
+        )}
 
-            {(() => {
-              const renderOne = (
-                idx: number,
-                opts: {
-                  messageOverride?: AgentMessage;
-                  attachRef?: boolean;
-                  showTimestamp?: boolean;
-                  keySuffix?: string;
-                  inStreamingViewport?: boolean;
-                  afterContent?: React.ReactNode;
-                  onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
-                  readAloud?: boolean;
-                  variant?: "answer" | "process";
-                  spacing?: number;
-                  turnSummary?: TurnCallSummary | null;
-                  hideCards?: boolean;
-                  cardsOnly?: boolean;
-                } = {},
-              ): React.ReactNode => {
-                const msg = opts.messageOverride ?? messages[idx];
-                const anchorEntryId = branchAnchorEntryId(messages, entryIds, idx) ?? undefined;
-                const isVisible = isVisibleChatMessage(msg);
-                const currentRefIdx =
-                  isVisible && opts.attachRef !== false ? timeline.visibleIndexOfSession(idx) : -1;
-                let showTimestamp = opts.showTimestamp ?? false;
-                if (opts.showTimestamp === undefined) {
-                  showTimestamp = false;
-                  if (msg.role === "assistant") {
-                    showTimestamp = true;
-                    for (let j = idx + 1; j < messages.length; j++) {
-                      const r = messages[j].role;
-                      if (r === "user") break;
-                      if (r === "assistant") { showTimestamp = false; break; }
-                    }
-                    if (showTimestamp && isStreaming && idx === messages.length - 1) {
-                      showTimestamp = false;
-                    }
-                  }
-                }
-                const key = `${idx}-${opts.keySuffix ?? ""}`;
-                const view = (
-                  <MessageView
-                    key={key}
-                    message={msg}
-                    toolResults={toolResultsMap}
-                    modelNames={modelNames}
-                    modelIcons={modelIcons}
-                    entryId={entryIds[idx]}
-                    onNavigate={agentRunning ? undefined : handleNavigate}
-                    branchAnchorEntryId={agentRunning ? undefined : anchorEntryId}
-                    onEditContent={(content) => chatInputRef?.current?.insertIfEmpty(content)}
-                    showTimestamp={showTimestamp}
-                    keywords={search.keywords}
-                    highlightEntryId={jumpHighlightEntryId ?? search.highlightEntryId}
-                    isSearchMatch={search.matchedEntryIds.has(entryIds[idx])}
-                    afterContent={opts.afterContent}
-                    onOpenFile={opts.onOpenFile}
-                    cwd={session?.cwd ?? cwd}
-                    sessionId={session?.id ?? null}
-                    readAloud={opts.readAloud}
-                    variant={opts.variant}
-                    spacing={opts.spacing}
-                    turnSummary={opts.turnSummary}
-                    hideCards={opts.hideCards}
-                    cardsOnly={opts.cardsOnly}
-                    onSendPrompt={sendPromptHandler}
-                  />
-                );
-                if (currentRefIdx === -1) return view;
-                return (
+        {permissionCard && pendingPermission && (
+          <PermissionDialog
+            request={{
+              toolCallId: pendingPermission.toolCallId,
+              command: pendingPermission.command,
+              ...(pendingPermission.targetMode ? { targetMode: pendingPermission.targetMode } : {}),
+              ...(pendingPermission.justification ? { justification: pendingPermission.justification } : {}),
+              sessionId: currentSessionId ?? "",
+            }}
+            onDecide={(decision) => {
+              void source.respondPermission(pendingPermission.toolCallId, decision);
+            }}
+          />
+        )}
+        {isEmptyNew ? (
+          <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
+            <div className="mb-3 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>
+              <span
+                style={{
+                  fontSize: 22,
+                  color: "var(--text)",
+                  fontWeight: 700,
+                  letterSpacing: "-0.01em",
+                  lineHeight: 1.2,
+                }}
+              >
+                Pi Work
+              </span>
+              <span style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 8 }}>
+                web <span style={{ color: "var(--text)" }}>v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}</span>
+                <span style={{ margin: "0 6px", opacity: 0.5 }}>·</span>
+                pi <span style={{ color: "var(--text)" }}>v{process.env.NEXT_PUBLIC_PI_VERSION ?? "0.0.0"}</span>
+              </span>
+              <span
+                aria-hidden
+                style={{
+                  marginTop: 16,
+                  fontFamily: "var(--font-sans)",
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: "var(--text)",
+                  lineHeight: 1.5,
+                  textAlign: "center",
+                  maxWidth: 540,
+                  padding: "0 16px",
+                }}
+              >
+                {t("Hi, {name}, what shall we create together today?").replace("{name}", username ?? t("Guest"))}
+              </span>
+            </div>
+            <UsefulTips />
+            <div className="relative w-full">{chatInputElement}</div>
+          </div>
+        ) : (
+          <>
+            <CollapseNonceProvider value={collapseNonce}>
+              <MessageCallMetricsProvider value={messageCallMetrics}>
+                <div className="relative flex flex-1 overflow-hidden">
                   <div
-                    key={key}
-                    ref={(el) => {
-                      messageRefs.current[currentRefIdx] = el;
-                      if (idx === lastUserIdx) { (lastUserMsgRef as { current: HTMLDivElement | null }).current = el; }
-                    }}
-                    className={opts.inStreamingViewport ? "streaming-message-item" : undefined}
+                    ref={scrollContainerRef}
+                    data-scroll-wide
+                    data-streaming-hide-scroll={liveTurnActive || undefined}
+                    onScroll={handleTranscriptScroll}
+                    onWheel={scrollFollow.handleWheel}
+                    onTouchStart={scrollFollow.handleTouchStart}
+                    onTouchMove={scrollFollow.handleTouchMove}
+                    onTouchEnd={scrollFollow.handleTouchEnd}
+                    onTouchCancel={scrollFollow.handleTouchEnd}
+                    style={{ overflowAnchor: "none" }}
+                    className="chat-transcript relative flex-1 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-20"
                   >
-                    {view}
-                  </div>
-                );
-              };
-
-              const rendered: React.ReactNode[] = [];
-              const streamingRendered: React.ReactNode[] = [];
-              const maybeDivider = (idx: number): React.ReactNode => {
-                const nodes: React.ReactNode[] = [];
-                const visibleIndex = timeline.visibleIndexOfSession(idx);
-                const dividers = isVisibleChatMessage(messages[idx]) ? beforeVisible.get(visibleIndex) : undefined;
-                for (const divider of dividers ?? []) {
-                  if (divider.kind === "compaction") {
-                    nodes.push(<CompactionDivider key={`comp-${divider.point.entryId}`} point={divider.point} />);
-                  } else {
-                    const marker = divider.marker;
-                    nodes.push(
-                      marker.kind === "model"
-                        ? (
-                          <ChangeDivider
-                            key={`change-${marker.entryId}`}
-                            {...marker}
-                            modelName={modelDisplayName(modelNames, marker.provider, marker.modelId)}
-                          />
-                        )
-                        : <ChangeDivider key={`change-${marker.entryId}`} {...marker} />,
-                    );
-                  }
-                }
-                if (idx === optimisticCompactionMessageIdx) {
-                  for (const pendingPoint of trailingCompactionPoints) {
-                    nodes.push(<CompactionDivider key={`comp-tail-${pendingPoint.entryId}`} point={pendingPoint} />);
-                  }
-                }
-                if (nodes.length === 0) return null;
-                return <Fragment key={`dividers-${idx}`}>{nodes}</Fragment>;
-              };
-              const windowStartSessionIndex =
-                timeline.sessionIndexOfVisible(transcriptWindow.startVisibleIndex) ?? 0;
-              for (let idx = windowStartSessionIndex; idx < messages.length;) {
-                const div = maybeDivider(idx);
-                if (div) rendered.push(div);
-                const msg = messages[idx];
-                if (!isGroupAnchor(msg)) {
-                  (liveTurnActive && idx > lastUserIdx ? streamingRendered : rendered).push(
-                    renderOne(idx, { inStreamingViewport: liveTurnActive && idx > lastUserIdx }),
-                  );
-                  idx += 1;
-                  continue;
-                }
-
-                const userIdx = idx;
-                let endIdx = userIdx + 1;
-                while (endIdx < messages.length && !isGroupAnchor(messages[endIdx])) {
-                  endIdx += 1;
-                }
-
-                const finalAssistantIdx = findFinalAssistantIndex(messages, userIdx, endIdx);
-                if (finalAssistantIdx === -1) {
-                  for (let i = userIdx; i < endIdx; i++) {
-                    const d = i === userIdx ? null : maybeDivider(i);
-                    if (d) rendered.push(d);
-                    (liveTurnActive && i > lastUserIdx ? streamingRendered : rendered).push(
-                      renderOne(i, {
-                        inStreamingViewport: liveTurnActive && i > lastUserIdx,
-                        spacing: liveTurnActive && i > lastUserIdx ? 8 : i === endIdx - 1 ? 16 : 8,
-                      }),
-                    );
-                  }
-                  idx = endIdx;
-                  continue;
-                }
-
-                rendered.push(renderOne(userIdx));
-
-                const processIndices: number[] = [];
-                for (let i = userIdx + 1; i < finalAssistantIdx; i++) processIndices.push(i);
-
-                const visibleProcessIndices = processIndices.filter((i) =>
-                  hasDisplayableProcessMessage(messages[i]),
-                );
-                const processCount = visibleProcessIndices.length;
-                const cardProcessIndices = visibleProcessIndices.filter((i) => carriesPiWorkUiCard(messages[i]));
-
-                const isCurrentTurnInProgress =
-                  agentRunning &&
-                  agentPhase?.kind !== "compacting" &&
-                  userIdx === lastUserIdx &&
-                  lastUserIdx !== -1;
-
-                const renderProcessNode = (i: number, hideCards = false) => (
-                  <Fragment>
-                    {maybeDivider(i)}
-                    {renderOne(i, {
-                      keySuffix: "process",
-                      variant: "process",
-                      hideCards,
-                      inStreamingViewport: isCurrentTurnInProgress,
-                      spacing: isCurrentTurnInProgress || i < finalAssistantIdx - 1 ? 8 : 16,
-                    })}
-                  </Fragment>
-                );
-
-                if (processCount > 0) {
-                  if (isCurrentTurnInProgress) {
-                    streamingRendered.push(
-                      <Fragment key={`process-${userIdx}`}>
-                        {visibleProcessIndices.map((i) => (
-                          <Fragment key={`proc-${i}`}>{renderProcessNode(i)}</Fragment>
-                        ))}
-                      </Fragment>,
-                    );
-                  } else {
-                    rendered.push(
-                      <ProcessDetailsGroup
-                        key={`process-${userIdx}`}
-                        turnDuration={{
-                          startMs: messages[userIdx].timestamp as number,
-                          endMs: entryTimestamps[finalAssistantIdx],
-                        }}
-                        items={visibleProcessIndices.map((i) => ({
-                          key: `proc-${i}`,
-                          node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
-                        }))}
-                      />,
-                    );
-                    for (const i of cardProcessIndices) {
-                      rendered.push(
-                        <Fragment key={`card-${i}`}>
-                          {renderOne(i, { keySuffix: "cards", cardsOnly: true, attachRef: false })}
-                        </Fragment>,
-                      );
-                    }
-                  }
-                }
-
-                const finalDiv = maybeDivider(finalAssistantIdx);
-                if (finalDiv) (isCurrentTurnInProgress ? streamingRendered : rendered).push(finalDiv);
-                (isCurrentTurnInProgress ? streamingRendered : rendered).push(
-                  renderOne(finalAssistantIdx, {
-                    keySuffix: "answer",
-                    variant: isCurrentTurnInProgress ? "process" : "answer",
-                    spacing: isCurrentTurnInProgress ? 8 : 16,
-                    turnSummary: isCurrentTurnInProgress ? null : turnCallSummaries.get(userIdx) ?? null,
-                    onOpenFile: handleOpenFile,
-                    inStreamingViewport: isCurrentTurnInProgress,
-                    readAloud: !isCurrentTurnInProgress,
-                  }),
-                );
-
-                idx = endIdx;
-              }
-              return (
-                <>
-                  {rendered}
-                  {liveTurnActive && (
-                    <>
-                      {(streamingStartedThisTurn || streamingStoreHasContent || streamingRendered.length > 0 || trailingNodes.length > 0) && (
-                        <StreamingMessageViewport
-                          streaming={source.streaming}
-                          maxHeight={streamingViewportMaxHeight}
-                          userScrollingUpRef={userScrolledUpRef}
-                          onResumeAutoScroll={handleStreamingResumeAutoScroll}
-                          onHeightIncrease={handleStreamingViewportHeightIncrease}
-                        >
-                          {streamingRendered}
-                          {trailingNodes}
-                          {!streamingErrorAlreadyRendered && (
-                            <StreamingBubble
-                              streaming={source.streaming}
+                    <div className="mx-auto max-w-[820px]">
+                      {(() => {
+                        const renderOne = (
+                          idx: number,
+                          opts: {
+                            messageOverride?: AgentMessage;
+                            attachRef?: boolean;
+                            showTimestamp?: boolean;
+                            keySuffix?: string;
+                            inStreamingViewport?: boolean;
+                            afterContent?: React.ReactNode;
+                            onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
+                            readAloud?: boolean;
+                            variant?: "answer" | "process";
+                            spacing?: number;
+                            turnSummary?: TurnCallSummary | null;
+                            hideCards?: boolean;
+                            cardsOnly?: boolean;
+                          } = {},
+                        ): React.ReactNode => {
+                          const msg = opts.messageOverride ?? messages[idx];
+                          const anchorEntryId = branchAnchorEntryId(messages, entryIds, idx) ?? undefined;
+                          const isVisible = isVisibleChatMessage(msg);
+                          const currentRefIdx =
+                            isVisible && opts.attachRef !== false ? timeline.visibleIndexOfSession(idx) : -1;
+                          let showTimestamp = opts.showTimestamp ?? false;
+                          if (opts.showTimestamp === undefined) {
+                            showTimestamp = false;
+                            if (msg.role === "assistant") {
+                              showTimestamp = true;
+                              for (let j = idx + 1; j < messages.length; j++) {
+                                const r = messages[j].role;
+                                if (r === "user") break;
+                                if (r === "assistant") {
+                                  showTimestamp = false;
+                                  break;
+                                }
+                              }
+                              if (showTimestamp && isStreaming && idx === messages.length - 1) {
+                                showTimestamp = false;
+                              }
+                            }
+                          }
+                          const key = `${idx}-${opts.keySuffix ?? ""}`;
+                          const view = (
+                            <MessageView
+                              key={key}
+                              message={msg}
                               toolResults={toolResultsMap}
                               modelNames={modelNames}
                               modelIcons={modelIcons}
+                              entryId={entryIds[idx]}
+                              onNavigate={agentRunning ? undefined : handleNavigate}
+                              branchAnchorEntryId={agentRunning ? undefined : anchorEntryId}
+                              onEditContent={(content) => chatInputRef?.current?.insertIfEmpty(content)}
+                              showTimestamp={showTimestamp}
+                              keywords={search.keywords}
+                              highlightEntryId={jumpHighlightEntryId ?? search.highlightEntryId}
+                              isSearchMatch={search.matchedEntryIds.has(entryIds[idx])}
+                              afterContent={opts.afterContent}
+                              onOpenFile={opts.onOpenFile}
                               cwd={session?.cwd ?? cwd}
-                              onOpenFile={handleOpenFile}
+                              sessionId={session?.id ?? null}
+                              readAloud={opts.readAloud}
+                              variant={opts.variant}
+                              spacing={opts.spacing}
+                              turnSummary={opts.turnSummary}
+                              hideCards={opts.hideCards}
+                              cardsOnly={opts.cardsOnly}
+                              onSendPrompt={sendPromptHandler}
                             />
-                          )}
-                        </StreamingMessageViewport>
+                          );
+                          if (currentRefIdx === -1) return view;
+                          return (
+                            <div
+                              key={key}
+                              ref={(el) => {
+                                messageRefs.current[currentRefIdx] = el;
+                                if (idx === lastUserIdx) {
+                                  (lastUserMsgRef as { current: HTMLDivElement | null }).current = el;
+                                }
+                              }}
+                              className={opts.inStreamingViewport ? "streaming-message-item" : undefined}
+                            >
+                              {view}
+                            </div>
+                          );
+                        };
+
+                        const rendered: React.ReactNode[] = [];
+                        const streamingRendered: React.ReactNode[] = [];
+                        const maybeDivider = (idx: number): React.ReactNode => {
+                          const nodes: React.ReactNode[] = [];
+                          const visibleIndex = timeline.visibleIndexOfSession(idx);
+                          const dividers = isVisibleChatMessage(messages[idx])
+                            ? beforeVisible.get(visibleIndex)
+                            : undefined;
+                          for (const divider of dividers ?? []) {
+                            if (divider.kind === "compaction") {
+                              nodes.push(
+                                <CompactionDivider key={`comp-${divider.point.entryId}`} point={divider.point} />,
+                              );
+                            } else {
+                              const marker = divider.marker;
+                              nodes.push(
+                                marker.kind === "model" ? (
+                                  <ChangeDivider
+                                    key={`change-${marker.entryId}`}
+                                    {...marker}
+                                    modelName={modelDisplayName(modelNames, marker.provider, marker.modelId)}
+                                  />
+                                ) : (
+                                  <ChangeDivider key={`change-${marker.entryId}`} {...marker} />
+                                ),
+                              );
+                            }
+                          }
+                          if (idx === optimisticCompactionMessageIdx) {
+                            for (const pendingPoint of trailingCompactionPoints) {
+                              nodes.push(
+                                <CompactionDivider key={`comp-tail-${pendingPoint.entryId}`} point={pendingPoint} />,
+                              );
+                            }
+                          }
+                          if (nodes.length === 0) return null;
+                          return <Fragment key={`dividers-${idx}`}>{nodes}</Fragment>;
+                        };
+                        const windowStartSessionIndex =
+                          timeline.sessionIndexOfVisible(transcriptWindow.startVisibleIndex) ?? 0;
+                        for (let idx = windowStartSessionIndex; idx < messages.length;) {
+                          const div = maybeDivider(idx);
+                          if (div) rendered.push(div);
+                          const msg = messages[idx];
+                          if (!isGroupAnchor(msg)) {
+                            (liveTurnActive && idx > lastUserIdx ? streamingRendered : rendered).push(
+                              renderOne(idx, { inStreamingViewport: liveTurnActive && idx > lastUserIdx }),
+                            );
+                            idx += 1;
+                            continue;
+                          }
+
+                          const userIdx = idx;
+                          let endIdx = userIdx + 1;
+                          while (endIdx < messages.length && !isGroupAnchor(messages[endIdx])) {
+                            endIdx += 1;
+                          }
+
+                          const finalAssistantIdx = findFinalAssistantIndex(messages, userIdx, endIdx);
+                          if (finalAssistantIdx === -1) {
+                            for (let i = userIdx; i < endIdx; i++) {
+                              const d = i === userIdx ? null : maybeDivider(i);
+                              if (d) rendered.push(d);
+                              (liveTurnActive && i > lastUserIdx ? streamingRendered : rendered).push(
+                                renderOne(i, {
+                                  inStreamingViewport: liveTurnActive && i > lastUserIdx,
+                                  spacing: liveTurnActive && i > lastUserIdx ? 8 : i === endIdx - 1 ? 16 : 8,
+                                }),
+                              );
+                            }
+                            idx = endIdx;
+                            continue;
+                          }
+
+                          rendered.push(renderOne(userIdx));
+
+                          const processIndices: number[] = [];
+                          for (let i = userIdx + 1; i < finalAssistantIdx; i++) processIndices.push(i);
+
+                          const visibleProcessIndices = processIndices.filter((i) =>
+                            hasDisplayableProcessMessage(messages[i]),
+                          );
+                          const processCount = visibleProcessIndices.length;
+                          const cardProcessIndices = visibleProcessIndices.filter((i) =>
+                            carriesPiWorkUiCard(messages[i]),
+                          );
+
+                          const isCurrentTurnInProgress =
+                            agentRunning &&
+                            agentPhase?.kind !== "compacting" &&
+                            userIdx === lastUserIdx &&
+                            lastUserIdx !== -1;
+
+                          const renderProcessNode = (i: number, hideCards = false) => (
+                            <Fragment>
+                              {maybeDivider(i)}
+                              {renderOne(i, {
+                                keySuffix: "process",
+                                variant: "process",
+                                hideCards,
+                                inStreamingViewport: isCurrentTurnInProgress,
+                                spacing: isCurrentTurnInProgress || i < finalAssistantIdx - 1 ? 8 : 16,
+                              })}
+                            </Fragment>
+                          );
+
+                          if (processCount > 0) {
+                            if (isCurrentTurnInProgress) {
+                              streamingRendered.push(
+                                <Fragment key={`process-${userIdx}`}>
+                                  {visibleProcessIndices.map((i) => (
+                                    <Fragment key={`proc-${i}`}>{renderProcessNode(i)}</Fragment>
+                                  ))}
+                                </Fragment>,
+                              );
+                            } else {
+                              rendered.push(
+                                <ProcessDetailsGroup
+                                  key={`process-${userIdx}`}
+                                  turnDuration={{
+                                    startMs: messages[userIdx].timestamp as number,
+                                    endMs: entryTimestamps[finalAssistantIdx],
+                                  }}
+                                  items={visibleProcessIndices.map((i) => ({
+                                    key: `proc-${i}`,
+                                    node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
+                                  }))}
+                                />,
+                              );
+                              for (const i of cardProcessIndices) {
+                                rendered.push(
+                                  <Fragment key={`card-${i}`}>
+                                    {renderOne(i, { keySuffix: "cards", cardsOnly: true, attachRef: false })}
+                                  </Fragment>,
+                                );
+                              }
+                            }
+                          }
+
+                          const finalDiv = maybeDivider(finalAssistantIdx);
+                          if (finalDiv) (isCurrentTurnInProgress ? streamingRendered : rendered).push(finalDiv);
+                          (isCurrentTurnInProgress ? streamingRendered : rendered).push(
+                            renderOne(finalAssistantIdx, {
+                              keySuffix: "answer",
+                              variant: isCurrentTurnInProgress ? "process" : "answer",
+                              spacing: isCurrentTurnInProgress ? 8 : 16,
+                              turnSummary: isCurrentTurnInProgress ? null : (turnCallSummaries.get(userIdx) ?? null),
+                              onOpenFile: handleOpenFile,
+                              inStreamingViewport: isCurrentTurnInProgress,
+                              readAloud: !isCurrentTurnInProgress,
+                            }),
+                          );
+
+                          idx = endIdx;
+                        }
+                        return (
+                          <>
+                            {rendered}
+                            {liveTurnActive && (
+                              <>
+                                {(streamingStartedThisTurn ||
+                                  streamingStoreHasContent ||
+                                  streamingRendered.length > 0 ||
+                                  trailingNodes.length > 0) && (
+                                  <StreamingMessageViewport
+                                    streaming={source.streaming}
+                                    maxHeight={streamingViewportMaxHeight}
+                                    userScrollingUpRef={userScrolledUpRef}
+                                    onResumeAutoScroll={handleStreamingResumeAutoScroll}
+                                    onHeightIncrease={handleStreamingViewportHeightIncrease}
+                                  >
+                                    {streamingRendered}
+                                    {trailingNodes}
+                                    {!streamingErrorAlreadyRendered && (
+                                      <StreamingBubble
+                                        streaming={source.streaming}
+                                        toolResults={toolResultsMap}
+                                        modelNames={modelNames}
+                                        modelIcons={modelIcons}
+                                        cwd={session?.cwd ?? cwd}
+                                        onOpenFile={handleOpenFile}
+                                      />
+                                    )}
+                                  </StreamingMessageViewport>
+                                )}
+                              </>
+                            )}
+                          </>
+                        );
+                      })()}
+
+                      {!liveTurnActive && !streamingErrorAlreadyRendered && (
+                        <StreamingBubble
+                          streaming={source.streaming}
+                          toolResults={toolResultsMap}
+                          modelNames={modelNames}
+                          modelIcons={modelIcons}
+                          cwd={session?.cwd ?? cwd}
+                          onOpenFile={handleOpenFile}
+                          sessionId={session?.id ?? null}
+                        />
                       )}
-                    </>
-                  )}
-                </>
-              );
-            })()}
 
-            {!liveTurnActive && !streamingErrorAlreadyRendered && (
-              <StreamingBubble
-                streaming={source.streaming}
-                toolResults={toolResultsMap}
-                modelNames={modelNames}
-                modelIcons={modelIcons}
-                cwd={session?.cwd ?? cwd}
-                onOpenFile={handleOpenFile}
-                sessionId={session?.id ?? null}
-              />
-            )}
+                      {!liveTurnActive && trailingNodes}
 
-            {!liveTurnActive && trailingNodes}
+                      <div ref={messagesEndRef} />
+                    </div>
+                  </div>
 
-            <div ref={messagesEndRef} />
-          </div>
-        </div>
+                  <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />
 
-        <div aria-hidden className="chat-bottom-frost-mask" style={frostMaskStyle} />
+                  <div
+                    className="pointer-events-none absolute bottom-4 z-10 flex items-center justify-between gap-2"
+                    style={{
+                      left: "max(16px, calc((100% - 820px) / 2))",
+                      right: "max(16px, calc((100% - 820px) / 2))",
+                    }}
+                  >
+                    <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
+                    <div className="flex items-center gap-2">
+                      <MoreActionsRow />
+                      <BackgroundJobsButton
+                        sessionId={session?.id ?? currentSessionId}
+                        cwd={session?.cwd ?? cwd ?? null}
+                      />
+                      <SubagentSessionsButton
+                        parentSessionId={session?.id ?? currentSessionId}
+                        refreshKey={subagentRefreshKey}
+                        onOpenSession={onOpenSession}
+                        modelNames={modelNames}
+                        modelIcons={modelIcons}
+                      />
+                      <Tooltip content={t("Collapse all")}>
+                        <button
+                          type="button"
+                          onClick={handleCollapseAll}
+                          disabled={!collapseAllEnabled}
+                          aria-label={t("Collapse all")}
+                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                          style={{
+                            background: "var(--bg-panel)",
+                            borderColor: "var(--border)",
+                            color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
+                            opacity: collapseAllEnabled ? 1 : 0.45,
+                          }}
+                        >
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polyline points="4 6 12 12 20 6" />
+                            <polyline points="4 12 12 18 20 12" />
+                            <polyline points="4 18 12 24 20 18" />
+                          </svg>
+                        </button>
+                      </Tooltip>
+                      <Tooltip content={t("Scroll to bottom")}>
+                        <button
+                          type="button"
+                          onClick={handleToBottom}
+                          disabled={!scrollFollow.showToBottom}
+                          aria-label={t("Scroll to bottom")}
+                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                          style={{
+                            background: "var(--bg-panel)",
+                            borderColor: "var(--border)",
+                            color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
+                            opacity: scrollFollow.showToBottom ? 1 : 0.45,
+                          }}
+                        >
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path
+                              d="M4 6L8 10L12 6"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </button>
+                      </Tooltip>
+                      <Tooltip content={t("Scroll to top")}>
+                        <button
+                          type="button"
+                          onClick={scrollFollow.handleToTop}
+                          disabled={scrollFollow.atTop}
+                          aria-label={t("Scroll to top")}
+                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
+                          style={{
+                            background: "var(--bg-panel)",
+                            borderColor: "var(--border)",
+                            color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
+                            opacity: scrollFollow.atTop ? 0.45 : 1,
+                          }}
+                        >
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path
+                              d="M4 10L8 6L12 10"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </button>
+                      </Tooltip>
+                    </div>
+                  </div>
+                </div>
+              </MessageCallMetricsProvider>
+            </CollapseNonceProvider>
 
-        <div
-          className="pointer-events-none absolute bottom-4 z-10 flex items-center justify-between gap-2"
-          style={{
-            left: "max(16px, calc((100% - 820px) / 2))",
-            right: "max(16px, calc((100% - 820px) / 2))",
-          }}
-        >
-          <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
-          <div className="flex items-center gap-2">
-            <MoreActionsRow />
-            <BackgroundJobsButton
-              sessionId={session?.id ?? currentSessionId}
-              cwd={session?.cwd ?? cwd ?? null}
-            />
-            <SubagentSessionsButton
-              parentSessionId={session?.id ?? currentSessionId}
-              refreshKey={subagentRefreshKey}
-              onOpenSession={onOpenSession}
-              modelNames={modelNames}
-              modelIcons={modelIcons}
-            />
-            <Tooltip content={t("Collapse all")}>
-              <button
-                type="button"
-                onClick={handleCollapseAll}
-                disabled={!collapseAllEnabled}
-                aria-label={t("Collapse all")}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                style={{
-                  background: "var(--bg-panel)",
-                  borderColor: "var(--border)",
-                  color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
-                  opacity: collapseAllEnabled ? 1 : 0.45,
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="4 6 12 12 20 6" />
-                  <polyline points="4 12 12 18 20 12" />
-                  <polyline points="4 18 12 24 20 18" />
-                </svg>
-              </button>
-            </Tooltip>
-            <Tooltip content={t("Scroll to bottom")}>
-              <button
-                type="button"
-                onClick={handleToBottom}
-                disabled={!scrollFollow.showToBottom}
-                aria-label={t("Scroll to bottom")}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                style={{
-                  background: "var(--bg-panel)",
-                  borderColor: "var(--border)",
-                  color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
-                  opacity: scrollFollow.showToBottom ? 1 : 0.45,
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M4 6L8 10L12 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </button>
-            </Tooltip>
-            <Tooltip content={t("Scroll to top")}>
-              <button
-                type="button"
-                onClick={scrollFollow.handleToTop}
-                disabled={scrollFollow.atTop}
-                aria-label={t("Scroll to top")}
-                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                style={{
-                  background: "var(--bg-panel)",
-                  borderColor: "var(--border)",
-                  color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
-                  opacity: scrollFollow.atTop ? 0.45 : 1,
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M4 10L8 6L12 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </button>
-            </Tooltip>
-          </div>
-        </div>
-
-      </div>
-      </MessageCallMetricsProvider>
-      </CollapseNonceProvider>
-
-      <div className="relative">
-        {session && (
-          <SessionSearch
-            sessionId={session.id}
-            visible={search.visible}
-            onJumpTo={search.handleJumpTo}
-            onResultsChange={search.handleResultsChange}
-            onClose={search.handleClose}
-          />
+            <div className="relative">
+              {session && (
+                <SessionSearch
+                  sessionId={session.id}
+                  visible={search.visible}
+                  onJumpTo={search.handleJumpTo}
+                  onResultsChange={search.handleResultsChange}
+                  onClose={search.handleClose}
+                />
+              )}
+              {chatInputElement}
+            </div>
+          </>
         )}
-        {chatInputElement}
+        <ModelPickerModal
+          open={modelModalOpen}
+          model={displayModelValue}
+          modelNames={modelNames}
+          modelIcons={modelIcons}
+          modelList={modelList}
+          disabled={agentRunning}
+          onModelChange={handleModelChange}
+          onClose={() => {
+            setModelModalOpen(false);
+            chatInputRef?.current?.focus();
+          }}
+        />
       </div>
-      </>
-      )}
-      <ModelPickerModal
-        open={modelModalOpen}
-        model={displayModelValue}
-        modelNames={modelNames}
-        modelIcons={modelIcons}
-        modelList={modelList}
-        disabled={agentRunning}
-        onModelChange={handleModelChange}
-        onClose={() => {
-          setModelModalOpen(false);
-          chatInputRef?.current?.focus();
-        }}
-      />
-    </div>
     </AskUserQuestionsRuntimeProvider>
   );
 }

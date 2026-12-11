@@ -113,7 +113,7 @@ function useScramble(target: string, running: boolean): string {
             if (i < resolved) return char;
             return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
           })
-          .join("")
+          .join(""),
       );
 
       if (iterRef.current < totalFrames) {
@@ -124,7 +124,9 @@ function useScramble(target: string, running: boolean): string {
     };
 
     frameRef.current = requestAnimationFrame(step);
-    return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current); };
+    return () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    };
   }, [target, running]);
 
   return display;
@@ -135,7 +137,9 @@ function PiAgentTitle() {
   const [scrambling, setScrambling] = useState(false);
   const revertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const target = showVersion ? `${process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}p${process.env.NEXT_PUBLIC_PI_VERSION ?? "0.0.0"}` : "Pi Work";
+  const target = showVersion
+    ? `${process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}p${process.env.NEXT_PUBLIC_PI_VERSION ?? "0.0.0"}`
+    : "Pi Work";
   const display = useScramble(target, scrambling);
 
   const triggerScramble = useCallback((toVersion: boolean) => {
@@ -155,23 +159,31 @@ function PiAgentTitle() {
     }
   }, [showVersion, triggerScramble]);
 
-  useEffect(() => () => { if (revertTimerRef.current) clearTimeout(revertTimerRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (revertTimerRef.current) clearTimeout(revertTimerRef.current);
+    },
+    [],
+  );
 
   return (
     <button
       data-hit
       onClick={handleClick}
       style={{
-        background: "none", border: "none", padding: 0, cursor: "default",
-        fontWeight: 700, fontSize: 18, letterSpacing: "-0.01em",
+        background: "none",
+        border: "none",
+        padding: 0,
+        cursor: "default",
+        fontWeight: 700,
+        fontSize: 18,
+        letterSpacing: "-0.01em",
         color: showVersion ? "var(--accent)" : "var(--text)",
         fontFamily: "var(--font-mono)",
         whiteSpace: "nowrap",
       }}
     >
-      {display === "Pi Work" ? (
-        <>{display}</>
-      ) : display}
+      {display === "Pi Work" ? <>{display}</> : display}
     </button>
   );
 }
@@ -180,7 +192,17 @@ function SidebarDivider() {
   return <div style={{ height: 1, flexShrink: 0, background: "var(--border)", margin: "0 10px" }} />;
 }
 
-function SidebarNavButton({ onClick, active = false, badge, children }: { onClick: () => void; active?: boolean; badge?: ReactNode; children: ReactNode }) {
+function SidebarNavButton({
+  onClick,
+  active = false,
+  badge,
+  children,
+}: {
+  onClick: () => void;
+  active?: boolean;
+  badge?: ReactNode;
+  children: ReactNode;
+}) {
   const restBackground = active ? "var(--bg-selected)" : "transparent";
   const narrow = useShellNarrowLayout();
   return (
@@ -189,7 +211,9 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
       onClick={onClick}
       aria-pressed={active}
       style={{
-        display: "flex", alignItems: "center", gap: 8,
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
         justifyContent: "flex-start",
         width: "100%",
         height: narrow ? "var(--hit-min)" : SESSION_ROW_HEIGHT_PX,
@@ -219,13 +243,44 @@ function SidebarNavButton({ onClick, active = false, badge, children }: { onClic
   );
 }
 
-export function SessionSidebar({ selectedSession, selectedSessionId, openSessionIds, onSelectSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, onSessionRenamed, onNewSession, onCreateSessionDraft, onOpenAssistant, onOpenMainView, activeMainView = null, hiddenMainViews = [], mainViewBadges = {}, assistantActive: assistantActiveProp, assistantCwd: assistantCwdProp, selectedCwd: selectedCwdProp, onOpenFile, explorerRefreshKey, onAtMention, onOpenSearch, onFileDeleted, activeFilePath = null, onOpenSettings, onLogout, profileRefreshKey, sessionListSource = desktopSessionListSource, scope, sessionActions, explorer = true, explorerCwd: explorerCwdOverride }: Props) {
+export function SessionSidebar({
+  selectedSession,
+  selectedSessionId,
+  openSessionIds,
+  onSelectSession,
+  initialSessionId,
+  onInitialRestoreDone,
+  refreshKey,
+  onSessionDeleted,
+  onSessionRenamed,
+  onNewSession,
+  onCreateSessionDraft,
+  onOpenAssistant,
+  onOpenMainView,
+  activeMainView = null,
+  hiddenMainViews = [],
+  mainViewBadges = {},
+  assistantActive: assistantActiveProp,
+  assistantCwd: assistantCwdProp,
+  selectedCwd: selectedCwdProp,
+  onOpenFile,
+  explorerRefreshKey,
+  onAtMention,
+  onOpenSearch,
+  onFileDeleted,
+  activeFilePath = null,
+  onOpenSettings,
+  onLogout,
+  profileRefreshKey,
+  sessionListSource = desktopSessionListSource,
+  scope,
+  sessionActions,
+  explorer = true,
+  explorerCwd: explorerCwdOverride,
+}: Props) {
   const scopeCwd = scope?.cwd;
   const scopeSourcesKey = scope?.sources?.join(",") ?? "";
-  const scopeSources = useMemo(
-    () => parseSessionSourceList(scopeSourcesKey) ?? null,
-    [scopeSourcesKey],
-  );
+  const scopeSources = useMemo(() => parseSessionSourceList(scopeSourcesKey) ?? null, [scopeSourcesKey]);
   const { byId: runningById } = useRunningSessions();
   const { t } = useI18n();
   const narrow = useShellNarrowLayout();
@@ -278,7 +333,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
     const update = () => {
       const now = new Date();
       const next = localSessionDay(now);
-      setToday((prev) => prev.from === next.from && prev.before === next.before ? prev : next);
+      setToday((prev) => (prev.from === next.from && prev.before === next.before ? prev : next));
       clearTimeout(timer);
       timer = setTimeout(update, Math.max(1, next.before - now.getTime()));
     };
@@ -302,9 +357,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
   const [expandedCwd, setExpandedCwd] = useState<string | null>(null);
   const assistantActive = assistantActiveProp ?? false;
   const assistantCwd = assistantCwdProp ?? null;
-  const explorerCwd = explorer
-    ? (explorerCwdOverride ?? (assistantActive ? assistantCwd : selectedCwdProp))
-    : null;
+  const explorerCwd = explorer ? (explorerCwdOverride ?? (assistantActive ? assistantCwd : selectedCwdProp)) : null;
   const activeCwd = selectedSession?.cwd ?? selectedCwdProp ?? null;
   const cwdHeaderRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const sessionsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -358,92 +411,60 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
     setExpandedCwd((prev) => (prev === activeCwd ? prev : activeCwd));
   }, [activeCwd]);
 
-  const fetchWorkspaces = useCallback(async (
-    cursor: string | null,
-    mode: "reset" | "append",
-    limitOverride?: number,
-  ) => {
-    workspaceAbortRef.current?.abort();
-    const controller = new AbortController();
-    workspaceAbortRef.current = controller;
-    workspaceFetchInFlightRef.current = true;
-    if (mode === "reset") setLoadingWorkspaces(true);
-    else setLoadingMoreWorkspaces(true);
-    setWorkspaceLoadError(null);
-    try {
-      const data = await sessionListSource.listWorkspaces({
-        cwd: scopeCwd,
-        sources: scopeSources,
-        dateRange: mode === "reset" ? today : null,
-        limit: limitOverride ?? WORKSPACE_PAGE_SIZE,
-        cursor,
-      }, controller.signal);
-      if (controller.signal.aborted) return;
-      if (data.todaySessions) setTodaySessions(data.todaySessions);
-      if (mode === "reset") {
-        setWorkspaces(data.workspaces);
-      } else {
-        setWorkspaces((prev) => mergePage(prev, data.workspaces, (w) => w.cwd));
+  const fetchWorkspaces = useCallback(
+    async (cursor: string | null, mode: "reset" | "append", limitOverride?: number) => {
+      workspaceAbortRef.current?.abort();
+      const controller = new AbortController();
+      workspaceAbortRef.current = controller;
+      workspaceFetchInFlightRef.current = true;
+      if (mode === "reset") setLoadingWorkspaces(true);
+      else setLoadingMoreWorkspaces(true);
+      setWorkspaceLoadError(null);
+      try {
+        const data = await sessionListSource.listWorkspaces(
+          {
+            cwd: scopeCwd,
+            sources: scopeSources,
+            dateRange: mode === "reset" ? today : null,
+            limit: limitOverride ?? WORKSPACE_PAGE_SIZE,
+            cursor,
+          },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        if (data.todaySessions) setTodaySessions(data.todaySessions);
+        if (mode === "reset") {
+          setWorkspaces(data.workspaces);
+        } else {
+          setWorkspaces((prev) => mergePage(prev, data.workspaces, (w) => w.cwd));
+        }
+        setNextWorkspaceCursor(data.nextCursor);
+        setHasMoreWorkspaces(data.nextCursor !== null);
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        const msg = e instanceof Error ? e.message : String(e);
+        setWorkspaceLoadError(msg);
+        if (mode === "reset") {
+          toast.show({ kind: "error", message: msg });
+        }
+      } finally {
+        if (workspaceAbortRef.current === controller) {
+          workspaceFetchInFlightRef.current = false;
+        }
+        if (!controller.signal.aborted) {
+          if (mode === "reset") setLoadingWorkspaces(false);
+          else setLoadingMoreWorkspaces(false);
+        }
       }
-      setNextWorkspaceCursor(data.nextCursor);
-      setHasMoreWorkspaces(data.nextCursor !== null);
-    } catch (e) {
-      if (controller.signal.aborted) return;
-      const msg = e instanceof Error ? e.message : String(e);
-      setWorkspaceLoadError(msg);
-      if (mode === "reset") {
-        toast.show({ kind: "error", message: msg });
-      }
-    } finally {
-      if (workspaceAbortRef.current === controller) {
-        workspaceFetchInFlightRef.current = false;
-      }
-      if (!controller.signal.aborted) {
-        if (mode === "reset") setLoadingWorkspaces(false);
-        else setLoadingMoreWorkspaces(false);
-      }
-    }
-  }, [toast, today, sessionListSource, scopeCwd, scopeSources]);
+    },
+    [toast, today, sessionListSource, scopeCwd, scopeSources],
+  );
 
-  const fetchCwdSessions = useCallback(async (
-    cwd: string,
-    cursor: string | null,
-    mode: "reset" | "append",
-    limitOverride?: number,
-  ) => {
-    cwdAbortRefs.current.get(cwd)?.abort();
-    const controller = new AbortController();
-    cwdAbortRefs.current.set(cwd, controller);
-    setPerCwdSessions((prev) => {
-      const existing = prev[cwd];
-      const base: CwdSessionsState = existing ?? {
-        sessions: [],
-        cursor: null,
-        hasMore: false,
-        loading: false,
-        loadingMore: false,
-        loadError: null,
-      };
-      return {
-        ...prev,
-        [cwd]: {
-          ...base,
-          sessions: base.sessions,
-          loading: mode === "reset",
-          loadingMore: mode === "append",
-          loadError: null,
-        },
-      };
-    });
-
-    try {
-      const data = await sessionListSource.listSessions({
-        cwd,
-        sources: scopeSources,
-        limit: limitOverride ?? SESSION_PAGE_SIZE_GROUPED,
-        cursor,
-      }, controller.signal);
-      if (controller.signal.aborted) return;
+  const fetchCwdSessions = useCallback(
+    async (cwd: string, cursor: string | null, mode: "reset" | "append", limitOverride?: number) => {
+      cwdAbortRefs.current.get(cwd)?.abort();
+      const controller = new AbortController();
+      cwdAbortRefs.current.set(cwd, controller);
       setPerCwdSessions((prev) => {
         const existing = prev[cwd];
         const base: CwdSessionsState = existing ?? {
@@ -454,36 +475,69 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
           loadingMore: false,
           loadError: null,
         };
-        const nextSessions = mode === "reset"
-          ? data.sessions
-          : mergePage(base.sessions, data.sessions, (s) => s.id);
         return {
           ...prev,
           [cwd]: {
             ...base,
-            sessions: nextSessions,
-            cursor: data.nextCursor,
-            hasMore: data.nextCursor !== null,
-            loading: false,
-            loadingMore: false,
+            sessions: base.sessions,
+            loading: mode === "reset",
+            loadingMore: mode === "append",
+            loadError: null,
           },
         };
       });
-    } catch (e) {
-      if (controller.signal.aborted) return;
-      const msg = e instanceof Error ? e.message : String(e);
-      setPerCwdSessions((prev) => {
-        const existing = prev[cwd];
-        if (!existing) return prev;
-        return {
-          ...prev,
-          [cwd]: { ...existing, loading: false, loadingMore: false, loadError: msg },
-        };
-      });
-    } finally {
-      if (cwdAbortRefs.current.get(cwd) === controller) cwdAbortRefs.current.delete(cwd);
-    }
-  }, [sessionListSource, scopeSources]);
+
+      try {
+        const data = await sessionListSource.listSessions(
+          {
+            cwd,
+            sources: scopeSources,
+            limit: limitOverride ?? SESSION_PAGE_SIZE_GROUPED,
+            cursor,
+          },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        setPerCwdSessions((prev) => {
+          const existing = prev[cwd];
+          const base: CwdSessionsState = existing ?? {
+            sessions: [],
+            cursor: null,
+            hasMore: false,
+            loading: false,
+            loadingMore: false,
+            loadError: null,
+          };
+          const nextSessions = mode === "reset" ? data.sessions : mergePage(base.sessions, data.sessions, (s) => s.id);
+          return {
+            ...prev,
+            [cwd]: {
+              ...base,
+              sessions: nextSessions,
+              cursor: data.nextCursor,
+              hasMore: data.nextCursor !== null,
+              loading: false,
+              loadingMore: false,
+            },
+          };
+        });
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        const msg = e instanceof Error ? e.message : String(e);
+        setPerCwdSessions((prev) => {
+          const existing = prev[cwd];
+          if (!existing) return prev;
+          return {
+            ...prev,
+            [cwd]: { ...existing, loading: false, loadingMore: false, loadError: msg },
+          };
+        });
+      } finally {
+        if (cwdAbortRefs.current.get(cwd) === controller) cwdAbortRefs.current.delete(cwd);
+      }
+    },
+    [sessionListSource, scopeSources],
+  );
 
   useEffect(() => {
     const controllers = cwdAbortRefs.current;
@@ -533,12 +587,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
       });
     }
     for (const { cwd, loadedCount } of targets) {
-      void fetchCwdSessions(
-        cwd,
-        null,
-        "reset",
-        refreshLimit(SESSION_PAGE_SIZE_GROUPED, loadedCount),
-      );
+      void fetchCwdSessions(cwd, null, "reset", refreshLimit(SESSION_PAGE_SIZE_GROUPED, loadedCount));
     }
   }, [fetchWorkspaces, fetchCwdSessions]);
 
@@ -611,23 +660,28 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
     }
   }, [loadingWorkspaces, initialSessionId, onSelectSession, onInitialRestoreDone]);
 
-  const activeWorkspace = useMemo(() => (selectedCwdProp
-    ? workspaces.find((workspace) => workspace.cwd === selectedCwdProp)
-      ?? (selectedSession?.cwd === selectedCwdProp
-        ? {
-            cwd: selectedSession.cwd,
-            lastUsed: selectedSession.modified,
-            totalSessions: 1,
-            runningCount: selectedSession.running ? 1 : 0,
-            firstMessage: selectedSession.firstMessage,
-            latestSessionName: selectedSession.name,
-          }
-        : null)
-    : null), [selectedCwdProp, workspaces, selectedSession]);
+  const activeWorkspace = useMemo(
+    () =>
+      selectedCwdProp
+        ? (workspaces.find((workspace) => workspace.cwd === selectedCwdProp) ??
+          (selectedSession?.cwd === selectedCwdProp
+            ? {
+                cwd: selectedSession.cwd,
+                lastUsed: selectedSession.modified,
+                totalSessions: 1,
+                runningCount: selectedSession.running ? 1 : 0,
+                firstMessage: selectedSession.firstMessage,
+                latestSessionName: selectedSession.name,
+              }
+            : null))
+        : null,
+    [selectedCwdProp, workspaces, selectedSession],
+  );
   const orderedWorkspaces = useMemo(
-    () => (activeWorkspace
-      ? [activeWorkspace, ...workspaces.filter((workspace) => workspace.cwd !== activeWorkspace.cwd)]
-      : workspaces),
+    () =>
+      activeWorkspace
+        ? [activeWorkspace, ...workspaces.filter((workspace) => workspace.cwd !== activeWorkspace.cwd)]
+        : workspaces,
     [activeWorkspace, workspaces],
   );
 
@@ -639,9 +693,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
       .filter((session) => matchesSessionDate(session.modified, today))
       .sort((a, b) => b.modified.localeCompare(a.modified));
     for (const cached of sessions) {
-      const session = runningById.has(cached.id)
-        ? { ...cached, running: runningById.get(cached.id)! }
-        : cached;
+      const session = runningById.has(cached.id) ? { ...cached, running: runningById.get(cached.id)! } : cached;
       const cwd = session.cwd;
       count += 1;
       const workspace = byCwd.get(cwd);
@@ -650,13 +702,20 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
         workspace.runningCount += session.running ? 1 : 0;
       } else {
         byCwd.set(cwd, {
-          cwd, lastUsed: session.modified, totalSessions: 1,
+          cwd,
+          lastUsed: session.modified,
+          totalSessions: 1,
           runningCount: session.running ? 1 : 0,
-          firstMessage: session.firstMessage, latestSessionName: session.name,
+          firstMessage: session.firstMessage,
+          latestSessionName: session.name,
         });
         groups[cwd] = {
-          sessions: [], cursor: null, hasMore: false,
-          loading: false, loadingMore: false, loadError: null,
+          sessions: [],
+          cursor: null,
+          hasMore: false,
+          loading: false,
+          loadingMore: false,
+          loadError: null,
         };
       }
       groups[cwd].sessions.push(session);
@@ -673,15 +732,21 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
     setExpandedCwd((prev) => (prev === cwd ? null : cwd));
   }, []);
 
-  const handleToggleExpand = useCallback((cwd: string) => {
-    toggleExpandCwd(cwd);
-  }, [toggleExpandCwd]);
+  const handleToggleExpand = useCallback(
+    (cwd: string) => {
+      toggleExpandCwd(cwd);
+    },
+    [toggleExpandCwd],
+  );
 
-  const loadMoreCwdSessions = useCallback((cwd: string) => {
-    const state = perCwdSessions[cwd];
-    if (!state?.cursor || state.loadingMore) return;
-    void fetchCwdSessions(cwd, state.cursor, "append");
-  }, [perCwdSessions, fetchCwdSessions]);
+  const loadMoreCwdSessions = useCallback(
+    (cwd: string) => {
+      const state = perCwdSessions[cwd];
+      if (!state?.cursor || state.loadingMore) return;
+      void fetchCwdSessions(cwd, state.cursor, "append");
+    },
+    [perCwdSessions, fetchCwdSessions],
+  );
 
   const readSessionsMetrics = useCallback(() => {
     const el = sessionsScrollRef.current;
@@ -699,17 +764,21 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
   useEffect(() => {
     const el = sessionsScrollEl;
     if (!el || !sessionsOpen || todayOnly) return;
-    const onInteract = () => { pagingInteractionRef.current = true; };
+    const onInteract = () => {
+      pagingInteractionRef.current = true;
+    };
     const onScroll = () => {
       if (!pagingInteractionRef.current) return;
       chainLoadCountRef.current = 0;
-      if (decideLoadMoreOnScroll({
-        metrics: readSessionsMetrics(),
-        thresholdPx: SIDEBAR_LOAD_MORE_THRESHOLD_PX,
-        hasMore: hasMoreWorkspaces,
-        loading: loadingWorkspaces || loadingMoreWorkspaces,
-        rowCount: orderedWorkspaces.length,
-      })) {
+      if (
+        decideLoadMoreOnScroll({
+          metrics: readSessionsMetrics(),
+          thresholdPx: SIDEBAR_LOAD_MORE_THRESHOLD_PX,
+          hasMore: hasMoreWorkspaces,
+          loading: loadingWorkspaces || loadingMoreWorkspaces,
+          rowCount: orderedWorkspaces.length,
+        })
+      ) {
         loadMoreWorkspaces();
       }
     };
@@ -734,12 +803,14 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
 
   const evaluateChainLoad = useCallback(() => {
     const metrics = readSessionsMetrics();
-    if (decideChainLoad({
-      metrics,
-      hasMore: hasMoreWorkspaces,
-      loading: workspaceFetchInFlightRef.current,
-      chainCount: chainLoadCountRef.current,
-    })) {
+    if (
+      decideChainLoad({
+        metrics,
+        hasMore: hasMoreWorkspaces,
+        loading: workspaceFetchInFlightRef.current,
+        chainCount: chainLoadCountRef.current,
+      })
+    ) {
       chainLoadCountRef.current += 1;
       setShowFallbackLoadMore(false);
       loadMoreWorkspaces();
@@ -773,33 +844,43 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
     loadMoreWorkspaces();
   }, [loadMoreWorkspaces]);
 
-  const handleSessionRenamed = useCallback((sessionId: string, name: string) => {
-    setPerCwdSessions((prev) => {
-      let changed = false;
-      const next: Record<string, CwdSessionsState> = {};
-      for (const [cwd, state] of Object.entries(prev)) {
-        let rowChanged = false;
-        const sessions = state.sessions.map((session) => {
-          if (session.id !== sessionId || session.name === name) return session;
-          changed = true;
-          rowChanged = true;
-          return { ...session, name };
-        });
-        next[cwd] = rowChanged ? { ...state, sessions } : state;
-      }
-      return changed ? next : prev;
-    });
-    onSessionRenamed?.(sessionId, name);
-    refreshAll();
-  }, [onSessionRenamed, refreshAll]);
+  const handleSessionRenamed = useCallback(
+    (sessionId: string, name: string) => {
+      setPerCwdSessions((prev) => {
+        let changed = false;
+        const next: Record<string, CwdSessionsState> = {};
+        for (const [cwd, state] of Object.entries(prev)) {
+          let rowChanged = false;
+          const sessions = state.sessions.map((session) => {
+            if (session.id !== sessionId || session.name === name) return session;
+            changed = true;
+            rowChanged = true;
+            return { ...session, name };
+          });
+          next[cwd] = rowChanged ? { ...state, sessions } : state;
+        }
+        return changed ? next : prev;
+      });
+      onSessionRenamed?.(sessionId, name);
+      refreshAll();
+    },
+    [onSessionRenamed, refreshAll],
+  );
 
-  const handleSessionDeleted = useCallback((sessionId: string) => {
-    onSessionDeleted?.(sessionId);
-    refreshAll();
-  }, [onSessionDeleted, refreshAll]);
+  const handleSessionDeleted = useCallback(
+    (sessionId: string) => {
+      onSessionDeleted?.(sessionId);
+      refreshAll();
+    },
+    [onSessionDeleted, refreshAll],
+  );
 
   return (
-    <div data-hit-surface className="session-sidebar" style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+    <div
+      data-hit-surface
+      className="session-sidebar"
+      style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}
+    >
       <div
         style={{
           padding: "12px 10px 10px",
@@ -813,35 +894,47 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
           <div style={{ display: "flex", gap: 6 }}>
             {onOpenSearch && (
               <Tooltip content={`${t("Command palette")} (⌘K)`}>
-              <button
-                data-hit
-                onClick={onOpenSearch}
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  background: "var(--bg-hover)",
-                  border: "1px solid var(--border)",
-                  color: "var(--text-muted)",
-                  cursor: "pointer",
-                  width: 32, height: 32,
-                  borderRadius: "var(--radius-sm)",
-                  padding: 0,
-                  flexShrink: 0,
-                  transition: "color var(--dur-base), background var(--dur-base)",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color = "var(--text)";
-                  e.currentTarget.style.background = "var(--bg-selected)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color = "var(--text-muted)";
-                  e.currentTarget.style.background = "var(--bg-hover)";
-                }}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-              </button>
+                <button
+                  data-hit
+                  onClick={onOpenSearch}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "var(--bg-hover)",
+                    border: "1px solid var(--border)",
+                    color: "var(--text-muted)",
+                    cursor: "pointer",
+                    width: 32,
+                    height: 32,
+                    borderRadius: "var(--radius-sm)",
+                    padding: 0,
+                    flexShrink: 0,
+                    transition: "color var(--dur-base), background var(--dur-base)",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color = "var(--text)";
+                    e.currentTarget.style.background = "var(--bg-selected)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = "var(--text-muted)";
+                    e.currentTarget.style.background = "var(--bg-hover)";
+                  }}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                </button>
               </Tooltip>
             )}
           </div>
@@ -850,16 +943,40 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
       <div style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 2, flexShrink: 0 }}>
         {onCreateSessionDraft && (
           <SidebarNavButton onClick={onCreateSessionDraft}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: "var(--text-muted)", flexShrink: 0 }}>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={{ color: "var(--text-muted)", flexShrink: 0 }}
+            >
               <rect x="3" y="3" width="18" height="18" rx="4" />
               <path d="M12 8v8M8 12h8" />
             </svg>
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("New session")}</span>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {t("New session")}
+            </span>
           </SidebarNavButton>
         )}
         {onOpenAssistant && (
           <SidebarNavButton onClick={onOpenAssistant}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: "var(--text-muted)", flexShrink: 0 }}>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={{ color: "var(--text-muted)", flexShrink: 0 }}
+            >
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
               <path d="M19 17l.9 2.1L22 20l-2.1.9L19 23l-.9-2.1L16 20l2.1-.9z" />
             </svg>
@@ -881,11 +998,23 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
                       transition: "transform var(--dur-base)",
                     }}
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <path d="M6 9l6 6 6-6" />
                     </svg>
                   </span>
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("More")}</span>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {t("More")}
+                  </span>
                 </SidebarNavButton>
               </span>
             )}
@@ -917,142 +1046,176 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
       </div>
 
       {!assistantActive && (
-      <>
-      <SidebarSection
-        title={todayOnly ? `${t("Sessions")} (${todayView.count})` : t("Sessions")}
-        open={sessionsOpen}
-        onToggle={() => setSessionsOpen((v) => !v)}
-        scrollRef={attachSessionsScroll}
-        contentHeight={sessionsContentHeight(narrow ? HIT_TARGET_MIN_PX : SESSION_ROW_HEIGHT_PX)}
-        grow={!assistantActive && explorerCwd && explorerOpen ? 0 : 1}
-        actions={
-          <>
-          <Tooltip content={t("Only today's sessions")}>
-            <button
-              type="button"
-              data-hit
-              aria-label={t("Only today's sessions")}
-              aria-pressed={todayOnly}
-              disabled={todaySessions === null}
-              onClick={() => {
-                pagingInteractionRef.current = false;
-                setTodayOnly((value) => !value);
-              }}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: 26, height: 26, padding: 0, marginRight: 4,
-                border: "none", borderRadius: "var(--radius-sm)",
-                cursor: todaySessions === null ? "default" : "pointer",
-                opacity: todaySessions === null ? 0.45 : 1,
-                color: todayOnly ? "var(--accent)" : "var(--text-dim)",
-                background: todayOnly ? "var(--bg-selected)" : "none",
-              }}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M16 3v4M8 3v4M3 11h18" />
-                <circle cx="12" cy="16" r="1" fill="currentColor" />
-              </svg>
-            </button>
-          </Tooltip>
-          <RefreshIconButton
-            onClick={() => { void loadSessions(); }}
-            label={t("Refresh sessions")}
-          />
-          </>
-        }
-      >
-      <MultiCwdList
-        workspaces={todayOnly ? todayView.workspaces : orderedWorkspaces}
-        emptyMessage={todayOnly ? t("No sessions today") : undefined}
-        loadingWorkspaces={!todayOnly && loadingWorkspaces}
-        loadingMoreWorkspaces={!todayOnly && loadingMoreWorkspaces}
-        hasMoreWorkspaces={!todayOnly && hasMoreWorkspaces}
-        showFallbackLoadMore={!todayOnly && showFallbackLoadMore}
-        workspaceLoadError={workspaceLoadError}
-        expandedCwd={expandedCwd}
-        perCwdSessions={todayOnly ? todayView.groups : perCwdSessions}
-        selectedSessionId={selectedSessionId}
-        activeSession={selectedSession && matchesSessionDate(selectedSession.modified, dateRange) ? selectedSession : null}
-        openSessionIds={openSessionIds}
+        <>
+          <SidebarSection
+            title={todayOnly ? `${t("Sessions")} (${todayView.count})` : t("Sessions")}
+            open={sessionsOpen}
+            onToggle={() => setSessionsOpen((v) => !v)}
+            scrollRef={attachSessionsScroll}
+            contentHeight={sessionsContentHeight(narrow ? HIT_TARGET_MIN_PX : SESSION_ROW_HEIGHT_PX)}
+            grow={!assistantActive && explorerCwd && explorerOpen ? 0 : 1}
+            actions={
+              <>
+                <Tooltip content={t("Only today's sessions")}>
+                  <button
+                    type="button"
+                    data-hit
+                    aria-label={t("Only today's sessions")}
+                    aria-pressed={todayOnly}
+                    disabled={todaySessions === null}
+                    onClick={() => {
+                      pagingInteractionRef.current = false;
+                      setTodayOnly((value) => !value);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 26,
+                      height: 26,
+                      padding: 0,
+                      marginRight: 4,
+                      border: "none",
+                      borderRadius: "var(--radius-sm)",
+                      cursor: todaySessions === null ? "default" : "pointer",
+                      opacity: todaySessions === null ? 0.45 : 1,
+                      color: todayOnly ? "var(--accent)" : "var(--text-dim)",
+                      background: todayOnly ? "var(--bg-selected)" : "none",
+                    }}
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="5" width="18" height="16" rx="2" />
+                      <path d="M16 3v4M8 3v4M3 11h18" />
+                      <circle cx="12" cy="16" r="1" fill="currentColor" />
+                    </svg>
+                  </button>
+                </Tooltip>
+                <RefreshIconButton
+                  onClick={() => {
+                    void loadSessions();
+                  }}
+                  label={t("Refresh sessions")}
+                />
+              </>
+            }
+          >
+            <MultiCwdList
+              workspaces={todayOnly ? todayView.workspaces : orderedWorkspaces}
+              emptyMessage={todayOnly ? t("No sessions today") : undefined}
+              loadingWorkspaces={!todayOnly && loadingWorkspaces}
+              loadingMoreWorkspaces={!todayOnly && loadingMoreWorkspaces}
+              hasMoreWorkspaces={!todayOnly && hasMoreWorkspaces}
+              showFallbackLoadMore={!todayOnly && showFallbackLoadMore}
+              workspaceLoadError={workspaceLoadError}
+              expandedCwd={expandedCwd}
+              perCwdSessions={todayOnly ? todayView.groups : perCwdSessions}
+              selectedSessionId={selectedSessionId}
+              activeSession={
+                selectedSession && matchesSessionDate(selectedSession.modified, dateRange) ? selectedSession : null
+              }
+              openSessionIds={openSessionIds}
 
-        onCwdHeaderRef={(cwd, el) => { cwdHeaderRefs.current[cwd] = el; }}
-        onToggleExpand={handleToggleExpand}
-        onSelectSession={onSelectSession}
-        onLoadMoreWorkspaces={handleFallbackLoadMore}
-        onLoadMoreCwdSessions={loadMoreCwdSessions}
-        onSessionRenamed={handleSessionRenamed}
-        onSessionDeleted={handleSessionDeleted}
-        sessionActions={sessionActions}
-        onNewSession={onNewSession}
-      />
-      </SidebarSection>
-      </>
+              onCwdHeaderRef={(cwd, el) => {
+                cwdHeaderRefs.current[cwd] = el;
+              }}
+              onToggleExpand={handleToggleExpand}
+              onSelectSession={onSelectSession}
+              onLoadMoreWorkspaces={handleFallbackLoadMore}
+              onLoadMoreCwdSessions={loadMoreCwdSessions}
+              onSessionRenamed={handleSessionRenamed}
+              onSessionDeleted={handleSessionDeleted}
+              sessionActions={sessionActions}
+              onNewSession={onNewSession}
+            />
+          </SidebarSection>
+        </>
       )}
 
       {explorerCwd && (
         <>
-        <SidebarSection
-          title={t("Explorer")}
-          open={explorerOpen}
-          onToggle={() => setExplorerOpen((v) => !v)}
-          actions={
-            <>
-              <Tooltip content={t("Collapse all")}>
-              <button
-                data-hit
-                onClick={triggerCollapseAll}
-                aria-label={t("Collapse all")}
-                disabled={explorerExpandedCount === 0 && !explorerCollapseDone}
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  width: 26, height: 26, padding: 0, marginRight: 4,
-                  background: explorerCollapseDone ? "var(--success-bg)" : "none",
-                  border: "none",
-                  color: explorerCollapseDone ? "var(--success)" : "var(--text-dim)",
-                  opacity: explorerExpandedCount === 0 && !explorerCollapseDone ? 0.45 : 1,
-                  cursor: explorerExpandedCount === 0 ? "default" : "pointer",
-                  borderRadius: "var(--radius-sm)",
-                  flexShrink: 0,
-                  transition: "color var(--dur-slow), background var(--dur-slow), opacity var(--dur-slow)",
-                }}
-                onMouseEnter={(e) => { if (explorerExpandedCount === 0) return; e.currentTarget.style.color = "var(--text-muted)"; e.currentTarget.style.background = "var(--bg-hover)"; }}
-                onMouseLeave={(e) => { if (explorerExpandedCount === 0) return; e.currentTarget.style.color = "var(--text-dim)"; e.currentTarget.style.background = "none"; }}
-              >
-                <MorphToggleIcon from={CHEVRONS_UP} to={CHECK} active={explorerCollapseDone} size={13} strokeWidth={2.5} />
-              </button>
-              </Tooltip>
-              <RefreshIconButton
-                onClick={triggerExplorerRefresh}
-                label={t("Refresh explorer")}
-              />
-            </>
-          }
-        >
-          <FileExplorer
-            cwd={explorerCwd!}
-            onOpenFile={onOpenFile ?? (() => {})}
-            refreshKey={explorerKey}
-            onAtMention={onAtMention}
-            onFileMutated={triggerExplorerRefresh}
-            onFileDeleted={onFileDeleted}
-            activeFilePath={activeFilePath}
-            reveal={explorerReveal}
-            collapseKey={explorerCollapseKey}
-            onExpandedCountChange={setExplorerExpandedCount}
-          />
-        </SidebarSection>
+          <SidebarSection
+            title={t("Explorer")}
+            open={explorerOpen}
+            onToggle={() => setExplorerOpen((v) => !v)}
+            actions={
+              <>
+                <Tooltip content={t("Collapse all")}>
+                  <button
+                    data-hit
+                    onClick={triggerCollapseAll}
+                    aria-label={t("Collapse all")}
+                    disabled={explorerExpandedCount === 0 && !explorerCollapseDone}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 26,
+                      height: 26,
+                      padding: 0,
+                      marginRight: 4,
+                      background: explorerCollapseDone ? "var(--success-bg)" : "none",
+                      border: "none",
+                      color: explorerCollapseDone ? "var(--success)" : "var(--text-dim)",
+                      opacity: explorerExpandedCount === 0 && !explorerCollapseDone ? 0.45 : 1,
+                      cursor: explorerExpandedCount === 0 ? "default" : "pointer",
+                      borderRadius: "var(--radius-sm)",
+                      flexShrink: 0,
+                      transition: "color var(--dur-slow), background var(--dur-slow), opacity var(--dur-slow)",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (explorerExpandedCount === 0) return;
+                      e.currentTarget.style.color = "var(--text-muted)";
+                      e.currentTarget.style.background = "var(--bg-hover)";
+                    }}
+                    onMouseLeave={(e) => {
+                      if (explorerExpandedCount === 0) return;
+                      e.currentTarget.style.color = "var(--text-dim)";
+                      e.currentTarget.style.background = "none";
+                    }}
+                  >
+                    <MorphToggleIcon
+                      from={CHEVRONS_UP}
+                      to={CHECK}
+                      active={explorerCollapseDone}
+                      size={13}
+                      strokeWidth={2.5}
+                    />
+                  </button>
+                </Tooltip>
+                <RefreshIconButton onClick={triggerExplorerRefresh} label={t("Refresh explorer")} />
+              </>
+            }
+          >
+            <FileExplorer
+              cwd={explorerCwd!}
+              onOpenFile={onOpenFile ?? (() => {})}
+              refreshKey={explorerKey}
+              onAtMention={onAtMention}
+              onFileMutated={triggerExplorerRefresh}
+              onFileDeleted={onFileDeleted}
+              activeFilePath={activeFilePath}
+              reveal={explorerReveal}
+              collapseKey={explorerCollapseKey}
+              onExpandedCountChange={setExplorerExpandedCount}
+            />
+          </SidebarSection>
         </>
       )}
 
       <SidebarDivider />
 
       {onOpenSettings && (
-        <ProfileBlock
-          onOpenSettings={onOpenSettings}
-          onLogout={onLogout}
-          refreshKey={profileRefreshKey}
-        />
+        <ProfileBlock onOpenSettings={onOpenSettings} onLogout={onLogout} refreshKey={profileRefreshKey} />
       )}
     </div>
   );

@@ -52,10 +52,7 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
     };
   }, [filePath]);
 
-  const fileGroups = useMemo(
-    () => (detail ? groupSkillFiles(detail.files) : []),
-    [detail],
-  );
+  const fileGroups = useMemo(() => (detail ? groupSkillFiles(detail.files) : []), [detail]);
   const totalFiles = detail?.files.filter((file) => !file.isDirectory).length ?? 0;
   const skillBody = detail ? stripFrontmatter(detail.content) : null;
 
@@ -107,14 +104,8 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
                   padding: "1px 5px",
                   borderRadius: "var(--radius-xs)",
                   flexShrink: 0,
-                  background:
-                    skillGroup(skill) === "project"
-                      ? "rgba(99,102,241,0.12)"
-                      : "rgba(120,120,120,0.12)",
-                  color:
-                    skillGroup(skill) === "project"
-                      ? "rgba(99,102,241,0.8)"
-                      : "var(--text-dim)",
+                  background: skillGroup(skill) === "project" ? "rgba(99,102,241,0.12)" : "rgba(120,120,120,0.12)",
+                  color: skillGroup(skill) === "project" ? "rgba(99,102,241,0.8)" : "var(--text-dim)",
                 }}
               >
                 {t(skillGroup(skill))}
@@ -136,10 +127,7 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
         }
       />
 
-      <div
-        data-scroll-side
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 18px" }}
-      >
+      <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 18px" }}>
         {toggleError && (
           <div style={{ marginBottom: 12, fontSize: 12, color: "var(--error)", wordBreak: "break-word" }}>
             {toggleError}
@@ -166,10 +154,7 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
             )}
 
             {skillBody != null && (
-              <div
-                className="markdown-body"
-                style={{ fontSize: 13, lineHeight: 1.7, color: "var(--text)" }}
-              >
+              <div className="markdown-body" style={{ fontSize: 13, lineHeight: 1.7, color: "var(--text)" }}>
                 <MarkdownRuntimeProvider value={{ baseDir: getParentDirPath(filePath) }}>
                   <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
                     {skillBody}
@@ -207,13 +192,8 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {fileGroups.map((group) => (
-                    <div
-                      key={group.key}
-                      style={{ display: "flex", flexDirection: "column", gap: 4 }}
-                    >
-                      <span style={{ fontSize: 11, color: "var(--text-dim)", fontWeight: 500 }}>
-                        {group.label}
-                      </span>
+                    <div key={group.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <span style={{ fontSize: 11, color: "var(--text-dim)", fontWeight: 500 }}>{group.label}</span>
                       <div
                         style={{
                           border: "1px solid var(--border)",

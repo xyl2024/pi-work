@@ -21,7 +21,7 @@ export async function GET() {
 export async function PUT(req: Request) {
   const startedAt = Date.now();
   try {
-    const body = await req.json() as { provider?: unknown; modelId?: unknown };
+    const body = (await req.json()) as { provider?: unknown; modelId?: unknown };
     const provider = typeof body.provider === "string" ? body.provider.trim() : "";
     const modelId = typeof body.modelId === "string" ? body.modelId.trim() : "";
     if (!provider || !modelId) {

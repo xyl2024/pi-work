@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 import { SESSION_RUNTIME_LOST_MESSAGE, type SessionEvent } from "@/lib/shared/session-events";
 import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
-import {
-  readH5SessionMapping,
-  touchH5SessionMapping,
-} from "@/lib/server/open-management/h5-sessions";
+import { readH5SessionMapping, touchH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
 import { H5_IDLE_RELEASE_MS } from "@/lib/shared/h5-limits";
 import {
   onH5SessionEnded,
@@ -107,20 +104,17 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
 
       try {
         session.emitTreeUpdate();
-      } catch {
-      }
+      } catch {}
 
       try {
         for (const event of session.snapshotPendingGates()) encode(event);
-      } catch {
-      }
+      } catch {}
 
       heartbeat = setInterval(() => {
         touchH5Instance(slug, instanceId);
         try {
           controller.enqueue(new TextEncoder().encode(":\n\n"));
-        } catch {
-        }
+        } catch {}
       }, 30_000);
 
       req.signal?.addEventListener("abort", cleanup);

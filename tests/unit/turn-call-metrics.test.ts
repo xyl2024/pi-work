@@ -16,10 +16,7 @@ function metrics(overrides: Partial<MessageCallMetrics> = {}): MessageCallMetric
   };
 }
 
-function assistant(
-  timestamp: number,
-  extra: Partial<Extract<AgentMessage, { role: "assistant" }>> = {},
-): AgentMessage {
+function assistant(timestamp: number, extra: Partial<Extract<AgentMessage, { role: "assistant" }>> = {}): AgentMessage {
   return {
     role: "assistant",
     content: [{ type: "text", text: "hi" }],
@@ -57,9 +54,7 @@ describe("aggregateCallMetrics", () => {
   });
 
   it("ignores generation windows too short to measure", () => {
-    const aggregate = aggregateCallMetrics([
-      metrics({ generationDurationMs: 50, outputTokens: 5 }),
-    ]);
+    const aggregate = aggregateCallMetrics([metrics({ generationDurationMs: 50, outputTokens: 5 })]);
 
     expect(aggregate?.generationTps).toBeNull();
     expect(aggregate?.avgTtftMs).toBe(500);
@@ -100,12 +95,7 @@ describe("summarizeTurnCallMetrics", () => {
   });
 
   it("keeps each turn's calls apart", () => {
-    const messages: AgentMessage[] = [
-      userMessage(1_000),
-      assistant(1_100),
-      userMessage(2_000),
-      assistant(2_100),
-    ];
+    const messages: AgentMessage[] = [userMessage(1_000), assistant(1_100), userMessage(2_000), assistant(2_100)];
     const map = new Map<string, readonly MessageCallMetrics[]>([
       ["1100", [metrics({ ttftMs: 100, generationDurationMs: 1_000, outputTokens: 100 })]],
       ["2100", [metrics({ ttftMs: 900, generationDurationMs: 1_000, outputTokens: 100 })]],

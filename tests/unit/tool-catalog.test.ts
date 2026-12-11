@@ -84,12 +84,14 @@ describe("POST /api/agent/tools", () => {
 
   it("asks the agent host for the catalog instead of opening a session", async () => {
     wireHost();
-    const response = await POST(new Request("http://localhost/api/agent/tools", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cwd: process.cwd() }),
-    }));
-    const body = await response.json() as { success?: boolean; data?: { available: Array<{ name: string }> } };
+    const response = await POST(
+      new Request("http://localhost/api/agent/tools", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cwd: process.cwd() }),
+      }),
+    );
+    const body = (await response.json()) as { success?: boolean; data?: { available: Array<{ name: string }> } };
 
     expect(response.status).toBe(200);
     expect(body.success).toBe(true);
@@ -100,12 +102,14 @@ describe("POST /api/agent/tools", () => {
 
   it("answers from this process without starting a host when none is running", async () => {
     mocks.supervisor.isRunning.mockReturnValue(false);
-    const response = await POST(new Request("http://localhost/api/agent/tools", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cwd: process.cwd() }),
-    }));
-    const body = await response.json() as { data?: { available: Array<{ name: string }> } };
+    const response = await POST(
+      new Request("http://localhost/api/agent/tools", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cwd: process.cwd() }),
+      }),
+    );
+    const body = (await response.json()) as { data?: { available: Array<{ name: string }> } };
 
     expect(response.status).toBe(200);
     expect(names(body.data?.available ?? [])).toEqual(
@@ -116,12 +120,14 @@ describe("POST /api/agent/tools", () => {
 
   it("lists the same catalog in the in-process mode", async () => {
     process.env.PI_WORK_AGENT_IN_PROCESS = "1";
-    const response = await POST(new Request("http://localhost/api/agent/tools", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cwd: process.cwd() }),
-    }));
-    const body = await response.json() as { data?: { available: Array<{ name: string }> } };
+    const response = await POST(
+      new Request("http://localhost/api/agent/tools", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cwd: process.cwd() }),
+      }),
+    );
+    const body = (await response.json()) as { data?: { available: Array<{ name: string }> } };
 
     expect(response.status).toBe(200);
     expect(names(body.data?.available ?? [])).toEqual(

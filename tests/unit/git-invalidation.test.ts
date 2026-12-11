@@ -27,12 +27,14 @@ describe("worktree mutation watch", () => {
   it("stays quiet until the call finishes", () => {
     const watch = createWorktreeMutationWatch();
 
-    expect(watch.observe({
-      type: "tool_execution_start",
-      toolCallId: "call-1",
-      toolName: "edit",
-      args: { path: "a.ts" },
-    })).toBe("none");
+    expect(
+      watch.observe({
+        type: "tool_execution_start",
+        toolCallId: "call-1",
+        toolName: "edit",
+        args: { path: "a.ts" },
+      }),
+    ).toBe("none");
   });
 
   it("judges a bash call from the args recorded at start", () => {
@@ -45,13 +47,15 @@ describe("worktree mutation watch", () => {
       args: { command: "git commit -m wip" },
     });
 
-    expect(watch.observe({
-      type: "tool_execution_end",
-      toolCallId: "call-1",
-      toolName: "bash",
-      result: null,
-      isError: false,
-    })).toBe("force");
+    expect(
+      watch.observe({
+        type: "tool_execution_end",
+        toolCallId: "call-1",
+        toolName: "bash",
+        result: null,
+        isError: false,
+      }),
+    ).toBe("force");
   });
 
   it("judges each call once and forgets it afterwards", () => {
@@ -63,33 +67,39 @@ describe("worktree mutation watch", () => {
       args: { path: "a.ts" },
     });
 
-    expect(watch.observe({
-      type: "tool_execution_end",
-      toolCallId: "call-1",
-      toolName: "write",
-      result: null,
-      isError: false,
-    })).toBe("refresh");
+    expect(
+      watch.observe({
+        type: "tool_execution_end",
+        toolCallId: "call-1",
+        toolName: "write",
+        result: null,
+        isError: false,
+      }),
+    ).toBe("refresh");
 
-    expect(watch.observe({
-      type: "tool_execution_end",
-      toolCallId: "call-1",
-      toolName: "write",
-      result: null,
-      isError: false,
-    })).toBe("none");
+    expect(
+      watch.observe({
+        type: "tool_execution_end",
+        toolCallId: "call-1",
+        toolName: "write",
+        result: null,
+        isError: false,
+      }),
+    ).toBe("none");
   });
 
   it("ignores a call it never saw start", () => {
     const watch = createWorktreeMutationWatch();
 
-    expect(watch.observe({
-      type: "tool_execution_end",
-      toolCallId: "call-9",
-      toolName: "edit",
-      result: null,
-      isError: false,
-    })).toBe("none");
+    expect(
+      watch.observe({
+        type: "tool_execution_end",
+        toolCallId: "call-9",
+        toolName: "edit",
+        result: null,
+        isError: false,
+      }),
+    ).toBe("none");
   });
 
   it("passes over the events it has nothing to say about", () => {

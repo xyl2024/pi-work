@@ -14,10 +14,7 @@ export interface SandboxModeChoice {
 const NO_BACKEND_NOTE = "No sandbox on this device: commands do not run in this mode.";
 const PARTIAL_NOTE = "Partial enforcement: writes outside this project can still get through.";
 
-export function sandboxModeChoice(
-  capability: SandboxCapability | null,
-  mode: SandboxMode,
-): SandboxModeChoice {
+export function sandboxModeChoice(capability: SandboxCapability | null, mode: SandboxMode): SandboxModeChoice {
   if (mode === "full-access" || capability === null) return { available: true, note: null };
   if (capability.backend === null) return { available: false, note: NO_BACKEND_NOTE };
   if (capability.enforcement === "partial") return { available: true, note: PARTIAL_NOTE };

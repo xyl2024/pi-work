@@ -85,10 +85,7 @@ class FakeSession implements H5Session {
     this.models.push(model);
   }
 
-  async resolvePermission(
-    toolCallId: string,
-    decision: H5PermissionDecision,
-  ): Promise<boolean> {
+  async resolvePermission(toolCallId: string, decision: H5PermissionDecision): Promise<boolean> {
     this.permissionDecisions.push({ toolCallId, decision });
     return this.permissionResolved;
   }
@@ -137,11 +134,7 @@ class FakePort implements H5SessionPort {
   }
 }
 
-function request(
-  method: "GET" | "POST",
-  path: string,
-  body?: unknown,
-): Request {
+function request(method: "GET" | "POST", path: string, body?: unknown): Request {
   return new Request(`http://localhost:30143${path}`, {
     method,
     headers: body !== undefined ? { "content-type": "application/json" } : undefined,
@@ -149,11 +142,7 @@ function request(
   });
 }
 
-async function prompt(
-  port: H5SessionPort,
-  slug: string,
-  body: unknown,
-): Promise<Response> {
+async function prompt(port: H5SessionPort, slug: string, body: unknown): Promise<Response> {
   return await handleH5Prompt(request("POST", `/api/h5/${slug}/prompt`, body), slug, port);
 }
 
@@ -323,9 +312,7 @@ describe("h5 model switching", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ model: { provider: "openai", modelId: "gpt-5" } });
-    expect(port.sessionOf({ slug, instanceId: "i1" }).models).toEqual([
-      { provider: "openai", modelId: "gpt-5" },
-    ]);
+    expect(port.sessionOf({ slug, instanceId: "i1" }).models).toEqual([{ provider: "openai", modelId: "gpt-5" }]);
   });
 
   it("rejects a model outside the whitelist without touching the session", async () => {
@@ -425,12 +412,7 @@ describe("h5 follow-up queue", () => {
     expect(H5_QUEUE_LIMIT).toBe(3);
     expect(overflow.status).toBe(429);
     expect(await overflow.json()).toEqual({ error: "queue_full" });
-    expect(port.sessionOf({ slug, instanceId: "i1" }).prompts).toEqual([
-      "first",
-      "second",
-      "third",
-      "fourth",
-    ]);
+    expect(port.sessionOf({ slug, instanceId: "i1" }).prompts).toEqual(["first", "second", "third", "fourth"]);
   });
 
   it("accepts a fresh prompt once the queue drained", async () => {

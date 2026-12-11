@@ -286,9 +286,10 @@ export class BackgroundShellJobs {
   }
 
   runningCount(sessionId?: string): number {
-    const sessions = sessionId === undefined
-      ? [...this.sessions.values()]
-      : [this.sessions.get(sessionId)].filter((session) => session !== undefined);
+    const sessions =
+      sessionId === undefined
+        ? [...this.sessions.values()]
+        : [this.sessions.get(sessionId)].filter((session) => session !== undefined);
     let running = 0;
     for (const session of sessions) {
       for (const job of session.jobs.values()) if (job.isActive) running += 1;
@@ -331,10 +332,17 @@ export class BackgroundShellJobs {
   }
 
   private scheduleRetention(job: BackgroundShellJob): void {
-    this.retentionTimers.set(job, armTimer(this.timers, () => {
-      this.forget(job);
-      this.emitChange(job);
-    }, JOB_RETENTION_MS));
+    this.retentionTimers.set(
+      job,
+      armTimer(
+        this.timers,
+        () => {
+          this.forget(job);
+          this.emitChange(job);
+        },
+        JOB_RETENTION_MS,
+      ),
+    );
   }
 
   private emitChange(job: BackgroundShellJob): void {
@@ -351,8 +359,7 @@ export class BackgroundShellJobs {
     job.release();
     try {
       unlinkSync(job.outputFile);
-    } catch {
-    }
+    } catch {}
     this.sessions.get(job.sessionId)?.jobs.delete(job.id);
   }
 
@@ -360,10 +367,14 @@ export class BackgroundShellJobs {
     if (job.hasEnded) return Promise.resolve(true);
     return new Promise((resolve) => {
       let stopListening = (): void => {};
-      const handle = armTimer(this.timers, () => {
-        stopListening();
-        resolve(false);
-      }, ms);
+      const handle = armTimer(
+        this.timers,
+        () => {
+          stopListening();
+          resolve(false);
+        },
+        ms,
+      );
       stopListening = job.onExit(() => {
         this.timers.clearTimeout(handle);
         resolve(true);
@@ -384,8 +395,7 @@ let sharedJobs: BackgroundShellJobs | null = null;
 
 export function getBackgroundShellJobs(): BackgroundShellJobs {
   sharedJobs ??= new BackgroundShellJobs({
-    onChange: (change) =>
-      announceBackgroundJobs(backgroundJobsSnapshot(change.sessionId, change.cwd, change.jobs)),
+    onChange: (change) => announceBackgroundJobs(backgroundJobsSnapshot(change.sessionId, change.cwd, change.jobs)),
   });
   return sharedJobs;
 }
@@ -514,17 +524,13 @@ async function execInShell(input: {
     backend = confined.backend;
     enforcement = confined.argv.enforcement;
   }
-  const child = spawnChild(
-    invocation.command,
-    invocation.args,
-    {
-      cwd: input.cwd,
-      detached: process.platform !== "win32",
-      env: fromEnv ? { ...(input.env ?? process.env), [SHELL_COMMAND_ENV_VAR]: commandText } : input.env,
-      stdio: [fromStdin ? "pipe" : "ignore", "pipe", "pipe"],
-      windowsHide: true,
-    },
-  );
+  const child = spawnChild(invocation.command, invocation.args, {
+    cwd: input.cwd,
+    detached: process.platform !== "win32",
+    env: fromEnv ? { ...(input.env ?? process.env), [SHELL_COMMAND_ENV_VAR]: commandText } : input.env,
+    stdio: [fromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
 
   if (fromStdin) {
     child.stdin?.on("error", () => {});
@@ -680,7 +686,10 @@ function createStderrTail(): { push(chunk: Buffer): void; text(): string; lastLi
     },
     text,
     lastLine(max) {
-      const lines = text().split("\n").map((line) => line.trim()).filter(Boolean);
+      const lines = text()
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
       const last = lines.at(-1) ?? "";
       return last.length > max ? `${last.slice(0, max)}…` : last;
     },

@@ -56,8 +56,7 @@ export function MemoryDetailPage({
   const confirm = useConfirm();
   const toast = useToast();
   const { view } = useMemoryPanel();
-  const { selectedFile, detailLoading, detailError, draft, sources, saving, saveError, deleting, conflict } =
-    view;
+  const { selectedFile, detailLoading, detailError, draft, sources, saving, saveError, deleting, conflict } = view;
 
   if (selectedFile === null) return null;
 
@@ -113,10 +112,7 @@ export function MemoryDetailPage({
           ) : null
         }
       />
-      <div
-        data-scroll-wide
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 12px" }}
-      >
+      <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 12px" }}>
         {phase === "ready" && draft !== null ? (
           archived ? (
             <div className={styles.form}>
@@ -153,12 +149,7 @@ export function MemoryDetailPage({
             />
           )
         ) : (
-          <MainViewState
-            phase={phase}
-            skeletonRows={4}
-            errorMessage={detailError}
-            onRetry={reloadMemoryNoteContent}
-          />
+          <MainViewState phase={phase} skeletonRows={4} errorMessage={detailError} onRetry={reloadMemoryNoteContent} />
         )}
       </div>
       {!archived && (
@@ -176,10 +167,7 @@ export function MemoryDetailPage({
         />
       )}
       {conflict && (
-        <MemoryConflictDialog
-          conflict={conflict}
-          myContent={serializeMemoryNote(draft ?? EMPTY_CONTENT_DRAFT)}
-        />
+        <MemoryConflictDialog conflict={conflict} myContent={serializeMemoryNote(draft ?? EMPTY_CONTENT_DRAFT)} />
       )}
     </MainViewContainer>
   );

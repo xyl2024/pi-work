@@ -161,7 +161,10 @@ describe("pi_work_call 的 call 动作", () => {
 
   it("call 的参数对象原样交给能力，不被任何适配层改写", async () => {
     const getTask = vi.fn(() => null);
-    await runPiWorkCall({ action: "call", name: "get_scheduled_task", arguments: { taskId: "ghost" } }, fakeScheduler({ getTask }));
+    await runPiWorkCall(
+      { action: "call", name: "get_scheduled_task", arguments: { taskId: "ghost" } },
+      fakeScheduler({ getTask }),
+    );
 
     expect(getTask).toHaveBeenCalledWith("ghost");
   });

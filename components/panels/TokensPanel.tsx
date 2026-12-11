@@ -94,16 +94,7 @@ function zeroPadDaySeries(fromTs: number, toTs: number, raw: SummaryBucket[]): S
   return out;
 }
 
-const PALETTE = [
-  "#5470c6",
-  "#91cc75",
-  "#fac858",
-  "#ee6666",
-  "#73c0de",
-  "#3ba272",
-  "#fc8452",
-  "#9a60b4",
-];
+const PALETTE = ["#5470c6", "#91cc75", "#fac858", "#ee6666", "#73c0de", "#3ba272", "#fc8452", "#9a60b4"];
 
 function paletteColor(i: number): string {
   return PALETTE[i % PALETTE.length];
@@ -170,18 +161,24 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
                 label={t("Filter by cwd")}
                 value={cwdFilter ?? ""}
                 onChange={(value) => setTokensCwd(value === "" ? null : value)}
-                options={[
-                  { value: "", label: t("All cwds") },
-                  ...cwds.map((cwd) => ({ value: cwd, label: cwd })),
-                ]}
+                options={[{ value: "", label: t("All cwds") }, ...cwds.map((cwd) => ({ value: cwd, label: cwd }))]}
               />
             </>
           }
         />
-        <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px 16px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
-          {loadError !== null && (
-            <MainViewState phase="error" errorMessage={loadError} onRetry={reloadTokens} />
-          )}
+        <div
+          data-scroll-wide
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            padding: "12px 16px 20px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+          }}
+        >
+          {loadError !== null && <MainViewState phase="error" errorMessage={loadError} onRetry={reloadTokens} />}
           {loading && <MainViewState phase="loading" skeletonRows={6} />}
           {chartsReady && (
             <>
@@ -201,7 +198,9 @@ export function TokensPanel({ onExit, visible = true }: { onExit?: () => void; v
                 <ChartCard>
                   <TokenHeatmapChart buckets={heatmap.buckets} />
                 </ChartCard>
-                <ChartCard headerRight={<CostMetricToggle metric={categoryMetric} onChange={setTokensCategoryMetric} />}>
+                <ChartCard
+                  headerRight={<CostMetricToggle metric={categoryMetric} onChange={setTokensCategoryMetric} />}
+                >
                   <CostByCategoryChart
                     buckets={model.buckets}
                     totalCost={model.totals.costTotal}
@@ -233,16 +232,23 @@ interface KpiStripProps {
 function KpiStrip({ totals }: KpiStripProps) {
   const { t, locale } = useI18n();
   const { formatCost } = useFormatCurrency();
-  const totalTokens =
-    totals.inputTokens + totals.outputTokens + totals.cacheReadTokens + totals.cacheWriteTokens;
+  const totalTokens = totals.inputTokens + totals.outputTokens + totals.cacheReadTokens + totals.cacheWriteTokens;
   const hitDenom = totals.inputTokens + totals.cacheReadTokens;
   const hitRate = hitDenom > 0 ? totals.cacheReadTokens / hitDenom : null;
   return (
     <div style={kpiGridStyle}>
       <KpiCard label={t("Total cost")} value={formatCost(totals.costTotal)} accent />
-      <KpiCard label={t("Calls")} value={fmtNum(totals.calls, locale)} sub={totals.calls > 0 ? `${totals.calls} ${t("audit")}` : undefined} />
+      <KpiCard
+        label={t("Calls")}
+        value={fmtNum(totals.calls, locale)}
+        sub={totals.calls > 0 ? `${totals.calls} ${t("audit")}` : undefined}
+      />
       <KpiCard label={t("Total tokens")} value={fmtNum(totalTokens, locale)} sub={t("incl. cache")} />
-      <KpiCard label={t("Cache hit rate")} value={hitRate === null ? "—" : fmtPct(hitRate)} sub={hitRate !== null ? fmtNum(totals.cacheReadTokens, locale) : undefined} />
+      <KpiCard
+        label={t("Cache hit rate")}
+        value={hitRate === null ? "—" : fmtPct(hitRate)}
+        sub={hitRate !== null ? fmtNum(totals.cacheReadTokens, locale) : undefined}
+      />
     </div>
   );
 }
@@ -280,7 +286,9 @@ function KpiCard({
         minHeight: 64,
       }}
     >
-      <span style={{ fontSize: 16, fontWeight: 600, color, fontFamily: "var(--font-mono)", lineHeight: 1.2 }}>{value}</span>
+      <span style={{ fontSize: 16, fontWeight: 600, color, fontFamily: "var(--font-mono)", lineHeight: 1.2 }}>
+        {value}
+      </span>
       <span style={{ fontSize: 10, color: "var(--text-dim)" }}>{label}</span>
       {sub && <span style={{ fontSize: 9, color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{sub}</span>}
     </div>
@@ -310,8 +318,20 @@ function ChartCard({
       }}
     >
       {(title || headerRight) && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: title ? undefined : 20 }}>
-          {title ? <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", letterSpacing: 0.2 }}>{title}</div> : <span />}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            minHeight: title ? undefined : 20,
+          }}
+        >
+          {title ? (
+            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", letterSpacing: 0.2 }}>{title}</div>
+          ) : (
+            <span />
+          )}
           {headerRight}
         </div>
       )}
@@ -362,7 +382,8 @@ function TokenHeatmapChart({ buckets }: { buckets: SummaryBucket[] }) {
   const option = useMemo<echarts.EChartsCoreOption>(() => {
     const now = new Date();
     const from = new Date(now.getTime() - 29 * DAY_MS);
-    const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const dayKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const byKey = new Map(buckets.map((bucket) => [bucket.key, bucket]));
     const data: Array<{ value: [string, number]; calls: number; cost: number }> = [];
     const cursor = new Date(from);
@@ -382,8 +403,10 @@ function TokenHeatmapChart({ buckets }: { buckets: SummaryBucket[] }) {
         formatter: ((p: unknown): string => {
           const pp = p as { data?: { value?: [string, number]; calls?: number; cost?: number } };
           const [date, tokens] = pp.data?.value ?? ["", 0];
-          return `${date}<br/>${t("Token count")}: ${fmtNum(tokens)}<br/>` +
-            `${t("Calls")}: ${pp.data?.calls ?? 0} (${t("Total cost")}: ${formatCost(pp.data?.cost ?? 0)})`;
+          return (
+            `${date}<br/>${t("Token count")}: ${fmtNum(tokens)}<br/>` +
+            `${t("Calls")}: ${pp.data?.calls ?? 0} (${t("Total cost")}: ${formatCost(pp.data?.cost ?? 0)})`
+          );
         }) as never,
         backgroundColor: theme.tooltipBg,
         borderColor: theme.axis,
@@ -431,12 +454,22 @@ function CostOverTimeChart({ range, buckets }: { range: Range; buckets: SummaryB
     return {
       animation: false,
       grid: { left: 24, right: 24, top: 18, bottom: 22 },
-      tooltip: { trigger: "axis", backgroundColor: theme.tooltipBg, borderColor: theme.axis, textStyle: { color: theme.text, fontSize: 11 } },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: theme.tooltipBg,
+        borderColor: theme.axis,
+        textStyle: { color: theme.text, fontSize: 11 },
+      },
       xAxis: {
         type: "category",
         data: xs,
         axisLine: { lineStyle: { color: theme.axis } },
-        axisLabel: { color: theme.text, fontSize: 10, fontFamily: "var(--font-mono)", interval: range === "today" ? 2 : "auto" },
+        axisLabel: {
+          color: theme.text,
+          fontSize: 10,
+          fontFamily: "var(--font-mono)",
+          interval: range === "today" ? 2 : "auto",
+        },
       },
       yAxis: [
         {
@@ -500,7 +533,13 @@ function CostOverTimeChart({ range, buckets }: { range: Range; buckets: SummaryB
 const bucketTokens = (b: SummaryBucket): number =>
   b.inputTokens + b.outputTokens + b.cacheReadTokens + b.cacheWriteTokens;
 
-function CostMetricToggle({ metric, onChange }: { metric: TokenCategoryMetric; onChange: (m: TokenCategoryMetric) => void }) {
+function CostMetricToggle({
+  metric,
+  onChange,
+}: {
+  metric: TokenCategoryMetric;
+  onChange: (m: TokenCategoryMetric) => void;
+}) {
   const { t } = useI18n();
   return (
     <div style={{ display: "flex", gap: 4 }}>
@@ -581,14 +620,26 @@ function CostByCategoryChart({
     }
     return {
       animation: false,
-      tooltip: { trigger: "item", backgroundColor: theme.tooltipBg, borderColor: theme.axis, textStyle: { color: theme.text, fontSize: 11 }, formatter: ((p: unknown): string => {
-          const pp = p as { marker?: string; name?: string; value?: number; percent?: number; data?: { cost?: number; tokens?: number } };
+      tooltip: {
+        trigger: "item",
+        backgroundColor: theme.tooltipBg,
+        borderColor: theme.axis,
+        textStyle: { color: theme.text, fontSize: 11 },
+        formatter: ((p: unknown): string => {
+          const pp = p as {
+            marker?: string;
+            name?: string;
+            value?: number;
+            percent?: number;
+            data?: { cost?: number; tokens?: number };
+          };
           const costLine = `${t("Total cost")}: ${formatCost(pp.data?.cost ?? 0)}`;
           const tokenLine = `${t("Token count")}: ${fmtNum(pp.data?.tokens ?? 0, locale)}`;
           const primary = metric === "cost" ? costLine : tokenLine;
           const secondary = metric === "cost" ? tokenLine : costLine;
           return `${pp.marker ?? ""} ${pp.name ?? ""}<br/>${primary} (${pp.percent ?? 0}%)<br/><span style="opacity:0.7">${secondary}</span>`;
-        }) as never },
+        }) as never,
+      },
       legend: {
         type: "scroll",
         orient: "vertical",
@@ -643,7 +694,11 @@ function truncate(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, max - 1) + "…";
 }
 
-function emptyDonut(theme: ReturnType<typeof useChartTheme>, valueText: string, labelText: string): echarts.EChartsCoreOption {
+function emptyDonut(
+  theme: ReturnType<typeof useChartTheme>,
+  valueText: string,
+  labelText: string,
+): echarts.EChartsCoreOption {
   return {
     animation: false,
     series: [
@@ -657,8 +712,25 @@ function emptyDonut(theme: ReturnType<typeof useChartTheme>, valueText: string, 
       },
     ],
     graphic: [
-      { type: "text", left: "38%", top: "46%", style: { text: valueText, fill: theme.text, fontSize: 14, fontWeight: 600, fontFamily: "var(--font-mono)", textAlign: "center" } },
-      { type: "text", left: "38%", top: "60%", style: { text: labelText, fill: theme.text, fontSize: 10, textAlign: "center" } },
+      {
+        type: "text",
+        left: "38%",
+        top: "46%",
+        style: {
+          text: valueText,
+          fill: theme.text,
+          fontSize: 14,
+          fontWeight: 600,
+          fontFamily: "var(--font-mono)",
+          textAlign: "center",
+        },
+      },
+      {
+        type: "text",
+        left: "38%",
+        top: "60%",
+        style: { text: labelText, fill: theme.text, fontSize: 10, textAlign: "center" },
+      },
     ],
   };
 }

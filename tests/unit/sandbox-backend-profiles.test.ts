@@ -54,7 +54,7 @@ describe("seatbelt profile", () => {
 
     expect(profile).toContain("(deny file-write*)");
     expect(profile).not.toContain("(allow file-write* ");
-    expect(profile).toContain("(literal \"/dev/null\")");
+    expect(profile).toContain('(literal "/dev/null")');
   });
 
   it("allows writes under each writable root in workspace-write mode", () => {
@@ -62,7 +62,9 @@ describe("seatbelt profile", () => {
 
     const profile = seatbeltProfile(resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd));
 
-    expect(profile).toContain(`(allow file-write* (subpath ${JSON.stringify(realpathSync(cwd))}) (subpath ${JSON.stringify(realpathSync(tmpdir()))})`);
+    expect(profile).toContain(
+      `(allow file-write* (subpath ${JSON.stringify(realpathSync(cwd))}) (subpath ${JSON.stringify(realpathSync(tmpdir()))})`,
+    );
     cleanup();
   });
 

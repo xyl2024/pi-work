@@ -27,10 +27,7 @@ function instancePath(slug: string): string {
   return `/api/h5/${encodeURIComponent(slug)}/instance`;
 }
 
-export async function registerH5Presence(
-  slug: string,
-  instanceId: string,
-): Promise<H5PresenceStatus> {
+export async function registerH5Presence(slug: string, instanceId: string): Promise<H5PresenceStatus> {
   try {
     const res = await fetch(instancePath(slug), {
       method: "POST",
@@ -55,6 +52,5 @@ export function releaseH5Presence(slug: string, instanceId: string): void {
       body: JSON.stringify({ instanceId, action: "release" }),
       keepalive: true,
     });
-  } catch {
-  }
+  } catch {}
 }

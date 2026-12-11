@@ -7,9 +7,21 @@ import { filePathFromSegments } from "@/lib/server/file-access";
 import { readConfig } from "@/lib/server/config";
 
 export const IGNORED_NAMES = new Set([
-  "node_modules", ".git", ".next", "dist", "build", "__pycache__",
-  ".turbo", ".cache", "coverage", ".pytest_cache", ".mypy_cache",
-  "target", "vendor", ".DS_Store", ".git",
+  "node_modules",
+  ".git",
+  ".next",
+  "dist",
+  "build",
+  "__pycache__",
+  ".turbo",
+  ".cache",
+  "coverage",
+  ".pytest_cache",
+  ".mypy_cache",
+  "target",
+  "vendor",
+  ".DS_Store",
+  ".git",
 ]);
 
 export const IGNORED_SUFFIXES = [".pyc"];
@@ -20,11 +32,7 @@ function getPreviewLimits(): { text: number; image: number; pdf: number } {
   return readConfig().file_viewer.max_size_mb;
 }
 
-function fileTooLargeResponse(
-  kind: "image" | "text" | "pdf",
-  sizeBytes: number,
-  limitMb: number,
-): NextResponse {
+function fileTooLargeResponse(kind: "image" | "text" | "pdf", sizeBytes: number, limitMb: number): NextResponse {
   const sizeMb = (sizeBytes / 1024 / 1024).toFixed(1);
   const error = `${kind} file too large: ${sizeMb} MB exceeds the ${limitMb} MB limit`;
   return NextResponse.json(
@@ -100,17 +108,50 @@ function getPdfMime(filePath: string): string | null {
 }
 
 const EXT_TO_LANGUAGE: Record<string, string> = {
-  ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript",
-  mjs: "javascript", cjs: "javascript", py: "python", rb: "ruby",
-  go: "go", rs: "rust", java: "java", kt: "kotlin", swift: "swift",
-  c: "c", cpp: "cpp", h: "c", hpp: "cpp", cs: "csharp",
-  html: "html", htm: "html", css: "css", scss: "css", less: "css",
-  json: "json", jsonl: "json", yaml: "yaml", yml: "yaml",
-  toml: "toml", xml: "xml", md: "markdown", mdx: "markdown",
-  sh: "bash", bash: "bash", zsh: "bash", fish: "bash",
-  sql: "sql", graphql: "graphql", gql: "graphql",
-  dockerfile: "dockerfile", tf: "hcl", hcl: "hcl",
-  env: "bash", gitignore: "bash", txt: "text",
+  ts: "typescript",
+  tsx: "typescript",
+  js: "javascript",
+  jsx: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  py: "python",
+  rb: "ruby",
+  go: "go",
+  rs: "rust",
+  java: "java",
+  kt: "kotlin",
+  swift: "swift",
+  c: "c",
+  cpp: "cpp",
+  h: "c",
+  hpp: "cpp",
+  cs: "csharp",
+  html: "html",
+  htm: "html",
+  css: "css",
+  scss: "css",
+  less: "css",
+  json: "json",
+  jsonl: "json",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "toml",
+  xml: "xml",
+  md: "markdown",
+  mdx: "markdown",
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  fish: "bash",
+  sql: "sql",
+  graphql: "graphql",
+  gql: "graphql",
+  dockerfile: "dockerfile",
+  tf: "hcl",
+  hcl: "hcl",
+  env: "bash",
+  gitignore: "bash",
+  txt: "text",
 };
 
 function getLanguage(filePath: string): string {
@@ -190,16 +231,14 @@ function createFileBodyStream(filePath: string, range?: { start: number; end: nu
         closed = true;
         try {
           controller.close();
-        } catch {
-        }
+        } catch {}
       });
       fileStream.once("error", (error) => {
         if (closed) return;
         closed = true;
         try {
           controller.error(error);
-        } catch {
-        }
+        } catch {}
       });
     },
     cancel() {
@@ -309,7 +348,11 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
           });
         } catch (error) {
           if (error instanceof Error && error.message === "TOO_LARGE") {
-            log.warn("directory download rejected", { path: filePath, reason: "too large", durationMs: elapsedMs(startedAt) });
+            log.warn("directory download rejected", {
+              path: filePath,
+              reason: "too large",
+              durationMs: elapsedMs(startedAt),
+            });
             return jsonError("Directory too large to download", 413);
           }
           throw error;
@@ -341,7 +384,12 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
       const imageMime = getImageMime(filePath);
       if (imageMime) {
         if (stat.size > imageLimit) {
-          log.warn("image read rejected", { path: filePath, size: stat.size, limitBytes: imageLimit, durationMs: elapsedMs(startedAt) });
+          log.warn("image read rejected", {
+            path: filePath,
+            size: stat.size,
+            limitBytes: imageLimit,
+            durationMs: elapsedMs(startedAt),
+          });
           return fileTooLargeResponse("image", stat.size, limits.image);
         }
         log.info("image read streamed", {
@@ -378,7 +426,12 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
       const pdfMime = getPdfMime(filePath);
       if (pdfMime) {
         if (stat.size > pdfLimit) {
-          log.warn("pdf read rejected", { path: filePath, size: stat.size, limitBytes: pdfLimit, durationMs: elapsedMs(startedAt) });
+          log.warn("pdf read rejected", {
+            path: filePath,
+            size: stat.size,
+            limitBytes: pdfLimit,
+            durationMs: elapsedMs(startedAt),
+          });
           return fileTooLargeResponse("pdf", stat.size, limits.pdf);
         }
         log.info("pdf read streamed", {
@@ -391,7 +444,12 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
         return streamFile(filePath, stat, pdfMime, request.headers.get("range"));
       }
       if (stat.size > textLimit) {
-        log.warn("text read rejected", { path: filePath, size: stat.size, limitBytes: textLimit, durationMs: elapsedMs(startedAt) });
+        log.warn("text read rejected", {
+          path: filePath,
+          size: stat.size,
+          limitBytes: textLimit,
+          durationMs: elapsedMs(startedAt),
+        });
         return fileTooLargeResponse("text", stat.size, limits.text);
       }
       const content = fs.readFileSync(filePath, "utf-8");
@@ -417,8 +475,7 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
             const payload = `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`;
             try {
               controller.enqueue(new TextEncoder().encode(payload));
-            } catch {
-            }
+            } catch {}
           };
           send("connected", { filePath });
           try {
@@ -432,7 +489,9 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
             });
             watcher.on("error", () => {
               log.warn("file watch error", { path: filePath, durationMs: elapsedMs(startedAt) });
-              try { controller.close(); } catch {}
+              try {
+                controller.close();
+              } catch {}
             });
           } catch {
             log.warn("file watch failed to start", { path: filePath, durationMs: elapsedMs(startedAt) });
@@ -441,7 +500,9 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
           }
         },
         cancel() {
-          try { watcher?.close(); } catch {}
+          try {
+            watcher?.close();
+          } catch {}
           log.info("file watch closed", { path: filePath, durationMs: elapsedMs(startedAt) });
         },
       });
@@ -457,7 +518,11 @@ export async function handleFilesGet(request: NextRequest, segments: string[]): 
     }
 
     if (!stat.isDirectory()) {
-      log.warn("directory list rejected", { path: filePath, reason: "not a directory", durationMs: elapsedMs(startedAt) });
+      log.warn("directory list rejected", {
+        path: filePath,
+        reason: "not a directory",
+        durationMs: elapsedMs(startedAt),
+      });
       return NextResponse.json({ error: "Not a directory" }, { status: 400 });
     }
 

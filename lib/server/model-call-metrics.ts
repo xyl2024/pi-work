@@ -4,12 +4,7 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { createLogger } from "./logger";
 import { recordModelCall } from "./token-audit-store";
 import { isValidTokenCount } from "../shared/model-call-metrics";
-import type {
-  CallPurpose,
-  CallSource,
-  CallStatus,
-  ModelCallInsert,
-} from "../shared/token-audit-types";
+import type { CallPurpose, CallSource, CallStatus, ModelCallInsert } from "../shared/token-audit-types";
 
 const log = createLogger("model-call-metrics");
 
@@ -121,19 +116,16 @@ function readReportedOutputTokens(message: AssistantMessage | undefined): number
   const usage = message?.usage;
   if (!usage) return null;
   const counters = [usage.input, usage.output, usage.cacheRead, usage.cacheWrite, usage.totalTokens];
-  const reported = counters.some((value) => typeof value === "number" && Number.isFinite(value) && value > 0)
-    || typeof usage.reasoning === "number";
+  const reported =
+    counters.some((value) => typeof value === "number" && Number.isFinite(value) && value > 0) ||
+    typeof usage.reasoning === "number";
   if (!reported) return null;
   return isValidTokenCount(usage.output) ? usage.output : null;
 }
 
 const SUCCESS_REASONS = new Set(["stop", "length", "toolUse", "tool_use", "deferred", "completed"]);
 
-function terminalStatus(
-  state: CallState,
-  reason: string | undefined,
-  signalMeansCancel = true,
-): CallStatus {
+function terminalStatus(state: CallState, reason: string | undefined, signalMeansCancel = true): CallStatus {
   if (reason === "aborted") return "cancelled";
   if (signalMeansCancel && state.signal?.aborted) return "cancelled";
   if (reason === "error" || (reason !== undefined && !SUCCESS_REASONS.has(reason))) return "failed";
@@ -152,9 +144,7 @@ function errorText(error: unknown, message: AssistantMessage | undefined): strin
   if (message?.errorMessage) return message.errorMessage;
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
-  return message?.stopReason === "error" || message?.stopReason === "aborted"
-    ? message.stopReason
-    : null;
+  return message?.stopReason === "error" || message?.stopReason === "aborted" ? message.stopReason : null;
 }
 
 function finish(
@@ -169,9 +159,7 @@ function finish(
   const durationMs = nonNegativeDurationMs(terminal.at - state.startMonotonic);
   const hasOutput = state.firstOutputAt !== null && state.lastOutputAt !== null;
   const ttftMs =
-    state.firstOutputAt !== null
-      ? nonNegativeDurationMs(state.firstOutputAt - state.startMonotonic)
-      : null;
+    state.firstOutputAt !== null ? nonNegativeDurationMs(state.firstOutputAt - state.startMonotonic) : null;
   const generationDurationMs = hasOutput
     ? nonNegativeDurationMs((state.lastOutputAt as number) - (state.firstOutputAt as number))
     : null;
@@ -205,13 +193,11 @@ function finish(
   } finally {
     try {
       state.cleanup?.();
-    } catch {
-    }
+    } catch {}
     state.cleanup = null;
     try {
       state.releaseBinding?.();
-    } catch {
-    }
+    } catch {}
     state.releaseBinding = null;
   }
 }
@@ -284,8 +270,7 @@ function observeStream(
           record,
         );
       }
-    } catch {
-    }
+    } catch {}
     originalPush(event);
   };
   target.push = patchedPush;
@@ -313,21 +298,14 @@ function callArgs(args: unknown[]): {
   };
 }
 
-export function wrapModelCallMetrics(
-  runtime: ModelRuntime,
-  options: WrapModelCallMetricsOptions = {},
-): ModelRuntime {
+export function wrapModelCallMetrics(runtime: ModelRuntime, options: WrapModelCallMetricsOptions = {}): ModelRuntime {
   const clock: ModelCallClock = options.clock ?? defaultClock;
   const resolveContext = options.resolveContext ?? (() => null);
   const record = options.record ?? recordModelCall;
   const bindCallId = options.bindCallId;
   const createCallId = (): string => randomUUID();
 
-  const wrapStreamCall = (
-    target: ModelRuntime,
-    method: "stream" | "streamSimple",
-    args: unknown[],
-  ): unknown => {
+  const wrapStreamCall = (target: ModelRuntime, method: "stream" | "streamSimple", args: unknown[]): unknown => {
     let state: CallState | null = null;
     try {
       const { model, context, options: callOptions } = callArgs(args);
@@ -356,8 +334,7 @@ export function wrapModelCallMetrics(
         } catch (error) {
           try {
             state.cleanup?.();
-          } catch {
-          }
+          } catch {}
           state.cleanup = null;
           log.warn("model-call metrics observation failed", {
             callId: state.callId,

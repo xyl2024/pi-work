@@ -1,9 +1,6 @@
 import type { SubagentTaskOrigin, SubagentTaskStatus } from "../shared/types";
 import type { MessageOrigin } from "../shared/message-origin";
-import type {
-  AgentHostActionCommand,
-  AgentHostSubagentManualInputResult,
-} from "../shared/agent-host-protocol";
+import type { AgentHostActionCommand, AgentHostSubagentManualInputResult } from "../shared/agent-host-protocol";
 import { AgentHostUnavailableError, askAgentHost } from "./agent-host/action-client";
 import type { AgentHostCallOptions } from "./agent-host/host-link";
 import { readSessionName } from "./session-names";
@@ -21,12 +18,7 @@ import {
   type SubagentTaskProgress,
 } from "./subagent-tasks";
 
-export type SubagentManualInputErrorCode =
-  | "not-subagent"
-  | "busy"
-  | "stopping"
-  | "invalid"
-  | "unavailable";
+export type SubagentManualInputErrorCode = "not-subagent" | "busy" | "stopping" | "invalid" | "unavailable";
 
 export class SubagentManualInputError extends Error {
   readonly code: SubagentManualInputErrorCode;
@@ -50,15 +42,14 @@ export interface SubagentSessionOwner {
 }
 
 export function manualTaskDescription(message: string): string {
-  const firstLine = message
-    .split("\n")
-    .map((line) => line.trim())
-    .find((line) => line.length > 0) ?? "";
+  const firstLine =
+    message
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.length > 0) ?? "";
   const collapsed = firstLine.replace(/\s+/g, " ");
   if (!collapsed) return MANUAL_FOLLOW_UP_DESCRIPTION;
-  return collapsed.length > MANUAL_DESCRIPTION_MAX
-    ? `${collapsed.slice(0, MANUAL_DESCRIPTION_MAX - 1)}…`
-    : collapsed;
+  return collapsed.length > MANUAL_DESCRIPTION_MAX ? `${collapsed.slice(0, MANUAL_DESCRIPTION_MAX - 1)}…` : collapsed;
 }
 
 export function findSubagentSessionOwner(childSessionId: string): SubagentSessionOwner | null {

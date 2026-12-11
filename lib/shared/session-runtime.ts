@@ -65,9 +65,6 @@ export interface SessionRuntime {
   onDestroy(cb: () => void): () => void;
   snapshotPendingGates(): SessionEvent[];
 
-  send(
-    command: SessionRuntimeCommand,
-    options?: SessionRuntimeSendOptions,
-  ): Promise<unknown>;
+  send(command: SessionRuntimeCommand, options?: SessionRuntimeSendOptions): Promise<unknown>;
   destroy(): void;
 }

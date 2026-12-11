@@ -61,15 +61,10 @@ export function MemoryDreams() {
               })}
         </span>
         <span className={styles.dreamsMeta}>
-          {next === null
-            ? t("Next: not scheduled")
-            : t("Next: {when}", { when: new Date(next).toLocaleString() })}
+          {next === null ? t("Next: not scheduled") : t("Next: {when}", { when: new Date(next).toLocaleString() })}
         </span>
         {!dreamingOff && (
-          <PrimaryButton
-            onClick={() => void startMemoryDream()}
-            disabled={running !== null || view.startingDream}
-          >
+          <PrimaryButton onClick={() => void startMemoryDream()} disabled={running !== null || view.startingDream}>
             {running === null ? t("Dream now") : t("Dreaming…")}
           </PrimaryButton>
         )}
@@ -88,7 +83,7 @@ export function MemoryDreams() {
         <div className={styles.dreamsRuns}>
           {runs.map((run) => {
             const open = view.openDreamRunId === run.id;
-            const record = open ? view.dreamRecord?.record ?? null : null;
+            const record = open ? (view.dreamRecord?.record ?? null) : null;
             return (
               <div key={run.id} className={styles.dreamRun}>
                 <button
@@ -98,9 +93,7 @@ export function MemoryDreams() {
                   aria-expanded={open}
                 >
                   <span style={{ color: dreamStatusColor(run.status) }}>●</span>
-                  <span className={styles.dreamRunTime}>
-                    {relativeTime(run.endedAt ?? run.startedAt, t("never"))}
-                  </span>
+                  <span className={styles.dreamRunTime}>{relativeTime(run.endedAt ?? run.startedAt, t("never"))}</span>
                   <span className={styles.dreamRunStatus}>
                     {statusLabel(run)}
                     {run.touched !== null && run.touched > 0 ? ` · ${t("{n} notes", { n: run.touched })}` : ""}
@@ -109,7 +102,9 @@ export function MemoryDreams() {
                 {open && (
                   <div className={styles.dreamRunBody}>
                     {view.dreamRecordLoading && <div className={styles.dreamsMeta}>{t("Loading…")}</div>}
-                    {view.dreamRecordError !== null && <div className={styles.dreamsError}>{view.dreamRecordError}</div>}
+                    {view.dreamRecordError !== null && (
+                      <div className={styles.dreamsError}>{view.dreamRecordError}</div>
+                    )}
                     {run.error !== null && <div className={styles.dreamsError}>{run.error}</div>}
                     {record?.changes.map((change) => (
                       <div key={`${change.action}:${change.file}`} className={styles.dreamChange}>

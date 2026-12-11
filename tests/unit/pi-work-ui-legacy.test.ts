@@ -17,15 +17,21 @@ describe("parseLegacyPiWorkUi", () => {
       type: "stack",
       title: "demo",
       children: [
-        { type: "row", children: [
-          { type: "metric", label: "cpu", value: "12.5%" },
-          { type: "metric", label: "mem", value: 2048, tone: "success", caption: "MB" },
-        ] },
+        {
+          type: "row",
+          children: [
+            { type: "metric", label: "cpu", value: "12.5%" },
+            { type: "metric", label: "mem", value: 2048, tone: "success", caption: "MB" },
+          ],
+        },
         { type: "chart", kind: "line", categories: ["a", "b"], series: [{ name: "t", values: [1, 2] }], unit: "ms" },
-        { type: "compare", items: [
-          { title: "A", rows: [["cost", 1]] },
-          { title: "B", rows: { cost: 2 } },
-        ] },
+        {
+          type: "compare",
+          items: [
+            { title: "A", rows: [["cost", 1]] },
+            { title: "B", rows: { cost: 2 } },
+          ],
+        },
         { type: "steps", items: ["one", { label: "two", status: "running" }] },
         { type: "callout", text: "hi", tone: "tip" },
         { type: "options", options: ["yes", { label: "no", description: "nope" }], freetext: true },
@@ -65,7 +71,10 @@ describe("parseLegacyPiWorkUi", () => {
     if (options.kind !== "options") return;
     expect(options.id).toBe("options");
     expect(options.freetext).toBe(true);
-    expect(options.options).toEqual([{ label: "yes", description: null }, { label: "no", description: "nope" }]);
+    expect(options.options).toEqual([
+      { label: "yes", description: null },
+      { label: "no", description: "nope" },
+    ]);
     const confirm = result.root.children[6];
     expect(confirm.kind).toBe("confirm");
     if (confirm.kind !== "confirm") return;
@@ -83,7 +92,12 @@ describe("parseLegacyPiWorkUi", () => {
   });
 
   it("treats a bare array as a stack", () => {
-    const result = parseLegacyPiWorkUi(JSON.stringify([{ type: "text", text: "a" }, { type: "text", text: "b" }]));
+    const result = parseLegacyPiWorkUi(
+      JSON.stringify([
+        { type: "text", text: "a" },
+        { type: "text", text: "b" },
+      ]),
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.root.kind).toBe("stack");

@@ -3,10 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  SUBAGENT_RESULT_WINDOW_DEFAULT,
-  sliceSubagentText,
-} from "@/lib/shared/subagent";
+import { SUBAGENT_RESULT_WINDOW_DEFAULT, sliceSubagentText } from "@/lib/shared/subagent";
 import { SUBAGENT_TERMINAL_STATUSES, type SubagentTaskStatus } from "@/lib/shared/types";
 import {
   SubagentQueryError,
@@ -25,10 +22,7 @@ import {
   markSubagentRunning,
   setSubagentTaskPartialOutput,
 } from "@/lib/server/subagent-store";
-import {
-  setSubagentTaskManagerForTests,
-  type SubagentTaskManager,
-} from "@/lib/server/subagent-tasks";
+import { setSubagentTaskManagerForTests, type SubagentTaskManager } from "@/lib/server/subagent-tasks";
 
 let dir: string;
 let agentDir: string;
@@ -98,29 +92,28 @@ afterEach(() => {
   setSubagentTaskManagerForTests(null);
 });
 
-function writeChildSession(
-  sessionId: string,
-  messages: Array<{ role: string; content: unknown }>,
-): void {
+function writeChildSession(sessionId: string, messages: Array<{ role: string; content: unknown }>): void {
   const sessionDir = join(agentDir, "sessions", "--tmp-project--");
   mkdirSync(sessionDir, { recursive: true });
-  const header = JSON.stringify({
-    type: "session",
-    version: 3,
-    id: sessionId,
-    timestamp: "2026-01-02T03:04:05.000Z",
-    cwd: "/tmp/project",
-  }) + "\n";
+  const header =
+    JSON.stringify({
+      type: "session",
+      version: 3,
+      id: sessionId,
+      timestamp: "2026-01-02T03:04:05.000Z",
+      cwd: "/tmp/project",
+    }) + "\n";
   let parentId: string | null = null;
   const entries = messages.map((message, index) => {
     const entryId = `e${index}`;
-    const line = JSON.stringify({
-      type: "message",
-      id: entryId,
-      parentId,
-      timestamp: new Date(Date.UTC(2026, 0, 2, 3, 4, 6 + index)).toISOString(),
-      message: { role: message.role, timestamp: 1, content: message.content },
-    }) + "\n";
+    const line =
+      JSON.stringify({
+        type: "message",
+        id: entryId,
+        parentId,
+        timestamp: new Date(Date.UTC(2026, 0, 2, 3, 4, 6 + index)).toISOString(),
+        message: { role: message.role, timestamp: 1, content: message.content },
+      }) + "\n";
     parentId = entryId;
     return line;
   });
@@ -347,13 +340,15 @@ describe("get by task_id", () => {
   it("refuses a task id that belongs to another parent", async () => {
     const taskId = seedTask({ parent: "parent-owner", child: "child-owner", status: "completed" });
 
-    await expect(getSubagentTaskDetail({ parentSessionId: "parent-other", taskId }))
-      .rejects.toBeInstanceOf(SubagentQueryError);
+    await expect(getSubagentTaskDetail({ parentSessionId: "parent-other", taskId })).rejects.toBeInstanceOf(
+      SubagentQueryError,
+    );
   });
 
   it("refuses an unknown task id", async () => {
-    await expect(getSubagentTaskDetail({ parentSessionId: "parent-any", taskId: "subagent:nope" }))
-      .rejects.toBeInstanceOf(SubagentQueryError);
+    await expect(
+      getSubagentTaskDetail({ parentSessionId: "parent-any", taskId: "subagent:nope" }),
+    ).rejects.toBeInstanceOf(SubagentQueryError);
   });
 
   it("reports recent tool activity with its total count", async () => {
@@ -442,7 +437,13 @@ describe("get by session_id", () => {
     const parent = "parent-session";
     seedTask({ parent, child: "child-session", status: "completed", description: "oldest", result: "old" });
     seedTask({ parent, child: "child-session", status: "failed", description: "middle", error: "boom" });
-    const newest = seedTask({ parent, child: "child-session", status: "completed", description: "newest", result: "fresh" });
+    const newest = seedTask({
+      parent,
+      child: "child-session",
+      status: "completed",
+      description: "newest",
+      result: "fresh",
+    });
 
     const detail = await getSubagentSessionDetail({ parentSessionId: parent, sessionId: "child-session", limit: 2 });
     expect(detail).toMatchObject({ sessionId: "child-session", taskCount: 3 });
@@ -464,13 +465,15 @@ describe("get by session_id", () => {
   it("refuses a session id that does not belong to this parent", async () => {
     seedTask({ parent: "parent-owner", child: "child-owner", status: "completed" });
 
-    await expect(getSubagentSessionDetail({ parentSessionId: "parent-other", sessionId: "child-owner" }))
-      .rejects.toBeInstanceOf(SubagentQueryError);
+    await expect(
+      getSubagentSessionDetail({ parentSessionId: "parent-other", sessionId: "child-owner" }),
+    ).rejects.toBeInstanceOf(SubagentQueryError);
   });
 
   it("refuses an unknown session id", async () => {
-    await expect(getSubagentSessionDetail({ parentSessionId: "parent-any", sessionId: "child-nope" }))
-      .rejects.toBeInstanceOf(SubagentQueryError);
+    await expect(
+      getSubagentSessionDetail({ parentSessionId: "parent-any", sessionId: "child-nope" }),
+    ).rejects.toBeInstanceOf(SubagentQueryError);
   });
 });
 

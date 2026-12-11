@@ -25,11 +25,11 @@ vi.mock("@/lib/client/mcp-panel", () => ({
 }));
 
 vi.mock("@/components/main-view/MainViewButtons", () => ({
-  MainViewPrimaryButton: (props: Record<string, unknown>) =>
-    h("button", props),
+  MainViewPrimaryButton: (props: Record<string, unknown>) => h("button", props),
 }));
 
-import { act, createElement as h } from "react";import { createRoot } from "react-dom/client";
+import { act, createElement as h } from "react";
+import { createRoot } from "react-dom/client";
 import { McpToolTestPanel } from "@/components/panels/mcp/McpToolTestPanel";
 import type { McpToolInfo } from "@/lib/client/mcp-io";
 
@@ -44,8 +44,8 @@ describe("McpToolTestPanel", () => {
 
   const errors: unknown[] = [];
   vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
-      errors.push(args);
-    });
+    errors.push(args);
+  });
 
   afterEach(() => {
     errors.length = 0;

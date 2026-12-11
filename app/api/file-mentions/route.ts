@@ -32,20 +32,26 @@ export async function GET(request: NextRequest) {
     if (!targetStat.isDirectory()) return NextResponse.json({ error: "Not a directory" }, { status: 400 });
 
     const names = await fs.readdir(realTarget);
-    const entries = (await Promise.all(names
-      .filter((name) => !IGNORED_NAMES.has(name) && !IGNORED_SUFFIXES.some((suffix) => name.endsWith(suffix)))
-      .map(async (name) => {
-        try {
-          const entryPath = path.join(realTarget, name);
-          const linkStat = await fs.lstat(entryPath);
-          const isDir = linkStat.isDirectory() || linkStat.isSymbolicLink() && (await fs.stat(entryPath).catch(() => null))?.isDirectory() === true;
-          return { name, isDir, isSymlink: linkStat.isSymbolicLink() };
-        } catch {
-          return null;
-        }
-      })))
+    const entries = (
+      await Promise.all(
+        names
+          .filter((name) => !IGNORED_NAMES.has(name) && !IGNORED_SUFFIXES.some((suffix) => name.endsWith(suffix)))
+          .map(async (name) => {
+            try {
+              const entryPath = path.join(realTarget, name);
+              const linkStat = await fs.lstat(entryPath);
+              const isDir =
+                linkStat.isDirectory() ||
+                (linkStat.isSymbolicLink() && (await fs.stat(entryPath).catch(() => null))?.isDirectory() === true);
+              return { name, isDir, isSymlink: linkStat.isSymbolicLink() };
+            } catch {
+              return null;
+            }
+          }),
+      )
+    )
       .filter((entry): entry is { name: string; isDir: boolean; isSymlink: boolean } => Boolean(entry))
-      .sort((a, b) => a.isDir !== b.isDir ? (a.isDir ? -1 : 1) : a.name.localeCompare(b.name));
+      .sort((a, b) => (a.isDir !== b.isDir ? (a.isDir ? -1 : 1) : a.name.localeCompare(b.name)));
 
     return NextResponse.json({ entries });
   } catch (error) {

@@ -7,9 +7,7 @@ export interface ParsedSkillBlock {
 const SKILL_COMMAND_RE = /^\/skill:([^\s]+)(?: |$)/;
 const SKILL_BLOCK_RE = /^<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>/;
 
-export function parseSkillCommands(
-  text: string,
-): { names: string[]; userMessage?: string } | null {
+export function parseSkillCommands(text: string): { names: string[]; userMessage?: string } | null {
   const names: string[] = [];
   let rest = text;
 
@@ -24,9 +22,7 @@ export function parseSkillCommands(
   return { names, userMessage: rest.trim() || undefined };
 }
 
-export function parseSkillBlocks(
-  text: string,
-): { skills: ParsedSkillBlock[]; userMessage?: string } | null {
+export function parseSkillBlocks(text: string): { skills: ParsedSkillBlock[]; userMessage?: string } | null {
   const skills: ParsedSkillBlock[] = [];
   let rest = text;
 

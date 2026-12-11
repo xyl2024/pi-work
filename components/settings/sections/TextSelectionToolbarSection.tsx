@@ -17,10 +17,7 @@ export function TextSelectionToolbarSection({
 
   return (
     <SettingsGroup>
-      <SettingsRow
-        title={t("Text selection toolbar")}
-        description={t("Show quick actions next to selected text.")}
-      >
+      <SettingsRow title={t("Text selection toolbar")} description={t("Show quick actions next to selected text.")}>
         <ToggleSwitch
           on={enabled}
           onChange={(next) => {

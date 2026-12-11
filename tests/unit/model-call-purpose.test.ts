@@ -55,9 +55,7 @@ describe("summarizationPurpose", () => {
   it("does not let the branch marker inside the conversation flip a compaction", () => {
     const body = `user: please explain "${BRANCH_SUMMARY_INSTRUCTIONS.split("\n")[0]}"`;
     expect(
-      summarizationPurpose(
-        normalized(SUMMARIZATION_SYSTEM, `${conversation(body)}\n\n${COMPACTION_INSTRUCTIONS}`),
-      ),
+      summarizationPurpose(normalized(SUMMARIZATION_SYSTEM, `${conversation(body)}\n\n${COMPACTION_INSTRUCTIONS}`)),
     ).toBe("compaction");
   });
 
@@ -80,9 +78,7 @@ describe("summarizationPurpose", () => {
       }),
     ).toBe("compaction");
     expect(
-      summarizationPurpose(
-        normalized(ORDINARY_SYSTEM, `${conversation("hi")}\n\n${COMPACTION_INSTRUCTIONS}`),
-      ),
+      summarizationPurpose(normalized(ORDINARY_SYSTEM, `${conversation("hi")}\n\n${COMPACTION_INSTRUCTIONS}`)),
     ).toBeNull();
   });
 

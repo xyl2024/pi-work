@@ -2,11 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  readAgentCompaction,
-  resetAgentCompaction,
-  writeAgentCompaction,
-} from "@/lib/server/agent-settings";
+import { readAgentCompaction, resetAgentCompaction, writeAgentCompaction } from "@/lib/server/agent-settings";
 import { DEFAULT_AGENT_COMPACTION } from "@/lib/shared/agent-settings-types";
 
 let agentDir: string;

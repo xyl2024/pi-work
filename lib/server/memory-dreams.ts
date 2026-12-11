@@ -182,7 +182,9 @@ function undeclaredChanges(input: {
   snapshot: MemoryDreamSnapshot;
   declared: ReadonlySet<string>;
 }): string[] {
-  const current = new Map(listMemoryNotes(input.notesDir).notes.map((note) => [note.file, noteContent(note.file, input.notesDir)]));
+  const current = new Map(
+    listMemoryNotes(input.notesDir).notes.map((note) => [note.file, noteContent(note.file, input.notesDir)]),
+  );
   const undeclared: string[] = [];
   for (const [file, before] of input.snapshot) {
     if (input.declared.has(file)) continue;
@@ -389,18 +391,20 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
       touched,
     });
     log.info("dream finished", { runId: input.runId, status: end.status, touched, durationMs });
-    return deps.store.getRun(input.runId) ?? {
-      id: input.runId,
-      startedAt: input.startedAt,
-      endedAt,
-      status: end.status,
-      sessionId,
-      recordPath,
-      error: end.error,
-      durationMs,
-      tokens,
-      touched,
-    };
+    return (
+      deps.store.getRun(input.runId) ?? {
+        id: input.runId,
+        startedAt: input.startedAt,
+        endedAt,
+        status: end.status,
+        sessionId,
+        recordPath,
+        error: end.error,
+        durationMs,
+        tokens,
+        touched,
+      }
+    );
   }
 
   function start(): MemoryDreamStartResult {

@@ -9,10 +9,7 @@ export interface DirectoryListingEntry extends DirectoryListingSourceEntry {
 }
 
 export interface DirectoryListingAdapter {
-  list(
-    directory: string,
-    options: { signal: AbortSignal },
-  ): Promise<readonly DirectoryListingSourceEntry[]>;
+  list(directory: string, options: { signal: AbortSignal }): Promise<readonly DirectoryListingSourceEntry[]>;
 }
 
 export interface DirectoryListingSnapshot {
@@ -49,7 +46,10 @@ const INITIAL: DirectoryListingSnapshot = {
 };
 
 function normalizeDirectory(directory: string): string | null {
-  const normalized = directory.replace(/\\/g, "/").replace(/^\.\/+/, "").replace(/\/+$/, "");
+  const normalized = directory
+    .replace(/\\/g, "/")
+    .replace(/^\.\/+/, "")
+    .replace(/\/+$/, "");
   if (!normalized || normalized === ".") return "";
   if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) return null;
   const parts = normalized.split("/");
@@ -65,10 +65,7 @@ function parentDirectory(directory: string): string {
   return directory.split("/").slice(0, -1).join("/");
 }
 
-function toEntries(
-  directory: string,
-  listing: readonly DirectoryListingSourceEntry[],
-): DirectoryListingEntry[] {
+function toEntries(directory: string, listing: readonly DirectoryListingSourceEntry[]): DirectoryListingEntry[] {
   const entries = listing.map((entry) => ({ ...entry, path: entryPath(directory, entry.name) }));
   return directory
     ? [{ name: "..", path: parentDirectory(directory), isDir: true, isParent: true }, ...entries]
@@ -76,10 +73,7 @@ function toEntries(
 }
 
 function sameSnapshot(a: DirectoryListingSnapshot, b: DirectoryListingSnapshot): boolean {
-  return a.directory === b.directory
-    && a.loading === b.loading
-    && a.error === b.error
-    && a.entries === b.entries;
+  return a.directory === b.directory && a.loading === b.loading && a.error === b.error && a.entries === b.entries;
 }
 
 export function pageWindow<T>(
@@ -93,11 +87,7 @@ export function pageWindow<T>(
   return { pageCount, currentPage, items: items.slice(start, start + pageSize) };
 }
 
-export function createDirectoryListing({
-  adapter,
-}: {
-  adapter: DirectoryListingAdapter;
-}): DirectoryListing {
+export function createDirectoryListing({ adapter }: { adapter: DirectoryListingAdapter }): DirectoryListing {
   let snapshot = INITIAL;
   const listeners = new Set<() => void>();
   const cache = new Map<string, DirectoryListingEntry[]>();

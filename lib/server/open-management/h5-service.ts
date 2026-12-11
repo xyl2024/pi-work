@@ -14,10 +14,7 @@ import { registerH5Instance, clearH5Instances, isH5InstanceActive } from "./h5-i
 import { H5_IDLE_RELEASE_MS, H5_QUEUE_LIMIT } from "../../shared/h5-limits";
 import { resolveSessionPath } from "../session-reader";
 import type { SandboxPolicy } from "../../shared/sandbox-policy";
-import {
-  isSessionPermissionDecision,
-  type SessionPermissionDecision,
-} from "../../shared/permission-decisions";
+import { isSessionPermissionDecision, type SessionPermissionDecision } from "../../shared/permission-decisions";
 import { listH5Sessions } from "./h5-session-list";
 import {
   bindH5Session,
@@ -88,10 +85,7 @@ function followUpDepthOf(wrapper: SessionRuntime): number {
   return 0;
 }
 
-export function onH5SessionEnded(
-  sessionId: string,
-  listener: H5SessionEndListener,
-): () => void {
+export function onH5SessionEnded(sessionId: string, listener: H5SessionEndListener): () => void {
   const listeners = sessionEndListeners.get(sessionId) ?? new Set<H5SessionEndListener>();
   listeners.add(listener);
   sessionEndListeners.set(sessionId, listeners);
@@ -107,8 +101,7 @@ function notifyH5SessionEnded(sessionId: string, reason: H5SessionEndReason): vo
   for (const listener of [...listeners]) {
     try {
       listener(reason);
-    } catch {
-    }
+    } catch {}
   }
 }
 
@@ -130,9 +123,7 @@ function h5RuntimeOptions(config: H5Config, sandboxPolicy: SandboxPolicy | null)
     ...(sandboxPolicy ? { sandboxPolicy } : {}),
     persistToolSelection: true,
     ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
-    ...(config.thinkingLevel
-      ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel }
-      : {}),
+    ...(config.thinkingLevel ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel } : {}),
   };
 }
 
@@ -159,8 +150,7 @@ class RpcH5Session implements H5Session {
   status(): H5StatusSnapshot {
     const running = this.wrapper.isRunning();
     if (!running) return IDLE_SNAPSHOT;
-    const phase: H5Phase =
-      this.wrapper.snapshotPendingGates().length > 0 ? "permission_gate" : "streaming";
+    const phase: H5Phase = this.wrapper.snapshotPendingGates().length > 0 ? "permission_gate" : "streaming";
     return { running, phase, queuedFollowUps: followUpDepthOf(this.wrapper) };
   }
 
@@ -180,10 +170,7 @@ class RpcH5Session implements H5Session {
     await this.wrapper.send({ type: "set_model", provider: model.provider, modelId: model.modelId });
   }
 
-  async resolvePermission(
-    toolCallId: string,
-    decision: H5PermissionDecision,
-  ): Promise<boolean> {
+  async resolvePermission(toolCallId: string, decision: H5PermissionDecision): Promise<boolean> {
     const result = await this.wrapper.send({ type: "permission_decision", toolCallId, decision });
     return (result as { resolved?: boolean } | null)?.resolved === true;
   }
@@ -269,13 +256,7 @@ export const rpcH5SessionPort: H5SessionPort = {
     if (live) return live;
     const mapping = readH5SessionMapping(input.key.slug, input.key.instanceId);
     if (mapping && mapping.sessionFile && existsSync(mapping.sessionFile)) {
-      const opened = await startH5RpcSession(
-        mapping.sessionId,
-        mapping.sessionFile,
-        input.cwd,
-        input.config,
-        null,
-      );
+      const opened = await startH5RpcSession(mapping.sessionId, mapping.sessionFile, input.cwd, input.config, null);
       if (opened.realSessionId !== mapping.sessionId) {
         writeH5SessionMapping(input.key.slug, input.key.instanceId, {
           sessionId: opened.realSessionId,
@@ -483,9 +464,8 @@ export async function handleH5SetModel(
   const resolved = resolveH5ChannelBySlug(slug);
   if (!resolved) return json({ error: "not_found" }, 404);
   const body = await readJsonBody(req);
-  const payload = typeof body === "object" && body !== null && !Array.isArray(body)
-    ? (body as Record<string, unknown>)
-    : {};
+  const payload =
+    typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
   const instanceId = instanceFromRequest(req, payload);
   if (!instanceId) return json({ invalid_request: "instance" }, 400);
   const provider = typeof payload.provider === "string" ? payload.provider.trim() : "";

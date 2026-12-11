@@ -96,7 +96,9 @@ describe("splitSystemPrompt", () => {
   });
 
   it("keeps the agents display text while its offsets cover the wrapper tags", () => {
-    const agents = splitSystemPrompt(FULL).find((segment) => segment.kind === "agents" && segment.path === "/repo/AGENTS.md");
+    const agents = splitSystemPrompt(FULL).find(
+      (segment) => segment.kind === "agents" && segment.path === "/repo/AGENTS.md",
+    );
     expect(agents).toBeDefined();
     if (!agents || agents.kind !== "agents") throw new Error("expected an agents segment");
 
@@ -245,8 +247,7 @@ describe("splitSystemPromptLeaves", () => {
   });
 
   it("never mistakes an AGENTS.md tail for the working directory", () => {
-    const prompt =
-      `<project_context>\n<project_instructions path="/repo/AGENTS.md">\nsee:\nCurrent working directory: /nope\n</project_instructions>\n</project_context>\n\n${CWD}`;
+    const prompt = `<project_context>\n<project_instructions path="/repo/AGENTS.md">\nsee:\nCurrent working directory: /nope\n</project_instructions>\n</project_context>\n\n${CWD}`;
     const leaves = splitSystemPromptLeaves(prompt);
 
     expectTiling(leaves, prompt.length);

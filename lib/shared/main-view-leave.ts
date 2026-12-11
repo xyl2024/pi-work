@@ -48,15 +48,13 @@ export function shouldConfirmMainViewLeave(conditions: { intent: MainViewLeaveIn
 
 export const MAIN_VIEW_LEAVE_CONFIRM: MainViewLeaveConfirm = {
   titleKey: "Leave while work is in progress?",
-  descriptionKey:
-    "Unsaved changes will be lost. Work in progress will either stop or keep running in the background.",
+  descriptionKey: "Unsaved changes will be lost. Work in progress will either stop or keep running in the background.",
   confirmLabelKey: "Leave",
 };
 
 export const MAIN_VIEW_LEAVE_CONFIRM_WITH_CHANGES: MainViewLeaveConfirm = {
   ...MAIN_VIEW_LEAVE_CONFIRM,
-  descriptionKey:
-    "Discard {n} unsaved changes. Work in progress will either stop or keep running in the background.",
+  descriptionKey: "Discard {n} unsaved changes. Work in progress will either stop or keep running in the background.",
 };
 
 export const SWITCHING_INTENTS: ReadonlySet<MainViewLeaveIntent> = new Set(

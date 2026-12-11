@@ -5,18 +5,14 @@ import {
   type VoiceInputErrorCode,
 } from "@/lib/shared/voice-input";
 
-export type VoiceTranscribeResult =
-  | { ok: true; text: string }
-  | { ok: false; code: VoiceInputErrorCode };
+export type VoiceTranscribeResult = { ok: true; text: string } | { ok: false; code: VoiceInputErrorCode };
 
 export interface VoiceTranscribeOptions {
   signal?: AbortSignal;
 }
 
 function isVoiceInputErrorCode(value: unknown): value is VoiceInputErrorCode {
-  return (
-    typeof value === "string" && (VOICE_INPUT_ERROR_CODES as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (VOICE_INPUT_ERROR_CODES as readonly string[]).includes(value);
 }
 
 async function errorCodeFrom(response: Response): Promise<VoiceInputErrorCode> {
@@ -45,9 +41,7 @@ export async function transcribeVoiceAudio(
     response = await fetch("/api/voice/transcribe", { method: "POST", body: form, signal });
   } catch (error) {
     const name =
-      typeof error === "object" && error !== null && "name" in error
-        ? (error as { name: unknown }).name
-        : null;
+      typeof error === "object" && error !== null && "name" in error ? (error as { name: unknown }).name : null;
     if (name === "TimeoutError") return { ok: false, code: "timeout" };
     return { ok: false, code: "failed" };
   }

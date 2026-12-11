@@ -51,10 +51,8 @@ describe("subagent system prompt", () => {
   });
 
   it("fails instead of falling back when the parent prompt is unavailable", () => {
-    expect(() => resolveSubagentSystemPrompt(
-      { inheritSystemPrompt: true, systemPrompt: "fallback prompt" },
-      "   ",
-      "/work",
-    )).toThrow(/no system prompt/i);
+    expect(() =>
+      resolveSubagentSystemPrompt({ inheritSystemPrompt: true, systemPrompt: "fallback prompt" }, "   ", "/work"),
+    ).toThrow(/no system prompt/i);
   });
 });

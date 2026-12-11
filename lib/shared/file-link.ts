@@ -44,10 +44,7 @@ function decodePath(raw: string): string {
   }
 }
 
-export function resolveFileLink(
-  href: string | null | undefined,
-  cwd?: string | null,
-): FileLinkTarget | null {
+export function resolveFileLink(href: string | null | undefined, cwd?: string | null): FileLinkTarget | null {
   const raw = href?.trim();
   if (!raw) return null;
   if (raw.startsWith("#") || raw.startsWith("?") || raw.startsWith("//")) return null;

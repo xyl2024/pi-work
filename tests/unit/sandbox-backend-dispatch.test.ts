@@ -34,7 +34,10 @@ function noProbing(): SandboxBackends {
 
 describe("sandbox platform dispatch", () => {
   it("picks bubblewrap on Linux when it is on PATH", async () => {
-    const backends = createSandboxBackends({ platform: "linux", findExecutable: (name) => (name === "bwrap" ? "/usr/bin/bwrap" : null) });
+    const backends = createSandboxBackends({
+      platform: "linux",
+      findExecutable: (name) => (name === "bwrap" ? "/usr/bin/bwrap" : null),
+    });
 
     const resolved = await backends.resolve();
 
@@ -45,10 +48,12 @@ describe("sandbox platform dispatch", () => {
   it("has no backend on Linux without bubblewrap instead of falling back to the bare shell", async () => {
     const progress: string[] = [];
 
-    await createSandboxBackends({ platform: "linux", findExecutable: () => null }).resolve().then((resolved) => {
-      if (resolved.kind === "backend") progress.push(resolved.backend.name);
-      else progress.push(`none:${resolved.reason}`);
-    });
+    await createSandboxBackends({ platform: "linux", findExecutable: () => null })
+      .resolve()
+      .then((resolved) => {
+        if (resolved.kind === "backend") progress.push(resolved.backend.name);
+        else progress.push(`none:${resolved.reason}`);
+      });
 
     expect(progress).toEqual(["none:bubblewrap (bwrap) was not found on PATH"]);
   });
@@ -137,6 +142,10 @@ describe("confining a command", () => {
 
     const result = await confineCommand(SHELL, policy, backendsOf(backend));
 
-    expect(result).toEqual({ kind: "backend-failed", backend: "bwrap", reason: "bwrap: Creating new namespace failed" });
+    expect(result).toEqual({
+      kind: "backend-failed",
+      backend: "bwrap",
+      reason: "bwrap: Creating new namespace failed",
+    });
   });
 });

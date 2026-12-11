@@ -20,19 +20,11 @@ function formatMetric(value: number | null | undefined, format: (value: number) 
   return value === null || value === undefined ? "—" : format(value);
 }
 
-export function SubagentSessionMetrics({
-  stats,
-  modelNames,
-  modelIcons,
-}: SubagentSessionMetricsProps) {
+export function SubagentSessionMetrics({ stats, modelNames, modelIcons }: SubagentSessionMetricsProps) {
   const { t } = useI18n();
   const model = stats?.model ?? null;
-  const iconId = model
-    ? resolveProviderIcon(model.provider, model.modelId, modelIcons)
-    : undefined;
-  const modelName = model?.modelId
-    ? modelDisplayName(modelNames, model.provider ?? undefined, model.modelId)
-    : null;
+  const iconId = model ? resolveProviderIcon(model.provider, model.modelId, modelIcons) : undefined;
+  const modelName = model?.modelId ? modelDisplayName(modelNames, model.provider ?? undefined, model.modelId) : null;
   const items = [
     { key: "messages", label: t("Message count"), value: formatCount(stats?.assistantCount) },
     { key: "toolCalls", label: t("Tool calls"), value: formatCount(stats?.toolCallCount) },

@@ -183,10 +183,7 @@ export function createWaitCommandTool(toolOptions: WaitCommandToolOptions = {}) 
       }
 
       const output = await readIncrement(job, clampTimeoutMs(params.timeout), signal);
-      return jobResult(
-        job,
-        `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}`,
-      );
+      return jobResult(job, `Background job ${job.id}: ${describeStatus(job)}.\n\n${describeIncrement(job, output)}`);
     },
   });
 }

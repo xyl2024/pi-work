@@ -23,9 +23,7 @@ function fakeClock(start: number) {
     pending: () => timers.filter((timer) => !timer.cancelled),
     advanceTo: (target: number) => {
       for (;;) {
-        const due = timers
-          .filter((timer) => !timer.cancelled && timer.at <= target)
-          .sort((a, b) => a.at - b.at)[0];
+        const due = timers.filter((timer) => !timer.cancelled && timer.at <= target).sort((a, b) => a.at - b.at)[0];
         if (due === undefined) break;
         due.cancelled = true;
         now = due.at;

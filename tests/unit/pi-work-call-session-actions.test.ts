@@ -21,7 +21,13 @@ function sandbox(): { sessionsDir: string } {
   return { sessionsDir };
 }
 
-function writeSession(sessionsDir: string, fileName: string, id: string, firstUserText: string, modified: string): void {
+function writeSession(
+  sessionsDir: string,
+  fileName: string,
+  id: string,
+  firstUserText: string,
+  modified: string,
+): void {
   const message = {
     type: "message",
     id: `${id}-m1`,
@@ -71,9 +77,7 @@ describe("会话读面走 call 入口", () => {
 
     const result = await runPiWorkCall(call("list_recent_sessions", { limit: 1 }));
 
-    expect(result.details).toEqual(
-      expect.objectContaining({ capability: "list_recent_sessions", limit: 1, count: 1 }),
-    );
+    expect(result.details).toEqual(expect.objectContaining({ capability: "list_recent_sessions", limit: 1, count: 1 }));
     expect((result.details as { sessions: { id: string }[] }).sessions[0].id).toBe("sess-newer");
     expect(result.content[0].text).toContain("sess-newer");
     expect(result.content[0].text).not.toContain("sess-older");

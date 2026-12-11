@@ -11,10 +11,7 @@ export interface DiffDecorationPlan {
   deletionZones: DiffDeletionZone[];
 }
 
-export function planDiffDecorations(
-  baseText: string | null,
-  currentText: string,
-): DiffDecorationPlan {
+export function planDiffDecorations(baseText: string | null, currentText: string): DiffDecorationPlan {
   if (baseText === null) return { addLineNumbers: [], deletionZones: [] };
 
   const { addedLines, deletions } = computeLineDiff(baseText, currentText);

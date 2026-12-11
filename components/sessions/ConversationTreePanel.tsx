@@ -22,12 +22,7 @@ import {
   scrollForAnchor,
   type ZoomAnchor,
 } from "@/lib/shared/canvasZoom";
-import {
-  hashString,
-  roughPolyline,
-  roughRect,
-  sketchRotateDeg,
-} from "@/lib/client/rough";
+import { hashString, roughPolyline, roughRect, sketchRotateDeg } from "@/lib/client/rough";
 
 const CARD_W = 200;
 const CARD_H = 64;
@@ -79,10 +74,7 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
     () => buildConversationTree(branchTree as SessionTreeNode[], branchActiveLeafId),
     [branchTree, branchActiveLeafId],
   );
-  const layout = useMemo(
-    () => layoutConversationTree(tree.cards),
-    [tree.cards],
-  );
+  const layout = useMemo(() => layoutConversationTree(tree.cards), [tree.cards]);
   const cardSketch = useMemo(() => {
     const map = new Map<string, { angle: number; borderPaths: string[] }>();
     for (const c of layout.cards) {
@@ -163,8 +155,7 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      const unit =
-        event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
       const factor = Math.exp(-event.deltaY * unit * 0.0015);
       applyScale(scaleRef.current * factor, { x: event.clientX, y: event.clientY });
     };
@@ -213,9 +204,7 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
   useEffect(() => {
     if (!isStreaming) return;
     if (!branchActiveLeafId) return;
-    const el = scrollRef.current?.querySelector(
-      `[data-card-id="${branchActiveLeafId}"]`,
-    ) as HTMLElement | null;
+    const el = scrollRef.current?.querySelector(`[data-card-id="${branchActiveLeafId}"]`) as HTMLElement | null;
     if (!el) return;
     const parent = scrollRef.current;
     if (!parent) return;
@@ -237,9 +226,7 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
   };
 
   if (layout.cards.length === 0) {
-    const reason = branchTree.length === 0
-      ? t("No active session")
-      : t("Empty session");
+    const reason = branchTree.length === 0 ? t("No active session") : t("Empty session");
     return (
       <div
         style={{
@@ -293,150 +280,154 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
             boxSizing: "border-box",
           }}
         >
-        <div
-          style={{
-            position: "relative",
-            width: totalWidth,
-            height: totalHeight,
-          }}
-        >
-          <svg
-            width={totalWidth}
-            height={totalHeight}
-            style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}
+          <div
+            style={{
+              position: "relative",
+              width: totalWidth,
+              height: totalHeight,
+            }}
           >
-            {layout.edges.map((edge) => {
-              const parent = layout.cards.find((c) => c.id === edge.fromId);
-              const child = layout.cards.find((c) => c.id === edge.toId);
-              if (!parent || !child) return null;
-              const onActive =
-                tree.activePathIds.has(parent.id) && tree.activePathIds.has(child.id);
-              const touchesCompaction = parent.role === "compaction" || child.role === "compaction";
-              const stroke = onActive ? "var(--accent)" : "var(--text-dim)";
-              const strokeWidth = onActive ? 2.5 : 1;
-              const strokeOpacity = onActive ? 1 : 0.55;
-              const px = parent.x * colPitch + CARD_W / 2;
-              const py = parent.y * rowPitch + CARD_H;
-              const cx = child.x * colPitch + CARD_W / 2;
-              const cy = child.y * rowPitch;
-              let labelX: number;
-              let labelY: number;
-              let points: [number, number][];
-              if (parent.x === child.x) {
-                points = [[px, py], [cx, cy]];
-                labelX = px;
-                labelY = (py + cy) / 2;
-              } else {
-                const midY = py + ROW_GAP / 2;
-                points = [[px, py], [px, midY], [cx, midY], [cx, cy]];
-                labelX = (px + cx) / 2;
-                labelY = midY;
-              }
-              const d = roughPolyline(points, hashString(`${edge.fromId}->${edge.toId}`));
-              const label =
-                edge.isUserToAssistant && edge.roundStats
-                  ? formatRoundLabel(edge.roundStats, t)
-                  : null;
-              const chipH = 14;
-              const labelRotate = sketchRotateDeg(`${edge.fromId}->${edge.toId}:label`, 3.5);
-              const flowing = agentRunning && onActive;
+            <svg
+              width={totalWidth}
+              height={totalHeight}
+              style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}
+            >
+              {layout.edges.map((edge) => {
+                const parent = layout.cards.find((c) => c.id === edge.fromId);
+                const child = layout.cards.find((c) => c.id === edge.toId);
+                if (!parent || !child) return null;
+                const onActive = tree.activePathIds.has(parent.id) && tree.activePathIds.has(child.id);
+                const touchesCompaction = parent.role === "compaction" || child.role === "compaction";
+                const stroke = onActive ? "var(--accent)" : "var(--text-dim)";
+                const strokeWidth = onActive ? 2.5 : 1;
+                const strokeOpacity = onActive ? 1 : 0.55;
+                const px = parent.x * colPitch + CARD_W / 2;
+                const py = parent.y * rowPitch + CARD_H;
+                const cx = child.x * colPitch + CARD_W / 2;
+                const cy = child.y * rowPitch;
+                let labelX: number;
+                let labelY: number;
+                let points: [number, number][];
+                if (parent.x === child.x) {
+                  points = [
+                    [px, py],
+                    [cx, cy],
+                  ];
+                  labelX = px;
+                  labelY = (py + cy) / 2;
+                } else {
+                  const midY = py + ROW_GAP / 2;
+                  points = [
+                    [px, py],
+                    [px, midY],
+                    [cx, midY],
+                    [cx, cy],
+                  ];
+                  labelX = (px + cx) / 2;
+                  labelY = midY;
+                }
+                const d = roughPolyline(points, hashString(`${edge.fromId}->${edge.toId}`));
+                const label = edge.isUserToAssistant && edge.roundStats ? formatRoundLabel(edge.roundStats, t) : null;
+                const chipH = 14;
+                const labelRotate = sketchRotateDeg(`${edge.fromId}->${edge.toId}:label`, 3.5);
+                const flowing = agentRunning && onActive;
+                return (
+                  <g key={`${edge.fromId}->${edge.toId}`}>
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={stroke}
+                      strokeOpacity={strokeOpacity}
+                      strokeWidth={strokeWidth}
+                      strokeDasharray={flowing ? "3 9" : touchesCompaction ? "2 6" : "4 4"}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={flowing ? "tree-edge-flow" : undefined}
+                    />
+                    {label && (
+                      <g transform={`rotate(${labelRotate.toFixed(2)} ${labelX} ${labelY})`}>
+                        <rect
+                          x={labelX - label.width / 2}
+                          y={labelY - chipH / 2}
+                          width={label.width}
+                          height={chipH}
+                          rx={chipH / 2}
+                          ry={chipH / 2}
+                          fill="var(--bg)"
+                        />
+                        <text
+                          x={labelX}
+                          y={labelY + 3}
+                          fontSize={9}
+                          fontFamily="var(--font-mono)"
+                          fill={onActive ? "var(--accent)" : "var(--text-muted)"}
+                          textAnchor="middle"
+                        >
+                          {label.text}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            {layout.cards.map((card) => {
+              const sketch = cardSketch.get(card.id);
               return (
-                <g key={`${edge.fromId}->${edge.toId}`}>
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={stroke}
-                    strokeOpacity={strokeOpacity}
-                    strokeWidth={strokeWidth}
-                    strokeDasharray={flowing ? "3 9" : touchesCompaction ? "2 6" : "4 4"}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className={flowing ? "tree-edge-flow" : undefined}
-                  />
-                  {label && (
-                    <g transform={`rotate(${labelRotate.toFixed(2)} ${labelX} ${labelY})`}>
-                      <rect
-                        x={labelX - label.width / 2}
-                        y={labelY - chipH / 2}
-                        width={label.width}
-                        height={chipH}
-                        rx={chipH / 2}
-                        ry={chipH / 2}
-                        fill="var(--bg)"
-                      />
-                      <text
-                        x={labelX}
-                        y={labelY + 3}
-                        fontSize={9}
-                        fontFamily="var(--font-mono)"
-                        fill={onActive ? "var(--accent)" : "var(--text-muted)"}
-                        textAnchor="middle"
-                      >
-                        {label.text}
-                      </text>
-                    </g>
+                <div
+                  key={card.id}
+                  data-card-id={card.id}
+                  style={{
+                    position: "absolute",
+                    left: card.x * colPitch,
+                    top: card.y * rowPitch,
+                    transform: `rotate(${sketch?.angle.toFixed(2) ?? 0}deg)`,
+                  }}
+                >
+                  {sketch && (
+                    <svg
+                      width={CARD_W}
+                      height={CARD_H}
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        zIndex: 2,
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {sketch.borderPaths.map((d, i) => (
+                        <path
+                          key={i}
+                          d={d}
+                          fill="none"
+                          stroke={
+                            card.role === "user"
+                              ? "rgba(99, 102, 241, 0.55)"
+                              : card.role === "compaction"
+                                ? "var(--accent)"
+                                : "var(--border)"
+                          }
+                          strokeWidth={card.role === "compaction" ? 1.4 : 1.1}
+                          strokeDasharray={card.role === "compaction" ? "4 3" : undefined}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      ))}
+                    </svg>
                   )}
-                </g>
-              );
-            })}
-          </svg>
-          {layout.cards.map((card) => {
-            const sketch = cardSketch.get(card.id);
-            return (
-              <div
-                key={card.id}
-                data-card-id={card.id}
-                style={{
-                  position: "absolute",
-                  left: card.x * colPitch,
-                  top: card.y * rowPitch,
-                  transform: `rotate(${sketch?.angle.toFixed(2) ?? 0}deg)`,
-                }}
-              >
-                {sketch && (
-                  <svg
+                  <ConversationTreeCard
+                    card={card}
+                    disabled={agentRunning}
                     width={CARD_W}
                     height={CARD_H}
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      zIndex: 2,
-                      pointerEvents: "none",
-                    }}
-                  >
-                    {sketch.borderPaths.map((d, i) => (
-                      <path
-                        key={i}
-                        d={d}
-                        fill="none"
-                        stroke={
-                          card.role === "user"
-                            ? "rgba(99, 102, 241, 0.55)"
-                            : card.role === "compaction"
-                              ? "var(--accent)"
-                              : "var(--border)"
-                        }
-                        strokeWidth={card.role === "compaction" ? 1.4 : 1.1}
-                        strokeDasharray={card.role === "compaction" ? "4 3" : undefined}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    ))}
-                  </svg>
-                )}
-                <ConversationTreeCard
-                  card={card}
-                  disabled={agentRunning}
-                  width={CARD_W}
-                  height={CARD_H}
-                  onClick={handleClick}
-                  onHover={handleHover}
-                  onZoom={handleZoom}
-                />
-              </div>
-            );
-          })}
-        </div>
+                    onClick={handleClick}
+                    onHover={handleHover}
+                    onZoom={handleZoom}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
       <div
@@ -492,10 +483,7 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
         >
           <PlusIcon />
         </IconButton>
-        <span
-          aria-hidden
-          style={{ width: 1, height: 14, background: "var(--border)", margin: "0 2px" }}
-        />
+        <span aria-hidden style={{ width: 1, height: 14, background: "var(--border)", margin: "0 2px" }} />
         <IconButton label={t("Fit to view")} size="xs" onClick={fitToView}>
           <FitIcon />
         </IconButton>

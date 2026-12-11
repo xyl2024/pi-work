@@ -1,3 +1,1 @@
-export {
-  ExpandLeftIcon,
-} from "@/components/ui/icons";
+export { ExpandLeftIcon } from "@/components/ui/icons";

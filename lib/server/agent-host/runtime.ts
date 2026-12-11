@@ -18,12 +18,7 @@ import type { ContextUsage } from "../../shared/session-runtime-state";
 import type { SessionEvent } from "../../shared/session-events";
 import type { AgentMessage, ToolSelection } from "../../shared/types";
 import { isBackgroundSessionSource } from "../../shared/session-source-marker";
-import {
-  isSandboxMode,
-  isSandboxPolicy,
-  parseSandboxPolicy,
-  type SandboxPolicy,
-} from "../../shared/sandbox-policy";
+import { isSandboxMode, isSandboxPolicy, parseSandboxPolicy, type SandboxPolicy } from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "../status-stream/worktree";
 import type { AgentHostLink } from "./link";
@@ -82,10 +77,12 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
 
   const gates: SessionRuntimeGates = {
     invalidatePermissions() {
-      void requestCommand({ kind: "gates", sessionId, action: "invalidate_permissions" })
-        .then((result) => adoptPendingGates(result), (error: unknown) => {
+      void requestCommand({ kind: "gates", sessionId, action: "invalidate_permissions" }).then(
+        (result) => adoptPendingGates(result),
+        (error: unknown) => {
           log.warn("denying the pending permissions in the agent host failed", { sessionId, error: String(error) });
-        });
+        },
+      );
     },
   };
 
@@ -94,8 +91,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     for (const listener of [...listeners]) {
       try {
         listener(event);
-      } catch {
-      }
+      } catch {}
     }
   };
 
@@ -171,7 +167,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
         return;
       case "set_tools":
         if (command.toolNames === "all") toolSelection = "all";
-        else if (Array.isArray(command.toolNames)) toolSelection = [...command.toolNames as string[]];
+        else if (Array.isArray(command.toolNames)) toolSelection = [...(command.toolNames as string[])];
         return;
       case "set_sandbox_mode":
         if (isSandboxMode(command.mode)) sandboxPolicy = { ...sandboxPolicy, mode: command.mode };
@@ -234,7 +230,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   });
 
   const opened = (async (): Promise<AgentHostSessionSnapshot> => {
-    const snapshot = await requestCommand({ kind: "open_session", request }) as AgentHostSessionSnapshot;
+    const snapshot = (await requestCommand({ kind: "open_session", request })) as AgentHostSessionSnapshot;
     adoptSnapshot(snapshot);
     try {
       await requestCommand({ kind: "subscribe", sessionId });
@@ -290,12 +286,18 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       return systemPrompt;
     },
     appendSessionInfo(name: string) {
-      void requestCommand({ kind: "send", sessionId, command: { type: "append_session_info", name } }).catch((error: unknown) => {
-        log.warn("append session info forwarded to the agent host failed", { sessionId, error: String(error) });
-      });
+      void requestCommand({ kind: "send", sessionId, command: { type: "append_session_info", name } }).catch(
+        (error: unknown) => {
+          log.warn("append session info forwarded to the agent host failed", { sessionId, error: String(error) });
+        },
+      );
     },
     appendCustomEntry(customType: string, data?: unknown) {
-      void requestCommand({ kind: "send", sessionId, command: { type: "append_custom_entry", customType, data } }).catch((error: unknown) => {
+      void requestCommand({
+        kind: "send",
+        sessionId,
+        command: { type: "append_custom_entry", customType, data },
+      }).catch((error: unknown) => {
         log.warn("append custom entry forwarded to the agent host failed", { sessionId, error: String(error) });
       });
     },
@@ -308,7 +310,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     },
     async backgroundWork() {
       await opened;
-      return await requestCommand({ kind: "work_status", sessionId }) as SessionRuntimeBackgroundWork;
+      return (await requestCommand({ kind: "work_status", sessionId })) as SessionRuntimeBackgroundWork;
     },
 
     setToolSelection(selection: unknown) {

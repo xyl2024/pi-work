@@ -35,8 +35,8 @@ const LEGACY_SCHEMA = `
   CREATE INDEX idx_provider_calls_status  ON provider_calls(status);
 `;
 
-let getProviderCall: typeof import("@/lib/server/llm-audit-db")["getProviderCall"];
-let insertProviderCall: typeof import("@/lib/server/llm-audit-db")["insertProviderCall"];
+let getProviderCall: (typeof import("@/lib/server/llm-audit-db"))["getProviderCall"];
+let insertProviderCall: (typeof import("@/lib/server/llm-audit-db"))["insertProviderCall"];
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "pi-work-llm-audit-migration-"));
@@ -50,7 +50,21 @@ beforeAll(async () => {
          (ts, session_id, source, provider, model_id, api, url, attempt, request_body, status, duration_ms, cwd, session_name)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(1, "s1", "user", "deepseek", "deepseek-chat", "openai-completions", "https://api.deepseek.com/v1/chat/completions", 1, `{"legacy":true}`, 200, 10, "/tmp", null);
+    .run(
+      1,
+      "s1",
+      "user",
+      "deepseek",
+      "deepseek-chat",
+      "openai-completions",
+      "https://api.deepseek.com/v1/chat/completions",
+      1,
+      `{"legacy":true}`,
+      200,
+      10,
+      "/tmp",
+      null,
+    );
   legacy.close();
 
   process.env.PI_WORK_LLM_AUDIT_DB = dbPath;

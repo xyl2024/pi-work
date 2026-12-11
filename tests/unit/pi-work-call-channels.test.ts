@@ -41,8 +41,15 @@ function deps(overrides: Partial<ChannelActionDeps> = {}) {
   const base: ChannelActionDeps = {
     listChannels: () => [channel()],
     getChannel: (id) => (id === CHANNEL_ID ? channel() : null),
-    loadAccount: () => ({ baseUrl: "https://wechat.test", token: "tok", accountId: "bot-1", savedAt: "2026-03-01T00:00:00.000Z" }),
-    listRecipients: () => [{ userId: RECIPIENT, firstSeenAt: "2026-03-01T00:00:00.000Z", lastSeenAt: "2026-03-02T00:00:00.000Z" }],
+    loadAccount: () => ({
+      baseUrl: "https://wechat.test",
+      token: "tok",
+      accountId: "bot-1",
+      savedAt: "2026-03-01T00:00:00.000Z",
+    }),
+    listRecipients: () => [
+      { userId: RECIPIENT, firstSeenAt: "2026-03-01T00:00:00.000Z", lastSeenAt: "2026-03-02T00:00:00.000Z" },
+    ],
     listActivitySenders: () => [],
     sendText,
     newClientId: () => "client-1",
@@ -98,7 +105,9 @@ describe("list_channels", () => {
 
   it("lists a sender once and keeps the freshest sighting when both sources know them", () => {
     const { deps: d } = deps({
-      listRecipients: () => [{ userId: RECIPIENT, firstSeenAt: "2026-01-01T00:00:00.000Z", lastSeenAt: "2026-03-03T00:00:00.000Z" }],
+      listRecipients: () => [
+        { userId: RECIPIENT, firstSeenAt: "2026-01-01T00:00:00.000Z", lastSeenAt: "2026-03-03T00:00:00.000Z" },
+      ],
       listActivitySenders: () => [{ userId: RECIPIENT, lastSeenAt: "2026-02-01T00:00:00.000Z" }],
     });
     const { details } = listChannelSummaries(d);
@@ -108,7 +117,8 @@ describe("list_channels", () => {
   it("says so when this instance has no channels at all", () => {
     const { deps: d } = deps({ listChannels: () => [] });
     const { details, content } = listChannelSummaries(d);
-    expect(details).toEqual({ capability: "list_channels", channels: [], count: 0 });    expect(content[0].text).toBe("No channels configured.");
+    expect(details).toEqual({ capability: "list_channels", channels: [], count: 0 });
+    expect(content[0].text).toBe("No channels configured.");
   });
 });
 
@@ -156,7 +166,11 @@ describe("send_wechat_message — success", () => {
   it("lets the capability schema reject a bad recipient and an over-long body through pi_work_call", async () => {
     const spy = deps();
     const badRecipient = await runPiWorkCall(
-      { action: "call", name: "send_wechat_message", arguments: { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" } },
+      {
+        action: "call",
+        name: "send_wechat_message",
+        arguments: { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" },
+      },
       { applyChange: vi.fn() } as never,
       { sessionId: "s1" },
       spy.deps,
@@ -189,7 +203,11 @@ describe("send_wechat_message — validation", () => {
   const cases: Array<[string, Parameters<typeof sendWechatMessage>[0], string]> = [
     ["no channelId", { recipientId: RECIPIENT, text: "hi" }, "channelId is required"],
     ["no recipientId", { channelId: CHANNEL_ID, text: "hi" }, "recipientId is required"],
-    ["a recipient that is not a WeChat user id", { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" }, "@im.wechat"],
+    [
+      "a recipient that is not a WeChat user id",
+      { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" },
+      "@im.wechat",
+    ],
     ["blank text", { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "   " }, "text is required"],
   ];
 
@@ -261,7 +279,11 @@ describe("send_wechat_message — failures", () => {
   it("marks the channel expired when the transport throws a token error", async () => {
     const { markExpired, result } = await send(
       { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
-      { sendText: async () => { throw new Error("HTTP 401: invalid token"); } },
+      {
+        sendText: async () => {
+          throw new Error("HTTP 401: invalid token");
+        },
+      },
     );
     expect(result.details.error).toBe("send_failed");
     expect(markExpired).toHaveBeenCalledWith(CHANNEL_ID);
@@ -270,7 +292,11 @@ describe("send_wechat_message — failures", () => {
   it("keeps the channel connected on a network error", async () => {
     const { markExpired, recordSent, result } = await send(
       { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
-      { sendText: async () => { throw new Error("ECONNRESET"); } },
+      {
+        sendText: async () => {
+          throw new Error("ECONNRESET");
+        },
+      },
     );
     expect(result.details.error).toBe("send_failed");
     expect(markExpired).not.toHaveBeenCalled();

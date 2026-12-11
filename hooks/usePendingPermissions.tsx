@@ -1,6 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { PermissionDialog } from "@/components/chat/PermissionDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useI18n } from "@/hooks/useI18n";
@@ -50,25 +60,26 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const resolveRequest = useCallback(async (toolCallId: string, decision: Decision) => {
-    const req = queueRef.current.find((r) => r.toolCallId === toolCallId);
-    if (!req) return;
-    setQueue((prev) => prev.filter((r) => r.toolCallId !== toolCallId));
-    try {
-      const response = await fetch(`/api/agent/${encodeURIComponent(req.sessionId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "permission_decision", toolCallId, decision }),
-      });
-      if (!response.ok) toast.show({ kind: "error", message: t("Failed to send the permission decision") });
-    } catch {
-      toast.show({ kind: "error", message: t("Failed to send the permission decision") });
-    }
-  }, [t, toast]);
+  const resolveRequest = useCallback(
+    async (toolCallId: string, decision: Decision) => {
+      const req = queueRef.current.find((r) => r.toolCallId === toolCallId);
+      if (!req) return;
+      setQueue((prev) => prev.filter((r) => r.toolCallId !== toolCallId));
+      try {
+        const response = await fetch(`/api/agent/${encodeURIComponent(req.sessionId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "permission_decision", toolCallId, decision }),
+        });
+        if (!response.ok) toast.show({ kind: "error", message: t("Failed to send the permission decision") });
+      } catch {
+        toast.show({ kind: "error", message: t("Failed to send the permission decision") });
+      }
+    },
+    [t, toast],
+  );
 
-  const head = activeSessionId
-    ? queue.find((request) => request.sessionId === activeSessionId) ?? null
-    : null;
+  const head = activeSessionId ? (queue.find((request) => request.sessionId === activeSessionId) ?? null) : null;
 
   const pendingSessionIds = useMemo(() => {
     if (queue.length === 0) return EMPTY_SESSION_IDS;

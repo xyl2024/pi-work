@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { ApprovalPolicy, SandboxMode, SandboxPolicy } from "../../shared/sandbox-policy";
 
-export type WritableRoots =
-  | { kind: "none" }
-  | { kind: "within"; roots: readonly string[] }
-  | { kind: "anywhere" };
+export type WritableRoots = { kind: "none" } | { kind: "within"; roots: readonly string[] } | { kind: "anywhere" };
 
 export interface ResolvedSandboxPolicy {
   mode: SandboxMode;
@@ -44,10 +41,7 @@ function uniquePaths(paths: readonly (string | null | undefined)[]): string[] {
   return out;
 }
 
-export function resolveSandboxPolicy(
-  policy: SandboxPolicy,
-  cwd: string | null | undefined,
-): ResolvedSandboxPolicy {
+export function resolveSandboxPolicy(policy: SandboxPolicy, cwd: string | null | undefined): ResolvedSandboxPolicy {
   const readOnlyRoots = uniquePaths(policy.roots?.readOnly ?? []);
   const base = { mode: policy.mode, approval: policy.approval, readOnlyRoots };
   if (policy.mode === "read-only") return { ...base, writableRoots: { kind: "none" } };

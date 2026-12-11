@@ -11,9 +11,7 @@ import { z } from "zod";
 import { api, expectOk, uniqueId, type Json } from "./helpers";
 
 const MCP_FILE = join(homedir(), ".pi-work-dev", "mcp.json");
-const FIXTURE_SCRIPT = fileURLToPath(
-  new URL("./helpers/stdio-mcp-fixture.mjs", import.meta.url),
-);
+const FIXTURE_SCRIPT = fileURLToPath(new URL("./helpers/stdio-mcp-fixture.mjs", import.meta.url));
 
 interface ConnectionBody {
   id?: string;
@@ -135,11 +133,7 @@ interface CallOutcome {
   body: Json;
 }
 
-async function callTool(
-  id: string,
-  name: string,
-  args: Json | string[] | string,
-): Promise<CallOutcome> {
+async function callTool(id: string, name: string, args: Json | string[] | string): Promise<CallOutcome> {
   const response = await api(`/api/mcp/servers/${id}/tools/call`, {
     method: "POST",
     body: JSON.stringify({ name, args }),
@@ -148,8 +142,7 @@ async function callTool(
 }
 
 function resultText(outcome: CallOutcome): string {
-  const content = (outcome.body.result as { content?: { type: string; text?: string }[] })
-    ?.content;
+  const content = (outcome.body.result as { content?: { type: string; text?: string }[] })?.content;
   return content?.map((block) => block.text ?? "").join("\n") ?? "";
 }
 
@@ -162,8 +155,7 @@ describe("mcp tool call api", () => {
     const bodies = tools.body.tools as ToolBody[];
     expect(bodies.map((tool) => tool.name).sort()).toEqual(["echo", "ping"]);
     const echoSchema = bodies.find((tool) => tool.name === "echo")?.inputSchema as
-      | { properties?: { message?: { type?: string } } }
-      | undefined;
+      { properties?: { message?: { type?: string } } } | undefined;
     expect(echoSchema?.properties?.message?.type).toBe("string");
 
     const run = await callTool(id, "echo", { message: "hello fixture" });
@@ -171,9 +163,7 @@ describe("mcp tool call api", () => {
     expect(resultText(run)).toBe("hello fixture");
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(true);
     expect(storedServers().some((s) => s.id === id)).toBe(true);
   });
@@ -190,17 +180,13 @@ describe("mcp tool call api", () => {
     const id = await createConnected(stdioInput());
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(true);
     expect(entry?.toolCount).toBe(2);
 
     await api(`/api/mcp/servers/${id}/disconnect`, { method: "POST" });
     const after = await api("/api/mcp/connections");
-    const afterEntry = (after.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const afterEntry = (after.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(afterEntry?.connected).toBe(false);
     expect(afterEntry?.toolCount).toBeNull();
   });
@@ -239,9 +225,7 @@ describe("mcp tool call api", () => {
     expect(response.status).toBe(400);
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(true);
   });
 
@@ -255,9 +239,7 @@ describe("mcp tool call api", () => {
     }
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(true);
   });
 
@@ -270,9 +252,7 @@ describe("mcp tool call api", () => {
 
     const tools = await api(`/api/mcp/servers/${id}/tools`);
     expectOk(tools.status, tools.body);
-    expect((tools.body.tools as ToolBody[]).map((t) => t.name).sort()).toEqual([
-      "echo",
-    ]);
+    expect((tools.body.tools as ToolBody[]).map((t) => t.name).sort()).toEqual(["echo"]);
 
     const run = await callTool(id, "echo", { message: "remote hello" });
     expect(run.status).toBe(200);
@@ -294,9 +274,7 @@ describe("mcp tool call api", () => {
     expect(call.status).toBe(409);
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(false);
     expect(entry?.error).toBeNull();
   });

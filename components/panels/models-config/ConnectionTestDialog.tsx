@@ -13,10 +13,7 @@ export interface ConnectionTestTarget {
   modelIds: string[];
 }
 
-export function ConnectionTestDialog({ target, onClose }: {
-  target: ConnectionTestTarget;
-  onClose: () => void;
-}) {
+export function ConnectionTestDialog({ target, onClose }: { target: ConnectionTestTarget; onClose: () => void }) {
   const { t } = useI18n();
   const [modelId, setModelId] = useState(target.modelIds[0] ?? "");
   const [running, setRunning] = useState(false);
@@ -100,35 +97,58 @@ export function ConnectionTestDialog({ target, onClose }: {
               aria-label={t("Model")}
             >
               {target.modelIds.map((id) => (
-                <option key={id} value={id}>{id}</option>
+                <option key={id} value={id}>
+                  {id}
+                </option>
               ))}
             </select>
           ) : (
             <span className={styles.modelId}>{modelId}</span>
           )}
-          <button type="button" className={styles.closeButton} aria-label={t("Cancel")} onClick={onClose}>✕</button>
+          <button type="button" className={styles.closeButton} aria-label={t("Cancel")} onClick={onClose}>
+            ✕
+          </button>
         </div>
 
-        <div className={styles.statusArea} data-state={running ? "running" : result?.ok ? "ok" : result ? "fail" : "idle"}>
+        <div
+          className={styles.statusArea}
+          data-state={running ? "running" : result?.ok ? "ok" : result ? "fail" : "idle"}
+        >
           {running && <span className={styles.statusText}>{t("Testing connection...")}</span>}
           {!running && result && (
             <span className={styles.statusText} data-ok={result.ok ? "true" : "false"}>
-              {result.ok ? "✓" : "✕"} {t(result.ok ? "Connection successful" : "Connection failed")} · {result.durationMs} ms
+              {result.ok ? "✓" : "✕"} {t(result.ok ? "Connection successful" : "Connection failed")} ·{" "}
+              {result.durationMs} ms
             </span>
           )}
           {!running && !result && error && (
-            <span className={styles.statusText} data-ok="false">✕ {t("Connection failed")}</span>
+            <span className={styles.statusText} data-ok="false">
+              ✕ {t("Connection failed")}
+            </span>
           )}
-          {!running && !result && !error && (
-            <span className={styles.statusText}>{t("Test connection")}</span>
-          )}
-          <button type="button" className={styles.retestButton} disabled={running || !modelId} onClick={() => { void perform(modelId); }}>
+          {!running && !result && !error && <span className={styles.statusText}>{t("Test connection")}</span>}
+          <button
+            type="button"
+            className={styles.retestButton}
+            disabled={running || !modelId}
+            onClick={() => {
+              void perform(modelId);
+            }}
+          >
             {t("Retry")}
           </button>
         </div>
 
-        {error && <div role="alert" className={styles.error}>{error}</div>}
-        {result && !result.ok && result.error && <div role="alert" className={styles.error}>{result.error}</div>}
+        {error && (
+          <div role="alert" className={styles.error}>
+            {error}
+          </div>
+        )}
+        {result && !result.ok && result.error && (
+          <div role="alert" className={styles.error}>
+            {result.error}
+          </div>
+        )}
 
         {result && (
           <details className={styles.diagnostics}>
@@ -138,7 +158,9 @@ export function ConnectionTestDialog({ target, onClose }: {
                 type="button"
                 className={styles.retestButton}
                 onClick={() => {
-                  void copyText(JSON.stringify(result, null, 2)).then(() => setCopied(true)).catch(() => setError(t("Network error")));
+                  void copyText(JSON.stringify(result, null, 2))
+                    .then(() => setCopied(true))
+                    .catch(() => setError(t("Network error")));
                 }}
               >
                 {t(copied ? "Copied" : "Copy")}
@@ -146,8 +168,18 @@ export function ConnectionTestDialog({ target, onClose }: {
               {result.truncated && <span className={styles.hint}>{t("Diagnostics truncated")}</span>}
             </div>
             <pre className={styles.diagnosticsBody}>
-              {JSON.stringify({ ok: result.ok, durationMs: result.durationMs, firstEventMs: result.firstEventMs, error: result.error }, null, 2)}
-              {"\n\n"}{result.diagnostics}
+              {JSON.stringify(
+                {
+                  ok: result.ok,
+                  durationMs: result.durationMs,
+                  firstEventMs: result.firstEventMs,
+                  error: result.error,
+                },
+                null,
+                2,
+              )}
+              {"\n\n"}
+              {result.diagnostics}
             </pre>
           </details>
         )}

@@ -156,10 +156,7 @@ function upgradeMode(current: PanelMode, target: Exclude<PanelMode, "closed">): 
   return MODE_RANK[target] > MODE_RANK[current] ? target : current;
 }
 
-function createPanelTab<K extends PanelViewKind>(
-  kind: K,
-  params?: PanelTabParams[K],
-): AnyPanelTab {
+function createPanelTab<K extends PanelViewKind>(kind: K, params?: PanelTabParams[K]): AnyPanelTab {
   const spec = PANEL_TAB_SPEC_BY_KIND[kind];
   return {
     id: spec.tabId,
@@ -170,11 +167,7 @@ function createPanelTab<K extends PanelViewKind>(
   } as AnyPanelTab;
 }
 
-function keepActive(
-  activeId: string | null,
-  tabs: readonly AnyPanelTab[],
-  fallbackId: string,
-): string | null {
+function keepActive(activeId: string | null, tabs: readonly AnyPanelTab[], fallbackId: string): string | null {
   if (activeId === null) return null;
   return tabs.some((tab) => tab.id === activeId) ? activeId : fallbackId;
 }
@@ -194,17 +187,10 @@ function mergeFileTabLine(tabs: readonly AnyPanelTab[], id: string, line?: numbe
 }
 
 function isPathAtOrUnder(path: string, deleted: string): boolean {
-  return (
-    path === deleted ||
-    path.startsWith(deleted + "/") ||
-    path.startsWith(deleted + "\\")
-  );
+  return path === deleted || path.startsWith(deleted + "/") || path.startsWith(deleted + "\\");
 }
 
-export function panelTabsReducer(
-  state: PanelTabsState,
-  action: PanelTabsAction,
-): PanelTabsState {
+export function panelTabsReducer(state: PanelTabsState, action: PanelTabsAction): PanelTabsState {
   switch (action.type) {
     case "open": {
       const spec = PANEL_TAB_SPEC_BY_KIND[action.kind];
@@ -225,9 +211,7 @@ export function panelTabsReducer(
               id,
               kind: "file",
               labelKey: null,
-              params: action.line === undefined
-                ? { path: action.path }
-                : { path: action.path, line: action.line },
+              params: action.line === undefined ? { path: action.path } : { path: action.path, line: action.line },
               label: action.label,
               openCount: 1,
             } satisfies AnyPanelTab,
@@ -279,9 +263,7 @@ export function panelTabsReducer(
     }
 
     case "close_files_under": {
-      const tabs = state.tabs.filter(
-        (tab) => !(tab.kind === "file" && isPathAtOrUnder(tab.params.path, action.path)),
-      );
+      const tabs = state.tabs.filter((tab) => !(tab.kind === "file" && isPathAtOrUnder(tab.params.path, action.path)));
       if (tabs.length === state.tabs.length) return state;
       if (tabs.length === 0) return { tabs, activeId: null, mode: "closed" };
       if (tabs.some((tab) => tab.id === state.activeId)) return { ...state, tabs };
@@ -301,10 +283,7 @@ export function selectActiveTab(state: PanelTabsState): AnyPanelTab | null {
   return state.activeId === null ? null : selectTab(state, state.activeId);
 }
 
-export function selectTabByKind(
-  state: PanelTabsState,
-  kind: PanelViewKind | MainViewKind,
-): AnyPanelTab | null {
+export function selectTabByKind(state: PanelTabsState, kind: PanelViewKind | MainViewKind): AnyPanelTab | null {
   return state.tabs.find((tab) => tab.kind === kind) ?? null;
 }
 
@@ -329,13 +308,9 @@ export function selectCanExpand(state: PanelTabsState): boolean {
   return selectIsOpen(state) && selectHasTabs(state);
 }
 
-export const PANEL_BUTTON_ID_BY_KIND: Record<PanelViewKind, RightBarButtonId> =
-  Object.fromEntries(
-    Object.entries(PANEL_TAB_SPEC_BY_KIND).map(([buttonId, spec]) => [
-      spec.kind,
-      buttonId,
-    ]),
-  ) as Record<PanelViewKind, RightBarButtonId>;
+export const PANEL_BUTTON_ID_BY_KIND: Record<PanelViewKind, RightBarButtonId> = Object.fromEntries(
+  Object.entries(PANEL_TAB_SPEC_BY_KIND).map(([buttonId, spec]) => [spec.kind, buttonId]),
+) as Record<PanelViewKind, RightBarButtonId>;
 
 export function panelButtonIdForKind(kind: PanelTabKind): RightBarButtonId | null {
   return kind === "file" ? null : PANEL_BUTTON_ID_BY_KIND[kind];

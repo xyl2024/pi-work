@@ -28,9 +28,7 @@ function modelName(
   model: { provider: string; modelId: string } | null,
 ): string | null {
   if (!model) return null;
-  const found = meta?.modelList.find(
-    (entry) => entry.provider === model.provider && entry.id === model.modelId,
-  );
+  const found = meta?.modelList.find((entry) => entry.provider === model.provider && entry.id === model.modelId);
   return found?.name ?? model.modelId;
 }
 

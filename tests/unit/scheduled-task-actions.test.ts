@@ -134,7 +134,10 @@ describe("get_scheduled_task", () => {
       },
     });
     const result = await actions.getScheduledTask(cap, task.id);
-    expect(result.details.task?.notification?.channels[0]).toMatchObject({ type: "test-channel", recipientId: "user-1" });
+    expect(result.details.task?.notification?.channels[0]).toMatchObject({
+      type: "test-channel",
+      recipientId: "user-1",
+    });
     expect(result.content[0].text).toContain("test-channel:user-1 (success=true error=false timeout=false)");
   });
 

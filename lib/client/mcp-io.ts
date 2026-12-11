@@ -1,9 +1,4 @@
-import type {
-  McpConnectionState,
-  McpServerConfig,
-  McpServerInput,
-  McpToolInfo,
-} from "@/lib/shared/mcp";
+import type { McpConnectionState, McpServerConfig, McpServerInput, McpToolInfo } from "@/lib/shared/mcp";
 
 export type { McpConnectionState, McpToolInfo };
 
@@ -21,18 +16,11 @@ export function fetchMcpServers(): Promise<{ servers: McpServerConfig[] }> {
 }
 
 export function createMcpServer(input: McpServerInput): Promise<{ server: McpServerConfig }> {
-  return requestJson(
-    fetch("/api/mcp/servers", { method: "POST", body: JSON.stringify(input) }),
-  );
+  return requestJson(fetch("/api/mcp/servers", { method: "POST", body: JSON.stringify(input) }));
 }
 
-export function updateMcpServer(
-  id: string,
-  input: McpServerInput,
-): Promise<{ server: McpServerConfig }> {
-  return requestJson(
-    fetch(`/api/mcp/servers/${id}`, { method: "PUT", body: JSON.stringify(input) }),
-  );
+export function updateMcpServer(id: string, input: McpServerInput): Promise<{ server: McpServerConfig }> {
+  return requestJson(fetch(`/api/mcp/servers/${id}`, { method: "PUT", body: JSON.stringify(input) }));
 }
 
 export function deleteMcpServer(id: string): Promise<void> {
@@ -55,11 +43,7 @@ export function fetchMcpTools(id: string): Promise<{ tools: McpToolInfo[] }> {
   return requestJson(fetch(`/api/mcp/servers/${id}/tools`));
 }
 
-export function callMcpToolById(
-  id: string,
-  name: string,
-  args: unknown,
-): Promise<{ result: unknown }> {
+export function callMcpToolById(id: string, name: string, args: unknown): Promise<{ result: unknown }> {
   return requestJson(
     fetch(`/api/mcp/servers/${id}/tools/call`, {
       method: "POST",

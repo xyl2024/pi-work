@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  normalizeOpenManagementEntry,
-  openManagementEntryToStorage,
-} from "@/lib/shared/open-management-entry";
+import { normalizeOpenManagementEntry, openManagementEntryToStorage } from "@/lib/shared/open-management-entry";
 import { DEFAULT_H5_CONFIG } from "@/lib/shared/h5-config";
 import { DEFAULT_OPEN_API_EXECUTION_CONFIG } from "@/lib/shared/open-api-execution-config";
 

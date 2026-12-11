@@ -17,13 +17,7 @@ interface ToolCatalogEntry {
   description?: string | null;
 }
 
-export function SubagentToolPicker({
-  value,
-  onChange,
-}: {
-  value: string[];
-  onChange: (tools: string[]) => void;
-}) {
+export function SubagentToolPicker({ value, onChange }: { value: string[]; onChange: (tools: string[]) => void }) {
   const { t } = useI18n();
   const [tools, setTools] = useState<ToolCatalogEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,14 +29,14 @@ export function SubagentToolPicker({
     (async () => {
       try {
         const cwdResponse = await fetch("/api/default-cwd", { method: "POST" });
-        const cwdData = await cwdResponse.json() as { cwd?: string };
+        const cwdData = (await cwdResponse.json()) as { cwd?: string };
         if (!cwdData.cwd) throw new Error("no cwd");
         const response = await fetch("/api/agent/tools", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cwd: cwdData.cwd, source: "subagent" }),
         });
-        const data = await response.json() as { data?: { available?: ToolCatalogEntry[] } };
+        const data = (await response.json()) as { data?: { available?: ToolCatalogEntry[] } };
         if (!cancelled) setTools(data.data?.available ?? []);
       } catch {
         if (!cancelled) setFailed(true);
@@ -50,12 +44,15 @@ export function SubagentToolPicker({
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const allNames = useMemo(() => tools.map((tool) => tool.name), [tools]);
   const rows = useMemo(
-    () => buildToolChecklistRows(tools, (count) => t("Bound tool family — toggled together ({count} tools)", { count })),
+    () =>
+      buildToolChecklistRows(tools, (count) => t("Bound tool family — toggled together ({count} tools)", { count })),
     [tools, t],
   );
   const selectedSet = useMemo(() => new Set(value), [value]);
@@ -64,19 +61,22 @@ export function SubagentToolPicker({
     [value, allNames, rows, selectedSet],
   );
   const unlistedRows = useMemo(
-    () => summary.unlisted.map((name) => ({
-      key: `unlisted:${name}`,
-      name,
-      group: null,
-      memberCount: 0,
-      description: null,
-    })),
+    () =>
+      summary.unlisted.map((name) => ({
+        key: `unlisted:${name}`,
+        name,
+        group: null,
+        memberCount: 0,
+        description: null,
+      })),
     [summary.unlisted],
   );
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const displayRows = [...rows, ...unlistedRows];
-    return q ? displayRows.filter((row) => `${row.name} ${row.description ?? ""}`.toLowerCase().includes(q)) : displayRows;
+    return q
+      ? displayRows.filter((row) => `${row.name} ${row.description ?? ""}`.toLowerCase().includes(q))
+      : displayRows;
   }, [query, rows, unlistedRows]);
 
   const toggleTool = (name: string, checked: boolean) => {
@@ -99,12 +99,25 @@ export function SubagentToolPicker({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("Search tools...")}
           spellCheck={false}
-          style={{ flex: 1, padding: "6px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 12 }}
+          style={{
+            flex: 1,
+            padding: "6px 8px",
+            borderRadius: 6,
+            border: "1px solid var(--border)",
+            background: "var(--bg)",
+            color: "var(--text)",
+            fontSize: 12,
+          }}
         />
-        <span style={{ fontSize: 11, color: "var(--text-dim)", flexShrink: 0 }}>{summary.selected}/{summary.total}</span>
+        <span style={{ fontSize: 11, color: "var(--text-dim)", flexShrink: 0 }}>
+          {summary.selected}/{summary.total}
+        </span>
       </div>
 
-      <div style={{ maxHeight: 220, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 8, padding: 6 }} data-hide-v-scrollbar>
+      <div
+        style={{ maxHeight: 220, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 8, padding: 6 }}
+        data-hide-v-scrollbar
+      >
         {filteredRows.length === 0 ? (
           <div style={{ padding: 14, fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
             {tools.length || unlistedRows.length ? t("No matches") : t("No tools available")}
@@ -122,9 +135,13 @@ export function SubagentToolPicker({
                   onChange={(next) => toggleTool(row.name, next)}
                 />
               );
-              return row.description
-                ? <Tooltip key={row.key} content={row.description} side="top">{item}</Tooltip>
-                : item;
+              return row.description ? (
+                <Tooltip key={row.key} content={row.description} side="top">
+                  {item}
+                </Tooltip>
+              ) : (
+                item
+              );
             })}
           </div>
         )}

@@ -47,11 +47,7 @@ class FakeAdapter implements H5ChatAdapter {
     return Promise.resolve();
   }
 
-  permission(
-    instanceId: string,
-    toolCallId: string,
-    decision: H5PermissionDecision,
-  ): Promise<boolean> {
+  permission(instanceId: string, toolCallId: string, decision: H5PermissionDecision): Promise<boolean> {
     this.permissions.push({ instanceId, toolCallId, decision });
     if (this.permissionError) return Promise.reject(this.permissionError);
     return Promise.resolve(true);
@@ -164,9 +160,7 @@ describe("h5 chat store", () => {
 
     await store.selectModel({ provider: "openai", modelId: "gpt-5" });
 
-    expect(adapter.models).toEqual([
-      { instanceId: "inst-1", provider: "openai", modelId: "gpt-5" },
-    ]);
+    expect(adapter.models).toEqual([{ instanceId: "inst-1", provider: "openai", modelId: "gpt-5" }]);
     expect(store.getState().error).toBeNull();
   });
 
@@ -180,9 +174,7 @@ describe("h5 chat store", () => {
 
     await store.resolvePermission("allowed_once");
 
-    expect(adapter.permissions).toEqual([
-      { instanceId: "inst-1", toolCallId: "call-1", decision: "allowed_once" },
-    ]);
+    expect(adapter.permissions).toEqual([{ instanceId: "inst-1", toolCallId: "call-1", decision: "allowed_once" }]);
     expect(store.getState().pendingPermission).toBeNull();
   });
 
@@ -193,9 +185,7 @@ describe("h5 chat store", () => {
     store.requestPermission({ toolCallId: "call-2", command: "rm -rf /" });
     await store.resolvePermission("rejected");
 
-    expect(adapter.permissions).toEqual([
-      { instanceId: "inst-1", toolCallId: "call-2", decision: "rejected" },
-    ]);
+    expect(adapter.permissions).toEqual([{ instanceId: "inst-1", toolCallId: "call-2", decision: "rejected" }]);
     expect(store.getState().pendingPermission).toBeNull();
   });
 

@@ -35,77 +35,89 @@ export function RetrySection({ pageCache }: { pageCache: SettingsPageDataCache }
   const [retryResetting, setRetryResetting] = useState(false);
   const [retryResetOk, flashRetryResetOk] = useTransientFlag();
 
-  const pushRetry = useCallback(async (
-    next: Partial<AgentRetryConfig>,
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (!retryConfig) return { ok: false, error: t("Retry config not loaded") };
-    const merged: AgentRetryConfig = {
-      enabled: next.enabled ?? retryConfig.enabled,
-      maxRetries: next.maxRetries ?? retryConfig.maxRetries,
-      baseDelayMs: next.baseDelayMs ?? retryConfig.baseDelayMs,
-      provider: {
-        ...(next.provider ?? {}),
-        timeoutMs: next.provider?.timeoutMs ?? retryConfig.provider.timeoutMs,
-        maxRetries: next.provider?.maxRetries ?? retryConfig.provider.maxRetries,
-        maxRetryDelayMs: next.provider?.maxRetryDelayMs ?? retryConfig.provider.maxRetryDelayMs,
-      },
-    };
-    const payload: Record<string, unknown> = {
-      enabled: merged.enabled,
-      maxRetries: merged.maxRetries,
-      baseDelayMs: merged.baseDelayMs,
-      provider: {
-        ...(merged.provider.timeoutMs !== undefined ? { timeoutMs: merged.provider.timeoutMs } : {}),
-        ...(merged.provider.maxRetries !== undefined ? { maxRetries: merged.provider.maxRetries } : {}),
-        ...(merged.provider.maxRetryDelayMs !== undefined ? { maxRetryDelayMs: merged.provider.maxRetryDelayMs } : {}),
-      },
-    };
-    try {
-      const res = await fetch("/api/agent-settings/retry", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+  const pushRetry = useCallback(
+    async (next: Partial<AgentRetryConfig>): Promise<{ ok: boolean; error?: string }> => {
+      if (!retryConfig) return { ok: false, error: t("Retry config not loaded") };
+      const merged: AgentRetryConfig = {
+        enabled: next.enabled ?? retryConfig.enabled,
+        maxRetries: next.maxRetries ?? retryConfig.maxRetries,
+        baseDelayMs: next.baseDelayMs ?? retryConfig.baseDelayMs,
+        provider: {
+          ...(next.provider ?? {}),
+          timeoutMs: next.provider?.timeoutMs ?? retryConfig.provider.timeoutMs,
+          maxRetries: next.provider?.maxRetries ?? retryConfig.provider.maxRetries,
+          maxRetryDelayMs: next.provider?.maxRetryDelayMs ?? retryConfig.provider.maxRetryDelayMs,
+        },
+      };
+      const payload: Record<string, unknown> = {
+        enabled: merged.enabled,
+        maxRetries: merged.maxRetries,
+        baseDelayMs: merged.baseDelayMs,
+        provider: {
+          ...(merged.provider.timeoutMs !== undefined ? { timeoutMs: merged.provider.timeoutMs } : {}),
+          ...(merged.provider.maxRetries !== undefined ? { maxRetries: merged.provider.maxRetries } : {}),
+          ...(merged.provider.maxRetryDelayMs !== undefined
+            ? { maxRetryDelayMs: merged.provider.maxRetryDelayMs }
+            : {}),
+        },
+      };
+      try {
+        const res = await fetch("/api/agent-settings/retry", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+        }
+        mutateRetryConfig(merged);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
-      mutateRetryConfig(merged);
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
-    }
-  }, [retryConfig, t, mutateRetryConfig]);
+    },
+    [retryConfig, t, mutateRetryConfig],
+  );
 
-  const handleRetryEnabledChange = useCallback(async (next: boolean) => {
-    const result = await pushRetry({ enabled: next });
-    if (!result.ok) {
-      toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
-    } else {
-      toast.show({ kind: "success", message: t("Saved") });
-    }
-  }, [pushRetry, t, toast]);
+  const handleRetryEnabledChange = useCallback(
+    async (next: boolean) => {
+      const result = await pushRetry({ enabled: next });
+      if (!result.ok) {
+        toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
+      } else {
+        toast.show({ kind: "success", message: t("Saved") });
+      }
+    },
+    [pushRetry, t, toast],
+  );
 
-  const handleRetryMaxRetriesChange = useCallback(async (next: number | null) => {
-    if (next === null) return;
-    const result = await pushRetry({ maxRetries: next });
-    if (!result.ok) toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
-  }, [pushRetry, t, toast]);
+  const handleRetryMaxRetriesChange = useCallback(
+    async (next: number | null) => {
+      if (next === null) return;
+      const result = await pushRetry({ maxRetries: next });
+      if (!result.ok) toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
+    },
+    [pushRetry, t, toast],
+  );
 
-  const handleRetryBaseDelayChange = useCallback(async (next: number | null) => {
-    if (next === null) return;
-    const result = await pushRetry({ baseDelayMs: next });
-    if (!result.ok) toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
-  }, [pushRetry, t, toast]);
+  const handleRetryBaseDelayChange = useCallback(
+    async (next: number | null) => {
+      if (next === null) return;
+      const result = await pushRetry({ baseDelayMs: next });
+      if (!result.ok) toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
+    },
+    [pushRetry, t, toast],
+  );
 
-  const handleRetryProviderFieldChange = useCallback(async (
-    field: "timeoutMs" | "maxRetries" | "maxRetryDelayMs",
-    next: number | null,
-  ) => {
-    const provider = { [field]: next === null ? undefined : next } as Partial<AgentRetryConfig["provider"]>;
-    const result = await pushRetry({ provider });
-    if (!result.ok) toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
-  }, [pushRetry, t, toast]);
+  const handleRetryProviderFieldChange = useCallback(
+    async (field: "timeoutMs" | "maxRetries" | "maxRetryDelayMs", next: number | null) => {
+      const provider = { [field]: next === null ? undefined : next } as Partial<AgentRetryConfig["provider"]>;
+      const result = await pushRetry({ provider });
+      if (!result.ok) toast.show({ kind: "error", message: result.error ?? t("Failed to save retry config") });
+    },
+    [pushRetry, t, toast],
+  );
 
   const handleRetryReset = useCallback(async () => {
     setRetryResetting(true);
@@ -136,14 +148,15 @@ export function RetrySection({ pageCache }: { pageCache: SettingsPageDataCache }
   if (!retryConfig) return <SettingsNote tone="error">{t("Failed to load settings")}</SettingsNote>;
 
   const backoff = formatBackoffPreview(retryConfig.baseDelayMs, retryConfig.maxRetries);
-  const backoffText = backoff.total === 0
-    ? t("no retries")
-    : `${backoff.shown.map((seconds) => `${seconds}s`).join(", ")}${backoff.total > backoff.shown.length ? ", …" : ""}`;
+  const backoffText =
+    backoff.total === 0
+      ? t("no retries")
+      : `${backoff.shown.map((seconds) => `${seconds}s`).join(", ")}${backoff.total > backoff.shown.length ? ", …" : ""}`;
 
   return (
     <>
       <SettingsGroup
-        action={(
+        action={
           <SecondaryButton
             onClick={() => void handleRetryReset()}
             disabled={retryResetting || retryResetOk}
@@ -151,12 +164,9 @@ export function RetrySection({ pageCache }: { pageCache: SettingsPageDataCache }
           >
             {retryResetOk ? t("Saved") : t("Reset to defaults")}
           </SecondaryButton>
-        )}
+        }
       >
-        <SettingsRow
-          title={t("Enable retry")}
-          description={t("Retry failed agent runs with exponential backoff.")}
-        >
+        <SettingsRow title={t("Enable retry")} description={t("Retry failed agent runs with exponential backoff.")}>
           <ToggleSwitch
             on={retryConfig.enabled}
             onChange={(next) => void handleRetryEnabledChange(next)}
@@ -181,10 +191,7 @@ export function RetrySection({ pageCache }: { pageCache: SettingsPageDataCache }
           />
         </SettingsRow>
 
-        <SettingsRow
-          title={t("Base delay")}
-          description={t("Backoff sequence: {sequence}", { sequence: backoffText })}
-        >
+        <SettingsRow title={t("Base delay")} description={t("Backoff sequence: {sequence}", { sequence: backoffText })}>
           <NumericField
             value={retryConfig.baseDelayMs}
             onCommit={handleRetryBaseDelayChange}
@@ -252,9 +259,7 @@ export function RetrySection({ pageCache }: { pageCache: SettingsPageDataCache }
           />
         </SettingsRow>
 
-        <SettingsNote>
-          {t("Applies to new sessions only — active sessions keep their current settings.")}
-        </SettingsNote>
+        <SettingsNote>{t("Applies to new sessions only — active sessions keep their current settings.")}</SettingsNote>
       </SettingsGroup>
     </>
   );

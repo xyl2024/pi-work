@@ -17,13 +17,8 @@ import {
 import { createLogger } from "./logger";
 
 export { ASK_USER_QUESTIONS_TOOL_NAME };
-export type {
-  AskUserQuestion,
-  AskUserQuestionsDetails,
-} from "../shared/ask-user-questions-tool-types";
-export {
-  ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-} from "../shared/ask-user-questions-tool-types";
+export type { AskUserQuestion, AskUserQuestionsDetails } from "../shared/ask-user-questions-tool-types";
+export { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "../shared/ask-user-questions-tool-types";
 
 const log = createLogger("ask-user-questions-tool");
 
@@ -140,7 +135,7 @@ function makeTool({ postQuestions, source }: BuildToolOptions) {
     name: ASK_USER_QUESTIONS_TOOL_NAME,
     label: "Ask User Questions",
     description:
-      "Ask the user 1-5 multiple-choice questions and end your turn at the questions. Each question has 2-4 options with a short label and a longer description. Mark the option you suggest with `recommended: { reason: \"...\" }` — exactly one option on a single-select question, at least one on a multi-select question; the tool returns an error when a question has no recommendation. Set `multiSelect: true` to allow multiple selections. Questions are required by default; set `required: false` to let the user skip one. A free-text \"Other\" option is always appended automatically, so the user can always type a custom answer — do not add your own. The questions are posted to the user as a card and this turn ends immediately; the answers arrive as the user's next message, not as a tool result. Call it on its own, as the only tool call in your message. Do not call it from a context where no user is available (e.g. a scheduled task — the tool will return an error in that case).",
+      'Ask the user 1-5 multiple-choice questions and end your turn at the questions. Each question has 2-4 options with a short label and a longer description. Mark the option you suggest with `recommended: { reason: "..." }` — exactly one option on a single-select question, at least one on a multi-select question; the tool returns an error when a question has no recommendation. Set `multiSelect: true` to allow multiple selections. Questions are required by default; set `required: false` to let the user skip one. A free-text "Other" option is always appended automatically, so the user can always type a custom answer — do not add your own. The questions are posted to the user as a card and this turn ends immediately; the answers arrive as the user\'s next message, not as a tool result. Call it on its own, as the only tool call in your message. Do not call it from a context where no user is available (e.g. a scheduled task — the tool will return an error in that case).',
     parameters: AskUserQuestionsParamsSchema,
     executionMode: "sequential",
     promptSnippet: "Ask the user structured multiple-choice questions; your turn ends at the questions.",

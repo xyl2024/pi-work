@@ -42,8 +42,8 @@ const META_PREFIXES = [
   "Binary files ",
 ];
 
-
-const DIFF_GIT_PREFIX = "diff --git ";const RENAME_PREFIXES = ["rename from ", "rename to "];
+const DIFF_GIT_PREFIX = "diff --git ";
+const RENAME_PREFIXES = ["rename from ", "rename to "];
 
 function stripPathPrefix(path: string): string | null {
   if (path === "/dev/null") return null;
@@ -54,9 +54,7 @@ function emptyFile(oldPath: string | null, newPath: string | null): DiffFile {
   return { oldPath, newPath, lines: [], additions: 0, deletions: 0 };
 }
 
-function parseHunkHeader(
-  line: string,
-): Pick<DiffLine, "oldStart" | "oldCount" | "newStart" | "newCount"> | null {
+function parseHunkHeader(line: string): Pick<DiffLine, "oldStart" | "oldCount" | "newStart" | "newCount"> | null {
   const match = HUNK_HEADER.exec(line);
   if (!match) return null;
   return {
@@ -121,11 +119,7 @@ export function parseDiffBlock(text: string): DiffParseResult {
       const paths = raw.slice(DIFF_GIT_PREFIX.length).split(" ");
       const hasOld = paths[0]?.startsWith("a/");
       const hasNew = paths[1]?.startsWith("b/");
-      ensureFile(
-        state,
-        hasOld ? stripPathPrefix(paths[0]) : null,
-        hasNew ? stripPathPrefix(paths[1]) : null,
-      );
+      ensureFile(state, hasOld ? stripPathPrefix(paths[0]) : null, hasNew ? stripPathPrefix(paths[1]) : null);
       push(state, { type: "file", text: raw.slice(DIFF_GIT_PREFIX.length) });
       continue;
     }
@@ -206,8 +200,7 @@ export const DIFF_TRUNCATE_LIMIT = 3000;
 export const DIFF_CONTEXT_LINES = 3;
 
 export type DiffFoldSegment =
-  | { kind: "visible"; start: number; end: number }
-  | { kind: "collapsed"; start: number; count: number };
+  { kind: "visible"; start: number; end: number } | { kind: "collapsed"; start: number; count: number };
 
 export function diffRows(file: DiffFile): DiffLine[] {
   return file.lines.filter((line) => line.type !== "meta" && line.type !== "file");

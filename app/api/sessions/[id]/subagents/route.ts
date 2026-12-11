@@ -24,10 +24,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       finishedAt: task.finishedAt,
     }));
     const sessions = await readSubagentSessionViews(base);
-    return NextResponse.json(
-      { tasks: base, sessions },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return NextResponse.json({ tasks: base, sessions }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     log.error("list subagent sessions failed", { id, error });
     return NextResponse.json({ error: "Failed to load subagent sessions" }, { status: 500 });

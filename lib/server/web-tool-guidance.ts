@@ -24,10 +24,7 @@ Response style:
 - Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
 - When you need to show "changes", you could use a diff code block.`;
 
-export function visualRepliesPromptBlock(
-  enabled: boolean,
-  sessionHasTool: (name: string) => boolean,
-): string | null {
+export function visualRepliesPromptBlock(enabled: boolean, sessionHasTool: (name: string) => boolean): string | null {
   if (!enabled) return null;
   return sessionHasTool(PI_WORK_UI_TOOL_NAME) ? PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK : null;
 }

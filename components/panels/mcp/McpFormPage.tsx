@@ -84,7 +84,10 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                   {t("Disconnect")}
                 </button>
               ) : (
-                <MainViewGhostButton onClick={() => server && void connectServer(server.id)} disabled={connecting || !server}>
+                <MainViewGhostButton
+                  onClick={() => server && void connectServer(server.id)}
+                  disabled={connecting || !server}
+                >
                   {connecting ? t("Connecting...") : t("Connect")}
                 </MainViewGhostButton>
               )}
@@ -98,28 +101,37 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
           )
         }
       />
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          padding: "0 16px 16px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+        }}
+      >
         <Field label={t("Type")}>
           <div style={{ display: "flex", gap: 8 }}>
-            {(form.serverType === "local"
-              ? (["local", "remote"] as const)
-              : (["remote", "local"] as const)
-            ).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => updateMcpForm({ serverType: type })}
-                style={{
-                  ...textButtonStyle,
-                  color: form.serverType === type ? "var(--accent)" : "var(--text-muted)",
-                  padding: "4px 10px",
-                  borderRadius: 6,
-                  border: "1px solid " + (form.serverType === type ? "var(--accent)" : "var(--border)"),
-                }}
-              >
-                {type === "local" ? t("Local") : t("Remote")}
-              </button>
-            ))}
+            {(form.serverType === "local" ? (["local", "remote"] as const) : (["remote", "local"] as const)).map(
+              (type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => updateMcpForm({ serverType: type })}
+                  style={{
+                    ...textButtonStyle,
+                    color: form.serverType === type ? "var(--accent)" : "var(--text-muted)",
+                    padding: "4px 10px",
+                    borderRadius: 6,
+                    border: "1px solid " + (form.serverType === type ? "var(--accent)" : "var(--border)"),
+                  }}
+                >
+                  {type === "local" ? t("Local") : t("Remote")}
+                </button>
+              ),
+            )}
           </div>
         </Field>
         <Field label={t("Name")}>
@@ -156,10 +168,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                 placeholder={"API_KEY=secret"}
               />
             </Field>
-            <Field
-              label={t("Working directory")}
-              hint={t("Optional, defaults to the pi-work process environment")}
-            >
+            <Field label={t("Working directory")} hint={t("Optional, defaults to the pi-work process environment")}>
               <TextInput
                 value={form.cwd}
                 onChange={(cwd) => updateMcpForm({ cwd })}
@@ -171,7 +180,12 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
         ) : (
           <>
             <Field label={t("URL")} hint={t("Streamable HTTP endpoint of the MCP server")}>
-              <TextInput value={form.url} onChange={(url) => updateMcpForm({ url })} mono placeholder="https://mcp.example.com/mcp" />
+              <TextInput
+                value={form.url}
+                onChange={(url) => updateMcpForm({ url })}
+                mono
+                placeholder="https://mcp.example.com/mcp"
+              />
             </Field>
             <Field label={t("Bearer token")} hint={t("Sent as the Authorization header when set")}>
               <SecretTextInput
@@ -219,9 +233,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                       >
                         {tool.name}
                       </button>
-                      {tool.description !== null && (
-                        <span style={mutedTextStyle}>{tool.description}</span>
-                      )}
+                      {tool.description !== null && <span style={mutedTextStyle}>{tool.description}</span>}
                       {open && <McpToolTestPanel serverId={editingId} tool={tool} />}
                     </div>
                   );

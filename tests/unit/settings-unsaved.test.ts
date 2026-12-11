@@ -32,11 +32,7 @@ describe("unsavedChangesReducer", () => {
   });
 
   it("does not duplicate a key that goes dirty twice", () => {
-    const state = reduce(
-      INITIAL_UNSAVED_CHANGES,
-      { type: "dirty", key: "profile" },
-      { type: "dirty", key: "profile" },
-    );
+    const state = reduce(INITIAL_UNSAVED_CHANGES, { type: "dirty", key: "profile" }, { type: "dirty", key: "profile" });
     expect(state.dirty).toEqual(["profile"]);
   });
 
@@ -118,8 +114,11 @@ describe("selectSectionLeave", () => {
     return decision;
   }
 
-  const discardOnLeave = (state: UnsavedChangesState<SettingsSectionId>, from: SettingsSectionId, to: SettingsSectionId) =>
-    reduce(state, { type: "saved", key: expectConfirm(selectSectionLeave(state, from, to)).key });
+  const discardOnLeave = (
+    state: UnsavedChangesState<SettingsSectionId>,
+    from: SettingsSectionId,
+    to: SettingsSectionId,
+  ) => reduce(state, { type: "saved", key: expectConfirm(selectSectionLeave(state, from, to)).key });
 
   it("lets the user leave when nothing is dirty", () => {
     expect(selectSectionLeave(INITIAL_UNSAVED_CHANGES, "profile", "ui-sounds")).toEqual({

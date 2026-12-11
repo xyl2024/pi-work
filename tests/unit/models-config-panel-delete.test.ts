@@ -74,7 +74,9 @@ describe("deleting a provider waits for confirmation", () => {
     requestModelsConfigProviderDelete("alpha");
     const prompt = selectModelsConfigDeleteConfirm(modelsConfigPanel.get());
     expect(prompt?.titleKey).toBe("Delete provider");
-    expect(prompt?.descriptionKey).toBe('Delete "{name}" and its {n} model definitions? This takes effect after saving.');
+    expect(prompt?.descriptionKey).toBe(
+      'Delete "{name}" and its {n} model definitions? This takes effect after saving.',
+    );
     expect(prompt?.params).toEqual({ name: "alpha", n: 3 });
     expect(prompt?.affectedModelCount).toBe(3);
   });

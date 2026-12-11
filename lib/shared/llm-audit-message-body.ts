@@ -1,9 +1,6 @@
 import type { ProviderCall } from "./llm-audit-types";
 
-export type RequestAttempt = Pick<
-  ProviderCall,
-  "id" | "ts" | "attempt" | "status" | "modelId" | "requestBody"
->;
+export type RequestAttempt = Pick<ProviderCall, "id" | "ts" | "attempt" | "status" | "modelId" | "requestBody">;
 
 function isSuccess(status: number | null): boolean {
   return status !== null && status >= 200 && status < 300;
@@ -32,7 +29,10 @@ export function formatRequestBody(raw: string | null): string {
 }
 
 function fileStamp(ts: number): string {
-  return new Date(ts).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  return new Date(ts)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
 }
 
 function fileSegment(value: string | null, fallback: string): string {

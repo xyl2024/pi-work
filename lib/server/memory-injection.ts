@@ -1,8 +1,4 @@
-import {
-  renderMemoryDigest,
-  renderMemoryInjectionBlock,
-  type MemoryDigest,
-} from "@/lib/shared/memory-note";
+import { renderMemoryDigest, renderMemoryInjectionBlock, type MemoryDigest } from "@/lib/shared/memory-note";
 import { createLogger } from "./logger";
 import { isMemoryEnabledForCwd } from "./memory-cwd-store";
 import { listMemoryNotes, memoryNotesDir } from "./memory-notes";
@@ -40,10 +36,7 @@ export function loadMemoryPromptBlock(enabled: boolean, cwd: string): string | n
   return loadMemoryBlock(enabled, cwd);
 }
 
-export function resolveMemoryInjectionForSession(
-  cwd: string,
-  globalEnabled: boolean,
-): MemorySessionInjection {
+export function resolveMemoryInjectionForSession(cwd: string, globalEnabled: boolean): MemorySessionInjection {
   let enabled: boolean;
   try {
     enabled = isMemoryEnabledForCwd(cwd, globalEnabled);

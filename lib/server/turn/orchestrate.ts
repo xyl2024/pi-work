@@ -31,9 +31,7 @@ export interface AcquiredTurnSession {
   realSessionId: string;
 }
 
-export type TurnSessionPolicy =
-  | { kind: "fresh" }
-  | { kind: "reuse"; sessionId: string };
+export type TurnSessionPolicy = { kind: "fresh" } | { kind: "reuse"; sessionId: string };
 
 export type { LlmAuditSource };
 

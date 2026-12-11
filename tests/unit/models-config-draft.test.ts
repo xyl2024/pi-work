@@ -248,7 +248,9 @@ describe("withModelFromCatalog", () => {
 describe("withAddedModelFromCatalog", () => {
   it("appends the catalog model and keeps provider settings", () => {
     const config: ModelsJson = {
-      providers: { "my-endpoint": { api: "openai-completions", baseUrl: "https://example.test", models: [{ id: "one" }] } },
+      providers: {
+        "my-endpoint": { api: "openai-completions", baseUrl: "https://example.test", models: [{ id: "one" }] },
+      },
     };
     const { config: after, index } = withAddedModelFromCatalog(config, "my-endpoint", CATALOG_SOURCE);
     expect(index).toBe(1);
@@ -283,7 +285,7 @@ describe("parseModelEntryJson", () => {
   });
 
   it("rejects a non-object payload", () => {
-    expect(parseModelEntryJson("[1,2]")) .toEqual({ ok: false, reason: "not-object", message: "not a JSON object" });
+    expect(parseModelEntryJson("[1,2]")).toEqual({ ok: false, reason: "not-object", message: "not a JSON object" });
     expect(parseModelEntryJson("null")).toEqual({ ok: false, reason: "not-object", message: "not a JSON object" });
   });
 });

@@ -38,7 +38,10 @@ export interface AgentHostLink {
   readonly droppedFrames: number;
 }
 
-export function createAgentHostLink(duplex: AgentHostDuplex, onBadFrame?: (bad: AgentHostBadFrame) => void): AgentHostLink {
+export function createAgentHostLink(
+  duplex: AgentHostDuplex,
+  onBadFrame?: (bad: AgentHostBadFrame) => void,
+): AgentHostLink {
   const frameListeners = new Set<(frame: AgentHostFrame) => void>();
   const closeListeners = new Set<() => void>();
   const decoder = new TextDecoder();
@@ -51,8 +54,7 @@ export function createAgentHostLink(duplex: AgentHostDuplex, onBadFrame?: (bad: 
       try {
         onBadFrame(bad);
         return;
-      } catch {
-      }
+      } catch {}
     }
     log.warn("dropped an unreadable agent host frame", { reason: bad.reason, detail: bad.detail });
   };

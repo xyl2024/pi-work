@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import type { AgentSessionLike } from "@/lib/server/pi-types";
-import {
-  parseSubagentConfigSnapshot,
-  subagentChildSessionStartOptions,
-} from "@/lib/server/subagent-restore";
+import { parseSubagentConfigSnapshot, subagentChildSessionStartOptions } from "@/lib/server/subagent-restore";
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
 
 function fakeSession(allTools: string[], source: "user" | "subagent") {
@@ -46,10 +43,7 @@ describe("subagent-only web tools", () => {
   });
 
   it("activates web tools in a subagent session whose selection names them", async () => {
-    const { wrapper, active } = fakeSession(
-      ["read", WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME],
-      "subagent",
-    );
+    const { wrapper, active } = fakeSession(["read", WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME], "subagent");
 
     wrapper.setToolSelection([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]);
     await wrapper.send({ type: "navigate_tree", targetId: "entry-1" });

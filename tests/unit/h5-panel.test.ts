@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  h5PanelAccess,
-  h5PanelOpenable,
-  h5RightBarConfig,
-} from "@/lib/shared/h5-panel";
+import { h5PanelAccess, h5PanelOpenable, h5RightBarConfig } from "@/lib/shared/h5-panel";
 import { PANEL_TAB_SPEC_BY_KIND } from "@/lib/shared/panelTabs";
 import type { H5PanelKind } from "@/lib/shared/h5-surface";
 import { isRightBarButtonVisible } from "@/lib/shared/right-bar";

@@ -47,7 +47,11 @@ export const celebrateTool = defineTool<typeof CelebrateParams, CelebrateDetails
   async execute(_toolCallId, params) {
     const style: CelebrationStyle = params.style ?? "auto";
     const resolvedStyle =
-      style === "auto" ? pickRandomStyle() : (CONCRETE_STYLES as readonly string[]).includes(style) ? style : pickRandomStyle();
+      style === "auto"
+        ? pickRandomStyle()
+        : (CONCRETE_STYLES as readonly string[]).includes(style)
+          ? style
+          : pickRandomStyle();
     const rawDuration = typeof params.duration === "number" ? params.duration : CELEBRATE_DEFAULT_DURATION_MS / 1000;
     const durationMs = Math.round(Math.min(Math.max(rawDuration, 1), CELEBRATE_MAX_DURATION_MS / 1000) * 1000);
 

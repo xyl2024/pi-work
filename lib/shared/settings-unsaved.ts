@@ -7,10 +7,7 @@ export interface UnsavedChangesState<K extends string = SettingsKey> {
 export const UNSAVED_CHANGES_CONFIRM_KEY = "Discard unsaved changes?";
 
 export type UnsavedChangesAction<K extends string = SettingsKey> =
-  | { type: "dirty"; key: K }
-  | { type: "saved"; key: K }
-  | { type: "discard" }
-  | { type: "reload"; keys?: readonly K[] };
+  { type: "dirty"; key: K } | { type: "saved"; key: K } | { type: "discard" } | { type: "reload"; keys?: readonly K[] };
 
 export const INITIAL_UNSAVED_CHANGES: UnsavedChangesState<never> = { dirty: [] };
 
@@ -41,21 +38,15 @@ export function selectIsDirty<K extends string>(state: UnsavedChangesState<K>, k
   return state.dirty.some((dirty) => dirty === key);
 }
 
-export function selectHasUnsavedChanges<K extends string>(
-  state: UnsavedChangesState<K>,
-): boolean {
+export function selectHasUnsavedChanges<K extends string>(state: UnsavedChangesState<K>): boolean {
   return state.dirty.length > 0;
 }
 
-export function selectCloseConfirmKey<K extends string>(
-  state: UnsavedChangesState<K>,
-): string | null {
+export function selectCloseConfirmKey<K extends string>(state: UnsavedChangesState<K>): string | null {
   return state.dirty.length > 0 ? UNSAVED_CHANGES_CONFIRM_KEY : null;
 }
 
-export type SectionLeaveDecision<Key extends string> =
-  | { kind: "leave" }
-  | { kind: "confirm"; key: Key };
+export type SectionLeaveDecision<Key extends string> = { kind: "leave" } | { kind: "confirm"; key: Key };
 
 export function selectSectionLeave<K extends string>(
   state: UnsavedChangesState<K>,

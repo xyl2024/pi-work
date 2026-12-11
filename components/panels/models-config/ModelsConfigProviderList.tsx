@@ -40,16 +40,7 @@ function matchedLabel(row: ModelsConfigProviderRow): string | null {
 export function ModelsConfigProviderList() {
   const { t } = useI18n();
   const { view } = useModelsConfigPanel();
-  const {
-    config,
-    oauthProviders,
-    apiKeyProviders,
-    providerFilter,
-    selected,
-    providerNames,
-    loaded,
-    loadError,
-  } = view;
+  const { config, oauthProviders, apiKeyProviders, providerFilter, selected, providerNames, loaded, loadError } = view;
   const changedProviders = selectModelsConfigChangedProviderNames(view);
   const sections = useMemo(
     () =>
@@ -66,14 +57,8 @@ export function ModelsConfigProviderList() {
     () => filterModelsConfigProviderSections(sections, providerFilter),
     [sections, providerFilter],
   );
-  const total = useMemo(
-    () => sections.reduce((count, section) => count + section.rows.length, 0),
-    [sections],
-  );
-  const visibleCount = useMemo(
-    () => visible.reduce((count, section) => count + section.rows.length, 0),
-    [visible],
-  );
+  const total = useMemo(() => sections.reduce((count, section) => count + section.rows.length, 0), [sections]);
+  const visibleCount = useMemo(() => visible.reduce((count, section) => count + section.rows.length, 0), [visible]);
 
   const rowsById = useMemo(() => {
     const map = new Map<string, ModelsConfigProviderRow>();
@@ -95,7 +80,7 @@ export function ModelsConfigProviderList() {
     count: section.rows.length,
     ids: section.rows.map(selectedRowId),
     rows: section.rows.map((row) => {
-      const iconId = row.kind === "custom" ? config.providers?.[row.id]?.icon ?? row.id : row.id;
+      const iconId = row.kind === "custom" ? (config.providers?.[row.id]?.icon ?? row.id) : row.id;
       const preview = matchedLabel(row);
       const meta = row.kind === "subscription" ? null : t("{n} models", { n: row.modelCount });
       const description = [meta, preview].filter((part) => part !== null).join(" · ");
@@ -106,12 +91,14 @@ export function ModelsConfigProviderList() {
           name={row.name}
           leading={
             <span className={styles.providerIcon} aria-hidden="true">
-              {iconId && hasProviderIcon(iconId) ? <ProviderIcon id={iconId} size={18} /> : <ProviderGearIcon size={18} />}
+              {iconId && hasProviderIcon(iconId) ? (
+                <ProviderIcon id={iconId} size={18} />
+              ) : (
+                <ProviderGearIcon size={18} />
+              )}
             </span>
           }
-          nameSuffix={
-            row.changed ? <MainViewDot tone="unsaved" label={t("Unsaved changes")} /> : null
-          }
+          nameSuffix={row.changed ? <MainViewDot tone="unsaved" label={t("Unsaved changes")} /> : null}
           description={description === "" ? null : description}
         />
       );

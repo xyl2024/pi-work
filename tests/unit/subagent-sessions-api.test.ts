@@ -2,11 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  completeSubagentTask,
-  createSubagentTask,
-  markSubagentRunning,
-} from "@/lib/server/subagent-store";
+import { completeSubagentTask, createSubagentTask, markSubagentRunning } from "@/lib/server/subagent-store";
 import { recordModelCall } from "@/lib/server/token-audit-store";
 import type { ModelCallInsert } from "@/lib/shared/token-audit-types";
 import type { SubagentSessionStatsView, SubagentTaskSummary } from "@/lib/shared/types";
@@ -16,7 +12,7 @@ let agentDir: string;
 let savedAgentDir: string | undefined;
 let savedDataDir: string | undefined;
 let savedTokenAuditDb: string | undefined;
-let GET: typeof import("@/app/api/sessions/[id]/subagents/route")["GET"];
+let GET: (typeof import("@/app/api/sessions/[id]/subagents/route"))["GET"];
 
 const DEFAULT_PARENT = "parent-sessions-api";
 
@@ -74,13 +70,14 @@ function defaultMessages(): FixtureMessage[] {
 function writeChildSession(sessionId: string, messages: FixtureMessage[] = defaultMessages()): void {
   const sessionDir = join(agentDir, "sessions", "--tmp-project--");
   mkdirSync(sessionDir, { recursive: true });
-  const header = JSON.stringify({
-    type: "session",
-    version: 3,
-    id: sessionId,
-    timestamp: "2026-01-02T03:04:05.000Z",
-    cwd: "/tmp/project",
-  }) + "\n";
+  const header =
+    JSON.stringify({
+      type: "session",
+      version: 3,
+      id: sessionId,
+      timestamp: "2026-01-02T03:04:05.000Z",
+      cwd: "/tmp/project",
+    }) + "\n";
   const entries = [
     {
       type: "message",
@@ -101,12 +98,7 @@ function writeChildSession(sessionId: string, messages: FixtureMessage[] = defau
   resetGlobals();
 }
 
-function seedTask(
-  parent: string,
-  taskId: string,
-  childSessionId: string | null,
-  description: string,
-): void {
+function seedTask(parent: string, taskId: string, childSessionId: string | null, description: string): void {
   createSubagentTask({
     taskId,
     parentSessionId: parent,
@@ -125,12 +117,11 @@ async function readRoute(parent = DEFAULT_PARENT): Promise<{
   tasks: SubagentTaskSummary[];
   sessions: SubagentSessionStatsView[];
 }> {
-  const response = await GET(
-    new Request(`http://localhost/api/sessions/${parent}/subagents`),
-    { params: Promise.resolve({ id: parent }) },
-  );
+  const response = await GET(new Request(`http://localhost/api/sessions/${parent}/subagents`), {
+    params: Promise.resolve({ id: parent }),
+  });
   expect(response.status).toBe(200);
-  return await response.json() as {
+  return (await response.json()) as {
     tasks: SubagentTaskSummary[];
     sessions: SubagentSessionStatsView[];
   };

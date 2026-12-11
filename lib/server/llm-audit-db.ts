@@ -226,7 +226,8 @@ function normalizeSource(s: string | null): LlmAuditSource {
     s === "channel" ||
     s === "direct" ||
     s === "btw"
-  ) return s;
+  )
+    return s;
   return "unknown";
 }
 
@@ -279,9 +280,7 @@ export function listProviderCalls(p: ListProviderCallsParams): { rows: ProviderC
   }
   const where = whereParts.length ? `WHERE ${whereParts.join(" AND ")}` : "";
 
-  const totalRow = db
-    .prepare(`SELECT COUNT(*) AS n FROM provider_calls ${where}`)
-    .get(...args) as { n: number };
+  const totalRow = db.prepare(`SELECT COUNT(*) AS n FROM provider_calls ${where}`).get(...args) as { n: number };
   const rows = db
     .prepare(`SELECT * FROM provider_calls ${where} ORDER BY ts DESC LIMIT ? OFFSET ?`)
     .all(...args, p.limit, p.offset) as Row[];
@@ -336,10 +335,16 @@ export function auditTotals(): LlmAuditTotals {
   const db = getLlmAuditDb();
   const calls = (db.prepare("SELECT COUNT(*) AS n FROM provider_calls").get() as { n: number }).n;
   const errors = (
-    db.prepare("SELECT COUNT(*) AS n FROM provider_calls WHERE status IS NULL OR status < 200 OR status >= 300").get() as { n: number }
+    db
+      .prepare("SELECT COUNT(*) AS n FROM provider_calls WHERE status IS NULL OR status < 200 OR status >= 300")
+      .get() as { n: number }
   ).n;
   const bytes = (
-    db.prepare("SELECT COALESCE(SUM(LENGTH(response_body)), 0) AS b FROM provider_calls WHERE status IS NULL OR status < 200 OR status >= 300").get() as { b: number }
+    db
+      .prepare(
+        "SELECT COALESCE(SUM(LENGTH(response_body)), 0) AS b FROM provider_calls WHERE status IS NULL OR status < 200 OR status >= 300",
+      )
+      .get() as { b: number }
   ).b;
   return { calls, errors, errorBodyBytes: bytes };
 }

@@ -1,9 +1,6 @@
 import type { ToolInfo } from "../shared/types";
 
-export async function sendAgentCommand<T = unknown>(
-  sessionId: string,
-  command: Record<string, unknown>,
-): Promise<T> {
+export async function sendAgentCommand<T = unknown>(sessionId: string, command: Record<string, unknown>): Promise<T> {
   const res = await fetch(`/api/agent/${encodeURIComponent(sessionId)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

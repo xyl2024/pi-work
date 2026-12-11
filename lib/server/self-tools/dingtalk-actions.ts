@@ -207,10 +207,7 @@ function unparsableFailure(argv: readonly string[], output: DingTalkDwsOutput): 
 export const DINGTALK_DWS_NOT_INSTALLED_MESSAGE =
   "dws is not installed on this machine, so DingTalk capabilities cannot run. Install dws first; the DingTalk connections main view has the install command.";
 
-export async function runDingtalkJson(
-  argv: readonly string[],
-  deps: DingtalkActionDeps,
-): Promise<DingtalkJsonRun> {
+export async function runDingtalkJson(argv: readonly string[], deps: DingtalkActionDeps): Promise<DingtalkJsonRun> {
   const output = await deps.runDws(argv);
   if (output.notFound) {
     return { kind: "failure", code: "dws_not_installed", message: DINGTALK_DWS_NOT_INSTALLED_MESSAGE };
@@ -221,9 +218,7 @@ export async function runDingtalkJson(
   return { kind: "payload", payload };
 }
 
-export type DingtalkSignInGate =
-  | { ok: true }
-  | { ok: false; code: DingtalkActionErrorCode; message: string };
+export type DingtalkSignInGate = { ok: true } | { ok: false; code: DingtalkActionErrorCode; message: string };
 
 export async function dingtalkSignInGate(deps: DingtalkActionDeps): Promise<DingtalkSignInGate> {
   const auth = await readDingTalkAuthStatus({ run: (argv) => deps.runDws(argv) });
@@ -313,7 +308,8 @@ export function extractPeople(payload: unknown): DingtalkPersonCandidate[] {
     people.push({
       userId: userId ?? "",
       openDingTalkId,
-      name: firstText(row, ["name", "nick", "showName", "flowerName", "staffName", "userName", "author", "title"]) ?? "",
+      name:
+        firstText(row, ["name", "nick", "showName", "flowerName", "staffName", "userName", "author", "title"]) ?? "",
     });
   }
   return people;
@@ -538,7 +534,11 @@ export async function findDingtalkTarget(
     return dingtalkFailure(details, "validation", `target must be one of ${DINGTALK_TARGET_KINDS.join(", ")}.`);
   }
   if (query === "") {
-    return dingtalkFailure(details, "validation", "query is required: give the name to look up, or one conversation id.");
+    return dingtalkFailure(
+      details,
+      "validation",
+      "query is required: give the name to look up, or one conversation id.",
+    );
   }
 
   const gate = await dingtalkSignInGate(deps);
@@ -639,8 +639,7 @@ function deepText(value: unknown, keys: readonly string[], depth = 0): string | 
 
 export function readSendReceipt(payload: unknown, to: DingtalkSentTarget): DingtalkSendReceipt {
   return {
-    conversationId:
-      deepText(payload, CONVERSATION_ID_KEYS) ?? (to.idKind === "openConversationId" ? to.id : null),
+    conversationId: deepText(payload, CONVERSATION_ID_KEYS) ?? (to.idKind === "openConversationId" ? to.id : null),
     messageId: deepText(payload, MESSAGE_ID_KEYS),
     taskId: deepText(payload, TASK_ID_KEYS),
   };
@@ -715,9 +714,7 @@ function sendTargetText(to: DingtalkSentTarget): string {
 }
 
 function candidateLines(people: DingtalkPersonCandidate[], groups: DingtalkGroupCandidate[]): string[] {
-  return [...people.map(personFacts), ...groups.map(groupFacts)].map(
-    (facts, index) => `${index + 1}. ${facts}`,
-  );
+  return [...people.map(personFacts), ...groups.map(groupFacts)].map((facts, index) => `${index + 1}. ${facts}`);
 }
 
 function ambiguityText(
@@ -771,7 +768,11 @@ export async function sendDingtalkMessage(
     return dingtalkFailure(details, "validation", `target must be one of ${DINGTALK_SEND_TARGETS.join(", ")}.`);
   }
   if (recipient === "") {
-    return dingtalkFailure(details, "validation", "recipient is required: give a person or group name, or a stable id.");
+    return dingtalkFailure(
+      details,
+      "validation",
+      "recipient is required: give a person or group name, or a stable id.",
+    );
   }
   if (text.trim() === "") {
     return dingtalkFailure(details, "validation", "text is required: give the message body to send.");

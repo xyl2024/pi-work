@@ -1,6 +1,4 @@
-export type SchedulerPage =
-  | { kind: "browse" }
-  | { kind: "form"; taskId: string | null };
+export type SchedulerPage = { kind: "browse" } | { kind: "form"; taskId: string | null };
 
 import type { TaskNotification } from "./notifications";
 import type { SandboxPolicy } from "./sandbox-policy";

@@ -99,16 +99,34 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
   const activeBranch = branch ?? status?.branch ?? null;
 
   return (
-    <div style={{
-      display: "flex", flexDirection: "column", height: "100%",
-      background: "transparent",
-    }}>
-      <div style={{
-        display: "flex", alignItems: "center", gap: 6,
-        padding: "8px 10px",
-        flexShrink: 0,
-      }}>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        background: "transparent",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "8px 10px",
+          flexShrink: 0,
+        }}
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ flexShrink: 0 }}
+        >
           <circle cx="6" cy="6" r="3" />
           <circle cx="6" cy="18" r="3" />
           <circle cx="18" cy="6" r="3" />
@@ -116,13 +134,17 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
           <path d="M18 9a9 9 0 0 1-9 9" />
         </svg>
         {status?.repoRoot ? (
-          <span style={{
-            fontSize: 12, color: "var(--text)", fontWeight: 600,
-            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-          }}>
-            {status.branch ? (
-              <span style={{ color: "var(--accent)" }}>{status.branch}</span>
-            ) : null}
+          <span
+            style={{
+              fontSize: 12,
+              color: "var(--text)",
+              fontWeight: 600,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {status.branch ? <span style={{ color: "var(--accent)" }}>{status.branch}</span> : null}
             {status.branch ? " · " : ""}
             {repoName}
           </span>
@@ -139,15 +161,21 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
               disabled={branchLoading || !branches}
               aria-label={t("Branch")}
               style={{
-                maxWidth: 120, fontSize: 11, padding: "2px 4px",
-                background: "var(--bg)", color: "var(--text)",
-                border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
-                cursor: (branchLoading || !branches) ? "not-allowed" : "pointer",
+                maxWidth: 120,
+                fontSize: 11,
+                padding: "2px 4px",
+                background: "var(--bg)",
+                color: "var(--text)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                cursor: branchLoading || !branches ? "not-allowed" : "pointer",
               }}
             >
               {!status.branch && <option value="">(HEAD)</option>}
               {(branches ?? []).map((b) => (
-                <option key={b} value={b}>{b}</option>
+                <option key={b} value={b}>
+                  {b}
+                </option>
               ))}
             </select>
           </Tooltip>
@@ -158,7 +186,9 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
             key={m}
             onClick={() => setMode(m)}
             style={{
-              padding: "3px 10px", fontSize: 11, borderRadius: "var(--radius-sm)",
+              padding: "3px 10px",
+              fontSize: 11,
+              borderRadius: "var(--radius-sm)",
               border: "1px solid var(--border)",
               background: mode === m ? "var(--bg-selected)" : "var(--bg)",
               color: mode === m ? "var(--text)" : "var(--text-muted)",
@@ -178,8 +208,8 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
             background: "var(--bg)",
             border: "1px solid var(--border)",
             borderRadius: "var(--radius-sm)",
-            opacity: (!cwd || busy) ? 0.5 : 1,
-            cursor: (!cwd || busy) ? "not-allowed" : "pointer",
+            opacity: !cwd || busy ? 0.5 : 1,
+            cursor: !cwd || busy ? "not-allowed" : "pointer",
           }}
           iconStyle={{ animation: busy ? "spin 0.9s linear infinite" : undefined }}
         />
@@ -199,9 +229,13 @@ export function GitPanel({ cwd, openRefreshToken = 0, onExpandPanel, isPanelExpa
           <button
             onClick={() => void loadStatus()}
             style={{
-              padding: "4px 12px", fontSize: 12,
-              background: "var(--bg)", color: "var(--text)",
-              border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", cursor: "pointer",
+              padding: "4px 12px",
+              fontSize: 12,
+              background: "var(--bg)",
+              color: "var(--text)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-sm)",
+              cursor: "pointer",
             }}
           >
             {t("Retry")}

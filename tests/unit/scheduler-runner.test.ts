@@ -67,9 +67,7 @@ describe("toRunEnd — the run record", () => {
   it("falls back to a generic error when a non-completed turn gives none", () => {
     expect(toRunEnd(result({ status: "failed", error: null }), "Nightly").error).toBe("turn failed");
     expect(toRunEnd(result({ status: "timeout", error: null }), "Nightly").error).toBe("turn timeout");
-    expect(toRunEnd(result({ status: "interrupted", error: null }), "Nightly").error).toBe(
-      "turn interrupted",
-    );
+    expect(toRunEnd(result({ status: "interrupted", error: null }), "Nightly").error).toBe("turn interrupted");
   });
 });
 

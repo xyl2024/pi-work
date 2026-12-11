@@ -77,10 +77,7 @@ export async function GET() {
 
   const refreshed = await fetchRate();
   if (!refreshed) {
-    return Response.json(
-      { error: "Exchange rate unavailable", rate: null },
-      { status: 503 },
-    );
+    return Response.json({ error: "Exchange rate unavailable", rate: null }, { status: 503 });
   }
 
   return Response.json({

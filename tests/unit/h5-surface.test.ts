@@ -11,14 +11,7 @@ describe("h5 capability surface", () => {
   it("keeps every shell region except the terminal", () => {
     const surface = deriveH5Surface(config());
 
-    expect(surface.regions).toEqual([
-      "sidebar",
-      "conversation",
-      "mainView",
-      "rightPanel",
-      "statusBar",
-      "edgeRail",
-    ]);
+    expect(surface.regions).toEqual(["sidebar", "conversation", "mainView", "rightPanel", "statusBar", "edgeRail"]);
   });
 
   it("scopes the sidebar to the channel cwd and to the sources a visitor may resume", () => {

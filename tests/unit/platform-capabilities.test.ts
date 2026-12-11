@@ -27,15 +27,14 @@ const DESCRIPTION_LIMIT = 900;
 const capabilitySchema = (name: string): SchemaNode =>
   PLATFORM_CAPABILITIES[name as keyof typeof PLATFORM_CAPABILITIES].parameters as SchemaNode;
 
-function schemaViolations(
-  node: SchemaNode,
-  path: string,
-  violations: string[],
-): string[] {
+function schemaViolations(node: SchemaNode, path: string, violations: string[]): string[] {
   if (node.$ref) violations.push(`${path} refers to ${node.$ref}`);
-  if (node.type === "object" && node.additionalProperties !== false) violations.push(`${path} accepts undeclared fields`);
-  for (const [field, child] of Object.entries(node.properties ?? {})) schemaViolations(child, `${path}.${field}`, violations);
-  for (const [index, child] of (node.anyOf ?? []).entries()) schemaViolations(child, `${path}.anyOf[${index}]`, violations);
+  if (node.type === "object" && node.additionalProperties !== false)
+    violations.push(`${path} accepts undeclared fields`);
+  for (const [field, child] of Object.entries(node.properties ?? {}))
+    schemaViolations(child, `${path}.${field}`, violations);
+  for (const [index, child] of (node.anyOf ?? []).entries())
+    schemaViolations(child, `${path}.anyOf[${index}]`, violations);
   if (node.items) schemaViolations(node.items, `${path}[]`, violations);
   return violations;
 }
@@ -177,7 +176,11 @@ describe("平台能力注册表", () => {
       { sessionId: "s9" },
     );
 
-    expect(applyChange).toHaveBeenCalledWith("update", { id: "t1", enabled: false, provider: null, modelId: null }, "s9");
+    expect(applyChange).toHaveBeenCalledWith(
+      "update",
+      { id: "t1", enabled: false, provider: null, modelId: null },
+      "s9",
+    );
     expect(result.details).toMatchObject({ capability: "change_scheduled_task", kind: "update", source: "agent:s9" });
     expect(result.content[0].text).toContain("不需要二次确认");
   });

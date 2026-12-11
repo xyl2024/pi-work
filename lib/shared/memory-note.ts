@@ -129,10 +129,7 @@ function normalizeOneLine(text: string): string {
 function unquote(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length < 2 || !trimmed.startsWith('"') || !trimmed.endsWith('"')) return trimmed;
-  return trimmed
-    .slice(1, -1)
-    .replace(/\\"/g, '"')
-    .replace(/\\n/g, "\n");
+  return trimmed.slice(1, -1).replace(/\\"/g, '"').replace(/\\n/g, "\n");
 }
 
 function quote(value: string): string {
@@ -359,9 +356,7 @@ export interface MemoryDigestInput {
 export function renderMemoryDigest(input: MemoryDigestInput): MemoryDigest {
   const budget = input.budget ?? MEMORY_DIGEST_BUDGET;
   const lines = orderMemoryNotesForDigest(
-    input.notes.filter(
-      (note) => !isArchivedMemoryFile(note.file) && isMemoryNoteVisibleInScope(note.scope, input.cwd),
-    ),
+    input.notes.filter((note) => !isArchivedMemoryFile(note.file) && isMemoryNoteVisibleInScope(note.scope, input.cwd)),
   ).map(renderMemoryDigestLine);
 
   const kept: string[] = [];

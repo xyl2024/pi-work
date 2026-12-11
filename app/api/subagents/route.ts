@@ -17,10 +17,7 @@ const log = createLogger("api/subagents");
 
 export async function GET() {
   try {
-    return NextResponse.json(
-      { profiles: listSubagentProfiles() },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return NextResponse.json({ profiles: listSubagentProfiles() }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     log.error("list subagent profiles failed", { error });
     return NextResponse.json({ error: "Failed to load subagent profiles" }, { status: 500 });

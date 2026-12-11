@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { buildCommands, type CommandContext } from "@/lib/client/commands";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
-function makeContext(over: {
-  sandboxPolicy?: SandboxPolicy;
-  setSandboxMode?: ((mode: SandboxMode) => void) | undefined;
-} = {}) {
+function makeContext(
+  over: {
+    sandboxPolicy?: SandboxPolicy;
+    setSandboxMode?: ((mode: SandboxMode) => void) | undefined;
+  } = {},
+) {
   const calls: SandboxMode[] = [];
   const hasHandler = "setSandboxMode" in over;
   const ctx = {
@@ -42,11 +44,12 @@ describe("the sandbox-mode palette entry", () => {
   });
 
   it("keeps cycling through the three modes", () => {
-    expect(sandboxCommand(makeContext({ sandboxPolicy: { mode: "read-only", approval: "ask" } }).ctx)?.title)
-      .toBe("Switch to: Write this project");
-    expect(
-      sandboxCommand(makeContext({ sandboxPolicy: { mode: "full-access", approval: "never" } }).ctx)?.title,
-    ).toBe("Switch to: Read-only");
+    expect(sandboxCommand(makeContext({ sandboxPolicy: { mode: "read-only", approval: "ask" } }).ctx)?.title).toBe(
+      "Switch to: Write this project",
+    );
+    expect(sandboxCommand(makeContext({ sandboxPolicy: { mode: "full-access", approval: "never" } }).ctx)?.title).toBe(
+      "Switch to: Read-only",
+    );
   });
 
   it("is absent when the session commandeers its own policy", () => {

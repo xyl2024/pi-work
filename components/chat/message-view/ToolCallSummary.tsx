@@ -35,7 +35,11 @@ function availableWidth(row: HTMLElement, self: HTMLElement): number {
   return Math.max(0, row.clientWidth - padding - used - 1);
 }
 
-export function ToolCallSummary({ text, overflow, title }: {
+export function ToolCallSummary({
+  text,
+  overflow,
+  title,
+}: {
   text: string;
   overflow: "start" | "end";
   title?: string;

@@ -23,11 +23,7 @@ export function h5StatusBarData(
   };
 }
 
-function useH5StatusBarSnapshot(
-  slug: string,
-  instanceId: string,
-  running: boolean,
-): StatusBarSnapshot | null {
+function useH5StatusBarSnapshot(slug: string, instanceId: string, running: boolean): StatusBarSnapshot | null {
   const [snapshot, setSnapshot] = useState<StatusBarSnapshot | null>(null);
 
   useEffect(() => {
@@ -41,8 +37,7 @@ function useH5StatusBarSnapshot(
         if (!res.ok) return;
         const body = (await res.json()) as StatusBarSnapshot;
         if (!cancelled) setSnapshot(body);
-      } catch {
-      }
+      } catch {}
     };
     void refresh();
     return () => {
@@ -53,12 +48,7 @@ function useH5StatusBarSnapshot(
   return snapshot;
 }
 
-export function useH5StatusBar(
-  slug: string,
-  instanceId: string,
-  cwd: string,
-  running: boolean,
-): ShellStatusBarData {
+export function useH5StatusBar(slug: string, instanceId: string, cwd: string, running: boolean): ShellStatusBarData {
   const snapshot = useH5StatusBarSnapshot(slug, instanceId, running);
   const pushed = useStatusTopicOf<CwdStatus>(h5StatusStream(slug), cwdTopic(cwd));
   return h5StatusBarData(snapshot, pushed?.git);

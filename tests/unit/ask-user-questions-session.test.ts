@@ -7,10 +7,7 @@ import {
   reduceAskUserQuestions,
   resolveAskUserQuestionsCard,
 } from "@/lib/shared/ask-user-questions-session";
-import type {
-  AskUserQuestion,
-  AskUserQuestionAnswer,
-} from "@/lib/shared/ask-user-questions-tool-types";
+import type { AskUserQuestion, AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 
 const question = (text: string): AskUserQuestion => ({
   question: text,
@@ -57,10 +54,7 @@ describe("会话条目归约成提问卡片", () => {
   });
 
   it("结算条目给卡片补上答案", () => {
-    const cards = reduceAskUserQuestions([
-      request("call-1", [question("Where?")]),
-      answerEntry("call-1", [answer]),
-    ]);
+    const cards = reduceAskUserQuestions([request("call-1", [question("Where?")]), answerEntry("call-1", [answer])]);
 
     expect(cards.size).toBe(1);
     expect(cards.get("call-1")?.answer).toEqual([answer]);
@@ -104,17 +98,10 @@ describe("会话条目归约成提问卡片", () => {
 
 describe("卡片状态 = 历史归约 + 乐观答案", () => {
   const toolQuestions = [question("From the tool call")];
-  const history = new Map(
-    reduceAskUserQuestions([request("call-1", [question("From the history")])]),
-  );
+  const history = new Map(reduceAskUserQuestions([request("call-1", [question("From the history")])]));
 
   it("历史卡未答时用乐观答案（刚提交、还没重载）", () => {
-    const card = resolveAskUserQuestionsCard(
-      "call-1",
-      toolQuestions,
-      history,
-      new Map([["call-1", [answer]]]),
-    );
+    const card = resolveAskUserQuestionsCard("call-1", toolQuestions, history, new Map([["call-1", [answer]]]));
 
     expect(card.questions).toEqual([question("From the history")]);
     expect(card.answer).toEqual([answer]);
@@ -122,10 +109,7 @@ describe("卡片状态 = 历史归约 + 乐观答案", () => {
 
   it("历史卡已答时以历史答案为准（重载后显示当时答案）", () => {
     const answered = new Map(
-      reduceAskUserQuestions([
-        request("call-1", [question("From the history")]),
-        answerEntry("call-1", [answer]),
-      ]),
+      reduceAskUserQuestions([request("call-1", [question("From the history")]), answerEntry("call-1", [answer])]),
     );
     const optimistic = new Map<string, AskUserQuestionAnswer[]>([
       ["call-1", [{ questionIndex: 0, selectedLabels: ["tests"], otherText: null }]],

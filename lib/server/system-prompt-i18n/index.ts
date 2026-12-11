@@ -7,10 +7,7 @@ export type { PromptTranslationEntry };
 
 export type PromptLanguage = AgentLanguage;
 
-const TRANSLATION_ENTRIES: PromptTranslationEntry[] = [
-  ...PI_CORE_PROMPT_TRANSLATIONS,
-  ...PI_WORK_PROMPT_TRANSLATIONS,
-];
+const TRANSLATION_ENTRIES: PromptTranslationEntry[] = [...PI_CORE_PROMPT_TRANSLATIONS, ...PI_WORK_PROMPT_TRANSLATIONS];
 
 const SORTED_ENTRIES = [...TRANSLATION_ENTRIES].sort((a, b) => b.en.length - a.en.length);
 

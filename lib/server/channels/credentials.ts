@@ -3,8 +3,12 @@ import { join } from "path";
 import type { WeChatAccount } from "@/lib/shared/wechat/types";
 import { dataPath } from "../data-dir";
 
-function root(): string { return dataPath("channels"); }
-function pathFor(channelId: string): string { return join(root(), channelId, "account.json"); }
+function root(): string {
+  return dataPath("channels");
+}
+function pathFor(channelId: string): string {
+  return join(root(), channelId, "account.json");
+}
 
 export function loadChannelAccount(channelId: string): WeChatAccount | null {
   const file = pathFor(channelId);
@@ -12,7 +16,9 @@ export function loadChannelAccount(channelId: string): WeChatAccount | null {
   try {
     const account = JSON.parse(readFileSync(file, "utf8")) as WeChatAccount;
     return account && typeof account.token === "string" ? account : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function saveChannelAccount(channelId: string, account: WeChatAccount): void {
@@ -20,9 +26,13 @@ export function saveChannelAccount(channelId: string, account: WeChatAccount): v
   mkdirSync(dir, { recursive: true });
   const file = pathFor(channelId);
   writeFileSync(file, JSON.stringify(account, null, 2), "utf8");
-  try { chmodSync(file, 0o600); } catch {}
+  try {
+    chmodSync(file, 0o600);
+  } catch {}
 }
 
 export function deleteChannelAccount(channelId: string): void {
-  try { unlinkSync(pathFor(channelId)); } catch {}
+  try {
+    unlinkSync(pathFor(channelId));
+  } catch {}
 }

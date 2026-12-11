@@ -166,11 +166,7 @@ describe("h5 session list route", () => {
       "web-source",
       "old-without-source",
     ]);
-    expect(body.sessions.map((row: { source: string }) => row.source)).toEqual([
-      "h5",
-      "web",
-      "web",
-    ]);
+    expect(body.sessions.map((row: { source: string }) => row.source)).toEqual(["h5", "web", "web"]);
   });
 
   it("marks the sessions that are running right now", async () => {
@@ -179,9 +175,7 @@ describe("h5 session list route", () => {
       session({ id: "busy", cwd: "/work/demo" }),
       session({ id: "quiet", cwd: "/work/demo" }),
     ]);
-    rpcMocks.getRpcSession.mockImplementation((id: string) =>
-      id === "busy" ? { isRunning: () => true } : undefined,
-    );
+    rpcMocks.getRpcSession.mockImplementation((id: string) => (id === "busy" ? { isRunning: () => true } : undefined));
 
     const res = await GET(request(`/api/h5/${slug}/sessions`), { params: Promise.resolve({ slug }) });
 

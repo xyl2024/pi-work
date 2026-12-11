@@ -13,16 +13,14 @@ export function statusEventResponse(req: Request, topics: readonly StatusTopic[]
         if (closed) return;
         try {
           controller.enqueue(encodeStatusFrame(frame));
-        } catch {
-        }
+        } catch {}
       });
 
       const heartbeat = setInterval(() => {
         if (closed) return;
         try {
           controller.enqueue(encodeStatusHeartbeat());
-        } catch {
-        }
+        } catch {}
       }, STATUS_HEARTBEAT_MS);
 
       const cleanup = () => {
@@ -30,8 +28,7 @@ export function statusEventResponse(req: Request, topics: readonly StatusTopic[]
         unsubscribe();
         try {
           controller.close();
-        } catch {
-        }
+        } catch {}
       };
 
       req.signal?.addEventListener("abort", () => {

@@ -1,10 +1,7 @@
 "use client";
 
 import { errorMessage } from "@/lib/shared/error-message";
-import type {
-  DingTalkAuthSnapshot,
-  DingTalkProfileOverview,
-} from "@/lib/shared/dingtalk-auth";
+import type { DingTalkAuthSnapshot, DingTalkProfileOverview } from "@/lib/shared/dingtalk-auth";
 import type { DingTalkLoginFrame } from "@/lib/shared/dingtalk-login";
 
 export interface DingTalkActionFailure {
@@ -33,9 +30,7 @@ export async function fetchDingTalkStatus(signal?: AbortSignal): Promise<DingTal
   return (await res.json()) as DingTalkAuthSnapshot;
 }
 
-export async function fetchDingTalkProfiles(
-  signal?: AbortSignal,
-): Promise<DingTalkProfileOverview> {
+export async function fetchDingTalkProfiles(signal?: AbortSignal): Promise<DingTalkProfileOverview> {
   const res = await fetch("/api/dingtalk/profiles", { cache: "no-store", signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as DingTalkProfileOverview;
@@ -70,10 +65,7 @@ export async function startDingTalkLogout(signal?: AbortSignal): Promise<void> {
   await postDingTalkAction("/api/dingtalk/logout", null, signal);
 }
 
-export async function startDingTalkProfileSwitch(
-  id: string,
-  signal?: AbortSignal,
-): Promise<void> {
+export async function startDingTalkProfileSwitch(id: string, signal?: AbortSignal): Promise<void> {
   await postDingTalkAction("/api/dingtalk/profile/switch", { id }, signal);
 }
 
@@ -86,9 +78,7 @@ async function postDingTalkAction(
     method: "POST",
     cache: "no-store",
     signal,
-    ...(body === null
-      ? {}
-      : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    ...(body === null ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!res.ok) throw await actionError(res);
 }

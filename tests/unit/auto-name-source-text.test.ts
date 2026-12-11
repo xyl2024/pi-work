@@ -9,9 +9,7 @@ function skillBlock(name: string, body: string): string {
 describe("buildAutoNameSourceText", () => {
   it("replaces one expanded skill block with a description of the invocation", () => {
     const raw = `${skillBlock("tdd", "Red, green, refactor.")}\n\n给我加个深色模式开关`;
-    expect(buildAutoNameSourceText(raw)).toBe(
-      "用户调用了 skill:tdd，并发出请求或提问：给我加个深色模式开关",
-    );
+    expect(buildAutoNameSourceText(raw)).toBe("用户调用了 skill:tdd，并发出请求或提问：给我加个深色模式开关");
   });
 
   it("joins several invoked skills into one list", () => {

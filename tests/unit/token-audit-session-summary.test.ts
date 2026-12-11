@@ -157,9 +157,7 @@ describe("summarizeSessions", () => {
 
   it("ignores non-chat calls when reading the conversation's speed", () => {
     recordModelCall(metric({ generationDurationMs: 1_000, outputTokens: 100 }));
-    recordModelCall(
-      metric({ purpose: "translation", generationDurationMs: 1_000, outputTokens: 5_000 }),
-    );
+    recordModelCall(metric({ purpose: "translation", generationDurationMs: 1_000, outputTokens: 5_000 }));
 
     expect(summarizeSessions(["session-a"]).avgGenerationTps).toBeCloseTo(100, 10);
   });
@@ -180,12 +178,8 @@ describe("summarizeSessions", () => {
 
   it("skips rows with no measurable TTFT or throughput instead of counting them as zero", () => {
     recordModelCall(metric({ ttftMs: 900, generationDurationMs: 1_000, outputTokens: 50 }));
-    recordModelCall(
-      metric({ ttftMs: null, generationDurationMs: null, durationMs: null, outputTokens: null }),
-    );
-    recordModelCall(
-      metric({ status: "failed", ttftMs: null, generationDurationMs: 1_000, outputTokens: 50 }),
-    );
+    recordModelCall(metric({ ttftMs: null, generationDurationMs: null, durationMs: null, outputTokens: null }));
+    recordModelCall(metric({ status: "failed", ttftMs: null, generationDurationMs: 1_000, outputTokens: 50 }));
 
     const summary = summarizeSessions(["session-a"]);
     expect(summary.avgTtftMs).toBe(900);
@@ -212,23 +206,16 @@ describe("summarizeSessions", () => {
     spawnSubagentSession("session-child", "session-grandchild");
 
     recordCall(billing({ sessionId: "session-parent" }));
-    recordModelCall(
-      metric({ sessionId: "session-parent", generationDurationMs: 1_000, outputTokens: 200 }),
-    );
+    recordModelCall(metric({ sessionId: "session-parent", generationDurationMs: 1_000, outputTokens: 200 }));
     recordCall(billing({ sessionId: "session-child" }));
     recordCall(billing({ sessionId: "session-grandchild" }));
-    recordModelCall(
-      metric({ sessionId: "session-child", generationDurationMs: 3_000, outputTokens: 600 }),
-    );
+    recordModelCall(metric({ sessionId: "session-child", generationDurationMs: 3_000, outputTokens: 600 }));
 
     const parentOnly = summarizeSessions(["session-parent"]);
     expect(parentOnly.totalTokens).toBe(100 + 50 + 300 + 20);
     expect(parentOnly.avgGenerationTps).toBeCloseTo(200, 10);
 
-    const subtree = summarizeSessions([
-      "session-parent",
-      ...listDescendantSubagentSessionIds("session-parent"),
-    ]);
+    const subtree = summarizeSessions(["session-parent", ...listDescendantSubagentSessionIds("session-parent")]);
     expect(subtree.totalTokens).toBe(3 * (100 + 50 + 300 + 20));
     expect(subtree.costTotal).toBeCloseTo(3 * 0.0035, 10);
     expect(subtree.avgGenerationTps).toBeCloseTo(200, 10);

@@ -12,10 +12,7 @@ export function stepMainViewSelection(
   return ids[Math.min(ids.length - 1, Math.max(0, index + delta))];
 }
 
-export type MainViewSelection =
-  | { action: "keep"; id: string }
-  | { action: "select"; id: string }
-  | { action: "clear" };
+export type MainViewSelection = { action: "keep"; id: string } | { action: "select"; id: string } | { action: "clear" };
 
 export function reconcileMainViewSelection(
   ids: readonly string[],

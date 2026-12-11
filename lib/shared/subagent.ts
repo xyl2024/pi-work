@@ -2,12 +2,7 @@ import type { SandboxPolicy } from "./sandbox-policy";
 
 export const SUBAGENT_DEFAULT_TOOL_IDS: readonly string[] = ["read"];
 
-export const SUBAGENT_IMPLEMENTER_TOOL_IDS: readonly string[] = [
-  "read",
-  "edit",
-  "write",
-  "bash",
-];
+export const SUBAGENT_IMPLEMENTER_TOOL_IDS: readonly string[] = ["read", "edit", "write", "bash"];
 
 export const SUBAGENT_WEB_SEARCHER_TOOL_IDS: readonly string[] = [
   "web_search",
@@ -18,15 +13,7 @@ export const SUBAGENT_WEB_SEARCHER_TOOL_IDS: readonly string[] = [
   "edit",
 ];
 
-export const SUBAGENT_THINKING_LEVELS = [
-  "off",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-] as const;
+export const SUBAGENT_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
 export type SubagentThinkingLevel = (typeof SUBAGENT_THINKING_LEVELS)[number];
 
@@ -62,17 +49,18 @@ export interface SubagentProfile {
   updatedAt: number;
 }
 
-export type SubagentProfileInput =
-  Omit<SubagentProfile, "builtin" | "createdAt" | "updatedAt" | "inheritSystemPrompt" | "sandboxPolicy"> & {
-    inheritSystemPrompt?: boolean;
-    sandboxPolicy?: SandboxPolicy;
-  };
+export type SubagentProfileInput = Omit<
+  SubagentProfile,
+  "builtin" | "createdAt" | "updatedAt" | "inheritSystemPrompt" | "sandboxPolicy"
+> & {
+  inheritSystemPrompt?: boolean;
+  sandboxPolicy?: SandboxPolicy;
+};
 
-export type NormalizedSubagentProfileInput =
-  Omit<SubagentProfileInput, "inheritSystemPrompt" | "sandboxPolicy"> & {
-    inheritSystemPrompt: boolean;
-    sandboxPolicy: SandboxPolicy;
-  };
+export type NormalizedSubagentProfileInput = Omit<SubagentProfileInput, "inheritSystemPrompt" | "sandboxPolicy"> & {
+  inheritSystemPrompt: boolean;
+  sandboxPolicy: SandboxPolicy;
+};
 
 export const SUBAGENT_NAME_MAX = 64;
 export const SUBAGENT_NAME_PATTERN = new RegExp(`^[a-z][a-z0-9_-]{0,${SUBAGENT_NAME_MAX - 1}}$`);

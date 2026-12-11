@@ -113,14 +113,14 @@ function productSources(): string[] {
       file.length > 0 &&
       (SCRIPT_EXTENSIONS.has(path.extname(file)) || file.endsWith(".css")) &&
       !VENDORED_PREFIXES.some((prefix) => file.startsWith(prefix)) &&
-      file !== GUARD_SELF
+      file !== GUARD_SELF,
   );
 }
 
 describe("scriptCommentsIn", () => {
   it("ignores comment syntax inside strings, templates, regexes and JSX text", () => {
     const source = [
-      'const url = `http://${host}/api?x=1`;',
+      "const url = `http://${host}/api?x=1`;",
       'const path = "//not-a-comment";',
       "const re = /[/][*]/;",
       'const glob = "./pages/**/*.{js,ts,jsx,tsx,mdx}";',
@@ -151,9 +151,7 @@ describe("scriptCommentsIn", () => {
       "`;",
     ].join("\n");
 
-    expect(scriptCommentsIn(source, ts.ScriptKind.TS)).toEqual([
-      { line: 3, text: "/* checked fades the ring out */" },
-    ]);
+    expect(scriptCommentsIn(source, ts.ScriptKind.TS)).toEqual([{ line: 3, text: "/* checked fades the ring out */" }]);
   });
 });
 

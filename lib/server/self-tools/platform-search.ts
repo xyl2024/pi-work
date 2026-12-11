@@ -50,7 +50,8 @@ function rankMatches(tokens: string[]): RankedMatch[] {
 function entryText(name: PlatformCapabilityName): string {
   const capability = PLATFORM_CAPABILITIES[name];
   const lines = [platformCapabilitySummaryLine(name), `parameters: ${JSON.stringify(capability.parameters)}`];
-  if (capability.guidelines.length > 0) lines.push(["guidelines:", ...capability.guidelines.map((line) => `- ${line}`)].join("\n"));
+  if (capability.guidelines.length > 0)
+    lines.push(["guidelines:", ...capability.guidelines.map((line) => `- ${line}`)].join("\n"));
   return lines.join("\n");
 }
 
@@ -97,7 +98,9 @@ export function searchPlatformCapabilities(query: string | undefined, limit: num
   const visible = matchedNames.slice(0, shown);
   const lines = visible.map(entryText);
   if (matchedNames.length > visible.length) {
-    lines.push(`Showing ${visible.length} of ${matchedNames.length} matches; ${matchedNames.length - visible.length} more not shown — raise \`limit\` to see them.`);
+    lines.push(
+      `Showing ${visible.length} of ${matchedNames.length} matches; ${matchedNames.length - visible.length} more not shown — raise \`limit\` to see them.`,
+    );
   }
   lines.push(
     `Run one with action '${PI_WORK_CALL_CALL_ACTION}': pass its name and an \`arguments\` object that matches its parameter schema.`,

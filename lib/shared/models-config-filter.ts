@@ -149,8 +149,7 @@ export function filterModelsConfigProviderSections(
   return sections.flatMap((section) => {
     const rows = section.rows.flatMap((row) => {
       const matches = matchedModels(row, needle);
-      const providerMatches =
-        row.name.toLowerCase().includes(needle) || row.id.toLowerCase().includes(needle);
+      const providerMatches = row.name.toLowerCase().includes(needle) || row.id.toLowerCase().includes(needle);
       if (!providerMatches && matches.length === 0) return [];
       return [{ ...row, matchedModels: matches }];
     });

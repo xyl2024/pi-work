@@ -1,7 +1,4 @@
-import type {
-  AgentHostSessionSource,
-  AgentHostToolCatalogEntry,
-} from "../../shared/agent-host-protocol";
+import type { AgentHostSessionSource, AgentHostToolCatalogEntry } from "../../shared/agent-host-protocol";
 import { createLogger } from "../logger";
 import { nextAgentHostRequestId, runningHostLink } from "./host-link";
 
@@ -18,16 +15,18 @@ export async function readAgentHostToolCatalog(input: {
     const { listDeclarableTools } = await import("../tool-catalog");
     return listDeclarableTools(input);
   }
-  const result = await link.request(
-    {
-      type: "command",
-      id: nextAgentHostRequestId("tool_catalog"),
-      command: { kind: "tool_catalog", cwd: input.cwd, source: input.source },
-    },
-    { timeoutMs: CATALOG_TIMEOUT_MS },
-  ).catch((error: unknown) => {
-    log.warn("tool catalog request failed", { cwd: input.cwd, error: String(error) });
-    throw error;
-  });
+  const result = await link
+    .request(
+      {
+        type: "command",
+        id: nextAgentHostRequestId("tool_catalog"),
+        command: { kind: "tool_catalog", cwd: input.cwd, source: input.source },
+      },
+      { timeoutMs: CATALOG_TIMEOUT_MS },
+    )
+    .catch((error: unknown) => {
+      log.warn("tool catalog request failed", { cwd: input.cwd, error: String(error) });
+      throw error;
+    });
   return Array.isArray(result) ? (result as AgentHostToolCatalogEntry[]) : [];
 }

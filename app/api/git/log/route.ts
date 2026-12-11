@@ -32,10 +32,15 @@ export async function GET(req: Request) {
 
   const page = await getLogPage(repoRoot, branch || null, skip, limit, { since, until });
   log.info("get git log completed", {
-    cwd, repoRoot, branch: branch || "(HEAD)", skip,
+    cwd,
+    repoRoot,
+    branch: branch || "(HEAD)",
+    skip,
     limit: Math.min(Math.max(limit, 1), LOG_MAX_PAGE_SIZE),
-    commitCount: page.commits.length, hasMore: page.hasMore,
-    since: since || null, until: until || null,
+    commitCount: page.commits.length,
+    hasMore: page.hasMore,
+    since: since || null,
+    until: until || null,
     durationMs: elapsedMs(startedAt),
   });
 

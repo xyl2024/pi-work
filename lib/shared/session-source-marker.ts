@@ -54,11 +54,12 @@ export function sessionSourceOf(source: SessionSourceKind | undefined): SessionS
   return source ?? DEFAULT_SESSION_SOURCE;
 }
 
-export function parseSessionSourceList(
-  raw: string | null | undefined,
-): SessionSourceKind[] | null | undefined {
+export function parseSessionSourceList(raw: string | null | undefined): SessionSourceKind[] | null | undefined {
   if (raw === null || raw === undefined) return null;
-  const parts = raw.split(",").map((part) => part.trim()).filter(Boolean);
+  const parts = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length === 0) return null;
   const kinds: SessionSourceKind[] = [];
   for (const part of parts) {

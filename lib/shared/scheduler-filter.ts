@@ -41,11 +41,7 @@ export function countSchedulerTasks(tasks: ScheduledTask[], filter: SchedulerFil
   }
 }
 
-export function schedulerVisibleIds(
-  tasks: readonly ScheduledTask[],
-  filter: SchedulerFilter,
-  query: string,
-): string[] {
+export function schedulerVisibleIds(tasks: readonly ScheduledTask[], filter: SchedulerFilter, query: string): string[] {
   return filterSchedulerTasks(tasks, filter, query).map((task) => task.id);
 }
 

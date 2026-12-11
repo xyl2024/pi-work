@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useContainerWidth } from "@/hooks/useContainerWidth";
-import {
-  INITIAL_TOOLBAR_LAYOUT,
-  resolveToolbarLayout,
-  type ToolbarLayout,
-} from "@/lib/shared/toolbarLayout";
+import { INITIAL_TOOLBAR_LAYOUT, resolveToolbarLayout, type ToolbarLayout } from "@/lib/shared/toolbarLayout";
 
 export interface ToolbarLayoutState {
   containerRef: React.RefObject<HTMLDivElement | null>;

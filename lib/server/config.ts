@@ -44,9 +44,7 @@ import { resolveSessionBoundAlignment } from "../shared/right-bar";
 import { parseTips } from "../shared/useful-tips";
 import { PANEL_TAB_SPEC_BY_KIND } from "../shared/panelTabs";
 
-const CONFIGURABLE_BUTTON_IDS: readonly RightBarButtonId[] = Object.keys(
-  PANEL_TAB_SPEC_BY_KIND,
-) as RightBarButtonId[];
+const CONFIGURABLE_BUTTON_IDS: readonly RightBarButtonId[] = Object.keys(PANEL_TAB_SPEC_BY_KIND) as RightBarButtonId[];
 
 function defaultRightSideBar(): RightSideBarConfig {
   const out: RightSideBarConfig = { session_bound_alignment: "bottom" };
@@ -68,9 +66,7 @@ function parseSuggestedPrompt(raw: unknown): SuggestedPromptConfig {
   const obj = raw as Record<string, unknown>;
   const modelRaw = obj.model;
   const model =
-    modelRaw && typeof modelRaw === "object" && !Array.isArray(modelRaw)
-      ? (modelRaw as Record<string, unknown>)
-      : null;
+    modelRaw && typeof modelRaw === "object" && !Array.isArray(modelRaw) ? (modelRaw as Record<string, unknown>) : null;
   const provider = typeof model?.provider === "string" ? model.provider.trim() : "";
   const modelId = typeof model?.modelId === "string" ? model.modelId.trim() : "";
   return {
@@ -101,13 +97,8 @@ function parseExperimental(raw: unknown): ExperimentalConfig {
   const obj = raw as Record<string, unknown>;
   return {
     open_management:
-      typeof obj.open_management === "boolean"
-        ? obj.open_management
-        : DEFAULT_EXPERIMENTAL.open_management,
-    mcp_services:
-      typeof obj.mcp_services === "boolean"
-        ? obj.mcp_services
-        : DEFAULT_EXPERIMENTAL.mcp_services,
+      typeof obj.open_management === "boolean" ? obj.open_management : DEFAULT_EXPERIMENTAL.open_management,
+    mcp_services: typeof obj.mcp_services === "boolean" ? obj.mcp_services : DEFAULT_EXPERIMENTAL.mcp_services,
   };
 }
 
@@ -138,10 +129,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   tips: null,
 };
 
-const RESERVED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set([
-  "order",
-  "session_bound_alignment",
-]);
+const RESERVED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set(["order", "session_bound_alignment"]);
 
 const RETIRED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set(["canvas", "json"]);
 

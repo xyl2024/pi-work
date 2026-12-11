@@ -43,35 +43,22 @@ export const SETTINGS_PAGES = {
   appearance: ({ config, apply }) => <AppearanceSection config={config} apply={apply} />,
   "right-bar": ({ config, apply }) => <RightBarSection config={config} apply={apply} />,
   assistant: ({ config, apply }) => <AssistantSection config={config} apply={apply} />,
-  "text-selection-toolbar": ({ config, apply }) => (
-    <TextSelectionToolbarSection config={config} apply={apply} />
-  ),
+  "text-selection-toolbar": ({ config, apply }) => <TextSelectionToolbarSection config={config} apply={apply} />,
   "ui-sounds": ({ config, apply }) => <SoundSettingsSection config={config} apply={apply} />,
   "file-preview": ({ config, apply }) => <FilePreviewSection config={config} apply={apply} />,
   "append-system": ({ config, apply, reportDirty, pageCache }) => (
-    <AppendSystemSection
-      config={config}
-      apply={apply}
-      onDirtyChange={reportDirty}
-      pageCache={pageCache}
-    />
+    <AppendSystemSection config={config} apply={apply} onDirtyChange={reportDirty} pageCache={pageCache} />
   ),
   "useful-tips": ({ config, apply }) => <TipsSection config={config} apply={apply} />,
   subagent: ({ pageCache }) => <SubagentSection pageCache={pageCache} />,
   compaction: ({ pageCache }) => <CompactionSection pageCache={pageCache} />,
   retry: ({ pageCache }) => <RetrySection pageCache={pageCache} />,
-  "new-session-permissions": ({ config, apply }) => (
-    <NewSessionPermissionsSection config={config} apply={apply} />
-  ),
-  "suggested-prompt": ({ config, apply }) => (
-    <SuggestedPromptSection config={config} apply={apply} />
-  ),
+  "new-session-permissions": ({ config, apply }) => <NewSessionPermissionsSection config={config} apply={apply} />,
+  "suggested-prompt": ({ config, apply }) => <SuggestedPromptSection config={config} apply={apply} />,
   "network-proxy": ({ config, apply, reportDirty }) => (
     <NetworkProxySection config={config} apply={apply} onDirtyChange={reportDirty} />
   ),
-  "deepseek-key": ({ reportDirty }) => (
-    <DeepSeekKeySection onDirtyChange={reportDirty} />
-  ),
+  "deepseek-key": ({ reportDirty }) => <DeepSeekKeySection onDirtyChange={reportDirty} />,
   experimental: ({ config, apply }) => <ExperimentalSection config={config} apply={apply} />,
   "toast-test": () => <ToastTestSection />,
   about: () => <AboutSection />,

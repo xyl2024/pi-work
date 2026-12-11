@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  SCHEDULER_FORM_SPLIT_MIN_WIDTH,
-  resolveSchedulerFormLayout,
-} from "@/lib/shared/scheduler-form-layout";
+import { SCHEDULER_FORM_SPLIT_MIN_WIDTH, resolveSchedulerFormLayout } from "@/lib/shared/scheduler-form-layout";
 
 describe("resolveSchedulerFormLayout", () => {
   it("stays split before the first measurement", () => {

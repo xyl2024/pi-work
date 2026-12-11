@@ -51,9 +51,7 @@ export function BackgroundJobsButton({ sessionId, cwd }: Props) {
         className="flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
         style={{
           background: "var(--bg-panel)",
-          borderColor: running
-            ? "color-mix(in srgb, var(--accent) 55%, var(--border))"
-            : "var(--border)",
+          borderColor: running ? "color-mix(in srgb, var(--accent) 55%, var(--border))" : "var(--border)",
           color: disabled ? "var(--text-dim)" : "var(--text-muted)",
           opacity: disabled ? 0.45 : 1,
         }}

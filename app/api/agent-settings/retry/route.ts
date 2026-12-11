@@ -24,7 +24,10 @@ const LIMITS = {
 
 type ValidationResult = { ok: true; value: AgentRetryConfig } | { ok: false; error: string };
 
-function validateProvider(raw: unknown, path: string): { ok: true; value: ProviderRetryConfig } | { ok: false; error: string } {
+function validateProvider(
+  raw: unknown,
+  path: string,
+): { ok: true; value: ProviderRetryConfig } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true, value: {} };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: `${path} must be an object` };
@@ -60,14 +63,20 @@ function validateRetry(raw: unknown): ValidationResult {
     return { ok: false, error: "retry.maxRetries must be an integer" };
   }
   if (obj.maxRetries < LIMITS.maxRetries.min || obj.maxRetries > LIMITS.maxRetries.max) {
-    return { ok: false, error: `retry.maxRetries must be between ${LIMITS.maxRetries.min} and ${LIMITS.maxRetries.max}` };
+    return {
+      ok: false,
+      error: `retry.maxRetries must be between ${LIMITS.maxRetries.min} and ${LIMITS.maxRetries.max}`,
+    };
   }
 
   if (typeof obj.baseDelayMs !== "number" || !Number.isFinite(obj.baseDelayMs) || !Number.isInteger(obj.baseDelayMs)) {
     return { ok: false, error: "retry.baseDelayMs must be an integer" };
   }
   if (obj.baseDelayMs < LIMITS.baseDelayMs.min || obj.baseDelayMs > LIMITS.baseDelayMs.max) {
-    return { ok: false, error: `retry.baseDelayMs must be between ${LIMITS.baseDelayMs.min} and ${LIMITS.baseDelayMs.max} ms` };
+    return {
+      ok: false,
+      error: `retry.baseDelayMs must be between ${LIMITS.baseDelayMs.min} and ${LIMITS.baseDelayMs.max} ms`,
+    };
   }
 
   const providerCheck = validateProvider(obj.provider, "retry.provider");

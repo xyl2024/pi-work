@@ -1,12 +1,5 @@
-import {
-  defaultH5Config,
-  normalizeH5Config,
-  type H5Config,
-} from "./h5-config";
-import {
-  DEFAULT_OPEN_API_EXECUTION_CONFIG,
-  type OpenApiExecutionConfig,
-} from "./open-api-execution-config";
+import { defaultH5Config, normalizeH5Config, type H5Config } from "./h5-config";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "./open-api-execution-config";
 import { readSandboxPolicyChoice } from "./sandbox-policy";
 import { THINKING_LEVEL_ORDER } from "./thinking-level-utils";
 
@@ -28,13 +21,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function normalizeExecutionConfig(raw: unknown): OpenApiExecutionConfig {
   if (!isRecord(raw)) return { ...DEFAULT_OPEN_API_EXECUTION_CONFIG };
-  const model = isRecord(raw.model) &&
+  const model =
+    isRecord(raw.model) &&
     typeof raw.model.provider === "string" &&
     typeof raw.model.modelId === "string" &&
     raw.model.provider &&
     raw.model.modelId
-    ? { provider: raw.model.provider, modelId: raw.model.modelId }
-    : null;
+      ? { provider: raw.model.provider, modelId: raw.model.modelId }
+      : null;
   const toolNames =
     Array.isArray(raw.toolNames) && raw.toolNames.every((name) => typeof name === "string")
       ? [...(raw.toolNames as string[])]
@@ -43,8 +37,7 @@ function normalizeExecutionConfig(raw: unknown): OpenApiExecutionConfig {
   const sandboxPolicy =
     policyRead.kind === "ok" ? policyRead.policy : { ...DEFAULT_OPEN_API_EXECUTION_CONFIG.sandboxPolicy };
   const thinkingLevel =
-    typeof raw.thinkingLevel === "string" &&
-    (THINKING_LEVEL_ORDER as readonly string[]).includes(raw.thinkingLevel)
+    typeof raw.thinkingLevel === "string" && (THINKING_LEVEL_ORDER as readonly string[]).includes(raw.thinkingLevel)
       ? raw.thinkingLevel
       : null;
   return { model, toolNames, sandboxPolicy, thinkingLevel };
@@ -59,10 +52,7 @@ function normalizeH5(raw: unknown): H5Config {
   }
 }
 
-export function normalizeOpenManagementEntry(
-  cwd: string,
-  raw: unknown,
-): OpenManagementEntry {
+export function normalizeOpenManagementEntry(cwd: string, raw: unknown): OpenManagementEntry {
   const value = isRecord(raw) ? raw : {};
   const token = typeof value.token === "string" ? value.token : "";
   const enabled = value.enabled === true;

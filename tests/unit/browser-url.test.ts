@@ -12,15 +12,11 @@ describe("normalizeBrowserUrl", () => {
   });
 
   it("keeps explicit protocols, ports, paths and queries", () => {
-    expect(
-      normalizeBrowserUrl("http://127.0.0.1:5173/path?q=1", SELF_ORIGIN),
-    ).toEqual({
+    expect(normalizeBrowserUrl("http://127.0.0.1:5173/path?q=1", SELF_ORIGIN)).toEqual({
       ok: true,
       url: "http://127.0.0.1:5173/path?q=1",
     });
-    expect(
-      normalizeBrowserUrl("https://example.com/docs?a=1", SELF_ORIGIN),
-    ).toEqual({
+    expect(normalizeBrowserUrl("https://example.com/docs?a=1", SELF_ORIGIN)).toEqual({
       ok: true,
       url: "https://example.com/docs?a=1",
     });
@@ -70,9 +66,7 @@ describe("normalizeBrowserUrl", () => {
   });
 
   it("rejects the app's own origin", () => {
-    expect(
-      normalizeBrowserUrl("http://127.0.0.1:3210/chat", SELF_ORIGIN),
-    ).toEqual({
+    expect(normalizeBrowserUrl("http://127.0.0.1:3210/chat", SELF_ORIGIN)).toEqual({
       ok: false,
       errorKey: "Pi Work cannot be opened here",
     });

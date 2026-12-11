@@ -11,7 +11,13 @@ import {
   fsSandboxEnforcement,
   isSandboxDeniedError,
 } from "./sandbox/fs";
-import { applySandboxReport, sandboxDenialReport, sandboxParameterErrorResult, sandboxRefusalResult, withSandboxNotice } from "./sandbox/outcome";
+import {
+  applySandboxReport,
+  sandboxDenialReport,
+  sandboxParameterErrorResult,
+  sandboxRefusalResult,
+  withSandboxNotice,
+} from "./sandbox/outcome";
 import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "./sandbox/policy";
 import {
   SANDBOX_ESCALATION_TOOL_NOTE,
@@ -96,16 +102,10 @@ function fenced(
 }
 
 export function createPiWorkReadTool(cwd: string, policy: PolicyReader): FsToolDefinition {
-  return fenced(cwd, policy, {}, () =>
-    createReadToolDefinition(cwd, { operations: createSandboxedReadOperations() }),
-  );
+  return fenced(cwd, policy, {}, () => createReadToolDefinition(cwd, { operations: createSandboxedReadOperations() }));
 }
 
-export function createPiWorkEditTool(
-  cwd: string,
-  policy: PolicyReader,
-  options: FsToolOptions = {},
-): FsToolDefinition {
+export function createPiWorkEditTool(cwd: string, policy: PolicyReader, options: FsToolOptions = {}): FsToolDefinition {
   return fenced(cwd, policy, options, (reader) =>
     createEditToolDefinition(cwd, { operations: createSandboxedEditOperations(reader) }),
   );

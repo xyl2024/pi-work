@@ -2,11 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  acquireMemoryDreamLock,
-  isMemoryDreamLockStale,
-  readMemoryDreamLock,
-} from "@/lib/server/memory-dream-lock";
+import { acquireMemoryDreamLock, isMemoryDreamLockStale, readMemoryDreamLock } from "@/lib/server/memory-dream-lock";
 
 const created: string[] = [];
 

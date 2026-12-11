@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  decodeStatusFrame,
-  statusTopicsQuery,
-  type StatusFrame,
-  type StatusTopic,
-} from "@/lib/shared/status-stream";
+import { decodeStatusFrame, statusTopicsQuery, type StatusFrame, type StatusTopic } from "@/lib/shared/status-stream";
 
 export type StatusStreamConnectionState = "connecting" | "live" | "unavailable";
 
@@ -104,10 +99,13 @@ export function createStatusStreamStore(transport: StatusStreamTransport): Statu
     failingSince ??= Date.now();
     attempt += 1;
     if (Date.now() - failingSince >= UNAVAILABLE_AFTER_MS) setState("unavailable");
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
-      openConnection();
-    }, Math.min(BACKOFF_BASE_MS * 2 ** (attempt - 1), BACKOFF_MAX_MS));
+    retryTimer = setTimeout(
+      () => {
+        retryTimer = null;
+        openConnection();
+      },
+      Math.min(BACKOFF_BASE_MS * 2 ** (attempt - 1), BACKOFF_MAX_MS),
+    );
   }
 
   function handleConnection(next: StatusStreamConnectionState): void {
@@ -212,9 +210,7 @@ function statusEventsEndpoint(topics: readonly StatusTopic[]): string {
   return `/api/status/events?${statusTopicsQuery(topics)}`;
 }
 
-export function eventSourceTransport(
-  endpoint: StatusStreamEndpoint = statusEventsEndpoint,
-): StatusStreamTransport {
+export function eventSourceTransport(endpoint: StatusStreamEndpoint = statusEventsEndpoint): StatusStreamTransport {
   return {
     open(topics, handlers) {
       if (typeof EventSource === "undefined") return () => {};

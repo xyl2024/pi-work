@@ -39,20 +39,26 @@ afterEach(() => {
 });
 
 function lastAssistantOf(messages: unknown[]): unknown {
-  return [...messages].reverse().find(
-    (message) => !!message && typeof message === "object" && (message as { role?: unknown }).role === "assistant",
-  ) ?? null;
+  return (
+    [...messages]
+      .reverse()
+      .find(
+        (message) => !!message && typeof message === "object" && (message as { role?: unknown }).role === "assistant",
+      ) ?? null
+  );
 }
 
-function fakeWrapper(overrides: {
-  isAlive?: boolean;
-  isRunning?: boolean;
-  isCompacting?: boolean;
-  pendingGates?: unknown[];
-  messages?: unknown[];
-  contextUsage?: { percent: number | null; contextWindow: number; tokens: number | null };
-  sessionFile?: string;
-} = {}) {
+function fakeWrapper(
+  overrides: {
+    isAlive?: boolean;
+    isRunning?: boolean;
+    isCompacting?: boolean;
+    pendingGates?: unknown[];
+    messages?: unknown[];
+    contextUsage?: { percent: number | null; contextWindow: number; tokens: number | null };
+    sessionFile?: string;
+  } = {},
+) {
   return {
     isAlive: () => overrides.isAlive ?? false,
     isRunning: () => overrides.isRunning ?? false,
@@ -234,7 +240,12 @@ describe("rpc open api port session state", () => {
       messages: [
         { role: "assistant", content: [{ type: "text", text: "earlier" }], stopReason: "turn_end", errorMessage: null },
         { role: "user", content: "go on" },
-        { role: "assistant", content: [{ type: "text", text: "final answer" }], stopReason: "aborted", errorMessage: "kaboom" },
+        {
+          role: "assistant",
+          content: [{ type: "text", text: "final answer" }],
+          stopReason: "aborted",
+          errorMessage: "kaboom",
+        },
       ],
       contextUsage: { percent: 5, contextWindow: 100000, tokens: 5000 },
     });

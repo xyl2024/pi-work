@@ -186,7 +186,11 @@ export function SchedulerDetailPage({
               type="button"
               onClick={() => void handleTrigger()}
               disabled={triggering}
-              style={{ ...actionButtonStyle, cursor: triggering ? "default" : "pointer", opacity: triggering ? 0.6 : 1 }}
+              style={{
+                ...actionButtonStyle,
+                cursor: triggering ? "default" : "pointer",
+                opacity: triggering ? 0.6 : 1,
+              }}
             >
               <PlayIcon width={11} height={11} />
               {triggering ? t("Triggering...") : t("Run now")}
@@ -248,23 +252,11 @@ export function SchedulerDetailPage({
 
       <div style={detailBodyStyle}>
         <div style={disclosureRegionStyle}>
-          <Disclosure
-            label={t("Prompt")}
-            open={openSections.prompt}
-            onToggle={() => toggleSection("prompt")}
-          >
+          <Disclosure label={t("Prompt")} open={openSections.prompt} onToggle={() => toggleSection("prompt")}>
             <TaskPromptTab task={task} />
           </Disclosure>
-          <Disclosure
-            label={t("Execution config")}
-            open={openSections.config}
-            onToggle={() => toggleSection("config")}
-          >
-            <SchedulerExecutionConfig
-              task={task}
-              channelMeta={channelMeta}
-              modelIcons={meta?.modelIcons}
-            />
+          <Disclosure label={t("Execution config")} open={openSections.config} onToggle={() => toggleSection("config")}>
+            <SchedulerExecutionConfig task={task} channelMeta={channelMeta} modelIcons={meta?.modelIcons} />
           </Disclosure>
         </div>
 
@@ -313,7 +305,10 @@ function Disclosure({
           width={12}
           height={12}
           aria-hidden="true"
-          style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform var(--dur-base) var(--ease-standard)" }}
+          style={{
+            transform: open ? "rotate(0deg)" : "rotate(-90deg)",
+            transition: "transform var(--dur-base) var(--ease-standard)",
+          }}
         />
         {label}
       </button>

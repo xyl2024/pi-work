@@ -123,7 +123,7 @@ describe("channel execution config columns", () => {
   it("falls back to the defaults when stored json is unreadable", () => {
     const created = mod.createChannel("坏数据");
     writeRaw(created.id, "tool_names", "{not json");
-    writeRaw(created.id, "sandbox_policy", "\"disabled\"");
+    writeRaw(created.id, "sandbox_policy", '"disabled"');
 
     expect(mod.getChannel(created.id)).toMatchObject(DEFAULTS);
   });

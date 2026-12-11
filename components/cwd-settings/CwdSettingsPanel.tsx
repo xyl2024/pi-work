@@ -11,11 +11,7 @@ import { panelTitleId } from "@/lib/shared/panel-title-id";
 import { resolvePanelLayout } from "@/lib/shared/panel-layout";
 import type { CwdSettingsPanelTarget } from "@/lib/client/cwd-settings-panel-opener";
 import type { SessionInfo } from "@/lib/shared/types";
-import {
-  CWD_SETTINGS_GROUPS,
-  sectionsForCwdGroup,
-  type CwdSettingsSectionId,
-} from "./registry";
+import { CWD_SETTINGS_GROUPS, sectionsForCwdGroup, type CwdSettingsSectionId } from "./registry";
 import { CWD_SETTINGS_PAGES } from "./pages";
 import styles from "./CwdSettingsPanel.module.css";
 import modalStyles from "@/components/settings/SettingsModal.module.css";

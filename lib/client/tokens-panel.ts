@@ -63,11 +63,11 @@ const tokensAdapter: PanelViewAdapter<TokensViewState, TokensPage, void, string>
       if (!timeRes.ok || !modelRes.ok || !heatmapRes.ok) {
         throw new Error(`HTTP ${timeRes.status}/${modelRes.status}/${heatmapRes.status}`);
       }
-      const [time, model, heatmap] = (await Promise.all([
-        timeRes.json(),
-        modelRes.json(),
-        heatmapRes.json(),
-      ])) as [SummarizeResult, SummarizeResult, SummarizeResult];
+      const [time, model, heatmap] = (await Promise.all([timeRes.json(), modelRes.json(), heatmapRes.json()])) as [
+        SummarizeResult,
+        SummarizeResult,
+        SummarizeResult,
+      ];
       patch({ loading: false, loaded: true, time, model, heatmap, loadError: null });
     } catch (error) {
       patch({ loading: false, loadError: errorMessage(error) });
@@ -82,9 +82,7 @@ const tokensAdapter: PanelViewAdapter<TokensViewState, TokensPage, void, string>
       )
       .then((data) =>
         writer.patch({
-          cwds: (data.workspaces ?? [])
-            .map((workspace) => workspace.cwd)
-            .filter((cwd): cwd is string => !!cwd),
+          cwds: (data.workspaces ?? []).map((workspace) => workspace.cwd).filter((cwd): cwd is string => !!cwd),
         }),
       )
       .catch(() => {});

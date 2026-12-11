@@ -132,10 +132,7 @@ export function SessionsSection({ cwd, workspace, onSelectSession }: SessionsSec
           ...prev,
           loading: false,
           loadingMore: false,
-          error:
-            error instanceof Error && error.message
-              ? error.message
-              : t("Failed to load sessions"),
+          error: error instanceof Error && error.message ? error.message : t("Failed to load sessions"),
         }));
       }
     },
@@ -199,12 +196,7 @@ export function SessionsSection({ cwd, workspace, onSelectSession }: SessionsSec
             aria-label={t("Search sessions...")}
           />
           {query.length > 0 && (
-            <button
-              type="button"
-              className={styles.clearButton}
-              onClick={() => setQuery("")}
-              aria-label={t("Clear")}
-            >
+            <button type="button" className={styles.clearButton} onClick={() => setQuery("")} aria-label={t("Clear")}>
               <ICONS.close size={12} />
             </button>
           )}
@@ -223,20 +215,14 @@ export function SessionsSection({ cwd, workspace, onSelectSession }: SessionsSec
         {page.error && (
           <div className={styles.state}>
             <p className={styles.error}>{page.error}</p>
-            <SecondaryButton onClick={() => void fetchPage(null, "reset")}>
-              {t("Retry")}
-            </SecondaryButton>
+            <SecondaryButton onClick={() => void fetchPage(null, "reset")}>{t("Retry")}</SecondaryButton>
           </div>
         )}
 
         {showEmpty && (
           <div className={styles.state}>
-            <p className={styles.stateText}>
-              {debouncedQuery ? t("No sessions found") : t("No sessions yet")}
-            </p>
-            {debouncedQuery && (
-              <SecondaryButton onClick={() => setQuery("")}>{t("Clear search")}</SecondaryButton>
-            )}
+            <p className={styles.stateText}>{debouncedQuery ? t("No sessions found") : t("No sessions yet")}</p>
+            {debouncedQuery && <SecondaryButton onClick={() => setQuery("")}>{t("Clear search")}</SecondaryButton>}
           </div>
         )}
 
@@ -279,9 +265,7 @@ function SessionRow({
           {parts.map((part, index) =>
             part.match ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
           )}
-          {row.matchCount > 1 && (
-            <span className={styles.matchCount}>{t("{n} matches", { n: row.matchCount })}</span>
-          )}
+          {row.matchCount > 1 && <span className={styles.matchCount}>{t("{n} matches", { n: row.matchCount })}</span>}
         </span>
       ) : (
         row.firstMessage && <span className={styles.rowSnippet}>{row.firstMessage}</span>

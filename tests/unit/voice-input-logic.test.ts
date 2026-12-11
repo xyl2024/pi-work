@@ -102,9 +102,7 @@ describe("encodePcm16Wav", () => {
     const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
     expect(uint32(wav, 4)).toBe(36 + 10);
     expect(uint32(wav, 40)).toBe(10);
-    expect(Array.from({ length: 5 }, (_, i) => view.getInt16(44 + i * 2, true))).toEqual([
-      1, 2, 3, -1, 32767,
-    ]);
+    expect(Array.from({ length: 5 }, (_, i) => view.getInt16(44 + i * 2, true))).toEqual([1, 2, 3, -1, 32767]);
   });
 
   it("produces a valid empty wav for no chunks", () => {
@@ -151,9 +149,7 @@ describe("voiceInputErrorMessageKey", () => {
   it("explains the shared DeepSeek key in both languages", () => {
     const key = "Web search/fetch, voice transcription and read-aloud share this key";
     expect(ZH_TRANSLATIONS[key]).toBe("网页搜索/抓取、语音转写、朗读共用此 key");
-    expect(EN_TRANSLATIONS[key]).toBe(
-      "Web search/fetch, voice transcription and read-aloud share this key",
-    );
+    expect(EN_TRANSLATIONS[key]).toBe("Web search/fetch, voice transcription and read-aloud share this key");
   });
 });
 
@@ -177,9 +173,7 @@ describe("voiceInputErrorCodeForRecorderError", () => {
     expect(voiceInputErrorCodeForRecorderError(new DOMException("denied", "NotAllowedError"))).toBe(
       "permission_denied",
     );
-    expect(voiceInputErrorCodeForRecorderError(new DOMException("blocked", "SecurityError"))).toBe(
-      "permission_denied",
-    );
+    expect(voiceInputErrorCodeForRecorderError(new DOMException("blocked", "SecurityError"))).toBe("permission_denied");
   });
 
   it("falls back to a generic failure for other recorder errors", () => {

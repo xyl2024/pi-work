@@ -7,11 +7,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useMonacoLoader } from "@/hooks/useMonacoLoader";
 import { PI_WORK_DARK_THEME_NAME } from "@/lib/client/monaco-theme";
 import { toolArgsSkeleton } from "@/lib/shared/mcp-skeleton";
-import {
-  runMcpTool,
-  toolRunKey,
-  useMcpPanel,
-} from "@/lib/client/mcp-panel";
+import { runMcpTool, toolRunKey, useMcpPanel } from "@/lib/client/mcp-panel";
 import type { McpToolInfo } from "@/lib/client/mcp-io";
 import { MainViewPrimaryButton } from "@/components/main-view/MainViewButtons";
 
@@ -87,9 +83,7 @@ export function McpToolTestPanel({ serverId, tool }: { serverId: string; tool: M
         }}
       />
       {loading && <span style={mutedTextStyle}>{t("Loading editor...")}</span>}
-      {error !== null && (
-        <span style={errorTextStyle}>{t("Editor failed to load")}</span>
-      )}
+      {error !== null && <span style={errorTextStyle}>{t("Editor failed to load")}</span>}
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
         <MainViewPrimaryButton onClick={runTool} disabled={run?.running === true}>
           {run?.running ? t("Running...") : t("Run")}

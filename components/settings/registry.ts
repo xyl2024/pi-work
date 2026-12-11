@@ -81,8 +81,9 @@ export function sectionsForGroup(group: SettingsGroupId): SettingsSectionSpec[] 
   return SETTINGS_SECTIONS.filter((section) => section.group === group);
 }
 
-export const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] =
-  SETTINGS_GROUPS.flatMap((group) => sectionsForGroup(group.id).map((section) => section.id));
+export const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = SETTINGS_GROUPS.flatMap((group) =>
+  sectionsForGroup(group.id).map((section) => section.id),
+);
 
 export const DEFAULT_SETTINGS_SECTION_ID: SettingsSectionId = "profile";
 

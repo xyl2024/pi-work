@@ -9,11 +9,7 @@ export interface CreateResult {
   error?: string;
 }
 
-export async function createEntry(
-  parentDir: string,
-  kind: ExplorerCreateKind,
-  name: string,
-): Promise<CreateResult> {
+export async function createEntry(parentDir: string, kind: ExplorerCreateKind, name: string): Promise<CreateResult> {
   try {
     const encoded = encodeFilePathForApi(parentDir);
     const type = kind === "folder" ? "mkdir" : "create";

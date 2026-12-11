@@ -3,11 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "@/components/ui/Tooltip";
-import {
-  UNKNOWN_MODEL_VALUE,
-  modelTableRow,
-  type ModelTableModel,
-} from "@/lib/shared/models-config-table";
+import { UNKNOWN_MODEL_VALUE, modelTableRow, type ModelTableModel } from "@/lib/shared/models-config-table";
 import styles from "./ModelTable.module.css";
 
 export interface ModelTableItem {
@@ -77,7 +73,9 @@ export function ModelTableRow({
         {row.capabilities.length > 0 && (
           <span className={styles.tags}>
             {row.capabilities.map((capability) => (
-              <span key={capability} className={styles.tag}>{t(capability)}</span>
+              <span key={capability} className={styles.tag}>
+                {t(capability)}
+              </span>
             ))}
           </span>
         )}
@@ -86,36 +84,43 @@ export function ModelTableRow({
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.inputPrice)}`}>{row.inputPrice}</td>
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.outputPrice)}`}>{row.outputPrice}</td>
       <td className={`${styles.cell} ${styles.actionCell}`}>
-        {onSetDefault && (isDefault ? (
-          <Tooltip content={t("Default model")}>
-            <span
-              className={`${styles.defaultMark}`}
-              role="img"
-              aria-label={t("Default model")}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
-              </svg>
-            </span>
-          </Tooltip>
-        ) : (
-          <Tooltip content={t("Set as default")}>
-            <button
-              type="button"
-              className={styles.defaultButton}
-              aria-label={t("Set as default")}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSetDefault();
-              }}
-              onKeyDown={(event) => event.stopPropagation()}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
-              </svg>
-            </button>
-          </Tooltip>
-        ))}
+        {onSetDefault &&
+          (isDefault ? (
+            <Tooltip content={t("Default model")}>
+              <span className={`${styles.defaultMark}`} role="img" aria-label={t("Default model")}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
+                </svg>
+              </span>
+            </Tooltip>
+          ) : (
+            <Tooltip content={t("Set as default")}>
+              <button
+                type="button"
+                className={styles.defaultButton}
+                aria-label={t("Set as default")}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSetDefault();
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3z" />
+                </svg>
+              </button>
+            </Tooltip>
+          ))}
         {onTest && (
           <Tooltip content={t("Test connection")}>
             <button
@@ -128,7 +133,17 @@ export function ModelTableRow({
               }}
               onKeyDown={(event) => event.stopPropagation()}
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
                 <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z" />
               </svg>
             </button>
@@ -146,7 +161,17 @@ export function ModelTableRow({
               }}
               onKeyDown={(event) => event.stopPropagation()}
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
                 <path d="M3 6h18" />
                 <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
                 <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
@@ -159,7 +184,13 @@ export function ModelTableRow({
   );
 }
 
-export function ModelTable({ items, onSelect, label, activeKey = null, onHoverItem }: {
+export function ModelTable({
+  items,
+  onSelect,
+  label,
+  activeKey = null,
+  onHoverItem,
+}: {
   items: readonly ModelTableItem[];
   onSelect?: (item: ModelTableItem) => void;
   label?: string;
@@ -178,16 +209,26 @@ export function ModelTable({ items, onSelect, label, activeKey = null, onHoverIt
       <table className={styles.table} aria-label={label}>
         <thead>
           <tr>
-            <th scope="col" className={styles.headCell}>{t("Model")}</th>
-            <th scope="col" className={styles.headCell}>{t("Features")}</th>
-            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>{t("Context")}</th>
-            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
-              {t("Input")}<span className={styles.unit}>$/M</span>
+            <th scope="col" className={styles.headCell}>
+              {t("Model")}
+            </th>
+            <th scope="col" className={styles.headCell}>
+              {t("Features")}
             </th>
             <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
-              {t("Output")}<span className={styles.unit}>$/M</span>
+              {t("Context")}
             </th>
-            <th scope="col" className={`${styles.headCell} ${styles.actionHead}`}>{t("Actions")}</th>
+            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
+              {t("Input")}
+              <span className={styles.unit}>$/M</span>
+            </th>
+            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
+              {t("Output")}
+              <span className={styles.unit}>$/M</span>
+            </th>
+            <th scope="col" className={`${styles.headCell} ${styles.actionHead}`}>
+              {t("Actions")}
+            </th>
           </tr>
         </thead>
         <tbody>

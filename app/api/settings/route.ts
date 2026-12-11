@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
 import { mergeRightSideBar, readConfig, writeConfig } from "@/lib/server/config";
 import { applyNetworkProxy, checkProxyUrl } from "@/lib/server/network-proxy";
-import {
-  FILE_VIEWER_LIMITS,
-  FILE_VIEWER_KINDS,
-} from "@/lib/shared/file-viewer-limits";
+import { FILE_VIEWER_LIMITS, FILE_VIEWER_KINDS } from "@/lib/shared/file-viewer-limits";
 import { UI_SOUND_EVENT_IDS } from "@/lib/shared/config-types";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { isSettingsOwnedKey } from "@/lib/shared/settings-keys";
-import {
-  SANDBOX_POLICY_FIELD_SHAPE,
-  isSandboxPolicy,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
+import { SANDBOX_POLICY_FIELD_SHAPE, isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import {
   DEFAULT_MEMORY_DREAM_CRON,
   isMemoryDreamRhythm,
@@ -26,9 +19,7 @@ export const dynamic = "force-dynamic";
 
 const log = createLogger("api/settings");
 
-function validateFileViewerMaxSizeMb(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateFileViewerMaxSizeMb(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "file_viewer.max_size_mb must be an object" };
@@ -54,21 +45,15 @@ function validateFileViewerMaxSizeMb(
   return { ok: true };
 }
 
-function validateFileViewer(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateFileViewer(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "file_viewer must be an object" };
   }
-  return validateFileViewerMaxSizeMb(
-    (raw as Record<string, unknown>).max_size_mb,
-  );
+  return validateFileViewerMaxSizeMb((raw as Record<string, unknown>).max_size_mb);
 }
 
-function validateNetworkProxy(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateNetworkProxy(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: "network_proxy must be an object" };
@@ -88,9 +73,7 @@ function validateNetworkProxy(
   return { ok: true };
 }
 
-function validateSuggestedPrompt(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateSuggestedPrompt(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: "suggested_prompt must be an object" };
@@ -125,9 +108,7 @@ function validateAgentLanguage(raw: unknown): { ok: true } | { ok: false; error:
   return { ok: true };
 }
 
-function validateMemory(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateMemory(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: "memory must be an object" };
@@ -150,9 +131,7 @@ function validateMemory(
   return { ok: true };
 }
 
-function validateAssistant(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateAssistant(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: "assistant must be an object" };
@@ -164,9 +143,7 @@ function validateAssistant(
   return { ok: true };
 }
 
-function validateExperimental(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateExperimental(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: "experimental must be an object" };
@@ -180,9 +157,7 @@ function validateExperimental(
   return { ok: true };
 }
 
-function validateNewSessionSandbox(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateNewSessionSandbox(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!isSandboxPolicy(raw)) {
     return { ok: false, error: `new_session_sandbox must be ${SANDBOX_POLICY_FIELD_SHAPE}` };
@@ -195,9 +170,7 @@ function validateTips(raw: unknown): { ok: true } | { ok: false; error: string }
   return error ? { ok: false, error } : { ok: true };
 }
 
-function validateTextSelectionToolbar(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateTextSelectionToolbar(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, error: "text_selection_toolbar must be an object" };
@@ -209,9 +182,7 @@ function validateTextSelectionToolbar(
   return { ok: true };
 }
 
-function validateUiSounds(
-  raw: unknown,
-): { ok: true } | { ok: false; error: string } {
+function validateUiSounds(raw: unknown): { ok: true } | { ok: false; error: string } {
   if (raw === undefined) return { ok: true };
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "ui_sounds must be an object" };
@@ -431,18 +402,14 @@ export async function PUT(req: Request) {
       ...(isObject(body.visual_replies)
         ? { visual_replies: body.visual_replies as unknown as PiWorkConfig["visual_replies"] }
         : {}),
-      ...(isObject(body.assistant)
-        ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] }
-        : {}),
+      ...(isObject(body.assistant) ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] } : {}),
       ...(isObject(body.experimental)
         ? { experimental: body.experimental as unknown as PiWorkConfig["experimental"] }
         : {}),
       ...(isObject(body.new_session_sandbox)
         ? { new_session_sandbox: body.new_session_sandbox as unknown as SandboxPolicy }
         : {}),
-      ...(body.tips === undefined
-        ? {}
-        : { tips: body.tips as unknown as PiWorkConfig["tips"] }),
+      ...(body.tips === undefined ? {} : { tips: body.tips as unknown as PiWorkConfig["tips"] }),
     };
 
     writeConfig(next);

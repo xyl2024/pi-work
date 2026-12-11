@@ -26,10 +26,7 @@ export function resolveBackgroundJobDuration(
   return Math.max(0, (job.endedAt ?? now) - job.startedAt);
 }
 
-export function backgroundJobStateColor(
-  status: BackgroundCommandStatus | null,
-  exitCode: number | null,
-): string {
+export function backgroundJobStateColor(status: BackgroundCommandStatus | null, exitCode: number | null): string {
   if (status === "running") return "var(--warning)";
   if (status === "exited") return exitCode === 0 ? "var(--success)" : "var(--error)";
   if (status === "cancelled") return "var(--error)";

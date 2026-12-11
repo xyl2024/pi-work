@@ -8,11 +8,7 @@ import {
   signOutDingTalkAccount,
   switchDingTalkProfile,
 } from "@/lib/server/dingtalk/profiles";
-import {
-  dingtalkProfileLabel,
-  normalizeDingTalkProfiles,
-  type DingTalkDwsOutput,
-} from "@/lib/shared/dingtalk-auth";
+import { dingtalkProfileLabel, normalizeDingTalkProfiles, type DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 
 function runner(output: DingTalkDwsOutput): DingTalkDwsRunner & { run: ReturnType<typeof vi.fn> } {
   return { run: vi.fn(async () => output) };
@@ -80,12 +76,7 @@ describe("dingtalk profile switch argv contract", () => {
     await switchDingTalkProfile("ding-beta:u2", dws);
 
     expect(dws.run).toHaveBeenCalledWith(["profile", "switch", "ding-beta:u2", "-y"]);
-    expect(dwsProfileSwitchArgv("ding-beta:u2")).toEqual([
-      "profile",
-      "switch",
-      "ding-beta:u2",
-      "-y",
-    ]);
+    expect(dwsProfileSwitchArgv("ding-beta:u2")).toEqual(["profile", "switch", "ding-beta:u2", "-y"]);
   });
 
   it("reports the switch as done only on exit code zero", async () => {
@@ -171,9 +162,7 @@ describe("reading the profile list off dws output", () => {
   });
 
   it("gives nothing back when dws is missing", () => {
-    expect(
-      normalizeDingTalkProfiles({ exitCode: null, stdout: "", stderr: "", notFound: true }),
-    ).toBeNull();
+    expect(normalizeDingTalkProfiles({ exitCode: null, stdout: "", stderr: "", notFound: true })).toBeNull();
   });
 });
 
@@ -191,8 +180,8 @@ describe("picking the current identity", () => {
   });
 
   it("falls back to the profile id when dws names no organization", () => {
-    expect(
-      dingtalkProfileLabel({ id: "ding-beta:u2", corpName: null, userName: null, current: true }),
-    ).toBe("ding-beta:u2");
+    expect(dingtalkProfileLabel({ id: "ding-beta:u2", corpName: null, userName: null, current: true })).toBe(
+      "ding-beta:u2",
+    );
   });
 });

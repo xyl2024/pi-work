@@ -1,13 +1,5 @@
 export type SettingsInputShape =
-  | "text"
-  | "secret"
-  | "textarea"
-  | "toggle"
-  | "select"
-  | "radio"
-  | "checkbox"
-  | "number"
-  | "file";
+  "text" | "secret" | "textarea" | "toggle" | "select" | "radio" | "checkbox" | "number" | "file";
 
 export type SettingsSaveTier = "staged" | "immediate";
 

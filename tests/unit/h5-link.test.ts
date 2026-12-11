@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  h5IframeSnippet,
-  h5Path,
-  isH5ApiPath,
-  isH5PagePath,
-  parseH5ApiPath,
-  parseH5Path,
-} from "@/lib/shared/h5-link";
+import { h5IframeSnippet, h5Path, isH5ApiPath, isH5PagePath, parseH5ApiPath, parseH5Path } from "@/lib/shared/h5-link";
 
 describe("h5Path", () => {
   it("builds the H5 route for a slug", () => {
@@ -68,8 +61,6 @@ describe("h5IframeSnippet", () => {
   });
 
   it("does not double the slash when the origin ends with one", () => {
-    expect(h5IframeSnippet("http://localhost:3000/", "slug-1")).toContain(
-      `src="http://localhost:3000/h5/slug-1"`,
-    );
+    expect(h5IframeSnippet("http://localhost:3000/", "slug-1")).toContain(`src="http://localhost:3000/h5/slug-1"`);
   });
 });

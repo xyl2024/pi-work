@@ -13,7 +13,13 @@ import type { SlashResource } from "@/lib/shared/slash-commands";
 const MAIN_ITEM_COUNT = COMPOSER_PICKER_ITEMS.length;
 
 const SKILLS: SlashResource[] = [
-  { source: "skill", name: "diagnosing-bugs", command: "skill:diagnosing-bugs", description: "Diagnosis loop for hard bugs", path: "/skills/diagnosing-bugs" },
+  {
+    source: "skill",
+    name: "diagnosing-bugs",
+    command: "skill:diagnosing-bugs",
+    description: "Diagnosis loop for hard bugs",
+    path: "/skills/diagnosing-bugs",
+  },
   { source: "skill", name: "tdd", command: "skill:tdd", description: "Test-driven development", path: "/skills/tdd" },
   { source: "action", name: "new", command: "new", description: "Start a new session", path: "" },
 ];
@@ -267,16 +273,11 @@ describe("active item navigation", () => {
 
 describe("skill filtering", () => {
   it("keeps only skills and preserves their order without a query", () => {
-    expect(filterComposerSkills(SKILLS, "").map((skill) => skill.name)).toEqual([
-      "diagnosing-bugs",
-      "tdd",
-    ]);
+    expect(filterComposerSkills(SKILLS, "").map((skill) => skill.name)).toEqual(["diagnosing-bugs", "tdd"]);
   });
 
   it("matches skill names case-insensitively", () => {
-    expect(filterComposerSkills(SKILLS, "BUG").map((skill) => skill.name)).toEqual([
-      "diagnosing-bugs",
-    ]);
+    expect(filterComposerSkills(SKILLS, "BUG").map((skill) => skill.name)).toEqual(["diagnosing-bugs"]);
   });
 
   it("matches skill descriptions", () => {
@@ -410,9 +411,7 @@ describe("file view browsing", () => {
 
     await picker.navigateFileDirectory("src/nested");
 
-    expect(picker.get().file.entries).toEqual([
-      { name: "..", path: "src", isDir: true, isParent: true },
-    ]);
+    expect(picker.get().file.entries).toEqual([{ name: "..", path: "src", isDir: true, isParent: true }]);
     expect(picker.hasFileEntries()).toBe(false);
     expect(picker.get().file.loading).toBe(false);
     expect(picker.get().file.error).toBeNull();
@@ -488,12 +487,7 @@ describe("file pagination and active row", () => {
     await picker.navigateFileDirectory("docs");
 
     expect(picker.filePageCount()).toBe(1);
-    expect(picker.fileVisibleEntries().map((entry) => entry.name)).toEqual([
-      "..",
-      "guide.md",
-      "api.md",
-      "notes.md",
-    ]);
+    expect(picker.fileVisibleEntries().map((entry) => entry.name)).toEqual(["..", "guide.md", "api.md", "notes.md"]);
   });
 
   it("pages through a long directory with the shared page size", async () => {
@@ -514,10 +508,7 @@ describe("file pagination and active row", () => {
 
     expect(picker.get().file.page).toBe(1);
     expect(picker.get().file.activeIndex).toBe(0);
-    expect(picker.fileVisibleEntries().map((entry) => entry.name)).toEqual([
-      "file-4.md",
-      "file-5.md",
-    ]);
+    expect(picker.fileVisibleEntries().map((entry) => entry.name)).toEqual(["file-4.md", "file-5.md"]);
 
     picker.nextFilePage(1);
     expect(picker.get().file.page).toBe(0);
@@ -605,10 +596,7 @@ describe("file selection and confirmation", () => {
 
 describe("composer picker module boundary", () => {
   it("keeps React subscriptions in the UI wiring layer", () => {
-    const source = readFileSync(
-      fileURLToPath(new URL("../../lib/client/composer-picker.ts", import.meta.url)),
-      "utf8",
-    );
+    const source = readFileSync(fileURLToPath(new URL("../../lib/client/composer-picker.ts", import.meta.url)), "utf8");
     const listingSource = readFileSync(
       fileURLToPath(new URL("../../lib/client/directory-listing.ts", import.meta.url)),
       "utf8",

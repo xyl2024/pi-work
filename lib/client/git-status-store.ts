@@ -72,10 +72,7 @@ export function useGitStatusStore(): GitStatusStoreState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
-export type GitStatusLoader = (
-  cwd: string,
-  force: boolean,
-) => Promise<GitStatusResponse | null>;
+export type GitStatusLoader = (cwd: string, force: boolean) => Promise<GitStatusResponse | null>;
 
 const desktopLoader: GitStatusLoader = async (cwd, force) => {
   if (fetchAbort) {
@@ -105,8 +102,7 @@ function pushedSummary(cwd: string): string {
 
 function trackPushedSummary(cwd: string): void {
   const topic = cwdTopic(cwd);
-  let summary: string | null =
-    statusStream.getSnapshot<CwdStatus>(topic) === undefined ? null : pushedSummary(cwd);
+  let summary: string | null = statusStream.getSnapshot<CwdStatus>(topic) === undefined ? null : pushedSummary(cwd);
   const unsubscribe = statusStream.subscribe(topic, () => {
     const next = pushedSummary(cwd);
     if (summary === null) {

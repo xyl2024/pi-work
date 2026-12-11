@@ -61,12 +61,8 @@ async function executeRun(task: ScheduledTask, runId: string): Promise<void> {
     const result = await runTurnRpcSession({
       cwd: task.cwd,
       prompt: task.prompt,
-      ...(task.provider && task.modelId
-        ? { model: { provider: task.provider, modelId: task.modelId } }
-        : {}),
-      ...(task.thinkingLevel
-        ? { thinkingLevel: task.thinkingLevel as RunTurnRpcSpec["thinkingLevel"] }
-        : {}),
+      ...(task.provider && task.modelId ? { model: { provider: task.provider, modelId: task.modelId } } : {}),
+      ...(task.thinkingLevel ? { thinkingLevel: task.thinkingLevel as RunTurnRpcSpec["thinkingLevel"] } : {}),
       toolNames: task.toolNames ?? "all",
       sandboxPolicy: task.sandboxPolicy,
       origin: {

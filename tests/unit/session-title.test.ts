@@ -30,16 +30,14 @@ describe("sessionDisplayTitle", () => {
   });
 
   it("falls back to the first message when unnamed, truncated", () => {
-    expect(sessionDisplayTitle({ id: "01a01ffa-023", name: null, firstMessage: "x".repeat(80) })).toBe(
-      "x".repeat(50),
-    );
+    expect(sessionDisplayTitle({ id: "01a01ffa-023", name: null, firstMessage: "x".repeat(80) })).toBe("x".repeat(50));
     expect(sessionDisplayTitle({ id: "01a01ffa-023", firstMessage: "x".repeat(80) }, 60)).toBe("x".repeat(60));
   });
 
   it("uses the id stub — the unnamed fallback — instead of the placeholder", () => {
-    expect(
-      sessionDisplayTitle({ id: "01a01ffa-023", name: null, firstMessage: NO_MESSAGES_PLACEHOLDER }),
-    ).toBe("01a01ffa-023");
+    expect(sessionDisplayTitle({ id: "01a01ffa-023", name: null, firstMessage: NO_MESSAGES_PLACEHOLDER })).toBe(
+      "01a01ffa-023",
+    );
     expect(sessionDisplayTitle({ id: "01a01ffa-023", name: undefined, firstMessage: "" })).toBe("01a01ffa-023");
   });
 });

@@ -53,10 +53,7 @@ export function computeZoomAnchor({
   };
 }
 
-export function scrollForAnchor(
-  anchor: ZoomAnchor,
-  scale: number,
-): { left: number; top: number } {
+export function scrollForAnchor(anchor: ZoomAnchor, scale: number): { left: number; top: number } {
   return {
     left: Math.max(0, anchor.contentX * scale - anchor.mx),
     top: Math.max(0, anchor.contentY * scale - anchor.my),
@@ -70,9 +67,6 @@ export function fitCanvasScale(
 ): number {
   if (canvas.width <= 0 || canvas.height <= 0) return DEFAULT_CANVAS_SCALE;
   return clampCanvasScale(
-    Math.min(
-      (viewport.width - inset * 2) / canvas.width,
-      (viewport.height - inset * 2) / canvas.height,
-    ),
+    Math.min((viewport.width - inset * 2) / canvas.width, (viewport.height - inset * 2) / canvas.height),
   );
 }

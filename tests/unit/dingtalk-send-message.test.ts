@@ -123,7 +123,20 @@ describe("send_dingtalk_message 发群聊", () => {
     const sends = sendCalls(runDws);
     expect(sends).toHaveLength(1);
     expect(sends[0]).toEqual([
-      ["chat", "+messages-send", "--as", "user", "--chat-id", "cidA", "--markdown", "-", "--body-stdin", "--yes", "-f", "json"],
+      [
+        "chat",
+        "+messages-send",
+        "--as",
+        "user",
+        "--chat-id",
+        "cidA",
+        "--markdown",
+        "-",
+        "--body-stdin",
+        "--yes",
+        "-f",
+        "json",
+      ],
       MARKDOWN,
     ]);
     expect(details).toMatchObject({
@@ -149,7 +162,20 @@ describe("send_dingtalk_message 发群聊", () => {
     expect(businessCalls(runDws)).toEqual([
       [["chat", "search", "--query", "项目冲刺", "--limit", "20", "-f", "json"], null],
       [
-        ["chat", "+messages-send", "--as", "user", "--chat-id", "cidA", "--markdown", "-", "--body-stdin", "--yes", "-f", "json"],
+        [
+          "chat",
+          "+messages-send",
+          "--as",
+          "user",
+          "--chat-id",
+          "cidA",
+          "--markdown",
+          "-",
+          "--body-stdin",
+          "--yes",
+          "-f",
+          "json",
+        ],
         "开门",
       ],
     ]);
@@ -172,7 +198,20 @@ describe("send_dingtalk_message 发单聊", () => {
     expect(businessCalls(runDws)).toEqual([
       [["contact", "user", "search", "--query", "张三", "-f", "json"], null],
       [
-        ["chat", "+messages-send", "--as", "user", "--open-dingtalk-id", "od1", "--text", "-", "--body-stdin", "--yes", "-f", "json"],
+        [
+          "chat",
+          "+messages-send",
+          "--as",
+          "user",
+          "--open-dingtalk-id",
+          "od1",
+          "--text",
+          "-",
+          "--body-stdin",
+          "--yes",
+          "-f",
+          "json",
+        ],
         "收到",
       ],
     ]);
@@ -186,7 +225,20 @@ describe("send_dingtalk_message 发单聊", () => {
 
     expect(businessCalls(runDws)).toEqual([
       [
-        ["chat", "+messages-send", "--as", "user", "--open-dingtalk-id", "Dabc123456", "--markdown", "-", "--body-stdin", "--yes", "-f", "json"],
+        [
+          "chat",
+          "+messages-send",
+          "--as",
+          "user",
+          "--open-dingtalk-id",
+          "Dabc123456",
+          "--markdown",
+          "-",
+          "--body-stdin",
+          "--yes",
+          "-f",
+          "json",
+        ],
         "hi",
       ],
     ]);
@@ -204,12 +256,38 @@ describe("send_dingtalk_message 发单聊", () => {
     expect(businessCalls(runDws)).toEqual([
       [["contact", "user", "search", "--query", "zhangsan", "-f", "json"], null],
       [
-        ["chat", "+messages-send", "--as", "user", "--user", "zhangsan", "--markdown", "-", "--body-stdin", "--yes", "-f", "json"],
+        [
+          "chat",
+          "+messages-send",
+          "--as",
+          "user",
+          "--user",
+          "zhangsan",
+          "--markdown",
+          "-",
+          "--body-stdin",
+          "--yes",
+          "-f",
+          "json",
+        ],
         "hi",
       ],
       [["contact", "user", "search", "--query", "0042", "-f", "json"], null],
       [
-        ["chat", "+messages-send", "--as", "user", "--user", "0042", "--markdown", "-", "--body-stdin", "--yes", "-f", "json"],
+        [
+          "chat",
+          "+messages-send",
+          "--as",
+          "user",
+          "--user",
+          "0042",
+          "--markdown",
+          "-",
+          "--body-stdin",
+          "--yes",
+          "-f",
+          "json",
+        ],
         "hi",
       ],
     ]);
@@ -237,7 +315,10 @@ describe("发送前的拦路情形", () => {
 
   it("查不到这个人时说没找到，不是含糊的已处理", async () => {
     const { deps: d, runDws } = deps((argv) => (isAuth(argv) ? SIGNED_IN : ok({ result: [] })));
-    const { content, details } = await sendDingtalkMessage({ target: "person", recipient: "查无此人", text: "收到" }, d);
+    const { content, details } = await sendDingtalkMessage(
+      { target: "person", recipient: "查无此人", text: "收到" },
+      d,
+    );
 
     expect(sendCalls(runDws)).toHaveLength(0);
     expect(details.error).toBe("target_not_found");
@@ -285,7 +366,11 @@ describe("注册表里的 send_dingtalk_message", () => {
   it("被 pi_work_call 分发到，并注入假调用器", async () => {
     const { deps: d } = deps((argv) => (isAuth(argv) ? SIGNED_IN : isSend(argv) ? SENT : undefined));
     const result = await runPiWorkCall(
-      { action: "call", name: "send_dingtalk_message", arguments: { target: "group", recipient: "cidA", text: "开门" } },
+      {
+        action: "call",
+        name: "send_dingtalk_message",
+        arguments: { target: "group", recipient: "cidA", text: "开门" },
+      },
       schedulerCapability,
       { sessionId: "" },
       channelActionDeps,

@@ -34,7 +34,8 @@ export function SchedulerExecutionConfig({ task, channelMeta, modelIcons }: Prop
     if (value.kind === "thinking") return <ThinkingBadge level={value.level} />;
     if (value.kind === "tools") {
       if (value.names === null) return t("All available tools");
-      if (value.names.length === 0) return <span style={{ color: "var(--text-muted)" }}>{t("No tools, chat only")}</span>;
+      if (value.names.length === 0)
+        return <span style={{ color: "var(--text-muted)" }}>{t("No tools, chat only")}</span>;
       return value.names.join(", ");
     }
     if (value.kind === "lifetime") {
@@ -49,7 +50,9 @@ export function SchedulerExecutionConfig({ task, channelMeta, modelIcons }: Prop
       if (value.channels.length === 0) return <Missing>{t("Not set")}</Missing>;
       return (
         <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span>{value.outcomes.map((outcome) => t(OUTCOME_LABEL[outcome])).join(" · ") || t("No outcome selected")}</span>
+          <span>
+            {value.outcomes.map((outcome) => t(OUTCOME_LABEL[outcome])).join(" · ") || t("No outcome selected")}
+          </span>
           {value.channels.map((channel, index) => (
             <span key={`${channel.type}:${channel.recipientId}:${index}`} style={{ color: "var(--text-muted)" }}>
               {channel.type}
@@ -91,4 +94,3 @@ export function SchedulerExecutionConfig({ task, channelMeta, modelIcons }: Prop
 function Missing({ children }: { children: ReactNode }) {
   return <span style={{ color: "var(--error)", fontSize: 12 }}>{children}</span>;
 }
-

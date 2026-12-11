@@ -70,13 +70,7 @@ function VscodeIcon({ src, size, title }: { src: string; size: number; title?: s
 function FallbackFileIcon({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path
-        d="M3 2h7l3 3v9H3V2Z"
-        stroke="var(--text-dim)"
-        strokeWidth="1"
-        fill="var(--text-dim)"
-        fillOpacity="0.08"
-      />
+      <path d="M3 2h7l3 3v9H3V2Z" stroke="var(--text-dim)" strokeWidth="1" fill="var(--text-dim)" fillOpacity="0.08" />
       <path d="M10 2v3h3" stroke="var(--text-dim)" strokeWidth="1" fill="none" strokeLinejoin="round" />
     </svg>
   );
@@ -90,11 +84,7 @@ export function getFileIcon(name: string, size = 14): React.ReactNode {
   return <FallbackFileIcon size={size} />;
 }
 
-export function FolderIcon({
-  size = 14,
-  open = false,
-  name,
-}: IconProps & { open?: boolean; name?: string }) {
+export function FolderIcon({ size = 14, open = false, name }: IconProps & { open?: boolean; name?: string }) {
   const matched = name ? lookupFolderIconName(name, open) : null;
   const fallback = open ? defaultFolderOpenIcon : defaultFolderIcon;
   const iconName = matched ?? fallback;

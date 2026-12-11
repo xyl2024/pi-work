@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playUiSoundEvent, setUiSoundsConfig, unlockUiSounds } from "@/lib/client/ui-sounds";
 import { useEnsureSettings } from "@/hooks/settingsStore";
 
@@ -110,9 +101,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const lastShownRef = useRef<Map<string, number>>(new Map());
 
   const removeItem = useCallback((id: string) => {
-    setItems((prev) =>
-      prev.some((it) => it.id === id) ? prev.filter((it) => it.id !== id) : prev,
-    );
+    setItems((prev) => (prev.some((it) => it.id === id) ? prev.filter((it) => it.id !== id) : prev));
     setExitingIds((prev) => {
       if (!prev.has(id)) return prev;
       const next = new Set(prev);
@@ -156,13 +145,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (now - last < DEDUPE_WINDOW_MS) return "";
       lastShownRef.current.set(dedupKey, now);
 
-      playUiSoundEvent(
-        kind === "success"
-          ? "toast_success"
-          : kind === "error"
-            ? "toast_error"
-            : "toast_info",
-      );
+      playUiSoundEvent(kind === "success" ? "toast_success" : kind === "error" ? "toast_error" : "toast_info");
 
       const id = nextId();
       const item: ToastItem = {
@@ -235,26 +218,13 @@ function ToastViewport({
       }}
     >
       {items.map((it) => (
-        <ToastCard
-          key={it.id}
-          item={it}
-          exiting={exitingIds.has(it.id)}
-          onDismiss={() => onDismiss(it.id)}
-        />
+        <ToastCard key={it.id} item={it} exiting={exitingIds.has(it.id)} onDismiss={() => onDismiss(it.id)} />
       ))}
     </div>
   );
 }
 
-function ToastCard({
-  item,
-  exiting,
-  onDismiss,
-}: {
-  item: ToastItem;
-  exiting: boolean;
-  onDismiss: () => void;
-}) {
+function ToastCard({ item, exiting, onDismiss }: { item: ToastItem; exiting: boolean; onDismiss: () => void }) {
   const tone = KIND_TONE[item.kind];
   const [paused, setPaused] = useState(false);
 
@@ -434,13 +404,7 @@ function ToastCard({
   );
 }
 
-function ToastIcon({
-  kind,
-  tone,
-}: {
-  kind: ToastKind;
-  tone: KindTone;
-}) {
+function ToastIcon({ kind, tone }: { kind: ToastKind; tone: KindTone }) {
   const common = {
     width: 16,
     height: 16,

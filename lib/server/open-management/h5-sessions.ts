@@ -2,10 +2,7 @@ import { dataPath } from "../data-dir";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
 import { readH5Config } from "../open-api/credentials";
 import { sessionSourceOf, type SessionSourceKind } from "../../shared/session-source-marker";
-import {
-  activeH5InstanceCount as activeInstanceCount,
-  isH5InstanceActive,
-} from "./h5-instances";
+import { activeH5InstanceCount as activeInstanceCount, isH5InstanceActive } from "./h5-instances";
 
 const FILE_NAME = "open-management-h5-sessions.json";
 
@@ -32,8 +29,7 @@ export type H5BindInput = {
 };
 
 export type H5BindResult =
-  | { ok: true; mapping: H5SessionMapping }
-  | { ok: false; conflict: "session_in_use"; instanceId: string };
+  { ok: true; mapping: H5SessionMapping } | { ok: false; conflict: "session_in_use"; instanceId: string };
 
 function storePath(): string {
   return dataPath(FILE_NAME);
@@ -47,12 +43,7 @@ function slugOf(cwd: string): string | null {
   return readH5Config(cwd).slug;
 }
 
-function writeMapping(
-  store: H5SessionStore,
-  slug: string,
-  instanceId: string,
-  input: H5BindInput,
-): H5SessionMapping {
+function writeMapping(store: H5SessionStore, slug: string, instanceId: string, input: H5BindInput): H5SessionMapping {
   const instances = store[slug] ?? {};
   const mapping: H5SessionMapping = {
     sessionId: input.sessionId,
@@ -105,10 +96,7 @@ export function boundInstanceOf(slug: string, sessionId: string): string | null 
   return null;
 }
 
-export function readH5SessionMapping(
-  slug: string,
-  instanceId: string,
-): H5SessionMapping | null {
+export function readH5SessionMapping(slug: string, instanceId: string): H5SessionMapping | null {
   return readStore()[slug]?.[instanceId] ?? null;
 }
 
@@ -143,11 +131,7 @@ export function listH5SessionMappings(): H5SessionBinding[] {
   return entries;
 }
 
-export function touchH5SessionMapping(
-  slug: string,
-  instanceId: string,
-  now: number = Date.now(),
-): void {
+export function touchH5SessionMapping(slug: string, instanceId: string, now: number = Date.now()): void {
   const store = readStore();
   const mapping = store[slug]?.[instanceId];
   if (!mapping) return;

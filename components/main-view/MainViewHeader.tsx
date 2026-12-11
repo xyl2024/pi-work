@@ -49,11 +49,7 @@ export function MainViewHeader({
       {chips !== null && <div className={styles.chips}>{chips}</div>}
       {search !== null && (
         <div className={styles.searchField}>
-          <SearchIcon
-            size={11}
-            aria-hidden="true"
-            className={styles.searchIcon}
-          />
+          <SearchIcon size={11} aria-hidden="true" className={styles.searchIcon} />
           <input
             type="search"
             value={search.value}

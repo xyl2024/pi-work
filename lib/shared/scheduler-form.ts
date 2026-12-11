@@ -41,8 +41,7 @@ export function listTimezones(): string[] {
   try {
     const zones = intl.supportedValuesOf?.("timeZone");
     if (zones && zones.length > 0) return zones;
-  } catch {
-  }
+  } catch {}
   return [browserTimezone(), "UTC"];
 }
 

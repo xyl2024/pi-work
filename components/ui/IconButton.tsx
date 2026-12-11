@@ -42,13 +42,8 @@ export function IconButton({
   style,
   className,
 }: IconButtonProps) {
-  const variantClass = variant === "primary"
-    ? styles.primary
-    : active
-      ? styles.active
-      : variant === "subtle"
-        ? styles.subtle
-        : "";
+  const variantClass =
+    variant === "primary" ? styles.primary : active ? styles.active : variant === "subtle" ? styles.subtle : "";
 
   const button = (
     <button

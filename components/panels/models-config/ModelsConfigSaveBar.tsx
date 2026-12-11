@@ -24,13 +24,15 @@ export function ModelsConfigSaveBar() {
   const problemText = modelsConfigProblemText(
     problem,
     t,
-    problemProvider === null ? undefined : view.providerNames[problemProvider] ?? problemProvider,
+    problemProvider === null ? undefined : (view.providerNames[problemProvider] ?? problemProvider),
   );
 
   return (
     <MainViewSaveBar
       state={state}
-      onRetry={() => { void saveModelsConfig(); }}
+      onRetry={() => {
+        void saveModelsConfig();
+      }}
       blockedMessage={problemText}
       onBlockedClick={problem === null ? undefined : () => focusModelsConfigProblem(problem)}
     />

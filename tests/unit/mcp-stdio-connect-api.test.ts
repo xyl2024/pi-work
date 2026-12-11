@@ -6,9 +6,7 @@ import { fileURLToPath } from "node:url";
 import { api, expectOk, uniqueId, type Json } from "./helpers";
 
 const MCP_FILE = join(homedir(), ".pi-work-dev", "mcp.json");
-const FIXTURE_SCRIPT = fileURLToPath(
-  new URL("./helpers/stdio-mcp-fixture.mjs", import.meta.url),
-);
+const FIXTURE_SCRIPT = fileURLToPath(new URL("./helpers/stdio-mcp-fixture.mjs", import.meta.url));
 
 interface ConnectionBody {
   id?: string;
@@ -71,9 +69,7 @@ async function waitForDisconnect(id: string): Promise<void> {
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     if (entry?.connected === false) return;
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
@@ -111,14 +107,10 @@ describe("mcp stdio connect api", () => {
     expectOk(tools.status, tools.body);
     const bodies = tools.body.tools as ToolBody[];
     expect(bodies.map((t) => t.name).sort()).toEqual(["echo", "ping"]);
-    expect(bodies.find((t) => t.name === "echo")?.description).toBe(
-      "Echo back the given message",
-    );
+    expect(bodies.find((t) => t.name === "echo")?.description).toBe("Echo back the given message");
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(true);
     expect(storedServers().some((s) => s.id === id)).toBe(true);
   });
@@ -138,9 +130,7 @@ describe("mcp stdio connect api", () => {
     expect(typeof failed.body.error).toBe("string");
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(false);
     expect(entry?.error).toBeTruthy();
   });
@@ -160,9 +150,7 @@ describe("mcp stdio connect api", () => {
     expect(typeof failed.body.error).toBe("string");
 
     const connections = await api("/api/mcp/connections");
-    const entry = (connections.body.connections as ConnectionBody[]).find(
-      (c) => c.id === id,
-    );
+    const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
     expect(entry?.connected).toBe(false);
     expect(entry?.error).toBeTruthy();
   });
@@ -171,9 +159,7 @@ describe("mcp stdio connect api", () => {
     const markerDir = mkdtempSync(join(tmpdir(), "pi-work-stdio-test-"));
     const marker = join(markerDir, "exited");
     try {
-      const id = await createConnected(
-        fixtureInput({ FIXTURE_EXIT_MARKER: marker }),
-      );
+      const id = await createConnected(fixtureInput({ FIXTURE_EXIT_MARKER: marker }));
 
       const tools = await api(`/api/mcp/servers/${id}/tools`);
       expectOk(tools.status, tools.body);
@@ -184,9 +170,7 @@ describe("mcp stdio connect api", () => {
       expect(afterTools.status).toBe(409);
 
       const connections = await api("/api/mcp/connections");
-      const entry = (connections.body.connections as ConnectionBody[]).find(
-        (c) => c.id === id,
-      );
+      const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
       expect(entry?.connected).toBe(false);
       expect(entry?.error).toBeNull();
 
@@ -204,17 +188,13 @@ describe("mcp stdio connect api", () => {
     const markerDir = mkdtempSync(join(tmpdir(), "pi-work-stdio-test-"));
     const marker = join(markerDir, "exited");
     try {
-      const id = await createConnected(
-        fixtureInput({ FIXTURE_EXIT_MARKER: marker }),
-      );
+      const id = await createConnected(fixtureInput({ FIXTURE_EXIT_MARKER: marker }));
 
       const deleted = await api(`/api/mcp/servers/${id}`, { method: "DELETE" });
       expect(deleted.status).toBe(200);
 
       const connections = await api("/api/mcp/connections");
-      const entry = (connections.body.connections as ConnectionBody[]).find(
-        (c) => c.id === id,
-      );
+      const entry = (connections.body.connections as ConnectionBody[]).find((c) => c.id === id);
       expect(entry?.connected).toBe(false);
 
       const deadline = Date.now() + 10_000;

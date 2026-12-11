@@ -36,10 +36,17 @@ describe("parseSkillCommands", () => {
     });
   });
 
-  it.each(["", "ordinary text", "/skill:", "/skills:tdd", "use /skill:tdd", "/other tdd", " /skill:tdd", "/skill:tdd\narguments", "/skill:tdd\targuments"])(
-    "does not treat %s as a skill invocation",
-    (text) => expect(parseSkillCommands(text)).toBeNull(),
-  );
+  it.each([
+    "",
+    "ordinary text",
+    "/skill:",
+    "/skills:tdd",
+    "use /skill:tdd",
+    "/other tdd",
+    " /skill:tdd",
+    "/skill:tdd\narguments",
+    "/skill:tdd\targuments",
+  ])("does not treat %s as a skill invocation", (text) => expect(parseSkillCommands(text)).toBeNull());
 });
 
 describe("parseSkillBlocks", () => {

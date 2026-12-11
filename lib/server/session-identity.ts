@@ -1,9 +1,5 @@
 import { getRunSessionSandboxPolicy } from "./scheduler/store";
-import {
-  getSubagentTaskByChildSessionId,
-  hasSubagentStore,
-  type SubagentTask,
-} from "./subagent-store";
+import { getSubagentTaskByChildSessionId, hasSubagentStore, type SubagentTask } from "./subagent-store";
 import type { SandboxPolicy } from "../shared/sandbox-policy";
 
 export interface BackgroundSessionIdentity {

@@ -12,16 +12,25 @@ interface Props {
 
 function iconFor(variant: StatusVariant): string | null {
   switch (variant) {
-    case "success":  return "✓";
-    case "error":    return "✕";
-    case "timeout":  return "⏱";
-    case "interrupted": return "!";
-    case "running":  return "●";
+    case "success":
+      return "✓";
+    case "error":
+      return "✕";
+    case "timeout":
+      return "⏱";
+    case "interrupted":
+      return "!";
+    case "running":
+      return "●";
     case "paused":
-    case "disabled": return "⏸";
-    case "enabled":  return "●";
-    case "done":     return "✓";
-    default:         return null;
+    case "disabled":
+      return "⏸";
+    case "enabled":
+      return "●";
+    case "done":
+      return "✓";
+    default:
+      return null;
   }
 }
 

@@ -5,14 +5,8 @@ import { ArrowUp, Square } from "lucide-react";
 import { useAgentSession } from "@/hooks/useAgentSession";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  projectAssistantConversation,
-  type AssistantConversationSession,
-} from "@/lib/shared/assistant-conversation";
-import {
-  fetchAssistantSessions,
-  type AssistantSessionPayload,
-} from "@/lib/client/assistant-sessions";
+import { projectAssistantConversation, type AssistantConversationSession } from "@/lib/shared/assistant-conversation";
+import { fetchAssistantSessions, type AssistantSessionPayload } from "@/lib/client/assistant-sessions";
 import { selectLatestAssistantSession } from "@/lib/shared/assistant-session";
 import { extractMessageText } from "@/lib/shared/message-content";
 import { isAtTop } from "@/lib/shared/scroll-follow";
@@ -74,11 +68,7 @@ interface AssistantChatProps {
   cwd: string | null;
   session: SessionInfo | null;
   history: readonly AssistantSessionPayload[];
-  onAgentStatusChange?: (status: {
-    running: boolean;
-    streaming: boolean;
-    error: string | null;
-  }) => void;
+  onAgentStatusChange?: (status: { running: boolean; streaming: boolean; error: string | null }) => void;
 }
 
 function AssistantChat({ tabId, isActive, cwd, session, history, onAgentStatusChange }: AssistantChatProps) {
@@ -91,15 +81,7 @@ function AssistantChat({ tabId, isActive, cwd, session, history, onAgentStatusCh
   const previousVisibleCountRef = useRef(0);
   const activeSession = createdSession ?? session;
 
-  const {
-    messages,
-    agentRunning,
-    streamState,
-    error,
-    runtimeError,
-    handleSend,
-    handleAbort,
-  } = useAgentSession({
+  const { messages, agentRunning, streamState, error, runtimeError, handleSend, handleAbort } = useAgentSession({
     session: activeSession,
     newSessionCwd: cwd,
     isActive,
@@ -128,7 +110,7 @@ function AssistantChat({ tabId, isActive, cwd, session, history, onAgentStatusCh
         cwd: activeSession.cwd,
         created: activeSession.created,
         assistant: true,
-        messages: messages.length > 0 ? messages : snapshot?.messages ?? [],
+        messages: messages.length > 0 ? messages : (snapshot?.messages ?? []),
       });
     }
     return projectAssistantConversation(inputs, {
@@ -225,11 +207,14 @@ function AssistantChat({ tabId, isActive, cwd, session, history, onAgentStatusCh
     if (!sent) setDraft(text);
   }, [agentRunning, draft, handleSend]);
 
-  const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    void send();
-  }, [send]);
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      void send();
+    },
+    [send],
+  );
 
   return (
     <div
@@ -334,14 +319,14 @@ function AssistantChat({ tabId, isActive, cwd, session, history, onAgentStatusCh
   );
 }
 
-export function AssistantConversation({ tabId, isActive, onAgentStatusChange }: {
+export function AssistantConversation({
+  tabId,
+  isActive,
+  onAgentStatusChange,
+}: {
   tabId: string;
   isActive: boolean;
-  onAgentStatusChange?: (status: {
-    running: boolean;
-    streaming: boolean;
-    error: string | null;
-  }) => void;
+  onAgentStatusChange?: (status: { running: boolean; streaming: boolean; error: string | null }) => void;
 }) {
   const [cwd, setCwd] = useState<string | null>(null);
   const [sessions, setSessions] = useState<AssistantSessionPayload[]>([]);
@@ -358,7 +343,7 @@ export function AssistantConversation({ tabId, isActive, onAgentStatusChange }: 
         ]);
         if (cancelled) return;
         if (cwdResponse.ok) {
-          const data = await cwdResponse.json() as { cwd?: string };
+          const data = (await cwdResponse.json()) as { cwd?: string };
           setCwd(data.cwd ?? null);
         }
         setSessions(assistantSessions);

@@ -77,7 +77,13 @@ describe("memory injection: prompt placement", () => {
       memoryBlock: "MEMORY block",
     });
 
-    expect(result).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "APPEND_SYSTEM user content", "SESSION block", "WEB block", "MEMORY block"]);
+    expect(result).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "APPEND_SYSTEM user content",
+      "SESSION block",
+      "WEB block",
+      "MEMORY block",
+    ]);
   });
 
   it("appends the memory block in prefix mode even though session blocks are dropped", () => {

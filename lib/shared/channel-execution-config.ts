@@ -1,10 +1,5 @@
 import type { ChannelRecord } from "./channels/types";
-import {
-  isSandboxPolicy,
-  sameSandboxPolicy,
-  type SandboxPolicy,
-  type SandboxPolicyOption,
-} from "./sandbox-policy";
+import { isSandboxPolicy, sameSandboxPolicy, type SandboxPolicy, type SandboxPolicyOption } from "./sandbox-policy";
 import {
   pickHighestAvailableThinkingLevel,
   THINKING_LEVEL_ORDER,
@@ -84,9 +79,7 @@ export function isThinkingLevelOption(value: unknown): value is ThinkingLevelOpt
 }
 
 export function isChannelSandboxOption(policy: unknown): policy is SandboxPolicy {
-  return (
-    isSandboxPolicy(policy) && CHANNEL_SANDBOX_OPTIONS.some((option) => sameSandboxPolicy(option.value, policy))
-  );
+  return isSandboxPolicy(policy) && CHANNEL_SANDBOX_OPTIONS.some((option) => sameSandboxPolicy(option.value, policy));
 }
 
 export interface ChannelExecutionAvailability {
@@ -159,7 +152,10 @@ function normalizeToolNames(
   return { toolNames: kept, note: { field: "toolNames", used: kept.join(", ") } };
 }
 
-function normalizeSandbox(policy: SandboxPolicy): { sandboxPolicy: SandboxPolicy; note: ChannelExecutionConfigNote | null } {
+function normalizeSandbox(policy: SandboxPolicy): {
+  sandboxPolicy: SandboxPolicy;
+  note: ChannelExecutionConfigNote | null;
+} {
   if (isChannelSandboxOption(policy)) {
     return { sandboxPolicy: { mode: policy.mode, approval: policy.approval }, note: null };
   }
@@ -177,7 +173,8 @@ export function normalizeChannelExecutionConfig(
   const model = normalizeModel(config, availability);
   if (model.note) notes.push(model.note);
   const resolvedModelKey =
-    modelKey(model.provider, model.modelId) ?? modelKey(availability.defaultModel?.provider ?? null, availability.defaultModel?.modelId ?? null);
+    modelKey(model.provider, model.modelId) ??
+    modelKey(availability.defaultModel?.provider ?? null, availability.defaultModel?.modelId ?? null);
   const thinking = normalizeThinkingLevel(
     config.thinkingLevel,
     resolvedModelKey && availability.thinkingLevels ? availability.thinkingLevels[resolvedModelKey] : undefined,

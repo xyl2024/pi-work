@@ -47,10 +47,7 @@ export function MemoryNoteForm({
 
   return (
     <div className={styles.form}>
-      <Field
-        label={t("Title")}
-        error={hasProblem("title") ? t("A note needs a title") : undefined}
-      >
+      <Field label={t("Title")} error={hasProblem("title") ? t("A note needs a title") : undefined}>
         <TextInput value={draft.title} onChange={(title) => onChange({ title })} />
       </Field>
       <Field
@@ -58,11 +55,7 @@ export function MemoryNoteForm({
         error={hasProblem("summary") ? t("A note needs a summary") : undefined}
         hint={t("What this note predicts, at most {n} characters", { n: MEMORY_SUMMARY_MAX })}
       >
-        <TextInput
-          value={draft.summary}
-          onChange={(summary) => onChange({ summary })}
-          maxLength={MEMORY_SUMMARY_MAX}
-        />
+        <TextInput value={draft.summary} onChange={(summary) => onChange({ summary })} maxLength={MEMORY_SUMMARY_MAX} />
       </Field>
       <div className={styles.fields}>
         <Field label={t("Scope")} error={hasProblem("scope") ? t("Pick a scope") : undefined}>
@@ -83,10 +76,7 @@ export function MemoryNoteForm({
             options={MEMORY_NOTE_STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
           />
         </Field>
-        <Field
-          label={t("Checked")}
-          error={hasProblem("checked") ? t("Use a date like 2026-12-06") : undefined}
-        >
+        <Field label={t("Checked")} error={hasProblem("checked") ? t("Use a date like 2026-12-06") : undefined}>
           <TextInput
             mono
             value={draft.checked ?? ""}
@@ -124,9 +114,7 @@ export function MemoryNoteForm({
                   </Tooltip>
                 )}
                 {ref !== undefined && !ref.resolvable && (
-                  <span className={`${styles.hint} ${styles.sourceMissing}`}>
-                    {t("Session not found")}
-                  </span>
+                  <span className={`${styles.hint} ${styles.sourceMissing}`}>{t("Session not found")}</span>
                 )}
                 <Tooltip content={t("Remove source")}>
                   <button
@@ -156,12 +144,7 @@ export function MemoryNoteForm({
         {t("Pinned to the top of the digest")}
       </label>
       <Field label={t("Body")} hint={t("Markdown, at most {n} characters, never injected", { n: MEMORY_BODY_MAX })}>
-        <TextArea
-          mono
-          value={draft.body}
-          onChange={(body) => onChange({ body })}
-          style={{ minHeight: 220 }}
-        />
+        <TextArea mono value={draft.body} onChange={(body) => onChange({ body })} style={{ minHeight: 220 }} />
       </Field>
     </div>
   );

@@ -19,10 +19,7 @@ function deferred(): Deferred {
 
 const DEBOUNCE_MS = 400;
 
-function createHarness<V>(
-  initial: V,
-  options: { manual?: boolean; equals?: (a: V, b: V) => boolean } = {},
-) {
+function createHarness<V>(initial: V, options: { manual?: boolean; equals?: (a: V, b: V) => boolean } = {}) {
   const writes: V[] = [];
   const errors: unknown[] = [];
   const pending: Deferred[] = [];

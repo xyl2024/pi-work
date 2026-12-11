@@ -1,4 +1,20 @@
-import { Blocks, CircleStop, Globe, Hourglass, LayoutDashboard, List, MessageCircleQuestion, PartyPopper, Puzzle, Search, Bot, FilePen, FilePlus, FileText, SquareTerminal } from "lucide-react";
+import {
+  Blocks,
+  CircleStop,
+  Globe,
+  Hourglass,
+  LayoutDashboard,
+  List,
+  MessageCircleQuestion,
+  PartyPopper,
+  Puzzle,
+  Search,
+  Bot,
+  FilePen,
+  FilePlus,
+  FileText,
+  SquareTerminal,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ToolIconName } from "@/lib/shared/tool-call-display";
 

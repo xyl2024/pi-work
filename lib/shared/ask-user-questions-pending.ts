@@ -44,9 +44,7 @@ export function withSessionPendingAskUserQuestions(
   return sameEntries(next, pending) ? pending : next;
 }
 
-export function unansweredToolCallIds(
-  cards: Iterable<AskUserQuestionsCardState>,
-): string[] {
+export function unansweredToolCallIds(cards: Iterable<AskUserQuestionsCardState>): string[] {
   const ids: string[] = [];
   for (const card of cards) {
     if (card.answer === null) ids.push(card.toolCallId);
@@ -54,8 +52,6 @@ export function unansweredToolCallIds(
   return ids;
 }
 
-export function pendingAskUserQuestionSessionIds(
-  pending: PendingAskUserQuestions,
-): ReadonlySet<string> {
+export function pendingAskUserQuestionSessionIds(pending: PendingAskUserQuestions): ReadonlySet<string> {
   return new Set(pending.values());
 }

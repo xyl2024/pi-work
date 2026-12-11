@@ -174,12 +174,7 @@ function TaskRow({ task, now }: { task: ScheduledTask; now: number }) {
         </>
       }
       trailing={
-        <ToggleSwitch
-          on={task.enabled}
-          onChange={(next) => void handleToggle(next)}
-          size="sm"
-          label={t("Enabled")}
-        />
+        <ToggleSwitch on={task.enabled} onChange={(next) => void handleToggle(next)} size="sm" label={t("Enabled")} />
       }
     />
   );

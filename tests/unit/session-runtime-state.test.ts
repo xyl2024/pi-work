@@ -118,7 +118,13 @@ describe("session runtime state", () => {
     const withStreamingOutput = new Map(started);
     withStreamingOutput.set("call-1", {
       ...started.get("call-1")!,
-      result: { role: "toolResult", toolCallId: "call-1", toolName: "bash", content: [{ type: "text", text: "partial" }], timestamp: 1 },
+      result: {
+        role: "toolResult",
+        toolCallId: "call-1",
+        toolName: "bash",
+        content: [{ type: "text", text: "partial" }],
+        timestamp: 1,
+      },
     });
 
     const replayed = upsertInFlightTool(withStreamingOutput, "call-1", "bash", { command: "ls" });

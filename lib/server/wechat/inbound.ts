@@ -10,12 +10,7 @@ import { createLogger } from "@/lib/server/logger";
 import { getChannel, updateChannel } from "@/lib/server/channels";
 import { pushActivity } from "@/lib/server/channels/activity";
 import { loadChannelAccount } from "@/lib/server/channels/credentials";
-import {
-  abandonMessage,
-  buildMessageKey,
-  claimMessage,
-  markProcessed,
-} from "@/lib/server/channels/messages";
+import { abandonMessage, buildMessageKey, claimMessage, markProcessed } from "@/lib/server/channels/messages";
 import { isPathAllowed, getAllowedRoots } from "@/lib/server/file-access";
 import { rememberRecipient } from "@/lib/server/channels/recipients";
 import { readModelCatalog, type ModelCatalog } from "@/lib/server/execution-catalog";
@@ -349,7 +344,12 @@ async function workspaceUsable(workspaceId: string): Promise<boolean> {
 
 async function fireTyping(account: { baseUrl: string; token: string }, msg: InboundMessage): Promise<void> {
   try {
-    await api.sendTyping({ baseUrl: account.baseUrl, token: account.token, to: msg.fromUserId, contextToken: msg.contextToken });
+    await api.sendTyping({
+      baseUrl: account.baseUrl,
+      token: account.token,
+      to: msg.fromUserId,
+      contextToken: msg.contextToken,
+    });
   } catch (err) {
     log.debug("sendtyping failed (ignored)", { channelId: msg.channelId, to: msg.fromUserId, error: String(err) });
   }

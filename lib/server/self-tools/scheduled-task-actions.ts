@@ -4,11 +4,7 @@ import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import type { SchedulerCapability, SchedulerErrorCode } from "@/lib/server/scheduler/capability";
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/capability";
-import type {
-  ModelCatalog,
-  ToolCatalogOption,
-  WorkspaceCatalog,
-} from "@/lib/server/scheduler/options";
+import type { ModelCatalog, ToolCatalogOption, WorkspaceCatalog } from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun, TaskRunStatus } from "@/lib/server/scheduler/store";
 import { truncate } from "./text";
 
@@ -324,7 +320,12 @@ export async function listModels(cap: Pick<SchedulerCapability, "listModels">): 
       thinkingLevels: catalog.thinkingLevels,
       count: catalog.available.length,
     };
-    if (error) return result(`Error [internal]: models probe failed: ${error}`, { ...details, error: "internal", errorMessage: error });
+    if (error)
+      return result(`Error [internal]: models probe failed: ${error}`, {
+        ...details,
+        error: "internal",
+        errorMessage: error,
+      });
     return result(modelsText(catalog), details);
   } catch (error) {
     return failure(base, error);
@@ -371,7 +372,12 @@ export async function listTools(
   try {
     const { tools, error } = await cap.listTools(cwd);
     const details: ListToolsDetails = { ...base, tools, count: tools.length };
-    if (error) return result(`Error [internal]: tools probe failed: ${error}`, { ...details, error: "internal", errorMessage: error });
+    if (error)
+      return result(`Error [internal]: tools probe failed: ${error}`, {
+        ...details,
+        error: "internal",
+        errorMessage: error,
+      });
     const names = tools.map((tool) => tool.name);
     return result(`Tools for ${cwd} (${names.length}): ${names.join(", ") || "none"}`, details);
   } catch (error) {

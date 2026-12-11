@@ -2,7 +2,12 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { getFileIcon, FolderIcon } from "./FileIcons";
-import { encodeFilePathForApi, getRelativeFilePath, joinFilePath, normalizeFilePathSlashes } from "@/lib/shared/file-paths";
+import {
+  encodeFilePathForApi,
+  getRelativeFilePath,
+  joinFilePath,
+  normalizeFilePathSlashes,
+} from "@/lib/shared/file-paths";
 import { useFileAccess } from "./FileAccessProvider";
 import type { FileAccess } from "@/lib/client/file-access";
 import { useI18n } from "@/hooks/useI18n";
@@ -13,7 +18,14 @@ import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
 import { validateFileName } from "@/lib/shared/file-name";
 import { FileGitBadge, gitStatusColor } from "./FileGitBadge";
 import { useGitStatusStore, aggregateFolderStatuses, startTracking, stopTracking } from "@/lib/client/git-status-store";
-import { createEntry, duplicateEntry, moveEntry, pickFiles, uploadFilesToDir, type ExplorerCreateKind } from "@/lib/client/file-explorer-mutations";
+import {
+  createEntry,
+  duplicateEntry,
+  moveEntry,
+  pickFiles,
+  uploadFilesToDir,
+  type ExplorerCreateKind,
+} from "@/lib/client/file-explorer-mutations";
 import { copyText as copyToClipboard } from "@/lib/client/clipboard";
 import { downloadFile } from "@/lib/client/file-download";
 import type { GitDiffFile, GitFileStatus } from "@/lib/shared/git-diff-types";
@@ -64,11 +76,14 @@ const EMPTY_GIT_AGGREGATE: Map<string, GitFileStatus> = new Map();
 const EMPTY_GIT_FILES_BY_PATH: Map<string, GitDiffFile> = new Map();
 
 function fileTooltip(file: GitDiffFile, t: (k: string) => string): string {
-  const stats = file.status === "??"
-    ? (file.additions > 0 ? ` · +${file.additions}` : "")
-    : (file.additions || file.deletions)
-      ? ` · +${file.additions} -${file.deletions}`
-      : "";
+  const stats =
+    file.status === "??"
+      ? file.additions > 0
+        ? ` · +${file.additions}`
+        : ""
+      : file.additions || file.deletions
+        ? ` · +${file.additions} -${file.deletions}`
+        : "";
   const stage = stageHint(file, t);
   const head = statusHead(file.status, t);
   return stage ? `${head} (${stage})${stats}` : `${head}${stats}`;
@@ -80,14 +95,22 @@ function folderTooltip(status: GitFileStatus, t: (k: string) => string): string 
 
 function statusHead(status: GitFileStatus, t: (k: string) => string): string {
   switch (status) {
-    case "A": return t("Added");
-    case "M": return t("Modified");
-    case "D": return t("Deleted");
-    case "R": return t("Renamed");
-    case "C": return t("Git status copied");
-    case "T": return t("Type changed");
-    case "U": return t("Conflict");
-    case "??": return t("Untracked");
+    case "A":
+      return t("Added");
+    case "M":
+      return t("Modified");
+    case "D":
+      return t("Deleted");
+    case "R":
+      return t("Renamed");
+    case "C":
+      return t("Git status copied");
+    case "T":
+      return t("Type changed");
+    case "U":
+      return t("Conflict");
+    case "??":
+      return t("Untracked");
   }
 }
 
@@ -171,29 +194,30 @@ function TreeNode({
 
   const relPath = getRelativeFilePath(node.fullPath, cwd);
   const gitFile = !node.isDir ? gitFilesByPath.get(relPath) : undefined;
-  const gitStatus: GitFileStatus | undefined = node.isDir
-    ? gitAggregate.get(relPath)
-    : gitFile?.status;
+  const gitStatus: GitFileStatus | undefined = node.isDir ? gitAggregate.get(relPath) : gitFile?.status;
   const gitTooltip = gitStatus
-    ? (node.isDir
-        ? folderTooltip(gitStatus, t)
-        : gitFile
-          ? fileTooltip(gitFile, t)
-          : folderTooltip(gitStatus, t))
+    ? node.isDir
+      ? folderTooltip(gitStatus, t)
+      : gitFile
+        ? fileTooltip(gitFile, t)
+        : folderTooltip(gitStatus, t)
     : undefined;
 
-  const loadChildren = useCallback(async (force = false) => {
-    if (loaded && !force) return;
-    setLoading(true);
-    try {
-      const entries = await fetchEntries(access, node.fullPath);
-      setChildren(entries);
-      setLoaded(true);
-    } catch {
-    } finally {
-      setLoading(false);
-    }
-  }, [loaded, node.fullPath, access]);
+  const loadChildren = useCallback(
+    async (force = false) => {
+      if (loaded && !force) return;
+      setLoading(true);
+      try {
+        const entries = await fetchEntries(access, node.fullPath);
+        setChildren(entries);
+        setLoaded(true);
+      } catch {
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loaded, node.fullPath, access],
+  );
 
   useEffect(() => {
     if (open && !loaded && !loading) void loadChildren();
@@ -227,13 +251,15 @@ function TreeNode({
     }
   }, [node.isDir, node.fullPath, node.name, open, onOpenFile, onToggleExpanded, renaming]);
 
-  const copyText = useCallback(async (text: string) => {
-    try {
-      await copyToClipboard(text);
-    } catch {
-    }
-    toast.show({ kind: "success", message: t("Copied") });
-  }, [toast, t]);
+  const copyText = useCallback(
+    async (text: string) => {
+      try {
+        await copyToClipboard(text);
+      } catch {}
+      toast.show({ kind: "success", message: t("Copied") });
+    },
+    [toast, t],
+  );
 
   const onDelete = useCallback(async () => {
     const ok = await confirm({
@@ -263,13 +289,16 @@ function TreeNode({
     }
   }, [node, confirm, t, toast, onFileDeleted, onFileMutated]);
 
-  const startCreate = useCallback((kind: ExplorerCreateKind) => {
-    onToggleExpanded(node.fullPath, true);
-    if (!loaded) void loadChildren();
-    setCreateName("");
-    setCreateError(null);
-    setCreating(kind);
-  }, [node.fullPath, onToggleExpanded, loaded, loadChildren]);
+  const startCreate = useCallback(
+    (kind: ExplorerCreateKind) => {
+      onToggleExpanded(node.fullPath, true);
+      if (!loaded) void loadChildren();
+      setCreateName("");
+      setCreateError(null);
+      setCreating(kind);
+    },
+    [node.fullPath, onToggleExpanded, loaded, loadChildren],
+  );
 
   const submitCreate = useCallback(async () => {
     if (!creating) return;
@@ -294,36 +323,40 @@ function TreeNode({
     onFileMutated?.();
   }, [creating, createName, children, node.fullPath, t, toast, loadChildren, onFileMutated]);
 
-  const handleUpload = useCallback(async (directory: boolean) => {
-    if (uploading) return;
-    const files = await pickFiles({ directory });
-    if (files.length === 0) return;
-    setUploading(true);
-    try {
-      const res = await uploadFilesToDir(node.fullPath, files);
-      if (res.uploaded > 0) {
-        toast.show({
-          kind: "success",
-          message: res.skipped > 0
-            ? t("Uploaded {n} file(s), skipped {m} existing", { n: res.uploaded, m: res.skipped })
-            : t("Uploaded {n} file(s)", { n: res.uploaded }),
-        });
-      } else if (res.skipped > 0) {
-        toast.show({ kind: "info", message: t("All files already exist") });
+  const handleUpload = useCallback(
+    async (directory: boolean) => {
+      if (uploading) return;
+      const files = await pickFiles({ directory });
+      if (files.length === 0) return;
+      setUploading(true);
+      try {
+        const res = await uploadFilesToDir(node.fullPath, files);
+        if (res.uploaded > 0) {
+          toast.show({
+            kind: "success",
+            message:
+              res.skipped > 0
+                ? t("Uploaded {n} file(s), skipped {m} existing", { n: res.uploaded, m: res.skipped })
+                : t("Uploaded {n} file(s)", { n: res.uploaded }),
+          });
+        } else if (res.skipped > 0) {
+          toast.show({ kind: "info", message: t("All files already exist") });
+        }
+        if (res.failed.length > 0) {
+          toast.show({ kind: "error", message: t("Failed to upload {n} file(s)", { n: res.failed.length }) });
+        }
+        if (res.uploaded > 0) {
+          await loadChildren(true);
+          onFileMutated?.();
+        }
+      } catch (e) {
+        toast.show({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Network error") });
+      } finally {
+        setUploading(false);
       }
-      if (res.failed.length > 0) {
-        toast.show({ kind: "error", message: t("Failed to upload {n} file(s)", { n: res.failed.length }) });
-      }
-      if (res.uploaded > 0) {
-        await loadChildren(true);
-        onFileMutated?.();
-      }
-    } catch (e) {
-      toast.show({ kind: "error", message: e instanceof Error && e.message ? e.message : t("Network error") });
-    } finally {
-      setUploading(false);
-    }
-  }, [uploading, node.fullPath, toast, t, loadChildren, onFileMutated]);
+    },
+    [uploading, node.fullPath, toast, t, loadChildren, onFileMutated],
+  );
 
   const onDuplicate = useCallback(async () => {
     const res = await duplicateEntry(node.fullPath);
@@ -335,82 +368,130 @@ function TreeNode({
     onFileMutated?.();
   }, [node.fullPath, toast, t, onFileMutated]);
 
-  const handleDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    if (!node.isDir || readOnly) return;
-    const source = e.dataTransfer.getData(DRAG_MIME) || e.dataTransfer.getData("text/plain");
-    if (!source) return;
-    const destDir = node.fullPath;
-    if (source === destDir) return;
-    if (destDir.startsWith(source + "/")) {
-      toast.show({ kind: "error", message: t("Cannot move a folder into itself") });
-      return;
-    }
-    if (source.slice(0, source.lastIndexOf("/")) === destDir) return;
-    const res = await moveEntry(source, destDir);
-    if (!res.ok) {
-      toast.show({ kind: "error", message: res.error || t("Move failed") });
-      return;
-    }
-    toast.show({ kind: "success", message: t("Moved") });
-    onFileMutated?.();
-  }, [node, toast, t, onFileMutated, readOnly]);
+  const handleDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault();
+      setDragOver(false);
+      if (!node.isDir || readOnly) return;
+      const source = e.dataTransfer.getData(DRAG_MIME) || e.dataTransfer.getData("text/plain");
+      if (!source) return;
+      const destDir = node.fullPath;
+      if (source === destDir) return;
+      if (destDir.startsWith(source + "/")) {
+        toast.show({ kind: "error", message: t("Cannot move a folder into itself") });
+        return;
+      }
+      if (source.slice(0, source.lastIndexOf("/")) === destDir) return;
+      const res = await moveEntry(source, destDir);
+      if (!res.ok) {
+        toast.show({ kind: "error", message: res.error || t("Move failed") });
+        return;
+      }
+      toast.show({ kind: "success", message: t("Moved") });
+      onFileMutated?.();
+    },
+    [node, toast, t, onFileMutated, readOnly],
+  );
 
-  const moveTo = useCallback(async (destDir: string) => {
-    const source = node.fullPath;
-    if (destDir === source) return;
-    if (node.isDir && destDir.startsWith(source + "/")) {
-      toast.show({ kind: "error", message: t("Cannot move a folder into itself") });
-      return;
-    }
-    if (source.slice(0, source.lastIndexOf("/")) === destDir) return;
-    const res = await moveEntry(source, destDir);
-    if (!res.ok) {
-      toast.show({ kind: "error", message: res.error || t("Move failed") });
-      return;
-    }
-    toast.show({ kind: "success", message: t("Moved") });
-    onFileMutated?.();
-  }, [node.fullPath, node.isDir, toast, t, onFileMutated]);
+  const moveTo = useCallback(
+    async (destDir: string) => {
+      const source = node.fullPath;
+      if (destDir === source) return;
+      if (node.isDir && destDir.startsWith(source + "/")) {
+        toast.show({ kind: "error", message: t("Cannot move a folder into itself") });
+        return;
+      }
+      if (source.slice(0, source.lastIndexOf("/")) === destDir) return;
+      const res = await moveEntry(source, destDir);
+      if (!res.ok) {
+        toast.show({ kind: "error", message: res.error || t("Move failed") });
+        return;
+      }
+      toast.show({ kind: "success", message: t("Moved") });
+      onFileMutated?.();
+    },
+    [node.fullPath, node.isDir, toast, t, onFileMutated],
+  );
 
-  const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const rel = getRelativeFilePath(node.fullPath, cwd);
-    const items: ContextMenuItem[] = [
-      ...(node.isDir && !readOnly
-        ? [
-            { key: "new_file", label: t("New file"), onSelect: () => startCreate("file") },
-            { key: "new_folder", label: t("New folder"), onSelect: () => startCreate("folder") },
-            { key: "upload_files", label: t("Upload files"), onSelect: () => { void handleUpload(false); } },
-            { key: "upload_folder", label: t("Upload folder"), onSelect: () => { void handleUpload(true); } },
-          ]
-        : []),
-      {
-        key: "open",
-        label: t("Open"),
-        onSelect: () => { if (!node.isDir) onOpenFile(node.fullPath, node.name); },
-        disabled: node.isDir,
-      },
-      { key: "copy_abs", label: t("Copy absolute path"), onSelect: () => copyText(node.fullPath) },
-      { key: "copy_rel", label: t("Copy relative path"), onSelect: () => copyText(rel) },
-      ...(readOnly
-        ? []
-        : [
-            { key: "download", label: t("Download"), onSelect: () => downloadFile(node.fullPath, node.isDir ? `${node.name}.zip` : node.name) },
-            ...(node.isDir
-              ? []
-              : [{ key: "duplicate", label: t("Duplicate"), onSelect: () => { void onDuplicate(); } }]),
-            { key: "rename", label: t("Rename"), onSelect: () => { setRenameValue(node.name); setRenameError(null); setRenaming(true); } },
-            ...(narrow
-              ? [{ key: "move_to", label: t("Move to…"), onSelect: () => setMoveOpen(true) }]
-              : []),
-            { key: "delete", label: t("Delete"), destructive: true, onSelect: () => { onDelete(); } },
-          ]),
-    ];
-    cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
-  }, [node, cwd, t, copyText, onOpenFile, onDelete, cm, startCreate, handleUpload, onDuplicate, readOnly, narrow]);
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rel = getRelativeFilePath(node.fullPath, cwd);
+      const items: ContextMenuItem[] = [
+        ...(node.isDir && !readOnly
+          ? [
+              { key: "new_file", label: t("New file"), onSelect: () => startCreate("file") },
+              { key: "new_folder", label: t("New folder"), onSelect: () => startCreate("folder") },
+              {
+                key: "upload_files",
+                label: t("Upload files"),
+                onSelect: () => {
+                  void handleUpload(false);
+                },
+              },
+              {
+                key: "upload_folder",
+                label: t("Upload folder"),
+                onSelect: () => {
+                  void handleUpload(true);
+                },
+              },
+            ]
+          : []),
+        {
+          key: "open",
+          label: t("Open"),
+          onSelect: () => {
+            if (!node.isDir) onOpenFile(node.fullPath, node.name);
+          },
+          disabled: node.isDir,
+        },
+        { key: "copy_abs", label: t("Copy absolute path"), onSelect: () => copyText(node.fullPath) },
+        { key: "copy_rel", label: t("Copy relative path"), onSelect: () => copyText(rel) },
+        ...(readOnly
+          ? []
+          : [
+              {
+                key: "download",
+                label: t("Download"),
+                onSelect: () => downloadFile(node.fullPath, node.isDir ? `${node.name}.zip` : node.name),
+              },
+              ...(node.isDir
+                ? []
+                : [
+                    {
+                      key: "duplicate",
+                      label: t("Duplicate"),
+                      onSelect: () => {
+                        void onDuplicate();
+                      },
+                    },
+                  ]),
+              {
+                key: "rename",
+                label: t("Rename"),
+                onSelect: () => {
+                  setRenameValue(node.name);
+                  setRenameError(null);
+                  setRenaming(true);
+                },
+              },
+              ...(narrow ? [{ key: "move_to", label: t("Move to…"), onSelect: () => setMoveOpen(true) }] : []),
+              {
+                key: "delete",
+                label: t("Delete"),
+                destructive: true,
+                onSelect: () => {
+                  onDelete();
+                },
+              },
+            ]),
+      ];
+      cm.open({ x: e.clientX, y: e.clientY, items, triggerElement: e.currentTarget as HTMLElement });
+    },
+    [node, cwd, t, copyText, onOpenFile, onDelete, cm, startCreate, handleUpload, onDuplicate, readOnly, narrow],
+  );
 
   const submitRename = useCallback(async () => {
     const v = validateFileName(renameValue);
@@ -455,7 +536,10 @@ function TreeNode({
         ref={rowRef}
         draggable={!renaming && !readOnly && !narrow}
         onDragStart={(e) => {
-          if (readOnly || narrow) { e.preventDefault(); return; }
+          if (readOnly || narrow) {
+            e.preventDefault();
+            return;
+          }
           e.stopPropagation();
           e.dataTransfer.setData(DRAG_MIME, node.fullPath);
           e.dataTransfer.setData("text/plain", node.fullPath);
@@ -494,12 +578,12 @@ function TreeNode({
           background: selected
             ? "var(--bg-selected)"
             : dragOver
-            ? "var(--bg-selected)"
-            : flashHighlight
               ? "var(--bg-selected)"
-              : hovered
-                ? "var(--bg-hover)"
-                : "transparent",
+              : flashHighlight
+                ? "var(--bg-selected)"
+                : hovered
+                  ? "var(--bg-hover)"
+                  : "transparent",
           outline: dragOver ? "1px dashed var(--accent)" : "none",
           outlineOffset: -1,
           borderRadius: "var(--radius-xs)",
@@ -509,9 +593,19 @@ function TreeNode({
       >
         {node.isDir && (
           <svg
-            width="10" height="10" viewBox="0 0 10 10" fill="none"
-            stroke="var(--text-dim)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-            style={{ flexShrink: 0, transform: open ? "rotate(90deg)" : "none", transition: "transform var(--dur-fast)" }}
+            width="10"
+            height="10"
+            viewBox="0 0 10 10"
+            fill="none"
+            stroke="var(--text-dim)"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{
+              flexShrink: 0,
+              transform: open ? "rotate(90deg)" : "none",
+              transition: "transform var(--dur-fast)",
+            }}
           >
             <polyline points="3 2 7 5 3 8" />
           </svg>
@@ -525,7 +619,10 @@ function TreeNode({
             <input
               autoFocus
               value={renameValue}
-              onChange={(e) => { setRenameValue(e.target.value); setRenameError(null); }}
+              onChange={(e) => {
+                setRenameValue(e.target.value);
+                setRenameError(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -553,19 +650,21 @@ function TreeNode({
                 width: "100%",
               }}
             />
-            {renameError && (
-              <span style={{ fontSize: 10, color: "var(--error)" }}>{renameError}</span>
-            )}
+            {renameError && <span style={{ fontSize: 10, color: "var(--error)" }}>{renameError}</span>}
           </span>
         ) : (
-          <Tooltip content={
-            gitTooltip
-              ? <div>
+          <Tooltip
+            content={
+              gitTooltip ? (
+                <div>
                   <div style={{ opacity: 0.7 }}>{node.fullPath}</div>
                   <div>{gitTooltip}</div>
                 </div>
-              : node.fullPath
-          }>
+              ) : (
+                node.fullPath
+              )
+            }
+          >
             <span
               style={{
                 fontSize: 12,
@@ -583,44 +682,61 @@ function TreeNode({
         )}
         {gitStatus && <FileGitBadge status={gitStatus} />}
         {loading && (
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" strokeWidth="2" strokeLinecap="round">
+          <svg
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="var(--text-dim)"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
             <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4" />
           </svg>
         )}
         {onAtMention && hovered && !renaming && (
           <Tooltip content={t("Insert path into chat")}>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onAtMention(node.fullPath);
-            }}
-            style={{
-              position: "absolute",
-              right: 4,
-              top: "50%",
-              transform: "translateY(-50%)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 4,
-              padding: "0 8px",
-              height: 20,
-              background: "var(--bg-panel)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-xs)",
-              color: "var(--accent)",
-              cursor: "pointer",
-              fontSize: 11,
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
-            </svg>
-            {t("mention")}
-          </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onAtMention(node.fullPath);
+              }}
+              style={{
+                position: "absolute",
+                right: 4,
+                top: "50%",
+                transform: "translateY(-50%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 4,
+                padding: "0 8px",
+                height: 20,
+                background: "var(--bg-panel)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-xs)",
+                color: "var(--accent)",
+                cursor: "pointer",
+                fontSize: 11,
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+              }}
+            >
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+              </svg>
+              {t("mention")}
+            </button>
           </Tooltip>
         )}
       </div>
@@ -629,24 +745,42 @@ function TreeNode({
           open
           startPath={node.isDir ? node.fullPath : node.fullPath.slice(0, node.fullPath.lastIndexOf("/"))}
           onClose={() => setMoveOpen(false)}
-          onSelect={(destDir) => { setMoveOpen(false); void moveTo(destDir); }}
+          onSelect={(destDir) => {
+            setMoveOpen(false);
+            void moveTo(destDir);
+          }}
         />
       )}
       {node.isDir && open && (
         <div>
           {creating && (
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 4, paddingLeft: 8 + (depth + 1) * 14, paddingRight: 8, paddingTop: 2, paddingBottom: 2 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 4,
+                paddingLeft: 8 + (depth + 1) * 14,
+                paddingRight: 8,
+                paddingTop: 2,
+                paddingBottom: 2,
+              }}
+            >
               <span style={{ flexShrink: 0, display: "flex", alignItems: "center", height: 20 }}>
-                {creating === "folder"
-                  ? <FolderIcon size={14} name={createName} />
-                  : getFileIcon(createName || "file", 14)}
+                {creating === "folder" ? (
+                  <FolderIcon size={14} name={createName} />
+                ) : (
+                  getFileIcon(createName || "file", 14)
+                )}
               </span>
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                 <input
                   autoFocus
                   value={createName}
                   placeholder={t("Name")}
-                  onChange={(e) => { setCreateName(e.target.value); setCreateError(null); }}
+                  onChange={(e) => {
+                    setCreateName(e.target.value);
+                    setCreateError(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -702,7 +836,16 @@ function TreeNode({
             />
           ))}
           {children.length === 0 && loaded && (
-            <div style={{ paddingLeft: 8 + (depth + 1) * 14, fontSize: 11, color: "var(--text-dim)", height: 22, display: "flex", alignItems: "center" }}>
+            <div
+              style={{
+                paddingLeft: 8 + (depth + 1) * 14,
+                fontSize: 11,
+                color: "var(--text-dim)",
+                height: 22,
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
               {t("empty")}
             </div>
           )}
@@ -712,7 +855,18 @@ function TreeNode({
   );
 }
 
-export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileMutated, onFileDeleted, collapseKey, onExpandedCountChange, activeFilePath = null, reveal = null }: Props) {
+export function FileExplorer({
+  cwd,
+  onOpenFile,
+  refreshKey,
+  onAtMention,
+  onFileMutated,
+  onFileDeleted,
+  collapseKey,
+  onExpandedCountChange,
+  activeFilePath = null,
+  reveal = null,
+}: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const access = useFileAccess();
@@ -725,21 +879,24 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
   const prevCwdRef = useRef<string | null>(null);
   const narrow = useShellNarrowLayout();
 
-  const handleRootDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault();
-    setRootDragOver(false);
-    if (readOnly || narrow) return;
-    const source = e.dataTransfer.getData(DRAG_MIME) || e.dataTransfer.getData("text/plain");
-    if (!source || source === cwd) return;
-    if (source.slice(0, source.lastIndexOf("/")) === cwd) return;
-    const res = await moveEntry(source, cwd);
-    if (!res.ok) {
-      toast.show({ kind: "error", message: res.error || t("Move failed") });
-      return;
-    }
-    toast.show({ kind: "success", message: t("Moved") });
-    onFileMutated?.();
-  }, [cwd, toast, t, onFileMutated, readOnly, narrow]);
+  const handleRootDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault();
+      setRootDragOver(false);
+      if (readOnly || narrow) return;
+      const source = e.dataTransfer.getData(DRAG_MIME) || e.dataTransfer.getData("text/plain");
+      if (!source || source === cwd) return;
+      if (source.slice(0, source.lastIndexOf("/")) === cwd) return;
+      const res = await moveEntry(source, cwd);
+      if (!res.ok) {
+        toast.show({ kind: "error", message: res.error || t("Move failed") });
+        return;
+      }
+      toast.show({ kind: "success", message: t("Moved") });
+      onFileMutated?.();
+    },
+    [cwd, toast, t, onFileMutated, readOnly, narrow],
+  );
 
   const prevCollapseKeyRef = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -769,7 +926,8 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
   const handleToggleExpanded = useCallback((fullPath: string, open: boolean) => {
     setExpandedPaths((prev) => {
       const next = new Set(prev);
-      if (open) next.add(fullPath); else next.delete(fullPath);
+      if (open) next.add(fullPath);
+      else next.delete(fullPath);
       return next;
     });
   }, []);
@@ -825,19 +983,11 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
   }, [expandedPaths, onExpandedCountChange]);
 
   if (loading) {
-    return (
-      <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>
-        {t("Loading files...")}
-      </div>
-    );
+    return <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>{t("Loading files...")}</div>;
   }
 
   if (error) {
-    return (
-      <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--error)" }}>
-        {error}
-      </div>
-    );
+    return <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--error)" }}>{error}</div>;
   }
 
   return (
@@ -852,7 +1002,9 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
         if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
         setRootDragOver(false);
       }}
-      onDrop={(e) => { void handleRootDrop(e); }}
+      onDrop={(e) => {
+        void handleRootDrop(e);
+      }}
       style={{
         minHeight: "100%",
         outline: rootDragOver ? "1px dashed var(--accent)" : "none",
@@ -881,9 +1033,7 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention, onFileM
           />
         ))}
         {roots.length === 0 && (
-          <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>
-            {t("No files found")}
-          </div>
+          <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>{t("No files found")}</div>
         )}
       </div>
     </div>

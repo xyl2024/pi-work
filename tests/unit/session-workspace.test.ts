@@ -83,8 +83,20 @@ describe("sessionWorkspaceReducer reorder", () => {
   it("moves a tab across several positions to the head and the tail", () => {
     let state = createSessionWorkspaceState({ withDraft: false });
     state = openTwo(state, "a", "b", "c", "d", "e");
-    expect(reorder(state, "session:d", 0).tabOrder).toEqual(["session:d", "session:a", "session:b", "session:c", "session:e"]);
-    expect(reorder(state, "session:b", 4).tabOrder).toEqual(["session:a", "session:c", "session:d", "session:e", "session:b"]);
+    expect(reorder(state, "session:d", 0).tabOrder).toEqual([
+      "session:d",
+      "session:a",
+      "session:b",
+      "session:c",
+      "session:e",
+    ]);
+    expect(reorder(state, "session:b", 4).tabOrder).toEqual([
+      "session:a",
+      "session:c",
+      "session:d",
+      "session:e",
+      "session:b",
+    ]);
   });
 
   it("clamps an out-of-range toIndex to the ends without corrupting state", () => {

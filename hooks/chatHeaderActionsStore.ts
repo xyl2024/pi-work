@@ -27,7 +27,7 @@ const listeners = new Set<() => void>();
 
 export function setChatHeaderActions(next: ChatHeaderActions | null, nextOwnerId?: string) {
   if (next === null && nextOwnerId && ownerId !== nextOwnerId) return;
-  const nextOwner = next === null ? null : nextOwnerId ?? null;
+  const nextOwner = next === null ? null : (nextOwnerId ?? null);
   if (isContentEqual(next, state) && ownerId === nextOwner) return;
   state = next;
   ownerId = nextOwner;

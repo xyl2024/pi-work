@@ -90,11 +90,7 @@ export function highlightLines(lines: string[], language: string | null): ReactN
 
 export type DiffSideKind = "add" | "del" | "context";
 
-export function highlightDiffLines(
-  texts: string[],
-  kinds: DiffSideKind[],
-  language: string | null,
-): ReactNode[][] {
+export function highlightDiffLines(texts: string[], kinds: DiffSideKind[], language: string | null): ReactNode[][] {
   if (!language || !refractor.registered(language)) {
     return texts.map((text) => (text ? [text] : []));
   }

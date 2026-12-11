@@ -10,11 +10,7 @@ interface PiExportOptions {
 }
 
 interface PiExportModule {
-  exportSessionToHtml(
-    sm: SessionManager,
-    state?: unknown,
-    options?: PiExportOptions | string,
-  ): Promise<string>;
+  exportSessionToHtml(sm: SessionManager, state?: unknown, options?: PiExportOptions | string): Promise<string>;
 }
 
 let cachedModule: PiExportModule | null = null;
@@ -39,19 +35,14 @@ function findPiExportHtmlPath(): string {
     if (parent === dir) break;
     dir = parent;
   }
-  throw new Error(
-    `Could not locate @earendil-works/pi-coding-agent/${PI_PACKAGE_REL} from ${process.cwd()}`,
-  );
+  throw new Error(`Could not locate @earendil-works/pi-coding-agent/${PI_PACKAGE_REL} from ${process.cwd()}`);
 }
 
 function loadPiExportModule(): Promise<PiExportModule> {
   if (cachedModule) return Promise.resolve(cachedModule);
   if (cachedPromise) return cachedPromise;
   const path = findPiExportHtmlPath();
-  const dynamicImport = new Function(
-    "p",
-    "return import(p);",
-  ) as (p: string) => Promise<PiExportModule>;
+  const dynamicImport = new Function("p", "return import(p);") as (p: string) => Promise<PiExportModule>;
   cachedPromise = dynamicImport(path).then((mod) => {
     cachedModule = mod;
     return mod;
@@ -74,10 +65,7 @@ export async function exportSessionHtmlViaPi(
     (sm as unknown as { leafId: string | null }).leafId = options.leafId;
   }
 
-  const tmpPath = join(
-    tmpdir(),
-    `pi-work-export-${randomBytes(8).toString("hex")}.html`,
-  );
+  const tmpPath = join(tmpdir(), `pi-work-export-${randomBytes(8).toString("hex")}.html`);
 
   try {
     await exportSessionToHtml(sm, undefined, {
@@ -88,7 +76,6 @@ export async function exportSessionHtmlViaPi(
   } finally {
     try {
       unlinkSync(tmpPath);
-    } catch {
-    }
+    } catch {}
   }
 }

@@ -121,9 +121,7 @@ describe("wechat inbound call attribution", () => {
       origin: { kind: "channel", channelId: "ch-1", provider: "wechat", name: "测试频道" },
     });
     expect(spec.prompt).toBe("hello");
-    expect(mocks.sendTextMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "channel reply", to: "u-1" }),
-    );
+    expect(mocks.sendTextMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "channel reply", to: "u-1" }));
     expect(mocks.rememberRecipient).toHaveBeenCalledWith("ch-1", "u-1");
   });
 

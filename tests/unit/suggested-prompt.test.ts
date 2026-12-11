@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AgentMessage,
-  AssistantContentBlock,
-  SessionEntry,
-  TextContent,
-} from "@/lib/shared/types";
+import type { AgentMessage, AssistantContentBlock, SessionEntry, TextContent } from "@/lib/shared/types";
 import {
   cleanSuggestion,
   decideNormalEnd,
@@ -184,12 +179,7 @@ function userEntry(id: string, parentId: string | null, text: string): SessionEn
   return { type: "message", id, parentId, timestamp, message };
 }
 
-function assistantEntry(
-  id: string,
-  parentId: string | null,
-  text: string,
-  stopReason?: string,
-): SessionEntry {
+function assistantEntry(id: string, parentId: string | null, text: string, stopReason?: string): SessionEntry {
   const content: AssistantContentBlock[] = text ? [textBlock(text)] : [toolCallBlock];
   const message: AgentMessage = {
     role: "assistant",
@@ -364,10 +354,7 @@ describe("extractSuggestedPromptContext", () => {
   });
 
   it("drops assistant rounds that did not end normally", () => {
-    const path = [
-      userEntry("u1", null, "Add retries"),
-      assistantEntry("a1", "u1", "Half an answer", "length"),
-    ];
+    const path = [userEntry("u1", null, "Add retries"), assistantEntry("a1", "u1", "Half an answer", "length")];
     expect(extractSuggestedPromptContext(path)).toEqual([{ role: "user", text: "Add retries" }]);
   });
 
@@ -392,9 +379,7 @@ describe("extractSuggestedPromptContext", () => {
       timestamp,
       message: { role: "user", content: "Plain string prompt" },
     };
-    expect(extractSuggestedPromptContext([plain])).toEqual([
-      { role: "user", text: "Plain string prompt" },
-    ]);
+    expect(extractSuggestedPromptContext([plain])).toEqual([{ role: "user", text: "Plain string prompt" }]);
   });
 
   it("joins multiple text blocks of one message", () => {
@@ -405,9 +390,7 @@ describe("extractSuggestedPromptContext", () => {
       timestamp,
       message: { role: "user", content: [textBlock("first"), textBlock("second")] },
     };
-    expect(extractSuggestedPromptContext([multi])).toEqual([
-      { role: "user", text: "first\nsecond" },
-    ]);
+    expect(extractSuggestedPromptContext([multi])).toEqual([{ role: "user", text: "first\nsecond" }]);
   });
 
   it("ignores compaction summaries and other non-message entries", () => {
@@ -429,9 +412,7 @@ describe("extractSuggestedPromptContext", () => {
 
   it("does not truncate long input", () => {
     const long = "x".repeat(5000);
-    expect(extractSuggestedPromptContext([userEntry("u1", null, long)])).toEqual([
-      { role: "user", text: long },
-    ]);
+    expect(extractSuggestedPromptContext([userEntry("u1", null, long)])).toEqual([{ role: "user", text: long }]);
   });
 
   it("keeps abandoned branches out of the context", () => {

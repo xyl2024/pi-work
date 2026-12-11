@@ -10,10 +10,7 @@ export interface ChannelWorkerHealthView {
   retryInMs: number | null;
 }
 
-export function channelWorkerHealthView(
-  health: ChannelWorkerHealth | null,
-  now: number,
-): ChannelWorkerHealthView {
+export function channelWorkerHealthView(health: ChannelWorkerHealth | null, now: number): ChannelWorkerHealthView {
   if (health === null) {
     return {
       alive: false,

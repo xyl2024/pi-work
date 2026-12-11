@@ -21,8 +21,7 @@ export function ProviderFields({
   nameError?: string;
 }) {
   const { t } = useI18n();
-  const set = <K extends keyof ProviderEntry>(k: K, v: ProviderEntry[K]) =>
-    onChange({ ...provider, [k]: v });
+  const set = <K extends keyof ProviderEntry>(k: K, v: ProviderEntry[K]) => onChange({ ...provider, [k]: v });
 
   return (
     <div className={styles.fields}>
@@ -35,7 +34,12 @@ export function ProviderFields({
 
       <FormSection title={t("Connection")}>
         <Field label={t("API")}>
-          <Select value={provider.api ?? "openai-completions"} onChange={(v) => set("api", v)} options={API_OPTIONS} required />
+          <Select
+            value={provider.api ?? "openai-completions"}
+            onChange={(v) => set("api", v)}
+            options={API_OPTIONS}
+            required
+          />
         </Field>
         <Field label={t("Base URL")}>
           <TextInput

@@ -18,11 +18,7 @@ let container: HTMLDivElement;
 let root: Root;
 let baseline: number;
 
-function HarnessView(props: {
-  scope: OverlayLayerScope;
-  harness: Harness;
-  initial: OverlayLayerId[];
-}) {
+function HarnessView(props: { scope: OverlayLayerScope; harness: Harness; initial: OverlayLayerId[] }) {
   const { scope, harness, initial } = props;
   const [open, setOpen] = useState<OverlayLayerId[]>(initial);
   harness.show = (layer) => setOpen((prev) => (prev.includes(layer) ? prev : [...prev, layer]));

@@ -4,12 +4,7 @@ import { DefaultResourceLoader, getAgentDir } from "@earendil-works/pi-coding-ag
 import { readConfig, writeConfig } from "@/lib/server/config";
 import { loadPiWorkSkills } from "@/lib/server/pi-work-skills";
 import { setFrontmatterEntry } from "@/lib/shared/skill-frontmatter";
-import type {
-  Skill,
-  SkillListResponse,
-  SkillToggleRequest,
-  SkillToggleResponse,
-} from "@/lib/shared/skills";
+import type { Skill, SkillListResponse, SkillToggleRequest, SkillToggleResponse } from "@/lib/shared/skills";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +43,7 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const body = await req.json() as SkillToggleRequest;
+    const body = (await req.json()) as SkillToggleRequest;
     const { cwd, filePath, disableModelInvocation } = body;
     if (!cwd || !filePath || typeof disableModelInvocation !== "boolean") {
       return NextResponse.json({ error: "cwd, filePath and disableModelInvocation are required" }, { status: 400 });
@@ -63,11 +58,7 @@ export async function PATCH(req: Request) {
     }
 
     const content = readFileSync(filePath, "utf-8");
-    const next = setFrontmatterEntry(
-      content,
-      "disable-model-invocation",
-      disableModelInvocation ? true : null,
-    );
+    const next = setFrontmatterEntry(content, "disable-model-invocation", disableModelInvocation ? true : null);
     if (next !== content) writeFileSync(filePath, next, "utf-8");
 
     const config = readConfig();

@@ -39,9 +39,7 @@ export function resolveSessionSandboxPolicy(sessionId: string): SessionSandboxSt
   return { policy: readSessionSandboxPolicy(sessionId), background: false };
 }
 
-export function resolveSessionSandboxPolicies(
-  sessionIds: readonly string[],
-): Record<string, SessionSandboxState> {
+export function resolveSessionSandboxPolicies(sessionIds: readonly string[]): Record<string, SessionSandboxState> {
   const subagentSnapshots = new Map<string, string | null>();
   for (const row of listSubagentChildConfigSnapshots()) {
     if (!subagentSnapshots.has(row.childSessionId)) {
@@ -81,14 +79,13 @@ export function resolveSessionSandboxPolicies(
   return resolved;
 }
 
-export function sessionSandboxFields(
-  state: SessionSandboxState | undefined,
-): { sandboxPolicy?: SandboxPolicy; background?: boolean } {
+export function sessionSandboxFields(state: SessionSandboxState | undefined): {
+  sandboxPolicy?: SandboxPolicy;
+  background?: boolean;
+} {
   if (!state) return {};
   return {
-    ...(!sameSandboxPolicy(state.policy, DEFAULT_SANDBOX_POLICY)
-      ? { sandboxPolicy: state.policy }
-      : {}),
+    ...(!sameSandboxPolicy(state.policy, DEFAULT_SANDBOX_POLICY) ? { sandboxPolicy: state.policy } : {}),
     ...(state.background ? { background: true } : {}),
   };
 }

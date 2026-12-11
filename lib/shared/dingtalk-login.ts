@@ -2,11 +2,7 @@ import type { DingTalkAuthSnapshot } from "./dingtalk-auth";
 
 export type DingTalkLoginPhase = "waiting" | "signed-in" | "failed";
 
-export const DINGTALK_LOGIN_PHASES: readonly DingTalkLoginPhase[] = [
-  "waiting",
-  "signed-in",
-  "failed",
-];
+export const DINGTALK_LOGIN_PHASES: readonly DingTalkLoginPhase[] = ["waiting", "signed-in", "failed"];
 
 export interface DingTalkLoginFrame {
   sessionId: number;

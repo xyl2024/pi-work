@@ -12,9 +12,9 @@ let dir: string;
 const originalLogFile = process.env.PI_WORK_LOG_FILE;
 process.env.PI_WORK_LOG_FILE = "off";
 
-let GET: typeof import("@/app/api/llm-audit/messages/[messageId]/request-body/route")["GET"];
-let insertProviderCall: typeof import("@/lib/server/llm-audit-db")["insertProviderCall"];
-let recordModelCall: typeof import("@/lib/server/token-audit-store")["recordModelCall"];
+let GET: (typeof import("@/app/api/llm-audit/messages/[messageId]/request-body/route"))["GET"];
+let insertProviderCall: (typeof import("@/lib/server/llm-audit-db"))["insertProviderCall"];
+let recordModelCall: (typeof import("@/lib/server/token-audit-store"))["recordModelCall"];
 
 function resetDbGlobals(): void {
   const g = globalThis as {

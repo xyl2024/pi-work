@@ -131,17 +131,10 @@ export function rightPanelWidth(layout: ShellLayout, state: ShellLayoutState): s
 }
 
 export function terminalMaxHeight(sizes: ShellLayoutSizes, viewportHeight: number): number {
-  return Math.max(
-    sizes.minTerminalHeight,
-    viewportHeight - SHELL_TERMINAL_VIEWPORT_HEADROOM - sizes.minChatHeight,
-  );
+  return Math.max(sizes.minTerminalHeight, viewportHeight - SHELL_TERMINAL_VIEWPORT_HEADROOM - sizes.minChatHeight);
 }
 
-export function clampTerminalHeight(
-  sizes: ShellLayoutSizes,
-  height: number,
-  viewportHeight: number,
-): number {
+export function clampTerminalHeight(sizes: ShellLayoutSizes, height: number, viewportHeight: number): number {
   return Math.min(Math.max(height, sizes.minTerminalHeight), terminalMaxHeight(sizes, viewportHeight));
 }
 
@@ -163,17 +156,9 @@ export function terminalRegionBox(
   return { flexGrow: 0, flexShrink: 0, flexBasis: state.terminalHeight };
 }
 
-export function resolveTerminalHeight(
-  sizes: ShellLayoutSizes,
-  stored: string | null,
-  viewportHeight: number,
-): number {
+export function resolveTerminalHeight(sizes: ShellLayoutSizes, stored: string | null, viewportHeight: number): number {
   const value = Number(stored);
-  if (
-    !Number.isFinite(value) ||
-    value < sizes.minTerminalHeight ||
-    value > terminalMaxHeight(sizes, viewportHeight)
-  ) {
+  if (!Number.isFinite(value) || value < sizes.minTerminalHeight || value > terminalMaxHeight(sizes, viewportHeight)) {
     return sizes.defaultTerminalHeight;
   }
   return value;

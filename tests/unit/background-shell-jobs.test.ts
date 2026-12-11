@@ -76,11 +76,23 @@ function jobIdOf(result: TextResult): string {
 }
 
 async function bash(params: Record<string, unknown>, sessionId: string, signal?: AbortSignal, cwd = CWD) {
-  return (await createPiWorkBashTool(cwd).execute!("call", params, signal, undefined, toolContext(sessionId, cwd))) as TextResult;
+  return (await createPiWorkBashTool(cwd).execute!(
+    "call",
+    params,
+    signal,
+    undefined,
+    toolContext(sessionId, cwd),
+  )) as TextResult;
 }
 
 async function powershell(params: Record<string, unknown>, sessionId: string, cwd = CWD) {
-  return (await createPiWorkPowerShellTool(cwd).execute!("call", params, undefined, undefined, toolContext(sessionId, cwd))) as TextResult;
+  return (await createPiWorkPowerShellTool(cwd).execute!(
+    "call",
+    params,
+    undefined,
+    undefined,
+    toolContext(sessionId, cwd),
+  )) as TextResult;
 }
 
 async function waitCommand(params: Record<string, unknown>, sessionId: string, signal?: AbortSignal) {
@@ -93,7 +105,10 @@ function sleep(ms: number): Promise<void> {
 
 describe("bash hands a slow command off to the background", () => {
   it("hands off instead of failing when the synchronous wait elapses", async () => {
-    const result = await bash({ command: "echo started; sleep 5", timeout: 0.2, description: "slow" }, session("handoff"));
+    const result = await bash(
+      { command: "echo started; sleep 5", timeout: 0.2, description: "slow" },
+      session("handoff"),
+    );
 
     expect(result.isError).toBeFalsy();
     const text = textOf(result);
@@ -106,7 +121,10 @@ describe("bash hands a slow command off to the background", () => {
 
   it("keeps the command running and collects output plus exit code through wait_command", async () => {
     const sessionId = session("collect");
-    const handed = await bash({ command: "sleep 0.4; echo done; exit 3", timeout: 0.1, description: "slow" }, sessionId);
+    const handed = await bash(
+      { command: "sleep 0.4; echo done; exit 3", timeout: 0.1, description: "slow" },
+      sessionId,
+    );
     const jobId = jobIdOf(handed);
 
     const finished = await waitCommand({ job_id: jobId, timeout: 5 }, sessionId);
@@ -136,7 +154,10 @@ describe("bash hands a slow command off to the background", () => {
 
   it("stops waiting when the call is aborted and keeps what it already has", async () => {
     const sessionId = session("wait-abort");
-    const handed = await bash({ command: "sleep 0.15; printf first; sleep 30", timeout: 0.05, description: "slow" }, sessionId);
+    const handed = await bash(
+      { command: "sleep 0.15; printf first; sleep 30", timeout: 0.05, description: "slow" },
+      sessionId,
+    );
     const jobId = jobIdOf(handed);
     const controller = new AbortController();
 
@@ -254,15 +275,13 @@ describe("bash keeps abort and spawn failures immediate", () => {
   });
 
   it("kills the command instead of handing it off when the call has no session", async () => {
-    const failure = await createPiWorkBashTool(CWD)
-      .execute!(
-        "call",
-        { command: "sleep 5", timeout: 0.05, description: "slow" },
-        undefined,
-        undefined,
-        undefined as unknown as ExtensionToolContext,
-      )
-      .catch((error: Error) => error);
+    const failure = await createPiWorkBashTool(CWD).execute!(
+      "call",
+      { command: "sleep 5", timeout: 0.05, description: "slow" },
+      undefined,
+      undefined,
+      undefined as unknown as ExtensionToolContext,
+    ).catch((error: Error) => error);
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toMatch(/timed out after/i);
@@ -273,9 +292,9 @@ describe("bash keeps abort and spawn failures immediate", () => {
   it("applies the same spawn failure rule to powershell", async () => {
     const missing = `${CWD}/does-not-exist-${Date.now()}`;
 
-    await expect(powershell({ command: "echo hi", timeout: 0.05, description: "x" }, session("pwsh"), missing)).rejects.toThrow(
-      /Working directory does not exist/,
-    );
+    await expect(
+      powershell({ command: "echo hi", timeout: 0.05, description: "x" }, session("pwsh"), missing),
+    ).rejects.toThrow(/Working directory does not exist/);
   });
 });
 
@@ -387,10 +406,12 @@ describe("wait_command", () => {
     vi.useFakeTimers();
     try {
       let settled = false;
-      const pending = waitCommand({ job_id: jobId, timeout: WAIT_COMMAND_MAX_TIMEOUT_SECONDS * 10 }, sessionId).then((result) => {
-        settled = true;
-        return result;
-      });
+      const pending = waitCommand({ job_id: jobId, timeout: WAIT_COMMAND_MAX_TIMEOUT_SECONDS * 10 }, sessionId).then(
+        (result) => {
+          settled = true;
+          return result;
+        },
+      );
 
       await vi.advanceTimersByTimeAsync(WAIT_COMMAND_MAX_TIMEOUT_SECONDS * 1000 - 1);
       expect(settled).toBe(false);
@@ -547,7 +568,10 @@ describe("wait_command cancel", () => {
 
   it("cancels a job that already exited without failing, keeping its output and exit code", async () => {
     const sessionId = session("cancel-finished");
-    const handed = await bash({ command: "sleep 0.1; echo done; exit 4", timeout: 0.02, description: "slow" }, sessionId);
+    const handed = await bash(
+      { command: "sleep 0.1; echo done; exit 4", timeout: 0.02, description: "slow" },
+      sessionId,
+    );
     const jobId = jobIdOf(handed);
     await vi.waitFor(async () => {
       const polled = await waitCommand({ job_id: jobId, timeout: 0 }, sessionId);
@@ -737,9 +761,10 @@ describe("per-session job limit", () => {
     await fillSessionWithJobs(sessionId);
 
     try {
-      const rejection = await bash({ command: "sleep 30 # ninth", timeout: 0.05, description: "slow" }, sessionId).catch(
-        (error: Error) => error,
-      );
+      const rejection = await bash(
+        { command: "sleep 30 # ninth", timeout: 0.05, description: "slow" },
+        sessionId,
+      ).catch((error: Error) => error);
 
       expect(rejection).toBeInstanceOf(Error);
       expect((rejection as Error).message).toContain(`${MAX_CONCURRENT_JOBS} background jobs`);
@@ -872,13 +897,18 @@ describe("deleting a session kills its background jobs", () => {
   });
 });
 
-describe("deleting a session through the session API", () => {  it("kills that session's running jobs and leaves other sessions alone", async () => {
+describe("deleting a session through the session API", () => {
+  it("kills that session's running jobs and leaves other sessions alone", async () => {
     const { deleteSession } = await import("@/lib/server/sessions/mutations");
     const { cacheSessionPath } = await import("@/lib/server/sessions/reader");
     const sessionId = session("deleted-session");
     const otherSessionId = session("surviving-session");
-    const doomedId = jobIdOf(await bash({ command: "sleep 30 # doomed", timeout: 0.05, description: "slow" }, sessionId));
-    const keptId = jobIdOf(await bash({ command: "sleep 30 # kept", timeout: 0.05, description: "slow" }, otherSessionId));
+    const doomedId = jobIdOf(
+      await bash({ command: "sleep 30 # doomed", timeout: 0.05, description: "slow" }, sessionId),
+    );
+    const keptId = jobIdOf(
+      await bash({ command: "sleep 30 # kept", timeout: 0.05, description: "slow" }, otherSessionId),
+    );
     const doomedPid = getBackgroundShellJobs().get(sessionId, doomedId)!.pid!;
     const keptPid = getBackgroundShellJobs().get(otherSessionId, keptId)!.pid!;
     const filePath = join(dataDir, `${sessionId}.jsonl`);

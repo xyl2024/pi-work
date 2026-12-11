@@ -45,12 +45,7 @@ export function SchedulerPanel({
     ) : selectedTaskId === null ? (
       <SchedulerSelectHint />
     ) : (
-      <SchedulerDetailPage
-        key={selectedTaskId}
-        taskId={selectedTaskId}
-        onOpenSession={onOpenSession}
-        onBack={onBack}
-      />
+      <SchedulerDetailPage key={selectedTaskId} taskId={selectedTaskId} onOpenSession={onOpenSession} onBack={onBack} />
     );
 
   return (

@@ -1,4 +1,10 @@
-import { applyChange as applyChangeInChanges, type ChangeDeps, type ChangeKind, type ChangePayloads, type ChangeResult } from "./changes";
+import {
+  applyChange as applyChangeInChanges,
+  type ChangeDeps,
+  type ChangeKind,
+  type ChangePayloads,
+  type ChangeResult,
+} from "./changes";
 import { reschedule as rescheduleLoop } from "./loop";
 import {
   readModelCatalog,

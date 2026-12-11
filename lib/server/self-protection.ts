@@ -52,7 +52,10 @@ function matchBroadKiller(cmd: string): string | null {
   return null;
 }
 
-export function matchSelfKillCommand(command: string, ctx: SelfKillContext = getOwnContext()): { reason: string } | null {
+export function matchSelfKillCommand(
+  command: string,
+  ctx: SelfKillContext = getOwnContext(),
+): { reason: string } | null {
   const cmd = command;
   if (SYSTEM_DOWN.test(cmd)) {
     return { reason: "system-level shutdown/reboot would terminate this server" };
@@ -61,7 +64,10 @@ export function matchSelfKillCommand(command: string, ctx: SelfKillContext = get
   if (broad) return { reason: broad };
 
   if (/run_pi[_-]work\.sh|pi-work-start/.test(cmd)) {
-    return { reason: "the pi-work launcher kills the process on the server port before restarting — running it here kills this server" };
+    return {
+      reason:
+        "the pi-work launcher kills the process on the server port before restarting — running it here kills this server",
+    };
   }
 
   if (KILL_TOKEN.test(cmd)) {
@@ -77,7 +83,11 @@ export function matchSelfKillCommand(command: string, ctx: SelfKillContext = get
     if (new RegExp(`\\b${ctx.port}\\b`).test(cmd)) {
       return { reason: `command kills the process listening on this server's port (${ctx.port})` };
     }
-    if (/\bkill\b[^;&|]*\s--\s+-\d/.test(cmd) || /\bkill\b\s+\S+\s+--\s+-\d/.test(cmd) || /\bkill\b\s+\S+\s+-\d/.test(cmd)) {
+    if (
+      /\bkill\b[^;&|]*\s--\s+-\d/.test(cmd) ||
+      /\bkill\b\s+\S+\s+--\s+-\d/.test(cmd) ||
+      /\bkill\b\s+\S+\s+-\d/.test(cmd)
+    ) {
       return { reason: "kill with a negative/-1 target takes down every process including this server" };
     }
     if (/\bkill\b(?:\s+-\w+)*\s+0\s*(?:$|[;|&])/.test(cmd)) {

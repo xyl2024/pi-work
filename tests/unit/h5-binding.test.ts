@@ -40,11 +40,7 @@ import {
   handleH5Unbind,
   releaseIdleH5Sessions,
 } from "@/lib/server/open-management/h5-service";
-import {
-  boundInstanceOf,
-  readH5SessionMapping,
-  writeH5SessionMapping,
-} from "@/lib/server/open-management/h5-sessions";
+import { boundInstanceOf, readH5SessionMapping, writeH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
 import { registerH5Instance } from "@/lib/server/open-management/h5-instances";
 import { releaseH5InstanceBinding } from "@/lib/server/open-management/h5-service";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
@@ -153,10 +149,7 @@ describe("h5 session binding", () => {
     registerH5Instance(slug, "i1");
 
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
-    const second = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i2", sessionId: "s1" }),
-      slug,
-    );
+    const second = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i2", sessionId: "s1" }), slug);
 
     expect(second.status).toBe(409);
     expect(await second.json()).toEqual({ error: "session_in_use" });
@@ -175,20 +168,14 @@ describe("h5 session binding", () => {
       source: "web",
     });
 
-    const takeover = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i2", sessionId: "s1" }),
-      slug,
-    );
+    const takeover = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i2", sessionId: "s1" }), slug);
 
     expect(takeover.status).toBe(200);
     expect(readH5SessionMapping(slug, "i2")?.sessionId).toBe("s1");
     expect(readH5SessionMapping(slug, "i1")).toBeNull();
     expect(boundInstanceOf(slug, "s1")).toBe("i2");
 
-    const third = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i3", sessionId: "s1" }),
-      slug,
-    );
+    const third = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i3", sessionId: "s1" }), slug);
     expect(third.status).toBe(409);
   });
 
@@ -198,10 +185,7 @@ describe("h5 session binding", () => {
     listOf(session({ id: "s1", cwd }));
 
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
-    const again = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }),
-      slug,
-    );
+    const again = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
 
     expect(again.status).toBe(200);
   });
@@ -211,14 +195,8 @@ describe("h5 session binding", () => {
     const slug = channelFor(cwd);
     listOf(session({ id: "elsewhere", cwd: "/work/other" }), session({ id: "hidden", cwd, assistant: true }));
 
-    const outside = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "elsewhere" }),
-      slug,
-    );
-    const hidden = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "hidden" }),
-      slug,
-    );
+    const outside = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "elsewhere" }), slug);
+    const hidden = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "hidden" }), slug);
 
     expect(outside.status).toBe(404);
     expect(await outside.json()).toEqual({ error: "session_not_found" });
@@ -254,10 +232,7 @@ describe("h5 session switching", () => {
     rpcMocks.getRpcSession.mockImplementation((id: string) => (id === "s1" ? first : undefined));
     await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s1" }), slug);
 
-    const switched = await handleH5Bind(
-      post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s2" }),
-      slug,
-    );
+    const switched = await handleH5Bind(post(`/api/h5/${slug}/bind`, { instance: "i1", sessionId: "s2" }), slug);
 
     expect(switched.status).toBe(200);
     expect(readH5SessionMapping(slug, "i1")?.sessionId).toBe("s2");

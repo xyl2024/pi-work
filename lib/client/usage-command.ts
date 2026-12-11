@@ -38,9 +38,7 @@ export function createUsageCommandController(port: UsageCommandPort): UsageComma
   let preparing = false;
 
   const findReusableDraft = (): UsageCommandTab | undefined =>
-    port.readSessionTabs().find(
-      (tab) => tab.kind === "draft" && !tab.dirty && !claimedTabIds.has(tab.tabId),
-    );
+    port.readSessionTabs().find((tab) => tab.kind === "draft" && !tab.dirty && !claimedTabIds.has(tab.tabId));
 
   const takePendingSend = (tabId: string): string | null => {
     const prompt = pendingByTab.get(tabId);

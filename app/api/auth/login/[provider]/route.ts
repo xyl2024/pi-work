@@ -11,10 +11,7 @@ function getCallbackRegistry() {
   return globalThis.__piLoginCallbacks;
 }
 
-export async function POST(
-  req: Request,
-  { params }: { params: Promise<{ provider: string }> }
-) {
+export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const { token, code } = (await req.json()) as { token?: string; code?: string };
 
@@ -36,10 +33,7 @@ export async function POST(
   return Response.json({ ok: true, provider });
 }
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ provider: string }> }
-) {
+export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
 
   const encoder = new TextEncoder();
@@ -111,57 +105,62 @@ export async function GET(
       const settings = SettingsManager.create(process.cwd(), getAgentDir());
 
       try {
-        await runtime.login(provider, "oauth", {
-          signal: abort.signal,
-          prompt: async (p) => {
-            if (p.type === "select") {
-              const request = createClientInputRequest();
+        await runtime.login(
+          provider,
+          "oauth",
+          {
+            signal: abort.signal,
+            prompt: async (p) => {
+              if (p.type === "select") {
+                const request = createClientInputRequest();
+                send(controller, {
+                  type: "select_request",
+                  message: p.message,
+                  options: p.options,
+                  token: request.token,
+                });
+                return (await request.promise) ?? "";
+              }
+              const request = getManualInputRequest();
               send(controller, {
-                type: "select_request",
+                type: "prompt_request",
                 message: p.message,
-                options: p.options,
+                placeholder: p.placeholder ?? null,
                 token: request.token,
               });
-              return (await request.promise) ?? "";
-            }
-            const request = getManualInputRequest();
-            send(controller, {
-              type: "prompt_request",
-              message: p.message,
-              placeholder: p.placeholder ?? null,
-              token: request.token,
-            });
-            return await request.promise;
+              return await request.promise;
+            },
+            notify: (event) => {
+              switch (event.type) {
+                case "auth_url":
+                  send(controller, {
+                    type: "auth",
+                    url: event.url,
+                    instructions: event.instructions ?? null,
+                  });
+                  break;
+                case "device_code":
+                  send(controller, {
+                    type: "device_code",
+                    userCode: event.userCode,
+                    verificationUri: event.verificationUri,
+                    intervalSeconds: event.intervalSeconds ?? null,
+                    expiresInSeconds: event.expiresInSeconds ?? null,
+                  });
+                  break;
+                case "progress":
+                  send(controller, { type: "progress", message: event.message });
+                  break;
+                case "info":
+                  send(controller, { type: "progress", message: event.message });
+                  break;
+              }
+            },
           },
-          notify: (event) => {
-            switch (event.type) {
-              case "auth_url":
-                send(controller, {
-                  type: "auth",
-                  url: event.url,
-                  instructions: event.instructions ?? null,
-                });
-                break;
-              case "device_code":
-                send(controller, {
-                  type: "device_code",
-                  userCode: event.userCode,
-                  verificationUri: event.verificationUri,
-                  intervalSeconds: event.intervalSeconds ?? null,
-                  expiresInSeconds: event.expiresInSeconds ?? null,
-                });
-                break;
-              case "progress":
-                send(controller, { type: "progress", message: event.message });
-                break;
-              case "info":
-                send(controller, { type: "progress", message: event.message });
-                break;
-            }
+          {
+            getDeviceId: () => settings.getOrCreateDeviceId(),
           },
-        }, {
-          getDeviceId: () => settings.getOrCreateDeviceId(),
-        });
+        );
 
         send(controller, { type: "success" });
       } catch (err) {

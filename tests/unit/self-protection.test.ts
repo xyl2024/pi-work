@@ -109,9 +109,14 @@ describe("matchSelfKillCommand", () => {
 
   it("uses the real process pid/port by default", () => {
     expect(_getOwnContext().pid).toBe(process.pid);
-    expect(matchSelfKillCommand(`kill -9 ${process.pid}`), "expected block (default ctx)").toMatchObject({ reason: expect.stringMatching(/PID/) });
+    expect(matchSelfKillCommand(`kill -9 ${process.pid}`), "expected block (default ctx)").toMatchObject({
+      reason: expect.stringMatching(/PID/),
+    });
     if (process.env.PORT) {
-      expect(matchSelfKillCommand(`fuser -k ${Number(process.env.PORT)}/tcp`), "expected block (default ctx port)").toMatchObject({ reason: expect.stringMatching(/port/) });
+      expect(
+        matchSelfKillCommand(`fuser -k ${Number(process.env.PORT)}/tcp`),
+        "expected block (default ctx port)",
+      ).toMatchObject({ reason: expect.stringMatching(/port/) });
     }
   });
 });

@@ -46,15 +46,12 @@ type UnmarkedTapTarget = { line: number; tag: string; surface: string };
 type JsxAttributes = ts.JsxAttributes | ts.JsxOpeningElement["attributes"];
 
 function hasAttribute(attributes: JsxAttributes, name: string): boolean {
-  return attributes.properties.some(
-    (property) => ts.isJsxAttribute(property) && property.name.getText() === name,
-  );
+  return attributes.properties.some((property) => ts.isJsxAttribute(property) && property.name.getText() === name);
 }
 
 function stringAttribute(attributes: JsxAttributes, name: string): string | null {
   const property = attributes.properties.find(
-    (candidate): candidate is ts.JsxAttribute =>
-      ts.isJsxAttribute(candidate) && candidate.name.getText() === name,
+    (candidate): candidate is ts.JsxAttribute => ts.isJsxAttribute(candidate) && candidate.name.getText() === name,
   );
   const initializer = property?.initializer;
   return initializer && ts.isStringLiteral(initializer) ? initializer.text : null;
@@ -254,8 +251,8 @@ describe("unmarkedTapTargetsIn", () => {
       "  return (",
       "    <div data-hit-surface>",
       '      <button data-hit aria-label="Close">x</button>',
-      '      <div data-hit onClick={() => open()}>',
-      '        <span data-hit>label</span>',
+      "      <div data-hit onClick={() => open()}>",
+      "        <span data-hit>label</span>",
       "      </div>",
       "    </div>",
       "  );",

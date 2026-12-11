@@ -24,24 +24,28 @@ function writeSession(id: string, options: FixtureOptions = {}): string {
   const cwd = options.cwd ?? CWD;
   const markerLines = [
     ...(options.source
-      ? [{
-          type: "custom",
-          id: `${id}-source`,
-          parentId: null,
-          timestamp: "2026-03-02T00:00:00.100Z",
-          customType: "pi_work_session_source",
-          data: { version: 1, source: options.source },
-        }]
+      ? [
+          {
+            type: "custom",
+            id: `${id}-source`,
+            parentId: null,
+            timestamp: "2026-03-02T00:00:00.100Z",
+            customType: "pi_work_session_source",
+            data: { version: 1, source: options.source },
+          },
+        ]
       : []),
     ...(options.assistant
-      ? [{
-          type: "custom",
-          id: `${id}-assistant`,
-          parentId: options.source ? `${id}-source` : null,
-          timestamp: "2026-03-02T00:00:00.200Z",
-          customType: "pi_work_assistant_session",
-          data: { version: 1 },
-        }]
+      ? [
+          {
+            type: "custom",
+            id: `${id}-assistant`,
+            parentId: options.source ? `${id}-source` : null,
+            timestamp: "2026-03-02T00:00:00.200Z",
+            customType: "pi_work_assistant_session",
+            data: { version: 1 },
+          },
+        ]
       : []),
   ];
   const parentId = markerLines.length > 0 ? markerLines[markerLines.length - 1].id : null;
@@ -188,9 +192,7 @@ describe("session list source filter", () => {
     writeSession("h5-session", { source: "h5" });
     writeSession("scheduled-session", { source: "scheduled" });
 
-    const all = await listSessions(
-      `cwd=${encodeURIComponent(CWD)}&sources=web,h5,scheduled,subagent&limit=50`,
-    );
+    const all = await listSessions(`cwd=${encodeURIComponent(CWD)}&sources=web,h5,scheduled,subagent&limit=50`);
     expect(all.status).toBe(200);
     expect(idsOf(all.body)).toEqual(["h5-session", "scheduled-session"]);
 
@@ -216,9 +218,7 @@ describe("workspace list source filter", () => {
     const body = (await ok.json()) as { workspaces: Array<{ cwd: string }> };
     expect(body.workspaces.map((workspace) => workspace.cwd).sort()).toEqual([CWD, OTHER_CWD].sort());
 
-    const filtered = await getWorkspaces(
-      new Request(`http://localhost/api/workspaces?sources=web,h5&limit=all`),
-    );
+    const filtered = await getWorkspaces(new Request(`http://localhost/api/workspaces?sources=web,h5&limit=all`));
     const filteredBody = (await filtered.json()) as { workspaces: Array<{ cwd: string }> };
     expect(filteredBody.workspaces.map((workspace) => workspace.cwd)).toEqual([CWD]);
 

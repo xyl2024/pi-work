@@ -15,10 +15,7 @@ const WORKSPACE_WRITE: ResolvedSandboxPolicy = resolveSandboxPolicy(
   { mode: "workspace-write", approval: "ask" },
   PROJECT,
 );
-const READ_ONLY: ResolvedSandboxPolicy = resolveSandboxPolicy(
-  { mode: "read-only", approval: "ask" },
-  PROJECT,
-);
+const READ_ONLY: ResolvedSandboxPolicy = resolveSandboxPolicy({ mode: "read-only", approval: "ask" }, PROJECT);
 
 function verdict(backend: string | null, stderrTail: string, policy: ResolvedSandboxPolicy = WORKSPACE_WRITE) {
   return classifySandboxStderr(backend, stderrTail, policy);
@@ -37,8 +34,9 @@ describe("sandbox stderr classification", () => {
   });
 
   it("does not read a plain permission error as a seatbelt denial", () => {
-    expect(verdict("seatbelt", "chmod: changing permissions of '/Users/me/project/tool.sh': Operation not permitted\n"))
-      .toBe("none");
+    expect(
+      verdict("seatbelt", "chmod: changing permissions of '/Users/me/project/tool.sh': Operation not permitted\n"),
+    ).toBe("none");
     expect(verdict("seatbelt", "bash: fork: retry: Operation not permitted\n")).toBe("none");
     expect(verdict("seatbelt", "git: 'push' is not a git command. See 'git --help'.\n")).toBe("none");
   });
@@ -49,9 +47,7 @@ describe("sandbox stderr classification", () => {
   });
 
   it("tells a broken backend apart from a denial", () => {
-    expect(verdict("bwrap", "bwrap: Creating new namespace failed: Operation not permitted\n")).toBe(
-      "backend-failed",
-    );
+    expect(verdict("bwrap", "bwrap: Creating new namespace failed: Operation not permitted\n")).toBe("backend-failed");
     expect(verdict("seatbelt", "sandbox-exec: execvp() of '/bin/bash' failed: No such file or directory\n")).toBe(
       "backend-failed",
     );
@@ -79,12 +75,8 @@ describe("model-facing sandbox text", () => {
 
     expect(shellNote).toBe(sandboxDenialText("workspace-write"));
     expect(fileMessage.startsWith(sandboxDenialText("workspace-write"))).toBe(true);
-    expect(sandboxDenialMarker("workspace-write")).toBe(
-      "[sandbox: file access denied under workspace-write mode]",
-    );
-    expect(sandboxDenialText("read-only")).toBe(
-      `${sandboxDenialMarker("read-only")} ${SANDBOX_DENIAL_RETRY_HINT}`,
-    );
+    expect(sandboxDenialMarker("workspace-write")).toBe("[sandbox: file access denied under workspace-write mode]");
+    expect(sandboxDenialText("read-only")).toBe(`${sandboxDenialMarker("read-only")} ${SANDBOX_DENIAL_RETRY_HINT}`);
   });
 
   it("refuses the command outright when the platform has no backend", () => {

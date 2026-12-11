@@ -52,9 +52,7 @@ export function resolveModelCallContext(context?: unknown): ModelCallContext | n
   const detectedPurpose = summarizationPurpose(context);
   const store = getLlmAuditAls().getStore();
   if (!store) {
-    return detectedPurpose
-      ? { sessionId: null, source: "unknown", purpose: detectedPurpose }
-      : null;
+    return detectedPurpose ? { sessionId: null, source: "unknown", purpose: detectedPurpose } : null;
   }
   const source = isCallSource(store.source) ? store.source : "unknown";
   return {
@@ -67,8 +65,7 @@ export function resolveModelCallContext(context?: unknown): ModelCallContext | n
 function addHost(baseUrl: string): void {
   try {
     getHosts().add(new URL(baseUrl).hostname);
-  } catch {
-  }
+  } catch {}
 }
 
 export function collectProviderHosts(runtime: ModelRuntime): void {
@@ -189,8 +186,7 @@ async function readBodyBounded(response: Response, maxBytes: number): Promise<st
         }
       }
     }
-  } catch {
-  }
+  } catch {}
   if (chunks.length === 0) return "";
   return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
 }
@@ -246,7 +242,13 @@ export async function refreshAuditModelRuntime(options: { providers?: string[] }
 
 function observeEmptySseTerminal(
   response: Response,
-  meta: { sessionId: string | null; provider: string | null; modelId: string | null; api: string | null; attempt: number },
+  meta: {
+    sessionId: string | null;
+    provider: string | null;
+    modelId: string | null;
+    api: string | null;
+    attempt: number;
+  },
 ): void {
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("text/event-stream") || !response.body) return;
@@ -286,8 +288,7 @@ function observeEmptySseTerminal(
         if (typeof event.status === "string" && ["completed", "incomplete", "cancelled"].includes(event.status)) {
           terminalReasons.add(event.status);
         }
-      } catch {
-      }
+      } catch {}
     };
 
     try {
@@ -322,10 +323,7 @@ export function installLlmFetchAudit(): void {
   const originalFetch = globalThis.__piLlmFetchOrig;
   if (typeof originalFetch !== "function") return;
 
-  globalThis.fetch = async function llmAuditFetch(
-    input: RequestInfo | URL,
-    init?: RequestInit,
-  ): Promise<Response> {
+  globalThis.fetch = async function llmAuditFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     let url: URL | null = null;
     try {
       url = input instanceof URL ? input : typeof input === "string" ? new URL(input) : new URL(input.url);
@@ -360,8 +358,7 @@ export function installLlmFetchAudit(): void {
       if (!response.ok) {
         try {
           responseBody = await readBodyBounded(response.clone(), MAX_ERROR_BODY_BYTES);
-        } catch {
-        }
+        } catch {}
       }
       try {
         insertProviderCall({

@@ -2,26 +2,11 @@ export type Range = "today" | "7d" | "30d" | "all";
 export type GroupBy = "none" | "session" | "model" | "day" | "hour";
 
 export type CallSource =
-  | "user"
-  | "scheduled"
-  | "subagent"
-  | "h5"
-  | "dreaming"
-  | "channel"
-  | "direct"
-  | "btw"
-  | "unknown";
+  "user" | "scheduled" | "subagent" | "h5" | "dreaming" | "channel" | "direct" | "btw" | "unknown";
 export type Source = CallSource;
 
 export type CallPurpose =
-  | "chat"
-  | "channel"
-  | "compaction"
-  | "branch-summary"
-  | "translation"
-  | "auto-name"
-  | "suggested-prompt"
-  | "unknown";
+  "chat" | "channel" | "compaction" | "branch-summary" | "translation" | "auto-name" | "suggested-prompt" | "unknown";
 
 export interface ModelCallCommandOptions {
   purpose?: CallPurpose;

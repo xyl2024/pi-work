@@ -1,15 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import {
-  synthesizeReadAloud,
-  type ReadAloudSynthesisResult,
-} from "@/lib/client/read-aloud-io";
-import {
-  READ_ALOUD_RETRY_DELAY_MS,
-  isReadAloudRetryableError,
-  type ReadAloudErrorCode,
-} from "@/lib/shared/read-aloud";
+import { synthesizeReadAloud, type ReadAloudSynthesisResult } from "@/lib/client/read-aloud-io";
+import { READ_ALOUD_RETRY_DELAY_MS, isReadAloudRetryableError, type ReadAloudErrorCode } from "@/lib/shared/read-aloud";
 
 export type ReadAloudPhase = "idle" | "synthesizing" | "playing" | "paused";
 
@@ -30,10 +23,7 @@ export interface ReadAloudAudio {
   onerror: (() => void) | null;
 }
 
-export type ReadAloudSynthesizer = (
-  text: string,
-  signal: AbortSignal,
-) => Promise<ReadAloudSynthesisResult>;
+export type ReadAloudSynthesizer = (text: string, signal: AbortSignal) => Promise<ReadAloudSynthesisResult>;
 
 export type ReadAloudRetryWait = (signal: AbortSignal) => Promise<boolean>;
 
@@ -199,11 +189,7 @@ export function createReadAloudPlayer(options: ReadAloudPlayerOptions = {}): Rea
   return {
     toggle(key, text) {
       if (snapshot.phase === "synthesizing" && snapshot.key === key) return;
-      if (
-        audio &&
-        (snapshot.phase === "playing" || snapshot.phase === "paused") &&
-        snapshot.key === key
-      ) {
+      if (audio && (snapshot.phase === "playing" || snapshot.phase === "paused") && snapshot.key === key) {
         if (snapshot.phase === "playing") {
           audio.pause();
           patch({ phase: "paused" });
@@ -245,9 +231,5 @@ function getServerSnapshot(): ReadAloudSnapshot {
 }
 
 export function useReadAloud(): ReadAloudSnapshot {
-  return useSyncExternalStore(
-    readAloudPlayer.subscribe,
-    readAloudPlayer.getSnapshot,
-    getServerSnapshot,
-  );
+  return useSyncExternalStore(readAloudPlayer.subscribe, readAloudPlayer.getSnapshot, getServerSnapshot);
 }

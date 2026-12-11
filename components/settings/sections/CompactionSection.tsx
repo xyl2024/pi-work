@@ -8,11 +8,7 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { NumericField } from "@/components/ui/NumericField";
 import { SecondaryButton } from "../controls";
 import { SettingsGroup, SettingsNote, SettingsRow } from "../rows";
-import {
-  COMPACTION_LIMITS,
-  DEFAULT_AGENT_COMPACTION,
-  type CompactionConfig,
-} from "@/lib/shared/agent-settings-types";
+import { COMPACTION_LIMITS, DEFAULT_AGENT_COMPACTION, type CompactionConfig } from "@/lib/shared/agent-settings-types";
 import type { SettingsPageDataCache } from "@/lib/client/settings-page-cache";
 import { useSettingsPageData } from "../use-page-data";
 
@@ -34,34 +30,38 @@ export function CompactionSection({ pageCache }: { pageCache: SettingsPageDataCa
   const [resetting, setResetting] = useState(false);
   const [resetOk, flashResetOk] = useTransientFlag();
 
-  const push = useCallback(async (
-    next: Partial<CompactionConfig>,
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (!compactionConfig) return { ok: false, error: t("Compaction config not loaded") };
-    const merged: CompactionConfig = { ...compactionConfig, ...next };
-    try {
-      const res = await fetch("/api/agent-settings/compaction", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(merged),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+  const push = useCallback(
+    async (next: Partial<CompactionConfig>): Promise<{ ok: boolean; error?: string }> => {
+      if (!compactionConfig) return { ok: false, error: t("Compaction config not loaded") };
+      const merged: CompactionConfig = { ...compactionConfig, ...next };
+      try {
+        const res = await fetch("/api/agent-settings/compaction", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(merged),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+        }
+        mutate(merged);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
-      mutate(merged);
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
-    }
-  }, [compactionConfig, t, mutate]);
+    },
+    [compactionConfig, t, mutate],
+  );
 
-  const commit = useCallback(async (next: Partial<CompactionConfig>) => {
-    const result = await push(next);
-    if (!result.ok) {
-      toast.show({ kind: "error", message: result.error ?? t("Failed to save compaction config") });
-    }
-  }, [push, t, toast]);
+  const commit = useCallback(
+    async (next: Partial<CompactionConfig>) => {
+      const result = await push(next);
+      if (!result.ok) {
+        toast.show({ kind: "error", message: result.error ?? t("Failed to save compaction config") });
+      }
+    },
+    [push, t, toast],
+  );
 
   const handleReset = useCallback(async () => {
     setResetting(true);
@@ -93,7 +93,7 @@ export function CompactionSection({ pageCache }: { pageCache: SettingsPageDataCa
 
   return (
     <SettingsGroup
-      action={(
+      action={
         <SecondaryButton
           onClick={() => void handleReset()}
           disabled={resetting || resetOk}
@@ -101,7 +101,7 @@ export function CompactionSection({ pageCache }: { pageCache: SettingsPageDataCa
         >
           {resetOk ? t("Saved") : t("Reset to defaults")}
         </SecondaryButton>
-      )}
+      }
     >
       <SettingsRow
         title={t("Auto compaction")}
@@ -123,7 +123,9 @@ export function CompactionSection({ pageCache }: { pageCache: SettingsPageDataCa
       >
         <NumericField
           value={compactionConfig.reserveTokens}
-          onCommit={(next) => { if (next !== null) void commit({ reserveTokens: next }); }}
+          onCommit={(next) => {
+            if (next !== null) void commit({ reserveTokens: next });
+          }}
           min={COMPACTION_LIMITS.reserveTokens.min}
           max={COMPACTION_LIMITS.reserveTokens.max}
           placeholder={String(DEFAULT_AGENT_COMPACTION.reserveTokens)}
@@ -140,7 +142,9 @@ export function CompactionSection({ pageCache }: { pageCache: SettingsPageDataCa
       >
         <NumericField
           value={compactionConfig.keepRecentTokens}
-          onCommit={(next) => { if (next !== null) void commit({ keepRecentTokens: next }); }}
+          onCommit={(next) => {
+            if (next !== null) void commit({ keepRecentTokens: next });
+          }}
           min={COMPACTION_LIMITS.keepRecentTokens.min}
           max={COMPACTION_LIMITS.keepRecentTokens.max}
           placeholder={String(DEFAULT_AGENT_COMPACTION.keepRecentTokens)}
@@ -148,9 +152,7 @@ export function CompactionSection({ pageCache }: { pageCache: SettingsPageDataCa
         />
       </SettingsRow>
 
-      <SettingsNote>
-        {t("Applies to new sessions only — active sessions keep their current settings.")}
-      </SettingsNote>
+      <SettingsNote>{t("Applies to new sessions only — active sessions keep their current settings.")}</SettingsNote>
     </SettingsGroup>
   );
 }

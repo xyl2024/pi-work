@@ -20,9 +20,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Directory does not exist: ${cwd}` }, { status: 400 });
     }
 
-    const available = resolveAgentRuntimeMode() === "in-process"
-      ? (await import("@/lib/server/tool-catalog")).listDeclarableTools({ cwd, source })
-      : await readAgentHostToolCatalog({ cwd, source });
+    const available =
+      resolveAgentRuntimeMode() === "in-process"
+        ? (await import("@/lib/server/tool-catalog")).listDeclarableTools({ cwd, source })
+        : await readAgentHostToolCatalog({ cwd, source });
 
     log.info("tool catalog listed", {
       cwd,

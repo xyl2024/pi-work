@@ -1,7 +1,4 @@
-import {
-  CHANNEL_SANDBOX_OPTIONS,
-  type ChannelExecutionConfig,
-} from "./channel-execution-config";
+import { CHANNEL_SANDBOX_OPTIONS, type ChannelExecutionConfig } from "./channel-execution-config";
 import { sameSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
 import type { ToolSelection } from "./types";
 
@@ -134,10 +131,7 @@ function changeText(change: ChannelConfigChange, t: ChannelConfigTranslate): str
   }
 }
 
-export function formatChannelConfigChange(
-  change: ChannelConfigChange,
-  t: ChannelConfigTranslate,
-): string {
+export function formatChannelConfigChange(change: ChannelConfigChange, t: ChannelConfigTranslate): string {
   return t("channels.configChangeLine", {
     field: t(FIELD_LABEL_KEY[change.field]),
     change: changeText(change, t),

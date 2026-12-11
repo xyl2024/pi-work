@@ -51,10 +51,7 @@ function textOf(result: { content: ReadonlyArray<{ type: string; text?: string }
   return result.content.map((part) => part.text ?? "").join("\n");
 }
 
-function toolWith(input: {
-  policy: SandboxPolicy;
-  backends?: SandboxBackends;
-}) {
+function toolWith(input: { policy: SandboxPolicy; backends?: SandboxBackends }) {
   return createPiWorkBashTool(CWD, {
     sandboxPolicy: () => input.policy,
     ...(input.backends ? { sandboxBackends: input.backends } : {}),
@@ -223,7 +220,9 @@ describe("commands run through the sandbox backend", () => {
       sessionId,
     );
     const jobId = /job-\d+/.exec(textOf(handed))?.[0];
-    const job = getBackgroundShellJobs().list(sessionId).find((candidate) => candidate.id === jobId);
+    const job = getBackgroundShellJobs()
+      .list(sessionId)
+      .find((candidate) => candidate.id === jobId);
 
     expect(job?.sandbox?.mode).toBe("workspace-write");
     expect(job?.sandbox?.writableRoots.kind).toBe("within");

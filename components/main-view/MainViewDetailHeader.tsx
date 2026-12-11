@@ -30,11 +30,7 @@ export function MainViewDetailHeader({
         {onBack !== null && <MainViewBackButton onBack={onBack} />}
         {icon !== null && <span className={styles.detailIcon}>{icon}</span>}
         <Tooltip content={title}>
-          <span
-            className={mono ? `${styles.detailTitle} ${styles.detailMono}` : styles.detailTitle}
-          >
-            {title}
-          </span>
+          <span className={mono ? `${styles.detailTitle} ${styles.detailMono}` : styles.detailTitle}>{title}</span>
         </Tooltip>
         {badge !== null && <span className={styles.detailBadge}>{badge}</span>}
         {actions !== null && <div className={styles.detailActions}>{actions}</div>}

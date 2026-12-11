@@ -7,10 +7,7 @@ import {
   readDingTalkLogin,
   startDingTalkLogin,
 } from "@/lib/server/dingtalk/login";
-import type {
-  DingTalkDwsGateway,
-  DingTalkDwsStreamOptions,
-} from "@/lib/server/dingtalk/dws";
+import type { DingTalkDwsGateway, DingTalkDwsStreamOptions } from "@/lib/server/dingtalk/dws";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 import type { DingTalkDwsExit } from "@/lib/server/dingtalk/dws";
 import { selectDingTalkLoginDisplay } from "@/lib/shared/dingtalk-login";
@@ -54,9 +51,7 @@ function fakeDws(auth: DingTalkDwsOutput = SIGNED_OUT) {
     });
     return { exited, cancel };
   });
-  const run = vi.fn(async (argv: readonly string[]) =>
-    argv.includes("--version") ? VERSION : auth,
-  );
+  const run = vi.fn(async (argv: readonly string[]) => (argv.includes("--version") ? VERSION : auth));
   return { dws: { run, stream } as unknown as DingTalkDwsGateway, streams };
 }
 
@@ -220,9 +215,7 @@ describe("dingtalk device login display", () => {
     );
 
     expect(display.code).toBe("WXYZ-9876");
-    expect(display.url).toBe(
-      "https://login.dingtalk.com/device/verify.htm?user_code=WXYZ-9876&state=abc",
-    );
+    expect(display.url).toBe("https://login.dingtalk.com/device/verify.htm?user_code=WXYZ-9876&state=abc");
   });
 
   it("reads a code printed after a chinese label", () => {

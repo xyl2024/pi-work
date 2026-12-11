@@ -68,9 +68,7 @@ export function useImageAttachments(): UseImageAttachmentsResult {
       const imageItems = items.filter((item) => item.type.startsWith("image/"));
       if (!imageItems.length) return;
       e.preventDefault();
-      const files = imageItems
-        .map((item) => item.getAsFile())
-        .filter((f): f is File => f !== null);
+      const files = imageItems.map((item) => item.getAsFile()).filter((f): f is File => f !== null);
       void processImageFiles(files);
     },
     [processImageFiles],

@@ -4,10 +4,7 @@ import { getRun } from "@/lib/server/scheduler/store";
 
 const log = createLogger("api/scheduled-tasks/run");
 
-export async function GET(
-  _req: Request,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function GET(_req: Request, { params }: { params: Promise<{ runId: string }> }) {
   const startedAt = Date.now();
   try {
     const { runId } = await params;

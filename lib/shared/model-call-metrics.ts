@@ -2,15 +2,7 @@ import type { CallSource, CallStatus, MessageCallMetrics } from "./token-audit-t
 
 export const MIN_GENERATION_WINDOW_MS = 200;
 
-const CALL_SOURCES = new Set<CallSource>([
-  "user",
-  "scheduled",
-  "subagent",
-  "h5",
-  "direct",
-  "btw",
-  "unknown",
-]);
+const CALL_SOURCES = new Set<CallSource>(["user", "scheduled", "subagent", "h5", "direct", "btw", "unknown"]);
 
 export function isCallSource(value: string | null | undefined): value is CallSource {
   return typeof value === "string" && CALL_SOURCES.has(value as CallSource);
@@ -55,9 +47,7 @@ export function deriveCallThroughput(facts: CallMetricFacts): CallThroughput {
       ? (tokens * 1000) / facts.generationDurationMs
       : null;
   const endToEndTps =
-    completed && hasUsage && isValidDurationMs(facts.durationMs)
-      ? (tokens * 1000) / facts.durationMs
-      : null;
+    completed && hasUsage && isValidDurationMs(facts.durationMs) ? (tokens * 1000) / facts.durationMs : null;
   return { generationTps, endToEndTps };
 }
 
@@ -66,9 +56,7 @@ export interface CallMetricsAggregate {
   generationTps: number | null;
 }
 
-export function aggregateCallMetrics(
-  calls: readonly MessageCallMetrics[],
-): CallMetricsAggregate | null {
+export function aggregateCallMetrics(calls: readonly MessageCallMetrics[]): CallMetricsAggregate | null {
   if (calls.length === 0) return null;
   let ttftSum = 0;
   let ttftCount = 0;
@@ -81,10 +69,7 @@ export function aggregateCallMetrics(
     }
     if (call.status !== "completed") continue;
     if (!isValidTokenCount(call.outputTokens)) continue;
-    if (
-      typeof call.generationDurationMs !== "number" ||
-      call.generationDurationMs < MIN_GENERATION_WINDOW_MS
-    ) {
+    if (typeof call.generationDurationMs !== "number" || call.generationDurationMs < MIN_GENERATION_WINDOW_MS) {
       continue;
     }
     tokens += call.outputTokens;

@@ -27,12 +27,15 @@ export function formatTime(ts?: number): string | null {
   if (!ts) return null;
   const d = new Date(ts);
   const now = new Date();
-  const isToday = d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
+  const isToday =
+    d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
   const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   if (isToday) return time;
-  const date = d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() !== now.getFullYear() ? "numeric" : undefined });
+  const date = d.toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+    year: d.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+  });
   return `${date} ${time}`;
 }
 
@@ -64,7 +67,11 @@ export function highlightKeywords(text: string, keywords?: string[], isSearchMat
     if (match.index > lastIndex) {
       parts.push(text.slice(lastIndex, match.index));
     }
-    parts.push(<mark key={key++} className="search-highlight">{match[0]}</mark>);
+    parts.push(
+      <mark key={key++} className="search-highlight">
+        {match[0]}
+      </mark>,
+    );
     lastIndex = regex.lastIndex;
   }
   if (lastIndex < text.length) {
@@ -81,7 +88,11 @@ export function highlightTextAsHtml(text: string, keywords?: string[], isSearchM
   return text.replace(regex, (match) => `<mark class="search-highlight">${match}</mark>`);
 }
 
-function MarkdownCode({ className, children, ...props }: { className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+function MarkdownCode({
+  className,
+  children,
+  ...props
+}: { className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
   const { isStreaming } = useMarkdownRuntime();
   const piWorkUiReply = usePiWorkUiReply();
   const lang = className?.replace("language-", "") ?? "";
@@ -101,7 +112,14 @@ function MarkdownCode({ className, children, ...props }: { className?: string; c
       return <DiffBlock key={raw} code={raw.replace(/\n$/, "")} isStreaming={isStreaming} />;
     }
     if (lang === "pi-work-ui") {
-      return <PiWorkUiLegacyBlock key={raw} source={raw.replace(/\n$/, "")} isStreaming={isStreaming} onReply={piWorkUiReply ?? undefined} />;
+      return (
+        <PiWorkUiLegacyBlock
+          key={raw}
+          source={raw.replace(/\n$/, "")}
+          isStreaming={isStreaming}
+          onReply={piWorkUiReply ?? undefined}
+        />
+      );
     }
     return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} isStreaming={isStreaming} />;
   }
@@ -160,37 +178,41 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
           href={href}
           className={["markdown-file-link", props.className].filter(Boolean).join(" ")}
           style={{ cursor: "pointer", ...props.style }}
-          onContextMenu={contextMenu ? (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            const { clientX: x, clientY: y, currentTarget: triggerElement } = event;
-            void handler
-              .isDirectory(target.path)
-              .catch(() => false)
-              .then((isDir) => {
-                const downloadItem = {
-                  key: "download",
-                  label: t("Download"),
-                  onSelect: () => downloadFile(target.path, target.name),
-                };
-                const openItem = {
-                  key: "open",
-                  label: t("Open in panel"),
-                  onSelect: () => handler.openFile(target.path, target.name, line),
-                };
-                const revealItem = {
-                  key: "reveal",
-                  label: t("Reveal in explorer"),
-                  onSelect: () => handler.revealInExplorer?.(target.path),
-                };
-                contextMenu.open({
-                  x,
-                  y,
-                  triggerElement,
-                  items: isDir ? [downloadItem, revealItem] : [downloadItem, openItem],
-                });
-              });
-          } : undefined}
+          onContextMenu={
+            contextMenu
+              ? (event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const { clientX: x, clientY: y, currentTarget: triggerElement } = event;
+                  void handler
+                    .isDirectory(target.path)
+                    .catch(() => false)
+                    .then((isDir) => {
+                      const downloadItem = {
+                        key: "download",
+                        label: t("Download"),
+                        onSelect: () => downloadFile(target.path, target.name),
+                      };
+                      const openItem = {
+                        key: "open",
+                        label: t("Open in panel"),
+                        onSelect: () => handler.openFile(target.path, target.name, line),
+                      };
+                      const revealItem = {
+                        key: "reveal",
+                        label: t("Reveal in explorer"),
+                        onSelect: () => handler.revealInExplorer?.(target.path),
+                      };
+                      contextMenu.open({
+                        x,
+                        y,
+                        triggerElement,
+                        items: isDir ? [downloadItem, revealItem] : [downloadItem, openItem],
+                      });
+                    });
+                }
+              : undefined
+          }
           onClick={(event) => {
             event.preventDefault();
             void openFileLinkTarget(target, handler);
@@ -220,23 +242,27 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
       <a
         {...props}
         href={href}
-        onContextMenu={contextMenu ? (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          contextMenu.open({
-            x: event.clientX,
-            y: event.clientY,
-            triggerElement: event.currentTarget,
-            items: [
-              {
-                key: "browser_panel",
-                label: t("Open in browser panel"),
-                disabled: !browserPanelAvailable(),
-                onSelect: () => openInBrowserPanel(externalUrl),
-              },
-            ],
-          });
-        } : undefined}
+        onContextMenu={
+          contextMenu
+            ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                contextMenu.open({
+                  x: event.clientX,
+                  y: event.clientY,
+                  triggerElement: event.currentTarget,
+                  items: [
+                    {
+                      key: "browser_panel",
+                      label: t("Open in browser panel"),
+                      disabled: !browserPanelAvailable(),
+                      onSelect: () => openInBrowserPanel(externalUrl),
+                    },
+                  ],
+                });
+              }
+            : undefined
+        }
       >
         {children}
         {"\u2060"}
@@ -271,8 +297,19 @@ export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
       label: `${usage.input.toLocaleString()} in · ${cacheHitRate.toFixed(1)}% cached`,
       compact: usage.input.toLocaleString(),
       icon: (
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 9.5v-7" /><polyline points="3 6 6 2.5 9 6" />
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 9.5v-7" />
+          <polyline points="3 6 6 2.5 9 6" />
         </svg>
       ),
     });
@@ -283,8 +320,19 @@ export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
       label: `${usage.output.toLocaleString()} out`,
       compact: usage.output.toLocaleString(),
       icon: (
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 2.5v7" /><polyline points="3 6 6 9.5 9 6" />
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 2.5v7" />
+          <polyline points="3 6 6 9.5 9 6" />
         </svg>
       ),
     });
@@ -295,8 +343,20 @@ export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
       label: `${cacheHitRate.toFixed(1)}% cache hit`,
       compact: `${cacheHitRate.toFixed(0)}%`,
       icon: (
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <ellipse cx="6" cy="3.5" rx="3.5" ry="1.4" /><path d="M2.5 3.5v2.6c0 .77 1.57 1.4 3.5 1.4s3.5-.63 3.5-1.4V3.5" /><path d="M2.5 6.1v2.6c0 .77 1.57 1.4 3.5 1.4s3.5-.63 3.5-1.4V6.1" />
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <ellipse cx="6" cy="3.5" rx="3.5" ry="1.4" />
+          <path d="M2.5 3.5v2.6c0 .77 1.57 1.4 3.5 1.4s3.5-.63 3.5-1.4V3.5" />
+          <path d="M2.5 6.1v2.6c0 .77 1.57 1.4 3.5 1.4s3.5-.63 3.5-1.4V6.1" />
         </svg>
       ),
     });
@@ -304,16 +364,25 @@ export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
   if (typeof usage?.cost?.total === "number" && usage.cost.total > 0) {
     const usd = usage.cost.total;
     const formatted = formatCost(usd);
-    const tooltipLabel = currency === "CNY"
-      ? `${formatted}  (≈ $${usd.toFixed(4)} USD)`
-      : formatted;
+    const tooltipLabel = currency === "CNY" ? `${formatted}  (≈ $${usd.toFixed(4)} USD)` : formatted;
     items.push({
       key: "cost",
       label: tooltipLabel,
       compact: formatCost(usd),
       icon: (
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 1.5v9" /><path d="M8 3.2c-.5-.9-2.2-1.2-3-.6-.8.6-.7 1.7.2 2.2l1.9.9c1 .5 1 1.7.1 2.3-.9.7-2.7.3-3.2-.7" />
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 1.5v9" />
+          <path d="M8 3.2c-.5-.9-2.2-1.2-3-.6-.8.6-.7 1.7.2 2.2l1.9.9c1 .5 1 1.7.1 2.3-.9.7-2.7.3-3.2-.7" />
         </svg>
       ),
     });
@@ -331,7 +400,9 @@ export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
     <>
       {items.map((item) => (
         <Tooltip key={item.key} content={item.label}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--text-dim)", fontSize: 11 }}>
+          <span
+            style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--text-dim)", fontSize: 11 }}
+          >
             {item.icon}
             <span>{item.compact}</span>
           </span>
@@ -341,9 +412,7 @@ export function UsageIcons({ usage, durationMs, scopeLabel }: UsageIconsProps) {
   );
 }
 
-export function CallMetricsBadges({ metrics }: {
-  metrics?: CallMetricsAggregate | null;
-}) {
+export function CallMetricsBadges({ metrics }: { metrics?: CallMetricsAggregate | null }) {
   const parts: string[] = [];
   const ttft = metrics?.avgTtftMs;
   if (typeof ttft === "number" && Number.isFinite(ttft) && ttft >= 0) {

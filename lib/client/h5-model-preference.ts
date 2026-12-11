@@ -34,6 +34,5 @@ export function writeH5ModelPreference(slug: string, model: ModelRef): void {
   if (!store) return;
   try {
     store.setItem(storageKey(slug), JSON.stringify(model));
-  } catch {
-  }
+  } catch {}
 }

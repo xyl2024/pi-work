@@ -91,14 +91,14 @@ export function NarrowBottomBar({
       </Tooltip>
       {voiceInput && (
         <span data-narrow-bottom-bar="voice" style={{ display: "inline-flex", flexShrink: 0 }}>
-        <VoiceInputButton
-          phase={voiceInput.phase}
-          elapsedMs={voiceInput.elapsedMs}
-          level={voiceInput.level}
-          disabled={voiceInput.disabled}
-          size={BUTTON_SIZE}
-          onClick={voiceInput.onToggle}
-        />
+          <VoiceInputButton
+            phase={voiceInput.phase}
+            elapsedMs={voiceInput.elapsedMs}
+            level={voiceInput.level}
+            disabled={voiceInput.disabled}
+            size={BUTTON_SIZE}
+            onClick={voiceInput.onToggle}
+          />
         </span>
       )}
     </div>

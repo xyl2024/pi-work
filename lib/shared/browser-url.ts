@@ -16,14 +16,9 @@ const BLOCKED_SCHEMES = new Set([
 const SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 export type BrowserUrlErrorKey =
-  | "Enter an address"
-  | "Unsupported address protocol"
-  | "Invalid address"
-  | "Pi Work cannot be opened here";
+  "Enter an address" | "Unsupported address protocol" | "Invalid address" | "Pi Work cannot be opened here";
 
-export type BrowserUrlResult =
-  | { ok: true; url: string }
-  | { ok: false; errorKey: BrowserUrlErrorKey };
+export type BrowserUrlResult = { ok: true; url: string } | { ok: false; errorKey: BrowserUrlErrorKey };
 
 export function normalizeBrowserUrl(raw: string, selfOrigin: string): BrowserUrlResult {
   const input = raw.trim();
@@ -34,9 +29,7 @@ export function normalizeBrowserUrl(raw: string, selfOrigin: string): BrowserUrl
     return { ok: false, errorKey: "Unsupported address protocol" };
   }
 
-  const hasWebScheme =
-    schemeMatch !== null &&
-    ["http", "https"].includes(schemeMatch[0].slice(0, -1).toLowerCase());
+  const hasWebScheme = schemeMatch !== null && ["http", "https"].includes(schemeMatch[0].slice(0, -1).toLowerCase());
   const candidate = hasWebScheme ? input : `http://${input}`;
   let url: URL;
   try {

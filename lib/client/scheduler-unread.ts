@@ -1,11 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import {
-  NO_SCHEDULER_UNREAD,
-  schedulerUnreadSince,
-  type SchedulerUnreadCounts,
-} from "@/lib/shared/scheduler-unread";
+import { NO_SCHEDULER_UNREAD, schedulerUnreadSince, type SchedulerUnreadCounts } from "@/lib/shared/scheduler-unread";
 import { useGlobalStatus } from "./status-stream-hooks";
 
 const SEEN_AT_KEY = "pi-work/scheduler-unread-seen-at";
@@ -21,8 +17,7 @@ function writeSeenAt(value: number): void {
   seenAt = value;
   try {
     window.localStorage.setItem(SEEN_AT_KEY, String(value));
-  } catch {
-  }
+  } catch {}
 }
 
 function readSeenAt(): number {
@@ -33,8 +28,7 @@ function readSeenAt(): number {
     const raw = window.localStorage.getItem(SEEN_AT_KEY);
     const parsed = raw === null ? NaN : Number(raw);
     if (Number.isFinite(parsed) && parsed > 0) stored = parsed;
-  } catch {
-  }
+  } catch {}
   const resolved = stored ?? Date.now();
   writeSeenAt(resolved);
   return resolved;

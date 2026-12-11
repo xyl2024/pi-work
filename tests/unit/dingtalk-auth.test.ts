@@ -149,16 +149,12 @@ describe("dingtalk auth snapshot", () => {
   it("marks a signed-in snapshot whose token ran out", () => {
     const status = normalizeDingTalkAuth(output({ stdout: SIGNED_IN_JSON }));
 
-    expect(withDingTalkTokenState(status, Date.parse("2027-01-01T00:00:00Z")).tokenExpired).toBe(
-      true,
-    );
+    expect(withDingTalkTokenState(status, Date.parse("2027-01-01T00:00:00Z")).tokenExpired).toBe(true);
     expect(withDingTalkTokenState(status, NOW).tokenExpired).toBe(false);
   });
 
   it("never marks a snapshot without an account as expired", () => {
-    const status = normalizeDingTalkAuth(
-      output({ stdout: JSON.stringify({ authenticated: false }) }),
-    );
+    const status = normalizeDingTalkAuth(output({ stdout: JSON.stringify({ authenticated: false }) }));
 
     expect(withDingTalkTokenState(status, NOW)).toMatchObject({
       phase: "signed-out",
@@ -181,9 +177,7 @@ describe("dingtalk dws version", () => {
   });
 
   it("reads a version inside dws own banner", () => {
-    expect(normalizeDingTalkDwsVersion(versionOutput("dws version v1.0.72 (abc123)")).current).toBe(
-      "1.0.72",
-    );
+    expect(normalizeDingTalkDwsVersion(versionOutput("dws version v1.0.72 (abc123)")).current).toBe("1.0.72");
   });
 
   it("calls a version below the required one outdated", () => {
@@ -193,25 +187,18 @@ describe("dingtalk dws version", () => {
   });
 
   it("accepts the required version itself", () => {
-    expect(normalizeDingTalkDwsVersion(versionOutput(`dws ${DINGTALK_DWS_MIN_VERSION}`)).outdated).toBe(
-      false,
-    );
+    expect(normalizeDingTalkDwsVersion(versionOutput(`dws ${DINGTALK_DWS_MIN_VERSION}`)).outdated).toBe(false);
   });
 
   it("never blocks on an unparsable version probe", () => {
     expect(normalizeDingTalkDwsVersion(versionOutput("dev build"))).toEqual(UNKNOWN_VERSION);
     expect(normalizeDingTalkDwsVersion(versionOutput(""))).toEqual(UNKNOWN_VERSION);
-    expect(normalizeDingTalkDwsVersion(output({ exitCode: 1, stderr: "boom" }))).toEqual(
-      UNKNOWN_VERSION,
-    );
+    expect(normalizeDingTalkDwsVersion(output({ exitCode: 1, stderr: "boom" }))).toEqual(UNKNOWN_VERSION);
     expect(normalizeDingTalkDwsVersion(null)).toEqual(UNKNOWN_VERSION);
   });
 
   it("carries the version into the status it was read with", () => {
-    const status = normalizeDingTalkAuth(
-      output({ stdout: SIGNED_IN_JSON }),
-      versionOutput("dws 0.1.0"),
-    );
+    const status = normalizeDingTalkAuth(output({ stdout: SIGNED_IN_JSON }), versionOutput("dws 0.1.0"));
 
     expect(status.phase).toBe("signed-in");
     expect(status.version.outdated).toBe(true);
@@ -220,9 +207,7 @@ describe("dingtalk dws version", () => {
 
 describe("dingtalk auth unreadable", () => {
   it("treats a non-zero exit as unreadable and keeps the raw output", () => {
-    const status = normalizeDingTalkAuth(
-      output({ exitCode: 2, stdout: "", stderr: "authentication locked" }),
-    );
+    const status = normalizeDingTalkAuth(output({ exitCode: 2, stdout: "", stderr: "authentication locked" }));
 
     expect(status.phase).toBe("unreadable");
     expect(status.detail).toBe("dws exited with 2: authentication locked");
@@ -263,9 +248,7 @@ describe("dingtalk auth unreadable", () => {
   });
 
   it("ignores an empty reason", () => {
-    const status = normalizeDingTalkAuth(
-      output({ stdout: JSON.stringify({ authenticated: false, reason: "  " }) }),
-    );
+    const status = normalizeDingTalkAuth(output({ stdout: JSON.stringify({ authenticated: false, reason: "  " }) }));
 
     expect(status.phase).toBe("signed-out");
   });
@@ -293,9 +276,7 @@ describe("dingtalk auth copy", () => {
   });
 
   it("says what this phase does not do", () => {
-    expect(ZH_TRANSLATIONS["dingtalk.sendOnly"]).toBe(
-      "当前只会主动发送，钉钉里收到的消息不会自动回复。",
-    );
+    expect(ZH_TRANSLATIONS["dingtalk.sendOnly"]).toBe("当前只会主动发送，钉钉里收到的消息不会自动回复。");
     expect(EN_TRANSLATIONS["dingtalk.sendOnly"]).toBe(
       "Pi Work only sends for you; messages that arrive in DingTalk are not answered automatically.",
     );

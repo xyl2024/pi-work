@@ -32,18 +32,22 @@ export function SubagentSessionsPopover({
   modelIcons,
 }: Props) {
   const { t } = useI18n();
-  const projection = useMemo(
-    () => projectSubagentSessionGroups(tasks, sessions),
-    [tasks, sessions],
-  );
+  const projection = useMemo(() => projectSubagentSessionGroups(tasks, sessions), [tasks, sessions]);
   const hasUnfinishedTask = hasUnfinishedSubagentTask(tasks);
 
   return (
     <>
-      <div style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "5px 8px 7px" }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)" }}>
-          {t("Subagent sessions")}
-        </span>
+      <div
+        style={{
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "5px 8px 7px",
+        }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)" }}>{t("Subagent sessions")}</span>
         {hasUnfinishedTask && (
           <Tooltip content={t("Stop all subagent tasks")}>
             <button
@@ -71,17 +75,13 @@ export function SubagentSessionsPopover({
       </div>
       <div style={{ minHeight: 0, overflowY: "auto", padding: "0 2px 2px" }}>
         {loading ? (
-          <div style={{ padding: "12px 8px", color: "var(--text-dim)", fontSize: 11 }}>
-            {t("Loading...")}
-          </div>
+          <div style={{ padding: "12px 8px", color: "var(--text-dim)", fontSize: 11 }}>{t("Loading...")}</div>
         ) : error ? (
           <div style={{ padding: "12px 8px", color: "var(--error)", fontSize: 11 }}>
             {t("Failed to load subagent sessions")}
           </div>
         ) : projection.groups.length === 0 ? (
-          <div style={{ padding: "12px 8px", color: "var(--text-dim)", fontSize: 11 }}>
-            {t("No subagent sessions")}
-          </div>
+          <div style={{ padding: "12px 8px", color: "var(--text-dim)", fontSize: 11 }}>{t("No subagent sessions")}</div>
         ) : (
           projection.groups.map((group, index) => (
             <div

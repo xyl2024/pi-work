@@ -79,8 +79,12 @@ describe("sandbox policy vocabulary", () => {
   });
 
   it("compares by value", () => {
-    expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "ask" })).toBe(true);
-    expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "never" })).toBe(false);
+    expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "ask" })).toBe(
+      true,
+    );
+    expect(sameSandboxPolicy({ mode: "read-only", approval: "ask" }, { mode: "read-only", approval: "never" })).toBe(
+      false,
+    );
   });
 });
 

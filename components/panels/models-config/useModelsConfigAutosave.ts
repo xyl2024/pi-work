@@ -13,15 +13,17 @@ export function useModelsConfigAutosave(): void {
 
   useEffect(() => {
     const blocked =
-      view.saving
-      || view.saveError !== null
-      || view.oauthInProgress
-      || view.rawEdit !== null
-      || view.providerRawEdit !== null
-      || selectModelsConfigProblem(view) !== null
-      || !selectModelsConfigDirty(view);
+      view.saving ||
+      view.saveError !== null ||
+      view.oauthInProgress ||
+      view.rawEdit !== null ||
+      view.providerRawEdit !== null ||
+      selectModelsConfigProblem(view) !== null ||
+      !selectModelsConfigDirty(view);
     if (blocked) return;
-    const timer = setTimeout(() => { void saveModelsConfig(); }, AUTOSAVE_DELAY_MS);
+    const timer = setTimeout(() => {
+      void saveModelsConfig();
+    }, AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [view]);
 }

@@ -1,0 +1,2 @@
+# `git blame` 会跳过这些提交，用 `git config blame.ignoreRevsFile .git-blame-ignore-revs` 生效。
+fa631b1600c54a37c47ef1d59f86dcbbe8b027ec

@@ -24,11 +24,7 @@ export interface UseSuggestedPromptResult {
   handleSuggestionPushed: (push: SuggestedPromptPush) => void;
 }
 
-async function readSuggestion(
-  sessionId: string,
-  leafId: string,
-  method: "GET" | "POST",
-): Promise<string> {
+async function readSuggestion(sessionId: string, leafId: string, method: "GET" | "POST"): Promise<string> {
   const query = method === "GET" ? `?leafId=${encodeURIComponent(leafId)}` : "";
   const init: RequestInit =
     method === "GET"
@@ -39,10 +35,7 @@ async function readSuggestion(
           body: JSON.stringify({ leafId }),
         };
   try {
-    const response = await fetch(
-      `/api/sessions/${encodeURIComponent(sessionId)}/suggest${query}`,
-      init,
-    );
+    const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/suggest${query}`, init);
     if (!response.ok) return "";
     const body = (await response.json().catch(() => ({}))) as { suggestion?: unknown };
     return typeof body.suggestion === "string" ? body.suggestion : "";
@@ -57,11 +50,7 @@ async function fetchSuggestion(sessionId: string, leafId: string): Promise<strin
   return readSuggestion(sessionId, leafId, "POST");
 }
 
-export function useSuggestedPrompt({
-  sessionId,
-  leafId,
-  busy,
-}: UseSuggestedPromptOptions): UseSuggestedPromptResult {
+export function useSuggestedPrompt({ sessionId, leafId, busy }: UseSuggestedPromptOptions): UseSuggestedPromptResult {
   const [fetched, setFetched] = useState<SuggestedPromptLeafText | null>(null);
   const [pushed, setPushed] = useState<SuggestedPromptLeafText | null>(null);
   const [suppressedLeafId, setSuppressedLeafId] = useState<string | null>(null);

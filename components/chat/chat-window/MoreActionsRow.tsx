@@ -6,12 +6,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import { AnimatedPopover } from "../../ui/AnimatedPopover";
 import { useChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
 import { useOptionalConfirm } from "../../ui/ConfirmDialog";
-import {
-  CompressIcon,
-  DownloadIcon,
-  EditIcon,
-  NotificationIcon,
-} from "@/components/ui/icons";
+import { CompressIcon, DownloadIcon, EditIcon, NotificationIcon } from "@/components/ui/icons";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
 
 const launcherButtonClass =
@@ -46,9 +41,10 @@ export function MoreActionsRow() {
       .then((d: { channels?: ChannelRecord[] }) => {
         if (!cancelled) setChannels(d.channels ?? []);
       })
-      .catch(() => {
-      });
-    return () => { cancelled = true; };
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [notifyOpen]);
 
   useEffect(() => {
@@ -58,7 +54,9 @@ export function MoreActionsRow() {
         setOpenMenu(null);
       }
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenMenu(null); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("touchstart", onDown);
     document.addEventListener("keydown", onKey);
@@ -80,7 +78,7 @@ export function MoreActionsRow() {
 
   const currentBinding =
     headerActions.currentNotifyChannelId != null
-      ? channels.find((c) => c.id === headerActions.currentNotifyChannelId)?.name ?? null
+      ? (channels.find((c) => c.id === headerActions.currentNotifyChannelId)?.name ?? null)
       : null;
 
   return (
@@ -117,10 +115,12 @@ export function MoreActionsRow() {
             }}
           >
             <div style={{ display: "flex", flexDirection: "column", padding: 6 }}>
-              {([
-                { format: "html", label: "Export session" },
-                { format: "jsonl", label: "Export JSONL" },
-              ] as const).map((option) => (
+              {(
+                [
+                  { format: "html", label: "Export session" },
+                  { format: "jsonl", label: "Export JSONL" },
+                ] as const
+              ).map((option) => (
                 <button
                   key={option.format}
                   type="button"
@@ -130,10 +130,18 @@ export function MoreActionsRow() {
                     headerActions.onExport(option.format);
                   }}
                   style={{
-                    display: "flex", width: "100%", alignItems: "center", gap: 8,
-                    padding: "8px 10px", border: "none", borderRadius: "var(--radius-sm)",
-                    background: "transparent", color: "var(--text)",
-                    cursor: "pointer", textAlign: "left", fontSize: 12.5,
+                    display: "flex",
+                    width: "100%",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "8px 10px",
+                    border: "none",
+                    borderRadius: "var(--radius-sm)",
+                    background: "transparent",
+                    color: "var(--text)",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    fontSize: 12.5,
                   }}
                 >
                   {t(option.label)}
@@ -169,7 +177,7 @@ export function MoreActionsRow() {
               const ok = await confirm({
                 title: t("Compact context?"),
                 description: t(
-                  "This will summarize the conversation so far and clear older messages from the visible context. The compaction summary will be kept."
+                  "This will summarize the conversation so far and clear older messages from the visible context. The compaction summary will be kept.",
                 ),
                 confirmLabel: t("Compact"),
                 cancelLabel: t("Cancel"),
@@ -188,7 +196,9 @@ export function MoreActionsRow() {
       )}
       {notifyVisible && (
         <div className="relative flex items-end">
-          <Tooltip content={currentBinding ? `${t("Notification channel")} · ${currentBinding}` : t("Notification channel")}>
+          <Tooltip
+            content={currentBinding ? `${t("Notification channel")} · ${currentBinding}` : t("Notification channel")}
+          >
             <button
               type="button"
               onClick={() => setOpenMenu((m) => (m === "notify" ? null : "notify"))}
@@ -229,16 +239,22 @@ export function MoreActionsRow() {
                   setOpenMenu(null);
                 }}
                 style={{
-                  display: "flex", width: "100%", alignItems: "center", gap: 8,
-                  padding: "8px 10px", border: "none", borderRadius: "var(--radius-sm)",
+                  display: "flex",
+                  width: "100%",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "8px 10px",
+                  border: "none",
+                  borderRadius: "var(--radius-sm)",
                   background: headerActions.currentNotifyChannelId == null ? "var(--bg-selected)" : "transparent",
-                  color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12.5,
+                  color: "var(--text)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  fontSize: 12.5,
                 }}
               >
                 <span style={{ flex: 1 }}>{t("No notification")}</span>
-                {headerActions.currentNotifyChannelId == null && (
-                  <span style={{ color: "var(--accent)" }}>✓</span>
-                )}
+                {headerActions.currentNotifyChannelId == null && <span style={{ color: "var(--accent)" }}>✓</span>}
               </button>
 
               <div style={{ height: 1, background: "var(--border)", margin: "4px 0" }} />
@@ -252,9 +268,12 @@ export function MoreActionsRow() {
                   const selectable = channel.status === "connected" && !!channel.userId;
                   const isSelected = headerActions.currentNotifyChannelId === channel.id;
                   const statusColor =
-                    channel.status === "connected" ? "var(--accent)"
-                      : channel.status === "expired" ? "var(--error)"
-                        : channel.status === "disabled" ? "var(--text-muted)"
+                    channel.status === "connected"
+                      ? "var(--accent)"
+                      : channel.status === "expired"
+                        ? "var(--error)"
+                        : channel.status === "disabled"
+                          ? "var(--text-muted)"
                           : "var(--warning)";
                   return (
                     <button
@@ -266,15 +285,39 @@ export function MoreActionsRow() {
                         setOpenMenu(null);
                       }}
                       style={{
-                        display: "flex", width: "100%", alignItems: "center", gap: 8,
-                        padding: "8px 10px", border: "none", borderRadius: "var(--radius-sm)",
+                        display: "flex",
+                        width: "100%",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "8px 10px",
+                        border: "none",
+                        borderRadius: "var(--radius-sm)",
                         background: isSelected ? "var(--bg-selected)" : "transparent",
-                        color: "var(--text)", cursor: selectable ? "pointer" : "not-allowed",
-                        textAlign: "left", fontSize: 12.5, opacity: selectable ? 1 : 0.5,
+                        color: "var(--text)",
+                        cursor: selectable ? "pointer" : "not-allowed",
+                        textAlign: "left",
+                        fontSize: 12.5,
+                        opacity: selectable ? 1 : 0.5,
                       }}
                     >
-                      <span style={{ width: 7, height: 7, borderRadius: "var(--radius-xs)", background: statusColor, flexShrink: 0 }} />
-                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <span
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: "var(--radius-xs)",
+                          background: statusColor,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
                         {channel.name}
                       </span>
                       {!selectable && (

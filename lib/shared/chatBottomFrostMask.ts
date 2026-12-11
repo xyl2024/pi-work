@@ -36,5 +36,5 @@ export function getChatBottomFrostMaskStyle(): ChatBottomFrostMaskStyle {
     height: `${CHAT_BOTTOM_FROST_MASK_HEIGHT_PX}px`,
     "--chat-frost-mask-blur-radius": `${CHAT_BOTTOM_FROST_MASK_BLUR_RADIUS_PX}px`,
     "--chat-frost-mask-gradient": getChatBottomFrostMaskGradientValue(),
-};
+  };
 }

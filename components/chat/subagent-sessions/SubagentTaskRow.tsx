@@ -26,9 +26,10 @@ export function SubagentTaskRow({ task }: Props) {
     return () => clearInterval(timer);
   }, [ticking]);
 
-  const durationText = duration.kind === "queued"
-    ? t("Queued")
-    : formatDuration(duration.kind === "elapsed" ? duration.ms : null) ?? "—";
+  const durationText =
+    duration.kind === "queued"
+      ? t("Queued")
+      : (formatDuration(duration.kind === "elapsed" ? duration.ms : null) ?? "—");
 
   return (
     <div style={{ display: "flex", alignItems: "baseline", gap: 8, width: "100%", padding: "2px 0" }}>

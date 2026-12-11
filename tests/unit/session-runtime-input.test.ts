@@ -17,10 +17,8 @@ import type { AgentMessage, SessionTreeNode, ToolInfo } from "@/lib/shared/types
 
 const eventTypes: readonly string[] = SESSION_EVENT_TYPES;
 
-const snapshot = (
-  value: SessionRuntimeState,
-  payload: Parameters<typeof reduceSessionInput>[1],
-) => reduceSessionInput(value, payload);
+const snapshot = (value: SessionRuntimeState, payload: Parameters<typeof reduceSessionInput>[1]) =>
+  reduceSessionInput(value, payload);
 
 describe("client session inputs", () => {
   it("keeps client input names disjoint from the wire protocol", () => {
@@ -164,11 +162,10 @@ describe("client snapshot input", () => {
       provider: "p",
       content: [{ type: "toolCall", toolCallId: "call-1", toolName: "bash", input: { command: "ls" } }],
     };
-    const state = patchSessionRuntimeState(
-      createSessionRuntimeState(),
-      "messages",
-      [{ role: "user", content: "go" } satisfies AgentMessage, assistant],
-    );
+    const state = patchSessionRuntimeState(createSessionRuntimeState(), "messages", [
+      { role: "user", content: "go" } satisfies AgentMessage,
+      assistant,
+    ]);
     const next = snapshot(state, {
       type: "client_snapshot",
       snapshot: { running: true, state: { isRunning: true } },
@@ -214,11 +211,7 @@ describe("client context-usage input", () => {
   });
 
   it("leaves a field the response did not report alone", () => {
-    const withUsage = patchSessionRuntimeState(
-      createSessionRuntimeState(),
-      "contextUsage",
-      usage(50_000),
-    );
+    const withUsage = patchSessionRuntimeState(createSessionRuntimeState(), "contextUsage", usage(50_000));
     const next = snapshot(withUsage, { type: "client_context_usage", contextComposition: null });
     expect(next.state.contextUsage?.tokens).toBe(50_000);
   });

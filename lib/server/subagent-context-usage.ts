@@ -80,9 +80,7 @@ function estimateProjectedTokens(projection: SessionProjection, branchEntries: r
       }
       projectedMessageIndex = nextMessageIndex;
     }
-    const usageEntryIndex = usageEntryId
-      ? branchEntries.findIndex((entry) => entry.id === usageEntryId)
-      : -1;
+    const usageEntryIndex = usageEntryId ? branchEntries.findIndex((entry) => entry.id === usageEntryId) : -1;
     let latestInvalidatingEntryIndex = -1;
     for (let index = branchEntries.length - 1; index >= 0; index -= 1) {
       const type = branchEntries[index].type;
@@ -101,28 +99,19 @@ function estimateProjectedTokens(projection: SessionProjection, branchEntries: r
   return tokens;
 }
 
-function hasUsageAfterLatestCompaction(
-  projection: SessionProjection,
-  branchEntries: readonly SessionEntry[],
-): boolean {
+function hasUsageAfterLatestCompaction(projection: SessionProjection, branchEntries: readonly SessionEntry[]): boolean {
   const latestCompaction = getLatestCompactionEntry(branchEntries as SessionEntry[]);
   if (!latestCompaction) return true;
   const assistantsWithUsage = new Set(
     projection.entries.flatMap((entry) =>
-      entry.messages.some((message) => readAssistantUsage(message) !== undefined)
-        ? [entry.sourceEntry.id]
-        : [],
+      entry.messages.some((message) => readAssistantUsage(message) !== undefined) ? [entry.sourceEntry.id] : [],
     ),
   );
   const compactionIndex = branchEntries.findIndex((entry) => entry.id === latestCompaction.id);
-  return branchEntries
-    .slice(compactionIndex + 1)
-    .some((entry) => assistantsWithUsage.has(entry.id));
+  return branchEntries.slice(compactionIndex + 1).some((entry) => assistantsWithUsage.has(entry.id));
 }
 
-export async function readStoredSessionContextUsage(
-  sessionId: string,
-): Promise<SubagentSessionContextUsage | null> {
+export async function readStoredSessionContextUsage(sessionId: string): Promise<SubagentSessionContextUsage | null> {
   try {
     const filePath = await resolveSessionPath(sessionId);
     if (!filePath) return null;
@@ -145,11 +134,9 @@ export async function readStoredSessionContextUsage(
   }
 }
 
-export async function readSubagentSessionContextUsage(
-  sessionId: string,
-): Promise<SubagentSessionContextUsage | null> {
-  const usage = getRpcSession(sessionId)?.getContextUsage()
-    ?? await tryReadHostSessionDetail(sessionId, "session_context_usage");
+export async function readSubagentSessionContextUsage(sessionId: string): Promise<SubagentSessionContextUsage | null> {
+  const usage =
+    getRpcSession(sessionId)?.getContextUsage() ?? (await tryReadHostSessionDetail(sessionId, "session_context_usage"));
   if (usage) return liveUsageOf(usage);
   return readStoredSessionContextUsage(sessionId);
 }

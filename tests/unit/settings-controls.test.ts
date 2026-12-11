@@ -93,10 +93,7 @@ describe("settings sections use the shared control skin", () => {
 
 describe("models-config shares the one control definition", () => {
   it("re-exports the settings controls instead of defining its own", () => {
-    const shim = readFileSync(
-      path.join(repoRoot, "components/settings/models-config/form-fields.tsx"),
-      "utf8",
-    );
+    const shim = readFileSync(path.join(repoRoot, "components/settings/models-config/form-fields.tsx"), "utf8");
     expect(shim).toContain('export * from "../controls"');
     expect(shim).not.toMatch(/borderRadius:\s*5/);
   });

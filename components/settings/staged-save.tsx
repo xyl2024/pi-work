@@ -49,9 +49,5 @@ export function SaveButton({
 export function UnsavedHint({ show }: { show: boolean }) {
   const { t } = useI18n();
   if (!show) return null;
-  return (
-    <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-      · {t("Unsaved changes")}
-    </span>
-  );
+  return <span style={{ fontSize: 11, color: "var(--text-muted)" }}>· {t("Unsaved changes")}</span>;
 }

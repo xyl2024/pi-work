@@ -1,6 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useLongPressContextMenu } from "@/hooks/useLongPressContextMenu";
 import { isTouchCompatMouseEvent } from "@/lib/client/touch-compat";
@@ -73,7 +83,9 @@ function isScrollInRoot(target: EventTarget | null, root: HTMLElement | Window |
   if (!target) return false;
   if (root === null) return true;
   if (root === window) {
-    return target === window || target === document || (target instanceof HTMLElement && target === document.documentElement);
+    return (
+      target === window || target === document || (target instanceof HTMLElement && target === document.documentElement)
+    );
   }
   if (!(target instanceof Node)) return false;
   if (target === root) return true;
@@ -205,7 +217,7 @@ function ContextMenuView({ state, onItem }: { state: ContextMenuState; onItem: (
         <ContextMenuRow key={it.key} item={it} onPick={onItem} />
       ))}
     </div>,
-    portalEl
+    portalEl,
   );
 }
 
@@ -235,11 +247,9 @@ function RowInner({ item, onPick }: { item: ContextMenuItem; onPick: () => void 
         item.onSelect();
         onPick();
       }}
-      className={[
-        styles.row,
-        item.disabled ? styles.rowDisabled : "",
-        item.destructive ? styles.rowDestructive : "",
-      ].filter(Boolean).join(" ")}
+      className={[styles.row, item.disabled ? styles.rowDisabled : "", item.destructive ? styles.rowDestructive : ""]
+        .filter(Boolean)
+        .join(" ")}
     >
       {item.label}
     </div>

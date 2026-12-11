@@ -73,4 +73,3 @@ export const codePillStyle: CSSProperties = {
   borderRadius: 4,
   color: "var(--text)",
 };
-

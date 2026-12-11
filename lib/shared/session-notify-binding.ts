@@ -12,9 +12,7 @@ export interface SessionNotifySaveInput {
   savedSessionId: string | null;
 }
 
-export type SessionNotifySaveDecision =
-  | { kind: "persist"; sessionId: string; channelId: string }
-  | { kind: "skip" };
+export type SessionNotifySaveDecision = { kind: "persist"; sessionId: string; channelId: string } | { kind: "skip" };
 
 export function decideSessionNotifySave(input: SessionNotifySaveInput): SessionNotifySaveDecision {
   if (!input.currentSessionId) return { kind: "skip" };
@@ -28,8 +26,6 @@ export interface SessionNotifyLocallySavedInput {
   savedSessionId: string | null;
 }
 
-export function isSessionNotifyBindingLocallySaved(
-  input: SessionNotifyLocallySavedInput,
-): boolean {
+export function isSessionNotifyBindingLocallySaved(input: SessionNotifyLocallySavedInput): boolean {
   return input.savedSessionId !== null && input.savedSessionId === input.sessionId;
 }

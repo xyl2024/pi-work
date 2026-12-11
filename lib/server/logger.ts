@@ -27,16 +27,19 @@ function serializeFields(fields?: Record<string, unknown>): string {
   if (!fields) return "";
 
   try {
-    return " " + JSON.stringify(fields, (_key, value) => {
-      if (value instanceof Error) {
-        return {
-          name: value.name,
-          message: value.message,
-          stack: value.stack,
-        };
-      }
-      return value;
-    });
+    return (
+      " " +
+      JSON.stringify(fields, (_key, value) => {
+        if (value instanceof Error) {
+          return {
+            name: value.name,
+            message: value.message,
+            stack: value.stack,
+          };
+        }
+        return value;
+      })
+    );
   } catch {
     return " " + JSON.stringify({ fields: "[unserializable]" });
   }
@@ -76,9 +79,7 @@ function getFileLogPathBase(): string | null {
     return fileLogPathBase;
   }
 
-  fileLogPathBase = configuredFile
-    ? resolveConfiguredPath(configuredFile)
-    : join(getDefaultLogDir(), "pi-work.log");
+  fileLogPathBase = configuredFile ? resolveConfiguredPath(configuredFile) : join(getDefaultLogDir(), "pi-work.log");
   return fileLogPathBase;
 }
 

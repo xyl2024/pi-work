@@ -72,8 +72,7 @@ function createHarness(options: HarnessOptions = {}) {
     },
     guard: (view) => (options.guard ? options.guard(view) : null),
     status: (view) => view.data,
-    isSiblingPage: (next, current) =>
-      next.kind === "detail" && current.kind === "detail",
+    isSiblingPage: (next, current) => next.kind === "detail" && current.kind === "detail",
   };
 
   const store = createPanelViewStore(adapter);

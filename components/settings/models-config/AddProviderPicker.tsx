@@ -25,7 +25,18 @@ interface AddProviderPickerBodyProps {
 
 function SearchIcon() {
   return (
-    <svg className={styles.searchIcon} width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={styles.searchIcon}
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="11" cy="11" r="8" />
       <line x1="21" y1="21" x2="16.65" y2="16.65" />
     </svg>
@@ -34,7 +45,17 @@ function SearchIcon() {
 
 function ClearIcon() {
   return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="11"
+      height="11"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
     </svg>
@@ -43,7 +64,17 @@ function ClearIcon() {
 
 function ChevronIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <polyline points="9 18 15 12 9 6" />
     </svg>
   );
@@ -51,7 +82,17 @@ function ChevronIcon() {
 
 function PlusIcon({ size = 14 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
     </svg>
@@ -75,22 +116,30 @@ function ShelfCard({ row, onOpen }: { row: ModelsConfigShelfRow; onOpen: () => v
       </span>
       <span className={styles.cardTrailing}>
         <span className={styles.cardAction}>{t(row.actionLabelKey)}</span>
-        <span className={styles.cardChevron}><ChevronIcon /></span>
+        <span className={styles.cardChevron}>
+          <ChevronIcon />
+        </span>
       </span>
     </button>
   );
 }
 
 export function AddProviderPickerBody({
-  oauthProviders, apiKeyProviders,
-  onSelectOAuth, onSelectApiKey, onAddCustom, backButton,
+  oauthProviders,
+  apiKeyProviders,
+  onSelectOAuth,
+  onSelectApiKey,
+  onAddCustom,
+  backButton,
 }: AddProviderPickerBodyProps) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const idBase = useId();
 
-  useEffect(() => { setTimeout(() => inputRef.current?.focus(), 30); }, []);
+  useEffect(() => {
+    setTimeout(() => inputRef.current?.focus(), 30);
+  }, []);
 
   const sections = useMemo(
     () =>
@@ -165,7 +214,9 @@ export function AddProviderPickerBody({
             return (
               <section key={section.kind} className={styles.section} aria-labelledby={`${idBase}-${section.kind}`}>
                 <h3 id={`${idBase}-${section.kind}`} className={styles.sectionHeader}>
-                  <span className={styles.sectionIcon}><SectionIcon /></span>
+                  <span className={styles.sectionIcon}>
+                    <SectionIcon />
+                  </span>
                   {t(titleKey)}
                   <span className={styles.sectionCount}>{section.rows.length}</span>
                 </h3>

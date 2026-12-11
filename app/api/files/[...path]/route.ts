@@ -1,11 +1,5 @@
 import { NextRequest } from "next/server";
-import {
-  handleFileDelete,
-  handleFilePatch,
-  handleFilePost,
-  handleFilePut,
-  handleFilesGet,
-} from "@/lib/server/files";
+import { handleFileDelete, handleFilePatch, handleFilePost, handleFilePut, handleFilesGet } from "@/lib/server/files";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 

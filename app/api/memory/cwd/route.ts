@@ -26,18 +26,13 @@ export async function GET(req: Request) {
     return NextResponse.json(body);
   } catch (error) {
     log.error("memory cwd switch read failed", { cwd, error, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
 
 export async function PUT(req: Request) {
   const startedAt = Date.now();
-  const body = (await req.json().catch(() => undefined)) as
-    | { cwd?: unknown; enabled?: unknown }
-    | undefined;
+  const body = (await req.json().catch(() => undefined)) as { cwd?: unknown; enabled?: unknown } | undefined;
   if (!body || typeof body.cwd !== "string" || !body.cwd) {
     return NextResponse.json({ error: "cwd is required" }, { status: 400 });
   }
@@ -51,9 +46,6 @@ export async function PUT(req: Request) {
     return NextResponse.json(result);
   } catch (error) {
     log.error("memory cwd switch write failed", { cwd: body.cwd, error, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }

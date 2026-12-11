@@ -97,7 +97,11 @@ interface Result {
 
 async function run(params: PiWorkCallParamsInput, sessionId = "session-1") {
   const fake = fakeScheduler();
-  const result = (await runPiWorkCall(params, fake.scheduler, readSessionTurn(context(sessionId)))) as unknown as Result;
+  const result = (await runPiWorkCall(
+    params,
+    fake.scheduler,
+    readSessionTurn(context(sessionId)),
+  )) as unknown as Result;
   return { ...fake, result };
 }
 
@@ -118,7 +122,11 @@ describe("change_scheduled_task", () => {
     const { applyChange, result } = await run(call("change_scheduled_task", CREATE_ARGS));
 
     expect(applyChange).toHaveBeenCalledTimes(1);
-    const [kind, payload, sessionId] = applyChange.mock.calls[0] as unknown as [string, Record<string, unknown>, string];
+    const [kind, payload, sessionId] = applyChange.mock.calls[0] as unknown as [
+      string,
+      Record<string, unknown>,
+      string,
+    ];
     expect(kind).toBe("create");
     expect(payload).toMatchObject({ name: "喝水提醒", cron: "0 9 * * *", cwd: "/repo", prompt: "提醒我喝水" });
     expect(sessionId).toBe("session-1");
@@ -166,7 +174,9 @@ describe("change_scheduled_task", () => {
       onTimeout: false,
       channels: [{ type: "wechat", recipientId: "u@im.wechat", channelId: "ch-1" }],
     };
-    const { applyChange } = await run(call("change_scheduled_task", { kind: "update", taskId: "task-1", notification }));
+    const { applyChange } = await run(
+      call("change_scheduled_task", { kind: "update", taskId: "task-1", notification }),
+    );
 
     expect(applyChange.mock.calls[0]?.[1]).toEqual({ id: "task-1", notification });
   });
@@ -211,7 +221,12 @@ describe("change_scheduled_task", () => {
 
   it("同一项既要设置又要清空时报 validation，不碰能力层", async () => {
     const { result, applyChange } = await run(
-      call("change_scheduled_task", { kind: "update", taskId: "task-1", toolNames: ["read"], clearFields: ["toolNames"] }),
+      call("change_scheduled_task", {
+        kind: "update",
+        taskId: "task-1",
+        toolNames: ["read"],
+        clearFields: ["toolNames"],
+      }),
     );
 
     expect(applyChange).not.toHaveBeenCalled();
@@ -231,9 +246,7 @@ describe("change_scheduled_task", () => {
   });
 
   it("set_enabled 省略 enabled 时报 validation，不默默当成恢复", async () => {
-    const { result, applyChange } = await run(
-      call("change_scheduled_task", { kind: "set_enabled", taskId: "task-1" }),
-    );
+    const { result, applyChange } = await run(call("change_scheduled_task", { kind: "set_enabled", taskId: "task-1" }));
 
     expect(applyChange).not.toHaveBeenCalled();
     expect(result.content[0].text).toMatch(/^Error \[validation\]: /);
@@ -249,7 +262,9 @@ describe("change_scheduled_task", () => {
   });
 
   it("delete 只带 id，返回的 details 仍是 change_scheduled_task", async () => {
-    const fake = fakeScheduler(changeResult({ kind: "delete", task: null, summary: "【定时任务 · 删除】\n任务：喝水提醒" }));
+    const fake = fakeScheduler(
+      changeResult({ kind: "delete", task: null, summary: "【定时任务 · 删除】\n任务：喝水提醒" }),
+    );
     const result = (await runPiWorkCall(
       call("change_scheduled_task", { kind: "delete", taskId: "task-1" }),
       fake.scheduler,
@@ -266,7 +281,11 @@ describe("change_scheduled_task", () => {
 
   it("run_now 把 run id 回给模型", async () => {
     const fake = fakeScheduler(
-      changeResult({ kind: "run_now", runId: "run-9", summary: "【定时任务 · 立即运行】\n任务：喝水提醒（id task-1）" }),
+      changeResult({
+        kind: "run_now",
+        runId: "run-9",
+        summary: "【定时任务 · 立即运行】\n任务：喝水提醒（id task-1）",
+      }),
     );
     const result = (await runPiWorkCall(
       call("change_scheduled_task", { kind: "run_now", taskId: "task-1" }),

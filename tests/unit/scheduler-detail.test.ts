@@ -102,29 +102,24 @@ describe("buildSchedulerConfigRows", () => {
 
   it("resolves notification outcomes and channel names", () => {
     const byId = Object.fromEntries(
-      buildSchedulerConfigRows(buildTask(), { "chan-1": { name: "On-call", status: "connected" } }).map(
-        (row) => [row.id, row.value],
-      ),
+      buildSchedulerConfigRows(buildTask(), { "chan-1": { name: "On-call", status: "connected" } }).map((row) => [
+        row.id,
+        row.value,
+      ]),
     );
     expect(byId.notifications).toEqual({
       kind: "notifications",
       outcomes: ["error", "timeout"],
-      channels: [
-        { type: "wechat", name: "On-call", recipientId: "user-1", unavailable: false },
-      ],
+      channels: [{ type: "wechat", name: "On-call", recipientId: "user-1", unavailable: false }],
     });
   });
 
   it("flags a channel that cannot be resolved", () => {
-    const byId = Object.fromEntries(
-      buildSchedulerConfigRows(buildTask()).map((row) => [row.id, row.value]),
-    );
+    const byId = Object.fromEntries(buildSchedulerConfigRows(buildTask()).map((row) => [row.id, row.value]));
     expect(byId.notifications).toEqual({
       kind: "notifications",
       outcomes: ["error", "timeout"],
-      channels: [
-        { type: "wechat", name: null, recipientId: "user-1", unavailable: true },
-      ],
+      channels: [{ type: "wechat", name: null, recipientId: "user-1", unavailable: true }],
     });
   });
 });

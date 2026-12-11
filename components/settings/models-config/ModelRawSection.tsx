@@ -43,7 +43,16 @@ export function ModelRawSection({
                 aria-label={t("Copy raw JSON")}
                 className={styles.actionButton}
               >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <rect x="9" y="9" width="13" height="13" rx="2" />
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                 </svg>
@@ -74,7 +83,11 @@ export function ModelRawSection({
             className={styles.textarea}
             data-invalid={error ? "true" : undefined}
           />
-          {error && <div role="alert" className={styles.error}>{error}</div>}
+          {error && (
+            <div role="alert" className={styles.error}>
+              {error}
+            </div>
+          )}
           <div className={styles.editorActions}>
             <button type="button" className={styles.ghostButton} onClick={onCancel}>
               {t("Cancel")}

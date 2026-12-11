@@ -13,8 +13,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       .then((data) => {
         if (!cancelled) setState(data.authenticated ? "authed" : "login");
       })
-      .catch(() => { if (!cancelled) setState("login"); });
-    return () => { cancelled = true; };
+      .catch(() => {
+        if (!cancelled) setState("login");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (state === "checking") {

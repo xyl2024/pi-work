@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  piWorkUiReplyChoice,
-  piWorkUiReplyConfirm,
-  PI_WORK_UI_REPLY_MARKER,
-} from "@/lib/shared/pi-work-ui";
+import { piWorkUiReplyChoice, piWorkUiReplyConfirm, PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
 import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import {
   composeAppendSystemPrompt,
@@ -19,18 +15,24 @@ describe("pi-work-ui replies", () => {
   });
 
   it("builds a choice reply with title and freetext", () => {
-    expect(piWorkUiReplyChoice({ title: "deploy", labels: ["A"], freetext: " wait", choiceLabel: "选择", otherLabel: "其他" })).toBe(
-      `${PI_WORK_UI_REPLY_MARKER}\ndeploy\n选择: A\n其他: wait`,
-    );
+    expect(
+      piWorkUiReplyChoice({
+        title: "deploy",
+        labels: ["A"],
+        freetext: " wait",
+        choiceLabel: "选择",
+        otherLabel: "其他",
+      }),
+    ).toBe(`${PI_WORK_UI_REPLY_MARKER}\ndeploy\n选择: A\n其他: wait`);
   });
 
   it("builds confirm replies", () => {
-    expect(piWorkUiReplyConfirm({ confirmed: true, label: "go", defaultLabel: "Confirm", confirmWord: "Confirm" })).toBe(
-      `${PI_WORK_UI_REPLY_MARKER}\nConfirm: go`,
-    );
-    expect(piWorkUiReplyConfirm({ confirmed: false, label: "Cancel", defaultLabel: "Cancel", cancelWord: "Cancel" })).toBe(
-      `${PI_WORK_UI_REPLY_MARKER}\nCancel`,
-    );
+    expect(
+      piWorkUiReplyConfirm({ confirmed: true, label: "go", defaultLabel: "Confirm", confirmWord: "Confirm" }),
+    ).toBe(`${PI_WORK_UI_REPLY_MARKER}\nConfirm: go`);
+    expect(
+      piWorkUiReplyConfirm({ confirmed: false, label: "Cancel", defaultLabel: "Cancel", cancelWord: "Cancel" }),
+    ).toBe(`${PI_WORK_UI_REPLY_MARKER}\nCancel`);
   });
 });
 
@@ -71,9 +73,7 @@ describe("visual replies prompt injection", () => {
   });
 
   it("injects the ui block when the switch is on and the tool is present", () => {
-    expect(visualRepliesPromptBlock(true, (name) => name === "pi_work_ui")).toBe(
-      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
-    );
+    expect(visualRepliesPromptBlock(true, (name) => name === "pi_work_ui")).toBe(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK);
   });
 
   it("injects the tool block and no fence protocol", () => {
@@ -87,7 +87,7 @@ describe("pi_work_ui tool prompt block", () => {
   const block = PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK;
 
   it("spells out the call order", () => {
-    const list = block.indexOf("action: \"list\"");
+    const list = block.indexOf('action: "list"');
     const search = block.indexOf("`search`");
     const schema = block.indexOf("`get_schema`");
     const render = block.indexOf("`render`");

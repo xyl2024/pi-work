@@ -100,8 +100,7 @@ export async function PUT(req: Request) {
   const disabled = memoryDisabled();
   if (disabled !== null) return disabled;
   const body = (await req.json().catch(() => undefined)) as
-    | { file?: unknown; draft?: unknown; mtime?: unknown; force?: unknown }
-    | undefined;
+    { file?: unknown; draft?: unknown; mtime?: unknown; force?: unknown } | undefined;
   if (typeof body?.file !== "string") {
     return NextResponse.json({ error: "file is required" }, { status: 400 });
   }

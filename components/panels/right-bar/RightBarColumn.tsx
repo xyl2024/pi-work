@@ -1,11 +1,7 @@
 "use client";
 
 import { Fragment, useMemo } from "react";
-import {
-  isRightBarButtonVisible,
-  resolveSessionBoundAlignment,
-  type RightSideBarConfig,
-} from "@/lib/shared/right-bar";
+import { isRightBarButtonVisible, resolveSessionBoundAlignment, type RightSideBarConfig } from "@/lib/shared/right-bar";
 import { RightBarButton } from "./RightBarButton";
 import {
   RIGHT_BAR_BUTTON_IDS,
@@ -22,10 +18,10 @@ interface RightBarColumnProps {
 }
 
 export function RightBarColumn({ cfg, ctx }: RightBarColumnProps) {
-  const orderedConfigurable = useMemo<typeof RIGHT_BAR_BUTTON_IDS[number][]>(() => {
+  const orderedConfigurable = useMemo<(typeof RIGHT_BAR_BUTTON_IDS)[number][]>(() => {
     const overrides = cfg?.order;
     const valid = new Set<string>(RIGHT_BAR_BUTTON_IDS);
-    const out: typeof RIGHT_BAR_BUTTON_IDS[number][] = [];
+    const out: (typeof RIGHT_BAR_BUTTON_IDS)[number][] = [];
     const seen = new Set<string>();
     if (overrides) {
       for (const id of overrides) {
@@ -60,12 +56,8 @@ export function RightBarColumn({ cfg, ctx }: RightBarColumnProps) {
     return { alignment: a, sessionBound: sb, global: g };
   }, [orderedDescriptors, cfg?.session_bound_alignment]);
 
-  const topFixed = RIGHT_BAR_DESCRIPTORS.filter(
-    (d) => d.kind === "fixed" && d.slot === "top",
-  );
-  const inlineFixed = RIGHT_BAR_DESCRIPTORS.filter(
-    (d) => d.kind === "fixed" && d.slot === undefined,
-  );
+  const topFixed = RIGHT_BAR_DESCRIPTORS.filter((d) => d.kind === "fixed" && d.slot === "top");
+  const inlineFixed = RIGHT_BAR_DESCRIPTORS.filter((d) => d.kind === "fixed" && d.slot === undefined);
 
   return (
     <div

@@ -87,9 +87,9 @@ describe("session detail query channel", () => {
   it("gives up when the host never answers an action", async () => {
     const pair = createMemoryLinkPair();
 
-    await expect(
-      queryAgentHost("session-1", "subagent_tasks", { link: pair.mother, timeoutMs: 5 }),
-    ).rejects.toThrow(/did not answer query/);
+    await expect(queryAgentHost("session-1", "subagent_tasks", { link: pair.mother, timeoutMs: 5 })).rejects.toThrow(
+      /did not answer query/,
+    );
   });
 });
 
@@ -97,9 +97,7 @@ describe("background job views through the query channel", () => {
   it("reads the host detail when the runtime lives in the host", async () => {
     const query = vi.fn(async () => jobsDetail);
 
-    await expect(readBackgroundJobViewsForSession("session-1", { query, mode: "host" })).resolves.toEqual(
-      jobsDetail,
-    );
+    await expect(readBackgroundJobViewsForSession("session-1", { query, mode: "host" })).resolves.toEqual(jobsDetail);
     expect(query).toHaveBeenCalledWith("session-1");
   });
 

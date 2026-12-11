@@ -15,7 +15,13 @@ export interface PiWorkCallTurn {
 
 type ClearableField = "model" | "thinkingLevel" | "toolNames" | "maxLifetimeMs" | "notification";
 
-const CLEARABLE_FIELDS: readonly ClearableField[] = ["model", "thinkingLevel", "toolNames", "maxLifetimeMs", "notification"];
+const CLEARABLE_FIELDS: readonly ClearableField[] = [
+  "model",
+  "thinkingLevel",
+  "toolNames",
+  "maxLifetimeMs",
+  "notification",
+];
 
 const CLEARED_KEYS: Record<ClearableField, readonly string[]> = {
   model: ["provider", "modelId"],
@@ -220,7 +226,10 @@ export async function changeScheduledTask(
       nextRunAt: result.nextRunAt,
       nextRunText: result.nextRunText,
     };
-    return { content: [{ type: "text" as const, text: changeText(result.kind, result.summary, result.source) }], details };
+    return {
+      content: [{ type: "text" as const, text: changeText(result.kind, result.summary, result.source) }],
+      details,
+    };
   } catch (error) {
     return {
       content: [{ type: "text" as const, text: schedulerErrorText(error) }],

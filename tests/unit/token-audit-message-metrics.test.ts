@@ -146,7 +146,9 @@ describe("GET /api/token-audit/message-metrics", () => {
 
     const response = await GET(request("?sessionId=session-a"));
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { metrics: Array<{ messageId: string; ttftMs: number; generationTps: number }> };
+    const body = (await response.json()) as {
+      metrics: Array<{ messageId: string; ttftMs: number; generationTps: number }>;
+    };
     expect(body.metrics).toHaveLength(1);
     expect(body.metrics[0]).toMatchObject({ messageId: "m1", ttftMs: 250, generationTps: 50 });
   });

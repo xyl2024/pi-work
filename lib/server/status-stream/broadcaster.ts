@@ -15,10 +15,7 @@ export interface StatusSourceFactory {
 }
 
 export interface StatusBroadcaster {
-  subscribe(
-    topics: readonly StatusTopic[],
-    listener: (frame: StatusFrame) => void,
-  ): () => void;
+  subscribe(topics: readonly StatusTopic[], listener: (frame: StatusFrame) => void): () => void;
 }
 
 interface TopicEntry {

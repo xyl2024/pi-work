@@ -68,7 +68,10 @@ describe("sandbox capability", () => {
 
     const refusal = await confineCommand(SHELL, policy, backends);
     if (refusal.kind === "confined") throw new Error("expected the command to be refused");
-    const result = applySandboxReport({ content: [{ type: "text", text: "" }] }, sandboxRefusalReport("read-only", refusal));
+    const result = applySandboxReport(
+      { content: [{ type: "text", text: "" }] },
+      sandboxRefusalReport("read-only", refusal),
+    );
 
     expect(capability.detail).toBe(refusal.reason);
     expect(result.content[0].text).toContain(capability.detail ?? "");

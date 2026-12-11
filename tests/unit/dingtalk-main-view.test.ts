@@ -105,13 +105,10 @@ function markup(status: DingTalkAuthSnapshot, extra: Partial<typeof panel.view> 
     login: IDLE_LOGIN,
     ...extra,
   };
-  return renderToStaticMarkup(
-    createElement(I18nProvider, null, createElement(DingTalkMainView, { visible: false })),
-  );
+  return renderToStaticMarkup(createElement(I18nProvider, null, createElement(DingTalkMainView, { visible: false })));
 }
 
-const DINGTALK_DEVICE_LOG =
-  "To sign in, open https://login.example.test/device and enter the code ABCD-1234.\n";
+const DINGTALK_DEVICE_LOG = "To sign in, open https://login.example.test/device and enter the code ABCD-1234.\n";
 
 const IDLE_LOGIN = panel.view.login;
 
@@ -235,7 +232,7 @@ describe("dingtalk main view renders the dws state it was handed", () => {
   it("sends a code it does not know to one generic sentence and keeps dws words apart", () => {
     const html = markup(snapshot({ phase: "signed-out" }), {
       actionError: "invalid_json",
-      actionDetail: "{\"error\":\"invalid_json\"}",
+      actionDetail: '{"error":"invalid_json"}',
     });
 
     expect(html).toContain("The request the page sent was incomplete");

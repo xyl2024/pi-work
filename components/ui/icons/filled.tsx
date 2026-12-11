@@ -5,7 +5,12 @@ export type FilledIconProps = Omit<SVGProps<SVGSVGElement>, "viewBox"> & {
   fill?: string;
 };
 
-function FilledBase({ size = 16, fill = "currentColor", children, ...props }: FilledIconProps & { children: React.ReactNode }) {
+function FilledBase({
+  size = 16,
+  fill = "currentColor",
+  children,
+  ...props
+}: FilledIconProps & { children: React.ReactNode }) {
   return (
     <svg
       width={size}

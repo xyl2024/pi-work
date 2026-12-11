@@ -83,9 +83,7 @@ describe("acquireReusedSession — continue the session the caller named", () =>
 
     expect(acquired).toBe(reopened);
     expect(recorded.cwdReads).toEqual(["/sessions/s-2.jsonl"]);
-    expect(recorded.reopens).toEqual([
-      { sessionId: "s-2", sessionFile: "/sessions/s-2.jsonl", cwd: "/tmp/workspace" },
-    ]);
+    expect(recorded.reopens).toEqual([{ sessionId: "s-2", sessionFile: "/sessions/s-2.jsonl", cwd: "/tmp/workspace" }]);
   });
 
   it("fails loudly instead of silently starting a new session when no session file exists", async () => {

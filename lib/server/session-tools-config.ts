@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataPath } from "./data-dir";
 import type { ToolSelection } from "../shared/types";
@@ -60,8 +53,7 @@ export function deleteSessionToolSelection(sessionId: string): void {
   if (id === null) return;
   try {
     unlinkSync(join(getSideCarDir(), `${id}.json`));
-  } catch {
-  }
+  } catch {}
 }
 
 export function readSessionToolSelection(sessionId: string): ToolSelection | null {

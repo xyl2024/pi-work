@@ -14,11 +14,7 @@ function watchFor(sessionId: string): WorktreeMutationWatch {
   return watch;
 }
 
-export function signalWorktreeMutations(
-  sessionId: string,
-  cwd: string | null,
-  event: SessionEvent,
-): void {
+export function signalWorktreeMutations(sessionId: string, cwd: string | null, event: SessionEvent): void {
   const watched = watchFor(sessionId);
   if (watched.observe(event) === "none") return;
   if (!cwd) return;

@@ -9,14 +9,8 @@ import {
   selectOpenManagementPanelDirty,
   selectOpenManagementDraftDirty,
 } from "@/lib/client/open-management-panel-store";
-import {
-  mainViewListSettled,
-  selectMainViewListPhase,
-} from "@/lib/shared/main-view-list-state";
-import {
-  setMainViewLeaveConfirm,
-  requestMainViewLeave,
-} from "@/lib/client/main-view-leave";
+import { mainViewListSettled, selectMainViewListPhase } from "@/lib/shared/main-view-list-state";
+import { setMainViewLeaveConfirm, requestMainViewLeave } from "@/lib/client/main-view-leave";
 
 const WS_A = { cwd: "/ws/a", lastUsed: "2026-07-01T10:00:00Z" };
 const WS_B = { cwd: "/ws/b", lastUsed: "2026-07-03T10:00:00Z" };
@@ -194,7 +188,11 @@ describe("openManagementPanel dirty drafts", () => {
   });
 
   it("a freshly seeded draft matching the saved config is not dirty", () => {
-    openManagementPanel.setApiDraft("/ws/a", { ...CONFIG_SAVED, toolNames: null }, { ...CONFIG_SAVED, toolNames: null });
+    openManagementPanel.setApiDraft(
+      "/ws/a",
+      { ...CONFIG_SAVED, toolNames: null },
+      { ...CONFIG_SAVED, toolNames: null },
+    );
 
     expect(selectOpenManagementPanelDirty(openManagementPanel.get())).toBe(false);
 

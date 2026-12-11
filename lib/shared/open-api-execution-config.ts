@@ -22,10 +22,7 @@ function toolNamesEqual(a: string[] | null, b: string[] | null): boolean {
   return a.length === b.length && a.every((name, i) => name === b[i]);
 }
 
-export function openApiExecutionConfigEquals(
-  a: OpenApiExecutionConfig,
-  b: OpenApiExecutionConfig,
-): boolean {
+export function openApiExecutionConfigEquals(a: OpenApiExecutionConfig, b: OpenApiExecutionConfig): boolean {
   const modelEquals =
     a.model === null || b.model === null
       ? a.model === b.model

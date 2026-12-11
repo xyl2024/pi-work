@@ -10,24 +10,36 @@ vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ show: vi.fn() }) })
 vi.mock("@/hooks/useI18n", () => ({ useI18n: () => ({ t: (s: string) => s }) }));
 vi.mock("@/hooks/useAgentSession/transport", () => ({
   useAgentSessionTransport: () => ({
-    closeEvents: () => {}, connectEvents: () => {}, ensureEventsConnected: async () => {},
+    closeEvents: () => {},
+    connectEvents: () => {},
+    ensureEventsConnected: async () => {},
   }),
 }));
 
 const model = { provider: "fixture", modelId: "reasoner" };
 const session: SessionInfo = {
-  id: "thinking-fixture", path: "/fixture/session.jsonl", cwd: "/fixture",
-  created: "2026-01-01", modified: "2026-01-01", messageCount: 0,
-  firstMessage: "", running: false,
+  id: "thinking-fixture",
+  path: "/fixture/session.jsonl",
+  cwd: "/fixture",
+  created: "2026-01-01",
+  modified: "2026-01-01",
+  messageCount: 0,
+  firstMessage: "",
+  running: false,
 };
 const diskData: SessionData = {
-  sessionId: session.id, filePath: session.path, tree: [], leafId: null,
+  sessionId: session.id,
+  filePath: session.path,
+  tree: [],
+  leafId: null,
   context: { messages: [], entryIds: [], thinkingLevel: "low", model },
 };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -56,15 +68,20 @@ describe("chat thinking level hydration", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const catalog = deferred<Response>();
     const disk = deferred<Response>();
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url === "/api/models") return catalog.promise;
-      if (url.startsWith("/api/sessions/")) return disk.promise;
-      throw new Error(`Unexpected request: ${url}`);
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === "/api/models") return catalog.promise;
+        if (url.startsWith("/api/sessions/")) return disk.promise;
+        throw new Error(`Unexpected request: ${url}`);
+      }),
+    );
     let current: UseAgentSessionResult | undefined;
     function Harness() {
       const result = useAgentSession({ session, newSessionCwd: null, isActive: false });
-      useLayoutEffect(() => { current = result; }, [result]);
+      useLayoutEffect(() => {
+        current = result;
+      }, [result]);
       return null;
     }
     container = document.createElement("div");
@@ -72,16 +89,28 @@ describe("chat thinking level hydration", () => {
     root = createRoot(container);
     await act(async () => root?.render(createElement(Harness)));
     const loadDisk = () => disk.resolve(Response.json(diskData));
-    const loadCatalog = () => catalog.resolve(Response.json({
-      models: {}, thinkingLevels: supported === undefined ? {} : { "fixture:reasoner": supported },
-    }));
+    const loadCatalog = () =>
+      catalog.resolve(
+        Response.json({
+          models: {},
+          thinkingLevels: supported === undefined ? {} : { "fixture:reasoner": supported },
+        }),
+      );
     if (order === "session-first") {
-      await act(async () => { loadDisk(); });
+      await act(async () => {
+        loadDisk();
+      });
       expect(current?.thinkingLevel).toBe("low");
-      await act(async () => { loadCatalog(); });
+      await act(async () => {
+        loadCatalog();
+      });
     } else {
-      await act(async () => { loadCatalog(); });
-      await act(async () => { loadDisk(); });
+      await act(async () => {
+        loadCatalog();
+      });
+      await act(async () => {
+        loadDisk();
+      });
     }
     expect(current?.currentModel).toEqual(model);
     expect(current?.modelThinkingLevels["fixture:reasoner"]).toEqual(supported);

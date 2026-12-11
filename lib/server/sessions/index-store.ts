@@ -122,8 +122,7 @@ async function collectSessionFiles(agentDir: string): Promise<string[]> {
       for (const name of names) {
         if (name.endsWith(".jsonl")) files.push(join(dir, name));
       }
-    } catch {
-    }
+    } catch {}
   });
   return files;
 }
@@ -273,9 +272,7 @@ async function persist(state: IndexState): Promise<void> {
     version: DISK_VERSION,
     agentDir: state.agentDir,
     entries: [...state.entries].flatMap(([filePath, entry]) =>
-      entry.header
-        ? [{ path: filePath, mtimeMs: entry.mtimeMs, size: entry.size, header: entry.header }]
-        : [],
+      entry.header ? [{ path: filePath, mtimeMs: entry.mtimeMs, size: entry.size, header: entry.header }] : [],
     ),
   };
   const target = diskIndexPath();
@@ -288,7 +285,6 @@ async function persist(state: IndexState): Promise<void> {
     try {
       const { unlink } = await import("node:fs/promises");
       await unlink(tmp);
-    } catch {
-    }
+    } catch {}
   }
 }

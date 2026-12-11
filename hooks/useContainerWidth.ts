@@ -7,9 +7,7 @@ export interface ContainerWidth<T extends HTMLElement> {
   width: number | null;
 }
 
-export function useContainerWidth<T extends HTMLElement>(
-  externalRef?: React.RefObject<T | null>,
-): ContainerWidth<T> {
+export function useContainerWidth<T extends HTMLElement>(externalRef?: React.RefObject<T | null>): ContainerWidth<T> {
   const ownRef = useRef<T | null>(null);
   const ref = externalRef ?? ownRef;
   const [width, setWidth] = useState<number | null>(null);

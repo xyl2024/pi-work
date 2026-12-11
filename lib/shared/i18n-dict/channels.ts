@@ -4,7 +4,7 @@ export const channels = {
   "channels.channelName": "名称",
   "{n} channels": "{n} 个微信连接",
   "Search channels...": "搜索微信连接...",
-  "Unsaved": "未保存",
+  Unsaved: "未保存",
   "channels.rename": "重命名",
   "channels.save": "保存",
   "channels.renamed": "名称已更新",
@@ -27,7 +27,8 @@ export const channels = {
   "channels.enable": "启用",
   "channels.disable": "停用",
   "channels.delete": "删除",
-  "channels.deleteChannelConfirm": "确定删除微信连接「{name}」吗？将停止接收消息并清除凭证、游标与绑定信息，已有 pi 会话历史不受影响。",
+  "channels.deleteChannelConfirm":
+    "确定删除微信连接「{name}」吗？将停止接收消息并清除凭证、游标与绑定信息，已有 pi 会话历史不受影响。",
   "channels.confirm": "确定",
   "channels.cancel": "取消",
   "channels.waitingScan": "等待扫码…",

@@ -14,9 +14,7 @@ export function h5StatusEventsPath(slug: string, topics: readonly StatusTopic[])
 
 export function createH5StatusStream(
   slug: string,
-  transport: StatusStreamTransport = eventSourceTransport((topics) =>
-    h5StatusEventsPath(slug, topics),
-  ),
+  transport: StatusStreamTransport = eventSourceTransport((topics) => h5StatusEventsPath(slug, topics)),
 ): StatusStreamStore {
   return createStatusStreamStore(transport);
 }

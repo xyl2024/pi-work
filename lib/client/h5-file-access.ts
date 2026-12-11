@@ -38,9 +38,7 @@ export function createH5FileAccess(slug: string): FileAccess {
     },
 
     async readText(filePath) {
-      const data = await json<FileTextContent & { error?: string }>(
-        await fetch(fileUrl(filePath, "read")),
-      );
+      const data = await json<FileTextContent & { error?: string }>(await fetch(fileUrl(filePath, "read")));
       if (data.error) throw new Error(data.error);
       return data;
     },
@@ -59,17 +57,14 @@ export function createH5FileAccess(slug: string): FileAccess {
 
     async loadFileDiff(_cwd, repoPath, staged): Promise<FileDiffPayload> {
       return await json<FileDiffPayload>(
-        await fetch(
-          `${base}/git/diff?file=${encodeURIComponent(repoPath)}&staged=${staged ? "1" : "0"}`,
-        ),
+        await fetch(`${base}/git/diff?file=${encodeURIComponent(repoPath)}&staged=${staged ? "1" : "0"}`),
       );
     },
 
     async readHeadText(_cwd, filePath) {
-      return await fetchHeadText(
-        `${base}/git/content?file=${encodeURIComponent(toRelative(filePath))}`,
-        { cache: "no-store" },
-      );
+      return await fetchHeadText(`${base}/git/content?file=${encodeURIComponent(toRelative(filePath))}`, {
+        cache: "no-store",
+      });
     },
 
     async loadGitStatus(): Promise<GitStatusResponse | null> {

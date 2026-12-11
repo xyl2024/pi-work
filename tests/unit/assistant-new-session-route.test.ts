@@ -30,12 +30,14 @@ function request(body: Record<string, unknown>): Request {
 
 describe("POST /api/agent/new assistant flag", () => {
   it("starts a new assistant session with the assistant runtime options", async () => {
-    const response = await POST(request({
-      cwd: process.cwd(),
-      type: "prompt",
-      message: "你好",
-      assistant: true,
-    }));
+    const response = await POST(
+      request({
+        cwd: process.cwd(),
+        type: "prompt",
+        message: "你好",
+        assistant: true,
+      }),
+    );
 
     expect(response.status).toBe(200);
     expect(mocks.startSessionRuntime).toHaveBeenCalledTimes(1);

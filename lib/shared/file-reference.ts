@@ -8,6 +8,9 @@ function codeSpan(value: string): string {
 }
 
 export function formatFilePathReference(relativePath: string): string {
-  const normalized = normalizeFilePathSlashes(relativePath).replace(/\\/g, "/").replace(/^\.\/+/, "").replace(/^\/+/, "");
+  const normalized = normalizeFilePathSlashes(relativePath)
+    .replace(/\\/g, "/")
+    .replace(/^\.\/+/, "")
+    .replace(/^\/+/, "");
   return `${codeSpan(`./${normalized}`)} `;
 }

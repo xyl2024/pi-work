@@ -23,13 +23,7 @@ const CONTEXT_WINDOW_PRESETS = [
   { value: 1024 * 1024, label: "1M" },
 ];
 
-export function ModelFields({
-  model,
-  onChange,
-}: {
-  model: ModelEntry;
-  onChange: (model: ModelEntry) => void;
-}) {
+export function ModelFields({ model, onChange }: { model: ModelEntry; onChange: (model: ModelEntry) => void }) {
   const { t } = useI18n();
   const set = <K extends keyof ModelEntry>(k: K, v: ModelEntry[K]) => onChange({ ...model, [k]: v });
   const setCost = (k: keyof NonNullable<ModelEntry["cost"]>, v: number | null) => {
@@ -49,7 +43,11 @@ export function ModelFields({
             <TextInput value={model.id} onChange={(v) => set("id", v)} placeholder={t("model-id")} mono />
           </Field>
           <Field label={t("Name")}>
-            <TextInput value={model.name ?? ""} onChange={(v) => set("name", v || undefined)} placeholder={t("Display name")} />
+            <TextInput
+              value={model.name ?? ""}
+              onChange={(v) => set("name", v || undefined)}
+              placeholder={t("Display name")}
+            />
           </Field>
         </div>
         <IconField value={model.icon} onChange={(v) => set("icon", v)} />
@@ -60,17 +58,33 @@ export function ModelFields({
 
       <FormSection title={t("Capabilities")}>
         <div className={styles.checks}>
-          <Check label={t("Reasoning / thinking")} checked={model.reasoning ?? false} onChange={(v) => set("reasoning", v || undefined)} />
-          <Check label={t("Image input")} checked={model.input?.includes("image") ?? false} onChange={(v) => set("input", v ? ["text", "image"] : undefined)} />
+          <Check
+            label={t("Reasoning / thinking")}
+            checked={model.reasoning ?? false}
+            onChange={(v) => set("reasoning", v || undefined)}
+          />
+          <Check
+            label={t("Image input")}
+            checked={model.input?.includes("image") ?? false}
+            onChange={(v) => set("input", v ? ["text", "image"] : undefined)}
+          />
         </div>
         {model.reasoning && (
           <div className={styles.reasoning}>
-            <Check label={t("DeepSeek thinking compat")} checked={hasDeepseekCompat(model)} onChange={(v) => onChange(setDeepseekCompat(model, v))} />
+            <Check
+              label={t("DeepSeek thinking compat")}
+              checked={hasDeepseekCompat(model)}
+              onChange={(v) => onChange(setDeepseekCompat(model, v))}
+            />
             <div className={styles.mapBlock}>
               <div className={styles.mapHeader}>
                 <span className={styles.subLabel}>{t("Thinking level map")}</span>
                 {model.thinkingLevelMap && (
-                  <button type="button" className={styles.textButton} onClick={() => set("thinkingLevelMap", undefined)}>
+                  <button
+                    type="button"
+                    className={styles.textButton}
+                    onClick={() => set("thinkingLevelMap", undefined)}
+                  >
                     {t("Clear all")}
                   </button>
                 )}
@@ -168,9 +182,24 @@ export function ModelFields({
         title={t("Advanced")}
         groups={[
           { key: "compat", label: "compat", value: model.compat, onChange: (v) => set("compat", v) },
-          { key: "promptCache", label: "promptCache", value: model.promptCache as Record<string, unknown> | undefined, onChange: (v) => set("promptCache", v as ModelEntry["promptCache"]) },
-          { key: "inputLimits", label: "inputLimits", value: model.inputLimits as Record<string, unknown> | undefined, onChange: (v) => set("inputLimits", v as ModelEntry["inputLimits"]) },
-          { key: "samplingParams", label: "samplingParams", value: model.samplingParams, onChange: (v) => set("samplingParams", v) },
+          {
+            key: "promptCache",
+            label: "promptCache",
+            value: model.promptCache as Record<string, unknown> | undefined,
+            onChange: (v) => set("promptCache", v as ModelEntry["promptCache"]),
+          },
+          {
+            key: "inputLimits",
+            label: "inputLimits",
+            value: model.inputLimits as Record<string, unknown> | undefined,
+            onChange: (v) => set("inputLimits", v as ModelEntry["inputLimits"]),
+          },
+          {
+            key: "samplingParams",
+            label: "samplingParams",
+            value: model.samplingParams,
+            onChange: (v) => set("samplingParams", v),
+          },
         ]}
       />
     </div>

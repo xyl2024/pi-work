@@ -18,9 +18,7 @@ const STATUS = {
   repoRoot: "/work/demo",
   cwdRelToRepo: ".",
   branch: "main",
-  files: [
-    { path: "src/main.ts", status: "M", hasStaged: false, hasUnstaged: true, additions: 3, deletions: 1 },
-  ],
+  files: [{ path: "src/main.ts", status: "M", hasStaged: false, hasUnstaged: true, additions: 3, deletions: 1 }],
 };
 
 let dataDir: string;

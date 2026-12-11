@@ -16,7 +16,10 @@ export const EMPTY_TREE_HASH = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 export async function getBranchList(repoRoot: string): Promise<string[]> {
   const res = await runGit(repoRoot, [
-    "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads",
+    "for-each-ref",
+    "--sort=-committerdate",
+    "--format=%(refname:short)",
+    "refs/heads",
   ]);
   if (!res) return [];
   return res.stdout.split("\n").filter(Boolean);
@@ -74,12 +77,10 @@ function parseLogRecord(line: string): GitLogCommit | null {
   };
 }
 
-export async function getCommitDetail(
-  repoRoot: string,
-  sha: string,
-): Promise<GitCommitDetailResponse | null> {
+export async function getCommitDetail(repoRoot: string, sha: string): Promise<GitCommitDetailResponse | null> {
   const metaRes = await runGit(repoRoot, [
-    "log", "-1",
+    "log",
+    "-1",
     "--format=%H%x00%h%x00%an%x00%ae%x00%aI%x00%s%x00%P%x00%B",
     sha,
   ]);

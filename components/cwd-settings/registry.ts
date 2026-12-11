@@ -33,6 +33,6 @@ export function sectionsForCwdGroup(group: CwdSettingsGroupId): readonly CwdSett
   return CWD_SETTINGS_SECTIONS.filter((section) => section.group === group);
 }
 
-export const CWD_SETTINGS_SECTION_IDS: readonly CwdSettingsSectionId[] = CWD_SETTINGS_GROUPS.flatMap(
-  (group) => sectionsForCwdGroup(group.id).map((section) => section.id),
+export const CWD_SETTINGS_SECTION_IDS: readonly CwdSettingsSectionId[] = CWD_SETTINGS_GROUPS.flatMap((group) =>
+  sectionsForCwdGroup(group.id).map((section) => section.id),
 );

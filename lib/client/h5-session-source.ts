@@ -13,28 +13,19 @@ import {
   patchSessionRuntimeState,
   type SessionRuntimeState,
 } from "@/lib/shared/session-runtime-state";
+import { reduceSessionInput, type SessionEvent, type SessionEventEffect } from "@/lib/shared/session-events";
 import {
-  reduceSessionInput,
-  type SessionEvent,
-  type SessionEventEffect,
-} from "@/lib/shared/session-events";
-import { H5_SESSION_ENDED_EVENT, H5_CONNECTION_LOST_EVENT, type H5SessionEndedFrame, type H5ConnectionLostFrame } from "@/lib/shared/h5-session-frames";
-import {
-  h5BlockageOf,
-  h5NoticeOfError,
-  type H5Blockage,
-  type H5NoticeKind,
-} from "@/lib/shared/h5-blockage";
+  H5_SESSION_ENDED_EVENT,
+  H5_CONNECTION_LOST_EVENT,
+  type H5SessionEndedFrame,
+  type H5ConnectionLostFrame,
+} from "@/lib/shared/h5-session-frames";
+import { h5BlockageOf, h5NoticeOfError, type H5Blockage, type H5NoticeKind } from "@/lib/shared/h5-blockage";
 import type { H5Surface } from "@/lib/shared/h5-surface";
 import { THINKING_LEVEL_ORDER, type ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
-import {
-  createH5ChatHttpAdapter,
-  H5RequestError,
-  type H5ChatStatus,
-  type H5PermissionDecision,
-} from "./h5-chat-store";
+import { createH5ChatHttpAdapter, H5RequestError, type H5ChatStatus, type H5PermissionDecision } from "./h5-chat-store";
 import { createPermissionCardTimer } from "./permission-card-timer";
 import { readH5ModelPreference, writeH5ModelPreference } from "./h5-model-preference";
 import {
@@ -183,9 +174,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       sessionInfo: null,
       messages: transcript,
       entryIds,
-      entryTimestamps: transcript.map((message) =>
-        "timestamp" in message ? message.timestamp : undefined,
-      ),
+      entryTimestamps: transcript.map((message) => ("timestamp" in message ? message.timestamp : undefined)),
       compactionPoints: [],
       changeMarkers: [],
       inFlightToolResults: inFlightToolResultsOf(runtime.inFlightTools),
@@ -262,10 +251,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
         return;
       case "end_streaming_view": {
         const snapshot = getStreamingSnapshot(port.streamingKey).streamingMessage;
-        endStreaming(
-          port.streamingKey,
-          snapshot?.role === "assistant" && snapshot.stopReason === "error",
-        );
+        endStreaming(port.streamingKey, snapshot?.role === "assistant" && snapshot.stopReason === "error");
         return;
       }
       case "enqueue_permission_request":
@@ -333,9 +319,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   const applyStatus = (status: H5ChatStatus): void => {
     if (status.sessionId) sessionId = status.sessionId;
     runtime = patchSessionRuntimeState(runtime, "agentRunning", status.running);
-    runtime = patchSessionRuntimeState(runtime, "agentPhase", (previous) =>
-      status.running ? previous : null,
-    );
+    runtime = patchSessionRuntimeState(runtime, "agentPhase", (previous) => (status.running ? previous : null));
     queuedFollowUps = status.queuedFollowUps;
   };
 
@@ -560,8 +544,7 @@ async function responseErrorCode(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: unknown };
     if (typeof body.error === "string" && body.error) return body.error;
-  } catch {
-  }
+  } catch {}
   return `http_${res.status}`;
 }
 
@@ -664,7 +647,8 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
       const modelList = Array.isArray(catalog.modelList) ? catalog.modelList : [];
       const preferred = readH5ModelPreference(slug);
       const allowed =
-        preferred && modelList.some((entry) => entry.provider === preferred.provider && entry.modelId === preferred.modelId)
+        preferred &&
+        modelList.some((entry) => entry.provider === preferred.provider && entry.modelId === preferred.modelId)
           ? preferred
           : null;
       return { modelList, current: allowed ?? catalog.current ?? null };

@@ -12,20 +12,9 @@ import {
   setSubagentTaskManagerForTests,
   type SubagentTaskManager,
 } from "@/lib/server/subagent-tasks";
-import {
-  getSubagentTask,
-  listSubagentTasksForChildSession,
-  type SubagentTask,
-} from "@/lib/server/subagent-store";
-import {
-  submitSubagentManualPrompt,
-  SubagentManualInputError,
-} from "@/lib/server/subagent-manual-input";
-import {
-  createChildSessionFactory,
-  createScriptedRunner,
-  type ScriptedTurn,
-} from "./support/subagent-runtime";
+import { getSubagentTask, listSubagentTasksForChildSession, type SubagentTask } from "@/lib/server/subagent-store";
+import { submitSubagentManualPrompt, SubagentManualInputError } from "@/lib/server/subagent-manual-input";
+import { createChildSessionFactory, createScriptedRunner, type ScriptedTurn } from "./support/subagent-runtime";
 import { SUBAGENT_RESULT_WINDOW_DEFAULT } from "@/lib/shared/subagent";
 
 let dir: string;
@@ -94,7 +83,7 @@ async function run(params: ExecuteParams, parentSessionId: string) {
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function setup() {
@@ -155,7 +144,9 @@ describe("acceptance: one continuous delegation", () => {
     expect(manager.liveStatus(parent, firstTask)).toBe("running");
 
     const listed = await run({ action: "list", status: "running", limit: 10 }, parent);
-    const entries = detailOf<{ entries: Array<{ sessionId: string; taskCount: number; latestTask: { taskId: string } }> }>(listed).entries;
+    const entries = detailOf<{
+      entries: Array<{ sessionId: string; taskCount: number; latestTask: { taskId: string } }>;
+    }>(listed).entries;
     expect(entries).toEqual([
       expect.objectContaining({
         sessionId: child,
@@ -172,13 +163,13 @@ describe("acceptance: one continuous delegation", () => {
     expect(final.isError).toBeUndefined();
     expect(textOf(final)).toContain("Subagent completed");
     expect(textOf(final)).toContain("first answer");
-    expect(detailOf<{ waitExpired: boolean; status: string; result: string }>(final))
-      .toMatchObject({ waitExpired: false, status: "completed", result: "first answer" });
+    expect(detailOf<{ waitExpired: boolean; status: string; result: string }>(final)).toMatchObject({
+      waitExpired: false,
+      status: "completed",
+      result: "first answer",
+    });
 
-    const continued = await run(
-      { action: "continue", session_id: child, prompt: "keep going", wait_ms: 0 },
-      parent,
-    );
+    const continued = await run({ action: "continue", session_id: child, prompt: "keep going", wait_ms: 0 }, parent);
     expect(continued.isError).toBeUndefined();
     const secondTask = detailOf<{ taskId: string }>(continued).taskId;
     expect(secondTask).not.toBe(firstTask);
@@ -189,14 +180,18 @@ describe("acceptance: one continuous delegation", () => {
 
     const late = await run({ action: "cancel", task_id: firstTask }, parent);
     expect(late.isError).toBeUndefined();
-    expect(detailOf<{ requested: boolean; status: string }>(late))
-      .toMatchObject({ requested: false, status: "completed" });
+    expect(detailOf<{ requested: boolean; status: string }>(late)).toMatchObject({
+      requested: false,
+      status: "completed",
+    });
     expect(manager.liveStatus(parent, secondTask)).toBe("running");
 
     await settle(runner.turns[1], child, "second answer");
     await manager.idle();
     const after = await run({ action: "list", limit: 10 }, parent);
-    const afterEntries = detailOf<{ entries: Array<{ sessionId: string; taskCount: number; latestTask: { taskId: string; status: string } }> }>(after).entries;
+    const afterEntries = detailOf<{
+      entries: Array<{ sessionId: string; taskCount: number; latestTask: { taskId: string; status: string } }>;
+    }>(after).entries;
     expect(afterEntries).toHaveLength(1);
     expect(afterEntries[0]).toMatchObject({
       sessionId: child,
@@ -239,16 +234,15 @@ describe("acceptance: manual and agent entries", () => {
     await runner.turns[0].acquire();
     const child = row(parent, firstTask).childSessionId!;
 
-    expect(submitErrorCode(() => submitSubagentManualPrompt({ childSessionId: child, message: "me too" })))
-      .toBe("busy");
+    expect(submitErrorCode(() => submitSubagentManualPrompt({ childSessionId: child, message: "me too" }))).toBe(
+      "busy",
+    );
 
     expect(manager.stopAll(parent)).toMatchObject({ stopped: 1, stopping: true });
-    expect(submitErrorCode(() => submitSubagentManualPrompt({ childSessionId: child, message: "me too" })))
-      .toBe("stopping");
-    const refusedContinue = await run(
-      { action: "continue", session_id: child, prompt: "again", wait_ms: 0 },
-      parent,
+    expect(submitErrorCode(() => submitSubagentManualPrompt({ childSessionId: child, message: "me too" }))).toBe(
+      "stopping",
     );
+    const refusedContinue = await run({ action: "continue", session_id: child, prompt: "again", wait_ms: 0 }, parent);
     expect(refusedContinue.isError).toBe(true);
     expect(textOf(refusedContinue)).toContain("stopping all subagent tasks");
     const refusedSpawn = await run(
@@ -275,17 +269,16 @@ describe("acceptance: manual and agent entries", () => {
     await runner.turns[1].acquire();
     expect(manager.liveStatus(parent, manual.taskId)).toBe("running");
 
-    const refusedBusy = await run(
-      { action: "continue", session_id: child, prompt: "overlap", wait_ms: 0 },
-      parent,
-    );
+    const refusedBusy = await run({ action: "continue", session_id: child, prompt: "overlap", wait_ms: 0 }, parent);
     expect(refusedBusy.isError).toBe(true);
     expect(textOf(refusedBusy)).toContain("busy");
     expect(runner.turns).toHaveLength(2);
 
     const late = await run({ action: "cancel", task_id: firstTask }, parent);
-    expect(detailOf<{ requested: boolean; status: string }>(late))
-      .toMatchObject({ requested: false, status: "cancelled" });
+    expect(detailOf<{ requested: boolean; status: string }>(late)).toMatchObject({
+      requested: false,
+      status: "cancelled",
+    });
     expect(manager.liveStatus(parent, manual.taskId)).toBe("running");
 
     await settle(runner.turns[1], child, "manual answer");
@@ -321,17 +314,13 @@ describe("acceptance: result boundaries and the old name", () => {
     expect(text).toContain("Subagent completed");
     expect(text).toContain("[truncated]");
     expect(text).toContain(`result_offset=${SUBAGENT_RESULT_WINDOW_DEFAULT}`);
-    expect(detailOf<{ result: string; resultTruncated: boolean; resultNextOffset: number }>(waited))
-      .toMatchObject({
-        result: "x".repeat(SUBAGENT_RESULT_WINDOW_DEFAULT),
-        resultTruncated: true,
-        resultNextOffset: SUBAGENT_RESULT_WINDOW_DEFAULT,
-      });
+    expect(detailOf<{ result: string; resultTruncated: boolean; resultNextOffset: number }>(waited)).toMatchObject({
+      result: "x".repeat(SUBAGENT_RESULT_WINDOW_DEFAULT),
+      resultTruncated: true,
+      resultNextOffset: SUBAGENT_RESULT_WINDOW_DEFAULT,
+    });
 
-    const rest = await run(
-      { action: "get", task_id: taskId, result_offset: SUBAGENT_RESULT_WINDOW_DEFAULT },
-      parent,
-    );
+    const rest = await run({ action: "get", task_id: taskId, result_offset: SUBAGENT_RESULT_WINDOW_DEFAULT }, parent);
     const window = detailOf<{
       detail: { result: { offset: number; text: string; truncated: boolean; total: number } };
     }>(rest).detail.result;

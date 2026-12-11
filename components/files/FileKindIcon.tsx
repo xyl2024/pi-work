@@ -42,15 +42,7 @@ const GLYPHS: Record<FileKind, React.ReactNode> = {
   ),
 };
 
-export function FileKindIcon({
-  kind,
-  size = 12,
-  className,
-}: {
-  kind: FileKind;
-  size?: number;
-  className?: string;
-}) {
+export function FileKindIcon({ kind, size = 12, className }: { kind: FileKind; size?: number; className?: string }) {
   return (
     <svg
       width={size}

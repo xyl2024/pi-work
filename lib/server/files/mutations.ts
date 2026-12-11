@@ -77,8 +77,7 @@ export async function handleFilePut(request: NextRequest, segments: string[]) {
     try {
       const after = fs.statSync(filePath);
       mtime = after.mtime.toISOString();
-    } catch {
-    }
+    } catch {}
 
     log.info("file written", {
       path: filePath,
@@ -370,7 +369,12 @@ export async function handleFileDelete(segments: string[], options: { recursive?
     }
 
     invalidateAllowedRootsCache();
-    log.info("file deleted", { path: targetPath, isDir: stat.isDirectory(), recursive: options.recursive === true, durationMs: elapsedMs(startedAt) });
+    log.info("file deleted", {
+      path: targetPath,
+      isDir: stat.isDirectory(),
+      recursive: options.recursive === true,
+      durationMs: elapsedMs(startedAt),
+    });
     return jsonOk({ path: targetPath });
   } catch (error) {
     log.error("file delete failed", { error, durationMs: elapsedMs(startedAt) });

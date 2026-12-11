@@ -27,7 +27,9 @@
   background: var(--bg-hover);
   border: 1px solid var(--border);
   border-radius: 6px;
-  transition: border-color 0.12s, box-shadow 0.12s;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
 }
 
 .searchField:focus-within {
@@ -147,7 +149,9 @@
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
 }
 
 .card:hover {
@@ -220,7 +224,9 @@
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
-  transition: color 0.12s, border-color 0.12s;
+  transition:
+    color 0.12s,
+    border-color 0.12s;
 }
 
 .card:hover .cardAction,
@@ -232,7 +238,9 @@
 .cardChevron {
   opacity: 0;
   transform: translateX(-2px);
-  transition: opacity 0.12s, transform 0.12s;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
 }
 
 .card:hover .cardChevron,

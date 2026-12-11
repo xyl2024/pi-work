@@ -16,12 +16,7 @@ interface Props {
   modelIcons?: Record<string, string>;
 }
 
-export function SubagentSessionGroupCard({
-  group,
-  onOpenSession,
-  modelNames,
-  modelIcons,
-}: Props) {
+export function SubagentSessionGroupCard({ group, onOpenSession, modelNames, modelIcons }: Props) {
   const { t } = useI18n();
   const profiles = useSubagentProfiles();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -51,11 +46,7 @@ export function SubagentSessionGroupCard({
           color: "var(--text-muted)",
         }}
       >
-        <SubagentSessionMetrics
-          stats={group.stats}
-          modelNames={modelNames}
-          modelIcons={modelIcons}
-        />
+        <SubagentSessionMetrics stats={group.stats} modelNames={modelNames} modelIcons={modelIcons} />
         <SubagentSessionContextRing context={group.stats?.context ?? null} />
       </div>
       <div style={{ marginTop: 7, display: "flex", flexDirection: "column", gap: 2 }}>
@@ -82,9 +73,7 @@ export function SubagentSessionGroupCard({
             {t("History tasks · {count}", { count: historyCount })}
           </button>
         )}
-        {historyOpen && group.historyTasks.map((task) => (
-          <SubagentTaskRow key={task.taskId} task={task} />
-        ))}
+        {historyOpen && group.historyTasks.map((task) => <SubagentTaskRow key={task.taskId} task={task} />)}
       </div>
     </div>
   );

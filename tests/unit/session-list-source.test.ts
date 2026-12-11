@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createHttpSessionListSource,
-  sessionListParams,
-  workspaceListParams,
-} from "@/lib/client/session-list-source";
+import { createHttpSessionListSource, sessionListParams, workspaceListParams } from "@/lib/client/session-list-source";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

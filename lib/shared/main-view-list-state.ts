@@ -22,10 +22,7 @@ export function mainViewListSettled(loaded: boolean, error: string | null): bool
 
 export type MainViewContentPhase = "loading" | "error" | "ready";
 
-export function selectMainViewContentPhase(input: {
-  loaded: boolean;
-  error: string | null;
-}): MainViewContentPhase {
+export function selectMainViewContentPhase(input: { loaded: boolean; error: string | null }): MainViewContentPhase {
   if (input.error !== null) return "error";
   return input.loaded ? "ready" : "loading";
 }

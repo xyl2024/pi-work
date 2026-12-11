@@ -20,11 +20,7 @@ import {
   type AgentHostStopAllSubagentsDetail,
   type AgentHostSubagentTasksDetail,
 } from "../../shared/agent-host-protocol";
-import type {
-  SessionRuntime,
-  SessionRuntimeBackgroundWork,
-  SessionRuntimeCommand,
-} from "../../shared/session-runtime";
+import type { SessionRuntime, SessionRuntimeBackgroundWork, SessionRuntimeCommand } from "../../shared/session-runtime";
 import { readBackgroundJobViews } from "../background-jobs-view";
 import { createLogger } from "../logger";
 import { countSessionBackgroundWork } from "../session-background-work";
@@ -376,7 +372,10 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
         return;
       }
       case "tool_catalog": {
-        respondOk(frame.id, options.toolCatalog ? options.toolCatalog({ cwd: command.cwd, source: command.source }) : []);
+        respondOk(
+          frame.id,
+          options.toolCatalog ? options.toolCatalog({ cwd: command.cwd, source: command.source }) : [],
+        );
         return;
       }
       case "send":

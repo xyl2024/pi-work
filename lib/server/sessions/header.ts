@@ -132,10 +132,7 @@ class HeaderParser {
       this.assistant = true;
       return;
     }
-    if (
-      entryType === "custom" &&
-      (entry as { customType?: unknown }).customType === SESSION_SOURCE_ENTRY_TYPE
-    ) {
+    if (entryType === "custom" && (entry as { customType?: unknown }).customType === SESSION_SOURCE_ENTRY_TYPE) {
       const data = (entry as { data?: unknown }).data;
       if (isSessionSourceMarkerData(data)) {
         this.source = data.source;
@@ -144,7 +141,7 @@ class HeaderParser {
       return;
     }
     if (entryType === "session_info" && typeof (entry as { name?: unknown }).name === "string") {
-      const trimmed = ((entry as { name: string }).name).trim();
+      const trimmed = (entry as { name: string }).name.trim();
       if (trimmed) this.name = trimmed;
       return;
     }
@@ -293,8 +290,7 @@ function lastNameInLines(text: string, dropFirstPartialLine: boolean): string | 
       if (entry.type !== "session_info" || typeof entry.name !== "string") continue;
       const trimmed = entry.name.trim();
       if (trimmed) found = trimmed;
-    } catch {
-    }
+    } catch {}
   }
   return found;
 }

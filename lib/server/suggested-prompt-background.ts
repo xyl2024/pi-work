@@ -1,10 +1,6 @@
 import { createLogger } from "./logger";
 import { suggestedPromptQueue } from "./suggested-prompt-queue";
-import {
-  suggestForSession,
-  type SuggestedPromptGenerator,
-  type SuggestedPromptOutcome,
-} from "./suggested-prompt";
+import { suggestForSession, type SuggestedPromptGenerator, type SuggestedPromptOutcome } from "./suggested-prompt";
 
 const log = createLogger("suggested-prompt-background");
 

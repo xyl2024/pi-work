@@ -1,8 +1,4 @@
-import {
-  PI_WORK_UI_CATALOG_COMPONENTS,
-  PI_WORK_UI_CATALOG_GROUPS,
-  PI_WORK_UI_CATALOG_ROOT,
-} from "./catalog.generated";
+import { PI_WORK_UI_CATALOG_COMPONENTS, PI_WORK_UI_CATALOG_GROUPS, PI_WORK_UI_CATALOG_ROOT } from "./catalog.generated";
 import { PI_WORK_UI_COMPONENT_TERMS, PI_WORK_UI_GROUP_TERMS } from "./chinese-terms";
 import { describeUnknownPiWorkUiComponent } from "./similar";
 import type { PiWorkUiCatalogComponent } from "./types";
@@ -56,9 +52,7 @@ export function searchPiWorkUiComponents(query: string): string {
     return 'Missing query. Pass a short keyword such as "chart", "table", "form" or "图表".';
   }
 
-  const matches = PI_WORK_UI_CATALOG_COMPONENTS.filter((component) =>
-    searchableText(component).includes(needle),
-  );
+  const matches = PI_WORK_UI_CATALOG_COMPONENTS.filter((component) => searchableText(component).includes(needle));
 
   if (matches.length === 0) {
     return `No components match "${needle}". Call list to see all ${PI_WORK_UI_COMPONENT_COUNT} component names.`;
@@ -68,9 +62,7 @@ export function searchPiWorkUiComponents(query: string): string {
 
   const lines = [`${matches.length} component${matches.length === 1 ? "" : "s"} match "${needle}":`];
   for (const component of shown) {
-    lines.push(
-      `${component.name} (${component.group}): ${briefSignature(component)} — ${component.description}`,
-    );
+    lines.push(`${component.name} (${component.group}): ${briefSignature(component)} — ${component.description}`);
   }
   if (matches.length > shown.length) {
     lines.push(`… ${matches.length - shown.length} more; refine the query.`);

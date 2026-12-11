@@ -129,8 +129,7 @@ function closeQuietly(dispatcher: Dispatcher | undefined): void {
   if (!dispatcher || dispatcher === state().baseline) return;
   try {
     void Promise.resolve(dispatcher.close()).catch(() => {});
-  } catch {
-  }
+  } catch {}
 }
 
 export function refreshNetworkProxy(): void {
@@ -185,9 +184,8 @@ function describeFetchError(error: unknown): string {
       break;
     }
     const code = (cursor as Error & { code?: unknown }).code;
-    const label = typeof code === "string" && code && code !== cursor.message
-      ? `${cursor.message} (${code})`
-      : cursor.message;
+    const label =
+      typeof code === "string" && code && code !== cursor.message ? `${cursor.message} (${code})` : cursor.message;
     if (label && !parts.includes(label)) parts.push(label);
     cursor = (cursor as Error & { cause?: unknown }).cause;
   }

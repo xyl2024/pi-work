@@ -83,8 +83,7 @@ function killSession(sessions: Map<string, TerminalSession>, sessionId: string):
   sessions.delete(sessionId);
   try {
     session.pty.kill();
-  } catch {
-  }
+  } catch {}
 }
 
 function handleConnection(ws: WebSocket): void {
@@ -185,8 +184,7 @@ function handleConnection(ws: WebSocket): void {
         for (const session of attached) {
           try {
             session.pty.write(data);
-          } catch {
-          }
+          } catch {}
         }
         break;
       }
@@ -197,8 +195,7 @@ function handleConnection(ws: WebSocket): void {
         for (const session of attached) {
           try {
             session.pty.resize(cols, rows);
-          } catch {
-          }
+          } catch {}
         }
         break;
       }
@@ -207,9 +204,10 @@ function handleConnection(ws: WebSocket): void {
         if (sessionId) {
           killSession(sessions ?? new Map(), sessionId);
         } else {
-          if (sessions) for (const session of attached) {
-            for (const [key, value] of sessions) if (value === session) killSession(sessions, key);
-          }
+          if (sessions)
+            for (const session of attached) {
+              for (const [key, value] of sessions) if (value === session) killSession(sessions, key);
+            }
         }
         break;
       }

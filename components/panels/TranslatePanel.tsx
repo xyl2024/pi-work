@@ -9,12 +9,7 @@ import { COPY, CHECK } from "@/lib/client/icon-paths";
 import { copyText } from "@/lib/client/clipboard";
 import { AnimatedPopover } from "../ui/AnimatedPopover";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "../ui/ProviderIcon";
-import {
-  DEFAULT_TARGET_LANGUAGE,
-  TRANSLATE_PROMPTS,
-  isLanguageCode,
-  type LanguageCode,
-} from "@/lib/shared/translate";
+import { DEFAULT_TARGET_LANGUAGE, TRANSLATE_PROMPTS, isLanguageCode, type LanguageCode } from "@/lib/shared/translate";
 import { useTranslationStream } from "@/hooks/useTranslationStream";
 
 const STATE_STORAGE_KEY = "pi-translate-state";
@@ -119,10 +114,13 @@ export function TranslatePanel() {
           setModel({ provider: list[0].provider, modelId: list[0].id });
         }
       } catch (e) {
-        if (!cancelled) toast.show({ kind: "error", message: e instanceof Error ? e.message : t("Translation failed") });
+        if (!cancelled)
+          toast.show({ kind: "error", message: e instanceof Error ? e.message : t("Translation failed") });
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [toast, t]);
 
   useEffect(() => {
@@ -199,21 +197,33 @@ export function TranslatePanel() {
 
   const currentName = useMemo(() => {
     if (!model) return null;
-    return modelOptions.find((o) => o.provider === model.provider && o.modelId === model.modelId)?.name ?? model.modelId;
+    return (
+      modelOptions.find((o) => o.provider === model.provider && o.modelId === model.modelId)?.name ?? model.modelId
+    );
   }, [model, modelOptions]);
 
   const viewportHeight = typeof window === "undefined" ? 0 : window.innerHeight;
   const modelDropdownMaxH = Math.max(120, Math.min(viewportHeight - (modelDropdownRect?.top ?? 0) - 40, 360));
 
   return (
-    <div style={{
-      display: "flex", flexDirection: "column", height: "100%",
-      background: "transparent",
-    }}>
-      <div style={{
-        display: "flex", alignItems: "center", gap: 6, padding: "8px 10px",
-        flexShrink: 0, position: "relative",
-      }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        background: "transparent",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "8px 10px",
+          flexShrink: 0,
+          position: "relative",
+        }}
+      >
         <div ref={dropdownRef} style={{ position: "relative" }}>
           <button
             onClick={(e) => {
@@ -223,9 +233,13 @@ export function TranslatePanel() {
             }}
             disabled={isStreaming || !currentName}
             style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "6px 10px", height: 28,
-              maxWidth: 240, overflow: "hidden",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "6px 10px",
+              height: 28,
+              maxWidth: 240,
+              overflow: "hidden",
               background: modelDropdownOpen ? "var(--bg-hover)" : "var(--bg)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-sm)",
@@ -262,75 +276,119 @@ export function TranslatePanel() {
               minWidth: modelDropdownRect?.width ?? 0,
             }}
           >
-              {modelsByProvider.map((group, gi) => (
-                <div key={group.provider}>
-                  {modelsByProvider.length > 1 && (
-                    <div style={{
-                      display: "flex", alignItems: "center", gap: 5,
+            {modelsByProvider.map((group, gi) => (
+              <div key={group.provider}>
+                {modelsByProvider.length > 1 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
                       padding: "6px 12px 4px",
-                      fontSize: 10, fontWeight: 600, color: "var(--text-dim)",
-                      textTransform: "uppercase", letterSpacing: "0.07em",
+                      fontSize: 10,
+                      fontWeight: 600,
+                      color: "var(--text-dim)",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.07em",
                       borderTop: gi > 0 ? "1px solid var(--border)" : "none",
-                    }}>
-                      <ProviderIcon id={resolveProviderIcon(group.provider, undefined, modelIcons) ?? ""} size={10} fallback={<ProviderGearIcon size={9} />} />
-                      <span>{group.provider}</span>
-                    </div>
-                  )}
-                  {group.options.map((opt) => {
-                    const isActive = opt.modelId === model?.modelId && opt.provider === model?.provider;
-                    return (
-                      <button
-                        key={`${opt.provider}:${opt.modelId}`}
-                        onClick={() => {
-                          setModelDropdownOpen(false);
-                          if (!isActive) {
-                            setModel({ provider: opt.provider, modelId: opt.modelId });
-                          }
-                        }}
-                        style={{
-                          display: "flex", alignItems: "center", gap: 8,
-                          width: "100%", padding: "7px 12px",
-                          background: isActive ? "var(--bg-selected)" : "none",
-                          border: "none",
-                          color: isActive ? "var(--text)" : "var(--text-muted)",
-                          cursor: "pointer", fontSize: 12, textAlign: "left",
-                          fontWeight: isActive ? 600 : 400, whiteSpace: "nowrap",
-                        }}
-                        onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = isActive ? "var(--bg-selected)" : "none"; }}
-                      >
-                        {isActive
-                          ? <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="1.5 5 4 7.5 8.5 2.5" /></svg>
-                          : <span style={{ width: 10, flexShrink: 0 }} />}
-                        <ProviderIcon id={resolveProviderIcon(opt.provider, opt.modelId, modelIcons) ?? ""} size={12} fallback={<ProviderGearIcon size={11} />} />
-                        {opt.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+                    }}
+                  >
+                    <ProviderIcon
+                      id={resolveProviderIcon(group.provider, undefined, modelIcons) ?? ""}
+                      size={10}
+                      fallback={<ProviderGearIcon size={9} />}
+                    />
+                    <span>{group.provider}</span>
+                  </div>
+                )}
+                {group.options.map((opt) => {
+                  const isActive = opt.modelId === model?.modelId && opt.provider === model?.provider;
+                  return (
+                    <button
+                      key={`${opt.provider}:${opt.modelId}`}
+                      onClick={() => {
+                        setModelDropdownOpen(false);
+                        if (!isActive) {
+                          setModel({ provider: opt.provider, modelId: opt.modelId });
+                        }
+                      }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        width: "100%",
+                        padding: "7px 12px",
+                        background: isActive ? "var(--bg-selected)" : "none",
+                        border: "none",
+                        color: isActive ? "var(--text)" : "var(--text-muted)",
+                        cursor: "pointer",
+                        fontSize: 12,
+                        textAlign: "left",
+                        fontWeight: isActive ? 600 : 400,
+                        whiteSpace: "nowrap",
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!isActive) e.currentTarget.style.background = "var(--bg-hover)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = isActive ? "var(--bg-selected)" : "none";
+                      }}
+                    >
+                      {isActive ? (
+                        <svg
+                          width="10"
+                          height="10"
+                          viewBox="0 0 10 10"
+                          fill="none"
+                          stroke="var(--accent)"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{ flexShrink: 0 }}
+                        >
+                          <polyline points="1.5 5 4 7.5 8.5 2.5" />
+                        </svg>
+                      ) : (
+                        <span style={{ width: 10, flexShrink: 0 }} />
+                      )}
+                      <ProviderIcon
+                        id={resolveProviderIcon(opt.provider, opt.modelId, modelIcons) ?? ""}
+                        size={12}
+                        fallback={<ProviderGearIcon size={11} />}
+                      />
+                      {opt.name}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </AnimatedPopover>
         </div>
-        <Tooltip
-          content={t("Current target: {lang}", { lang: t(target === "zh" ? "Chinese" : "English") })}
-        >
+        <Tooltip content={t("Current target: {lang}", { lang: t(target === "zh" ? "Chinese" : "English") })}>
           <button
-            onClick={() => { if (!isStreaming) setTarget(target === "en" ? "zh" : "en"); }}
+            onClick={() => {
+              if (!isStreaming) setTarget(target === "en" ? "zh" : "en");
+            }}
             disabled={isStreaming}
             aria-label={t("Switch to {lang}", { lang: t(target === "zh" ? "English" : "Chinese") })}
             style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "0 10px", height: 28,
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "0 10px",
+              height: 28,
               minWidth: 96,
               background: "var(--bg)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-sm)",
               color: "var(--text)",
               cursor: isStreaming ? "not-allowed" : "pointer",
-              fontSize: 12, fontWeight: 500,
+              fontSize: 12,
+              fontWeight: 500,
               opacity: isStreaming ? 0.5 : 1,
               overflow: "hidden",
-              transition: "background-color var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard)",
+              transition:
+                "background-color var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard)",
             }}
             onMouseEnter={(e) => {
               if (isStreaming) return;
@@ -342,14 +400,25 @@ export function TranslatePanel() {
               e.currentTarget.style.borderColor = "var(--border)";
               e.currentTarget.style.transform = "scale(1)";
             }}
-            onMouseDown={(e) => { if (!isStreaming) e.currentTarget.style.transform = "scale(0.95)"; }}
-            onMouseUp={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
-            onBlur={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
+            onMouseDown={(e) => {
+              if (!isStreaming) e.currentTarget.style.transform = "scale(0.95)";
+            }}
+            onMouseUp={(e) => {
+              e.currentTarget.style.transform = "scale(1)";
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.transform = "scale(1)";
+            }}
           >
             <svg
-              width="12" height="12" viewBox="0 0 24 24"
-              fill="none" stroke="currentColor" strokeWidth="1.8"
-              strokeLinecap="round" strokeLinejoin="round"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               style={{ flexShrink: 0, opacity: 0.7 }}
             >
               <path d="M3 7h13" />
@@ -369,26 +438,45 @@ export function TranslatePanel() {
             </span>
           </button>
         </Tooltip>
-        <Tooltip content={isStreaming ? t("Stop") : (input.trim() ? t("Translate (⌘+Enter)") : t("Type text to translate…"))}>
+        <Tooltip
+          content={isStreaming ? t("Stop") : input.trim() ? t("Translate (⌘+Enter)") : t("Type text to translate…")}
+        >
           <button
             onClick={handleTranslate}
             disabled={!isStreaming && (!input.trim() || !model)}
             aria-label={isStreaming ? t("Stop") : t("Translate")}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 28, padding: 0, height: 28,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 28,
+              padding: 0,
+              height: 28,
               background: isStreaming ? "var(--bg)" : "var(--accent)",
               color: isStreaming ? "var(--text)" : "var(--accent-fg, #fff)",
-              border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
-              cursor: (!isStreaming && (!input.trim() || !model)) ? "not-allowed" : "pointer",
-              fontSize: 12, fontWeight: 600,
-              opacity: (!isStreaming && (!input.trim() || !model)) ? 0.5 : 1,
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-sm)",
+              cursor: !isStreaming && (!input.trim() || !model) ? "not-allowed" : "pointer",
+              fontSize: 12,
+              fontWeight: 600,
+              opacity: !isStreaming && (!input.trim() || !model) ? 0.5 : 1,
             }}
           >
             {isStreaming ? (
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1" /></svg>
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor">
+                <rect x="1" y="1" width="8" height="8" rx="1" />
+              </svg>
             ) : (
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M3 5h12" />
                 <path d="M9 3v2" />
                 <path d="M5 5c0 4 3 7 6 9" />
@@ -406,16 +494,31 @@ export function TranslatePanel() {
             aria-pressed={previewOpen}
             aria-label={t("Prompt preview")}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 28, padding: 0, height: 28,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 28,
+              padding: 0,
+              height: 28,
               background: previewOpen ? "var(--bg-hover)" : "var(--bg)",
               color: "var(--text)",
-              border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
-              cursor: "pointer", fontSize: 12,
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-sm)",
+              cursor: "pointer",
+              fontSize: 12,
               transition: "gap var(--dur-base) var(--ease-standard)",
             }}
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
               <polyline points="14 2 14 8 20 8" />
               <line x1="9" y1="13" x2="15" y2="13" />
@@ -426,18 +529,27 @@ export function TranslatePanel() {
       </div>
 
       {previewOpen && (
-        <div style={{
-          padding: "8px 12px",
-          borderBottom: "1px solid var(--border)",
-          background: "transparent",
-          flexShrink: 0,
-          display: "flex", flexDirection: "column", gap: 6,
-          maxHeight: 220,
-        }}>
-          <div style={{
-            display: "flex", alignItems: "center", justifyContent: "space-between",
-            fontSize: 11, color: "var(--text)",
-          }}>
+        <div
+          style={{
+            padding: "8px 12px",
+            borderBottom: "1px solid var(--border)",
+            background: "transparent",
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+            maxHeight: 220,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              fontSize: 11,
+              color: "var(--text)",
+            }}
+          >
             <span>
               {t("Prompt preview")}
               {" · "}
@@ -447,46 +559,65 @@ export function TranslatePanel() {
               <button
                 onClick={() => setPreviewOpen(false)}
                 style={{
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  width: 20, height: 20, padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 20,
+                  height: 20,
+                  padding: 0,
                   background: "transparent",
                   color: "var(--text-dim)",
-                  border: "none", borderRadius: "var(--radius-xs)",
+                  border: "none",
+                  borderRadius: "var(--radius-xs)",
                   cursor: "pointer",
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = "var(--text)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-dim)"; }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = "var(--text)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = "var(--text-dim)";
+                }}
               >
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 10 10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                >
                   <line x1="2" y1="2" x2="8" y2="8" />
                   <line x1="8" y1="2" x2="2" y2="8" />
                 </svg>
               </button>
             </Tooltip>
           </div>
-          <pre style={{
-            margin: 0,
-            padding: "8px 10px",
-            background: "transparent",
-            color: "var(--text)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-sm)",
-            fontFamily: "var(--font-mono)",
-            fontSize: 11,
-            lineHeight: 1.5,
-            overflowY: "auto",
-            flex: 1, minHeight: 0,
-            whiteSpace: "pre-wrap", wordBreak: "break-word",
-          }}>
+          <pre
+            style={{
+              margin: 0,
+              padding: "8px 10px",
+              background: "transparent",
+              color: "var(--text)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-sm)",
+              fontFamily: "var(--font-mono)",
+              fontSize: 11,
+              lineHeight: 1.5,
+              overflowY: "auto",
+              flex: 1,
+              minHeight: 0,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+            }}
+          >
             {TRANSLATE_PROMPTS[target]}
           </pre>
         </div>
       )}
 
       <div style={{ padding: "10px 12px 6px", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 4 }}>
-          {t("Translation input")}
-        </div>
+        <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 4 }}>{t("Translation input")}</div>
         <textarea
           ref={textareaRef}
           value={input}
@@ -505,7 +636,10 @@ export function TranslatePanel() {
           placeholder={t("Type text to translate…")}
           spellCheck={false}
           style={{
-            width: "100%", flex: 1, minHeight: 0, resize: "none",
+            width: "100%",
+            flex: 1,
+            minHeight: 0,
+            resize: "none",
             padding: "8px 10px",
             background: "transparent",
             color: "var(--text)",
@@ -516,16 +650,27 @@ export function TranslatePanel() {
             lineHeight: 1.5,
             boxSizing: "border-box",
           }}
-          onFocus={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; }}
-          onBlur={(e) => { e.currentTarget.style.borderColor = "var(--border)"; }}
+          onFocus={(e) => {
+            e.currentTarget.style.borderColor = "var(--accent)";
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.borderColor = "var(--border)";
+          }}
         />
       </div>
 
       <div style={{ padding: "0 12px 12px", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          fontSize: 11, color: "var(--text-dim)", marginBottom: 4, minHeight: 16,
-        }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            fontSize: 11,
+            color: "var(--text-dim)",
+            marginBottom: 4,
+            minHeight: 16,
+          }}
+        >
           <span>{t("Translation output")}</span>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <Tooltip content={t("Copy")}>
@@ -534,10 +679,16 @@ export function TranslatePanel() {
                 disabled={!output}
                 aria-label={t("Copy")}
                 style={{
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  width: 24, height: 20, padding: 0,
-                  background: "transparent", color: "var(--text-muted)",
-                  border: "none", borderRadius: "var(--radius-xs)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 24,
+                  height: 20,
+                  padding: 0,
+                  background: "transparent",
+                  color: "var(--text-muted)",
+                  border: "none",
+                  borderRadius: "var(--radius-xs)",
                   cursor: !output ? "not-allowed" : "pointer",
                   opacity: !output ? 0.5 : 1,
                 }}
@@ -546,30 +697,48 @@ export function TranslatePanel() {
               </button>
             </Tooltip>
             {isStreaming && (
-            <span style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--accent)" }}>
-              <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" style={{ animation: "pulse 1.2s infinite" }}>
-                <circle cx="5" cy="5" r="3" />
-              </svg>
-              <span>{t("Translating…")}</span>
-              <Tooltip content={t("Stop")}>
-                <button
-                  onClick={handleStop}
-                  style={{
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    width: 18, height: 18, padding: 0,
-                    background: "transparent",
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-xs)",
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = "var(--text)"; e.currentTarget.style.borderColor = "var(--text-muted)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-muted)"; e.currentTarget.style.borderColor = "var(--border)"; }}
+              <span style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--accent)" }}>
+                <svg
+                  width="9"
+                  height="9"
+                  viewBox="0 0 10 10"
+                  fill="currentColor"
+                  style={{ animation: "pulse 1.2s infinite" }}
                 >
-                  <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1" /></svg>
-                </button>
-              </Tooltip>
-            </span>
+                  <circle cx="5" cy="5" r="3" />
+                </svg>
+                <span>{t("Translating…")}</span>
+                <Tooltip content={t("Stop")}>
+                  <button
+                    onClick={handleStop}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 18,
+                      height: 18,
+                      padding: 0,
+                      background: "transparent",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-xs)",
+                      color: "var(--text-muted)",
+                      cursor: "pointer",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.color = "var(--text)";
+                      e.currentTarget.style.borderColor = "var(--text-muted)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.color = "var(--text-muted)";
+                      e.currentTarget.style.borderColor = "var(--border)";
+                    }}
+                  >
+                    <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor">
+                      <rect x="1" y="1" width="8" height="8" rx="1" />
+                    </svg>
+                  </button>
+                </Tooltip>
+              </span>
             )}
           </div>
         </div>
@@ -577,20 +746,24 @@ export function TranslatePanel() {
           ref={outputRef}
           data-scroll-wide
           style={{
-            flex: 1, minHeight: 0, overflowY: "auto",
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
             padding: "10px 12px",
             background: "transparent",
             color: error ? "var(--error)" : "var(--text)",
             border: "1px solid var(--border)",
             borderRadius: "var(--radius-sm)",
-            fontSize: 13, lineHeight: 1.6,
-            whiteSpace: "pre-wrap", wordBreak: "break-word",
+            fontSize: 13,
+            lineHeight: 1.6,
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
             fontFamily: "var(--font-mono)",
           }}
         >
-          {error ? error : output || (
-            <span style={{ color: "var(--text-dim)" }}>{t("Translated text will appear here")}</span>
-          )}
+          {error
+            ? error
+            : output || <span style={{ color: "var(--text-dim)" }}>{t("Translated text will appear here")}</span>}
         </div>
       </div>
     </div>

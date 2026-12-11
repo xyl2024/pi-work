@@ -1,0 +1,20 @@
+# Build output and generated data (ADR-0158).
+.next/
+.next-test/
+.next-isolated/
+node_modules/
+coverage/
+public/
+docker-base-images/
+volumes/
+.scratch/
+.playwright-cli/
+
+# Written by scripts/gen-cwd-icon-map.mjs and scripts/generate-pi-work-ui-catalog.mjs,
+# which emit their own layout; grokbot-data.ts is a single 36k-character coordinate line.
+lib/client/file-icon-map.ts
+lib/client/grokbot-data.ts
+lib/shared/pi-work-ui-catalog/catalog.generated.ts
+
+# Prose is hand-laid-out; ADRs, skills and GLOSSARY keep their own tables and line breaks.
+*.md

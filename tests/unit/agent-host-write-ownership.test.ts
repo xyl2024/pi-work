@@ -75,11 +75,7 @@ async function hostedSession(
 ): Promise<{ manager: SessionManager; close: () => void }> {
   const manager = SessionManager.open(filePath);
   const fake = createFakeAgentSession({ sessionId });
-  const wrapper = new AgentSessionWrapper(
-    { ...fake.inner, sessionManager: manager },
-    "user",
-    "/tmp/project",
-  );
+  const wrapper = new AgentSessionWrapper({ ...fake.inner, sessionManager: manager }, "user", "/tmp/project");
   wrapper.start();
 
   const pair = createMemoryLinkPair();

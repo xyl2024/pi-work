@@ -63,9 +63,7 @@ export function verifyCredentials(username: string, password: string): boolean {
 export function createSessionToken(now = Date.now()): string {
   const secret = authSecret();
   if (!secret) {
-    throw new Error(
-      "no session signer: authentication is disabled",
-    );
+    throw new Error("no session signer: authentication is disabled");
   }
   const expiresAtMs = now + AUTH_SESSION_TTL_MS;
   return `${expiresAtMs}.${sign(expiresAtMs, secret)}`;

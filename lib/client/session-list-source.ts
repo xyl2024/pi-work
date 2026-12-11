@@ -54,18 +54,10 @@ async function getJson<T>(fetcher: typeof fetch, url: string, signal?: AbortSign
 export function createHttpSessionListSource(fetcher: typeof fetch = fetch): SessionListSource {
   return {
     listWorkspaces(query, signal) {
-      return getJson<WorkspacesResponse>(
-        fetcher,
-        `/api/workspaces?${workspaceListParams(query).toString()}`,
-        signal,
-      );
+      return getJson<WorkspacesResponse>(fetcher, `/api/workspaces?${workspaceListParams(query).toString()}`, signal);
     },
     listSessions(query, signal) {
-      return getJson<SessionPage>(
-        fetcher,
-        `/api/sessions?${sessionListParams(query).toString()}`,
-        signal,
-      );
+      return getJson<SessionPage>(fetcher, `/api/sessions?${sessionListParams(query).toString()}`, signal);
     },
   };
 }

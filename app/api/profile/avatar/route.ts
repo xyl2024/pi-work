@@ -37,19 +37,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "file field is required" }, { status: 400 });
     }
     if (!(SUPPORTED_AVATAR_MIMES as readonly string[]).includes(file.type)) {
-      return NextResponse.json(
-        { error: `unsupported image type: ${file.type || "unknown"}` },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: `unsupported image type: ${file.type || "unknown"}` }, { status: 400 });
     }
     if (file.size === 0) {
       return NextResponse.json({ error: "file is empty" }, { status: 400 });
     }
     if (file.size > MAX_AVATAR_SIZE) {
-      return NextResponse.json(
-        { error: `file too large (max ${MAX_AVATAR_SIZE} bytes)` },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: `file too large (max ${MAX_AVATAR_SIZE} bytes)` }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());

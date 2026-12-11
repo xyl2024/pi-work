@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import type { AgentMessage, ChangeMarker, CompactionPoint, SessionInfo, ToolInfo, ToolResultMessage, ToolSelection } from "@/lib/shared/types";
+import type {
+  AgentMessage,
+  ChangeMarker,
+  CompactionPoint,
+  SessionInfo,
+  ToolInfo,
+  ToolResultMessage,
+  ToolSelection,
+} from "@/lib/shared/types";
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
@@ -423,14 +431,20 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
         abortStreaming: handleAbort,
         isStreaming: agent.agentRunning,
         sandboxPolicy,
-        ...(canSwitchSandboxMode
-          ? { setSandboxMode: (mode: SandboxMode) => handleSandboxModeChange(mode) }
-          : {}),
+        ...(canSwitchSandboxMode ? { setSandboxMode: (mode: SandboxMode) => handleSandboxModeChange(mode) } : {}),
       },
       controllerId,
     );
     return () => setAgentControls(null, controllerId);
-  }, [isActive, agent.agentRunning, sandboxPolicy, canSwitchSandboxMode, controllerId, handleAbort, handleSandboxModeChange]);
+  }, [
+    isActive,
+    agent.agentRunning,
+    sandboxPolicy,
+    canSwitchSandboxMode,
+    controllerId,
+    handleAbort,
+    handleSandboxModeChange,
+  ]);
 
   return source;
 }

@@ -174,11 +174,7 @@ describe("memory dream plan validation", () => {
   it("rejects unknown actions and the same file changed twice", () => {
     const read = parseMemoryDreamPlan(
       plan({
-        changes: [
-          { action: "delete", file: "old.md", reason: "没用" },
-          plan().changes[0],
-          plan().changes[0],
-        ],
+        changes: [{ action: "delete", file: "old.md", reason: "没用" }, plan().changes[0], plan().changes[0]],
       }),
     );
 

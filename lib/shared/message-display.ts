@@ -1,9 +1,4 @@
-import type {
-  AgentMessage,
-  AssistantContentBlock,
-  AssistantMessage,
-  ThinkingContent,
-} from "./types";
+import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent } from "./types";
 
 interface DisplayOptions {
   isStreaming?: boolean;
@@ -13,20 +8,14 @@ export function isEmptyThinkingBlock(
   block: AssistantContentBlock,
   options: DisplayOptions = {},
 ): block is ThinkingContent {
-  return (
-    block.type === "thinking" &&
-    !options.isStreaming &&
-    block.thinking.trim() === ""
-  );
+  return block.type === "thinking" && !options.isStreaming && block.thinking.trim() === "";
 }
 
 export function getDisplayableAssistantBlocks(
   message: AssistantMessage,
   options: DisplayOptions = {},
 ): AssistantContentBlock[] {
-  return (message.content ?? []).filter(
-    (block) => !isEmptyThinkingBlock(block, options),
-  );
+  return (message.content ?? []).filter((block) => !isEmptyThinkingBlock(block, options));
 }
 
 function isFinalAnswerBlock(block: AssistantContentBlock): boolean {
@@ -38,9 +27,7 @@ export function splitFinalAssistantBlocks(
   options: DisplayOptions = {},
 ): { answerBlocks: AssistantContentBlock[]; processBlocks: AssistantContentBlock[] } {
   const blocks = getDisplayableAssistantBlocks(message, options);
-  const lastProcessIndex = blocks.findLastIndex(
-    (block) => !isFinalAnswerBlock(block),
-  );
+  const lastProcessIndex = blocks.findLastIndex((block) => !isFinalAnswerBlock(block));
   if (lastProcessIndex === -1) {
     return { answerBlocks: blocks, processBlocks: [] };
   }

@@ -8,7 +8,7 @@ import { VOICE_INPUT_MAX_BYTES } from "@/lib/shared/voice-input";
 const root = mkdtempSync(join(tmpdir(), "pi-work-voice-route-"));
 const originalFetch = globalThis.fetch;
 
-let POST: typeof import("@/app/api/voice/transcribe/route")["POST"];
+let POST: (typeof import("@/app/api/voice/transcribe/route"))["POST"];
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function wavFile(size = 6, type = "audio/wav"): File {
@@ -37,9 +37,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   process.env.DEEPSEEK_API_KEY = "route-key-1234";
-  fetchMock = vi.fn(async () =>
-    upstream({ request_id: "req-1", text: "hello from speech", duration_ms: 1200 }),
-  );
+  fetchMock = vi.fn(async () => upstream({ request_id: "req-1", text: "hello from speech", duration_ms: 1200 }));
   globalThis.fetch = fetchMock as unknown as typeof fetch;
 });
 
@@ -134,9 +132,7 @@ describe("POST /api/voice/transcribe", () => {
   });
 
   it("never echoes the upstream error body", async () => {
-    fetchMock.mockImplementation(async () =>
-      upstream({ error: { message: "secret upstream detail" } }, 502),
-    );
+    fetchMock.mockImplementation(async () => upstream({ error: { message: "secret upstream detail" } }, 502));
 
     const response = await POST(post(wavFile()));
     const body = await response.text();

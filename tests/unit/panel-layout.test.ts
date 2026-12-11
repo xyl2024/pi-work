@@ -7,15 +7,8 @@ vi.mock("@/hooks/useI18n", () => ({
 
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import {
-  SettingsShell,
-  type PanelGroupSpec,
-} from "@/components/settings/SettingsShell";
-import {
-  SETTINGS_GROUPS,
-  sectionsForGroup,
-  type SettingsSectionId,
-} from "@/components/settings/registry";
+import { SettingsShell, type PanelGroupSpec } from "@/components/settings/SettingsShell";
+import { SETTINGS_GROUPS, sectionsForGroup, type SettingsSectionId } from "@/components/settings/registry";
 import { panelTitleId } from "@/lib/shared/panel-title-id";
 import { resolvePanelLayout } from "@/lib/shared/panel-layout";
 
@@ -39,13 +32,11 @@ const FAKE_GROUPS: readonly PanelGroupSpec<FakeSectionId>[] = [
   },
 ];
 
-const SETTINGS_PANEL_GROUPS: readonly PanelGroupSpec<SettingsSectionId>[] = SETTINGS_GROUPS.map(
-  (group) => ({
-    id: group.id,
-    labelKey: group.labelKey,
-    sections: sectionsForGroup(group.id),
-  }),
-);
+const SETTINGS_PANEL_GROUPS: readonly PanelGroupSpec<SettingsSectionId>[] = SETTINGS_GROUPS.map((group) => ({
+  id: group.id,
+  labelKey: group.labelKey,
+  sections: sectionsForGroup(group.id),
+}));
 
 interface RegistryCase {
   name: string;
@@ -184,8 +175,7 @@ describe.each(CASES)("panel shell rendering with $name", (registry) => {
 
     const heading = pageTitle();
     expect(heading.textContent).toBe(
-      registry.groups.flatMap((group) => group.sections).find((section) => section.id === registry.active)
-        ?.labelKey,
+      registry.groups.flatMap((group) => group.sections).find((section) => section.id === registry.active)?.labelKey,
     );
     expect(heading.id).toBe(panelTitleId(registry.active));
   });
