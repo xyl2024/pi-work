@@ -113,32 +113,32 @@ describe("global status channels", () => {
     expect(total).toBe(200);
   });
 
-  it("signals the global topic on every channel write", () => {
-    const source = createStatusSources()("global");
+  it("signals the global topic on every channel write", async () => {
+    const source = createStatusSources({ globalSignalWindowMs: 1 })("global");
     const onChange = vi.fn();
     const channelId = newChannel();
     const stop = source.subscribe(onChange);
 
     health.updateWorkerHealth(channelId, { lastPollAt: "2024-01-01T00:00:00.000Z" });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
 
     activity.pushActivity(channelId, { kind: "message_received" });
-    expect(onChange).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
 
     manager.registerWorker(channelId, fakeWorker(true));
-    expect(onChange).toHaveBeenCalledTimes(3);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(3));
 
     connect(channelId);
-    expect(onChange).toHaveBeenCalledTimes(4);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(4));
 
     manager.startChannel(channelId);
-    expect(onChange).toHaveBeenCalledTimes(5);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(5));
 
     manager.stopChannel(channelId);
-    expect(onChange).toHaveBeenCalledTimes(6);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(6));
 
     channelsDb.deleteChannel(channelId);
-    expect(onChange).toHaveBeenCalledTimes(7);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(7));
 
     stop();
   });

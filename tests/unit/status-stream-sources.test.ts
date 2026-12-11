@@ -140,21 +140,39 @@ describe("status sources", () => {
     expect((await snapshotOf(source)).today).toEqual({ tokens: 470, cost: 1 });
   });
 
-  it("fires the change signal the moment a run starts and ends", () => {
-    const source = createStatusSources()("global");
+  it("fires the change signal once when a run starts or ends", async () => {
+    const source = createStatusSources({ globalSignalWindowMs: 5 })("global");
     const onChange = vi.fn();
     const stop = source.subscribe(onChange);
     const taskId = newTask();
 
     const run = recordRunStart(taskId);
-    expect(onChange).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
 
     recordRunEnd(run.id, { status: "success" });
-    expect(onChange).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
 
     stop();
     notifyStatus("global");
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(onChange).toHaveBeenCalledTimes(2);
+    source.dispose();
+  });
+
+  it("coalesces a burst of change signals into one refresh", async () => {
+    const source = createStatusSources({ globalSignalWindowMs: 20 })("global");
+    const onChange = vi.fn();
+    const stop = source.subscribe(onChange);
+
+    notifyStatus("global");
+    notifyStatus("global");
+    notifyStatus("global");
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    stop();
     source.dispose();
   });
 

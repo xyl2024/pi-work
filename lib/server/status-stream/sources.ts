@@ -13,6 +13,7 @@ import { listWorkerHealth } from "@/lib/server/channels/health";
 import { isRunning } from "@/lib/server/channels/manager";
 import { channelWorkspaceAvailable } from "@/lib/server/channels/workspace";
 import type { StatusSource, StatusSourceFactory } from "./broadcaster";
+import { createSignalCoalescer, GLOBAL_SIGNAL_WINDOW_MS } from "./coalesce";
 import { onStatusChange } from "./events";
 import { createFallbackPoll } from "./fallback-poll";
 
@@ -74,15 +75,20 @@ function globalSource(options: StatusSourceOptions = {}): StatusSource<GlobalSta
     minGapMs: options.fallbackMinGapMs,
     onChange: () => listener?.(),
   });
+  const coalescer = createSignalCoalescer(
+    () => listener?.(),
+    options.globalSignalWindowMs ?? GLOBAL_SIGNAL_WINDOW_MS,
+  );
   const silence = () => {
     poll.stop();
+    coalescer.dispose();
     listener = null;
   };
   return {
     snapshot: readGlobalStatus,
     subscribe: (onChange) => {
       listener = onChange;
-      const stopSignal = onStatusChange("global", onChange);
+      const stopSignal = onStatusChange("global", () => coalescer.signal());
       poll.start();
       return () => {
         stopSignal();
@@ -109,6 +115,7 @@ function sessionSource(): StatusSource<SessionStatus> {
 export interface StatusSourceOptions {
   fallbackPollMs?: number;
   fallbackMinGapMs?: number;
+  globalSignalWindowMs?: number;
 }
 
 export function createCwdSource(
