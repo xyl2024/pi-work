@@ -35,6 +35,10 @@ export function cwdTopic(cwd: string): `cwd:${string}` {
   return `${CWD_TOPIC_PREFIX}${cwd}`;
 }
 
+export function cwdOfTopic(topic: `cwd:${string}`): string {
+  return topic.slice(CWD_TOPIC_PREFIX.length);
+}
+
 export function parseStatusTopic(raw: string): StatusTopic | null {
   if (raw === "global" || raw === "session") return raw;
   if (!raw.startsWith(CWD_TOPIC_PREFIX)) return null;

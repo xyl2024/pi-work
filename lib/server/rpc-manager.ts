@@ -51,6 +51,7 @@ import { celebrateTool } from "./celebrate-tool";
 import { piWorkUiTool } from "./pi-work-ui-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry } from "./session-registry";
+import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { subagentWebTools } from "./web-tools";
 import {
   composeAppendSystemPrompt,
@@ -367,6 +368,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         }
       }
       this.emit(event);
+      signalWorktreeMutations(this.sessionId, this.cwd, event);
     });
     this.scheduleContextCompositionRefresh();
     this.resetIdleTimer();
@@ -921,6 +923,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     if (!this._alive) return;
     this._alive = false;
     this._running = false;
+    forgetWorktreeSignals(this.sessionId);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.unsubscribe?.();
     for (const cb of this.destroyCallbacks) {

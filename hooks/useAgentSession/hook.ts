@@ -344,8 +344,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const { handleAgentEvent, applyRuntimeInput } = useAgentSessionEvents({
     controllerId: streamingKey,
     isActive,
-    session,
-    newSessionCwd,
     onAgentEnd,
     onFirstAssistantReady,
     onSuggestedPrompt,

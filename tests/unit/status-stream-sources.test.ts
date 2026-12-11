@@ -46,7 +46,6 @@ describe("status sources", () => {
     const factory = createStatusSources();
 
     expect(() => factory("session")).toThrow(/not implemented/);
-    expect(() => factory("cwd:/work")).toThrow(/not implemented/);
   });
 
   it("reports the scheduler of the current process as the global snapshot", async () => {

@@ -391,33 +391,6 @@ describe("session event reducer: tool execution", () => {
     expect(unknown.effects).toEqual([]);
   });
 
-  it("decides git invalidation from the args recorded at start, not from the end event", () => {
-    const committed = reduceAll(createSessionRuntimeState(), [
-      toolStart("call-1", "bash", { command: "git commit -m wip" }),
-      toolEnd("call-1", "bash", { content: [{ type: "text", text: "done" }] }),
-    ]);
-
-    expect(committed.effects).toContainEqual({ kind: "invalidate_git_status", force: true });
-  });
-
-  it("leaves git alone for a bash call that never mentioned git", () => {
-    const plain = reduceAll(createSessionRuntimeState(), [
-      toolStart("call-1", "bash", { command: "ls -la" }),
-      toolEnd("call-1", "bash"),
-    ]);
-
-    expect(kindsOf(plain.effects)).not.toContain("invalidate_git_status");
-  });
-
-  it("invalidates git without forcing for edit / write", () => {
-    const edited = reduceAll(createSessionRuntimeState(), [
-      toolStart("call-1", "edit", { path: "a.ts" }),
-      toolEnd("call-1", "edit"),
-    ]);
-
-    expect(edited.effects).toContainEqual({ kind: "invalidate_git_status", force: false });
-  });
-
   it("celebrates once per celebrate call, even when the end event is replayed", () => {
     const details = { style: "grand", resolvedStyle: "grand", durationMs: 4000 } as const;
     const first = reduceAll(createSessionRuntimeState(), [
