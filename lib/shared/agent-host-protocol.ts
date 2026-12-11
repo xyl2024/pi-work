@@ -13,13 +13,17 @@ import type { BackgroundJobView } from "./background-jobs";
 
 export const AGENT_HOST_PROTOCOL_VERSION = 1;
 
-export const AGENT_HOST_FRAME_TYPES = ["command", "response", "event", "host_status"] as const;
+export const AGENT_HOST_FRAME_TYPES = ["command", "response", "event", "host_status", "global_status"] as const;
 
 export type AgentHostFrameType = (typeof AGENT_HOST_FRAME_TYPES)[number];
 
 export const AGENT_HOST_HOST_STATUSES = ["ready", "busy", "idle", "shutdown"] as const;
 
 export type AgentHostHostStatus = (typeof AGENT_HOST_HOST_STATUSES)[number];
+
+export const AGENT_HOST_GLOBAL_SIGNALS = ["token_audit"] as const;
+
+export type AgentHostGlobalSignal = (typeof AGENT_HOST_GLOBAL_SIGNALS)[number];
 
 export const AGENT_HOST_SESSION_SOURCES = [
   "user",
@@ -287,11 +291,18 @@ export interface AgentHostHostStatusFrame {
   at: number;
 }
 
+export interface AgentHostGlobalStatusFrame {
+  type: "global_status";
+  signal: AgentHostGlobalSignal;
+  at: number;
+}
+
 export type AgentHostFrame =
   | AgentHostCommandFrame
   | AgentHostResponseFrame
   | AgentHostEventFrame
-  | AgentHostHostStatusFrame;
+  | AgentHostHostStatusFrame
+  | AgentHostGlobalStatusFrame;
 
 export type AgentHostDecodeFailure =
   | "not_json"
@@ -309,6 +320,7 @@ export function encodeAgentHostFrame(frame: AgentHostFrame): string {
 
 const FRAME_TYPE_SET: ReadonlySet<string> = new Set(AGENT_HOST_FRAME_TYPES);
 const STATUS_SET: ReadonlySet<string> = new Set(AGENT_HOST_HOST_STATUSES);
+const GLOBAL_SIGNAL_SET: ReadonlySet<string> = new Set(AGENT_HOST_GLOBAL_SIGNALS);
 const COMMAND_KIND_SET: ReadonlySet<string> = new Set(AGENT_HOST_COMMAND_KINDS);
 const GATE_ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_GATE_ACTIONS);
 const ACTION_SET: ReadonlySet<string> = new Set(AGENT_HOST_ACTIONS);
@@ -386,6 +398,13 @@ export function decodeAgentHostFrame(raw: string): AgentHostDecodeResult {
     }
     const at = typeof parsed.at === "number" && Number.isFinite(parsed.at) ? parsed.at : 0;
     return { ok: true, frame: { type: "host_status", status: parsed.status as AgentHostHostStatus, at } };
+  }
+  if (type === "global_status") {
+    if (typeof parsed.signal !== "string" || !GLOBAL_SIGNAL_SET.has(parsed.signal)) {
+      return { ok: false, reason: "malformed", detail: previewOf(parsed.signal) };
+    }
+    const at = typeof parsed.at === "number" && Number.isFinite(parsed.at) ? parsed.at : 0;
+    return { ok: true, frame: { type: "global_status", signal: parsed.signal as AgentHostGlobalSignal, at } };
   }
   if (type === "event") {
     if (!nonEmptyString(parsed.sessionId)) {

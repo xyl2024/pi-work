@@ -113,6 +113,7 @@ import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { MainViewPopProvider, type MainViewPopHandler } from "@/components/main-view/MainViewPop";
 import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
+import { useGlobalStatus } from "@/lib/client/status-stream-hooks";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { usePendingPermissions } from "@/hooks/usePendingPermissions";
@@ -1152,6 +1153,8 @@ export function AppShell() {
     session: null,
   });
   const { active: runningSessions } = useRunningSessions();
+  const globalStatus = useGlobalStatus();
+  const shellStatusBar = globalStatus ? { ...statusBar, today: globalStatus.today } : statusBar;
 
   useEffect(() => {
     let cancelled = false;
@@ -1599,7 +1602,7 @@ export function AppShell() {
           statusBar: (
             <ShellStatusBar
               sizes={layout.sizes}
-              statusBar={statusBar}
+              statusBar={shellStatusBar}
               runningSessions={runningSessions}
               terminalOpen={terminalOpen}
               onToggleTerminal={toggleTerminal}
@@ -1613,7 +1616,7 @@ export function AppShell() {
               title={narrowTitle}
               sidebarOpen={sidebarOpen}
               onToggleSidebar={() => setSidebarOpen((open) => !open)}
-              statusBar={statusBar}
+              statusBar={shellStatusBar}
               runningSessions={runningSessions}
               onOpenGitDiff={() => handleTogglePanel("gitDiff")}
               onOpenActiveSession={handleOpenScheduledSession}
