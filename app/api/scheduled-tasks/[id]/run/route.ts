@@ -5,10 +5,7 @@ import { schedulerErrorResponse } from "@/lib/server/scheduler/http";
 
 const log = createLogger("api/scheduled-tasks/run");
 
-export async function POST(
-  _req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const startedAt = Date.now();
   try {
     const { id } = await params;

@@ -3,18 +3,14 @@ import { existsSync } from "fs";
 import { startSessionRuntime } from "@/lib/server/session-runtime-open";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import { readConfig } from "@/lib/server/config";
-import {
-  isApprovalPolicy,
-  isSandboxMode,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
+import { isApprovalPolicy, isSandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
 const log = createLogger("api/agent/new");
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
   try {
-    const body = await req.json() as { cwd?: string; [key: string]: unknown };
+    const body = (await req.json()) as { cwd?: string; [key: string]: unknown };
     const { cwd, ...command } = body;
     const commandType = typeof command.type === "string" ? command.type : "unknown";
     log.info("new agent session requested", {
@@ -22,7 +18,8 @@ export async function POST(req: Request) {
       commandType,
       provider: typeof command.provider === "string" ? command.provider : undefined,
       modelId: typeof command.modelId === "string" ? command.modelId : undefined,
-      toolCount: command.toolNames === "all" ? "all" : Array.isArray(command.toolNames) ? command.toolNames.length : undefined,
+      toolCount:
+        command.toolNames === "all" ? "all" : Array.isArray(command.toolNames) ? command.toolNames.length : undefined,
       thinkingLevel: typeof command.thinkingLevel === "string" ? command.thinkingLevel : undefined,
       sandboxMode: typeof command.sandboxMode === "string" ? command.sandboxMode : undefined,
       sandboxApproval: typeof command.sandboxApproval === "string" ? command.sandboxApproval : undefined,
@@ -41,11 +38,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Unknown sandbox mode: ${String(body.sandboxMode)}` }, { status: 400 });
     }
     if (body.sandboxApproval !== undefined && !isApprovalPolicy(body.sandboxApproval)) {
-      log.warn("new agent session rejected", { cwd, reason: "unknown approval policy", durationMs: elapsedMs(startedAt) });
+      log.warn("new agent session rejected", {
+        cwd,
+        reason: "unknown approval policy",
+        durationMs: elapsedMs(startedAt),
+      });
       return NextResponse.json({ error: `Unknown approval policy: ${String(body.sandboxApproval)}` }, { status: 400 });
     }
 
-    const { provider, modelId, toolNames, thinkingLevel, sandboxMode, sandboxApproval, assistant, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[] | "all"; thinkingLevel?: string; sandboxMode?: unknown; sandboxApproval?: unknown; assistant?: unknown; [key: string]: unknown };
+    const { provider, modelId, toolNames, thinkingLevel, sandboxMode, sandboxApproval, assistant, ...promptCommand } =
+      command as {
+        provider?: string;
+        modelId?: string;
+        toolNames?: string[] | "all";
+        thinkingLevel?: string;
+        sandboxMode?: unknown;
+        sandboxApproval?: unknown;
+        assistant?: unknown;
+        [key: string]: unknown;
+      };
 
     const defaultPolicy = readConfig().new_session_sandbox;
     const sandboxPolicy: SandboxPolicy = {

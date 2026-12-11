@@ -52,8 +52,7 @@ export function initCwdIcons() {
       state = { map };
       fetched = true;
     })
-    .catch(() => {
-    })
+    .catch(() => {})
     .finally(() => {
       fetching = false;
       emit();

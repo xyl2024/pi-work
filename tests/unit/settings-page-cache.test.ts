@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  SETTINGS_PAGE_DATA_KEYS,
-  createSettingsPageCache,
-} from "@/lib/client/settings-page-cache";
+import { SETTINGS_PAGE_DATA_KEYS, createSettingsPageCache } from "@/lib/client/settings-page-cache";
 import { SETTINGS_SECTION_IDS } from "@/components/settings/registry";
 import type { AgentRetryConfig } from "@/lib/shared/agent-settings-types";
 
@@ -36,7 +33,10 @@ describe("settings page data cache", () => {
     const cache = createSettingsPageCache();
     let release: (value: AgentRetryConfig) => void = () => {};
     const loader = vi.fn(
-      () => new Promise<AgentRetryConfig>((resolve) => { release = resolve; }),
+      () =>
+        new Promise<AgentRetryConfig>((resolve) => {
+          release = resolve;
+        }),
     );
 
     const first = cache.fetch("retry", loader);
@@ -93,7 +93,10 @@ describe("settings page data cache", () => {
     let releaseFirst: (value: AgentRetryConfig) => void = () => {};
     const first = cache.fetch(
       "retry",
-      () => new Promise<AgentRetryConfig>((resolve) => { releaseFirst = resolve; }),
+      () =>
+        new Promise<AgentRetryConfig>((resolve) => {
+          releaseFirst = resolve;
+        }),
     );
     const fresh: AgentRetryConfig = { ...retryConfig, maxRetries: 7 };
     const loader = vi.fn(async () => fresh);
@@ -113,7 +116,9 @@ describe("settings page data cache", () => {
     cache.write("retry", retryConfig);
 
     await expect(
-      cache.refresh("retry", async () => { throw new Error("offline"); }),
+      cache.refresh("retry", async () => {
+        throw new Error("offline");
+      }),
     ).rejects.toThrow("offline");
     expect(cache.read("retry")).toBeUndefined();
   });

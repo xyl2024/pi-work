@@ -15,11 +15,7 @@ import {
   type SubagentProfile,
   type SubagentTextWindow,
 } from "../shared/subagent";
-import {
-  isSubagentTerminalStatus,
-  type SubagentActivityItem,
-  type SubagentTaskStatus,
-} from "../shared/types";
+import { isSubagentTerminalStatus, type SubagentActivityItem, type SubagentTaskStatus } from "../shared/types";
 import { isSteerAbort } from "./steer-abort";
 import {
   getSubagentTaskManager,
@@ -115,89 +111,120 @@ const STATUS_PARAM = Type.Union(
   { description: "list only: only report sessions whose latest task has this status." },
 );
 
-export const SubagentParams = Type.Object({
-  action: SUBAGENT_ACTION_SCHEMA,
-  description: Type.Optional(Type.String({
-    minLength: 1,
-    maxLength: MAX_DESCRIPTION_LENGTH,
-    description: "spawn/continue: a short 3-5 word description of the task",
-  })),
-  prompt: Type.Optional(Type.String({
-    minLength: 1,
-    maxLength: MAX_PROMPT_LENGTH,
-    description: "spawn/continue: the complete instructions for the subagent (continue: the new turn's input)",
-  })),
-  subagent_name: Type.Optional(Type.String({
-    minLength: 1,
-    maxLength: SUBAGENT_NAME_MAX,
-    description:
-      "spawn only: name of the configured subagent profile to run. See the subagent guidelines in the system prompt for the available names.",
-  })),
-  wait_ms: Type.Optional(Type.Integer({
-    minimum: 0,
-    maximum: MAX_SUBAGENT_WAIT_MS,
-    description:
-      `spawn/continue/wait only: how long to wait for the result. Defaults to ${DEFAULT_SUBAGENT_WAIT_MS} ms; 0 returns immediately.`
-      + " When the wait expires the task keeps running and can be observed again later.",
-  })),
-  request_id: Type.Optional(Type.String({
-    minLength: 1,
-    maxLength: SUBAGENT_REQUEST_ID_MAX,
-    description:
-      "spawn/continue only: an optional caller-supplied request id. Retrying with the same id returns the task the first request created instead of starting a second one; use a new id for a new deliberate request. Scoped to this parent session.",
-  })),
-  status: Type.Optional(STATUS_PARAM),
-  limit: Type.Optional(Type.Integer({
-    minimum: 1,
-    maximum: SUBAGENT_LIST_MAX_LIMIT,
-    description:
-      "list/get(session_id) only: page size, 1-50 (default 10). get(task_id) ignores it.",
-  })),
-  offset: Type.Optional(Type.Integer({
-    minimum: 0,
-    description:
-      "list/get(session_id) only: page offset into the session list / task history (default 0).",
-  })),
-  task_id: Type.Optional(Type.String({
-    minLength: 1,
-    maxLength: 200,
-    description: "get/wait/cancel only: the task id to read, wait for or cancel (from spawn, list or a previous wait result).",
-  })),
-  session_id: Type.Optional(Type.String({
-    minLength: 1,
-    maxLength: 200,
-    description: "get/continue: the child session id to read (get) or to start another turn in (continue).",
-  })),
-  result_offset: Type.Optional(Type.Integer({
-    minimum: 0,
-    description: "get only: character offset into the task result (default 0).",
-  })),
-  result_limit: Type.Optional(Type.Integer({
-    minimum: 1,
-    maximum: SUBAGENT_RESULT_WINDOW_MAX,
-    description: `get only: characters of result to return, 1-${SUBAGENT_RESULT_WINDOW_MAX} (default ${SUBAGENT_RESULT_WINDOW_DEFAULT}).`,
-  })),
-  transcript_offset: Type.Optional(Type.Integer({
-    minimum: 0,
-    description: "get only: message index to start the transcript page at (default 0, oldest first).",
-  })),
-  transcript_limit: Type.Optional(Type.Integer({
-    minimum: 0,
-    maximum: SUBAGENT_TRANSCRIPT_MAX_LIMIT,
-    description:
-      `get only: transcript messages to return, 0-${SUBAGENT_TRANSCRIPT_MAX_LIMIT} (default 0 = don't read the conversation).`,
-  })),
-  transcript_char_offset: Type.Optional(Type.Integer({
-    minimum: 0,
-    description:
-      "get only: characters to skip at the start of each returned transcript message, for continuing a message that was marked truncated (default 0).",
-  })),
-  activity_limit: Type.Optional(Type.Integer({
-    minimum: 0,
-    maximum: SUBAGENT_ACTIVITY_MAX_LIMIT,
-    description: `get only: recent tool calls to return, 0-${SUBAGENT_ACTIVITY_MAX_LIMIT} (default 20).`,
-  })),
-}, { additionalProperties: false });
+export const SubagentParams = Type.Object(
+  {
+    action: SUBAGENT_ACTION_SCHEMA,
+    description: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: MAX_DESCRIPTION_LENGTH,
+        description: "spawn/continue: a short 3-5 word description of the task",
+      }),
+    ),
+    prompt: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: MAX_PROMPT_LENGTH,
+        description: "spawn/continue: the complete instructions for the subagent (continue: the new turn's input)",
+      }),
+    ),
+    subagent_name: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: SUBAGENT_NAME_MAX,
+        description:
+          "spawn only: name of the configured subagent profile to run. See the subagent guidelines in the system prompt for the available names.",
+      }),
+    ),
+    wait_ms: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        maximum: MAX_SUBAGENT_WAIT_MS,
+        description:
+          `spawn/continue/wait only: how long to wait for the result. Defaults to ${DEFAULT_SUBAGENT_WAIT_MS} ms; 0 returns immediately.` +
+          " When the wait expires the task keeps running and can be observed again later.",
+      }),
+    ),
+    request_id: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: SUBAGENT_REQUEST_ID_MAX,
+        description:
+          "spawn/continue only: an optional caller-supplied request id. Retrying with the same id returns the task the first request created instead of starting a second one; use a new id for a new deliberate request. Scoped to this parent session.",
+      }),
+    ),
+    status: Type.Optional(STATUS_PARAM),
+    limit: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        maximum: SUBAGENT_LIST_MAX_LIMIT,
+        description: "list/get(session_id) only: page size, 1-50 (default 10). get(task_id) ignores it.",
+      }),
+    ),
+    offset: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        description: "list/get(session_id) only: page offset into the session list / task history (default 0).",
+      }),
+    ),
+    task_id: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 200,
+        description:
+          "get/wait/cancel only: the task id to read, wait for or cancel (from spawn, list or a previous wait result).",
+      }),
+    ),
+    session_id: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 200,
+        description: "get/continue: the child session id to read (get) or to start another turn in (continue).",
+      }),
+    ),
+    result_offset: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        description: "get only: character offset into the task result (default 0).",
+      }),
+    ),
+    result_limit: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        maximum: SUBAGENT_RESULT_WINDOW_MAX,
+        description: `get only: characters of result to return, 1-${SUBAGENT_RESULT_WINDOW_MAX} (default ${SUBAGENT_RESULT_WINDOW_DEFAULT}).`,
+      }),
+    ),
+    transcript_offset: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        description: "get only: message index to start the transcript page at (default 0, oldest first).",
+      }),
+    ),
+    transcript_limit: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        maximum: SUBAGENT_TRANSCRIPT_MAX_LIMIT,
+        description: `get only: transcript messages to return, 0-${SUBAGENT_TRANSCRIPT_MAX_LIMIT} (default 0 = don't read the conversation).`,
+      }),
+    ),
+    transcript_char_offset: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        description:
+          "get only: characters to skip at the start of each returned transcript message, for continuing a message that was marked truncated (default 0).",
+      }),
+    ),
+    activity_limit: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        maximum: SUBAGENT_ACTIVITY_MAX_LIMIT,
+        description: `get only: recent tool calls to return, 0-${SUBAGENT_ACTIVITY_MAX_LIMIT} (default 20).`,
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
 
 type SubagentRawParams = Static<typeof SubagentParams>;
 
@@ -208,9 +235,16 @@ const ACTION_KEYS: Record<SubagentActionName, readonly (keyof SubagentRawParams)
   cancel: ["task_id"],
   list: ["status", "limit", "offset"],
   get: [
-    "task_id", "session_id", "limit", "offset",
-    "result_offset", "result_limit",
-    "transcript_offset", "transcript_limit", "transcript_char_offset", "activity_limit",
+    "task_id",
+    "session_id",
+    "limit",
+    "offset",
+    "result_offset",
+    "result_limit",
+    "transcript_offset",
+    "transcript_limit",
+    "transcript_char_offset",
+    "activity_limit",
   ],
 };
 
@@ -226,23 +260,23 @@ interface SubagentReadWindows {
 type ParsedSubagentParams =
   | { action: "spawn"; description: string; prompt: string; subagentName: string; waitMs: number; requestId?: string }
   | {
-    action: "continue";
-    sessionId: string;
-    description: string;
-    prompt: string;
-    waitMs: number;
-    requestId?: string;
-  }
+      action: "continue";
+      sessionId: string;
+      description: string;
+      prompt: string;
+      waitMs: number;
+      requestId?: string;
+    }
   | { action: "wait"; taskId: string; waitMs: number }
   | { action: "cancel"; taskId: string }
   | { action: "list"; status?: SubagentTaskStatus; limit?: number; offset?: number }
   | {
-    action: "get";
-    target: { kind: "task"; taskId: string } | { kind: "session"; sessionId: string };
-    windows: SubagentReadWindows;
-    limit?: number;
-    offset?: number;
-  };
+      action: "get";
+      target: { kind: "task"; taskId: string } | { kind: "session"; sessionId: string };
+      windows: SubagentReadWindows;
+      limit?: number;
+      offset?: number;
+    };
 
 type Parsed = { ok: true; params: ParsedSubagentParams } | { ok: false; error: string };
 
@@ -263,8 +297,9 @@ export function parseSubagentParams(raw: SubagentRawParams): Parsed {
       error: `Unknown action "${String(action)}". Allowed: ${Object.keys(ACTION_KEYS).join(", ")}.`,
     };
   }
-  const present = (Object.keys(raw) as (keyof SubagentRawParams)[])
-    .filter((key) => key !== "action" && raw[key] !== undefined && raw[key] !== null);
+  const present = (Object.keys(raw) as (keyof SubagentRawParams)[]).filter(
+    (key) => key !== "action" && raw[key] !== undefined && raw[key] !== null,
+  );
   const foreign = present.filter((key) => !ACTION_KEYS[action].includes(key));
   if (foreign.length > 0) {
     return {
@@ -274,13 +309,12 @@ export function parseSubagentParams(raw: SubagentRawParams): Parsed {
   }
 
   if (action === "spawn") {
-    const missing = (["description", "prompt", "subagent_name"] as const)
-      .filter((key) => !present.includes(key));
+    const missing = (["description", "prompt", "subagent_name"] as const).filter((key) => !present.includes(key));
     if (missing.length > 0) {
       return { ok: false, error: `action="spawn" requires ${missing.join(", ")}.` };
     }
     if (isBlank(raw.description) || isBlank(raw.prompt) || isBlank(raw.subagent_name)) {
-      return { ok: false, error: "action=\"spawn\" requires non-empty description, prompt and subagent_name." };
+      return { ok: false, error: 'action="spawn" requires non-empty description, prompt and subagent_name.' };
     }
     return {
       ok: true,
@@ -343,10 +377,13 @@ export function parseSubagentParams(raw: SubagentRawParams): Parsed {
     return { ok: false, error: 'action="get" requires exactly one of task_id or session_id (none was given).' };
   }
   if (taskId && sessionId) {
-    return { ok: false, error: 'action="get" takes either task_id (one task) or session_id (one child session), not both.' };
+    return {
+      ok: false,
+      error: 'action="get" takes either task_id (one task) or session_id (one child session), not both.',
+    };
   }
   if (taskId && (raw.limit !== undefined || raw.offset !== undefined)) {
-    return { ok: false, error: 'limit/offset page a session\'s task history; drop them when using task_id.' };
+    return { ok: false, error: "limit/offset page a session's task history; drop them when using task_id." };
   }
   return {
     ok: true,
@@ -436,9 +473,7 @@ export type SubagentToolDetails =
   | SubagentGetDetails
   | SubagentQueryErrorDetails;
 
-function spawnProgressDetails(
-  progress: SubagentTaskProgress,
-): SubagentSpawnDetails {
+function spawnProgressDetails(progress: SubagentTaskProgress): SubagentSpawnDetails {
   return {
     action: "spawn",
     taskId: progress.taskId,
@@ -450,9 +485,7 @@ function spawnProgressDetails(
   };
 }
 
-function continueProgressDetails(
-  progress: SubagentTaskProgress,
-): SubagentContinueDetails {
+function continueProgressDetails(progress: SubagentTaskProgress): SubagentContinueDetails {
   return {
     action: "continue",
     taskId: progress.taskId,
@@ -465,9 +498,7 @@ function continueProgressDetails(
 }
 
 function targetOf(task: Pick<SubagentTaskWaitResult, "taskId" | "childSessionId">): string {
-  return task.childSessionId
-    ? `task ${task.taskId}, session ${task.childSessionId}`
-    : `task ${task.taskId}`;
+  return task.childSessionId ? `task ${task.taskId}, session ${task.childSessionId}` : `task ${task.taskId}`;
 }
 
 function boundedResult(text: string | null): SubagentTextWindow | null {
@@ -480,9 +511,7 @@ function resultFields(
   if (!window) return {};
   return {
     result: window.text,
-    ...(window.truncated
-      ? { resultTruncated: true, resultNextOffset: window.nextOffset ?? undefined }
-      : {}),
+    ...(window.truncated ? { resultTruncated: true, resultNextOffset: window.nextOffset ?? undefined } : {}),
   };
 }
 
@@ -492,15 +521,13 @@ function resultContinuation(taskId: string, window: SubagentTextWindow): string 
 
 function truncationNote(taskId: string, window: SubagentTextWindow): string {
   const end = window.offset + window.text.length;
-  return `[truncated] The stored result is ${window.total} chars; chars ${window.offset}-${end} are shown`
-    + ` and ${window.remaining} follow. To continue, ${resultContinuation(taskId, window)}`;
+  return (
+    `[truncated] The stored result is ${window.total} chars; chars ${window.offset}-${end} are shown` +
+    ` and ${window.remaining} follow. To continue, ${resultContinuation(taskId, window)}`
+  );
 }
 
-function waitResultEnvelope(
-  action: "spawn" | "wait" | "continue",
-  task: SubagentTaskWaitResult,
-  waitMs: number,
-) {
+function waitResultEnvelope(action: "spawn" | "wait" | "continue", task: SubagentTaskWaitResult, waitMs: number) {
   const window = boundedResult(task.result);
   const details: SubagentSpawnDetails | SubagentWaitDetails | SubagentContinueDetails = {
     action,
@@ -520,26 +547,31 @@ function waitResultEnvelope(
     if (window?.truncated) text += `\n\n${truncationNote(task.taskId, window)}`;
   } else if (task.waitExpired && !isSubagentTerminalStatus(task.status)) {
     const waited = waitMs >= 1000 ? `${Math.round(waitMs / 1000)}s` : `${waitMs}ms`;
-    text = `Subagent is still ${task.status} after ${waited} (${targetOf(task)}).`
-      + " The task keeps running in the background; it was not cancelled and its runtime limit is unaffected."
-      + ` Observe it again with action="wait", task_id="${task.taskId}".`;
+    text =
+      `Subagent is still ${task.status} after ${waited} (${targetOf(task)}).` +
+      " The task keeps running in the background; it was not cancelled and its runtime limit is unaffected." +
+      ` Observe it again with action="wait", task_id="${task.taskId}".`;
   } else if (isSubagentTerminalStatus(task.status)) {
     const partial = window
-      ? `\n\nLast partial output:\n${window.text}`
-        + (window.truncated ? `\n\n${truncationNote(task.taskId, window)}` : "")
+      ? `\n\nLast partial output:\n${window.text}` +
+        (window.truncated ? `\n\n${truncationNote(task.taskId, window)}` : "")
       : "";
-    const reason = task.error ?? (task.status === "interrupted"
-      ? "The task is no longer managed by this process, so it cannot still be running."
-      : "Unknown error");
+    const reason =
+      task.error ??
+      (task.status === "interrupted"
+        ? "The task is no longer managed by this process, so it cannot still be running."
+        : "Unknown error");
     text = `Subagent ${task.status} (${targetOf(task)}).\n\n${reason}${partial}`;
   } else if (task.status === "stopping") {
-    text = `Subagent is stopping (${targetOf(task)}).`
-      + " The stop was requested but has not been confirmed by the session yet."
-      + ` Observe it again with action="wait", task_id="${task.taskId}".`;
+    text =
+      `Subagent is stopping (${targetOf(task)}).` +
+      " The stop was requested but has not been confirmed by the session yet." +
+      ` Observe it again with action="wait", task_id="${task.taskId}".`;
   } else {
-    text = `Subagent is ${task.status} (${targetOf(task)}).`
-      + " The wait was cancelled; the task was not cancelled and keeps running with its runtime limit unaffected."
-      + ` Observe it again with action="wait", task_id="${task.taskId}".`;
+    text =
+      `Subagent is ${task.status} (${targetOf(task)}).` +
+      " The wait was cancelled; the task was not cancelled and keeps running with its runtime limit unaffected." +
+      ` Observe it again with action="wait", task_id="${task.taskId}".`;
   }
 
   return {
@@ -589,13 +621,15 @@ function cancelEnvelope(row: SubagentTask, requested: boolean) {
   if (!requested) {
     text = `Subagent task ${row.taskId} is already ${row.status}; the late cancel request left it and its result untouched.`;
   } else if (row.status === "stopping") {
-    text = `Cancel requested for subagent ${target}. The task is stopping and becomes cancelled only once the child session confirms the turn stopped; its slot stays held until then.`
-      + ` Confirm with action="wait", task_id="${row.taskId}".`;
+    text =
+      `Cancel requested for subagent ${target}. The task is stopping and becomes cancelled only once the child session confirms the turn stopped; its slot stays held until then.` +
+      ` Confirm with action="wait", task_id="${row.taskId}".`;
   } else if (row.status === "cancelled") {
     text = `Subagent ${target} was cancelled before it started (it never ran a turn).`;
   } else {
-    text = `Cancel requested for subagent ${target}; it is currently ${row.status}.`
-      + ` Confirm with action="wait", task_id="${row.taskId}".`;
+    text =
+      `Cancel requested for subagent ${target}; it is currently ${row.status}.` +
+      ` Confirm with action="wait", task_id="${row.taskId}".`;
   }
   return {
     content: [{ type: "text" as const, text }],
@@ -624,8 +658,10 @@ function taskSummaryLine(view: SubagentTaskView): string {
   const session = view.childSessionId ?? "(no child session yet)";
   const error = view.error ? ` — error: ${view.error}` : "";
   const origin = view.origin === "manual" ? " — manual input by the user" : "";
-  return `${session} — ${view.status} — ${view.subagentName} — "${view.description}"${origin}`
-    + ` — task ${view.taskId} — created ${iso(view.createdAt)}${error}`;
+  return (
+    `${session} — ${view.status} — ${view.subagentName} — "${view.description}"${origin}` +
+    ` — task ${view.taskId} — created ${iso(view.createdAt)}${error}`
+  );
 }
 
 function listEntryLines(entry: SubagentSessionEntry, position: number): string[] {
@@ -665,8 +701,8 @@ function listText(list: SubagentSessionList): string {
     const nextOffset = list.offset + list.entries.length;
     lines.push(
       "",
-      `${list.total - nextOffset} more session(s): call action="list" with offset=${nextOffset}`
-      + `${list.status ? ` and status="${list.status}"` : ""} to read the next page.`,
+      `${list.total - nextOffset} more session(s): call action="list" with offset=${nextOffset}` +
+        `${list.status ? ` and status="${list.status}"` : ""} to read the next page.`,
     );
   } else if (list.entries.length > 0) {
     lines.push("", `That is the last page. All ${list.total} session(s) are shown.`);
@@ -699,7 +735,9 @@ function resultBlock(detail: SubagentTaskDetail): string[] {
   if (window.remaining > 0 && window.nextOffset !== null) {
     lines.push(`  [truncated] ${resultContinuation(task.taskId, window)}`);
   } else if (window.skipped > 0 && window.text.length === 0) {
-    lines.push(`  result_offset ${window.skipped} is at/after the end of the ${window.total} chars; use result_offset=0 to read it again.`);
+    lines.push(
+      `  result_offset ${window.skipped} is at/after the end of the ${window.total} chars; use result_offset=0 to read it again.`,
+    );
   }
   return lines;
 }
@@ -713,8 +751,8 @@ function activityBlock(detail: SubagentTaskDetail): string[] {
   const lines: string[] = [];
   const omitted = detail.activityCount - detail.activities.length;
   lines.push(
-    `  recent tool activity (${detail.activities.length} of ${detail.activityCount}, oldest first`
-    + `${omitted > 0 ? `, ${omitted} earlier omitted` : ""}):`,
+    `  recent tool activity (${detail.activities.length} of ${detail.activityCount}, oldest first` +
+      `${omitted > 0 ? `, ${omitted} earlier omitted` : ""}):`,
   );
   for (const activity of detail.activities) {
     lines.push(`    ${clock(activity.timestamp)} ${activityLine(activity)}`);
@@ -732,9 +770,9 @@ function transcriptBlock(detail: SubagentTaskDetail): string[] {
   if (!page) {
     return task.childSessionId
       ? [
-        `  transcript: not requested. Add transcript_limit (1-${SUBAGENT_TRANSCRIPT_MAX_LIMIT})`
-        + ' and transcript_offset to action="get" to read the conversation.',
-      ]
+          `  transcript: not requested. Add transcript_limit (1-${SUBAGENT_TRANSCRIPT_MAX_LIMIT})` +
+            ' and transcript_offset to action="get" to read the conversation.',
+        ]
       : [];
   }
   const lines: string[] = [];
@@ -742,29 +780,29 @@ function transcriptBlock(detail: SubagentTaskDetail): string[] {
     lines.push(`  transcript: no messages at offset ${page.offset} (${page.total} message(s) in total).`);
     return lines;
   }
-  lines.push(
-    `  transcript (messages ${page.offset}-${page.offset + page.messages.length - 1} of ${page.total}`,
-  );
+  lines.push(`  transcript (messages ${page.offset}-${page.offset + page.messages.length - 1} of ${page.total}`);
   lines[0] += ", oldest first):";
   page.messages.forEach((message, index) => {
     const tail = message.truncated
-      ? ` … [truncated: ${message.totalLength} chars in total`
-        + `${message.nextCharOffset === null ? ", end of message" : ", more follows"}]`
+      ? ` … [truncated: ${message.totalLength} chars in total` +
+        `${message.nextCharOffset === null ? ", end of message" : ", more follows"}]`
       : "";
     lines.push(`    [${page.offset + index}] ${message.role}: ${message.text || "(no text)"}${tail}`);
     if (message.truncated && message.nextCharOffset !== null) {
       lines.push(
-        `      read the rest of message ${page.offset + index} with action="get", task_id="${task.taskId}",`
-        + ` transcript_offset=${page.offset + index}, transcript_limit=1, transcript_char_offset=${message.nextCharOffset}.`,
+        `      read the rest of message ${page.offset + index} with action="get", task_id="${task.taskId}",` +
+          ` transcript_offset=${page.offset + index}, transcript_limit=1, transcript_char_offset=${message.nextCharOffset}.`,
       );
     } else if (message.skipped > 0 && message.text.length === 0) {
-      lines.push(`      transcript_char_offset ${message.skipped} is at/after the end of this ${message.totalLength}-char message; use transcript_char_offset=0.`);
+      lines.push(
+        `      transcript_char_offset ${message.skipped} is at/after the end of this ${message.totalLength}-char message; use transcript_char_offset=0.`,
+      );
     }
   });
   if (page.nextOffset !== null) {
     lines.push(
-      `  ${page.total - page.nextOffset} message(s) follow: action="get", task_id="${task.taskId}"`
-      + `, transcript_offset=${page.nextOffset}, transcript_limit=${page.limit}.`,
+      `  ${page.total - page.nextOffset} message(s) follow: action="get", task_id="${task.taskId}"` +
+        `, transcript_offset=${page.nextOffset}, transcript_limit=${page.limit}.`,
     );
   }
   return lines;
@@ -776,9 +814,11 @@ function taskDetailLines(detail: SubagentTaskDetail): string[] {
   lines.push(`Subagent task ${task.taskId} — ${task.status}`);
   lines.push(`  subagent: ${task.subagentName}`);
   lines.push(`  description: ${task.description}`);
-  lines.push(task.origin === "manual"
-    ? "  origin: manual — the user typed this input into the child session (same task rules as a delegation)"
-    : "  origin: tool — this session delegated the input");
+  lines.push(
+    task.origin === "manual"
+      ? "  origin: manual — the user typed this input into the child session (same task rules as a delegation)"
+      : "  origin: tool — this session delegated the input",
+  );
   lines.push(`  session: ${task.childSessionId ?? "(no child session yet — the task has not started)"}`);
   const timing = [`created ${iso(task.createdAt)}`];
   if (task.startedAt !== null) timing.push(`started ${iso(task.startedAt)}`);
@@ -836,12 +876,7 @@ function taskDetailEnvelope(detail: SubagentTaskDetail) {
 
 function sessionDetailEnvelope(session: SubagentSessionDetail) {
   const header = `Subagent session ${session.sessionId} — ${session.taskCount} task(s), newest first`;
-  const lines = [
-    header,
-    "",
-    ...taskDetailLines(session.latest),
-    ...historyBlock(session),
-  ];
+  const lines = [header, "", ...taskDetailLines(session.latest), ...historyBlock(session)];
   return {
     content: [{ type: "text" as const, text: lines.join("\n") }],
     details: {
@@ -853,12 +888,11 @@ function sessionDetailEnvelope(session: SubagentSessionDetail) {
   };
 }
 
-export function buildSubagentSystemPromptBlock(
-  profiles: readonly SubagentProfile[] = listSubagentProfiles(),
-): string {
-  const catalog = profiles.length > 0
-    ? profiles.map((profile) => `  - \`${profile.name}\`: ${profile.description}`).join("\n")
-    : "  - (no subagents are configured yet; ask the user to create one in Settings → Subagents)";
+export function buildSubagentSystemPromptBlock(profiles: readonly SubagentProfile[] = listSubagentProfiles()): string {
+  const catalog =
+    profiles.length > 0
+      ? profiles.map((profile) => `  - \`${profile.name}\`: ${profile.description}`).join("\n")
+      : "  - (no subagents are configured yet; ask the user to create one in Settings → Subagents)";
   return `\
 ## Subagent tool \`subagent\`
 - Delegate independent, well-scoped tasks to a subagent; emit several \`subagent\` calls in ONE message when the tasks do not depend on each other.
@@ -914,8 +948,7 @@ export const subagentTool = defineTool<typeof SubagentParams, SubagentToolDetail
           return spawnErrorEnvelope({
             subagentName: input.subagentName,
             description: input.description,
-            error:
-              `request_id "${input.requestId}" was already used for a different request; use a new request_id for this spawn.`,
+            error: `request_id "${input.requestId}" was already used for a different request; use a new request_id for this spawn.`,
           });
         }
         const manager = getSubagentTaskManager();

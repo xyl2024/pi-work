@@ -20,8 +20,7 @@ const validProgram = [
 
 type Params = Parameters<typeof piWorkUiTool.execute>[1];
 
-const run = async (params: Params) =>
-  piWorkUiTool.execute("call-1", params, undefined, undefined, {} as never);
+const run = async (params: Params) => piWorkUiTool.execute("call-1", params, undefined, undefined, {} as never);
 
 const textOf = (result: { content: unknown }): string =>
   (result.content as Array<{ type: string; text?: string }>).map((part) => part.text ?? "").join("");
@@ -75,9 +74,7 @@ describe("pi_work_ui search", () => {
 
 describe("pi_work_ui get_schema", () => {
   it("returns the requested signatures in one call", async () => {
-    const text = textOf(
-      await run({ action: PI_WORK_UI_GET_SCHEMA_ACTION, names: ["Table", "BarChart"] }),
-    );
+    const text = textOf(await run({ action: PI_WORK_UI_GET_SCHEMA_ACTION, names: ["Table", "BarChart"] }));
 
     expect(text).toContain("### Table");
     expect(text).toContain("### BarChart");

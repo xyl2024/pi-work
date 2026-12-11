@@ -154,7 +154,16 @@ export function createOpenManagementCredentialsStore(
       return () => listeners.delete(listener);
     },
     load(cwd) {
-      patch({ cwd, phase: "loading", entry: null, api: null, h5: null, activeH5Sessions: 0, copied: null, configError: null });
+      patch({
+        cwd,
+        phase: "loading",
+        entry: null,
+        api: null,
+        h5: null,
+        activeH5Sessions: 0,
+        copied: null,
+        configError: null,
+      });
       adapter
         .load(cwd)
         .then((entry) => {
@@ -205,8 +214,7 @@ function requestEntry(
       try {
         const body = (await res.json()) as { error?: unknown };
         if (typeof body.error === "string") message = body.error;
-      } catch {
-      }
+      } catch {}
       throw new Error(message);
     }
     return res.json() as Promise<OpenManagementCredentialEntry>;

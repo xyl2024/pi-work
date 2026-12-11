@@ -32,10 +32,7 @@ function collect(source: Record<string, unknown>, prefix: string, rows: Advanced
   }
 }
 
-export function advancedSettingRows(
-  source: Record<string, unknown> | undefined,
-  prefix = "",
-): AdvancedSettingRow[] {
+export function advancedSettingRows(source: Record<string, unknown> | undefined, prefix = ""): AdvancedSettingRow[] {
   if (!source) return [];
   const rows: AdvancedSettingRow[] = [];
   collect(source, prefix, rows);
@@ -68,9 +65,7 @@ export function setAdvancedSetting(
   return writePath(source, path.split("."), value);
 }
 
-export type ParsedAdvancedSetting =
-  | { ok: true; value: AdvancedSettingValue }
-  | { ok: false };
+export type ParsedAdvancedSetting = { ok: true; value: AdvancedSettingValue } | { ok: false };
 
 export function parseAdvancedSettingInput(text: string, kind: AdvancedSettingKind): ParsedAdvancedSetting {
   const trimmed = text.trim();

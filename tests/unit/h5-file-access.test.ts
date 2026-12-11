@@ -38,24 +38,15 @@ describe("h5 file access", () => {
     await access.listDir("/src/nested");
     await access.listDir("/");
 
-    expect(requested).toEqual([
-      "/api/h5/slug-1/files?path=src%2Fnested",
-      "/api/h5/slug-1/files?path=",
-    ]);
+    expect(requested).toEqual(["/api/h5/slug-1/files?path=src%2Fnested", "/api/h5/slug-1/files?path="]);
   });
 
   it("serves file content and images through the h5 route", () => {
     const access = createH5FileAccess("slug-1");
 
-    expect(access.readUrl("/assets/logo.png")).toBe(
-      "/api/h5/slug-1/file?path=assets%2Flogo.png&type=read",
-    );
-    expect(access.readUrl("/assets/logo.png", 3)).toBe(
-      "/api/h5/slug-1/file?path=assets%2Flogo.png&type=read&v=3",
-    );
-    expect(access.watchUrl("/README.md")).toBe(
-      "/api/h5/slug-1/file?path=README.md&type=watch",
-    );
+    expect(access.readUrl("/assets/logo.png")).toBe("/api/h5/slug-1/file?path=assets%2Flogo.png&type=read");
+    expect(access.readUrl("/assets/logo.png", 3)).toBe("/api/h5/slug-1/file?path=assets%2Flogo.png&type=read&v=3");
+    expect(access.watchUrl("/README.md")).toBe("/api/h5/slug-1/file?path=README.md&type=watch");
   });
 
   it("reads diffs and repository status through the h5 route", async () => {
@@ -64,10 +55,7 @@ describe("h5 file access", () => {
     await access.loadFileDiff("/", "src/a.ts", true);
     await access.loadGitStatus("/", false);
 
-    expect(requested).toEqual([
-      "/api/h5/slug-1/git/diff?file=src%2Fa.ts&staged=1",
-      "/api/h5/slug-1/git",
-    ]);
+    expect(requested).toEqual(["/api/h5/slug-1/git/diff?file=src%2Fa.ts&staged=1", "/api/h5/slug-1/git"]);
   });
 
   it("reads the HEAD baseline through the h5 route, rooted at the channel cwd", async () => {
@@ -82,9 +70,7 @@ describe("h5 file access", () => {
 describe("desktop file access", () => {
   it("stays writable and keeps the desktop routes", async () => {
     expect(DESKTOP_FILE_ACCESS.readOnly).toBe(false);
-    expect(DESKTOP_FILE_ACCESS.readUrl("/work/demo/a.ts")).toBe(
-      "/api/files/work/demo/a.ts?type=read",
-    );
+    expect(DESKTOP_FILE_ACCESS.readUrl("/work/demo/a.ts")).toBe("/api/files/work/demo/a.ts?type=read");
 
     await DESKTOP_FILE_ACCESS.listDir("/work/demo");
 
@@ -95,8 +81,6 @@ describe("desktop file access", () => {
     expect(await DESKTOP_FILE_ACCESS.readHeadText("/work/demo", "/work/demo/src/a.ts")).toBe("x");
     expect(await DESKTOP_FILE_ACCESS.readHeadText(null, "/work/demo/src/a.ts")).toBeNull();
 
-    expect(requested).toEqual([
-      "/api/git/content?cwd=%2Fwork%2Fdemo&file=%2Fwork%2Fdemo%2Fsrc%2Fa.ts",
-    ]);
+    expect(requested).toEqual(["/api/git/content?cwd=%2Fwork%2Fdemo&file=%2Fwork%2Fdemo%2Fsrc%2Fa.ts"]);
   });
 });

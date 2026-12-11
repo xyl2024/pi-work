@@ -8,13 +8,7 @@ export type MainViewPopTarget = RefObject<MainViewPopHandler | null>;
 
 const MainViewPopContext = createContext<MainViewPopTarget | null>(null);
 
-export function MainViewPopProvider({
-  target,
-  children,
-}: {
-  target: MainViewPopTarget;
-  children?: ReactNode;
-}) {
+export function MainViewPopProvider({ target, children }: { target: MainViewPopTarget; children?: ReactNode }) {
   return <MainViewPopContext.Provider value={target}>{children}</MainViewPopContext.Provider>;
 }
 

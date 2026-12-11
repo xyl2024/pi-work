@@ -20,11 +20,7 @@ import { CallMetricsBadges, formatTime, UsageIcons } from "./utils";
 import { useMessageCallMetricsAggregate } from "./context";
 import { extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
 import { readAloudPlayer, useReadAloud } from "@/lib/client/read-aloud-player";
-import {
-  hasReadableReadAloudText,
-  readAloudErrorMessageKey,
-  readAloudTextFromMessage,
-} from "@/lib/shared/read-aloud";
+import { hasReadableReadAloudText, readAloudErrorMessageKey, readAloudTextFromMessage } from "@/lib/shared/read-aloud";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import type { AssistantMessage, ToolResultMessage } from "@/lib/shared/types";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
@@ -105,10 +101,7 @@ function AssistantMessageViewInner({
   const readAloudKey = entryId ?? String(message.timestamp);
   const readAloudActive = readAloudState.key === readAloudKey;
   const readAloudPhase = readAloudActive ? readAloudState.phase : "idle";
-  const readAloudText = useMemo(
-    () => (readAloud ? readAloudTextFromMessage(message) : ""),
-    [message, readAloud],
-  );
+  const readAloudText = useMemo(() => (readAloud ? readAloudTextFromMessage(message) : ""), [message, readAloud]);
   const readAloudLabel = t(
     readAloudPhase === "synthesizing"
       ? "Synthesizing..."
@@ -130,15 +123,17 @@ function AssistantMessageViewInner({
 
   const textContent = useMemo(() => extractMessageText(message), [message]);
   const copyableContent = useMemo(
-    () => textContent || blocks
-      .map((block) => {
-        if (block.type === "text") return block.text;
-        if (block.type === "thinking") return block.thinking;
-        if (block.type === "toolCall") return `${block.toolName}(${JSON.stringify(block.input ?? {})})`;
-        return "";
-      })
-      .filter(Boolean)
-      .join("\n"),
+    () =>
+      textContent ||
+      blocks
+        .map((block) => {
+          if (block.type === "text") return block.text;
+          if (block.type === "thinking") return block.thinking;
+          if (block.type === "toolCall") return `${block.toolName}(${JSON.stringify(block.input ?? {})})`;
+          return "";
+        })
+        .filter(Boolean)
+        .join("\n"),
     [blocks, textContent],
   );
   const copyContent = () => {
@@ -185,10 +180,7 @@ function AssistantMessageViewInner({
   };
 
   return (
-    <div
-      ref={messageRef}
-      style={{ marginBottom: spacing ?? 16 }}
-    >
+    <div ref={messageRef} style={{ marginBottom: spacing ?? 16 }}>
       <div
         style={{
           fontSize: 13,
@@ -201,8 +193,14 @@ function AssistantMessageViewInner({
       >
         {message.provider && (
           <>
-            <ProviderIcon id={resolveProviderIcon(message.provider, message.model, modelIcons) ?? ""} size={16} fallback={<ProviderGearIcon size={16} />} />
-            <span>{message.provider} - {modelDisplayName(modelNames, message.provider, message.model)}</span>
+            <ProviderIcon
+              id={resolveProviderIcon(message.provider, message.model, modelIcons) ?? ""}
+              size={16}
+              fallback={<ProviderGearIcon size={16} />}
+            />
+            <span>
+              {message.provider} - {modelDisplayName(modelNames, message.provider, message.model)}
+            </span>
           </>
         )}
         {!isStreaming && <CallMetricsBadges metrics={callMetrics} />}
@@ -229,7 +227,18 @@ function AssistantMessageViewInner({
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {blocks.map((block, index) => (
-          <BlockView key={index} block={block} toolResults={toolResults} isStreaming={isStreaming} isLast={index === blocks.length - 1} keywords={keywords} isSearchMatch={isSearchMatch} onImageClick={lightbox.openAt} cwd={cwd} hideCards={hideCards} />
+          <BlockView
+            key={index}
+            block={block}
+            toolResults={toolResults}
+            isStreaming={isStreaming}
+            isLast={index === blocks.length - 1}
+            keywords={keywords}
+            isSearchMatch={isSearchMatch}
+            onImageClick={lightbox.openAt}
+            cwd={cwd}
+            hideCards={hideCards}
+          />
         ))}
       </div>
 
@@ -258,8 +267,12 @@ function AssistantMessageViewInner({
                 cursor: "pointer",
                 transition: "color var(--dur-base)",
               }}
-              onMouseEnter={(e) => { if (!copied) e.currentTarget.style.color = "var(--accent)"; }}
-              onMouseLeave={(e) => { if (!copied) e.currentTarget.style.color = "var(--text-dim)"; }}
+              onMouseEnter={(e) => {
+                if (!copied) e.currentTarget.style.color = "var(--accent)";
+              }}
+              onMouseLeave={(e) => {
+                if (!copied) e.currentTarget.style.color = "var(--text-dim)";
+              }}
             >
               <MorphToggleIcon from={COPY} to={CHECK} active={copied} size={11} strokeWidth={1.8} />
             </button>
@@ -285,15 +298,40 @@ function AssistantMessageViewInner({
                 cursor: exporting ? "wait" : "pointer",
                 transition: "color var(--dur-base)",
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-dim)"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = "var(--accent)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = "var(--text-dim)";
+              }}
             >
               {exporting ? (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ flexShrink: 0, animation: "spin 0.8s linear infinite" }} aria-hidden="true">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  style={{ flexShrink: 0, animation: "spin 0.8s linear infinite" }}
+                  aria-hidden="true"
+                >
                   <path d="M12 2a10 10 0 0 1 10 10" />
                 </svg>
               ) : (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ flexShrink: 0 }}
+                  aria-hidden="true"
+                >
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
                   <line x1="12" y1="3" x2="12" y2="15" />
@@ -322,15 +360,40 @@ function AssistantMessageViewInner({
                 cursor: downloading ? "wait" : "pointer",
                 transition: "color var(--dur-base)",
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-dim)"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = "var(--accent)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = "var(--text-dim)";
+              }}
             >
               {downloading ? (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ flexShrink: 0, animation: "spin 0.8s linear infinite" }} aria-hidden="true">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  style={{ flexShrink: 0, animation: "spin 0.8s linear infinite" }}
+                  aria-hidden="true"
+                >
                   <path d="M12 2a10 10 0 0 1 10 10" />
                 </svg>
               ) : (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ flexShrink: 0 }}
+                  aria-hidden="true"
+                >
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="7 10 12 15 17 10" />
                   <line x1="12" y1="15" x2="12" y2="3" />
@@ -359,15 +422,36 @@ function AssistantMessageViewInner({
                 cursor: readAloudPhase === "synthesizing" ? "wait" : "pointer",
                 transition: "color var(--dur-base)",
               }}
-              onMouseEnter={(e) => { if (!readAloudActive) e.currentTarget.style.color = "var(--accent)"; }}
-              onMouseLeave={(e) => { if (!readAloudActive) e.currentTarget.style.color = "var(--text-dim)"; }}
+              onMouseEnter={(e) => {
+                if (!readAloudActive) e.currentTarget.style.color = "var(--accent)";
+              }}
+              onMouseLeave={(e) => {
+                if (!readAloudActive) e.currentTarget.style.color = "var(--text-dim)";
+              }}
             >
               {readAloudPhase === "synthesizing" ? (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ flexShrink: 0, animation: "spin 0.8s linear infinite" }} aria-hidden="true">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  style={{ flexShrink: 0, animation: "spin 0.8s linear infinite" }}
+                  aria-hidden="true"
+                >
                   <path d="M12 2a10 10 0 0 1 10 10" />
                 </svg>
               ) : readAloudPhase === "playing" ? (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }} aria-hidden="true">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  style={{ flexShrink: 0 }}
+                  aria-hidden="true"
+                >
                   <rect x="6" y="4" width="4" height="16" rx="1" />
                   <rect x="14" y="4" width="4" height="16" rx="1" />
                 </svg>
@@ -378,13 +462,19 @@ function AssistantMessageViewInner({
           </Tooltip>
         )}
         {!isStreaming && (usage || time) && (
-          <span style={{
-            marginLeft: "auto",
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-          }}>
-            <UsageIcons usage={usage} durationMs={durationMs ?? undefined} scopeLabel={turnSummary ? t("this turn") : undefined} />
+          <span
+            style={{
+              marginLeft: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <UsageIcons
+              usage={usage}
+              durationMs={durationMs ?? undefined}
+              scopeLabel={turnSummary ? t("this turn") : undefined}
+            />
             {time && <span style={{ fontSize: 10, color: "var(--text-dim)" }}>{time}</span>}
           </span>
         )}

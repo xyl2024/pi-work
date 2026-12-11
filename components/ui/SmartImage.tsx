@@ -1,11 +1,6 @@
 "use client";
 
-export function SmartImage({
-  src,
-  alt = "",
-  style,
-  ...rest
-}: React.ImgHTMLAttributes<HTMLImageElement>) {
+export function SmartImage({ src, alt = "", style, ...rest }: React.ImgHTMLAttributes<HTMLImageElement>) {
   return (
     <span
       className="smart-image"

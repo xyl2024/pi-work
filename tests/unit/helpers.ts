@@ -16,7 +16,8 @@ export async function getAuthCookie(): Promise<string> {
   }
   const setCookie = res.headers.get("set-cookie") ?? "";
   const start = setCookie.indexOf("=");
-  authCookie = start === -1 ? "" : setCookie.slice(start + 1, setCookie.indexOf(";") === -1 ? undefined : setCookie.indexOf(";"));
+  authCookie =
+    start === -1 ? "" : setCookie.slice(start + 1, setCookie.indexOf(";") === -1 ? undefined : setCookie.indexOf(";"));
   if (!authCookie) throw new Error("test login did not set a cookie");
   return authCookie;
 }
@@ -24,24 +25,23 @@ export async function getAuthCookie(): Promise<string> {
 export async function authedInit(init?: RequestInit): Promise<RequestInit> {
   return {
     ...init,
-    headers: { ...(init?.headers as Record<string, string> | undefined), cookie: `pi-work-auth=${await getAuthCookie()}` },
+    headers: {
+      ...(init?.headers as Record<string, string> | undefined),
+      cookie: `pi-work-auth=${await getAuthCookie()}`,
+    },
   };
 }
 
-export async function api(
-  path: string,
-  init?: RequestInit,
-): Promise<{ status: number; body: Json; res: Response }> {
+export async function api(path: string, init?: RequestInit): Promise<{ status: number; body: Json; res: Response }> {
   const { headers, ...rest } = await authedInit(init);
-  const res = await fetch(`${TEST_BASE_URL}${path}`,
-    {
-      ...rest,
-      headers: {
-        "content-type": "application/json",
-        ...(headers as Record<string, string>),
-        ...(init?.headers as Record<string, string> | undefined),
-      },
-    });
+  const res = await fetch(`${TEST_BASE_URL}${path}`, {
+    ...rest,
+    headers: {
+      "content-type": "application/json",
+      ...(headers as Record<string, string>),
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  });
   const body = (await res.json().catch(() => ({}))) as Json;
   return { status: res.status, body, res };
 }

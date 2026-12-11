@@ -31,10 +31,7 @@ export function SuggestedPromptSection({
 
   return (
     <SettingsGroup>
-      <SettingsRow
-        title={t("Enable suggested prompts")}
-        description={t("Offer follow-up questions after each reply.")}
-      >
+      <SettingsRow title={t("Enable suggested prompts")} description={t("Offer follow-up questions after each reply.")}>
         <ToggleSwitch
           on={settings.enabled}
           onChange={(next) => update({ enabled: next })}

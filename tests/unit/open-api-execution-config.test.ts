@@ -4,10 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SchedulerValidationError, validateExecutionConfig } from "@/lib/server/scheduler/store";
 import { DEFAULT_OPEN_API_EXECUTION_CONFIG } from "@/lib/shared/open-api-execution-config";
-import {
-  readOpenApiExecutionConfig,
-  saveOpenApiExecutionConfig,
-} from "@/lib/server/open-api/credentials";
+import { readOpenApiExecutionConfig, saveOpenApiExecutionConfig } from "@/lib/server/open-api/credentials";
 import { dataPath } from "@/lib/server/data-dir";
 
 let dataDir: string;
@@ -46,12 +43,8 @@ describe("validateExecutionConfig", () => {
   });
 
   it("rejects a model with only one of provider or modelId", () => {
-    expect(() => validateExecutionConfig({ model: { provider: "openai" } })).toThrow(
-      SchedulerValidationError,
-    );
-    expect(() => validateExecutionConfig({ model: { modelId: "gpt-5" } })).toThrow(
-      SchedulerValidationError,
-    );
+    expect(() => validateExecutionConfig({ model: { provider: "openai" } })).toThrow(SchedulerValidationError);
+    expect(() => validateExecutionConfig({ model: { modelId: "gpt-5" } })).toThrow(SchedulerValidationError);
   });
 
   it("reads a legacy permissionMode value as the policy it stood for", () => {
@@ -69,9 +62,7 @@ describe("validateExecutionConfig", () => {
     expect(() => validateExecutionConfig({ sandboxPolicy: { mode: "yolo", approval: "ask" } })).toThrow(
       SchedulerValidationError,
     );
-    expect(() => validateExecutionConfig({ permissionMode: "yolo" })).toThrow(
-      SchedulerValidationError,
-    );
+    expect(() => validateExecutionConfig({ permissionMode: "yolo" })).toThrow(SchedulerValidationError);
   });
 
   it("rejects non-array toolNames", () => {
@@ -112,12 +103,8 @@ describe("open api execution config storage", () => {
   });
 
   it("throws a validation error with the field message for an illegal value", () => {
-    expect(() => saveOpenApiExecutionConfig(CWD, { sandboxPolicy: "yolo" as never })).toThrow(
-      /sandboxPolicy/,
-    );
-    expect(() => saveOpenApiExecutionConfig(CWD, { thinkingLevel: "louder" })).toThrow(
-      /thinkingLevel/,
-    );
+    expect(() => saveOpenApiExecutionConfig(CWD, { sandboxPolicy: "yolo" as never })).toThrow(/sandboxPolicy/);
+    expect(() => saveOpenApiExecutionConfig(CWD, { thinkingLevel: "louder" })).toThrow(/thinkingLevel/);
     expect(readOpenApiExecutionConfig(CWD)).toEqual(DEFAULT_OPEN_API_EXECUTION_CONFIG);
   });
 

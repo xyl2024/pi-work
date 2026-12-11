@@ -14,13 +14,7 @@ import { ChannelDetailPage } from "./channels/ChannelDetailPage";
 import { ChannelFormPage } from "./channels/ChannelFormPage";
 import { ChannelCreateGuide, ChannelSelectHint } from "./channels/ChannelEmptyStates";
 
-export function ChannelsMainView({
-  onExit,
-  visible = true,
-}: {
-  onExit?: () => void;
-  visible?: boolean;
-}) {
+export function ChannelsMainView({ onExit, visible = true }: { onExit?: () => void; visible?: boolean }) {
   const { view } = useChannelsPanel();
   const containerRef = useRef<HTMLDivElement | null>(null);
 

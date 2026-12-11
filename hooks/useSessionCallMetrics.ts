@@ -27,10 +27,7 @@ function toMap(rows: MessageCallMetrics[]): MessageCallMetricsMap {
   return map;
 }
 
-export function useSessionCallMetrics(
-  sessionId: string | null,
-  refreshKey?: string | number,
-): MessageCallMetricsMap {
+export function useSessionCallMetrics(sessionId: string | null, refreshKey?: string | number): MessageCallMetricsMap {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const loadedForRef = useRef<string | null>(null);
 
@@ -42,10 +39,9 @@ export function useSessionCallMetrics(
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const response = await fetch(
-            `/api/token-audit/message-metrics?sessionId=${encodeURIComponent(sessionId)}`,
-            { signal: controller.signal },
-          );
+          const response = await fetch(`/api/token-audit/message-metrics?sessionId=${encodeURIComponent(sessionId)}`, {
+            signal: controller.signal,
+          });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const data = (await response.json()) as { metrics?: MessageCallMetrics[] };
           if (controller.signal.aborted) return;

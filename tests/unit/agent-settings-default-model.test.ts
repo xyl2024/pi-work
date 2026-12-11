@@ -21,11 +21,13 @@ function readSettings(): Record<string, unknown> {
 }
 
 function put(body: unknown): Promise<Response> {
-  return PUT(new Request("http://localhost/api/agent-settings/default-model", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }));
+  return PUT(
+    new Request("http://localhost/api/agent-settings/default-model", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 beforeEach(() => {

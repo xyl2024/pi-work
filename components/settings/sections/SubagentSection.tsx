@@ -13,18 +13,14 @@ import { useSettingsPageData } from "../use-page-data";
 
 async function loadSubagentProfiles(): Promise<SubagentProfile[]> {
   const response = await fetch("/api/subagents", { cache: "no-store" });
-  const data = await response.json().catch(() => ({})) as { profiles?: SubagentProfile[]; error?: string };
+  const data = (await response.json().catch(() => ({}))) as { profiles?: SubagentProfile[]; error?: string };
   if (!response.ok) throw new Error(data.error ?? "load failed");
   return data.profiles ?? [];
 }
 
 export function SubagentSection({ pageCache }: { pageCache: SettingsPageDataCache }) {
   const { t } = useI18n();
-  const { data, loading, error, reload } = useSettingsPageData(
-    pageCache,
-    "subagent",
-    loadSubagentProfiles,
-  );
+  const { data, loading, error, reload } = useSettingsPageData(pageCache, "subagent", loadSubagentProfiles);
   const profiles = data ?? [];
   const [editing, setEditing] = useState<SubagentProfile | "new" | null>(null);
 
@@ -34,24 +30,27 @@ export function SubagentSection({ pageCache }: { pageCache: SettingsPageDataCach
     await refreshSubagentProfiles();
   }, [reload]);
 
-  const handleDelete = useCallback(async (profile: SubagentProfile) => {
-    if (!window.confirm(t("Delete subagent \"{name}\"?", { name: profile.name }))) return;
-    const response = await fetch(`/api/subagents?name=${encodeURIComponent(profile.name)}`, { method: "DELETE" });
-    if (response.ok) {
-      await reload();
-      await refreshSubagentProfiles();
-    }
-  }, [reload, t]);
+  const handleDelete = useCallback(
+    async (profile: SubagentProfile) => {
+      if (!window.confirm(t('Delete subagent "{name}"?', { name: profile.name }))) return;
+      const response = await fetch(`/api/subagents?name=${encodeURIComponent(profile.name)}`, { method: "DELETE" });
+      if (response.ok) {
+        await reload();
+        await refreshSubagentProfiles();
+      }
+    },
+    [reload, t],
+  );
 
   return (
     <>
       <SettingsNote>
-        {t("Create the agents the subagent tool can launch. Each has its own prompt, tools, model, Pi Bot and timeout.")}
+        {t(
+          "Create the agents the subagent tool can launch. Each has its own prompt, tools, model, Pi Bot and timeout.",
+        )}
       </SettingsNote>
 
-      <SettingsGroup
-        action={<PrimaryButton onClick={() => setEditing("new")}>{t("New subagent")}</PrimaryButton>}
-      >
+      <SettingsGroup action={<PrimaryButton onClick={() => setEditing("new")}>{t("New subagent")}</PrimaryButton>}>
         {loading ? (
           <SettingsNote>{t("Loading...")}</SettingsNote>
         ) : error ? (

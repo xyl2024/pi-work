@@ -12,17 +12,24 @@ interface Props {
 }
 
 export const GIT_STATUS_LABEL: Record<GitDiffFile["status"], string> = {
-  "A": "A", "M": "M", "D": "D", "R": "R", "C": "C", "T": "T", "U": "U", "??": "?",
+  A: "A",
+  M: "M",
+  D: "D",
+  R: "R",
+  C: "C",
+  T: "T",
+  U: "U",
+  "??": "?",
 };
 
 export const GIT_STATUS_COLOR: Record<GitDiffFile["status"], string> = {
-  "A": "var(--git-status-added)",
-  "M": "var(--git-status-modified)",
-  "D": "var(--git-status-deleted)",
-  "R": "var(--git-status-renamed)",
-  "C": "var(--git-status-renamed)",
-  "T": "var(--git-status-renamed)",
-  "U": "var(--git-status-conflict)",
+  A: "var(--git-status-added)",
+  M: "var(--git-status-modified)",
+  D: "var(--git-status-deleted)",
+  R: "var(--git-status-renamed)",
+  C: "var(--git-status-renamed)",
+  T: "var(--git-status-renamed)",
+  U: "var(--git-status-conflict)",
   "??": "var(--text-dim)",
 };
 
@@ -41,20 +48,23 @@ export function GitDiffView({ cwd, status }: Props) {
   const [fileListHeight, setFileListHeight] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
 
-  const loadDiff = useCallback(async (path: string, stagedSide: boolean) => {
-    setDiffLoading(true);
-    setDiffError(null);
-    try {
-      const data = await access.loadFileDiff(cwd, path, stagedSide);
-      setDiffText(data.diff);
-      setDiffTruncated(data.truncated);
-    } catch (e) {
-      setDiffError(e instanceof Error ? e.message : String(e));
-      setDiffText(null);
-    } finally {
-      setDiffLoading(false);
-    }
-  }, [cwd, access]);
+  const loadDiff = useCallback(
+    async (path: string, stagedSide: boolean) => {
+      setDiffLoading(true);
+      setDiffError(null);
+      try {
+        const data = await access.loadFileDiff(cwd, path, stagedSide);
+        setDiffText(data.diff);
+        setDiffTruncated(data.truncated);
+      } catch (e) {
+        setDiffError(e instanceof Error ? e.message : String(e));
+        setDiffText(null);
+      } finally {
+        setDiffLoading(false);
+      }
+    },
+    [cwd, access],
+  );
 
   useEffect(() => {
     if (!selectedPath) {
@@ -65,17 +75,18 @@ export function GitDiffView({ cwd, status }: Props) {
     void loadDiff(selectedPath, staged);
   }, [selectedPath, staged, status, loadDiff]);
 
-  const handleSelectFile = useCallback((f: GitDiffFile) => {
-    if (f.status === "??") setStaged(false);
-    else if (f.hasUnstaged && !f.hasStaged && staged) setStaged(false);
-    else if (f.hasStaged && !f.hasUnstaged && !staged) setStaged(true);
-    setSelectedPath(f.path);
-  }, [staged]);
+  const handleSelectFile = useCallback(
+    (f: GitDiffFile) => {
+      if (f.status === "??") setStaged(false);
+      else if (f.hasUnstaged && !f.hasStaged && staged) setStaged(false);
+      else if (f.hasStaged && !f.hasUnstaged && !staged) setStaged(true);
+      setSelectedPath(f.path);
+    },
+    [staged],
+  );
 
   const visibleFiles = useMemo(() => {
-    return status.files.filter((f) =>
-      staged ? f.hasStaged : (f.hasUnstaged || f.status === "??")
-    );
+    return status.files.filter((f) => (staged ? f.hasStaged : f.hasUnstaged || f.status === "??"));
   }, [status, staged]);
 
   useEffect(() => {
@@ -134,18 +145,24 @@ export function GitDiffView({ cwd, status }: Props) {
 
   return (
     <div ref={viewRef} style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{
-        display: "flex", alignItems: "center", gap: 4,
-        padding: "6px 10px",
-        flexShrink: 0,
-      }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 4,
+          padding: "6px 10px",
+          flexShrink: 0,
+        }}
+      >
         {([false, true] as const).map((side) => (
           <button
             key={side ? "staged" : "unstaged"}
             onClick={() => setStaged(side)}
             disabled={diffLoading}
             style={{
-              padding: "3px 10px", fontSize: 11, borderRadius: "var(--radius-sm)",
+              padding: "3px 10px",
+              fontSize: 11,
+              borderRadius: "var(--radius-sm)",
               border: "1px solid var(--border)",
               background: staged === side ? "var(--bg-selected)" : "var(--bg)",
               color: staged === side ? "var(--text)" : "var(--text-muted)",
@@ -162,10 +179,14 @@ export function GitDiffView({ cwd, status }: Props) {
         </span>
       </div>
 
-      <div style={{
-        flex: fileListHeight === null ? "0 0 40%" : `0 0 ${fileListHeight}px`,
-        minHeight: 80, overflowY: fileListHeight === null ? "auto" : "auto", overflowX: "hidden",
-      }}>
+      <div
+        style={{
+          flex: fileListHeight === null ? "0 0 40%" : `0 0 ${fileListHeight}px`,
+          minHeight: 80,
+          overflowY: fileListHeight === null ? "auto" : "auto",
+          overflowX: "hidden",
+        }}
+      >
         {visibleFiles.length === 0 ? (
           <div style={{ padding: "20px 12px", fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
             {staged ? t("No staged changes") : t("No unstaged changes")}
@@ -178,29 +199,54 @@ export function GitDiffView({ cwd, status }: Props) {
                 key={f.path}
                 onClick={() => handleSelectFile(f)}
                 style={{
-                  display: "flex", alignItems: "center", gap: 8,
-                  width: "calc(100% - 12px)", boxSizing: "border-box", margin: "3px 6px", padding: "6px 10px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  width: "calc(100% - 12px)",
+                  boxSizing: "border-box",
+                  margin: "3px 6px",
+                  padding: "6px 10px",
                   background: active ? "var(--bg-selected)" : "transparent",
-                  border: "none", borderRadius: "var(--radius-sm)",
-                  color: "var(--text)", cursor: "pointer", textAlign: "left",
-                  fontSize: 12, overflowWrap: "anywhere",
+                  border: "none",
+                  borderRadius: "var(--radius-sm)",
+                  color: "var(--text)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  fontSize: 12,
+                  overflowWrap: "anywhere",
                 }}
-                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = active ? "var(--bg-selected)" : "transparent"; }}
+                onMouseEnter={(e) => {
+                  if (!active) e.currentTarget.style.background = "var(--bg-hover)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = active ? "var(--bg-selected)" : "transparent";
+                }}
               >
-                <span style={{
-                  width: 16, flexShrink: 0, textAlign: "center",
-                  fontSize: 10, fontWeight: 700,
-                  color: GIT_STATUS_COLOR[f.status],
-                  border: `1px solid ${GIT_STATUS_COLOR[f.status]}`,
-                  borderRadius: "var(--radius-xs)", padding: "0 1px",
-                }}>
+                <span
+                  style={{
+                    width: 16,
+                    flexShrink: 0,
+                    textAlign: "center",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: GIT_STATUS_COLOR[f.status],
+                    border: `1px solid ${GIT_STATUS_COLOR[f.status]}`,
+                    borderRadius: "var(--radius-xs)",
+                    padding: "0 1px",
+                  }}
+                >
                   {GIT_STATUS_LABEL[f.status]}
                 </span>
-                <span style={{
-                  flex: 1, minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word",
-                  color: f.status === "??" ? "var(--text-muted)" : "var(--text)",
-                }}>
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
+                    color: f.status === "??" ? "var(--text-muted)" : "var(--text)",
+                  }}
+                >
                   {f.path}
                 </span>
                 <span style={{ flexShrink: 0, fontSize: 10, fontFamily: "var(--font-mono)" }}>
@@ -231,9 +277,7 @@ export function GitDiffView({ cwd, status }: Props) {
         {diffError ? (
           <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--error)" }}>{diffError}</div>
         ) : diffLoading ? (
-          <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--text-dim)" }}>
-            {t("Loading…")}
-          </div>
+          <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--text-dim)" }}>{t("Loading…")}</div>
         ) : !selectedFile ? (
           <div style={{ padding: "24px 12px", fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
             {t("Select a file to view its diff")}

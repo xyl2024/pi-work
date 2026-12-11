@@ -102,12 +102,7 @@ export function dingtalkIdentityArgv(): readonly string[] {
   return ["contact", "user", "get-self", "-f", "json"];
 }
 
-export function dingtalkMentionsArgv(
-  since: string,
-  until: string,
-  limit: number,
-  cursor: string,
-): readonly string[] {
+export function dingtalkMentionsArgv(since: string, until: string, limit: number, cursor: string): readonly string[] {
   const argv: string[] = ["chat", "message", "list-mentions"];
   if (since !== "") argv.push("--start", since);
   if (until !== "") argv.push("--end", until);
@@ -213,8 +208,7 @@ function toMessage(row: Record<string, unknown>, context: ConversationContext): 
     sender: firstText(row, ["sender", "senderName", "senderNick", "senderStaffName", "senderUserId", "senderId"]),
     text: clipped,
     createTime: firstText(row, ["createTime", "sendTime", "gmtCreate", "updateTime", "time"]),
-    conversationId:
-      firstText(row, ["openConversationId", "conversationId", "conversation_id", "chatId"]) ?? context.id,
+    conversationId: firstText(row, ["openConversationId", "conversationId", "conversation_id", "chatId"]) ?? context.id,
     conversationName: firstText(row, ["conversationTitle", "conversationName", "title"]) ?? context.name,
   };
 }
@@ -386,9 +380,7 @@ type ReadExecutor = (
   deps: DingtalkActionDeps,
 ) => Promise<DingtalkTextResult<DingtalkReadDetails>>;
 
-type TargetRule =
-  | { kind: "forbidden"; problem: string | null }
-  | { kind: "required"; problem: string };
+type TargetRule = { kind: "forbidden"; problem: string | null } | { kind: "required"; problem: string };
 
 type RangeRule = "allowed" | "forbidden" | "at-most-one";
 
@@ -545,8 +537,7 @@ async function readSearch(
 }
 
 type DingtalkConversationRoute =
-  | { kind: "conversation"; id: string }
-  | { kind: "result"; result: DingtalkTextResult<DingtalkReadDetails> };
+  { kind: "conversation"; id: string } | { kind: "result"; result: DingtalkTextResult<DingtalkReadDetails> };
 
 async function conversationFor(
   details: DingtalkReadDetails,
@@ -617,8 +608,7 @@ async function readHistory(
   deps: DingtalkActionDeps,
 ): Promise<DingtalkTextResult<DingtalkReadDetails>> {
   const direction = request.since === "" ? "older" : "newer";
-  const boundary =
-    request.cursor !== "" ? request.cursor : request.until !== "" ? request.until : request.since;
+  const boundary = request.cursor !== "" ? request.cursor : request.until !== "" ? request.until : request.since;
   const route = await conversationFor(details, request, deps);
   if (route.kind === "result") return route.result;
   return await readMessagePage(

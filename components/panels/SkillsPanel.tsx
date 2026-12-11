@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import {
-  clearSkillSelection,
-  skillsPanel,
-  useSkillsPanel,
-} from "@/lib/client/skills-panel";
+import { clearSkillSelection, skillsPanel, useSkillsPanel } from "@/lib/client/skills-panel";
 import { MainViewMasterDetail } from "./MainViewMasterDetail";
 import { SkillsList } from "./skills/SkillsList";
 import { SkillDetailPage } from "./skills/SkillDetailPage";

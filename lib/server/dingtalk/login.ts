@@ -1,7 +1,4 @@
-import {
-  unreadableDingTalkStatus,
-  type DingTalkAuthSnapshot,
-} from "@/lib/shared/dingtalk-auth";
+import { unreadableDingTalkStatus, type DingTalkAuthSnapshot } from "@/lib/shared/dingtalk-auth";
 import type { DingTalkLoginFrame, DingTalkLoginPhase } from "@/lib/shared/dingtalk-login";
 import { errorMessage } from "@/lib/shared/error-message";
 import { defaultDingTalkDwsRunner, type DingTalkDwsExit, type DingTalkDwsGateway } from "./dws";
@@ -29,9 +26,7 @@ interface DingTalkLoginSession {
 const sessions: DingTalkLoginSession[] = [];
 let nextSessionId = 1;
 
-export function startDingTalkLogin(
-  dws: DingTalkDwsGateway = defaultDingTalkDwsRunner,
-): DingTalkLoginFrame {
+export function startDingTalkLogin(dws: DingTalkDwsGateway = defaultDingTalkDwsRunner): DingTalkLoginFrame {
   const running = sessions.find((session) => session.pending);
   if (running !== undefined) return frameFor(running, 0);
   const session: DingTalkLoginSession = {
@@ -75,11 +70,7 @@ export function clearDingTalkLoginSessions(): void {
   }
 }
 
-async function finish(
-  session: DingTalkLoginSession,
-  exit: DingTalkDwsExit,
-  dws: DingTalkDwsGateway,
-): Promise<void> {
+async function finish(session: DingTalkLoginSession, exit: DingTalkDwsExit, dws: DingTalkDwsGateway): Promise<void> {
   session.exitCode = exit.exitCode;
   const auth = await readAuth(dws);
   session.auth = auth;
@@ -111,9 +102,7 @@ function failureDetail(
 function tailOf(output: string): string | null {
   const trimmed = output.trim();
   if (trimmed === "") return null;
-  return trimmed.length <= STDERR_TAIL_CHARS
-    ? trimmed
-    : trimmed.slice(trimmed.length - STDERR_TAIL_CHARS);
+  return trimmed.length <= STDERR_TAIL_CHARS ? trimmed : trimmed.slice(trimmed.length - STDERR_TAIL_CHARS);
 }
 
 function appendOutput(session: DingTalkLoginSession, chunk: string): void {

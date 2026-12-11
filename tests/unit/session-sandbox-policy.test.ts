@@ -104,9 +104,7 @@ describe("session sandbox policy sidecar", () => {
     const { readSessionSandboxPolicies, writeSessionSandboxPolicy } = await store();
 
     expect(writeSessionSandboxPolicy("../../etc/passwd", { mode: "read-only", approval: "ask" })).toBe(false);
-    expect(
-      writeSessionSandboxPolicy("nonsense-mode", { mode: "unsafe" as never, approval: "ask" }),
-    ).toBe(false);
+    expect(writeSessionSandboxPolicy("nonsense-mode", { mode: "unsafe" as never, approval: "ask" })).toBe(false);
     expect(readSessionSandboxPolicies()).toEqual({});
   });
 });

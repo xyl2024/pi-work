@@ -43,11 +43,7 @@ export const READ_ALOUD_SERVER_ERROR_STATUS = {
 
 export const READ_ALOUD_RETRY_DELAY_MS = 1000;
 
-const RETRYABLE_ERROR_CODES: ReadonlySet<ReadAloudErrorCode> = new Set([
-  "busy",
-  "timeout",
-  "network",
-]);
+const RETRYABLE_ERROR_CODES: ReadonlySet<ReadAloudErrorCode> = new Set(["busy", "timeout", "network"]);
 
 export function readAloudErrorMessageKey(code: ReadAloudErrorCode): string {
   return ERROR_MESSAGE_KEYS[code];
@@ -176,9 +172,7 @@ function shapeTableRow(line: string): string {
 }
 
 function tightenCjkPunctuation(text: string): string {
-  return text
-    .replace(/([（「『【])\s+/g, "$1")
-    .replace(/\s+([，。、；：！？）」』】])/g, "$1");
+  return text.replace(/([（「『【])\s+/g, "$1").replace(/\s+([，。、；：！？）」』】])/g, "$1");
 }
 
 export function shapeReadAloudText(markdown: string): string {

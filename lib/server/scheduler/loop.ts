@@ -83,12 +83,9 @@ function rowToTask(row: TaskRow): ScheduledTask {
     try {
       const parsed = JSON.parse(row.tool_names);
       if (Array.isArray(parsed)) {
-        toolNames = parsed
-          .filter((name): name is string => typeof name === "string")
-          .map(migrateToolName);
+        toolNames = parsed.filter((name): name is string => typeof name === "string").map(migrateToolName);
       }
-    } catch {
-    }
+    } catch {}
   }
   return {
     id: row.id,

@@ -4,8 +4,8 @@ import { formatPiWorkUiRenderErrors, validatePiWorkUiProgram } from "@/lib/share
 describe("pi-work ui render validation", () => {
   it("accepts a program that parses, uses known components and defines root", () => {
     const program = [
-      "rows = Table(columns = [\"Name\", \"Score\"], rows = [[\"Ada\", 99]])",
-      "root = Stack([TextContent(\"Leaderboard\", size = \"large\"), rows])",
+      'rows = Table(columns = ["Name", "Score"], rows = [["Ada", 99]])',
+      'root = Stack([TextContent("Leaderboard", size = "large"), rows])',
     ].join("\n");
 
     const result = validatePiWorkUiProgram(program);

@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readConfig } from "@/lib/server/config";
 import { GET as getSettings, PUT as putSettings } from "@/app/api/settings/route";
 import { POST as postDreamRun } from "@/app/api/memory/dreams/run/route";
-import {
-  memoryDreamScheduler,
-  nextMemoryDreamStart,
-} from "@/lib/server/memory-dream-schedule-runtime";
+import { memoryDreamScheduler, nextMemoryDreamStart } from "@/lib/server/memory-dream-schedule-runtime";
 import { createSandbox } from "./sandbox";
 
 function sandbox(): void {

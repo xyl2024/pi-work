@@ -91,9 +91,7 @@ describe("mainView toggle", () => {
       panelMode: "normal",
     });
 
-    expect(
-      reduce(entered, { type: "toggle", kind: "scheduler", panelMode: "closed" }),
-    ).toEqual({ active: "chat" });
+    expect(reduce(entered, { type: "toggle", kind: "scheduler", panelMode: "closed" })).toEqual({ active: "chat" });
   });
 });
 
@@ -106,9 +104,7 @@ describe("mainView activate chat", () => {
         panelMode: "expanded",
       });
 
-      expect(
-        reduce(entered, { type: "activate_chat" }),
-      ).toEqual({ active: "chat" });
+      expect(reduce(entered, { type: "activate_chat" })).toEqual({ active: "chat" });
     }
   });
 
@@ -122,9 +118,7 @@ describe("mainView activate chat", () => {
 describe("mainView toggle exits", () => {
   it("reports an exit only for the kind already in front", () => {
     expect(selectToggleExits({ active: "chat" }, "scheduler")).toBe(false);
-    expect(
-      selectToggleExits({ active: "scheduler", returnPanelMode: "normal" }, "scheduler"),
-    ).toBe(true);
+    expect(selectToggleExits({ active: "scheduler", returnPanelMode: "normal" }, "scheduler")).toBe(true);
   });
 });
 
@@ -161,9 +155,7 @@ describe("mainView registry", () => {
   });
 
   it("orders models config right after scheduled tasks in the navigation", () => {
-    expect(MAIN_VIEW_KINDS.indexOf("modelsConfig")).toBe(
-      MAIN_VIEW_KINDS.indexOf("scheduler") + 1,
-    );
+    expect(MAIN_VIEW_KINDS.indexOf("modelsConfig")).toBe(MAIN_VIEW_KINDS.indexOf("scheduler") + 1);
     expect(MAIN_VIEW_SPEC_BY_KIND.modelsConfig.navPriority).toBe(2);
     expect(MAIN_VIEW_SPEC_BY_KIND.modelsConfig.labelKey).toBe("Models config");
   });
@@ -190,9 +182,7 @@ describe("mainView registry", () => {
     expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.labelKey).toBe("DingTalk connections");
     expect(ZH_TRANSLATIONS["DingTalk connections"]).toBe("钉钉连接");
     expect(EN_TRANSLATIONS["DingTalk connections"]).toBe("DingTalk connections");
-    expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.commands?.[0]?.labelKey).toBe(
-      "Open DingTalk connections",
-    );
+    expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.commands?.[0]?.labelKey).toBe("Open DingTalk connections");
     expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.commands?.[0]?.keywords).toEqual(
       expect.arrayContaining(["dingtalk", "ding", "钉钉", "钉钉连接", "连接"]),
     );
@@ -240,9 +230,7 @@ describe("mainView registry", () => {
     expect(ordered.indexOf("skills")).toBeGreaterThan(ordered.indexOf("scheduler"));
     expect(MAIN_VIEW_SPEC_BY_KIND.skills.labelKey).toBe("Skills management");
     expect(MAIN_VIEW_SPEC_BY_KIND.skills.commands?.[0]?.labelKey).toBe("Open skills");
-    expect(MAIN_VIEW_SPEC_BY_KIND.skills.commands?.[0]?.keywords).toEqual(
-      expect.arrayContaining(["skills", "技能"]),
-    );
+    expect(MAIN_VIEW_SPEC_BY_KIND.skills.commands?.[0]?.keywords).toEqual(expect.arrayContaining(["skills", "技能"]));
   });
 
   it("names the two open channels in both languages", () => {
@@ -282,9 +270,7 @@ describe("mainView registry", () => {
   });
 
   it("reaches scheduled tasks through english and chinese keywords", () => {
-    expect(MAIN_VIEW_SPEC_BY_KIND.scheduler.commands?.[0]?.labelKey).toBe(
-      "Open scheduled tasks",
-    );
+    expect(MAIN_VIEW_SPEC_BY_KIND.scheduler.commands?.[0]?.labelKey).toBe("Open scheduled tasks");
     expect(MAIN_VIEW_SPEC_BY_KIND.scheduler.commands?.[0]?.keywords).toEqual(
       expect.arrayContaining(["scheduler", "定时", "定时任务"]),
     );

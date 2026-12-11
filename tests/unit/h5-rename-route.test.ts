@@ -106,9 +106,7 @@ describe("h5 session rename route", () => {
 
   it("refuses a session outside the channel cwd", async () => {
     const slug = slugFor("/work/demo");
-    readerMocks.listAllSessionsHeaderOnly.mockResolvedValue([
-      session({ id: "elsewhere", cwd: "/work/other" }),
-    ]);
+    readerMocks.listAllSessionsHeaderOnly.mockResolvedValue([session({ id: "elsewhere", cwd: "/work/other" })]);
 
     const res = await rename(slug, { sessionId: "elsewhere", name: "Morning" });
 

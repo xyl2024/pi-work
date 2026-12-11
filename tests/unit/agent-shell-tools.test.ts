@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  AGENT_SHELL_TOOL_NAMES,
-  agentShellTools,
-  unavailableAgentShellTools,
-} from "@/lib/shared/agent-shell-tools";
+import { AGENT_SHELL_TOOL_NAMES, agentShellTools, unavailableAgentShellTools } from "@/lib/shared/agent-shell-tools";
 
 const PLATFORMS = ["win32", "linux", "darwin"];
 

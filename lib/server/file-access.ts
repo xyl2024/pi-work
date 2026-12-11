@@ -70,8 +70,7 @@ async function computeAllowedRoots(): Promise<Set<string>> {
         roots.add(path.join(workspace, name));
       }
     }
-  } catch {
-  }
+  } catch {}
 
   return roots;
 }

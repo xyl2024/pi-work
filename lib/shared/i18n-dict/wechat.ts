@@ -3,7 +3,7 @@ export const wechat = {
   "Manage WeChat connection.": "管理微信连接。",
   "Discard unsaved changes?": "放弃未保存的修改？",
 
-  "WeChat": "微信",
+  WeChat: "微信",
   "WeChat Demo": "微信演示",
   "Not logged in": "未登录",
   "Start QR login": "开始扫码登录",
@@ -18,7 +18,7 @@ export const wechat = {
   "WeChat account logged out": "微信账号已退出",
   "Message sent": "消息已发送",
   "Hello from pi-work!": "你好，这是来自 pi-work 的消息！",
-  "Account": "账号",
+  Account: "账号",
   "Known contacts": "已联系过的用户",
   "No contacts yet. Ask a friend to scan the QR above and send you a message — they'll appear here.":
     "暂无联系人。让朋友扫一下上面的二维码给你发条消息，他们就会出现在这里。",

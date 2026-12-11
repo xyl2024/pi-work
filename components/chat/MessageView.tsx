@@ -5,7 +5,12 @@ import type { AgentMessage, ToolResultMessage } from "@/lib/shared/types";
 import { UserMessageView } from "./message-view/UserMessageView";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
 import { PiWorkUiCards } from "./message-view/blocks";
-import { CollapseNonceProvider, FileLinkProvider, PiWorkUiReplyProvider, type PiWorkUiReplyHandler } from "./message-view/context";
+import {
+  CollapseNonceProvider,
+  FileLinkProvider,
+  PiWorkUiReplyProvider,
+  type PiWorkUiReplyHandler,
+} from "./message-view/context";
 import { useFileAccess } from "@/components/files/FileAccessProvider";
 import { requestExplorerReveal } from "@/lib/client/explorer-reveal";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
@@ -37,7 +42,32 @@ interface Props {
   onSendPrompt?: PiWorkUiReplyHandler;
 }
 
-function MessageViewInner({ message, isStreaming, toolResults, modelNames, modelIcons, entryId, onNavigate, branchAnchorEntryId, onEditContent, showTimestamp, keywords, highlightEntryId, isSearchMatch, afterContent, onOpenFile, cwd, sessionId, readAloud, variant, spacing, turnSummary, hideCards, cardsOnly, onSendPrompt }: Props) {
+function MessageViewInner({
+  message,
+  isStreaming,
+  toolResults,
+  modelNames,
+  modelIcons,
+  entryId,
+  onNavigate,
+  branchAnchorEntryId,
+  onEditContent,
+  showTimestamp,
+  keywords,
+  highlightEntryId,
+  isSearchMatch,
+  afterContent,
+  onOpenFile,
+  cwd,
+  sessionId,
+  readAloud,
+  variant,
+  spacing,
+  turnSummary,
+  hideCards,
+  cardsOnly,
+  onSendPrompt,
+}: Props) {
   const isFocused = !!(highlightEntryId && entryId === highlightEntryId);
   const access = useFileAccess();
   const fileLinkHandler = useMemo(
@@ -56,7 +86,15 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
   if (message.role === "user") {
     return (
       <div className={isFocused ? "search-flash" : undefined}>
-        <UserMessageView message={message} isFocused={isFocused} onNavigate={onNavigate} branchAnchorEntryId={branchAnchorEntryId} onEditContent={onEditContent} keywords={keywords} isSearchMatch={isSearchMatch} />
+        <UserMessageView
+          message={message}
+          isFocused={isFocused}
+          onNavigate={onNavigate}
+          branchAnchorEntryId={branchAnchorEntryId}
+          onEditContent={onEditContent}
+          keywords={keywords}
+          isSearchMatch={isSearchMatch}
+        />
       </div>
     );
   }
@@ -68,7 +106,24 @@ function MessageViewInner({ message, isStreaming, toolResults, modelNames, model
             {cardsOnly ? (
               <PiWorkUiCards content={message.content ?? []} toolResults={toolResults} />
             ) : (
-              <AssistantMessageView message={message} isStreaming={isStreaming} toolResults={toolResults} modelNames={modelNames} modelIcons={modelIcons} showTimestamp={showTimestamp} keywords={keywords} isSearchMatch={isSearchMatch} afterContent={afterContent} cwd={cwd} sessionId={sessionId} readAloud={readAloud} variant={variant} spacing={spacing} turnSummary={turnSummary} hideCards={hideCards} />
+              <AssistantMessageView
+                message={message}
+                isStreaming={isStreaming}
+                toolResults={toolResults}
+                modelNames={modelNames}
+                modelIcons={modelIcons}
+                showTimestamp={showTimestamp}
+                keywords={keywords}
+                isSearchMatch={isSearchMatch}
+                afterContent={afterContent}
+                cwd={cwd}
+                sessionId={sessionId}
+                readAloud={readAloud}
+                variant={variant}
+                spacing={spacing}
+                turnSummary={turnSummary}
+                hideCards={hideCards}
+              />
             )}
           </PiWorkUiReplyProvider>
         </FileLinkProvider>

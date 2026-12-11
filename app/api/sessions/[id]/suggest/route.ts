@@ -27,10 +27,7 @@ async function readBody(req: Request): Promise<SuggestRequestBody> {
   }
 }
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const requested = optionalString(new URL(req.url).searchParams.get("leafId"));
   const leafId = requested ?? (await resolveSessionLeafId(id));
@@ -43,10 +40,7 @@ export async function GET(
   });
 }
 
-export async function POST(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const startedAt = Date.now();
   const body = await readBody(req);
@@ -63,8 +57,7 @@ export async function POST(
     }
 
     const matchesRequestedLeaf =
-      outcome?.kind === "suggestion" &&
-      (requestedLeafId === null || outcome.leafId === requestedLeafId);
+      outcome?.kind === "suggestion" && (requestedLeafId === null || outcome.leafId === requestedLeafId);
 
     return NextResponse.json({
       suggestion: matchesRequestedLeaf ? outcome.suggestion : "",

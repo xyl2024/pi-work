@@ -58,9 +58,7 @@ export function useInputHistory({
         if (historyIndex === null) {
           const buffer = value;
           const needle = buffer.toLowerCase();
-          const subset = buffer
-            ? history.filter((h) => h.toLowerCase().startsWith(needle))
-            : history;
+          const subset = buffer ? history.filter((h) => h.toLowerCase().startsWith(needle)) : history;
           const pool = subset.length > 0 ? subset : history;
           setDraftBeforeHistory(value);
           setHistoryIndex(0);

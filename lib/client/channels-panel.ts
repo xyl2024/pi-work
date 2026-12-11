@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  createPanelViewStore,
-  type PanelViewAdapter,
-  type PanelViewStore,
-} from "./panel-view-store";
+import { createPanelViewStore, type PanelViewAdapter, type PanelViewStore } from "./panel-view-store";
 import { createLoginPoll } from "./login-poll";
 import {
   createChannel,
@@ -18,7 +14,12 @@ import {
   updateChannelExecution,
   type ChannelExecutionPatch,
 } from "./channels-io";
-import { isChannelFormDraftDirty, isChannelRenameDirty, isChannelsLeaveDirty, countChannelsDraftChanges } from "@/lib/shared/channels-close";
+import {
+  isChannelFormDraftDirty,
+  isChannelRenameDirty,
+  isChannelsLeaveDirty,
+  countChannelsDraftChanges,
+} from "@/lib/shared/channels-close";
 import { isLoginInProgress, type LoginPhase } from "@/lib/shared/channels-login";
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 import { errorMessage } from "@/lib/shared/error-message";
@@ -84,9 +85,7 @@ const BROWSE_PAGE: ChannelsPage = { kind: "browse" };
 
 const loginPoll = createLoginPoll<ChannelsViewState>({
   active: (state) =>
-    isLoginInProgress(state.login.phase) &&
-    state.login.channelId !== null &&
-    state.login.sessionKey !== null,
+    isLoginInProgress(state.login.phase) && state.login.channelId !== null && state.login.sessionKey !== null,
   async tick(writer, isCurrent) {
     const { channelId, sessionKey } = writer.get().login;
     if (!channelId || !sessionKey) return;
@@ -288,10 +287,7 @@ export async function createChannelInStore(): Promise<{ ok: boolean; error?: str
   }
 }
 
-export async function renameChannel(
-  channelId: string,
-  name: string,
-): Promise<{ ok: boolean; error?: string }> {
+export async function renameChannel(channelId: string, name: string): Promise<{ ok: boolean; error?: string }> {
   const scope = channelsPanel.scope();
   const trimmed = name.trim();
   if (!trimmed) return { ok: false, error: "invalid_name" };

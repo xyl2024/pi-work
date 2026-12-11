@@ -8,11 +8,7 @@ import {
   subagentTool,
   type SubagentParentContext,
 } from "@/lib/server/subagent-tool";
-import {
-  createChildSessionFactory,
-  createFakeTimers,
-  createScriptedRunner,
-} from "./support/subagent-runtime";
+import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./support/subagent-runtime";
 import {
   createSubagentTaskManager,
   setSubagentTaskManagerForTests,
@@ -90,7 +86,7 @@ async function run(params: ExecuteParams, parentSessionId: string) {
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function setup(parentSessionId: string, options: { maxConcurrent?: number } = {}) {
@@ -331,10 +327,7 @@ describe("subagent tool — continue action", () => {
     expect(manager.liveStatus("parent-continue-wait", taskId)).not.toBeNull();
     await runner.turns[1].acquire();
 
-    const shortWait = run(
-      { action: "wait", task_id: taskId, wait_ms: 500 },
-      "parent-continue-wait",
-    );
+    const shortWait = run({ action: "wait", task_id: taskId, wait_ms: 500 }, "parent-continue-wait");
     const shortDeadline = timers.scheduled.find((timer) => !timer.cancelled && timer.ms === 500)!;
     expect(shortDeadline).toBeTruthy();
     shortDeadline.fire();
@@ -342,10 +335,7 @@ describe("subagent tool — continue action", () => {
     expect(afterShort.details).toMatchObject({ status: "running", waitExpired: true });
     expect(manager.liveStatus("parent-continue-wait", taskId)).toBe("running");
 
-    const pendingWait = run(
-      { action: "wait", task_id: taskId },
-      "parent-continue-wait",
-    );
+    const pendingWait = run({ action: "wait", task_id: taskId }, "parent-continue-wait");
     const deadline = timers.scheduled.find((timer) => !timer.cancelled && timer.ms === DEFAULT_SUBAGENT_WAIT_MS)!;
     expect(deadline).toBeTruthy();
     deadline.fire();
@@ -464,11 +454,13 @@ describe("subagent tool — continue action", () => {
 
     setSubagentTaskManagerForTests(null);
     const restarted = createScriptedRunner();
-    setSubagentTaskManagerForTests(createSubagentTaskManager({
-      runTurn: restarted.runTurn,
-      createChildSession: createChildSessionFactory().factory,
-      timers: createFakeTimers().timers,
-    }));
+    setSubagentTaskManagerForTests(
+      createSubagentTaskManager({
+        runTurn: restarted.runTurn,
+        createChildSession: createChildSessionFactory().factory,
+        timers: createFakeTimers().timers,
+      }),
+    );
 
     const retried = await run(
       {
@@ -508,13 +500,15 @@ describe("subagent tool — continue action", () => {
     const history = await run({ action: "get", session_id: childSessionId }, "parent-history");
     expect(history.details).toMatchObject({ action: "get", target: "session" });
     expect((history.details as { tasks: { total: number; items: Array<{ taskId: string }> } }).tasks.total).toBe(2);
-    expect((history.details as { tasks: { items: Array<{ taskId: string }> } }).tasks.items.map((item) => item.taskId))
-      .toEqual([secondId, firstId]);
+    expect(
+      (history.details as { tasks: { items: Array<{ taskId: string }> } }).tasks.items.map((item) => item.taskId),
+    ).toEqual([secondId, firstId]);
 
     const oldTask = await run({ action: "get", task_id: firstId }, "parent-history");
     expect(oldTask.details).toMatchObject({ target: "task" });
-    expect((oldTask.details as { detail: { task: { resultLength: number } } }).detail.task.resultLength)
-      .toBe("first answer".length);
+    expect((oldTask.details as { detail: { task: { resultLength: number } } }).detail.task.resultLength).toBe(
+      "first answer".length,
+    );
 
     const waitedOld = await run({ action: "wait", task_id: firstId, wait_ms: 0 }, "parent-history");
     expect(waitedOld.details).toMatchObject({ taskId: firstId, status: "completed", result: "first answer" });
@@ -538,10 +532,7 @@ describe("subagent tool — continue action", () => {
     expect(missingPrompt.isError).toBe(true);
     expect(textOf(missingPrompt)).toContain("requires prompt");
 
-    const missingSession = await run(
-      { action: "continue", prompt: "hello", wait_ms: 0 },
-      "parent-owner",
-    );
+    const missingSession = await run({ action: "continue", prompt: "hello", wait_ms: 0 }, "parent-owner");
     expect(missingSession.isError).toBe(true);
     expect(textOf(missingSession)).toContain("requires session_id");
 
@@ -720,11 +711,15 @@ describe("continue busy states and dedupe edge cases", () => {
         finished_at      INTEGER
       )
     `);
-    legacy.prepare(`
+    legacy
+      .prepare(
+        `
       INSERT INTO subagent_tasks
         (task_id, parent_session_id, child_session_id, subagent_name, description, prompt, status, created_at)
       VALUES ('legacy-task', 'parent-legacy', 'child-legacy', 'codebase_explorer', 'old', 'old input', 'completed', 1)
-    `).run();
+    `,
+      )
+      .run();
     legacy.close();
 
     const previous = process.env.PI_WORK_SUBAGENTS_DB;
@@ -732,11 +727,13 @@ describe("continue busy states and dedupe edge cases", () => {
     process.env.PI_WORK_SUBAGENTS_DB = legacyPath;
     try {
       const db = getSubagentDb();
-      const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>)
-        .map((column) => column.name);
+      const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>).map(
+        (column) => column.name,
+      );
       expect(columns).toContain("request_id");
-      const indexes = (db.prepare("PRAGMA index_list(subagent_tasks)").all() as Array<{ name: string }>)
-        .map((index) => index.name);
+      const indexes = (db.prepare("PRAGMA index_list(subagent_tasks)").all() as Array<{ name: string }>).map(
+        (index) => index.name,
+      );
       expect(indexes).toContain("idx_subagent_tasks_request");
       expect(getSubagentTask("parent-legacy", "legacy-task")).toMatchObject({
         requestId: null,

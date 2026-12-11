@@ -71,10 +71,7 @@ async function loadSlashCommands(cwd: string, startedAt: number): Promise<Cached
     await loader.reload();
 
     const disabledSkillPaths = new Set(readConfig().disabled_skills[cwd] ?? []);
-    const loaderAndPiWorkSkills = [
-      ...loader.getSkills().skills,
-      ...loadPiWorkSkillsSafety(),
-    ];
+    const loaderAndPiWorkSkills = [...loader.getSkills().skills, ...loadPiWorkSkillsSafety()];
     const commands: SlashResource[] = loaderAndPiWorkSkills
       .filter((skill) => !disabledSkillPaths.has(skill.filePath))
       .map((skill) => ({

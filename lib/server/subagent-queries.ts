@@ -27,11 +27,7 @@ import {
 import { getSubagentTaskManager } from "./subagent-tasks";
 import type { AgentRuntimeMode } from "./agent-host/mode";
 import { readHostDetailOrLocal } from "./agent-host/query";
-import {
-  readLocalSubagentLiveState,
-  subagentLiveStateOf,
-  type SubagentLiveState,
-} from "./subagent-live-state";
+import { readLocalSubagentLiveState, subagentLiveStateOf, type SubagentLiveState } from "./subagent-live-state";
 import { readSessionDetails, readSubagentLiveInfo, summarizeToolInput } from "./sessions/reader";
 
 export class SubagentQueryError extends Error {}
@@ -63,7 +59,7 @@ export function resolveSubagentTaskStatus(
 ): SubagentTaskStatus {
   if (isSubagentTerminalStatus(task.status)) return task.status;
   const liveStatus = live
-    ? live.get(task.taskId) ?? null
+    ? (live.get(task.taskId) ?? null)
     : getSubagentTaskManager().liveStatus(task.parentSessionId, task.taskId);
   return liveStatus ?? "interrupted";
 }
@@ -285,13 +281,16 @@ async function readTranscriptPage(
   };
 }
 
-async function readTaskDetail(task: SubagentTask, input: Omit<ReadSubagentTaskInput, "parentSessionId" | "taskId">): Promise<SubagentTaskDetail> {
+async function readTaskDetail(
+  task: SubagentTask,
+  input: Omit<ReadSubagentTaskInput, "parentSessionId" | "taskId">,
+): Promise<SubagentTaskDetail> {
   const result = task.result
     ? sliceSubagentText(
-      task.result,
-      clampOffset(input.resultOffset),
-      clampPageSize(input.resultLimit, SUBAGENT_RESULT_WINDOW_DEFAULT, SUBAGENT_RESULT_WINDOW_MAX),
-    )
+        task.result,
+        clampOffset(input.resultOffset),
+        clampPageSize(input.resultLimit, SUBAGENT_RESULT_WINDOW_DEFAULT, SUBAGENT_RESULT_WINDOW_MAX),
+      )
     : null;
 
   const activityLimit = clampCount(input.activityLimit, SUBAGENT_ACTIVITY_DEFAULT_LIMIT, SUBAGENT_ACTIVITY_MAX_LIMIT);
@@ -302,8 +301,7 @@ async function readTaskDetail(task: SubagentTask, input: Omit<ReadSubagentTaskIn
       const live = await readSubagentLiveInfo(task.childSessionId, activityLimit);
       activities = live?.activities ?? [];
       activityCount = live?.activityCount ?? 0;
-    } catch {
-    }
+    } catch {}
   }
 
   const transcriptLimit = clampCount(
@@ -311,14 +309,15 @@ async function readTaskDetail(task: SubagentTask, input: Omit<ReadSubagentTaskIn
     SUBAGENT_TRANSCRIPT_DEFAULT_LIMIT,
     SUBAGENT_TRANSCRIPT_MAX_LIMIT,
   );
-  const transcript = task.childSessionId && transcriptLimit > 0
-    ? await readTranscriptPage(
-      task.childSessionId,
-      clampOffset(input.transcriptOffset),
-      transcriptLimit,
-      clampOffset(input.transcriptCharOffset),
-    )
-    : null;
+  const transcript =
+    task.childSessionId && transcriptLimit > 0
+      ? await readTranscriptPage(
+          task.childSessionId,
+          clampOffset(input.transcriptOffset),
+          transcriptLimit,
+          clampOffset(input.transcriptCharOffset),
+        )
+      : null;
 
   return { task: toSubagentTaskView(task), result, activities, activityCount, transcript };
 }
@@ -354,8 +353,7 @@ export interface ReadSubagentSessionInput {
 }
 
 export async function getSubagentSessionDetail(input: ReadSubagentSessionInput): Promise<SubagentSessionDetail> {
-  const rows = listSubagentTasks(input.parentSessionId)
-    .filter((row) => row.childSessionId === input.sessionId);
+  const rows = listSubagentTasks(input.parentSessionId).filter((row) => row.childSessionId === input.sessionId);
   if (rows.length === 0) throw new SubagentQueryError(SUBAGENT_SESSION_NOT_FOUND);
 
   const latest = await readTaskDetail(rows[0], input);

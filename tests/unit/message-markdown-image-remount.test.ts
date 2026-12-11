@@ -77,14 +77,12 @@ describe("markdown image across parent re-renders", () => {
 describe("markdown image src resolution", () => {
   it("resolves an absolute path to the file api", async () => {
     await renderHarness({ message: assistantWith("![shot](/home/me/proj/shot.png)"), cwd: CWD });
-    expect(container.querySelector("img")?.getAttribute("src"))
-      .toBe("/api/files/home/me/proj/shot.png?type=read");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/api/files/home/me/proj/shot.png?type=read");
   });
 
   it("resolves a relative path against the session cwd", async () => {
     await renderHarness({ message: assistantWith("![shot](./docs/shot.png)"), cwd: CWD });
-    expect(container.querySelector("img")?.getAttribute("src"))
-      .toBe("/api/files/home/me/proj/docs/shot.png?type=read");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/api/files/home/me/proj/docs/shot.png?type=read");
   });
 
   it("leaves a web url untouched", async () => {

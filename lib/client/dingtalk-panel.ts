@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  createPanelViewStore,
-  type PanelViewAdapter,
-  type PanelViewStore,
-} from "./panel-view-store";
+import { createPanelViewStore, type PanelViewAdapter, type PanelViewStore } from "./panel-view-store";
 import { createLoginPoll } from "./login-poll";
 import {
   dingTalkActionFailure,
@@ -16,10 +12,7 @@ import {
   startDingTalkProfileSwitch,
 } from "./dingtalk-io";
 import { errorMessage } from "@/lib/shared/error-message";
-import type {
-  DingTalkAuthSnapshot,
-  DingTalkProfileOverview,
-} from "@/lib/shared/dingtalk-auth";
+import type { DingTalkAuthSnapshot, DingTalkProfileOverview } from "@/lib/shared/dingtalk-auth";
 import type { DingTalkLoginFrame, DingTalkLoginPhase } from "@/lib/shared/dingtalk-login";
 
 export interface DingTalkLoginState {

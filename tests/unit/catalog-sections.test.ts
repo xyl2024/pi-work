@@ -91,8 +91,16 @@ describe("catalogProviderRows", () => {
   });
 
   it("carries source and authentication state per provider", () => {
-    expect(rows[0]).toMatchObject({ source: "dynamic", sourceLabel: "Dynamic catalog", auth: { configured: true, label: "API key" } });
-    expect(rows[1]).toMatchObject({ source: "static", sourceLabel: "Static catalog", auth: { configured: false, label: null } });
+    expect(rows[0]).toMatchObject({
+      source: "dynamic",
+      sourceLabel: "Dynamic catalog",
+      auth: { configured: true, label: "API key" },
+    });
+    expect(rows[1]).toMatchObject({
+      source: "static",
+      sourceLabel: "Static catalog",
+      auth: { configured: false, label: null },
+    });
   });
 
   it("flags catalog models that already exist in models.json", () => {
@@ -124,7 +132,9 @@ describe("filterCatalogProviderRows", () => {
   });
 
   it("keeps every model of a provider matched by its own name or id", () => {
-    expect(filterCatalogProviderRows(rows, "local").flatMap((row) => row.models.map((item) => item.model.id))).toEqual(["llama-3"]);
+    expect(filterCatalogProviderRows(rows, "local").flatMap((row) => row.models.map((item) => item.model.id))).toEqual([
+      "llama-3",
+    ]);
     expect(filterCatalogProviderRows(rows, "OpenAI")[0].modelCount).toBe(2);
   });
 

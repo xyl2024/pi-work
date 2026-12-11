@@ -24,9 +24,11 @@ const questions: AskUserQuestion[] = [
   },
 ];
 
-function startWrapper(
-  options: { rejectPrompts?: string } = {},
-): { fake: FakeAgentSession; wrapper: AgentSessionWrapper; events: SessionEvent[] } {
+function startWrapper(options: { rejectPrompts?: string } = {}): {
+  fake: FakeAgentSession;
+  wrapper: AgentSessionWrapper;
+  events: SessionEvent[];
+} {
   const fake = createFakeAgentSession(options);
   const wrapper = new AgentSessionWrapper(fake.inner, "user", null);
   const events: SessionEvent[] = [];

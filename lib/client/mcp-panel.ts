@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  createPanelViewStore,
-  type PanelViewAdapter,
-  type PanelViewStore,
-} from "./panel-view-store";
+import { createPanelViewStore, type PanelViewAdapter, type PanelViewStore } from "./panel-view-store";
 import {
   connectMcpServer,
   createMcpServer,
@@ -19,11 +15,7 @@ import {
   type McpToolInfo,
 } from "./mcp-io";
 import { errorMessage } from "@/lib/shared/error-message";
-import {
-  type McpServerConfig,
-  type McpServerFormValues,
-  mcpInputFromForm,
-} from "@/lib/shared/mcp";
+import { type McpServerConfig, type McpServerFormValues, mcpInputFromForm } from "@/lib/shared/mcp";
 
 export type McpFormValues = McpServerFormValues;
 export interface McpViewState {
@@ -169,9 +161,7 @@ export async function saveMcpForm(): Promise<void> {
     }
     const input = parsed.value;
     const { server } =
-      state.editingId !== null
-        ? await updateMcpServer(state.editingId, input)
-        : await createMcpServer(input);
+      state.editingId !== null ? await updateMcpServer(state.editingId, input) : await createMcpServer(input);
     const servers = await fetchMcpServers().then((r) => r.servers);
     const savedForm = mcpFormFromServer(server);
     const current = mcpPanel.get();
@@ -270,8 +260,7 @@ const mcpAdapter: PanelViewAdapter<McpViewState, typeof ROOT_PAGE, void, string>
   },
 };
 
-export const mcpPanel: PanelViewStore<McpViewState, typeof ROOT_PAGE, void> =
-  createPanelViewStore(mcpAdapter);
+export const mcpPanel: PanelViewStore<McpViewState, typeof ROOT_PAGE, void> = createPanelViewStore(mcpAdapter);
 
 export function useMcpPanel() {
   return mcpPanel.useSnapshot();
@@ -285,12 +274,8 @@ export async function refreshMcpConnections(): Promise<void> {
   const { connections } = await fetchMcpConnections();
   const map = Object.fromEntries(connections.map((entry) => [entry.id, entry]));
   const state = mcpPanel.get();
-  const tools = Object.fromEntries(
-    Object.entries(state.tools).filter(([id]) => map[id]?.connected),
-  );
-  const activeTool = Object.fromEntries(
-    Object.entries(state.activeTool).filter(([id]) => map[id]?.connected),
-  );
+  const tools = Object.fromEntries(Object.entries(state.tools).filter(([id]) => map[id]?.connected));
+  const activeTool = Object.fromEntries(Object.entries(state.activeTool).filter(([id]) => map[id]?.connected));
   mcpPanel.patch({ connections: map, tools, activeTool });
 }
 
@@ -335,11 +320,7 @@ export function toolRunKey(serverId: string, toolName: string): string {
   return `${serverId}:${toolName}`;
 }
 
-export async function runMcpTool(
-  serverId: string,
-  toolName: string,
-  argsText: string,
-): Promise<void> {
+export async function runMcpTool(serverId: string, toolName: string, argsText: string): Promise<void> {
   const key = toolRunKey(serverId, toolName);
   const current = mcpPanel.get();
   if (current.toolRuns[key]?.running) return;
@@ -378,9 +359,7 @@ export async function disconnectServer(id: string): Promise<void> {
   const current = mcpPanel.get();
   const tools = { ...current.tools };
   delete tools[id];
-  const toolRuns = Object.fromEntries(
-    Object.entries(current.toolRuns).filter(([key]) => !key.startsWith(`${id}:`)),
-  );
+  const toolRuns = Object.fromEntries(Object.entries(current.toolRuns).filter(([key]) => !key.startsWith(`${id}:`)));
   mcpPanel.patch({
     connections: {
       ...current.connections,

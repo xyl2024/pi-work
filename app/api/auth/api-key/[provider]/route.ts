@@ -18,13 +18,16 @@ export async function GET(_req: Request, { params }: Params) {
 export async function POST(req: Request, { params }: Params) {
   const { provider } = await params;
   try {
-    const { apiKey } = await req.json() as { apiKey?: string };
+    const { apiKey } = (await req.json()) as { apiKey?: string };
     if (!apiKey || typeof apiKey !== "string" || !apiKey.trim()) {
       return NextResponse.json({ error: "apiKey is required" }, { status: 400 });
     }
     const runtime = await ModelRuntime.create();
-    await (runtime as unknown as { credentials: { modify: (id: string, fn: () => Promise<{ type: "api_key"; key: string }>) => Promise<unknown> } })
-      .credentials.modify(provider, async () => ({ type: "api_key", key: apiKey.trim() }));
+    await (
+      runtime as unknown as {
+        credentials: { modify: (id: string, fn: () => Promise<{ type: "api_key"; key: string }>) => Promise<unknown> };
+      }
+    ).credentials.modify(provider, async () => ({ type: "api_key", key: apiKey.trim() }));
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });
@@ -35,8 +38,9 @@ export async function DELETE(_req: Request, { params }: Params) {
   const { provider } = await params;
   try {
     const runtime = await ModelRuntime.create();
-    await (runtime as unknown as { credentials: { delete: (id: string) => Promise<void> } })
-      .credentials.delete(provider);
+    await (runtime as unknown as { credentials: { delete: (id: string) => Promise<void> } }).credentials.delete(
+      provider,
+    );
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });

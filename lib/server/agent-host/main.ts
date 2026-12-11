@@ -1,9 +1,11 @@
 import { hostProtocolOut } from "./install-stdout-guard";
-import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostOpenedSession, type AgentHostStopReason } from "./host";
 import {
-  getAgentHostActivityRegistry,
-  registerDefaultAgentHostActivitySources,
-} from "./activity";
+  createAgentHost,
+  resolveAgentHostIdleExitMs,
+  type AgentHostOpenedSession,
+  type AgentHostStopReason,
+} from "./host";
+import { getAgentHostActivityRegistry, registerDefaultAgentHostActivitySources } from "./activity";
 import { createAgentHostLink, type AgentHostDuplex } from "./link";
 import { bindMotherLink } from "./action-client";
 import { prepareAgentHostAuditDatabases } from "./audit-databases";

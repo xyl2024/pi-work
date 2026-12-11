@@ -49,9 +49,13 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
     let cancelled = false;
     fetch("/api/auth/session/status")
       .then((res) => res.json() as Promise<{ loginEnabled?: boolean }>)
-      .then((data) => { if (!cancelled) setLoginEnabled(data.loginEnabled === true); })
+      .then((data) => {
+        if (!cancelled) setLoginEnabled(data.loginEnabled === true);
+      })
       .catch(() => undefined);
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -97,7 +101,9 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
       }
     };
     void load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [refreshKey]);
 
   useEffect(() => {
@@ -170,10 +176,15 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
       >
         <div
           style={{
-            width: 28, height: 28, flexShrink: 0,
-            borderRadius: "50%", overflow: "hidden",
+            width: 28,
+            height: 28,
+            flexShrink: 0,
+            borderRadius: "50%",
+            overflow: "hidden",
             background: "var(--bg-hover)",
-            display: "flex", alignItems: "center", justifyContent: "center",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
             border: "1px solid var(--border)",
           }}
         >
@@ -188,9 +199,14 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
           )}
           {showPlaceholder && (
             <svg
-              width="15" height="15" viewBox="0 0 24 24"
-              fill="none" stroke="currentColor" strokeWidth="2"
-              strokeLinecap="round" strokeLinejoin="round"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               style={{ color: "var(--text-muted)" }}
             >
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -221,15 +237,28 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
           onClick={() => setPreset(preset === "dark" ? "light" : "dark")}
           aria-label={t("Theme")}
           style={{
-            display: "flex", alignItems: "center", justifyContent: "center",
-            width: 28, height: 28, padding: 0, flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 28,
+            height: 28,
+            padding: 0,
+            flexShrink: 0,
             background: "none",
-            border: "none", borderRadius: 7,
-            color: "var(--text-muted)", cursor: "pointer",
+            border: "none",
+            borderRadius: 7,
+            color: "var(--text-muted)",
+            cursor: "pointer",
             transition: "background 0.12s, color 0.12s",
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--text-muted)"; }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = "var(--bg-hover)";
+            e.currentTarget.style.color = "var(--text)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = "none";
+            e.currentTarget.style.color = "var(--text-muted)";
+          }}
         >
           {preset === "dark" ? <ICONS.moon size={15} /> : <ICONS.sun size={15} />}
         </button>
@@ -241,15 +270,28 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
             onClick={onOpenSettings}
             aria-label={t("Settings")}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 28, height: 28, padding: 0, flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 28,
+              height: 28,
+              padding: 0,
+              flexShrink: 0,
               background: "none",
-              border: "none", borderRadius: 7,
-              color: "var(--text-muted)", cursor: "pointer",
+              border: "none",
+              borderRadius: 7,
+              color: "var(--text-muted)",
+              cursor: "pointer",
               transition: "background 0.12s, color 0.12s",
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--text-muted)"; }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "var(--bg-hover)";
+              e.currentTarget.style.color = "var(--text)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "none";
+              e.currentTarget.style.color = "var(--text-muted)";
+            }}
           >
             <SettingsIcon size={15} />
           </button>
@@ -282,19 +324,37 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
             transform: menuOpen ? "translateY(0) scale(1)" : "translateY(4px) scale(0.97)",
             opacity: menuOpen ? 1 : 0,
             pointerEvents: menuOpen ? "auto" : "none",
-            transition:
-              "transform 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms cubic-bezier(0.32, 0.72, 0, 1)",
+            transition: "transform 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms cubic-bezier(0.32, 0.72, 0, 1)",
           }}
         >
           {onLogout && (
             <button
               role="menuitem"
-              onClick={() => { setMenuOpen(false); onLogout(); }}
+              onClick={() => {
+                setMenuOpen(false);
+                onLogout();
+              }}
               style={itemBaseStyle}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; e.currentTarget.style.color = "var(--text)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "var(--text-muted)"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-hover)";
+                e.currentTarget.style.color = "var(--text)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "none";
+                e.currentTarget.style.color = "var(--text-muted)";
+              }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ flexShrink: 0 }}
+              >
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <polyline points="16 17 21 12 16 7" />
                 <line x1="21" y1="12" x2="9" y2="12" />

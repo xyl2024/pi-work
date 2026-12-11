@@ -19,9 +19,7 @@ export async function GET(req: Request) {
     const range = parseRange(url.searchParams.get("range"));
     const groupBy = parseGroupBy(url.searchParams.get("groupBy"));
     const cwd = url.searchParams.get("cwd")?.trim() || null;
-    const sessionIds = cwd
-      ? (await listAllSessionsHeaderOnly(cwd)).map((session) => session.id)
-      : undefined;
+    const sessionIds = cwd ? (await listAllSessionsHeaderOnly(cwd)).map((session) => session.id) : undefined;
     const result = summarize(range, groupBy, sessionIds);
     log.info("token-audit summary", {
       range,

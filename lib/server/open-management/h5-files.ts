@@ -7,9 +7,7 @@ import { IGNORED_NAMES, IGNORED_SUFFIXES, handleFilesGet } from "@/lib/server/fi
 const READ_TYPES = new Set(["read", "watch"]);
 const WINDOWS_ABSOLUTE_RE = /^[a-zA-Z]:/;
 
-export type H5PathResolution =
-  | { ok: true; absolutePath: string }
-  | { ok: false; status: 403 | 404 };
+export type H5PathResolution = { ok: true; absolutePath: string } | { ok: false; status: 403 | 404 };
 
 export interface H5FileEntry {
   name: string;
@@ -99,7 +97,10 @@ export async function handleH5FilesList(req: Request, slug: string): Promise<Res
   if (!stat.isDirectory()) return NextResponse.json({ error: "not_a_directory" }, { status: 400 });
 
   const listing: H5FilesListing = {
-    path: (requested ?? "").replace(/\\/g, "/").replace(/^\.\/+/, "").replace(/\/+$/, ""),
+    path: (requested ?? "")
+      .replace(/\\/g, "/")
+      .replace(/^\.\/+/, "")
+      .replace(/\/+$/, ""),
     entries: listEntries(resolution.absolutePath),
   };
   return NextResponse.json(listing);
@@ -122,8 +123,5 @@ export async function handleH5FileRead(req: Request, slug: string): Promise<Resp
 
   const inner = new URL("http://localhost/api/files");
   inner.searchParams.set("type", type);
-  return await handleFilesGet(
-    new NextRequest(inner, { headers: req.headers }),
-    segmentsOf(resolution.absolutePath),
-  );
+  return await handleFilesGet(new NextRequest(inner, { headers: req.headers }), segmentsOf(resolution.absolutePath));
 }

@@ -23,9 +23,7 @@ export function NumberStepper({
   disabled = false,
   width = 44,
 }: NumberStepperProps) {
-  const [draft, setDraft] = useState<string>(() =>
-    Number.isInteger(value) ? String(value) : "",
-  );
+  const [draft, setDraft] = useState<string>(() => (Number.isInteger(value) ? String(value) : ""));
   const [focused, setFocused] = useState(false);
   const [hover, setHover] = useState<"none" | "dec" | "inc">("none");
   const [active, setActive] = useState<"none" | "dec" | "inc">("none");
@@ -36,17 +34,23 @@ export function NumberStepper({
     setDraft(Number.isInteger(value) ? String(value) : "");
   }, [value]);
 
-  const clamp = useCallback((n: number) => {
-    const rounded = Math.round(n);
-    if (rounded < min) return min;
-    if (rounded > max) return max;
-    return rounded;
-  }, [min, max]);
+  const clamp = useCallback(
+    (n: number) => {
+      const rounded = Math.round(n);
+      if (rounded < min) return min;
+      if (rounded > max) return max;
+      return rounded;
+    },
+    [min, max],
+  );
 
-  const commit = useCallback((next: number) => {
-    if (next !== value) onChange(next);
-    setDraft(String(next));
-  }, [onChange, value]);
+  const commit = useCallback(
+    (next: number) => {
+      if (next !== value) onChange(next);
+      setDraft(String(next));
+    },
+    [onChange, value],
+  );
 
   const dec = () => {
     const base = Number.isInteger(value) ? value : max;
@@ -121,12 +125,24 @@ export function NumberStepper({
         aria-label={ariaLabel ? `${ariaLabel} decrease` : "Decrease"}
         tabIndex={-1}
         onMouseEnter={() => setHover("dec")}
-        onMouseLeave={() => { setHover("none"); setActive("none"); }}
+        onMouseLeave={() => {
+          setHover("none");
+          setActive("none");
+        }}
         onMouseDown={() => setActive("dec")}
         onMouseUp={() => setActive("none")}
         style={{ ...btnBase("dec"), borderRight: "1px solid var(--border)" }}
       >
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          aria-hidden
+        >
           <line x1="2" y1="5" x2="8" y2="5" />
         </svg>
       </button>
@@ -176,12 +192,24 @@ export function NumberStepper({
         aria-label={ariaLabel ? `${ariaLabel} increase` : "Increase"}
         tabIndex={-1}
         onMouseEnter={() => setHover("inc")}
-        onMouseLeave={() => { setHover("none"); setActive("none"); }}
+        onMouseLeave={() => {
+          setHover("none");
+          setActive("none");
+        }}
         onMouseDown={() => setActive("inc")}
         onMouseUp={() => setActive("none")}
         style={{ ...btnBase("inc"), borderLeft: "1px solid var(--border)" }}
       >
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          aria-hidden
+        >
           <line x1="2" y1="5" x2="8" y2="5" />
           <line x1="5" y1="2" x2="5" y2="8" />
         </svg>

@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -143,7 +152,12 @@ describe("memory dreaming", () => {
   it("hands the session only the window it should work on", async () => {
     const h = harness({
       sessions: [
-        { sessionId: "before", title: "旧会话", path: "/agent/sessions/a.jsonl", updatedAt: "2026-11-01T00:00:00.000Z" },
+        {
+          sessionId: "before",
+          title: "旧会话",
+          path: "/agent/sessions/a.jsonl",
+          updatedAt: "2026-11-01T00:00:00.000Z",
+        },
         { sessionId: "after", title: "新会话", path: "/agent/sessions/b.jsonl", updatedAt: "2026-12-20T00:00:00.000Z" },
       ],
       beforeSession: [
@@ -184,11 +198,7 @@ describe("memory dreaming", () => {
     await h.manager.idle();
 
     const roots = h.requests[0].sandboxPolicy.roots;
-    expect(roots?.writable).toEqual([
-      join(h.dir, "notes"),
-      join(h.dir, "notes", "_archive"),
-      join(h.dir, "dreams"),
-    ]);
+    expect(roots?.writable).toEqual([join(h.dir, "notes"), join(h.dir, "notes", "_archive"), join(h.dir, "dreams")]);
     expect(roots?.readOnly).toContain(join(h.dir, ".dream.lock"));
     expect(roots?.readOnly).toContain("/agent/sessions");
   });

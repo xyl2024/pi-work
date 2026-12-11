@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  LOOPBACK_HOST,
-  authDisabledRequested,
-  resolveTerminalHost,
-  trustBoundary,
-} from "@/lib/shared/trust-boundary";
+import { LOOPBACK_HOST, authDisabledRequested, resolveTerminalHost, trustBoundary } from "@/lib/shared/trust-boundary";
 
 describe("authDisabledRequested", () => {
   it("only accepts explicit truthy values, ignoring whitespace and case", () => {
@@ -29,8 +24,11 @@ describe("trustBoundary", () => {
   });
 
   it("closes login and signs nothing when server auth is explicitly disabled", () => {
-    expect(trustBoundary({ credentials, authDisabled: true }))
-      .toMatchObject({ authDisabled: true, loginEnabled: false, sessionKeyMaterial: null });
+    expect(trustBoundary({ credentials, authDisabled: true })).toMatchObject({
+      authDisabled: true,
+      loginEnabled: false,
+      sessionKeyMaterial: null,
+    });
   });
 });
 
@@ -40,8 +38,6 @@ describe("resolveTerminalHost", () => {
   });
 
   it("honours PI_WORK_TERMINAL_HOST", () => {
-    expect(resolveTerminalHost({ env: { PI_WORK_TERMINAL_HOST: "0.0.0.0" } })).toBe(
-      "0.0.0.0",
-    );
+    expect(resolveTerminalHost({ env: { PI_WORK_TERMINAL_HOST: "0.0.0.0" } })).toBe("0.0.0.0");
   });
 });

@@ -1,14 +1,19 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../..");
-const PI_SDK_MODULES = [
-  "@earendil-works/pi-coding-agent",
-  "@earendil-works/pi-ai",
-  "@earendil-works/pi-agent-core",
-];
+const PI_SDK_MODULES = ["@earendil-works/pi-coding-agent", "@earendil-works/pi-ai", "@earendil-works/pi-agent-core"];
 const RESOLVE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs"];
 
 const BOOTSTRAP_MODULES = [
@@ -27,8 +32,7 @@ const BOOTSTRAP_MODULES = [
 
 const HOST_SIDE_MODULES = ["lib/server/agent-host/main.ts"];
 
-const STATIC_IMPORT_SPECIFIER =
-  /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^"'();]*?\s+from\s+)?["']([^"']+)["']/g;
+const STATIC_IMPORT_SPECIFIER = /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^"'();]*?\s+from\s+)?["']([^"']+)["']/g;
 
 function resolveSpecifier(root: string, fromFile: string, specifier: string): string | null {
   let base: string;
@@ -112,11 +116,7 @@ function sdkReachesInClosure(input: { root: string; entries: string[] }): SdkRea
   return reaches;
 }
 
-function rpcManagerStaticImporters(input: {
-  root: string;
-  files: string[];
-  allowed: string[];
-}): string[] {
+function rpcManagerStaticImporters(input: { root: string; files: string[]; allowed: string[] }): string[] {
   const rpcManager = path.join(input.root, "lib/server/rpc-manager.ts");
   const allowed = new Set(input.allowed.map((file) => path.join(input.root, file)));
   return input.files
@@ -151,10 +151,16 @@ describe("mother process does not load the pi SDK", () => {
     const root = mkdtempSync(path.join(tmpdir(), "sdk-guard-"));
     try {
       writeFileSync(path.join(root, "entry.ts"), 'import { boot } from "./bootstrap";\nvoid boot;\n');
-      writeFileSync(path.join(root, "bootstrap.ts"), 'import type { Shape } from "@earendil-works/pi-coding-agent";\nexport const boot: Shape | null = null;\n');
+      writeFileSync(
+        path.join(root, "bootstrap.ts"),
+        'import type { Shape } from "@earendil-works/pi-coding-agent";\nexport const boot: Shape | null = null;\n',
+      );
       expect(sdkReachesInClosure({ root, entries: ["entry.ts"] })).toEqual([]);
 
-      writeFileSync(path.join(root, "bootstrap.ts"), 'import { createAgentSession } from "@earendil-works/pi-coding-agent";\nexport const boot = createAgentSession;\n');
+      writeFileSync(
+        path.join(root, "bootstrap.ts"),
+        'import { createAgentSession } from "@earendil-works/pi-coding-agent";\nexport const boot = createAgentSession;\n',
+      );
       const reaches = sdkReachesInClosure({ root, entries: ["entry.ts"] });
       expect(reaches).toHaveLength(1);
       expect(reaches[0]?.importer).toBe("bootstrap.ts");
@@ -177,7 +183,10 @@ describe("mother process does not load the pi SDK", () => {
       const dynamicFiles = [path.join(moduleDir, "mother.ts")];
       expect(rpcManagerStaticImporters({ root, files: dynamicFiles, allowed: [] })).toEqual([]);
 
-      writeFileSync(path.join(moduleDir, "mother.ts"), 'import { startRpcSession } from "./rpc-manager";\nexport const run = startRpcSession;\n');
+      writeFileSync(
+        path.join(moduleDir, "mother.ts"),
+        'import { startRpcSession } from "./rpc-manager";\nexport const run = startRpcSession;\n',
+      );
       expect(rpcManagerStaticImporters({ root, files: dynamicFiles, allowed: [] })).toEqual(["lib/server/mother.ts"]);
       expect(rpcManagerStaticImporters({ root, files: dynamicFiles, allowed: ["lib/server/mother.ts"] })).toEqual([]);
     } finally {

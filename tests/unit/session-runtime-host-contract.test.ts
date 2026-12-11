@@ -7,10 +7,7 @@ import { createAgentHost } from "@/lib/server/agent-host/host";
 import { createAgentHostRuntime } from "@/lib/server/agent-host/runtime";
 import { createFakeAgentSession } from "./support/fake-agent-session";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
-import {
-  runSessionRuntimeContractTests,
-  type SessionRuntimeProbe,
-} from "./support/session-runtime-contract";
+import { runSessionRuntimeContractTests, type SessionRuntimeProbe } from "./support/session-runtime-contract";
 
 let dir: string;
 

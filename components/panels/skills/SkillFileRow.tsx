@@ -116,14 +116,10 @@ export function SkillFileRow({
       {expanded && (
         <div style={{ padding: "2px 0 2px 28px" }}>
           {loading ? (
-            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              {t("Loading...")}
-            </span>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{t("Loading...")}</span>
           ) : loadError ? (
             <span style={{ fontSize: 11, color: "var(--error)" }}>
-              {loadError === "binary file cannot be previewed"
-                ? t("Binary file cannot be previewed")
-                : loadError}
+              {loadError === "binary file cannot be previewed" ? t("Binary file cannot be previewed") : loadError}
             </span>
           ) : content != null ? (
             <SyntaxHighlighter

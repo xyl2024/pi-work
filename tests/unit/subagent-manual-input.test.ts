@@ -83,11 +83,10 @@ function uniqueId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${seq}`;
 }
 
-function seedChildSession(input: {
+function seedChildSession(input: { parent: string; child?: string; snapshotJson?: string | null }): {
   parent: string;
-  child?: string;
-  snapshotJson?: string | null;
-}): { parent: string; child: string } {
+  child: string;
+} {
   const child = input.child ?? uniqueId("child");
   createSubagentTask({
     taskId: `subagent:seed-${child}`,
@@ -96,8 +95,7 @@ function seedChildSession(input: {
     subagentName: snapshot.subagentName,
     description: "seeded task",
     prompt: "first input",
-    configSnapshot:
-      input.snapshotJson === undefined ? JSON.stringify(snapshot) : input.snapshotJson,
+    configSnapshot: input.snapshotJson === undefined ? JSON.stringify(snapshot) : input.snapshotJson,
   });
   completeSubagentTask(input.parent, `subagent:seed-${child}`, "seeded result");
   return { parent: input.parent, child };
@@ -133,10 +131,11 @@ function row(parentSessionId: string, taskId: string): SubagentTask {
 
 function unfinished(parentSessionId: string, childSessionId: string): SubagentTask[] {
   return listSubagentTasksForChildSession(parentSessionId, childSessionId).filter(
-    (task) => task.status !== "completed"
-      && task.status !== "failed"
-      && task.status !== "cancelled"
-      && task.status !== "interrupted",
+    (task) =>
+      task.status !== "completed" &&
+      task.status !== "failed" &&
+      task.status !== "cancelled" &&
+      task.status !== "interrupted",
   );
 }
 
@@ -222,7 +221,7 @@ describe("manual follow-up enters task management", () => {
         sessionManager: { getSessionId: () => parent },
       } as unknown as Parameters<NonNullable<typeof subagentTool.execute>>[4],
     );
-    const text = read.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+    const text = read.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
     expect(text).toContain(submitted.taskId);
     expect(text).toContain("manual");
   });
@@ -255,8 +254,9 @@ describe("manual follow-up enters task management", () => {
     const first = submitSubagentManualPrompt({ childSessionId: child, message: "first" });
     await runner.turns[0].acquire();
 
-    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "second" }))
-      .toThrow(SUBAGENT_SESSION_BUSY);
+    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "second" })).toThrow(
+      SUBAGENT_SESSION_BUSY,
+    );
 
     const error = (() => {
       try {
@@ -318,8 +318,9 @@ describe("manual follow-up enters task management", () => {
     await settle(runner.turns[0], child);
     await manager.idle();
     const sibling = seedChildSession({ parent });
-    expect(() => submitSubagentManualPrompt({ childSessionId: sibling.child, message: "go", requestId }))
-      .toThrow(/already used for a different subagent session/);
+    expect(() => submitSubagentManualPrompt({ childSessionId: sibling.child, message: "go", requestId })).toThrow(
+      /already used for a different subagent session/,
+    );
   });
 
   it("is stopped by the parent's total stop and refused during the stop window", async () => {
@@ -333,8 +334,9 @@ describe("manual follow-up enters task management", () => {
     expect(stopped.stopped).toBe(1);
     expect(row(parent, submitted.taskId).status).toBe("stopping");
 
-    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "sneak in" }))
-      .toThrow(/stopping all subagent tasks/);
+    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "sneak in" })).toThrow(
+      /stopping all subagent tasks/,
+    );
 
     await settle(runner.turns[0], child, {
       status: "cancelled",
@@ -400,10 +402,10 @@ describe("manual follow-up enters task management", () => {
     setup();
     const { parent, child } = seedChildSession({ parent: uniqueId("parent") });
 
-    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "   " }))
-      .toThrow(/must contain text/);
-    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "look", hasImages: true }))
-      .toThrow(/cannot carry images/);
+    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "   " })).toThrow(/must contain text/);
+    expect(() => submitSubagentManualPrompt({ childSessionId: child, message: "look", hasImages: true })).toThrow(
+      /cannot carry images/,
+    );
     expect(listSubagentTasksForChildSession(parent, child)).toHaveLength(1);
   });
 });
@@ -433,7 +435,7 @@ describe("/api/agent/[id] entry contract", () => {
 
     const response = await post(child, { type: "prompt", message: "look at the diff too" });
     expect(response.status).toBe(200);
-    const body = await response.json() as { success: boolean; data: { taskId: string; origin: string } };
+    const body = (await response.json()) as { success: boolean; data: { taskId: string; origin: string } };
     expect(body.success).toBe(true);
     expect(body.data.origin).toBe("manual");
 
@@ -457,7 +459,7 @@ describe("/api/agent/[id] entry contract", () => {
 
     const response = await post(child, { type: "prompt", message: "second" });
     expect(response.status).toBe(409);
-    const body = await response.json() as { error: string };
+    const body = (await response.json()) as { error: string };
     expect(body.error).toContain("busy");
 
     await settle(runner.turns[0], child, { status: "cancelled", error: "stopped", hasReply: false });
@@ -469,12 +471,12 @@ describe("/api/agent/[id] entry contract", () => {
     const { parent, child } = seedChildSession({ parent: uniqueId("parent") });
 
     const started = await post(child, { type: "prompt", message: "work" });
-    const startedBody = await started.json() as { data: { taskId: string } };
+    const startedBody = (await started.json()) as { data: { taskId: string } };
     await runner.turns[0].acquire();
 
     const response = await post(child, { type: "abort" });
     expect(response.status).toBe(200);
-    const body = await response.json() as { data: { stopped: boolean; taskId: string; status: string } };
+    const body = (await response.json()) as { data: { stopped: boolean; taskId: string; status: string } };
     expect(body.data).toEqual({ stopped: true, taskId: startedBody.data.taskId, status: "stopping" });
 
     await settle(runner.turns[0], child, { status: "cancelled", error: "Subagent cancelled", hasReply: false });
@@ -543,7 +545,7 @@ describe("subagent interaction gates", () => {
     );
 
     const text = (result.content as Array<{ type: string; text?: string }>)
-      .map((item) => (item.type === "text" ? item.text ?? "" : ""))
+      .map((item) => (item.type === "text" ? (item.text ?? "") : ""))
       .join("\n");
     expect(bridgeCalled).toBe(false);
     expect(text).toContain("unavailable");

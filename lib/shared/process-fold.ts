@@ -3,9 +3,7 @@ export const PROCESS_FOLD_PAGE = 5;
 export const PROCESS_FOLD_MAX_ANIMATED_GROWTH_PX = 600;
 
 export type ProcessFoldState =
-  | { readonly kind: "collapsed" }
-  | { readonly kind: "partial"; readonly shown: number }
-  | { readonly kind: "full" };
+  { readonly kind: "collapsed" } | { readonly kind: "partial"; readonly shown: number } | { readonly kind: "full" };
 
 export type ProcessFoldEvent =
   | { readonly type: "row-click" }
@@ -13,11 +11,7 @@ export type ProcessFoldEvent =
   | { readonly type: "reveal-all" }
   | { readonly type: "collapse-all" };
 
-export function nextProcessFold(
-  state: ProcessFoldState,
-  event: ProcessFoldEvent,
-  total: number,
-): ProcessFoldState {
+export function nextProcessFold(state: ProcessFoldState, event: ProcessFoldEvent, total: number): ProcessFoldState {
   const current = normalizeProcessFold(state, total);
   if (event.type === "collapse-all") {
     return current.kind === "collapsed" ? current : { kind: "collapsed" };
@@ -37,9 +31,7 @@ export function nextProcessFold(
 function revealNextPage(current: ProcessFoldState, total: number): ProcessFoldState {
   if (current.kind === "full") return current;
   const shown = current.kind === "partial" ? current.shown : 0;
-  return total - shown <= PROCESS_FOLD_PAGE
-    ? { kind: "full" }
-    : { kind: "partial", shown: shown + PROCESS_FOLD_PAGE };
+  return total - shown <= PROCESS_FOLD_PAGE ? { kind: "full" } : { kind: "partial", shown: shown + PROCESS_FOLD_PAGE };
 }
 
 export interface ProcessFoldWindow {
@@ -60,11 +52,7 @@ export function processFoldWindow(state: ProcessFoldState, total: number): Proce
   return { start: total - current.shown, end: total, shown: current.shown, isFraction: true };
 }
 
-export function foldInsertsAbove(
-  prev: ProcessFoldState,
-  next: ProcessFoldState,
-  total: number,
-): boolean {
+export function foldInsertsAbove(prev: ProcessFoldState, next: ProcessFoldState, total: number): boolean {
   const before = processFoldWindow(prev, total);
   const after = processFoldWindow(next, total);
   return before.end > before.start && after.end > after.start && after.start < before.start;
@@ -98,10 +86,7 @@ export interface ProcessFoldAction {
   readonly revealsRest: boolean;
 }
 
-export function processFoldActions(
-  state: ProcessFoldState,
-  total: number,
-): ProcessFoldAction[] {
+export function processFoldActions(state: ProcessFoldState, total: number): ProcessFoldAction[] {
   const current = normalizeProcessFold(state, total);
   if (total <= 0 || current.kind === "full") return [];
 
@@ -119,16 +104,8 @@ export function processFoldActions(
   ];
 }
 
-export function shouldAnimateFoldGrowth(
-  prev: ProcessFoldState,
-  next: ProcessFoldState,
-  growthPx: number,
-): boolean {
-  return (
-    prev.kind === "collapsed" &&
-    next.kind !== "collapsed" &&
-    growthPx <= PROCESS_FOLD_MAX_ANIMATED_GROWTH_PX
-  );
+export function shouldAnimateFoldGrowth(prev: ProcessFoldState, next: ProcessFoldState, growthPx: number): boolean {
+  return prev.kind === "collapsed" && next.kind !== "collapsed" && growthPx <= PROCESS_FOLD_MAX_ANIMATED_GROWTH_PX;
 }
 
 function normalizeProcessFold(state: ProcessFoldState, total: number): ProcessFoldState {

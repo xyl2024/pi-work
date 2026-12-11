@@ -14,8 +14,8 @@ import { getSubagentSessionConfigSnapshot } from "./subagent-store";
 import { resolveSessionPath } from "./sessions/reader";
 
 export const LEGACY_SUBAGENT_SYSTEM_PROMPT =
-  "You are continuing a subagent session started earlier. Its original creation-time instructions are not available;"
-  + " follow the current task input and stay within your assigned tool set.";
+  "You are continuing a subagent session started earlier. Its original creation-time instructions are not available;" +
+  " follow the current task input and stay within your assigned tool set.";
 
 export class SubagentConfigRestoreError extends Error {
   constructor(message: string) {
@@ -31,19 +31,14 @@ export interface RestoredSubagentConfig {
 }
 
 export function restrictSubagentTools(tools: readonly string[]): string[] {
-  return tools.filter(
-    (tool) => tool !== SUBAGENT_TOOL_NAME && tool !== LEGACY_SPAWN_SUBAGENT_TOOL_NAME,
-  );
+  return tools.filter((tool) => tool !== SUBAGENT_TOOL_NAME && tool !== LEGACY_SPAWN_SUBAGENT_TOOL_NAME);
 }
 
 function isThinkingLevel(value: unknown): value is SubagentThinkingLevel {
-  return typeof value === "string"
-    && (SUBAGENT_THINKING_LEVELS as readonly string[]).includes(value);
+  return typeof value === "string" && (SUBAGENT_THINKING_LEVELS as readonly string[]).includes(value);
 }
 
-export function parseSubagentConfigSnapshot(
-  json: string | null | undefined,
-): SubagentTaskConfigSnapshot | null {
+export function parseSubagentConfigSnapshot(json: string | null | undefined): SubagentTaskConfigSnapshot | null {
   if (!json) return null;
   let value: unknown;
   try {
@@ -56,14 +51,22 @@ export function parseSubagentConfigSnapshot(
   const model = raw.model as { provider?: unknown; modelId?: unknown } | null | undefined;
   const prompt = raw.systemPrompt as { kind?: unknown; text?: unknown } | null | undefined;
   if (
-    typeof raw.subagentName !== "string" || raw.subagentName.length === 0
-    || typeof raw.cwd !== "string" || raw.cwd.length === 0
-    || !model || typeof model.provider !== "string" || typeof model.modelId !== "string"
-    || !isThinkingLevel(raw.thinkingLevel)
-    || !Array.isArray(raw.tools) || !raw.tools.every((tool) => typeof tool === "string")
-    || !prompt || (prompt.kind !== "override" && prompt.kind !== "prefix")
-    || typeof prompt.text !== "string"
-    || typeof raw.timeoutMs !== "number" || !Number.isFinite(raw.timeoutMs) || raw.timeoutMs <= 0
+    typeof raw.subagentName !== "string" ||
+    raw.subagentName.length === 0 ||
+    typeof raw.cwd !== "string" ||
+    raw.cwd.length === 0 ||
+    !model ||
+    typeof model.provider !== "string" ||
+    typeof model.modelId !== "string" ||
+    !isThinkingLevel(raw.thinkingLevel) ||
+    !Array.isArray(raw.tools) ||
+    !raw.tools.every((tool) => typeof tool === "string") ||
+    !prompt ||
+    (prompt.kind !== "override" && prompt.kind !== "prefix") ||
+    typeof prompt.text !== "string" ||
+    typeof raw.timeoutMs !== "number" ||
+    !Number.isFinite(raw.timeoutMs) ||
+    raw.timeoutMs <= 0
   ) {
     return null;
   }
@@ -83,15 +86,15 @@ export function legacySubagentToolsOrThrow(childSessionId: string): string[] {
   const selection = readSessionToolSelection(childSessionId);
   if (selection === null) {
     throw new SubagentConfigRestoreError(
-      `The subagent session "${childSessionId}" has no configuration snapshot and no recorded tool selection,`
-      + " so the restricted tool set it was created with cannot be recovered."
-      + " Refusing to reopen it with today's defaults; start a new task instead.",
+      `The subagent session "${childSessionId}" has no configuration snapshot and no recorded tool selection,` +
+        " so the restricted tool set it was created with cannot be recovered." +
+        " Refusing to reopen it with today's defaults; start a new task instead.",
     );
   }
   if (selection === "all") {
     throw new SubagentConfigRestoreError(
-      `The subagent session "${childSessionId}" has no configuration snapshot and ran with every tool,`
-      + " so it cannot be restored as a restricted subagent. Start a new task instead.",
+      `The subagent session "${childSessionId}" has no configuration snapshot and ran with every tool,` +
+        " so it cannot be restored as a restricted subagent. Start a new task instead.",
     );
   }
   return restrictSubagentTools(selection);
@@ -106,8 +109,8 @@ async function recoverLegacyConfig(input: {
   const sessionFile = await resolveSessionPath(input.childSessionId);
   if (!sessionFile) {
     throw new SubagentConfigRestoreError(
-      `The subagent session "${input.childSessionId}" has no configuration snapshot and its session file is gone,`
-      + " so its creation-time settings cannot be restored. Start a new task instead.",
+      `The subagent session "${input.childSessionId}" has no configuration snapshot and its session file is gone,` +
+        " so its creation-time settings cannot be restored. Start a new task instead.",
     );
   }
 
@@ -116,22 +119,22 @@ async function recoverLegacyConfig(input: {
   const context = sessionManager.buildSessionContext();
   if (!context.model) {
     throw new SubagentConfigRestoreError(
-      `The subagent session "${input.childSessionId}" has no configuration snapshot and no recorded model,`
-      + " so it cannot be continued without guessing which model to use. Start a new task instead.",
+      `The subagent session "${input.childSessionId}" has no configuration snapshot and no recorded model,` +
+        " so it cannot be continued without guessing which model to use. Start a new task instead.",
     );
   }
 
   const cwd = header?.cwd?.trim();
   if (!cwd) {
     throw new SubagentConfigRestoreError(
-      `The subagent session "${input.childSessionId}" has no configuration snapshot and its session header records`
-      + " no working directory, so it cannot be continued in the project it was created for. Start a new task instead.",
+      `The subagent session "${input.childSessionId}" has no configuration snapshot and its session header records` +
+        " no working directory, so it cannot be continued in the project it was created for. Start a new task instead.",
     );
   }
 
   const notes: string[] = [
-    "This child session predates configuration snapshots: its tool set, model and working directory were recovered"
-    + " from the persisted session; its original system prompt and runtime limit were not recoverable.",
+    "This child session predates configuration snapshots: its tool set, model and working directory were recovered" +
+      " from the persisted session; its original system prompt and runtime limit were not recoverable.",
   ];
   if (!isThinkingLevel(context.thinkingLevel)) {
     notes.push(`The recorded thinking level was not recognised; "off" is used.`);

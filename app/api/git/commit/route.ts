@@ -29,8 +29,12 @@ export async function GET(req: Request) {
   }
 
   log.info("get git commit completed", {
-    cwd, repoRoot, commit, isMerge: detail.commit.isMerge,
-    fileCount: detail.files.length, bodyBytes: detail.body.length,
+    cwd,
+    repoRoot,
+    commit,
+    isMerge: detail.commit.isMerge,
+    fileCount: detail.files.length,
+    bodyBytes: detail.body.length,
     durationMs: elapsedMs(startedAt),
   });
 

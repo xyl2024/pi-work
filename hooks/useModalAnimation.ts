@@ -48,9 +48,7 @@ function buildStyles(
     },
     panelStyle: {
       opacity: isOpen ? 1 : 0,
-      transform: isOpen
-        ? "translateY(0) scale(1)"
-        : "translateY(8px) scale(0.96)",
+      transform: isOpen ? "translateY(0) scale(1)" : "translateY(8px) scale(0.96)",
       transition: `opacity ${durationMs}ms ease, transform ${durationMs}ms ${ENTER_EASING}`,
     },
   };
@@ -63,9 +61,7 @@ export function useModalAnimation({
   durationMs = DEFAULT_DURATION_MS,
   backdropAlpha = 0.35,
 }: UseModalAnimationOptions): UseModalAnimationReturn {
-  const [phase, setPhase] = useState<ModalPhase>(
-    isOpen ? "entering" : "closed",
-  );
+  const [phase, setPhase] = useState<ModalPhase>(isOpen ? "entering" : "closed");
   const phaseRef = useRef<ModalPhase>(phase);
   phaseRef.current = phase;
   const closeTimerRef = useRef<number | null>(null);
@@ -113,11 +109,7 @@ export function useModalAnimation({
       return;
     }
 
-    if (
-      phaseRef.current === "open" ||
-      phaseRef.current === "entering" ||
-      phaseRef.current === "leaving"
-    ) {
+    if (phaseRef.current === "open" || phaseRef.current === "entering" || phaseRef.current === "leaving") {
       setPhase("leaving");
       if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
       closeTimerRef.current = window.setTimeout(() => {

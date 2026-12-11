@@ -1,4 +1,8 @@
-import { BACKGROUND_JOB_OUTPUT_TAIL_BYTES, BACKGROUND_JOB_VIEW_LIMIT, type BackgroundJobView } from "@/lib/shared/background-jobs";
+import {
+  BACKGROUND_JOB_OUTPUT_TAIL_BYTES,
+  BACKGROUND_JOB_VIEW_LIMIT,
+  type BackgroundJobView,
+} from "@/lib/shared/background-jobs";
 import type { BackgroundCommandStatus } from "@/lib/shared/wait-command-tool-types";
 
 export interface BackgroundJobViewSource {

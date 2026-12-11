@@ -67,9 +67,7 @@ async function channelExecutionSeed(channelId: string | undefined): Promise<{
   };
 }
 
-export async function startSessionRuntime(
-  input: StartSessionRuntimeInput,
-): Promise<StartedSessionRuntime> {
+export async function startSessionRuntime(input: StartSessionRuntimeInput): Promise<StartedSessionRuntime> {
   const source = input.source ?? "user";
   if (resolveAgentRuntimeMode() === "in-process") {
     const { startRpcSession } = await import("./rpc-manager");

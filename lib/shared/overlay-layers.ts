@@ -21,9 +21,6 @@ export function overlayLayersInScope(scope: OverlayLayerScope): readonly Overlay
   return OVERLAY_LAYERS.filter((layer) => !FLOATING_ONLY_LAYERS.includes(layer));
 }
 
-export function resolveTopOverlay(
-  open: OverlayOpenState,
-  scope: OverlayLayerScope = "narrow",
-): OverlayLayerId | null {
+export function resolveTopOverlay(open: OverlayOpenState, scope: OverlayLayerScope = "narrow"): OverlayLayerId | null {
   return overlayLayersInScope(scope).find((layer) => open[layer]) ?? null;
 }

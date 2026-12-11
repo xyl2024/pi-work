@@ -83,9 +83,9 @@ describe("stored suggestion decisions", () => {
   it("expires a transient failure after the ttl", () => {
     const items = [entry({ text: "", reason: "generation-failed", generatedAt: 0 })];
     expect(readStoredSuggestionStatus(items, "a2", 1000)).toMatchObject({ expired: false });
-    expect(
-      readStoredSuggestionStatus(items, "a2", TRANSIENT_SUGGESTION_FAILURE_TTL_MS),
-    ).toMatchObject({ expired: true });
+    expect(readStoredSuggestionStatus(items, "a2", TRANSIENT_SUGGESTION_FAILURE_TTL_MS)).toMatchObject({
+      expired: true,
+    });
   });
 
   it("keeps the newest entries and drops the oldest", () => {
@@ -175,9 +175,7 @@ describe("suggested prompt queue", () => {
       running -= 1;
     };
 
-    await Promise.all(
-      ["a", "b", "c", "d", "e"].map((key) => queue.run(key, task)),
-    );
+    await Promise.all(["a", "b", "c", "d", "e"].map((key) => queue.run(key, task)));
 
     expect(peak).toBe(2);
     expect(queue.active()).toBe(0);

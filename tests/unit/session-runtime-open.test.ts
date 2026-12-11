@@ -397,7 +397,11 @@ describe("starting a session runtime for an entry", () => {
       idleExitMs: 60_000,
       onStop: () => {},
       openSession: async (request) => ({
-        runtime: { ...stubRuntime(request.sessionId), realSessionId: "real-42", sessionFile: "/sessions/real-42.jsonl" },
+        runtime: {
+          ...stubRuntime(request.sessionId),
+          realSessionId: "real-42",
+          sessionFile: "/sessions/real-42.jsonl",
+        },
         realSessionId: "real-42",
       }),
     });

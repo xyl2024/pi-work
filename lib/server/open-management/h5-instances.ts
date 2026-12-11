@@ -38,11 +38,7 @@ function saveInstances(store: PresenceStore, slug: string, entries: [string, num
   writeStore(store);
 }
 
-export function registerH5Instance(
-  slug: string,
-  instanceId: string,
-  now: number = Date.now(),
-): H5InstanceRegistration {
+export function registerH5Instance(slug: string, instanceId: string, now: number = Date.now()): H5InstanceRegistration {
   const store = readStore();
   const entries = liveInstances(store[slug], now);
   const known = entries.some(([id]) => id === instanceId);
@@ -74,11 +70,7 @@ export function activeH5InstanceCount(slug: string, now: number = Date.now()): n
   return liveInstances(readStore()[slug], now).length;
 }
 
-export function isH5InstanceActive(
-  slug: string,
-  instanceId: string,
-  now: number = Date.now(),
-): boolean {
+export function isH5InstanceActive(slug: string, instanceId: string, now: number = Date.now()): boolean {
   return liveInstances(readStore()[slug], now).some(([id]) => id === instanceId);
 }
 

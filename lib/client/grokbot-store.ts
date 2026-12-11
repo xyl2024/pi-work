@@ -68,8 +68,7 @@ function emit() {
 function persist() {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-  }
+  } catch {}
 }
 
 const ALL_STATES = Object.values(GROKBOT_GROUPS).flat();
@@ -90,17 +89,20 @@ function scheduleCadence() {
   if (!cadence) return;
   const pool = GROKBOT_POOLS[state.stateKey];
   if (!pool || pool.length < 2) return;
-  cadenceTimer = setTimeout(() => {
-    cadenceTimer = null;
-    if (state.autoPlay) return;
-    const next = pool[Math.floor(Math.random() * pool.length)];
-    if (next !== state.expression) {
-      state = { ...state, expression: next };
-      persist();
-      emit();
-    }
-    scheduleCadence();
-  }, rand(cadence[0], cadence[1]));
+  cadenceTimer = setTimeout(
+    () => {
+      cadenceTimer = null;
+      if (state.autoPlay) return;
+      const next = pool[Math.floor(Math.random() * pool.length)];
+      if (next !== state.expression) {
+        state = { ...state, expression: next };
+        persist();
+        emit();
+      }
+      scheduleCadence();
+    },
+    rand(cadence[0], cadence[1]),
+  );
 }
 
 function syncAutoPlayTimer() {

@@ -239,12 +239,12 @@ describe("create 一次落库", () => {
   it("provider 与 modelId 必须成对出现", async () => {
     const { capability } = await makeCapability();
 
-    expect(
-      await codeOf(() => capability.applyChange("create", baseCreate({ modelId: undefined }), "s1")),
-    ).toBe("validation");
-    expect(
-      await codeOf(() => capability.applyChange("create", baseCreate({ provider: undefined }), "s1")),
-    ).toBe("validation");
+    expect(await codeOf(() => capability.applyChange("create", baseCreate({ modelId: undefined }), "s1"))).toBe(
+      "validation",
+    );
+    expect(await codeOf(() => capability.applyChange("create", baseCreate({ provider: undefined }), "s1"))).toBe(
+      "validation",
+    );
     expect(capability.listTasks()).toHaveLength(0);
   });
 

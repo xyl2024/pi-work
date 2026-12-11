@@ -40,9 +40,7 @@ export function userMessageHistoryOf(messages: readonly AgentMessage[]): string[
     const text = extractMessageText(message).replace(/^\[(?:steer|followup)\]\s+/, "");
     if (text.trim()) out.push(text);
   }
-  return out.length > USER_MESSAGE_HISTORY_LIMIT
-    ? out.slice(-USER_MESSAGE_HISTORY_LIMIT)
-    : out;
+  return out.length > USER_MESSAGE_HISTORY_LIMIT ? out.slice(-USER_MESSAGE_HISTORY_LIMIT) : out;
 }
 
 export function extractMessageImages(message: AgentMessage): ImageContent[] {
@@ -74,9 +72,7 @@ export function imageContentSrc(image: ImageContent): string {
   const flat = image as unknown as { data?: string; mimeType?: string };
   if (image.source) {
     if (image.source.type === "base64") {
-      return image.source.data
-        ? `data:${image.source.media_type};base64,${image.source.data}`
-        : "";
+      return image.source.data ? `data:${image.source.media_type};base64,${image.source.data}` : "";
     }
     return image.source.url ?? "";
   }

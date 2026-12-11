@@ -80,10 +80,7 @@ export function MultiCwdList({
 
   const pendingQuestionSessionIds = usePendingAskUserQuestionSessionIds();
   const pendingPermissionSessionIds = usePendingPermissionSessionIds();
-  const attentionBySessionId = sessionAttentionById(
-    pendingQuestionSessionIds,
-    pendingPermissionSessionIds,
-  );
+  const attentionBySessionId = sessionAttentionById(pendingQuestionSessionIds, pendingPermissionSessionIds);
 
   return (
     <div style={{ padding: "4px 8px 8px", minHeight: 80, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -93,9 +90,7 @@ export function MultiCwdList({
         </div>
       )}
       {workspaceLoadError && !loadingWorkspaces && workspaces.length === 0 && (
-        <div style={{ padding: "16px 8px 6px", color: "var(--error)", fontSize: 12 }}>
-          {workspaceLoadError}
-        </div>
+        <div style={{ padding: "16px 8px 6px", color: "var(--error)", fontSize: 12 }}>{workspaceLoadError}</div>
       )}
       {!loadingWorkspaces && !workspaceLoadError && workspaces.length === 0 && (
         <div style={{ padding: "16px 8px 6px", color: "var(--text-muted)", fontSize: 12 }}>
@@ -114,7 +109,7 @@ export function MultiCwdList({
           (session) => session.id,
         );
         const displayGroup: CwdSessionsState | undefined = !group
-          ? (sessions.length > 0
+          ? sessions.length > 0
             ? {
                 sessions,
                 cursor: null,
@@ -123,7 +118,7 @@ export function MultiCwdList({
                 loadingMore: false,
                 loadError: null,
               }
-            : undefined)
+            : undefined
           : sessions === group.sessions
             ? group
             : { ...group, sessions };
@@ -244,8 +239,7 @@ function CwdGroup({
     if (!rendered) return;
     const el = bodyRef.current;
     if (!el) return;
-    const update = () =>
-      setBodyHeight((prev) => (prev === el.scrollHeight ? prev : el.scrollHeight));
+    const update = () => setBodyHeight((prev) => (prev === el.scrollHeight ? prev : el.scrollHeight));
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -289,14 +283,12 @@ function CwdGroup({
 
   const sessionRowWithLoadMore = (s: SessionInfo, key: string) =>
     s.id === lastSessionId && canLoadMore ? (
-      <LastSessionLoadMore
-        key={key}
-        loadingMore={!!group?.loadingMore}
-        onLoadMore={onLoadMoreSessions}
-      >
+      <LastSessionLoadMore key={key} loadingMore={!!group?.loadingMore} onLoadMore={onLoadMoreSessions}>
         {sessionRow(s, key)}
       </LastSessionLoadMore>
-    ) : sessionRow(s, key);
+    ) : (
+      sessionRow(s, key)
+    );
 
   const [rowHovered, setRowHovered] = useState(false);
   const [triggerHovered, setTriggerHovered] = useState(false);
@@ -370,7 +362,12 @@ function CwdGroup({
         onMouseLeave={() => setRowHovered(false)}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleExpand(); } }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggleExpand();
+          }
+        }}
         aria-expanded={expanded}
         style={{
           display: "flex",
@@ -385,8 +382,11 @@ function CwdGroup({
         <span
           aria-hidden
           style={{
-            display: "flex", alignItems: "center", justifyContent: "center",
-            width: 16, height: 22,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 16,
+            height: 22,
             color: "var(--accent)",
             flexShrink: 0,
           }}
@@ -396,8 +396,11 @@ function CwdGroup({
 
         <span
           style={{
-            flex: 1, minWidth: 0,
-            display: "flex", alignItems: "center", gap: 4,
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
             color: "var(--text-muted)",
             fontFamily: "var(--font-mono)",
             fontSize: 11,
@@ -405,10 +408,15 @@ function CwdGroup({
           }}
         >
           <Tooltip content={workspace.cwd} maxWidth={480}>
-            <span style={{
-              flex: "0 1 auto", minWidth: 0,
-              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-            }}>
+            <span
+              style={{
+                flex: "0 1 auto",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
               {cwdAlias ?? basenameOf(workspace.cwd)}
             </span>
           </Tooltip>
@@ -416,14 +424,25 @@ function CwdGroup({
           <span
             aria-hidden
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
               flexShrink: 0,
               color: "var(--text-dim)",
               transition: "transform var(--dur-base) cubic-bezier(0.22, 1, 0.36, 1)",
               transform: expanded ? "rotate(0deg)" : "rotate(-90deg)",
             }}
           >
-            <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="9"
+              height="9"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <polyline points="2 4 5 7 8 4" />
             </svg>
           </span>
@@ -438,8 +457,13 @@ function CwdGroup({
                 onNewSession(workspace.cwd);
               }}
               style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: 22, height: 22, padding: 0, flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 22,
+                height: 22,
+                padding: 0,
+                flexShrink: 0,
                 background: "transparent",
                 border: "1px solid transparent",
                 borderRadius: "var(--radius-sm)",
@@ -456,7 +480,15 @@ function CwdGroup({
                 e.currentTarget.style.color = "var(--text-muted)";
               }}
             >
-              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 14 14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              >
                 <line x1="7" y1="2" x2="7" y2="12" />
                 <line x1="2" y1="7" x2="12" y2="7" />
               </svg>
@@ -479,13 +511,20 @@ function CwdGroup({
             onMouseEnter={() => setTriggerHovered(true)}
             onMouseLeave={() => setTriggerHovered(false)}
             style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 22, height: 22, padding: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 22,
+              height: 22,
+              padding: 0,
               background: loadMenuOpen ? "var(--bg-selected)" : "transparent",
-              border: loadMenuOpen ? "1px solid color-mix(in srgb, var(--accent) 35%, transparent)" : "1px solid transparent",
+              border: loadMenuOpen
+                ? "1px solid color-mix(in srgb, var(--accent) 35%, transparent)"
+                : "1px solid transparent",
               borderRadius: "var(--radius-sm)",
               color: loadMenuOpen ? "var(--accent)" : "var(--text-muted)",
-              cursor: "pointer", flexShrink: 0,
+              cursor: "pointer",
+              flexShrink: 0,
               transition: "background var(--dur-base), color var(--dur-base), border-color var(--dur-base)",
             }}
             onMouseOver={(e) => {
@@ -499,7 +538,14 @@ function CwdGroup({
               e.currentTarget.style.color = "var(--text-muted)";
             }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" style={{ opacity: loadMenuOpen ? 1 : 0.85 }}>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              stroke="none"
+              style={{ opacity: loadMenuOpen ? 1 : 0.85 }}
+            >
               <circle cx="5" cy="12" r="2" />
               <circle cx="12" cy="12" r="2" />
               <circle cx="19" cy="12" r="2" />
@@ -507,91 +553,90 @@ function CwdGroup({
           </button>
         )}
 
-        {loadMenuOpen && loadMenuPos && createPortal(
-          <div
-            ref={loadMenuRef}
-            role="menu"
-            style={{
-              position: "fixed",
-              top: loadMenuPos.top,
-              left: loadMenuPos.left,
-              zIndex: 9999,
-              minWidth: 168,
-              background: "var(--bg-panel)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-sm)",
-              boxShadow: "var(--elevation-prominent)",
-              padding: 4,
-              display: "flex",
-              flexDirection: "column",
-              gap: 1,
-              fontSize: 12,
-              color: "var(--text)",
-              transformOrigin: "left top",
-              opacity: loadMenuVisible ? 1 : 0,
-              transform: loadMenuVisible
-                ? "translateY(0) scale(1)"
-                : "translateY(-6px) scale(0.96)",
-              transition:
-                "opacity 140ms var(--ease-standard), transform var(--dur-base) cubic-bezier(0.22, 1, 0.36, 1)",
-              pointerEvents: loadMenuVisible ? "auto" : "none",
-            }}
-          >
-            <CwdMenuRow
-              index={0}
-              icon={<ICONS.conversationTree size={13} />}
-              label={t("View more sessions")}
-              onClick={() => {
-                setLoadMenuOpen(false);
-                openCwdSettingsPanel(workspace, "sessions");
+        {loadMenuOpen &&
+          loadMenuPos &&
+          createPortal(
+            <div
+              ref={loadMenuRef}
+              role="menu"
+              style={{
+                position: "fixed",
+                top: loadMenuPos.top,
+                left: loadMenuPos.left,
+                zIndex: 9999,
+                minWidth: 168,
+                background: "var(--bg-panel)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                boxShadow: "var(--elevation-prominent)",
+                padding: 4,
+                display: "flex",
+                flexDirection: "column",
+                gap: 1,
+                fontSize: 12,
+                color: "var(--text)",
+                transformOrigin: "left top",
+                opacity: loadMenuVisible ? 1 : 0,
+                transform: loadMenuVisible ? "translateY(0) scale(1)" : "translateY(-6px) scale(0.96)",
+                transition:
+                  "opacity 140ms var(--ease-standard), transform var(--dur-base) cubic-bezier(0.22, 1, 0.36, 1)",
+                pointerEvents: loadMenuVisible ? "auto" : "none",
               }}
-            />
-            <CwdMenuRow
-              index={1}
-              icon={<ICONS.tool size={13} />}
-              label={t("Set default tools")}
-              onClick={() => {
-                setLoadMenuOpen(false);
-                openCwdSettingsPanel(workspace, "tools");
-              }}
-            />
-            <CwdMenuRow
-              index={2}
-              icon={<ICONS.edit size={13} />}
-              label={t("Set project alias")}
-              onClick={() => {
-                setLoadMenuOpen(false);
-                openCwdSettingsPanel(workspace, "alias");
-              }}
-            />
-            <CwdMenuRow
-              index={3}
-              icon={<ICONS.palette size={13} />}
-              label={t("Set custom icon")}
-              onClick={() => {
-                setLoadMenuOpen(false);
-                openCwdSettingsPanel(workspace, "icon");
-              }}
-            />
-            <CwdMenuRow
-              index={4}
-              icon={<ICONS.sparkle size={13} />}
-              label={t("Memory settings")}
-              onClick={() => {
-                setLoadMenuOpen(false);
-                openCwdSettingsPanel(workspace, "memory");
-              }}
-            />
-          </div>,
-          document.body,
-        )}
-
+            >
+              <CwdMenuRow
+                index={0}
+                icon={<ICONS.conversationTree size={13} />}
+                label={t("View more sessions")}
+                onClick={() => {
+                  setLoadMenuOpen(false);
+                  openCwdSettingsPanel(workspace, "sessions");
+                }}
+              />
+              <CwdMenuRow
+                index={1}
+                icon={<ICONS.tool size={13} />}
+                label={t("Set default tools")}
+                onClick={() => {
+                  setLoadMenuOpen(false);
+                  openCwdSettingsPanel(workspace, "tools");
+                }}
+              />
+              <CwdMenuRow
+                index={2}
+                icon={<ICONS.edit size={13} />}
+                label={t("Set project alias")}
+                onClick={() => {
+                  setLoadMenuOpen(false);
+                  openCwdSettingsPanel(workspace, "alias");
+                }}
+              />
+              <CwdMenuRow
+                index={3}
+                icon={<ICONS.palette size={13} />}
+                label={t("Set custom icon")}
+                onClick={() => {
+                  setLoadMenuOpen(false);
+                  openCwdSettingsPanel(workspace, "icon");
+                }}
+              />
+              <CwdMenuRow
+                index={4}
+                icon={<ICONS.sparkle size={13} />}
+                label={t("Memory settings")}
+                onClick={() => {
+                  setLoadMenuOpen(false);
+                  openCwdSettingsPanel(workspace, "memory");
+                }}
+              />
+            </div>,
+            document.body,
+          )}
       </div>
 
       {rendered && (
         <div
           style={{
-            height: collapsed ? 0 : bodyHeight ?? undefined,
+            height: collapsed ? 0 : (bodyHeight ?? undefined),
             overflow: "hidden",
             opacity: collapsed ? 0 : 1,
             transition:
@@ -600,30 +645,28 @@ function CwdGroup({
                 : "none",
           }}
         >
-          <div ref={bodyRef} style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 6, paddingTop: 4 }}>
-          {group?.loading && sessions.length === 0 && (
-            <div style={{ padding: "10px 6px 4px", color: "var(--text-muted)", fontSize: 11 }}>
-              {t("Loading sessions...")}
-            </div>
-          )}
-          {group?.loadError && !group.loading && sessions.length === 0 && (
-            <div style={{ padding: "10px 6px 4px", color: "var(--error)", fontSize: 11 }}>
-              {group.loadError}
-            </div>
-          )}
-          {!group?.loading && sessions.length === 0 && !group?.loadError && (
-            <div style={{ padding: "10px 6px 4px", color: "var(--text-dim)", fontSize: 11 }}>
-              {t("No sessions found")}
-            </div>
-          )}
+          <div
+            ref={bodyRef}
+            style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 6, paddingTop: 4 }}
+          >
+            {group?.loading && sessions.length === 0 && (
+              <div style={{ padding: "10px 6px 4px", color: "var(--text-muted)", fontSize: 11 }}>
+                {t("Loading sessions...")}
+              </div>
+            )}
+            {group?.loadError && !group.loading && sessions.length === 0 && (
+              <div style={{ padding: "10px 6px 4px", color: "var(--error)", fontSize: 11 }}>{group.loadError}</div>
+            )}
+            {!group?.loading && sessions.length === 0 && !group?.loadError && (
+              <div style={{ padding: "10px 6px 4px", color: "var(--text-dim)", fontSize: 11 }}>
+                {t("No sessions found")}
+              </div>
+            )}
 
-          {orderedSessions.map((s) =>
-            sessionRowWithLoadMore(s, s.id)
-          )}
+            {orderedSessions.map((s) => sessionRowWithLoadMore(s, s.id))}
           </div>
         </div>
       )}
-
     </div>
   );
 }
@@ -649,7 +692,11 @@ function CwdMenuRow({
       <div
         role="menuitem"
         tabIndex={-1}
-        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); if (!disabled) onClick(); }}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!disabled) onClick();
+        }}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
         style={{
@@ -666,7 +713,17 @@ function CwdMenuRow({
           animationDelay: `${40 + index * 28}ms`,
         }}
       >
-        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 14, height: 14, color: disabled ? "var(--text-dim)" : "var(--text-muted)", opacity: 0.85 }}>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 14,
+            height: 14,
+            color: disabled ? "var(--text-dim)" : "var(--text-muted)",
+            opacity: 0.85,
+          }}
+        >
           {icon}
         </span>
         <span style={{ flex: 1 }}>{label}</span>
@@ -711,8 +768,15 @@ function LoadMoreRow({ loadingMore, onClick }: { loadingMore: boolean; onClick: 
       tabIndex={0}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      onClick={() => { if (!disabled) onClick(); }}
-      onKeyDown={(e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}
+      onClick={() => {
+        if (!disabled) onClick();
+      }}
+      onKeyDown={(e) => {
+        if (!disabled && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       style={{
         height: 28,
         flexShrink: 0,
@@ -738,7 +802,16 @@ function LoadMoreRow({ loadingMore, onClick }: { loadingMore: boolean; onClick: 
 
 function LoadMoreIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <polyline points="6 9 12 15 18 9" />
     </svg>
   );

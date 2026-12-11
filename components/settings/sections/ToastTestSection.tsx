@@ -120,9 +120,7 @@ export function ToastTestSection() {
 
   return (
     <>
-      <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 6px 0" }}>
-        {t("Kind")}
-      </div>
+      <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "0 0 6px 0" }}>{t("Kind")}</div>
       <div style={{ marginBottom: 14 }}>
         <SegmentedControl
           value={kind}
@@ -141,16 +139,13 @@ export function ToastTestSection() {
       </div>
 
       <FieldLabel>{t("Custom message")}</FieldLabel>
-      <TextInput
-        value={message}
-        onChange={setMessage}
-        maxLength={300}
-        placeholder={t("Test toast (default copy)")}
-      />
+      <TextInput value={message} onChange={setMessage} maxLength={300} placeholder={t("Test toast (default copy)")} />
       <FieldHint>
-        {messageValid
-          ? <span style={{ color: "var(--text-dim)" }}>·</span>
-          : <span style={{ color: "var(--error)" }}>· {t("Test toast (default copy)")}</span>}
+        {messageValid ? (
+          <span style={{ color: "var(--text-dim)" }}>·</span>
+        ) : (
+          <span style={{ color: "var(--error)" }}>· {t("Test toast (default copy)")}</span>
+        )}
       </FieldHint>
 
       <FieldLabel>{t("Optional description (multi-line)")}</FieldLabel>
@@ -162,12 +157,7 @@ export function ToastTestSection() {
       />
 
       <FieldLabel>{t("Optional action label")}</FieldLabel>
-      <TextInput
-        value={actionLabel}
-        onChange={setActionLabel}
-        maxLength={20}
-        placeholder="Undo"
-      />
+      <TextInput value={actionLabel} onChange={setActionLabel} maxLength={20} placeholder="Undo" />
 
       <FieldLabel>{t("Custom duration (ms)")}</FieldLabel>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -195,15 +185,9 @@ export function ToastTestSection() {
         <PrimaryButton onClick={fireKind} style={{ background: KIND_ACCENT[kind] }}>
           {t("Show this toast")}
         </PrimaryButton>
-        <SecondaryButton onClick={fireKindWithoutIcon}>
-          {t("Show without icon")}
-        </SecondaryButton>
-        <SecondaryButton onClick={fireLongMessage}>
-          {t("Show with long message and description")}
-        </SecondaryButton>
-        <SecondaryButton onClick={fireStack}>
-          {t("Show 5 stacked toasts")}
-        </SecondaryButton>
+        <SecondaryButton onClick={fireKindWithoutIcon}>{t("Show without icon")}</SecondaryButton>
+        <SecondaryButton onClick={fireLongMessage}>{t("Show with long message and description")}</SecondaryButton>
+        <SecondaryButton onClick={fireStack}>{t("Show 5 stacked toasts")}</SecondaryButton>
       </div>
     </>
   );
@@ -216,15 +200,9 @@ function DEFAULT_DURATION(kind: ToastKind, custom: number): number {
 }
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "12px 0 6px 0" }}>
-      {children}
-    </div>
-  );
+  return <div style={{ fontSize: 12, color: "var(--text-muted)", margin: "12px 0 6px 0" }}>{children}</div>;
 }
 
 function FieldHint({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: 11, color: "var(--text-dim)", marginTop: 4 }}>{children}</div>
-  );
+  return <div style={{ fontSize: 11, color: "var(--text-dim)", marginTop: 4 }}>{children}</div>;
 }

@@ -26,15 +26,7 @@ function ringPreviewPath(expr: GrokExpression): string {
   return path(left) + path(right);
 }
 
-function ToggleChip({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
+function ToggleChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -56,11 +48,7 @@ function ToggleChip({
 }
 
 function Caption({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600, marginBottom: 6 }}>
-      {children}
-    </div>
-  );
+  return <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600, marginBottom: 6 }}>{children}</div>;
 }
 
 export function BotAppearancePicker({
@@ -75,15 +63,14 @@ export function BotAppearancePicker({
 
   const groupKeys = useMemo(() => Object.keys(GROKBOT_GROUPS), []);
   const exprPages = Math.max(1, Math.ceil(GROKBOT_EXPRESSIONS.length / EXPR_PER_PAGE));
-  const pageExprs = GROKBOT_EXPRESSIONS.slice(
-    exprPage * EXPR_PER_PAGE,
-    (exprPage + 1) * EXPR_PER_PAGE,
-  );
+  const pageExprs = GROKBOT_EXPRESSIONS.slice(exprPage * EXPR_PER_PAGE, (exprPage + 1) * EXPR_PER_PAGE);
 
   const patch = (part: Partial<SubagentBotAppearance>) => onChange({ ...value, ...part });
   const toggle = (key: "parts" | "accessories", id: string) => {
     const has = value[key].includes(id);
-    patch({ [key]: has ? value[key].filter((item) => item !== id) : [...value[key], id] } as Partial<SubagentBotAppearance>);
+    patch({
+      [key]: has ? value[key].filter((item) => item !== id) : [...value[key], id],
+    } as Partial<SubagentBotAppearance>);
   };
   const stateName = (key: string) => (locale === "zh" ? (GROKBOT_STATE_NAMES[key] ?? key) : key);
 
@@ -91,12 +78,7 @@ export function BotAppearancePicker({
     <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
       <div style={{ flexShrink: 0, width: 150 }}>
         <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 6, background: "var(--bg)" }}>
-          <GrokBot
-            appearance={value}
-            size={136}
-            interactive
-            onAppearanceChange={(next) => patch(next)}
-          />
+          <GrokBot appearance={value} size={136} interactive onAppearanceChange={(next) => patch(next)} />
         </div>
       </div>
 
@@ -120,15 +102,22 @@ export function BotAppearancePicker({
           <select
             value={value.stateKey}
             onChange={(event) => patch({ stateKey: event.target.value })}
-            style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 12 }}
+            style={{
+              width: "100%",
+              padding: "6px 8px",
+              borderRadius: 6,
+              border: "1px solid var(--border)",
+              background: "var(--bg)",
+              color: "var(--text)",
+              fontSize: 12,
+            }}
           >
             {groupKeys.map((group) => (
-              <optgroup
-                key={group}
-                label={locale === "zh" ? (GROKBOT_GROUP_NAMES[group] ?? group) : group}
-              >
+              <optgroup key={group} label={locale === "zh" ? (GROKBOT_GROUP_NAMES[group] ?? group) : group}>
                 {GROKBOT_GROUPS[group].map((state) => (
-                  <option key={state} value={state}>{stateName(state)}</option>
+                  <option key={state} value={state}>
+                    {stateName(state)}
+                  </option>
                 ))}
               </optgroup>
             ))}
@@ -171,7 +160,11 @@ export function BotAppearancePicker({
               <span style={{ fontSize: 10, color: "var(--text-dim)" }}>
                 {exprPage + 1}/{exprPages}
               </span>
-              <ToggleChip label="‹" active={false} onClick={() => setExprPage((p) => (p - 1 + exprPages) % exprPages)} />
+              <ToggleChip
+                label="‹"
+                active={false}
+                onClick={() => setExprPage((p) => (p - 1 + exprPages) % exprPages)}
+              />
               <ToggleChip label="›" active={false} onClick={() => setExprPage((p) => (p + 1) % exprPages)} />
             </div>
           </div>

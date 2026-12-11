@@ -1,6 +1,16 @@
 "use client";
 
-import React, { useContext, useRef, useState, useCallback, useEffect, useImperativeHandle, useMemo, forwardRef, KeyboardEvent } from "react";
+import React, {
+  useContext,
+  useRef,
+  useState,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  forwardRef,
+  KeyboardEvent,
+} from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ShellModeContext } from "@/components/app-shell/shellModeContext";
 import { setVoiceInputEntry } from "@/hooks/voiceInputStore";
@@ -47,7 +57,16 @@ interface Props {
   model?: { provider: string; modelId: string } | null;
   modelNames?: Record<string, string>;
   modelIcons?: Record<string, string>;
-  modelList?: { id: string; name: string; provider: string; reasoning?: boolean; input?: string[]; contextWindow?: number; maxTokens?: number; cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number } }[];
+  modelList?: {
+    id: string;
+    name: string;
+    provider: string;
+    reasoning?: boolean;
+    input?: string[];
+    contextWindow?: number;
+    maxTokens?: number;
+    cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
+  }[];
   onModelChange?: (provider: string, modelId: string) => void;
   toolSelection?: ToolSelection;
   onToolSelectionChange?: (selection: ToolSelection) => void;
@@ -72,12 +91,7 @@ interface Props {
   onCwdChange?: (cwd: string) => void;
   sessionId?: string | null;
   userMessageHistory?: string[];
-  onDraftChange?: (draft: {
-    dirty: boolean;
-    text: string;
-    imageCount: number;
-    cursorPosition: number;
-  }) => void;
+  onDraftChange?: (draft: { dirty: boolean; text: string; imageCount: number; cursorPosition: number }) => void;
   enterToSend?: boolean;
   hideToolbar?: boolean;
   disabled?: boolean;
@@ -102,37 +116,59 @@ export interface ChatInputHandle {
   focus: () => void;
 }
 
-export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
-  onSend, onAbort, onSteer, isStreaming, sessionBusy = false, model, modelNames, modelIcons, modelList, onModelChange,
-  toolSelection = "all", onToolSelectionChange, executionReadOnly = false,
-  availableTools = [], toolsLoading = false, toolsError = null, onEnsureAvailableTools,
-  thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
-  sandboxPolicy, onSandboxModeChange,
-  retryInfo,
-  suggestedPrompt = null,
-  slashResources = [], slashResourceKey,
-  onSlashAction,
-  onOpenSkillsPanel,
-  cwd,
-  onCwdChange,
-  sessionId,
-  userMessageHistory,
-  onDraftChange,
-  attachFiles = true,
-  voiceInputEnabled = true,
-  slashMenu = true,
-  enterToSend = false,
-  hideToolbar = false,
-  disabled = false,
-  showNotifyPicker = false,
-  notifyChannelId = null,
-  onNotifyChannelChange,
-  voiceRecorderFactory,
-  voiceInputShortcutActive = true,
-  contextUsage = null,
-  sessionStats = null,
-  contextComposition = null,
-}: Props, ref) {
+export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
+  {
+    onSend,
+    onAbort,
+    onSteer,
+    isStreaming,
+    sessionBusy = false,
+    model,
+    modelNames,
+    modelIcons,
+    modelList,
+    onModelChange,
+    toolSelection = "all",
+    onToolSelectionChange,
+    executionReadOnly = false,
+    availableTools = [],
+    toolsLoading = false,
+    toolsError = null,
+    onEnsureAvailableTools,
+    thinkingLevel,
+    onThinkingLevelChange,
+    availableThinkingLevels,
+    thinkingLevelMap,
+    sandboxPolicy,
+    onSandboxModeChange,
+    retryInfo,
+    suggestedPrompt = null,
+    slashResources = [],
+    slashResourceKey,
+    onSlashAction,
+    onOpenSkillsPanel,
+    cwd,
+    onCwdChange,
+    sessionId,
+    userMessageHistory,
+    onDraftChange,
+    attachFiles = true,
+    voiceInputEnabled = true,
+    slashMenu = true,
+    enterToSend = false,
+    hideToolbar = false,
+    disabled = false,
+    showNotifyPicker = false,
+    notifyChannelId = null,
+    onNotifyChannelChange,
+    voiceRecorderFactory,
+    voiceInputShortcutActive = true,
+    contextUsage = null,
+    sessionStats = null,
+    contextComposition = null,
+  }: Props,
+  ref,
+) {
   const { t } = useI18n();
 
   const [value, setValue] = useState("");
@@ -149,14 +185,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     [cwd],
   );
 
-  const {
-    attachedImages,
-    fileInputRef,
-    processImageFiles,
-    removeImage,
-    clearImages,
-    handlePaste,
-  } = useImageAttachments();
+  const { attachedImages, fileInputRef, processImageFiles, removeImage, clearImages, handlePaste } =
+    useImageAttachments();
 
   const {
     selectedSlashResources,
@@ -195,33 +225,34 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     retryFileMentionLoad,
   } = useFileMentionMenu({ cwd, value, cursorPosition, setValue, setCursorPosition, textareaRef });
 
-  const syncInputMenus = useCallback((nextValue: string, cursor: number) => {
-    if (!slashMenu) return;
-    const mentionActive = Boolean(cwd && nextValue.slice(0, cursor).match(/(^|\s)@[^\s]*$/));
-    if (mentionActive) setSlashMenuOpen(false);
-    else syncSlashMenuForEdit(nextValue, cursor);
-    syncFileMentionMenuForEdit(nextValue, cursor);
-  }, [cwd, slashMenu, setSlashMenuOpen, syncSlashMenuForEdit, syncFileMentionMenuForEdit]);
+  const syncInputMenus = useCallback(
+    (nextValue: string, cursor: number) => {
+      if (!slashMenu) return;
+      const mentionActive = Boolean(cwd && nextValue.slice(0, cursor).match(/(^|\s)@[^\s]*$/));
+      if (mentionActive) setSlashMenuOpen(false);
+      else syncSlashMenuForEdit(nextValue, cursor);
+      syncFileMentionMenuForEdit(nextValue, cursor);
+    },
+    [cwd, slashMenu, setSlashMenuOpen, syncSlashMenuForEdit, syncFileMentionMenuForEdit],
+  );
 
-  const {
-    toolDropdownOpen,
-    customExpanded,
-    toolDropdownRef,
-    setToolDropdownOpen,
-    toggleCustomExpanded,
-  } = useToolsDropdown();
+  const { toolDropdownOpen, customExpanded, toolDropdownRef, setToolDropdownOpen, toggleCustomExpanded } =
+    useToolsDropdown();
 
-  const fillDraft = useCallback((text: string) => {
-    setValue(text);
-    setCursorPosition(text.length);
-    requestAnimationFrame(() => {
-      const ta = textareaRef.current;
-      if (!ta) return;
-      ta.focus();
-      ta.setSelectionRange(text.length, text.length);
-      fitTextArea(ta);
-    });
-  }, [fitTextArea]);
+  const fillDraft = useCallback(
+    (text: string) => {
+      setValue(text);
+      setCursorPosition(text.length);
+      requestAnimationFrame(() => {
+        const ta = textareaRef.current;
+        if (!ta) return;
+        ta.focus();
+        ta.setSelectionRange(text.length, text.length);
+        fitTextArea(ta);
+      });
+    },
+    [fitTextArea],
+  );
 
   const fillFromHistory = useCallback(
     (text: string) => {
@@ -231,27 +262,30 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     [clearImages, fillDraft],
   );
 
-  const insertTextAtCursor = useCallback((text: string) => {
-    const ta = textareaRef.current;
-    if (!ta) {
-      setValue((v) => v + (v ? " " : "") + text);
-      return;
-    }
-    const start = ta.selectionStart ?? ta.value.length;
-    const end = ta.selectionEnd ?? ta.value.length;
-    const before = ta.value.slice(0, start);
-    const after = ta.value.slice(end);
-    const sep = before.length > 0 && !before.endsWith(" ") ? " " : "";
-    const newVal = before + sep + text + after;
-    setValue(newVal);
-    requestAnimationFrame(() => {
-      if (!ta) return;
-      const pos = start + sep.length + text.length;
-      ta.setSelectionRange(pos, pos);
-      ta.focus();
-      fitTextArea(ta);
-    });
-  }, [fitTextArea]);
+  const insertTextAtCursor = useCallback(
+    (text: string) => {
+      const ta = textareaRef.current;
+      if (!ta) {
+        setValue((v) => v + (v ? " " : "") + text);
+        return;
+      }
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const before = ta.value.slice(0, start);
+      const after = ta.value.slice(end);
+      const sep = before.length > 0 && !before.endsWith(" ") ? " " : "";
+      const newVal = before + sep + text + after;
+      setValue(newVal);
+      requestAnimationFrame(() => {
+        if (!ta) return;
+        const pos = start + sep.length + text.length;
+        ta.setSelectionRange(pos, pos);
+        ta.focus();
+        fitTextArea(ta);
+      });
+    },
+    [fitTextArea],
+  );
 
   const voiceInput = useVoiceInput({
     insertText: insertTextAtCursor,
@@ -295,25 +329,25 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     sessionId,
   ]);
 
-  useEffect(
-    () => () => setVoiceInputEntry(null, sessionId ?? undefined),
-    [sessionId],
-  );
+  useEffect(() => () => setVoiceInputEntry(null, sessionId ?? undefined), [sessionId]);
 
   useEffect(() => {
     if (!voiceInputShortcutActive || !voiceInputSupported) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (!canToggleVoiceInput({
-        key: event.key,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        shiftKey: event.shiftKey,
-        altKey: event.altKey,
-        menuOpen: slashMenuOpen || mentionMenuOpen,
-        phase: voiceInputPhase,
-        disabled,
-        supported: voiceInputSupported,
-      })) return;
+      if (
+        !canToggleVoiceInput({
+          key: event.key,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          shiftKey: event.shiftKey,
+          altKey: event.altKey,
+          menuOpen: slashMenuOpen || mentionMenuOpen,
+          phase: voiceInputPhase,
+          disabled,
+          supported: voiceInputSupported,
+        })
+      )
+        return;
       event.preventDefault();
       void toggleVoiceInput();
     };
@@ -329,11 +363,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     disabled,
   ]);
 
-  const {
-    isInHistoryMode,
-    exitHistoryMode,
-    handleHistoryKeyDown,
-  } = useInputHistory({
+  const { isInHistoryMode, exitHistoryMode, handleHistoryKeyDown } = useInputHistory({
     sessionId,
     userMessageHistory,
     value,
@@ -380,7 +410,19 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-  }, [value, attachedImages, isStreaming, onSend, clearImages, buildMessage, exitHistoryMode, clearSelectedSlashResources, setSlashMenuOpen, voiceInputPhase, cancelVoiceInput]);
+  }, [
+    value,
+    attachedImages,
+    isStreaming,
+    onSend,
+    clearImages,
+    buildMessage,
+    exitHistoryMode,
+    clearSelectedSlashResources,
+    setSlashMenuOpen,
+    voiceInputPhase,
+    cancelVoiceInput,
+  ]);
 
   const [pendingFollowUps, setPendingFollowUps] = useState<PendingFollowUp[]>([]);
   const followUpIdRef = useRef(0);
@@ -396,23 +438,29 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     void onSend(first.message, first.images);
   }, [isStreaming, pendingFollowUps, onSend]);
 
-  const sendQueued = useCallback((mode: "steer" | "followup") => {
-    const msg = buildMessage(value);
-    if (!msg && !attachedImages.length) return;
-    if (mode === "steer" && onSteer) {
-      onSteer(msg, attachedImages.length ? attachedImages : undefined);
-    } else if (mode === "followup") {
-      followUpIdRef.current += 1;
-      const id = followUpIdRef.current;
-      setPendingFollowUps((prev) => [...prev, { id, message: msg, images: attachedImages.length ? attachedImages : undefined }]);
-    }
-    setValue("");
-    setCursorPosition(0);
-    clearSelectedSlashResources();
-    setSlashMenuOpen(false);
-    clearImages();
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
-  }, [value, attachedImages, onSteer, clearImages, buildMessage, clearSelectedSlashResources, setSlashMenuOpen]);
+  const sendQueued = useCallback(
+    (mode: "steer" | "followup") => {
+      const msg = buildMessage(value);
+      if (!msg && !attachedImages.length) return;
+      if (mode === "steer" && onSteer) {
+        onSteer(msg, attachedImages.length ? attachedImages : undefined);
+      } else if (mode === "followup") {
+        followUpIdRef.current += 1;
+        const id = followUpIdRef.current;
+        setPendingFollowUps((prev) => [
+          ...prev,
+          { id, message: msg, images: attachedImages.length ? attachedImages : undefined },
+        ]);
+      }
+      setValue("");
+      setCursorPosition(0);
+      clearSelectedSlashResources();
+      setSlashMenuOpen(false);
+      clearImages();
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+    },
+    [value, attachedImages, onSteer, clearImages, buildMessage, clearSelectedSlashResources, setSlashMenuOpen],
+  );
 
   const handleInput = useCallback(() => {
     const ta = textareaRef.current;
@@ -450,7 +498,17 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       }
       return true;
     },
-    [value, onSlashAction, handleSend, sendQueued, isStreaming, onSteer, clearSelectedSlashResources, setSlashMenuOpen, enterToSend],
+    [
+      value,
+      onSlashAction,
+      handleSend,
+      sendQueued,
+      isStreaming,
+      onSteer,
+      clearSelectedSlashResources,
+      setSlashMenuOpen,
+      enterToSend,
+    ],
   );
 
   const handleShiftBackspaceClear = useCallback(
@@ -528,7 +586,18 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       if (handleHistoryKeyDown(e)) return;
       handleEnterAndBuiltin(e);
     },
-    [slashMenu, handleShiftBackspaceClear, handleThinkingTab, handleSuggestedPromptArrow, handleFileMentionKeyDown, handleSlashKeyDown, handleSlashEscape, handleVoiceEscape, handleHistoryKeyDown, handleEnterAndBuiltin],
+    [
+      slashMenu,
+      handleShiftBackspaceClear,
+      handleThinkingTab,
+      handleSuggestedPromptArrow,
+      handleFileMentionKeyDown,
+      handleSlashKeyDown,
+      handleSlashEscape,
+      handleVoiceEscape,
+      handleHistoryKeyDown,
+      handleEnterAndBuiltin,
+    ],
   );
 
   useImperativeHandle(ref, () => ({
@@ -594,17 +663,36 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       )}
       <div style={{ maxWidth: 820, margin: "0 auto", position: "relative" }}>
         {retryInfo && (
-          <div style={{
-            marginBottom: 8, padding: chatInputMetrics.retryBarPadding,
-            background: "color-mix(in srgb, var(--warning) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--warning) 25%, transparent)",
-            borderRadius: "var(--radius-sm)", fontSize: 12, color: "var(--warning)",
-            display: "flex", alignItems: "center", gap: 6,
-          }}>
-            <svg width={chatInputMetrics.retryIcon} height={chatInputMetrics.retryIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+          <div
+            style={{
+              marginBottom: 8,
+              padding: chatInputMetrics.retryBarPadding,
+              background: "color-mix(in srgb, var(--warning) 8%, transparent)",
+              border: "1px solid color-mix(in srgb, var(--warning) 25%, transparent)",
+              borderRadius: "var(--radius-sm)",
+              fontSize: 12,
+              color: "var(--warning)",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <svg
+              width={chatInputMetrics.retryIcon}
+              height={chatInputMetrics.retryIcon}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ flexShrink: 0 }}
+            >
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
               <path d="M3 3v5h5" />
             </svg>
-            {t("Retrying")} ({retryInfo.attempt}/{retryInfo.maxAttempts})…{retryInfo.errorMessage && <span style={{ opacity: 0.7, marginLeft: 4 }}>— {retryInfo.errorMessage}</span>}
+            {t("Retrying")} ({retryInfo.attempt}/{retryInfo.maxAttempts})…
+            {retryInfo.errorMessage && <span style={{ opacity: 0.7, marginLeft: 4 }}>— {retryInfo.errorMessage}</span>}
           </div>
         )}
         {voiceInput.error && (
@@ -623,164 +711,201 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           </div>
         )}
         <CollapsiblePanel open={true}>
-        <div
-          data-chat-input-box
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: chatInputMetrics.boxGap,
-            background: "var(--bg)",
-            border: `1.5px solid ${isStreaming
-              ? "color-mix(in srgb, var(--warning) 45%, transparent)"
-              : "var(--border)"}`,
-            borderRadius: chatInputMetrics.boxBorderRadius,
-            padding: chatInputMetrics.boxPadding,
-            boxShadow: "none",
-            transition: "background var(--dur-base)",
-            position: "relative",
-          } as React.CSSProperties}
-        >
-          {!hideToolbar && attachFiles && (
-            <ChatInputAttachments
-              images={attachedImages}
-              selectedSlashResources={selectedSlashResources}
-              pendingFollowUps={pendingFollowUps}
-              onRemoveFollowUp={(id) => setPendingFollowUps((prev) => prev.filter((entry) => entry.id !== id))}
-              onRemoveImage={removeImage}
-              onRemoveSlashResource={removeSelectedSlashResource}
-            />
-          )}
-          <div style={{ display: "flex", gap: chatInputMetrics.boxGap, alignItems: "center" }}>
-            <textarea
-              ref={textareaRef}
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                const pos = e.target.selectionStart ?? e.target.value.length;
-                setCursorPosition(pos);
-                syncInputMenus(e.target.value, pos);
-                if (isInHistoryMode) {
-                  exitHistoryMode();
-                }
-              }}
-              onKeyDown={handleKeyDown}
-              onInput={handleInput}
-              onPaste={hideToolbar || !attachFiles ? undefined : handlePaste}
-              onSelect={(e) => {
-                const pos = e.currentTarget.selectionStart ?? value.length;
-                setCursorPosition(pos);
-                syncInputMenus(e.currentTarget.value, pos);
-              }}
-              onFocus={(e) => {
-                const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
-                setCursorPosition(pos);
-                syncInputMenus(e.currentTarget.value, pos);
-              }}
-              rows={1}
-              placeholder={selectSuggestedPromptPlaceholder({
-                suggestion: suggestedPrompt,
-                inputText: value,
-                fallback: isStreaming
-                  ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
-                  : slashMenu
-                    ? t("Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level")
-                    : t("⌘/Ctrl+Enter to send"),
-              })}
-              disabled={disabled}
-              style={{
-                flex: 1,
-                background: "none",
-                border: "none",
-                resize: "none",
-                color: "var(--text)",
-                fontSize: chatInputMetrics.font,
-                lineHeight: chatInputMetrics.lineHeight,
-                fontFamily: "inherit",
-                minHeight: chatInputMetrics.textAreaMinHeight,
-                maxHeight: textAreaMaxHeight,
-                overflow: "auto",
-              }}
-              data-hide-v-scrollbar
-            />
-
-            {isStreaming && (
-              <SendModeActions
-                enabled={canQueue}
-                onSteer={onSteer ? () => sendQueued("steer") : undefined}
-                onQueue={() => sendQueued("followup")}
+          <div
+            data-chat-input-box
+            style={
+              {
+                display: "flex",
+                flexDirection: "column",
+                gap: chatInputMetrics.boxGap,
+                background: "var(--bg)",
+                border: `1.5px solid ${
+                  isStreaming ? "color-mix(in srgb, var(--warning) 45%, transparent)" : "var(--border)"
+                }`,
+                borderRadius: chatInputMetrics.boxBorderRadius,
+                padding: chatInputMetrics.boxPadding,
+                boxShadow: "none",
+                transition: "background var(--dur-base)",
+                position: "relative",
+              } as React.CSSProperties
+            }
+          >
+            {!hideToolbar && attachFiles && (
+              <ChatInputAttachments
+                images={attachedImages}
+                selectedSlashResources={selectedSlashResources}
+                pendingFollowUps={pendingFollowUps}
+                onRemoveFollowUp={(id) => setPendingFollowUps((prev) => prev.filter((entry) => entry.id !== id))}
+                onRemoveImage={removeImage}
+                onRemoveSlashResource={removeSelectedSlashResource}
               />
             )}
-            {isStreaming ? (
-              <Tooltip content={t("Stop")}>
+            <div style={{ display: "flex", gap: chatInputMetrics.boxGap, alignItems: "center" }}>
+              <textarea
+                ref={textareaRef}
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  const pos = e.target.selectionStart ?? e.target.value.length;
+                  setCursorPosition(pos);
+                  syncInputMenus(e.target.value, pos);
+                  if (isInHistoryMode) {
+                    exitHistoryMode();
+                  }
+                }}
+                onKeyDown={handleKeyDown}
+                onInput={handleInput}
+                onPaste={hideToolbar || !attachFiles ? undefined : handlePaste}
+                onSelect={(e) => {
+                  const pos = e.currentTarget.selectionStart ?? value.length;
+                  setCursorPosition(pos);
+                  syncInputMenus(e.currentTarget.value, pos);
+                }}
+                onFocus={(e) => {
+                  const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+                  setCursorPosition(pos);
+                  syncInputMenus(e.currentTarget.value, pos);
+                }}
+                rows={1}
+                placeholder={selectSuggestedPromptPlaceholder({
+                  suggestion: suggestedPrompt,
+                  inputText: value,
+                  fallback: isStreaming
+                    ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
+                    : slashMenu
+                      ? t(
+                          "Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level",
+                        )
+                      : t("⌘/Ctrl+Enter to send"),
+                })}
+                disabled={disabled}
+                style={{
+                  flex: 1,
+                  background: "none",
+                  border: "none",
+                  resize: "none",
+                  color: "var(--text)",
+                  fontSize: chatInputMetrics.font,
+                  lineHeight: chatInputMetrics.lineHeight,
+                  fontFamily: "inherit",
+                  minHeight: chatInputMetrics.textAreaMinHeight,
+                  maxHeight: textAreaMaxHeight,
+                  overflow: "auto",
+                }}
+                data-hide-v-scrollbar
+              />
+
+              {isStreaming && (
+                <SendModeActions
+                  enabled={canQueue}
+                  onSteer={onSteer ? () => sendQueued("steer") : undefined}
+                  onQueue={() => sendQueued("followup")}
+                />
+              )}
+              {isStreaming ? (
+                <Tooltip content={t("Stop")}>
+                  <button
+                    data-hit
+                    data-hit-surface
+                    type="button"
+                    onClick={onAbort}
+                    disabled={disabled}
+                    aria-label={t("Stop")}
+                    style={{
+                      flexShrink: 0,
+                      alignSelf: "flex-end",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: chatInputMetrics.sendButton,
+                      height: chatInputMetrics.sendButton,
+                      padding: 0,
+                      background: "var(--error)",
+                      border: "none",
+                      borderRadius: "50%",
+                      color: "#fff",
+                      cursor: disabled ? "not-allowed" : "pointer",
+                      opacity: disabled ? 0.6 : 1,
+                      boxShadow: "var(--elevation-1)",
+                      transition: "background var(--dur-base), box-shadow var(--dur-base)",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!disabled) e.currentTarget.style.background = "color-mix(in srgb, var(--error) 85%, #000)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "var(--error)";
+                    }}
+                  >
+                    <svg
+                      width={chatInputMetrics.stopIcon}
+                      height={chatInputMetrics.stopIcon}
+                      viewBox="0 0 10 10"
+                      fill="none"
+                    >
+                      <rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" />
+                    </svg>
+                  </button>
+                </Tooltip>
+              ) : (
                 <button
                   data-hit
                   data-hit-surface
-                  type="button"
-                  onClick={onAbort}
-                  disabled={disabled}
-                  aria-label={t("Stop")}
+                  onClick={handleSend}
+                  disabled={!canSend}
+                  aria-label={t("Send")}
                   style={{
                     flexShrink: 0,
                     alignSelf: "flex-end",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
-                    background: "var(--error)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: chatInputMetrics.sendButton,
+                    height: chatInputMetrics.sendButton,
+                    padding: 0,
+                    background: canSend ? "var(--accent)" : "var(--bg-panel)",
                     border: "none",
                     borderRadius: "50%",
-                    color: "#fff",
-                    cursor: disabled ? "not-allowed" : "pointer",
-                    opacity: disabled ? 0.6 : 1,
-                    boxShadow: "var(--elevation-1)",
+                    color: canSend ? "#fff" : "var(--text-dim)",
+                    cursor: canSend ? "pointer" : "not-allowed",
+                    boxShadow: canSend ? "var(--elevation-1)" : "none",
                     transition: "background var(--dur-base), box-shadow var(--dur-base)",
                   }}
-                  onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.background = "color-mix(in srgb, var(--error) 85%, #000)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "var(--error)"; }}
                 >
-                  <svg width={chatInputMetrics.stopIcon} height={chatInputMetrics.stopIcon} viewBox="0 0 10 10" fill="none">
-                    <rect x="1.5" y="1.5" width="7" height="7" rx="1.5" fill="currentColor" />
+                  <svg
+                    width={chatInputMetrics.sendIcon}
+                    height={chatInputMetrics.sendIcon}
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="8" y1="13" x2="8" y2="4" />
+                    <polyline points="4 7.5 8 3.5 12 7.5" />
                   </svg>
                 </button>
-              </Tooltip>
-            ) : (
-              <button
-                data-hit
-                data-hit-surface
-                onClick={handleSend}
-                disabled={!canSend}
-                aria-label={t("Send")}
-                style={{
-                  flexShrink: 0,
-                  alignSelf: "flex-end",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  width: chatInputMetrics.sendButton, height: chatInputMetrics.sendButton, padding: 0,
-                  background: canSend ? "var(--accent)" : "var(--bg-panel)",
-                  border: "none",
-                  borderRadius: "50%",
-                  color: canSend ? "#fff" : "var(--text-dim)",
-                  cursor: canSend ? "pointer" : "not-allowed",
-                  boxShadow: canSend ? "var(--elevation-1)" : "none",
-                  transition: "background var(--dur-base), box-shadow var(--dur-base)",
-                }}
-              >
-                <svg width={chatInputMetrics.sendIcon} height={chatInputMetrics.sendIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="8" y1="13" x2="8" y2="4" />
-                  <polyline points="4 7.5 8 3.5 12 7.5" />
-                </svg>
-              </button>
-            )}
+              )}
+            </div>
           </div>
-        </div>
         </CollapsiblePanel>
-        {slashMenu && (slashMenuOpen && slashQuery || mentionMenuOpen && mentionQuery) && !hideToolbar && (
+        {slashMenu && ((slashMenuOpen && slashQuery) || (mentionMenuOpen && mentionQuery)) && !hideToolbar && (
           <div style={{ position: "relative" }}>
             {slashMenuOpen && slashQuery && (
-              <div style={{
-                position: "absolute", bottom: `calc(100% + ${chatInputMetrics.menuOffset}px)`, left: 0,
-                zIndex: 200, width: "min(560px, 100%)",
-                background: "var(--bg)", border: "1px solid var(--border)",
-                borderRadius: "var(--radius-sm)", boxShadow: "var(--elevation-prominent)",
-                overflow: "hidden",
-              }}>
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: `calc(100% + ${chatInputMetrics.menuOffset}px)`,
+                  left: 0,
+                  zIndex: 200,
+                  width: "min(560px, 100%)",
+                  background: "var(--bg)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-sm)",
+                  boxShadow: "var(--elevation-prominent)",
+                  overflow: "hidden",
+                }}
+              >
                 <SlashCommandMenu
                   items={visibleSlashResources}
                   activeIndex={slashActiveIndex}
@@ -789,13 +914,21 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               </div>
             )}
             {mentionMenuOpen && mentionQuery && (
-              <div style={{
-                position: "absolute", bottom: `calc(100% + ${chatInputMetrics.menuOffset}px)`, left: 0,
-                zIndex: 200, width: "min(560px, 100%)", maxHeight: 320,
-                background: "var(--bg)", border: "1px solid var(--border)",
-                borderRadius: "var(--radius-sm)", boxShadow: "var(--elevation-prominent)",
-                overflow: "auto",
-              }}>
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: `calc(100% + ${chatInputMetrics.menuOffset}px)`,
+                  left: 0,
+                  zIndex: 200,
+                  width: "min(560px, 100%)",
+                  maxHeight: 320,
+                  background: "var(--bg)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-sm)",
+                  boxShadow: "var(--elevation-prominent)",
+                  overflow: "auto",
+                }}
+              >
                 <FileMentionMenu
                   items={visibleMentionEntries}
                   activeIndex={mentionActiveIndex}
@@ -853,17 +986,19 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             showNotifyPicker={showNotifyPicker}
             notifyChannelId={notifyChannelId}
             onNotifyChannelChange={onNotifyChannelChange}
-            voiceInput={voiceInputSupported && !voiceInputInShellBar
-              ? {
-                phase: voiceInput.phase,
-                elapsedMs: voiceInput.elapsedMs,
-                level: voiceInput.level,
-                disabled,
-                onToggle: () => {
-                  void voiceInput.toggle();
-                },
-              }
-              : null}
+            voiceInput={
+              voiceInputSupported && !voiceInputInShellBar
+                ? {
+                    phase: voiceInput.phase,
+                    elapsedMs: voiceInput.elapsedMs,
+                    level: voiceInput.level,
+                    disabled,
+                    onToggle: () => {
+                      void voiceInput.toggle();
+                    },
+                  }
+                : null
+            }
           />
         )}
       </div>

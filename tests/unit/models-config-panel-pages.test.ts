@@ -39,22 +39,13 @@ beforeEach(() => {
 describe("models config page stacks", () => {
   it("keeps the browse page underneath every form", () => {
     openModelsConfigModel("openai", 2);
-    expect(modelsConfigPanel.pages()).toEqual([
-      root,
-      { kind: "model", providerName: "openai", index: 2 },
-    ]);
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "model", providerName: "openai", index: 2 }]);
 
     openModelsConfigAddModelName("anthropic");
-    expect(modelsConfigPanel.pages()).toEqual([
-      root,
-      { kind: "addModelName", providerName: "anthropic" },
-    ]);
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "addModelName", providerName: "anthropic" }]);
 
     openModelsConfigFillModel("openai", 1);
-    expect(modelsConfigPanel.pages()).toEqual([
-      root,
-      { kind: "fillModel", providerName: "openai", index: 1 },
-    ]);
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "fillModel", providerName: "openai", index: 1 }]);
   });
 
   it("replaces the form in place when moving between forms", () => {
@@ -87,10 +78,7 @@ describe("models config page stacks", () => {
       maxTokens: 1,
     });
 
-    expect(modelsConfigPanel.pages()).toEqual([
-      root,
-      { kind: "model", providerName: "openai", index: 1 },
-    ]);
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "model", providerName: "openai", index: 1 }]);
   });
 });
 

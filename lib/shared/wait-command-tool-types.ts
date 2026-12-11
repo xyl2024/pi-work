@@ -32,9 +32,7 @@ export function waitCommandStatusText(
     case "running":
       return translate("Still running");
     case "cancelled":
-      return exitCode === null
-        ? translate("Cancelled")
-        : translate("Cancelled (exit code {code})", { code: exitCode });
+      return exitCode === null ? translate("Cancelled") : translate("Cancelled (exit code {code})", { code: exitCode });
     case "exited":
       return exitCode === null ? translate("Exited") : translate("Exited with code {code}", { code: exitCode });
   }

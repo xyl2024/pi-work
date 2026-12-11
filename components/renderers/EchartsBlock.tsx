@@ -17,17 +17,14 @@ function loadLib(): Promise<typeof echarts> {
 
 export function readThemeBg(isDark: boolean): string {
   if (typeof document === "undefined") return isDark ? "#1a1a1a" : "#ffffff";
-  const v = getComputedStyle(document.documentElement)
-    .getPropertyValue("--bg")
-    .trim();
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
   return v || (isDark ? "#1a1a1a" : "#ffffff");
 }
 
 async function evalOption(code: string, lib: typeof echarts): Promise<unknown> {
   try {
     return new Function("echarts", `return (${code})`)(lib);
-  } catch {
-  }
+  } catch {}
   return new Function(
     "echarts",
     `return (async () => { ${code}\n;return typeof option !== "undefined" ? option : undefined; })();`,
@@ -231,15 +228,7 @@ export function EchartsBlock({ code, isStreaming }: Props) {
   );
 }
 
-function EchartsFullscreen({
-  lib,
-  option,
-  isDark,
-}: {
-  lib: typeof echarts;
-  option: object;
-  isDark: boolean;
-}) {
+function EchartsFullscreen({ lib, option, isDark }: { lib: typeof echarts; option: object; isDark: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { preset } = useTheme();
   useEffect(() => {
@@ -253,8 +242,7 @@ function EchartsFullscreen({
         ...(option as echarts.EChartsCoreOption),
       };
       chart.setOption(merged);
-    } catch {
-    }
+    } catch {}
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
     return () => {
@@ -351,11 +339,7 @@ function Header({
         >
           ↓
         </HeaderButton>
-        <HeaderButton
-          onClick={onCopy}
-          ariaLabel={t("copy")}
-          title={t("copy")}
-        >
+        <HeaderButton onClick={onCopy} ariaLabel={t("copy")} title={t("copy")}>
           {copied ? t("copied") : t("copy")}
         </HeaderButton>
       </div>

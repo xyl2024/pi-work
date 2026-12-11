@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(), getModel: vi.fn(), getAuth: vi.fn(), streamSimple: vi.fn(),
+  create: vi.fn(),
+  getModel: vi.fn(),
+  getAuth: vi.fn(),
+  streamSimple: vi.fn(),
 }));
 vi.mock("@earendil-works/pi-coding-agent", () => ({ ModelRuntime: { create: mocks.create } }));
 import { redactConnectionDiagnostics, testModelConnection } from "@/lib/server/model-connection-test";
@@ -18,11 +21,14 @@ beforeEach(() => {
 
 describe("model connection diagnostics", () => {
   it("redacts nested credentials, known secrets, bearer values and URL tokens", () => {
-    const result = redactConnectionDiagnostics({
-      headers: { Authorization: "secret", "set-cookie": "session=value" },
-      nested: { api_key: "secret", refreshToken: "secret" },
-      error: "echo test-secret Bearer abc123 https://example.com?token=abc&foo=bar",
-    }, ["test-secret"]);
+    const result = redactConnectionDiagnostics(
+      {
+        headers: { Authorization: "secret", "set-cookie": "session=value" },
+        nested: { api_key: "secret", refreshToken: "secret" },
+        error: "echo test-secret Bearer abc123 https://example.com?token=abc&foo=bar",
+      },
+      ["test-secret"],
+    );
     expect(result).not.toContain("test-secret");
     expect(result).not.toContain("abc123");
     expect(result).not.toContain("token=abc");
@@ -36,8 +42,14 @@ describe("model connection diagnostics", () => {
       options.onResponse({ status: 200, headers: { "request-id": "req-123", "set-cookie": "private" } });
       options.onProviderStreamEvent({ delta: "OK" });
       return {
-        async *[Symbol.asyncIterator]() { yield { type: "text_delta", delta: "OK" }; },
-        result: async () => ({ content: [{ type: "text", text: "OK" }], stopReason: "stop", usage: { input: 10, output: 1 } }),
+        async *[Symbol.asyncIterator]() {
+          yield { type: "text_delta", delta: "OK" };
+        },
+        result: async () => ({
+          content: [{ type: "text", text: "OK" }],
+          stopReason: "stop",
+          usage: { input: 10, output: 1 },
+        }),
       };
     });
     const result = await testModelConnection("test", "model", new AbortController().signal);

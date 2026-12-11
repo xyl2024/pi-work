@@ -29,9 +29,7 @@ describe("runningSessionsPayload", () => {
       ],
     );
 
-    expect(payload.active).toEqual([
-      { id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" },
-    ]);
+    expect(payload.active).toEqual([{ id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" }]);
   });
 
   it("keeps every registry entry in sessions so stale running flags can be corrected", () => {
@@ -51,14 +49,14 @@ describe("runningSessionsPayload", () => {
 
   it("falls back to the first message, then to a short id stub for untitled sessions", () => {
     const payload = runningSessionsPayload(
-      [{ id: "gamma", running: true }, { id: "delta-0123456789abcdef", running: true }],
+      [
+        { id: "gamma", running: true },
+        { id: "delta-0123456789abcdef", running: true },
+      ],
       [session("gamma", { firstMessage: "  write the spec  " })],
     );
 
-    expect(payload.active.map((row) => row.title)).toEqual([
-      "write the spec",
-      "delta-012345",
-    ]);
+    expect(payload.active.map((row) => row.title)).toEqual(["write the spec", "delta-012345"]);
     expect(payload.active[1].cwd).toBe("");
   });
 });
@@ -86,8 +84,6 @@ describe("runningSessionsSnapshot", () => {
     expect(snapshot.byId.get("alpha")).toBe(true);
     expect(snapshot.byId.get("beta")).toBe(false);
     expect(snapshot.count).toBe(1);
-    expect(snapshot.active).toEqual([
-      { id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" },
-    ]);
+    expect(snapshot.active).toEqual([{ id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" }]);
   });
 });

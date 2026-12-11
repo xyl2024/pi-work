@@ -34,11 +34,28 @@ export function SubagentCard({
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: 12,
+              color: "var(--text)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {profile.name}
           </span>
           {profile.builtin && (
-            <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 4, border: "1px solid var(--border)", color: "var(--text-dim)" }}>
+            <span
+              style={{
+                fontSize: 9,
+                padding: "1px 5px",
+                borderRadius: 4,
+                border: "1px solid var(--border)",
+                color: "var(--text-dim)",
+              }}
+            >
               {t("Built-in")}
             </span>
           )}
@@ -56,8 +73,20 @@ export function SubagentCard({
         >
           {profile.description}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2, fontSize: 10, color: "var(--text-dim)", flexWrap: "wrap" }}>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180 }}>{modelLabel}</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            marginTop: 2,
+            fontSize: 10,
+            color: "var(--text-dim)",
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180 }}>
+            {modelLabel}
+          </span>
           <span>·</span>
           <span>{profile.thinkingLevel}</span>
           <span>·</span>

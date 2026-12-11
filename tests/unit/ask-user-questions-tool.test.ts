@@ -19,15 +19,11 @@ const params = { questions };
 
 const ctx = {} as Parameters<NonNullable<ReturnType<typeof buildAskUserQuestionsTool>[number]["execute"]>>[4];
 
-const execute = (
-  tool: ReturnType<typeof buildAskUserQuestionsTool>[number],
-  toolCallId = "call-1",
-) => tool.execute!(toolCallId, params, undefined, undefined, ctx);
+const execute = (tool: ReturnType<typeof buildAskUserQuestionsTool>[number], toolCallId = "call-1") =>
+  tool.execute!(toolCallId, params, undefined, undefined, ctx);
 
 const textOf = (result: { content: unknown }): string =>
-  (result.content as Array<{ type: string; text?: string }>)
-    .map((part) => part.text ?? "")
-    .join("");
+  (result.content as Array<{ type: string; text?: string }>).map((part) => part.text ?? "").join("");
 
 describe("ask_user_questions posting questions", () => {
   it("resolves right away and marks the batch as finished", async () => {

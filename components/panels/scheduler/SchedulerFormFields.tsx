@@ -47,7 +47,11 @@ export function SchedulerModelSelect({
 }) {
   return (
     <ExecutionModelSelect
-      value={{ provider: form.provider || null, modelId: form.modelId || null, thinkingLevel: form.thinkingLevel || null }}
+      value={{
+        provider: form.provider || null,
+        modelId: form.modelId || null,
+        thinkingLevel: form.thinkingLevel || null,
+      }}
       meta={meta}
       error={error}
       onChange={(change) => {
@@ -124,10 +128,5 @@ export function SchedulerSandboxPolicySelect({
   value: SandboxPolicy;
   update: (partial: Partial<SchedulerTaskForm>) => void;
 }) {
-  return (
-    <ExecutionSandboxPolicySelect
-      value={value}
-      onChange={(sandboxPolicy) => update({ sandboxPolicy })}
-    />
-  );
+  return <ExecutionSandboxPolicySelect value={value} onChange={(sandboxPolicy) => update({ sandboxPolicy })} />;
 }

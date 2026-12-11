@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AgentMessage,
-  AssistantMessage,
-  ToolResultMessage,
-  UserMessage,
-} from "@/lib/shared/types";
+import type { AgentMessage, AssistantMessage, ToolResultMessage, UserMessage } from "@/lib/shared/types";
 import {
   ASSISTANT_CONVERSATION_PAGE_SIZE,
   projectAssistantConversation,
@@ -64,11 +59,7 @@ describe("projectAssistantConversation ordering", () => {
     const projection = projectAssistantConversation(
       [
         session("later", "2026-02-01T00:00:00.000Z", [user("third"), assistant("fourth")]),
-        session("earlier", "2026-01-01T00:00:00.000Z", [
-          user("first"),
-          assistant("second"),
-          toolResult("call-1"),
-        ]),
+        session("earlier", "2026-01-01T00:00:00.000Z", [user("first"), assistant("second"), toolResult("call-1")]),
       ],
       { defaultCwd: DEFAULT_CWD },
     );
@@ -130,11 +121,9 @@ describe("projectAssistantConversation paging", () => {
     expect(texts(oldest.messages)[0]).toBe("a0");
     expect(texts(oldest.messages).at(-1)).toBe("a19");
 
-    expect([
-      ...texts(oldest.messages),
-      ...texts(previous.messages),
-      ...texts(latest.messages),
-    ]).toEqual(texts(projection.messages));
+    expect([...texts(oldest.messages), ...texts(previous.messages), ...texts(latest.messages)]).toEqual(
+      texts(projection.messages),
+    );
   });
 });
 

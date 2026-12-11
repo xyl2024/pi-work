@@ -59,9 +59,28 @@ export function parseCronToState(cron: string): ScheduleState {
   const base = defaultState();
 
   if (parts.length === 7 && parts[0] === "0" && parts[5] === "*" && /^\d{4}$/.test(parts[6])) {
-    const [y, mon, d, h, m] = [Number(parts[6]), Number(parts[4]), Number(parts[3]), Number(parts[2]), Number(parts[1])];
-    if (Number.isInteger(y) && Number.isInteger(mon) && Number.isInteger(d) && Number.isInteger(h) && Number.isInteger(m)
-      && mon >= 1 && mon <= 12 && d >= 1 && d <= 31 && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+    const [y, mon, d, h, m] = [
+      Number(parts[6]),
+      Number(parts[4]),
+      Number(parts[3]),
+      Number(parts[2]),
+      Number(parts[1]),
+    ];
+    if (
+      Number.isInteger(y) &&
+      Number.isInteger(mon) &&
+      Number.isInteger(d) &&
+      Number.isInteger(h) &&
+      Number.isInteger(m) &&
+      mon >= 1 &&
+      mon <= 12 &&
+      d >= 1 &&
+      d <= 31 &&
+      h >= 0 &&
+      h <= 23 &&
+      m >= 0 &&
+      m <= 59
+    ) {
       return { ...base, mode: "once", date: `${y}-${pad(mon)}-${pad(d)}`, time: `${pad(h)}:${pad(m)}` };
     }
   }
@@ -109,7 +128,10 @@ export function stateToCron(state: ScheduleState): string {
 function dowStr(days: number[]): string {
   if (days.length === 0) return "*";
   if (days.length === 7) return "*";
-  return days.slice().sort((a, b) => a - b).join(",");
+  return days
+    .slice()
+    .sort((a, b) => a - b)
+    .join(",");
 }
 
 const timeInRange = (h: number, m: number) =>
@@ -134,27 +156,30 @@ export function stateValid(state: ScheduleState, now: number): boolean {
 }
 
 const PRESETS: { id: string; cron: string; label: string }[] = [
-  { id: "every-minute",    cron: "* * * * *",   label: "Every minute" },
+  { id: "every-minute", cron: "* * * * *", label: "Every minute" },
   { id: "every-5-minutes", cron: "*/5 * * * *", label: "Every 5 minutes" },
-  { id: "every-15-minutes",cron: "*/15 * * * *",label: "Every 15 minutes" },
-  { id: "every-hour",      cron: "0 * * * *",   label: "Every hour" },
-  { id: "every-6-hours",   cron: "0 */6 * * *", label: "Every 6 hours" },
-  { id: "daily-9am",       cron: "0 9 * * *",   label: "Daily at 09:00" },
-  { id: "weekdays-9am",    cron: "0 9 * * 1-5", label: "Weekdays at 09:00" },
-  { id: "monday-8am",      cron: "0 8 * * 1",   label: "Monday at 08:00" },
+  { id: "every-15-minutes", cron: "*/15 * * * *", label: "Every 15 minutes" },
+  { id: "every-hour", cron: "0 * * * *", label: "Every hour" },
+  { id: "every-6-hours", cron: "0 */6 * * *", label: "Every 6 hours" },
+  { id: "daily-9am", cron: "0 9 * * *", label: "Daily at 09:00" },
+  { id: "weekdays-9am", cron: "0 9 * * 1-5", label: "Weekdays at 09:00" },
+  { id: "monday-8am", cron: "0 8 * * 1", label: "Monday at 08:00" },
 ];
 
-function TimeField({ value, onChange, label }: { value: TimeValue | null; onChange: (v: TimeValue) => void; label: string }) {
+function TimeField({
+  value,
+  onChange,
+  label,
+}: {
+  value: TimeValue | null;
+  onChange: (v: TimeValue) => void;
+  label: string;
+}) {
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <span style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{label}</span>
       <div style={{ width: 130 }}>
-        <TimePicker
-          size="regular"
-          value={value}
-          onChange={(v) => v && onChange(v)}
-          ariaLabel={label}
-        />
+        <TimePicker size="regular" value={value} onChange={(v) => v && onChange(v)} ariaLabel={label} />
       </div>
     </label>
   );
@@ -193,9 +218,7 @@ function DayChips({ days, onChange, invalid }: { days: number[]; onChange: (d: n
           );
         })}
       </div>
-      {invalid && (
-        <span style={{ fontSize: 12, color: "var(--error)" }}>{t("At least one day required")}</span>
-      )}
+      {invalid && <span style={{ fontSize: 12, color: "var(--error)" }}>{t("At least one day required")}</span>}
     </div>
   );
 }
@@ -229,23 +252,47 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
     const next: ScheduleState = {
       ...defaultState(),
       mode,
-      ...(state.mode !== "advanced" ? { h: state.h, m: state.m, days: state.days, hours: state.hours, date: state.date, time: state.time } : {}),
+      ...(state.mode !== "advanced"
+        ? { h: state.h, m: state.m, days: state.days, hours: state.hours, date: state.date, time: state.time }
+        : {}),
     };
-    if (mode === "daily" && parsed.mode === "daily") { next.h = parsed.h; next.m = parsed.m; }
-    if (mode === "weekly" && parsed.mode === "weekly") { next.h = parsed.h; next.m = parsed.m; next.days = parsed.days; }
-    if (mode === "interval" && parsed.mode === "interval") { next.hours = parsed.hours; next.days = parsed.days; }
-    if (mode === "once" && parsed.mode === "once") { next.date = parsed.date; next.time = parsed.time; }
+    if (mode === "daily" && parsed.mode === "daily") {
+      next.h = parsed.h;
+      next.m = parsed.m;
+    }
+    if (mode === "weekly" && parsed.mode === "weekly") {
+      next.h = parsed.h;
+      next.m = parsed.m;
+      next.days = parsed.days;
+    }
+    if (mode === "interval" && parsed.mode === "interval") {
+      next.hours = parsed.hours;
+      next.days = parsed.days;
+    }
+    if (mode === "once" && parsed.mode === "once") {
+      next.date = parsed.date;
+      next.time = parsed.time;
+    }
     setState(next);
     onChange(stateToCron(next), stateValid(next, nowMs));
   };
 
   const advancedValid = useMemo(() => {
-    try { new Cron(value); return true; } catch { return false; }
+    try {
+      new Cron(value);
+      return true;
+    } catch {
+      return false;
+    }
   }, [value]);
 
   const applyPreset = (cron: string) => {
     let valid = true;
-    try { new Cron(cron); } catch { valid = false; }
+    try {
+      new Cron(cron);
+    } catch {
+      valid = false;
+    }
     onChange(cron, valid);
   };
 
@@ -321,7 +368,11 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
             value={timeInRange(state.h, state.m) ? { h: state.h, m: state.m } : null}
             onChange={(v) => patch({ ...state, mode: "weekly", h: v.h, m: v.m })}
           />
-          <DayChips days={state.days} invalid={state.days.length === 0} onChange={(days) => patch({ ...state, mode: "weekly", days })} />
+          <DayChips
+            days={state.days}
+            invalid={state.days.length === 0}
+            onChange={(days) => patch({ ...state, mode: "weekly", days })}
+          />
         </div>
       )}
 
@@ -338,7 +389,11 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
             />
             <span style={{ fontSize: 12, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{t("Hours")}</span>
           </label>
-          <DayChips days={state.days} invalid={state.days.length === 0} onChange={(days) => patch({ ...state, mode: "interval", days })} />
+          <DayChips
+            days={state.days}
+            invalid={state.days.length === 0}
+            onChange={(days) => patch({ ...state, mode: "interval", days })}
+          />
         </div>
       )}
 
@@ -356,7 +411,11 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
                     return;
                   }
                   const d = new Date(ts);
-                  patch({ ...state, mode: "once", date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` });
+                  patch({
+                    ...state,
+                    mode: "once",
+                    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+                  });
                 }}
                 min={startOfToday()}
                 ariaLabel={t("Date")}
@@ -382,7 +441,11 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
             onChange={(e) => {
               const v = e.target.value;
               let valid = true;
-              try { new Cron(v); } catch { valid = false; }
+              try {
+                new Cron(v);
+              } catch {
+                valid = false;
+              }
               onChange(v, valid);
             }}
             style={{
@@ -434,9 +497,7 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <code
             style={
-              cronValid
-                ? codePillStyle
-                : { ...codePillStyle, background: "var(--error-bg)", color: "var(--error)" }
+              cronValid ? codePillStyle : { ...codePillStyle, background: "var(--error-bg)", color: "var(--error)" }
             }
           >
             {value}
@@ -447,7 +508,8 @@ export function CronBuilder({ value, onChange, showPreview = true }: CronBuilder
         {showPreview && (
           <>
             <div>
-              <span style={{ fontWeight: 600, color: "var(--text)" }}>{t("Description:")}</span> {describeCron(value, locale).text}
+              <span style={{ fontWeight: 600, color: "var(--text)" }}>{t("Description:")}</span>{" "}
+              {describeCron(value, locale).text}
             </div>
             {upcoming.length > 0 ? (
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontFamily: "var(--font-mono)" }}>

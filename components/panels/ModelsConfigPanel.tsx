@@ -30,13 +30,7 @@ import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
 import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
 import styles from "./models-config/models-config.module.css";
 
-export function ModelsConfigPanel({
-  onExit,
-  visible = true,
-}: {
-  onExit?: () => void;
-  visible?: boolean;
-}) {
+export function ModelsConfigPanel({ onExit, visible = true }: { onExit?: () => void; visible?: boolean }) {
   const { t } = useI18n();
   const { view, pages } = useModelsConfigPanel();
   useModelsConfigAutosave();
@@ -74,18 +68,30 @@ export function ModelsConfigPanel({
             ) : null
           }
           list={<ModelsConfigProviderList />}
-          detail={(onBack) => connectionPage ? (
-            <div className={styles.scrollArea}>
-              {onBack && (
-                <button type="button" onClick={onBack} aria-label={t("Back")} className={styles.connectionBack}>
-                  <ArrowLeftIcon width={14} height={14} aria-hidden="true" />{t("Providers")}
-                </button>
-              )}
-              {renderForm(connectionPage)}
-            </div>
-          ) : <ModelsConfigProviderDetail onBack={onBack} />}
+          detail={(onBack) =>
+            connectionPage ? (
+              <div className={styles.scrollArea}>
+                {onBack && (
+                  <button type="button" onClick={onBack} aria-label={t("Back")} className={styles.connectionBack}>
+                    <ArrowLeftIcon width={14} height={14} aria-hidden="true" />
+                    {t("Providers")}
+                  </button>
+                )}
+                {renderForm(connectionPage)}
+              </div>
+            ) : (
+              <ModelsConfigProviderDetail onBack={onBack} />
+            )
+          }
           hasDetail={connectionPage !== null || selected !== null}
-          onClearDetail={connectionPage ? () => { clearModelsConfigProvider(); backToBrowse(); } : clearModelsConfigProvider}
+          onClearDetail={
+            connectionPage
+              ? () => {
+                  clearModelsConfigProvider();
+                  backToBrowse();
+                }
+              : clearModelsConfigProvider
+          }
           onExit={onExit}
           visible={visible}
           focusKey={`${page.kind}:${connectionPage?.providerId ?? selected?.name ?? ""}`}
@@ -101,7 +107,13 @@ function renderForm(page: ModelsConfigFormPage) {
     case "provider":
       return <ModelsConfigProviderFormPage key={page.name} name={page.name} />;
     case "model":
-      return <ModelsConfigModelPage key={`${page.providerName}:${page.index}`} providerName={page.providerName} index={page.index} />;
+      return (
+        <ModelsConfigModelPage
+          key={`${page.providerName}:${page.index}`}
+          providerName={page.providerName}
+          index={page.index}
+        />
+      );
     case "oauth":
       return <ModelsConfigOAuthPage key={page.providerId} providerId={page.providerId} />;
     case "apikey":

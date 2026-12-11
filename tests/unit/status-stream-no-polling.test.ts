@@ -91,15 +91,16 @@ describe("the status bar snapshot", () => {
   it("does not spawn git, and is not the source of pushed state", () => {
     const source = read("app/api/status-bar/route.ts");
     expect(source).not.toContain("readGitSummary");
-    expect(source).not.toContain("summarize(\"today\"");
+    expect(source).not.toContain('summarize("today"');
     expect(source).not.toContain("listChannels");
   });
 });
 
 describe("no polling cadence module is left behind", () => {
   it("keeps the scheduler cadence out of the source tree", () => {
-    const matches = [...sourceFiles("lib"), ...sourceFiles("hooks"), ...sourceFiles("components")]
-      .filter((file) => read(file).includes("scheduler-cadence"));
+    const matches = [...sourceFiles("lib"), ...sourceFiles("hooks"), ...sourceFiles("components")].filter((file) =>
+      read(file).includes("scheduler-cadence"),
+    );
     expect(matches).toEqual([]);
   });
 });

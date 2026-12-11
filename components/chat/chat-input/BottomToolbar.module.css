@@ -5,7 +5,9 @@
   color: var(--text-muted);
   font-family: inherit;
   overflow: hidden;
-  transition: background var(--dur-base), color var(--dur-base);
+  transition:
+    background var(--dur-base),
+    color var(--dur-base);
 }
 
 .button:disabled {

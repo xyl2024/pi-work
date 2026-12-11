@@ -102,8 +102,6 @@ export function filterModelsConfigShelfSections(
   });
 }
 
-export function countModelsConfigShelfRows(
-  sections: readonly ModelsConfigShelfSection[],
-): number {
+export function countModelsConfigShelfRows(sections: readonly ModelsConfigShelfSection[]): number {
   return sections.reduce((total, section) => total + section.rows.length, 0);
 }

@@ -12,13 +12,7 @@ interface RightBarButtonProps {
   icon?: ReactNode;
 }
 
-export function RightBarButton({
-  label,
-  onClick,
-  active = false,
-  disabled = false,
-  icon,
-}: RightBarButtonProps) {
+export function RightBarButton({ label, onClick, active = false, disabled = false, icon }: RightBarButtonProps) {
   const buttonClass = [styles.button, active ? styles.active : ""].filter(Boolean).join(" ");
 
   return (

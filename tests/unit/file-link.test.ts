@@ -107,20 +107,18 @@ describe("resolveFileLink", () => {
 
 describe("resolveMarkdownImageSrc", () => {
   it("turns an absolute file path into a file API url", () => {
-    expect(resolveMarkdownImageSrc("/home/me/proj/shot.png", CWD))
-      .toBe("/api/files/home/me/proj/shot.png?type=read");
+    expect(resolveMarkdownImageSrc("/home/me/proj/shot.png", CWD)).toBe("/api/files/home/me/proj/shot.png?type=read");
   });
 
   it("resolves a relative path against the base dir", () => {
-    expect(resolveMarkdownImageSrc("./docs/shot.png", CWD))
-      .toBe("/api/files/home/me/proj/docs/shot.png?type=read");
-    expect(resolveMarkdownImageSrc("shot.png", CWD))
-      .toBe("/api/files/home/me/proj/shot.png?type=read");
+    expect(resolveMarkdownImageSrc("./docs/shot.png", CWD)).toBe("/api/files/home/me/proj/docs/shot.png?type=read");
+    expect(resolveMarkdownImageSrc("shot.png", CWD)).toBe("/api/files/home/me/proj/shot.png?type=read");
   });
 
   it("encodes spaces and other unsafe segments", () => {
-    expect(resolveMarkdownImageSrc("/home/me/my proj/shot 1.png"))
-      .toBe("/api/files/home/me/my%20proj/shot%201.png?type=read");
+    expect(resolveMarkdownImageSrc("/home/me/my proj/shot 1.png")).toBe(
+      "/api/files/home/me/my%20proj/shot%201.png?type=read",
+    );
   });
 
   it("passes through web urls and data urls", () => {
@@ -130,13 +128,13 @@ describe("resolveMarkdownImageSrc", () => {
   });
 
   it("keeps an already resolved file api url", () => {
-    expect(resolveMarkdownImageSrc("/api/files/home/me/proj/shot.png?type=read"))
-      .toBe("/api/files/home/me/proj/shot.png?type=read");
+    expect(resolveMarkdownImageSrc("/api/files/home/me/proj/shot.png?type=read")).toBe(
+      "/api/files/home/me/proj/shot.png?type=read",
+    );
   });
 
   it("supports a Windows absolute path", () => {
-    expect(resolveMarkdownImageSrc("C:\\Users\\me\\shot.png"))
-      .toBe("/api/files/C%3A/Users/me/shot.png?type=read");
+    expect(resolveMarkdownImageSrc("C:\\Users\\me\\shot.png")).toBe("/api/files/C%3A/Users/me/shot.png?type=read");
   });
 
   it("leaves a relative path alone when there is no base dir", () => {

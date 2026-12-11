@@ -32,7 +32,17 @@ export function ChannelFormPage() {
   const canCreate = !busy && nameDraft.trim().length > 0;
 
   return (
-    <div style={{ height: "100%", minHeight: 0, overflowY: "auto", padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
+    <div
+      style={{
+        height: "100%",
+        minHeight: 0,
+        overflowY: "auto",
+        padding: 24,
+        display: "flex",
+        flexDirection: "column",
+        gap: 18,
+      }}
+    >
       <div style={{ width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: 8 }}>
         <label style={{ fontSize: 12, color: "var(--text-muted)" }} htmlFor="channel-name">
           {t("channels.channelName")}
@@ -41,10 +51,20 @@ export function ChannelFormPage() {
           id="channel-name"
           value={nameDraft}
           onChange={(e) => setChannelsNameDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && canCreate) void create(); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && canCreate) void create();
+          }}
           autoFocus
           maxLength={50}
-          style={{ padding: "7px 10px", fontSize: 13, border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--bg)", color: "var(--text)", fontFamily: "inherit" }}
+          style={{
+            padding: "7px 10px",
+            fontSize: 13,
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            background: "var(--bg)",
+            color: "var(--text)",
+            fontFamily: "inherit",
+          }}
         />
       </div>
 
@@ -58,7 +78,18 @@ export function ChannelFormPage() {
           type="button"
           onClick={() => void create()}
           disabled={!canCreate}
-          style={{ padding: "7px 16px", background: "var(--accent)", color: "#fff", border: "none", borderRadius: "var(--radius-sm)", fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: canCreate ? "pointer" : "not-allowed", opacity: canCreate ? 1 : 0.6 }}
+          style={{
+            padding: "7px 16px",
+            background: "var(--accent)",
+            color: "#fff",
+            border: "none",
+            borderRadius: "var(--radius-sm)",
+            fontSize: 13,
+            fontWeight: 600,
+            fontFamily: "inherit",
+            cursor: canCreate ? "pointer" : "not-allowed",
+            opacity: canCreate ? 1 : 0.6,
+          }}
         >
           {busy ? t("channels.creating") : t("Create")}
         </button>
@@ -66,7 +97,16 @@ export function ChannelFormPage() {
           type="button"
           onClick={discardChannelForm}
           disabled={busy}
-          style={{ padding: "7px 16px", background: "transparent", color: "var(--text-muted)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 13, fontFamily: "inherit", cursor: busy ? "not-allowed" : "pointer" }}
+          style={{
+            padding: "7px 16px",
+            background: "transparent",
+            color: "var(--text-muted)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            fontSize: 13,
+            fontFamily: "inherit",
+            cursor: busy ? "not-allowed" : "pointer",
+          }}
         >
           {t("channels.discard")}
         </button>

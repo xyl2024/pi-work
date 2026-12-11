@@ -151,7 +151,8 @@ export function ExecutionModelSelect({
   const isUnselected = !value.provider || !value.modelId;
   const current = options.find((o) => o.provider === value.provider && o.id === value.modelId);
   const pickerModel = useMemo(
-    () => (isUnselected || !value.provider || !value.modelId ? null : { provider: value.provider, modelId: value.modelId }),
+    () =>
+      isUnselected || !value.provider || !value.modelId ? null : { provider: value.provider, modelId: value.modelId },
     [isUnselected, value.provider, value.modelId],
   );
   const [open, setOpen] = useState(false);
@@ -160,14 +161,21 @@ export function ExecutionModelSelect({
   return (
     <ExecutionFieldShell label={t("Model")} error={error} hint={hint}>
       <div style={{ position: "relative" }}>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          style={pillTriggerStyle(open)}
-        >
+        <button type="button" onClick={() => setOpen(true)} style={pillTriggerStyle(open)}>
           <ProviderIcon id={triggerIconId ?? ""} size={12} fallback={<ProviderGearIcon size={11} />} />
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
-            {isUnselected ? emptyLabel ?? t("Select a model") : current?.name ?? `${value.provider}/${value.modelId}`}
+          <span
+            style={{
+              flex: 1,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              textAlign: "left",
+              minWidth: 0,
+            }}
+          >
+            {isUnselected
+              ? (emptyLabel ?? t("Select a model"))
+              : (current?.name ?? `${value.provider}/${value.modelId}`)}
           </span>
         </button>
         <ModelPickerModal
@@ -180,10 +188,7 @@ export function ExecutionModelSelect({
             const nextAvailable = meta?.thinkingLevels[`${provider}:${modelId}`] ?? null;
             const currentLevel = value.thinkingLevel;
             if (currentLevel && (THINKING_LEVEL_ORDER as readonly string[]).includes(currentLevel)) {
-              const nextLevel = pickClosestAvailableThinkingLevel(
-                currentLevel as ThinkingLevelOption,
-                nextAvailable,
-              );
+              const nextLevel = pickClosestAvailableThinkingLevel(currentLevel as ThinkingLevelOption, nextAvailable);
               if (nextLevel !== currentLevel) change.thinkingLevel = nextLevel;
             }
             onChange(change);
@@ -221,7 +226,7 @@ export function ExecutionThinkingSelect({
     ? currentMapped != null && currentMapped !== current
       ? currentMapped
       : current
-    : emptyLabel ?? t("Select a thinking level");
+    : (emptyLabel ?? t("Select a thinking level"));
 
   return (
     <ExecutionFieldShell label={t("Thinking level")} error={error} hint={hint}>
@@ -237,7 +242,16 @@ export function ExecutionThinkingSelect({
           }}
         >
           <LightbulbIcon size={11} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
+          <span
+            style={{
+              flex: 1,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              textAlign: "left",
+              minWidth: 0,
+            }}
+          >
             {displayLabel}
           </span>
         </button>
@@ -257,10 +271,14 @@ export function ExecutionThinkingSelect({
                 style={dropdownOptionStyle(active)}
               >
                 <CheckOrGap active={active} />
-                <span style={{ width: 8, height: 8, borderRadius: "50%", background: THINKING_COLOR[lvl], flexShrink: 0 }} />
+                <span
+                  style={{ width: 8, height: 8, borderRadius: "50%", background: THINKING_COLOR[lvl], flexShrink: 0 }}
+                />
                 <span style={{ flex: 1 }}>{label}</span>
                 {mappedVal != null && mappedVal !== lvl && (
-                  <span style={{ fontSize: 12, color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>({lvl})</span>
+                  <span style={{ fontSize: 12, color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>
+                    ({lvl})
+                  </span>
                 )}
               </button>
             );
@@ -311,7 +329,16 @@ export function ExecutionToolsSelect({
       <div ref={rootRef} style={{ position: "relative" }}>
         <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
           <PuzzleIcon size={11} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
+          <span
+            style={{
+              flex: 1,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              textAlign: "left",
+              minWidth: 0,
+            }}
+          >
             {triggerLabel}
           </span>
         </button>
@@ -365,14 +392,13 @@ export function ExecutionModelWhitelistSelect({
   const { t } = useI18n();
   const { open, setOpen, rootRef } = useDropdown();
   const options = meta?.modelList ?? [];
-  const selectedKeys = allowed === null
-    ? null
-    : new Set(allowed.map((model) => `${model.provider}:${model.modelId}`));
-  const label = allowed === null
-    ? t("All models")
-    : allowed.length === 0
-      ? t("No models")
-      : t("Custom selection ({count}/{total})", { count: allowed.length, total: options.length });
+  const selectedKeys = allowed === null ? null : new Set(allowed.map((model) => `${model.provider}:${model.modelId}`));
+  const label =
+    allowed === null
+      ? t("All models")
+      : allowed.length === 0
+        ? t("No models")
+        : t("Custom selection ({count}/{total})", { count: allowed.length, total: options.length });
 
   const toggleModel = (provider: string, modelId: string) => {
     const current = allowed ?? options.map((option) => ({ provider: option.provider, modelId: option.id }));
@@ -389,7 +415,16 @@ export function ExecutionModelWhitelistSelect({
     <ExecutionFieldShell label={t("Model whitelist")} error={error}>
       <div ref={rootRef} style={{ position: "relative" }}>
         <button type="button" onClick={() => setOpen((v) => !v)} style={pillTriggerStyle(open)}>
-          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minWidth: 0 }}>
+          <span
+            style={{
+              flex: 1,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              textAlign: "left",
+              minWidth: 0,
+            }}
+          >
             {label}
           </span>
         </button>

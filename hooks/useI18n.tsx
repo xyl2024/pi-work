@@ -28,8 +28,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setLocaleState(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-    }
+    } catch {}
   }, []);
 
   const toggleLocale = useCallback(() => {
@@ -46,25 +45,23 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         setLocaleState("zh");
         document.documentElement.lang = "zh-CN";
       }
-    } catch {
-    }
+    } catch {}
   }, []);
 
   const value = useMemo<I18nContextValue>(() => {
     const interpolate = (template: string, params?: Record<string, string | number>): string => {
       if (!params) return template;
-      return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-        name in params ? String(params[name]) : match,
-      );
+      return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
     };
     return {
       locale,
       setLocale,
       toggleLocale,
       t: (key, params) => {
-        const raw = locale === "zh"
-          ? ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key
-          : EN_TRANSLATIONS[key as keyof typeof EN_TRANSLATIONS] ?? key;
+        const raw =
+          locale === "zh"
+            ? (ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key)
+            : (EN_TRANSLATIONS[key as keyof typeof EN_TRANSLATIONS] ?? key);
         return interpolate(raw, params);
       },
     };

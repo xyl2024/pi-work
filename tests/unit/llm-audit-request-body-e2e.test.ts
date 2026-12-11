@@ -32,9 +32,9 @@ const originalLogFile = process.env.PI_WORK_LOG_FILE;
 process.env.PI_WORK_LOG_FILE = "off";
 
 let fetchCalls: string[] = [];
-let getAuditModelRuntime: typeof import("@/lib/server/llm-audit")["getAuditModelRuntime"];
-let runWithLlmAuditContext: typeof import("@/lib/server/llm-audit")["runWithLlmAuditContext"];
-let getMessageRequestBody: typeof import("@/lib/server/llm-audit-message-body")["getMessageRequestBody"];
+let getAuditModelRuntime: (typeof import("@/lib/server/llm-audit"))["getAuditModelRuntime"];
+let runWithLlmAuditContext: (typeof import("@/lib/server/llm-audit"))["runWithLlmAuditContext"];
+let getMessageRequestBody: (typeof import("@/lib/server/llm-audit-message-body"))["getMessageRequestBody"];
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "pi-work-request-body-e2e-"));

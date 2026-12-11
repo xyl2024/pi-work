@@ -47,10 +47,7 @@ export function ModelsConfigModelPage({ providerName, index }: { providerName: s
           </button>
         </header>
 
-        <ModelFields
-          model={model}
-          onChange={(next) => updateModelsConfigModel(providerName, index, next)}
-        />
+        <ModelFields model={model} onChange={(next) => updateModelsConfigModel(providerName, index, next)} />
 
         <FormRawSection
           summaryJson={summaryJson}

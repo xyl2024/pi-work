@@ -59,7 +59,11 @@ async function settle(): Promise<void> {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    if (container.querySelector("[data-openui-card]") !== null && container.textContent.replace("</>", "").trim() !== "") break;
+    if (
+      container.querySelector("[data-openui-card]") !== null &&
+      container.textContent.replace("</>", "").trim() !== ""
+    )
+      break;
   }
 }
 
@@ -108,7 +112,8 @@ function recordingReply(): { filled: string[]; reply: PiWorkUiReplyHandler } {
   return { filled, reply: { send: (text) => filled.push(text), fill: (text) => filled.push(text) } };
 }
 
-function clickButton(label: string): void {  const target = [...container.querySelectorAll("button")].find((button) => button.textContent === label);
+function clickButton(label: string): void {
+  const target = [...container.querySelectorAll("button")].find((button) => button.textContent === label);
   if (!target) throw new Error(`no button labelled ${label}`);
   act(() => {
     target.click();
@@ -186,21 +191,14 @@ describe("the card lane", () => {
     const message = {
       role: "assistant",
       timestamp: 1,
-      content: [
-        { type: "text", text: "Here is the summary" },
-        uiCall({ action: "render", ui: PROGRAM }),
-      ],
+      content: [{ type: "text", text: "Here is the summary" }, uiCall({ action: "render", ui: PROGRAM })],
     } as unknown as Parameters<typeof MessageView>[0]["message"];
     const toolResults = new Map<string, ToolResultMessage>([
       ["call-1", { role: "toolResult", toolCallId: "call-1", content: [{ type: "text", text: "Accepted" }] }],
     ]);
     await act(async () => {
       root.render(
-        createElement(
-          I18nProvider,
-          null,
-          createElement(MessageView, { message, toolResults, cardsOnly: true }),
-        ),
+        createElement(I18nProvider, null, createElement(MessageView, { message, toolResults, cardsOnly: true })),
       );
     });
     await settle();

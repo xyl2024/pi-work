@@ -20,30 +20,33 @@ export function useSettingsWrite() {
   const toast = useToast();
   const { t } = useI18n();
 
-  const runWrite = useCallback(async ({ next, patch }: SettingsWrite): Promise<boolean> => {
-    const prev = configRef.current;
-    setSettings(next);
-    try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+  const runWrite = useCallback(
+    async ({ next, patch }: SettingsWrite): Promise<boolean> => {
+      const prev = configRef.current;
+      setSettings(next);
+      try {
+        const res = await fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(data.error ?? `HTTP ${res.status}`);
+        }
+        toast.show({ kind: "success", message: t("Settings saved") });
+        return true;
+      } catch (e) {
+        if (prev) setSettings(prev);
+        toast.show({
+          kind: "error",
+          message: e instanceof Error && e.message ? e.message : t("Failed to save settings"),
+        });
+        return false;
       }
-      toast.show({ kind: "success", message: t("Settings saved") });
-      return true;
-    } catch (e) {
-      if (prev) setSettings(prev);
-      toast.show({
-        kind: "error",
-        message: e instanceof Error && e.message ? e.message : t("Failed to save settings"),
-      });
-      return false;
-    }
-  }, [toast, t]);
+    },
+    [toast, t],
+  );
 
   const apply = useCallback(
     (computeNext: (prev: PiWorkConfig) => PiWorkConfig): Promise<boolean> => {

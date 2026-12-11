@@ -42,7 +42,13 @@ const FILTER_LABELS: Record<RunFilter, string> = {
 };
 
 export function TaskRunsTab({
-  runs, loading, filter, onFilterChange, selectedRunId, onSelectRun, onOpenSession,
+  runs,
+  loading,
+  filter,
+  onFilterChange,
+  selectedRunId,
+  onSelectRun,
+  onOpenSession,
 }: Props) {
   const { t } = useI18n();
   const now = useNow(2_000);
@@ -74,7 +80,13 @@ export function TaskRunsTab({
             >
               <span
                 data-running-pulse="true"
-                style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor", display: "inline-block" }}
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: "currentColor",
+                  display: "inline-block",
+                }}
               />
               {t("Task running, auto-refreshing…")}
             </span>
@@ -116,9 +128,7 @@ export function TaskRunsTab({
       <div data-scroll-inset style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         {loading && runs.length === 0 && <RunHint text={t("Loading...")} />}
         {!loading && runs.length === 0 && <RunHint text={t("No runs yet")} />}
-        {!loading && runs.length > 0 && filtered.length === 0 && (
-          <RunHint text={t("No runs match this filter")} />
-        )}
+        {!loading && runs.length > 0 && filtered.length === 0 && <RunHint text={t("No runs match this filter")} />}
         {filtered.map((run) => {
           const expanded = run.id === selectedRunId;
           return (
@@ -291,8 +301,7 @@ function RunOutput({ run }: { run: TaskRun }) {
         <div
           style={{
             fontSize: 13,
-            color:
-              run.status === "timeout" || run.status === "interrupted" ? "var(--warning)" : "var(--error)",
+            color: run.status === "timeout" || run.status === "interrupted" ? "var(--warning)" : "var(--error)",
             fontFamily: "var(--font-mono)",
             background:
               run.status === "timeout" || run.status === "interrupted" ? "var(--warning-bg)" : "var(--error-bg)",

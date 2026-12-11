@@ -131,16 +131,18 @@ const SCHEMA = `
 `;
 
 function migrateTaskColumns(db: Database.Database): void {
-  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>)
-    .map((column) => column.name);
+  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>).map(
+    (column) => column.name,
+  );
   if (columns.includes("subagent_type") && !columns.includes("subagent_name")) {
     db.exec("ALTER TABLE subagent_tasks RENAME COLUMN subagent_type TO subagent_name");
   }
 }
 
 function migrateProfileColumns(db: Database.Database): void {
-  const columns = (db.prepare("PRAGMA table_info(subagent_profiles)").all() as Array<{ name: string }>)
-    .map((column) => column.name);
+  const columns = (db.prepare("PRAGMA table_info(subagent_profiles)").all() as Array<{ name: string }>).map(
+    (column) => column.name,
+  );
   if (!columns.includes("inherit_system_prompt")) {
     db.exec("ALTER TABLE subagent_profiles ADD COLUMN inherit_system_prompt INTEGER NOT NULL DEFAULT 0");
   }
@@ -153,24 +155,27 @@ function migrateProfileColumns(db: Database.Database): void {
 }
 
 function migrateTaskOriginColumn(db: Database.Database): void {
-  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>)
-    .map((column) => column.name);
+  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>).map(
+    (column) => column.name,
+  );
   if (!columns.includes("origin")) {
     db.exec("ALTER TABLE subagent_tasks ADD COLUMN origin TEXT NOT NULL DEFAULT 'tool'");
   }
 }
 
 function migrateTaskConfigColumn(db: Database.Database): void {
-  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>)
-    .map((column) => column.name);
+  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>).map(
+    (column) => column.name,
+  );
   if (!columns.includes("config_snapshot")) {
     db.exec("ALTER TABLE subagent_tasks ADD COLUMN config_snapshot TEXT");
   }
 }
 
 function migrateTaskRequestColumn(db: Database.Database): void {
-  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>)
-    .map((column) => column.name);
+  const columns = (db.prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>).map(
+    (column) => column.name,
+  );
   if (!columns.includes("request_id")) {
     db.exec("ALTER TABLE subagent_tasks ADD COLUMN request_id TEXT");
   }
@@ -279,20 +284,20 @@ function mapRow(row: Record<string, unknown>): SubagentTask {
 
 function allocateSubagentTaskId(db: Database.Database, parentSessionId: string): string {
   const allocate = db.transaction((parent: string): number => {
-    const current = db.prepare(
-      "SELECT next_value FROM subagent_task_seq WHERE parent_session_id = ?",
-    ).get(parent) as { next_value: number } | undefined;
+    const current = db.prepare("SELECT next_value FROM subagent_task_seq WHERE parent_session_id = ?").get(parent) as
+      { next_value: number } | undefined;
     if (current) {
-      db.prepare("UPDATE subagent_task_seq SET next_value = ? WHERE parent_session_id = ?")
-        .run(current.next_value + 1, parent);
+      db.prepare("UPDATE subagent_task_seq SET next_value = ? WHERE parent_session_id = ?").run(
+        current.next_value + 1,
+        parent,
+      );
       return current.next_value;
     }
-    const legacy = db.prepare(
-      "SELECT MAX(CAST(task_id AS INTEGER)) AS highest FROM subagent_tasks WHERE parent_session_id = ?",
-    ).get(parent) as { highest: number | null };
+    const legacy = db
+      .prepare("SELECT MAX(CAST(task_id AS INTEGER)) AS highest FROM subagent_tasks WHERE parent_session_id = ?")
+      .get(parent) as { highest: number | null };
     const next = Math.max(1, (legacy?.highest ?? 0) + 1);
-    db.prepare("INSERT INTO subagent_task_seq (parent_session_id, next_value) VALUES (?, ?)")
-      .run(parent, next + 1);
+    db.prepare("INSERT INTO subagent_task_seq (parent_session_id, next_value) VALUES (?, ?)").run(parent, next + 1);
     return next;
   });
   return formatSubagentTaskId(allocate(parentSessionId));
@@ -316,11 +321,13 @@ export function createSubagentTask(input: {
   const now = Date.now();
   const db = getSubagentDb();
   const taskId = input.taskId ?? allocateSubagentTaskId(db, input.parentSessionId);
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO subagent_tasks
       (task_id, parent_session_id, child_session_id, subagent_name, description, prompt, status, origin, request_id, config_snapshot, created_at)
     VALUES (@taskId, @parentSessionId, @childSessionId, @subagentName, @description, @prompt, @status, @origin, @requestId, @configSnapshot, @now)
-  `).run({
+  `,
+  ).run({
     taskId,
     parentSessionId: input.parentSessionId,
     childSessionId: input.childSessionId ?? null,
@@ -336,32 +343,40 @@ export function createSubagentTask(input: {
   return getSubagentTask(input.parentSessionId, taskId)!;
 }
 
-export function markSubagentStatus(
-  parentSessionId: string,
-  taskId: string,
-  status: "creating" | "stopping",
-): void {
-  getSubagentDb().prepare(`
+export function markSubagentStatus(parentSessionId: string, taskId: string, status: "creating" | "stopping"): void {
+  getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_tasks
     SET status = ?
     WHERE parent_session_id = ? AND task_id = ? AND status NOT IN (${TERMINAL_SQL})
-  `).run(status, parentSessionId, taskId);
+  `,
+    )
+    .run(status, parentSessionId, taskId);
 }
 
 export function markSubagentRunning(parentSessionId: string, taskId: string, childSessionId: string): void {
-  getSubagentDb().prepare(`
+  getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_tasks
     SET child_session_id = ?, status = 'running', started_at = ?, error = NULL
     WHERE parent_session_id = ? AND task_id = ? AND status NOT IN (${TERMINAL_SQL})
-  `).run(childSessionId, Date.now(), parentSessionId, taskId);
+  `,
+    )
+    .run(childSessionId, Date.now(), parentSessionId, taskId);
 }
 
 export function completeSubagentTask(parentSessionId: string, taskId: string, result: string): void {
-  getSubagentDb().prepare(`
+  getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_tasks
     SET status = 'completed', result = ?, error = NULL, finished_at = ?
     WHERE parent_session_id = ? AND task_id = ? AND status NOT IN (${TERMINAL_SQL})
-  `).run(result, Date.now(), parentSessionId, taskId);
+  `,
+    )
+    .run(result, Date.now(), parentSessionId, taskId);
 }
 
 export function failSubagentTask(
@@ -370,15 +385,20 @@ export function failSubagentTask(
   error: string,
   status: "failed" | "cancelled" | "interrupted" = "failed",
 ): void {
-  getSubagentDb().prepare(`
+  getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_tasks
     SET status = ?, error = ?, finished_at = ?
     WHERE parent_session_id = ? AND task_id = ? AND status NOT IN (${TERMINAL_SQL})
-  `).run(status, error, Date.now(), parentSessionId, taskId);
+  `,
+    )
+    .run(status, error, Date.now(), parentSessionId, taskId);
 }
 
 export function setSubagentTaskPartialOutput(parentSessionId: string, taskId: string, result: string): void {
-  getSubagentDb().prepare("UPDATE subagent_tasks SET result = ? WHERE parent_session_id = ? AND task_id = ?")
+  getSubagentDb()
+    .prepare("UPDATE subagent_tasks SET result = ? WHERE parent_session_id = ? AND task_id = ?")
     .run(result, parentSessionId, taskId);
 }
 
@@ -387,16 +407,24 @@ export function setSubagentTaskConfigSnapshot(
   taskId: string,
   configSnapshot: string,
 ): boolean {
-  const result = getSubagentDb().prepare(`
+  const result = getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_tasks
     SET config_snapshot = ?
     WHERE parent_session_id = ? AND task_id = ? AND status NOT IN (${TERMINAL_SQL})
-  `).run(configSnapshot, parentSessionId, taskId);
+  `,
+    )
+    .run(configSnapshot, parentSessionId, taskId);
   return result.changes > 0;
 }
 
-export function reconcileInterruptedSubagentTasks(error = "Interrupted: the server restarted before this task finished"): number {
-  const result = getSubagentDb().prepare(`
+export function reconcileInterruptedSubagentTasks(
+  error = "Interrupted: the server restarted before this task finished",
+): number {
+  const result = getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_tasks
     SET status = 'interrupted',
         -- Keep a reason an earlier writer recorded; only a row without one gets
@@ -404,7 +432,9 @@ export function reconcileInterruptedSubagentTasks(error = "Interrupted: the serv
         error = CASE WHEN error IS NULL OR error = '' THEN ? ELSE error END,
         finished_at = ?
     WHERE status NOT IN (${TERMINAL_SQL})
-  `).run(error, Date.now());
+  `,
+    )
+    .run(error, Date.now());
   return result.changes;
 }
 
@@ -434,23 +464,24 @@ export function listDescendantSubagentSessionIds(parentSessionId: string): strin
 }
 
 export function listSubagentChildSessionIds(): string[] {
-  const rows = getSubagentDb().prepare(
-    "SELECT child_session_id FROM subagent_tasks WHERE child_session_id IS NOT NULL",
-  ).all() as Array<{ child_session_id: string | null }>;
-  return rows.flatMap((row) => row.child_session_id ? [row.child_session_id] : []);
+  const rows = getSubagentDb()
+    .prepare("SELECT child_session_id FROM subagent_tasks WHERE child_session_id IS NOT NULL")
+    .all() as Array<{ child_session_id: string | null }>;
+  return rows.flatMap((row) => (row.child_session_id ? [row.child_session_id] : []));
 }
 
 export function getSubagentTask(parentSessionId: string, taskId: string): SubagentTask | null {
-  const row = getSubagentDb().prepare(
-    "SELECT * FROM subagent_tasks WHERE parent_session_id = ? AND task_id = ?",
-  ).get(parentSessionId, taskId) as Record<string, unknown> | undefined;
+  const row = getSubagentDb()
+    .prepare("SELECT * FROM subagent_tasks WHERE parent_session_id = ? AND task_id = ?")
+    .get(parentSessionId, taskId) as Record<string, unknown> | undefined;
   return row ? mapRow(row) : null;
 }
 
 export function findSubagentTask(taskId: string): SubagentTask | null {
-  const rows = getSubagentDb().prepare(
-    "SELECT * FROM subagent_tasks WHERE task_id = ? LIMIT 2",
-  ).all(taskId) as Record<string, unknown>[];
+  const rows = getSubagentDb().prepare("SELECT * FROM subagent_tasks WHERE task_id = ? LIMIT 2").all(taskId) as Record<
+    string,
+    unknown
+  >[];
   if (rows.length > 1) {
     throw new Error(`Task id "${taskId}" belongs to more than one parent session; pass the parent session id`);
   }
@@ -458,43 +489,41 @@ export function findSubagentTask(taskId: string): SubagentTask | null {
 }
 
 export function listSubagentTasks(parentSessionId: string): SubagentTask[] {
-  const rows = getSubagentDb().prepare(
-    "SELECT * FROM subagent_tasks WHERE parent_session_id = ? ORDER BY created_at DESC, rowid DESC",
-  ).all(parentSessionId) as Record<string, unknown>[];
+  const rows = getSubagentDb()
+    .prepare("SELECT * FROM subagent_tasks WHERE parent_session_id = ? ORDER BY created_at DESC, rowid DESC")
+    .all(parentSessionId) as Record<string, unknown>[];
   return rows.map(mapRow);
 }
 
 export function getSubagentTaskByChildSessionId(childSessionId: string): SubagentTask | null {
-  const row = getSubagentDb().prepare(
-    "SELECT * FROM subagent_tasks WHERE child_session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
-  ).get(childSessionId) as Record<string, unknown> | undefined;
+  const row = getSubagentDb()
+    .prepare("SELECT * FROM subagent_tasks WHERE child_session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    .get(childSessionId) as Record<string, unknown> | undefined;
   return row ? mapRow(row) : null;
 }
 
-export function listSubagentTasksForChildSession(
-  parentSessionId: string,
-  childSessionId: string,
-): SubagentTask[] {
-  const rows = getSubagentDb().prepare(
-    "SELECT * FROM subagent_tasks WHERE parent_session_id = ? AND child_session_id = ? ORDER BY created_at DESC, rowid DESC",
-  ).all(parentSessionId, childSessionId) as Record<string, unknown>[];
+export function listSubagentTasksForChildSession(parentSessionId: string, childSessionId: string): SubagentTask[] {
+  const rows = getSubagentDb()
+    .prepare(
+      "SELECT * FROM subagent_tasks WHERE parent_session_id = ? AND child_session_id = ? ORDER BY created_at DESC, rowid DESC",
+    )
+    .all(parentSessionId, childSessionId) as Record<string, unknown>[];
   return rows.map(mapRow);
 }
 
 export function getSubagentTaskByRequestId(parentSessionId: string, requestId: string): SubagentTask | null {
-  const row = getSubagentDb().prepare(
-    "SELECT * FROM subagent_tasks WHERE parent_session_id = ? AND request_id = ? LIMIT 1",
-  ).get(parentSessionId, requestId) as Record<string, unknown> | undefined;
+  const row = getSubagentDb()
+    .prepare("SELECT * FROM subagent_tasks WHERE parent_session_id = ? AND request_id = ? LIMIT 1")
+    .get(parentSessionId, requestId) as Record<string, unknown> | undefined;
   return row ? mapRow(row) : null;
 }
 
-export function getSubagentSessionConfigSnapshot(
-  parentSessionId: string,
-  childSessionId: string,
-): string | null {
-  const row = getSubagentDb().prepare(
-    "SELECT config_snapshot FROM subagent_tasks WHERE parent_session_id = ? AND child_session_id = ? AND config_snapshot IS NOT NULL ORDER BY created_at ASC, rowid ASC LIMIT 1",
-  ).get(parentSessionId, childSessionId) as { config_snapshot: string | null } | undefined;
+export function getSubagentSessionConfigSnapshot(parentSessionId: string, childSessionId: string): string | null {
+  const row = getSubagentDb()
+    .prepare(
+      "SELECT config_snapshot FROM subagent_tasks WHERE parent_session_id = ? AND child_session_id = ? AND config_snapshot IS NOT NULL ORDER BY created_at ASC, rowid ASC LIMIT 1",
+    )
+    .get(parentSessionId, childSessionId) as { config_snapshot: string | null } | undefined;
   return row?.config_snapshot ?? null;
 }
 
@@ -503,9 +532,11 @@ export function listSubagentChildConfigSnapshots(): Array<{
   configSnapshot: string | null;
 }> {
   if (!hasSubagentStore()) return [];
-  const rows = getSubagentDb().prepare(
-    "SELECT child_session_id, config_snapshot FROM subagent_tasks WHERE child_session_id IS NOT NULL ORDER BY created_at DESC, rowid DESC",
-  ).all() as Array<{ child_session_id: string; config_snapshot: string | null }>;
+  const rows = getSubagentDb()
+    .prepare(
+      "SELECT child_session_id, config_snapshot FROM subagent_tasks WHERE child_session_id IS NOT NULL ORDER BY created_at DESC, rowid DESC",
+    )
+    .all() as Array<{ child_session_id: string; config_snapshot: string | null }>;
   return rows.map((row) => ({
     childSessionId: row.child_session_id,
     configSnapshot: row.config_snapshot,

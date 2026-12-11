@@ -3,9 +3,6 @@ export interface SessionVisibility {
   assistant?: boolean;
 }
 
-export function isUserVisibleSession(
-  session: SessionVisibility,
-  subagentIds: ReadonlySet<string>,
-): boolean {
+export function isUserVisibleSession(session: SessionVisibility, subagentIds: ReadonlySet<string>): boolean {
   return !subagentIds.has(session.id) && session.assistant !== true;
 }

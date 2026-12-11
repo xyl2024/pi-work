@@ -46,7 +46,9 @@ export function FormRawSection({
       onDraftChange={onDraftChange}
       onCancel={onCancel}
       onApply={onApply}
-      onCopy={() => { void copyRawJson(); }}
+      onCopy={() => {
+        void copyRawJson();
+      }}
     />
   );
 }

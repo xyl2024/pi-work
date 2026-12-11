@@ -79,12 +79,7 @@ describe("session source marker", () => {
     expect(parseSessionSourceList(null)).toBeNull();
     expect(parseSessionSourceList("")).toBeNull();
     expect(parseSessionSourceList(" , ")).toBeNull();
-    expect(parseSessionSourceList("web,h5,scheduled,subagent")).toEqual([
-      "web",
-      "h5",
-      "scheduled",
-      "subagent",
-    ]);
+    expect(parseSessionSourceList("web,h5,scheduled,subagent")).toEqual(["web", "h5", "scheduled", "subagent"]);
     expect(parseSessionSourceList("channel")).toEqual(["channel"]);
     expect(parseSessionSourceList("web,telegram")).toBeUndefined();
     expect(parseSessionSourceList("cli")).toBeUndefined();

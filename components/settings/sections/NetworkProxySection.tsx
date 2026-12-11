@@ -105,29 +105,15 @@ export function NetworkProxySection({
   return (
     <>
       <SettingsGroup
-        action={(
+        action={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <UnsavedHint show={dirty} />
-            <SaveButton
-              canSave={dirty}
-              saving={saving}
-              saved={saveOk}
-              onClick={() => persist()}
-            />
+            <SaveButton canSave={dirty} saving={saving} saved={saveOk} onClick={() => persist()} />
           </div>
-        )}
+        }
       >
-        <SettingsRow
-          title={t("Proxy address")}
-          stacked
-        >
-          <TextInput
-            id="network-proxy-url"
-            value={url}
-            onChange={setUrl}
-            placeholder="http://127.0.0.1:7897"
-            mono
-          />
+        <SettingsRow title={t("Proxy address")} stacked>
+          <TextInput id="network-proxy-url" value={url} onChange={setUrl} placeholder="http://127.0.0.1:7897" mono />
           {!canUseProxy && (
             <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
               {t("Enter a proxy address first — it is required to enable or test the proxy.")}
@@ -142,23 +128,16 @@ export function NetworkProxySection({
           })}
           stacked
         >
-          <TextInput
-            value={noProxy}
-            onChange={setNoProxy}
-            placeholder="10.0.0.0/8,.internal.example.com"
-            mono
-          />
+          <TextInput value={noProxy} onChange={setNoProxy} placeholder="10.0.0.0/8,.internal.example.com" mono />
         </SettingsRow>
 
         <SettingsRow
           title={t("Use proxy")}
-          description={(
+          description={
             <span style={{ color: active ? "var(--success)" : "var(--text-muted)" }}>
-              {active
-                ? t("Proxy enabled — {url}", { url: saved.url })
-                : t("Proxy disabled")}
+              {active ? t("Proxy enabled — {url}", { url: saved.url }) : t("Proxy disabled")}
             </span>
-          )}
+          }
         >
           <ToggleSwitch
             on={saved.enabled}
@@ -175,14 +154,15 @@ export function NetworkProxySection({
         </SettingsRow>
       </SettingsGroup>
 
-      {probeMessage && (
-        <SettingsNote tone={probe?.ok ? "success" : "error"}>{probeMessage}</SettingsNote>
-      )}
+      {probeMessage && <SettingsNote tone={probe?.ok ? "success" : "error"}>{probeMessage}</SettingsNote>}
 
       <SettingsNote>
-        {t("The connection test sends one request to {url} through the proxy. Only http:// and https:// proxies are supported.", {
-          url: "https://www.google.com/generate_204",
-        })}
+        {t(
+          "The connection test sends one request to {url} through the proxy. Only http:// and https:// proxies are supported.",
+          {
+            url: "https://www.google.com/generate_204",
+          },
+        )}
       </SettingsNote>
     </>
   );

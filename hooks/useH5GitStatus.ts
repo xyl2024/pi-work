@@ -9,10 +9,7 @@ import { cwdTopic } from "@/lib/shared/status-stream";
 import type { CwdStatus } from "@/lib/shared/status-stream-types";
 
 export function useH5GitStatus(slug: string, cwd: string, active: boolean): GitStatusResponse | null {
-  const pushed = useStatusTopicOf<CwdStatus>(
-    h5StatusStream(slug),
-    active ? cwdTopic(cwd) : null,
-  );
+  const pushed = useStatusTopicOf<CwdStatus>(h5StatusStream(slug), active ? cwdTopic(cwd) : null);
   const summary = gitSummaryKey(pushed?.git);
   const [status, setStatus] = useState<GitStatusResponse | null>(null);
   const loaded = useRef<{ cwd: string; summary: string } | null>(null);
@@ -33,8 +30,7 @@ export function useH5GitStatus(slug: string, cwd: string, active: boolean): GitS
         if (!res.ok) return;
         const body = (await res.json()) as GitStatusResponse;
         if (!cancelled) setStatus(body);
-      } catch {
-      }
+      } catch {}
     };
     void load();
     return () => {

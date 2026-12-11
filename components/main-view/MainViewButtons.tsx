@@ -11,7 +11,14 @@ export interface MainViewButtonProps {
 
 export function MainViewPrimaryButton({ children, onClick, disabled = false }: MainViewButtonProps) {
   return (
-    <button type="button" data-hit data-hit-surface className={styles.primaryButton} onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      data-hit
+      data-hit-surface
+      className={styles.primaryButton}
+      onClick={onClick}
+      disabled={disabled}
+    >
       {children}
     </button>
   );
@@ -19,7 +26,14 @@ export function MainViewPrimaryButton({ children, onClick, disabled = false }: M
 
 export function MainViewGhostButton({ children, onClick, disabled = false }: MainViewButtonProps) {
   return (
-    <button type="button" data-hit data-hit-surface className={styles.ghostButton} onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      data-hit
+      data-hit-surface
+      className={styles.ghostButton}
+      onClick={onClick}
+      disabled={disabled}
+    >
       {children}
     </button>
   );
@@ -27,7 +41,14 @@ export function MainViewGhostButton({ children, onClick, disabled = false }: Mai
 
 export function MainViewDangerTextButton({ children, onClick, disabled = false }: MainViewButtonProps) {
   return (
-    <button type="button" data-hit data-hit-surface className={styles.dangerTextButton} onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      data-hit
+      data-hit-surface
+      className={styles.dangerTextButton}
+      onClick={onClick}
+      disabled={disabled}
+    >
       {children}
     </button>
   );

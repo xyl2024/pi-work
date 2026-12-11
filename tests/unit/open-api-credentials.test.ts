@@ -2,9 +2,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  dataPath,
-} from "@/lib/server/data-dir";
+import { dataPath } from "@/lib/server/data-dir";
 import {
   disableH5Entry,
   disableOpenApiToken,

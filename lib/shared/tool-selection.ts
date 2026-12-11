@@ -54,7 +54,13 @@ export function buildToolChecklistRows(
   for (const tool of tools) {
     const group = toolGroupFor(tool.name);
     if (!group) {
-      rows.push({ key: tool.name, name: tool.name, group: null, memberCount: 0, description: tool.description ?? null });
+      rows.push({
+        key: tool.name,
+        name: tool.name,
+        group: null,
+        memberCount: 0,
+        description: tool.description ?? null,
+      });
       continue;
     }
     if (emitted.has(group.id)) continue;
@@ -149,9 +155,7 @@ export function isDeclarableTool(tool: { exposure?: string }): boolean {
   return tool.exposure === undefined || tool.exposure === "direct" || tool.exposure === "model-only";
 }
 
-export function declarableToolNames(
-  tools: readonly { name: string; exposure?: string }[],
-): string[] {
+export function declarableToolNames(tools: readonly { name: string; exposure?: string }[]): string[] {
   return tools.filter(isDeclarableTool).map((tool) => tool.name);
 }
 

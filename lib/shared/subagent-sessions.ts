@@ -1,7 +1,4 @@
-import type {
-  SubagentSessionStatsView,
-  SubagentTaskSummary,
-} from "./types";
+import type { SubagentSessionStatsView, SubagentTaskSummary } from "./types";
 
 export interface SubagentSessionGroup {
   sessionId: string | null;
@@ -60,7 +57,7 @@ export function projectSubagentSessionGroups(
       sessionId: childSessionId,
       latestTask: ordered[0],
       historyTasks: ordered.slice(1),
-      stats: childSessionId ? statsBySession.get(childSessionId) ?? null : null,
+      stats: childSessionId ? (statsBySession.get(childSessionId) ?? null) : null,
     });
   }
 

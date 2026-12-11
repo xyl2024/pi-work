@@ -28,9 +28,6 @@ export async function POST() {
     return NextResponse.json(body, { status: result.started ? 202 : 409 });
   } catch (error) {
     log.error("memory dream trigger failed", { error, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }

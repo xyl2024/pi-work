@@ -117,7 +117,9 @@ describe("runTurn — one call runs the whole turn", () => {
     expect(result.stopReason).toBe("end_turn");
     expect(result.sessionId).toBe("key-1");
     expect(result.realSessionId).toBe("real-1");
-    expect(calls).toEqual([{ cwd: "/tmp/project", toolNames: ["read"], source: "scheduled", policy: { kind: "fresh" } }]);
+    expect(calls).toEqual([
+      { cwd: "/tmp/project", toolNames: ["read"], source: "scheduled", policy: { kind: "fresh" } },
+    ]);
     expect(session.sent.map((command) => command.type)).toEqual(["set_model", "set_thinking_level", "prompt"]);
     expect(session.sent[0]).toEqual({ type: "set_model", provider: "anthropic", modelId: "claude-x" });
     expect(session.sent[1]).toEqual({ type: "set_thinking_level", level: "high" });
@@ -342,7 +344,9 @@ describe("runTurn — one call runs the whole turn", () => {
     const result = await runTurn(
       baseSpec({
         timeoutMs: 10,
-        abortSources: [{ signal: childGone.signal, reason: "Subagent stopped because the subagent session was closed" }],
+        abortSources: [
+          { signal: childGone.signal, reason: "Subagent stopped because the subagent session was closed" },
+        ],
       }),
       makeFactory([session], []),
     );

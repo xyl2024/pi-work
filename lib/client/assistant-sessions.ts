@@ -10,6 +10,6 @@ export async function fetchAssistantSessions(
   const query = options.includeMessages ? "?includeMessages=1" : "";
   const response = await fetch(`/api/assistant/sessions${query}`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data = await response.json() as { sessions?: AssistantSessionPayload[] };
+  const data = (await response.json()) as { sessions?: AssistantSessionPayload[] };
   return data.sessions ?? [];
 }

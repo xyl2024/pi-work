@@ -15,11 +15,7 @@ import {
   type SubagentTaskWaitResult,
   type WaitSubagentTaskOptions,
 } from "@/lib/server/subagent-tasks";
-import {
-  completeSubagentTask,
-  createSubagentTask,
-  markSubagentRunning,
-} from "@/lib/server/subagent-store";
+import { completeSubagentTask, createSubagentTask, markSubagentRunning } from "@/lib/server/subagent-store";
 import { DEFAULT_SUBAGENT_WAIT_MS, SUBAGENT_RESULT_WINDOW_DEFAULT } from "@/lib/shared/subagent";
 import { beginSteerAbort } from "@/lib/server/steer-abort";
 import type { SubagentTaskStatus } from "@/lib/shared/types";
@@ -182,7 +178,12 @@ describe("subagent tool — spawn action", () => {
     expect(text).toContain("subagent:fake");
     expect(text).toContain("child-1");
     expect(text).toContain("not cancelled");
-    expect(result.details).toMatchObject({ action: "spawn", taskId: "subagent:fake", status: "running", waitExpired: true });
+    expect(result.details).toMatchObject({
+      action: "spawn",
+      taskId: "subagent:fake",
+      status: "running",
+      waitExpired: true,
+    });
   });
 
   it("honours wait_ms = 0 and forwards the tool abort as a stop condition", async () => {
@@ -245,12 +246,14 @@ describe("subagent tool — spawn action", () => {
 
   it("keeps the stop/partial-output wording for a cancelled task", async () => {
     setSubagentParentResolverForTests(async () => parentContext());
-    const { manager } = fakeManager(waitResult({
-      status: "cancelled",
-      waitExpired: false,
-      error: "Subagent cancelled",
-      result: "partial text",
-    }));
+    const { manager } = fakeManager(
+      waitResult({
+        status: "cancelled",
+        waitExpired: false,
+        error: "Subagent cancelled",
+        result: "partial text",
+      }),
+    );
     setSubagentTaskManagerForTests(manager);
 
     const result = await subagentTool.execute!(
@@ -321,7 +324,7 @@ async function run(params: ExecuteParams, parentSessionId = "parent-1") {
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function seedToolTask(input: {
@@ -357,7 +360,12 @@ describe("subagent tool — list action", () => {
     const result = await run({ action: "list", limit: 1 }, "parent-list");
 
     expect(result.isError).toBeUndefined();
-    const details = result.details as { action: string; total: number; hasMore: boolean; entries: Array<{ sessionId: string | null }> };
+    const details = result.details as {
+      action: string;
+      total: number;
+      hasMore: boolean;
+      entries: Array<{ sessionId: string | null }>;
+    };
     expect(details.action).toBe("list");
     expect(details.total).toBe(2);
     expect(details.hasMore).toBe(true);
@@ -366,7 +374,7 @@ describe("subagent tool — list action", () => {
     expect(text).toContain("1-1 of 2");
     expect(text).toContain("child-2");
     expect(text).toContain("live one");
-    expect(text).toContain('offset=1');
+    expect(text).toContain("offset=1");
     expect(state.spawns).toHaveLength(0);
   });
 
@@ -396,14 +404,20 @@ describe("subagent tool — get action", () => {
     const taskId = seedToolTask({ parent: "parent-get", child: "child-get", status: "completed", result: resultText });
 
     const first = await run({ action: "get", task_id: taskId }, "parent-get");
-    const details = first.details as { action: string; detail: { result: { truncated: boolean; nextOffset: number | null; text: string } } };
+    const details = first.details as {
+      action: string;
+      detail: { result: { truncated: boolean; nextOffset: number | null; text: string } };
+    };
     expect(details.action).toBe("get");
     expect(details.detail.result.truncated).toBe(true);
     expect(details.detail.result.nextOffset).toBe(SUBAGENT_RESULT_WINDOW_DEFAULT);
     expect(textOf(first)).toContain(`result_offset=${SUBAGENT_RESULT_WINDOW_DEFAULT}`);
     expect(textOf(first)).toContain("truncated");
 
-    const rest = await run({ action: "get", task_id: taskId, result_offset: SUBAGENT_RESULT_WINDOW_DEFAULT }, "parent-get");
+    const rest = await run(
+      { action: "get", task_id: taskId, result_offset: SUBAGENT_RESULT_WINDOW_DEFAULT },
+      "parent-get",
+    );
     expect(textOf(rest)).not.toContain("read the rest");
     expect(details.detail.result.text).toHaveLength(SUBAGENT_RESULT_WINDOW_DEFAULT);
   });
@@ -411,8 +425,20 @@ describe("subagent tool — get action", () => {
   it("reads one session: newest task detail plus its task history page", async () => {
     const { manager } = fakeManager(waitResult());
     setSubagentTaskManagerForTests(manager);
-    seedToolTask({ parent: "parent-get-session", child: "child-hist", status: "completed", description: "older", result: "old" });
-    seedToolTask({ parent: "parent-get-session", child: "child-hist", status: "completed", description: "newest", result: "fresh" });
+    seedToolTask({
+      parent: "parent-get-session",
+      child: "child-hist",
+      status: "completed",
+      description: "older",
+      result: "old",
+    });
+    seedToolTask({
+      parent: "parent-get-session",
+      child: "child-hist",
+      status: "completed",
+      description: "newest",
+      result: "fresh",
+    });
 
     const result = await run({ action: "get", session_id: "child-hist", limit: 1 }, "parent-get-session");
     const text = textOf(result);
@@ -477,7 +503,12 @@ describe("subagent tool — read guidance", () => {
   it("points back to a valid window when result_offset is past the end", async () => {
     const { manager } = fakeManager(waitResult());
     setSubagentTaskManagerForTests(manager);
-    const taskId = seedToolTask({ parent: "parent-overshoot", child: "child-overshoot", status: "completed", result: "short" });
+    const taskId = seedToolTask({
+      parent: "parent-overshoot",
+      child: "child-overshoot",
+      status: "completed",
+      result: "short",
+    });
 
     const result = await run({ action: "get", task_id: taskId, result_offset: 999 }, "parent-overshoot");
     expect(textOf(result)).toContain("at/after the end");

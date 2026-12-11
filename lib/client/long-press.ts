@@ -1,8 +1,7 @@
 export const LONG_PRESS_DURATION_MS = 500;
 export const LONG_PRESS_MOVE_TOLERANCE_PX = 12;
 
-export const LONG_PRESS_EXEMPT_SELECTOR =
-  "input, textarea, select, [contenteditable='true'], [data-long-press-native]";
+export const LONG_PRESS_EXEMPT_SELECTOR = "input, textarea, select, [contenteditable='true'], [data-long-press-native]";
 
 export type LongPressPhase = "idle" | "pending" | "fired" | "cancelled";
 

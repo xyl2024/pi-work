@@ -215,9 +215,7 @@ describe("wechat inbound runs on the channel execution config", () => {
   });
 
   it("falls back to auto-deny when the channel's sandbox value is not one of the two options", async () => {
-    mocks.getChannel.mockReturnValue(
-      channelRecord({ sandboxPolicy: { mode: "workspace-write", approval: "ask" } }),
-    );
+    mocks.getChannel.mockReturnValue(channelRecord({ sandboxPolicy: { mode: "workspace-write", approval: "ask" } }));
 
     await handleInbound({ channelId: "ch-1", fromUserId: "u-1", text: "hello" });
 

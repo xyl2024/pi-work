@@ -68,7 +68,11 @@ export function PiWorkUiLegacyBlock({ source, isStreaming, onReply }: Props) {
   const { t } = useI18n();
   const result = useMemo(() => parseLegacyPiWorkUi(source), [source]);
 
-  if (isStreaming && result.ok === false && (result.error.reason === "empty" || result.error.reason === "invalidJson")) {
+  if (
+    isStreaming &&
+    result.ok === false &&
+    (result.error.reason === "empty" || result.error.reason === "invalidJson")
+  ) {
     return (
       <div style={{ ...cardStyle, display: "grid", gap: 8 }} aria-busy="true">
         <div style={{ height: 10, width: "40%", borderRadius: 4, background: "var(--bg-subtle)" }} />
@@ -79,7 +83,15 @@ export function PiWorkUiLegacyBlock({ source, isStreaming, onReply }: Props) {
   }
 
   if (result.ok === false)
-    return <FallbackCard source={source} error={result.error} onReply={onReply?.send} canReply={canReply} onSent={() => setAnswered(true)} />;
+    return (
+      <FallbackCard
+        source={source}
+        error={result.error}
+        onReply={onReply?.send}
+        canReply={canReply}
+        onSent={() => setAnswered(true)}
+      />
+    );
 
   const rootTitle = result.root.kind === "stack" || result.root.kind === "row" ? result.root.title : null;
   return (
@@ -124,7 +136,17 @@ function NodeView({ node, canReply, onReply, onSent }: NodeViewProps) {
     );
   }
   if (node.kind === "text") {
-    return <div style={{ fontSize: 13, color: node.tone === "muted" ? "var(--text-muted)" : "var(--text)", whiteSpace: "pre-wrap" }}>{node.text}</div>;
+    return (
+      <div
+        style={{
+          fontSize: 13,
+          color: node.tone === "muted" ? "var(--text-muted)" : "var(--text)",
+          whiteSpace: "pre-wrap",
+        }}
+      >
+        {node.text}
+      </div>
+    );
   }
   if (node.kind === "metric") return <MetricView node={node} />;
   if (node.kind === "chart") return <ChartView node={node} />;
@@ -132,7 +154,16 @@ function NodeView({ node, canReply, onReply, onSent }: NodeViewProps) {
   if (node.kind === "steps") return <StepsView node={node} />;
   if (node.kind === "callout") {
     return (
-      <div style={{ borderLeft: `3px solid ${TONE_COLOR[node.tone]}`, background: TONE_BG[node.tone], borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: 13, whiteSpace: "pre-wrap" }}>
+      <div
+        style={{
+          borderLeft: `3px solid ${TONE_COLOR[node.tone]}`,
+          background: TONE_BG[node.tone],
+          borderRadius: "var(--radius-sm)",
+          padding: "8px 10px",
+          fontSize: 13,
+          whiteSpace: "pre-wrap",
+        }}
+      >
         {node.text}
       </div>
     );
@@ -146,7 +177,9 @@ function MetricView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "metri
   return (
     <div>
       <div style={mutedStyle}>{node.label}</div>
-      <div style={{ fontSize: 20, fontWeight: 650, color: node.tone ? TONE_COLOR[node.tone] : "var(--text)" }}>{node.value}</div>
+      <div style={{ fontSize: 20, fontWeight: 650, color: node.tone ? TONE_COLOR[node.tone] : "var(--text)" }}>
+        {node.value}
+      </div>
       {node.caption ? <div style={{ ...mutedStyle, marginTop: 2 }}>{node.caption}</div> : null}
     </div>
   );
@@ -180,9 +213,7 @@ function pointTopPercent(
   height: number,
   padding: number,
 ): number {
-  const values = series
-    .map((s) => s.values[index])
-    .filter((v): v is number => v !== null && v !== undefined);
+  const values = series.map((s) => s.values[index]).filter((v): v is number => v !== null && v !== undefined);
   if (values.length === 0) return 0.5;
   const range = max - min || 1;
   const y = height - padding - ((Math.max(...values) - min) / range) * (height - padding * 2);
@@ -221,7 +252,9 @@ function ChartTip({
         zIndex: 2,
       }}
     >
-      <div style={{ color: "var(--text-muted)", marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis" }}>{category}</div>
+      <div style={{ color: "var(--text-muted)", marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis" }}>
+        {category}
+      </div>
       {series.map((s, si) => {
         const v = s.values[index];
         if (v === null || v === undefined) return null;
@@ -269,7 +302,14 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
           <div style={{ position: "relative" }}>
             <svg width={size} height={size} role="img" style={{ display: "block" }}>
               <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-                <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--bg-subtle)" strokeWidth={stroke} />
+                <circle
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  stroke="var(--bg-subtle)"
+                  strokeWidth={stroke}
+                />
                 {segments.map((seg, i) => (
                   <circle
                     key={i}
@@ -301,7 +341,13 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
           </div>
           <div style={{ display: "grid", gap: 4 }}>
             {categories.map((label, i) => (
-              <LegendItem key={i} color={palette[i % palette.length]} label={label} value={values[i]} dim={dimOpacity(selected, i)} />
+              <LegendItem
+                key={i}
+                color={palette[i % palette.length]}
+                label={label}
+                value={values[i]}
+                dim={dimOpacity(selected, i)}
+              />
             ))}
           </div>
         </div>
@@ -331,7 +377,10 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
                   stroke={palette[si % palette.length]}
                   strokeWidth={2}
                   opacity={selected !== null ? 0.35 : 1}
-                  points={s.values.map((v, i) => (v === null ? "" : `${x(i)},${y(v)}`)).filter(Boolean).join(" ")}
+                  points={s.values
+                    .map((v, i) => (v === null ? "" : `${x(i)},${y(v)}`))
+                    .filter(Boolean)
+                    .join(" ")}
                 />
                 {s.values.map((v, i) =>
                   v === null ? null : (
@@ -390,10 +439,7 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
     );
   }
 
-  const max = Math.max(
-    ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)),
-    0,
-  ) || 1;
+  const max = Math.max(...series.flatMap((s) => s.values.filter((v): v is number => v !== null)), 0) || 1;
   const isHbar = node.chartKind === "hbar";
   return (
     <ChartShell caption={caption}>
@@ -414,12 +460,29 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
           categories.map((label, i) => (
             <div
               key={i}
-              style={{ display: "grid", gridTemplateColumns: "minmax(48px, auto) 1fr", alignItems: "center", gap: 8, cursor: "pointer" }}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "minmax(48px, auto) 1fr",
+                alignItems: "center",
+                gap: 8,
+                cursor: "pointer",
+              }}
               onClick={() => toggle(i)}
               onMouseEnter={() => setHovered(i)}
               onMouseLeave={() => setHovered(null)}
             >
-              <span style={{ ...mutedStyle, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", transition: chartTransition, opacity: dimOpacity(selected, i) }}>{label}</span>
+              <span
+                style={{
+                  ...mutedStyle,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  transition: chartTransition,
+                  opacity: dimOpacity(selected, i),
+                }}
+              >
+                {label}
+              </span>
               <div style={{ display: "flex", gap: 3 }}>
                 {series.map((s, si) => {
                   const v = s.values[i];
@@ -460,7 +523,16 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
                 onMouseEnter={() => setHovered(i)}
                 onMouseLeave={() => setHovered(null)}
               >
-                <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: "100%", width: "100%", justifyContent: "center" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-end",
+                    gap: 2,
+                    height: "100%",
+                    width: "100%",
+                    justifyContent: "center",
+                  }}
+                >
                   {series.map((s, si) => {
                     const v = s.values[i];
                     if (v === null || v === undefined) return null;
@@ -480,7 +552,11 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
                     );
                   })}
                 </div>
-                <span style={{ ...mutedStyle, fontSize: 11, transition: chartTransition, opacity: dimOpacity(selected, i) }}>{label}</span>
+                <span
+                  style={{ ...mutedStyle, fontSize: 11, transition: chartTransition, opacity: dimOpacity(selected, i) }}
+                >
+                  {label}
+                </span>
               </div>
             ))}
           </div>
@@ -488,7 +564,9 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
       </div>
       {series.some((s) => s.name) ? (
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
-          {series.map((s, si) => (s.name ? <LegendItem key={si} color={palette[si % palette.length]} label={s.name} /> : null))}
+          {series.map((s, si) =>
+            s.name ? <LegendItem key={si} color={palette[si % palette.length]} label={s.name} /> : null,
+          )}
         </div>
       ) : null}
     </ChartShell>
@@ -497,10 +575,24 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
 
 function LegendItem({ color, label, value, dim }: { color: string; label: string; value?: number; dim?: number }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)", transition: chartTransition, opacity: dim ?? 1 }}>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        fontSize: 12,
+        color: "var(--text-muted)",
+        transition: chartTransition,
+        opacity: dim ?? 1,
+      }}
+    >
       <span style={{ width: 8, height: 8, borderRadius: 2, background: color, flex: "none" }} />
       <span>{label}</span>
-      {value !== undefined ? <span style={{ color: "var(--text)" }}>{new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value)}</span> : null}
+      {value !== undefined ? (
+        <span style={{ color: "var(--text)" }}>
+          {new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -529,11 +621,26 @@ function CompareView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "comp
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${node.items.length}, minmax(0, 1fr))`, gap: 10 }}>
       {node.items.map((item, i) => (
-        <div key={i} style={{ border: "1px solid var(--panel-border)", borderRadius: "var(--radius-sm)", padding: "8px 10px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
+        <div
+          key={i}
+          style={{ border: "1px solid var(--panel-border)", borderRadius: "var(--radius-sm)", padding: "8px 10px" }}
+        >
+          <div
+            style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}
+          >
             <span style={{ fontSize: 13, fontWeight: 600 }}>{item.title}</span>
             {item.badge ? (
-              <span style={{ ...mutedStyle, fontSize: 11, background: "var(--bg-subtle)", borderRadius: "var(--radius-xs)", padding: "1px 6px" }}>{item.badge}</span>
+              <span
+                style={{
+                  ...mutedStyle,
+                  fontSize: 11,
+                  background: "var(--bg-subtle)",
+                  borderRadius: "var(--radius-xs)",
+                  padding: "1px 6px",
+                }}
+              >
+                {item.badge}
+              </span>
             ) : null}
           </div>
           <div style={{ display: "grid", gap: 4 }}>
@@ -564,9 +671,21 @@ function StepsView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "steps"
         const dot = STEP_DOT[item.status];
         return (
           <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", border: `2px solid ${dot.color}`, background: dot.fill, flex: "none", marginTop: 4 }} />
+            <span
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: "50%",
+                border: `2px solid ${dot.color}`,
+                background: dot.fill,
+                flex: "none",
+                marginTop: 4,
+              }}
+            />
             <div>
-              <div style={{ fontSize: 13, color: item.status === "todo" ? "var(--text-muted)" : "var(--text)" }}>{item.label}</div>
+              <div style={{ fontSize: 13, color: item.status === "todo" ? "var(--text-muted)" : "var(--text)" }}>
+                {item.label}
+              </div>
               {item.detail ? <div style={{ ...mutedStyle, marginTop: 1 }}>{item.detail}</div> : null}
             </div>
           </div>
@@ -576,7 +695,11 @@ function StepsView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "steps"
   );
 }
 
-function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extract<LegacyPiWorkUiNode, { kind: "options" }> }) {
+function OptionsView({
+  node,
+  canReply,
+  onReply,
+}: NodeViewProps & { node: Extract<LegacyPiWorkUiNode, { kind: "options" }> }) {
   const { t } = useI18n();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [freetext, setFreetext] = useState("");
@@ -630,7 +753,11 @@ function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extrac
             }}
           >
             <span>{option.label}</span>
-            {option.description ? <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>{option.description}</span> : null}
+            {option.description ? (
+              <span style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                {option.description}
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -651,7 +778,10 @@ function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extrac
         />
       ) : null}
       {node.multi && canTap ? (
-        <button onClick={fill} style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", justifySelf: "start" }}>
+        <button
+          onClick={fill}
+          style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", justifySelf: "start" }}
+        >
           {t("Confirm")}
         </button>
       ) : null}
@@ -659,7 +789,11 @@ function OptionsView({ node, canReply, onReply }: NodeViewProps & { node: Extrac
   );
 }
 
-function ConfirmView({ node, canReply, onReply }: NodeViewProps & { node: Extract<LegacyPiWorkUiNode, { kind: "confirm" }> }) {
+function ConfirmView({
+  node,
+  canReply,
+  onReply,
+}: NodeViewProps & { node: Extract<LegacyPiWorkUiNode, { kind: "confirm" }> }) {
   const { t } = useI18n();
   const canTap = canReply && Boolean(onReply);
   const confirmLabel = node.confirmLabel ?? t("Confirm");
@@ -682,7 +816,12 @@ function ConfirmView({ node, canReply, onReply }: NodeViewProps & { node: Extrac
       <button
         disabled={!canTap}
         onClick={() => fill(true)}
-        style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", ...(!canTap ? { cursor: "default", opacity: 0.7 } : {}) }}
+        style={{
+          ...buttonBase,
+          border: "1px solid var(--accent)",
+          color: "var(--accent)",
+          ...(!canTap ? { cursor: "default", opacity: 0.7 } : {}),
+        }}
       >
         {confirmLabel}
       </button>
@@ -734,9 +873,7 @@ function FallbackCard({
   const { t } = useI18n();
   const detail = "path" in error ? { path: error.path, type: (error as { type?: string }).type } : {};
   if (error.reason === "empty" && !source.trim()) {
-    return (
-      <div style={{ ...cardStyle, ...mutedStyle }}>{t("This view is empty")}</div>
-    );
+    return <div style={{ ...cardStyle, ...mutedStyle }}>{t("This view is empty")}</div>;
   }
   return (
     <div style={cardStyle}>
@@ -746,10 +883,20 @@ function FallbackCard({
         {onReply && canReply ? (
           <button
             onClick={() => {
-              onReply(t("The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.", { error: errorText(error.reason, detail, t) }));
+              onReply(
+                t("The previous pi-work-ui view could not be displayed: {error}. Please fix and resend.", {
+                  error: errorText(error.reason, detail, t),
+                }),
+              );
               onSent?.();
             }}
-            style={{ ...buttonBase, border: "1px solid var(--accent)", color: "var(--accent)", padding: "3px 10px", fontSize: 12 }}
+            style={{
+              ...buttonBase,
+              border: "1px solid var(--accent)",
+              color: "var(--accent)",
+              padding: "3px 10px",
+              fontSize: 12,
+            }}
           >
             {t("Ask it to resend")}
           </button>

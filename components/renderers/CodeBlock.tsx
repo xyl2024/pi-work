@@ -47,8 +47,7 @@ export function CodeBlock({ code, lang, isStreaming }: Props) {
   const contextMenu = useOptionalContextMenu();
   const [copied, flashCopied] = useTransientFlag();
   const [hovered, setHovered] = useState(false);
-  const plainWhileStreaming =
-    Boolean(isStreaming) && code.split("\n").length > STREAM_HIGHLIGHT_LINE_LIMIT;
+  const plainWhileStreaming = Boolean(isStreaming) && code.split("\n").length > STREAM_HIGHLIGHT_LINE_LIMIT;
 
   const buttonColor = isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.78)";
   const labelColor = isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.45)";
@@ -109,68 +108,68 @@ export function CodeBlock({ code, lang, isStreaming }: Props) {
           border: "1px solid var(--border)",
           background: "var(--bg)",
         }}
-        >
-      {plainWhileStreaming ? (
-        <pre style={{ ...CODE_BODY_STYLE, ...CODE_TEXT_STYLE }}>{code}</pre>
-      ) : (
-        <SyntaxHighlighter
-          language={lang || "text"}
-          className="syntax-highlighted-code"
-          style={codeTheme}
-          customStyle={CODE_BODY_STYLE}
-          codeTagProps={{ style: CODE_TEXT_STYLE }}
-        >
-          {code}
-        </SyntaxHighlighter>
-      )}
-      <div
-        style={{
-          position: "absolute",
-          top: 8,
-          right: 8,
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "2px 4px",
-          opacity: hovered ? 1 : 0,
-          pointerEvents: hovered ? "auto" : "none",
-          transition: "opacity var(--dur-base) var(--ease-standard)",
-        }}
       >
-        {lang && (
-          <span
-            style={{
-              fontSize: 11,
-              color: labelColor,
-              fontFamily: "var(--font-sans)",
-              maxWidth: 160,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
+        {plainWhileStreaming ? (
+          <pre style={{ ...CODE_BODY_STYLE, ...CODE_TEXT_STYLE }}>{code}</pre>
+        ) : (
+          <SyntaxHighlighter
+            language={lang || "text"}
+            className="syntax-highlighted-code"
+            style={codeTheme}
+            customStyle={CODE_BODY_STYLE}
+            codeTagProps={{ style: CODE_TEXT_STYLE }}
           >
-            {lang}
-          </span>
+            {code}
+          </SyntaxHighlighter>
         )}
-        <Tooltip content={copied ? t("copied") : t("copy")}>
-          <button
-            onClick={copy}
-            aria-label={copied ? t("copied") : t("copy")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              background: "none",
-              border: "none",
-              color: copied ? "var(--success)" : buttonColor,
-              cursor: "pointer",
-              padding: 2,
-              lineHeight: 0,
-            }}
-          >
-            <MorphToggleIcon from={COPY} to={CHECK} active={copied} size={12} />
-          </button>
-        </Tooltip>
-      </div>
+        <div
+          style={{
+            position: "absolute",
+            top: 8,
+            right: 8,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "2px 4px",
+            opacity: hovered ? 1 : 0,
+            pointerEvents: hovered ? "auto" : "none",
+            transition: "opacity var(--dur-base) var(--ease-standard)",
+          }}
+        >
+          {lang && (
+            <span
+              style={{
+                fontSize: 11,
+                color: labelColor,
+                fontFamily: "var(--font-sans)",
+                maxWidth: 160,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {lang}
+            </span>
+          )}
+          <Tooltip content={copied ? t("copied") : t("copy")}>
+            <button
+              onClick={copy}
+              aria-label={copied ? t("copied") : t("copy")}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                background: "none",
+                border: "none",
+                color: copied ? "var(--success)" : buttonColor,
+                cursor: "pointer",
+                padding: 2,
+                lineHeight: 0,
+              }}
+            >
+              <MorphToggleIcon from={COPY} to={CHECK} active={copied} size={12} />
+            </button>
+          </Tooltip>
+        </div>
       </div>
     </div>
   );

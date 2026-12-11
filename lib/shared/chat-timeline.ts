@@ -41,10 +41,7 @@ export function buildChatTimeline(input: ChatTimelineInput): ChatTimeline {
     if (message.role === "assistant") {
       for (const block of (message as AssistantMessage).content ?? []) {
         if (block.type === "toolCall") {
-          toolCallVisibleIndices.set(
-            (block as ToolCallContent).toolCallId,
-            visibleMessages.length,
-          );
+          toolCallVisibleIndices.set((block as ToolCallContent).toolCallId, visibleMessages.length);
         }
       }
     }
@@ -89,8 +86,7 @@ export function branchAnchorEntryId(
 }
 
 export type ChatTimelineDivider =
-  | { kind: "compaction"; point: CompactionPoint }
-  | { kind: "change"; marker: ChangeMarker };
+  { kind: "compaction"; point: CompactionPoint } | { kind: "change"; marker: ChangeMarker };
 
 export interface TimelineDividerInput {
   timeline: ChatTimeline;
@@ -108,9 +104,7 @@ export interface TimelineDividers {
 
 type DividerPlacement = "unanchored" | "unrendered" | "placed";
 
-type ChangeAnchor =
-  | { kind: "trailing" }
-  | { kind: "visible"; index: number };
+type ChangeAnchor = { kind: "trailing" } | { kind: "visible"; index: number };
 
 function changeAnchorKey(markerKind: ChangeMarker["kind"], anchor: ChangeAnchor): string {
   return anchor.kind === "trailing" ? `${markerKind}:trailing` : `${markerKind}:visible:${anchor.index}`;
@@ -162,9 +156,7 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
     }
   }
 
-  const firstVisibleUserIndex = input.timeline.visibleMessages.findIndex(
-    (message) => message.role === "user",
-  );
+  const firstVisibleUserIndex = input.timeline.visibleMessages.findIndex((message) => message.role === "user");
   const pendingVisibleIndex = input.timeline.visibleIndexOfSession(input.timeline.persistedMessageCount);
   const hasPendingMessages = pendingVisibleIndex < input.timeline.visibleCount;
   const retainedMarkers: { marker: ChangeMarker; anchor: ChangeAnchor }[] = [];
@@ -209,14 +201,9 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
   return { beforeVisible, beforeEntryId, trailingCompactionPoints, trailingChangeMarkers };
 }
 
-export type SearchJumpDecision =
-  | { kind: "skip" }
-  | { kind: "jump"; entryId: string; visibleIndex: number };
+export type SearchJumpDecision = { kind: "skip" } | { kind: "jump"; entryId: string; visibleIndex: number };
 
-export function decideSearchJump(
-  timeline: ChatTimeline,
-  pendingEntryId: string | null,
-): SearchJumpDecision {
+export function decideSearchJump(timeline: ChatTimeline, pendingEntryId: string | null): SearchJumpDecision {
   if (!pendingEntryId) return { kind: "skip" };
   const visibleIndex = timeline.visibleIndexOfEntry(pendingEntryId);
   if (visibleIndex === null) return { kind: "skip" };

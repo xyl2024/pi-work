@@ -4,10 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { getRpcSession, listRunningRpcSessions } from "@/lib/server/session-registry";
-import {
-  readStoredSessionContextUsage,
-  readSubagentSessionContextUsage,
-} from "@/lib/server/subagent-context-usage";
+import { readStoredSessionContextUsage, readSubagentSessionContextUsage } from "@/lib/server/subagent-context-usage";
 import { readSubagentSessionViews } from "@/lib/server/subagent-session-views";
 
 let dir: string;
@@ -194,7 +191,11 @@ describe("readStoredSessionContextUsage", () => {
   });
 });
 
-function liveWrapper(usage: { tokens: number | null; contextWindow: number; percent: number | null }): AgentSessionWrapper {
+function liveWrapper(usage: {
+  tokens: number | null;
+  contextWindow: number;
+  percent: number | null;
+}): AgentSessionWrapper {
   return {
     getContextUsage: () => usage,
     isRunning: () => true,

@@ -1,11 +1,7 @@
 import { getChannel, listChannels } from "./channel";
 import "./channels/wechat";
 import { createLogger } from "@/lib/server/logger";
-import type {
-  NotificationPayload,
-  TaskNotification,
-  TaskRunOutcome,
-} from "@/lib/shared/notifications";
+import type { NotificationPayload, TaskNotification, TaskRunOutcome } from "@/lib/shared/notifications";
 
 const log = createLogger("notify");
 
@@ -13,10 +9,7 @@ export function listNotificationChannelTypes(): string[] {
   return listChannels().map((channel) => channel.type);
 }
 
-export function shouldNotify(
-  notification: TaskNotification | null | undefined,
-  outcome: TaskRunOutcome,
-): boolean {
+export function shouldNotify(notification: TaskNotification | null | undefined, outcome: TaskRunOutcome): boolean {
   if (!notification) return false;
   if (outcome === "success" && !notification.onSuccess) return false;
   if (outcome === "error" && !notification.onError) return false;
@@ -67,10 +60,7 @@ export function sanitizeNotification(raw: unknown): TaskNotification | null {
   };
 }
 
-export async function notify(
-  notification: TaskNotification,
-  payload: NotificationPayload,
-): Promise<number> {
+export async function notify(notification: TaskNotification, payload: NotificationPayload): Promise<number> {
   const outcome: TaskRunOutcome = payload.outcome;
   let sent = 0;
   for (const cfg of notification.channels ?? []) {

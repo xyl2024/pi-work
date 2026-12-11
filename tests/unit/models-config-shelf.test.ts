@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  filterModelsConfigShelfSections,
-  modelsConfigShelfSections,
-} from "@/lib/shared/models-config-shelf";
+import { filterModelsConfigShelfSections, modelsConfigShelfSections } from "@/lib/shared/models-config-shelf";
 
 const INPUT = {
   oauthProviders: [
@@ -20,21 +17,13 @@ describe("modelsConfigShelfSections", () => {
     const sections = modelsConfigShelfSections(INPUT);
 
     expect(sections.map((section) => section.kind)).toEqual(["subscription", "apiKey", "custom"]);
-    expect(sections.map((section) => section.rows.map((row) => row.id))).toEqual([
-      ["openai"],
-      ["acme"],
-      ["custom"],
-    ]);
+    expect(sections.map((section) => section.rows.map((row) => row.id))).toEqual([["openai"], ["acme"], ["custom"]]);
   });
 
   it("points each section at the page that finishes the connection", () => {
     const sections = modelsConfigShelfSections(INPUT);
 
-    expect(sections.map((section) => section.rows[0].action)).toEqual([
-      "connect",
-      "configure",
-      "create",
-    ]);
+    expect(sections.map((section) => section.rows[0].action)).toEqual(["connect", "configure", "create"]);
   });
 
   it("describes the source of each provider", () => {
@@ -72,9 +61,7 @@ describe("filterModelsConfigShelfSections", () => {
   it("matches the custom row through its endpoint keywords", () => {
     const sections = modelsConfigShelfSections(INPUT);
     const forKeywords = (query: string) =>
-      filterModelsConfigShelfSections(sections, query).flatMap((section) =>
-        section.rows.map((row) => row.id),
-      );
+      filterModelsConfigShelfSections(sections, query).flatMap((section) => section.rows.map((row) => row.id));
 
     expect(forKeywords("openai-compatible")).toEqual(["custom"]);
     expect(forKeywords("base url")).toEqual(["custom"]);
@@ -89,9 +76,7 @@ describe("filterModelsConfigShelfSections", () => {
     const sections = modelsConfigShelfSections({ ...INPUT, customKeywords: ["自定义"] });
 
     expect(
-      filterModelsConfigShelfSections(sections, "自定义").flatMap((section) =>
-        section.rows.map((row) => row.id),
-      ),
+      filterModelsConfigShelfSections(sections, "自定义").flatMap((section) => section.rows.map((row) => row.id)),
     ).toEqual(["custom"]);
   });
 });

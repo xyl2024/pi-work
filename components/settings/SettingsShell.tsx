@@ -59,67 +59,71 @@ export function SettingsShell<SId extends string>({
 
   const dirtyDot = () => (
     <Tooltip content={t("Unsaved changes")}>
-      <span
-        aria-hidden="true"
-        className={styles.dirtyDot}
-      />
+      <span aria-hidden="true" className={styles.dirtyDot} />
     </Tooltip>
   );
 
-  const rail = layout.nav === "rail" ? (
-    <aside className={styles.rail}>
-      <div className={styles.railTitle}>{railTitle ?? t(railTitleKey)}</div>
-      <nav className={styles.nav} aria-label={navLabel} data-scroll-side>
-        {groups.map((group) => (
-          <div key={group.id} className={styles.group}>
-            <div className={styles.groupLabel}>{t(group.labelKey)}</div>
-            {group.sections.map((section) => {
-              const active = activeSectionId === section.id;
-              const Icon = ICONS[section.icon];
-              return (
-                <button
-                  key={section.id}
-                  onClick={() => onSelectSection(section.id)}
-                  aria-current={active ? "page" : undefined}
-                  className={[styles.navItem, active ? styles.navItemActive : ""].filter(Boolean).join(" ")}
-                >
-                  <span className={styles.navIcon} aria-hidden="true">
-                    <Icon size={15} />
-                  </span>
-                  <span className={styles.navLabel}>{t(section.labelKey)}</span>
-                  {isDirty(section.id) && dirtyDot()}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-    </aside>
-  ) : null;
+  const rail =
+    layout.nav === "rail" ? (
+      <aside className={styles.rail}>
+        <div className={styles.railTitle}>{railTitle ?? t(railTitleKey)}</div>
+        <nav className={styles.nav} aria-label={navLabel} data-scroll-side>
+          {groups.map((group) => (
+            <div key={group.id} className={styles.group}>
+              <div className={styles.groupLabel}>{t(group.labelKey)}</div>
+              {group.sections.map((section) => {
+                const active = activeSectionId === section.id;
+                const Icon = ICONS[section.icon];
+                return (
+                  <button
+                    key={section.id}
+                    onClick={() => onSelectSection(section.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={[styles.navItem, active ? styles.navItemActive : ""].filter(Boolean).join(" ")}
+                  >
+                    <span className={styles.navIcon} aria-hidden="true">
+                      <Icon size={15} />
+                    </span>
+                    <span className={styles.navLabel}>{t(section.labelKey)}</span>
+                    {isDirty(section.id) && dirtyDot()}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </aside>
+    ) : null;
 
-  const title = layout.nav === "switcher" ? (
-    <>
-      <h2 id={titleId} tabIndex={-1} className="sr-only">{t(activeSection.labelKey)}</h2>
-      <select
-        aria-label={navLabel}
-        className={styles.sectionSwitcher}
-        value={activeSectionId}
-        onChange={(event) => onSelectSection(event.target.value as SId)}
-      >
-        {groups.map((group) => (
-          <optgroup key={group.id} label={t(group.labelKey)}>
-            {group.sections.map((section) => (
-              <option key={section.id} value={section.id}>
-                {t(section.labelKey)}{isDirty(section.id) ? " •" : ""}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </>
-  ) : (
-    <h2 id={titleId} tabIndex={-1} className={styles.pageTitle}>{t(activeSection.labelKey)}</h2>
-  );
+  const title =
+    layout.nav === "switcher" ? (
+      <>
+        <h2 id={titleId} tabIndex={-1} className="sr-only">
+          {t(activeSection.labelKey)}
+        </h2>
+        <select
+          aria-label={navLabel}
+          className={styles.sectionSwitcher}
+          value={activeSectionId}
+          onChange={(event) => onSelectSection(event.target.value as SId)}
+        >
+          {groups.map((group) => (
+            <optgroup key={group.id} label={t(group.labelKey)}>
+              {group.sections.map((section) => (
+                <option key={section.id} value={section.id}>
+                  {t(section.labelKey)}
+                  {isDirty(section.id) ? " •" : ""}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </>
+    ) : (
+      <h2 id={titleId} tabIndex={-1} className={styles.pageTitle}>
+        {t(activeSection.labelKey)}
+      </h2>
+    );
 
   return (
     <div
@@ -131,11 +135,7 @@ export function SettingsShell<SId extends string>({
       <div className={styles.content}>
         <header className={styles.contentHeader}>
           {title}
-          <button
-            onClick={onClose}
-            className={styles.close}
-            aria-label={t("Close")}
-          >
+          <button onClick={onClose} className={styles.close} aria-label={t("Close")}>
             <ICONS.close size={16} />
           </button>
         </header>

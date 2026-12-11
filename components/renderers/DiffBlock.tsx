@@ -275,13 +275,7 @@ export function DiffBlock({ code, isStreaming }: Props) {
                   if (segment.kind === "collapsed") {
                     const key = `${fi}-${segment.start}`;
                     if (!expanded.has(key)) {
-                      return (
-                        <FoldButton
-                          key={`f-${fi}-${si}`}
-                          count={segment.count}
-                          onClick={() => expand(key)}
-                        />
-                      );
+                      return <FoldButton key={`f-${fi}-${si}`} count={segment.count} onClick={() => expand(key)} />;
                     }
                     return (
                       <VisibleRange

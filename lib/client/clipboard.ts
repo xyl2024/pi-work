@@ -3,8 +3,7 @@ export async function copyText(text: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
       return;
-    } catch {
-    }
+    } catch {}
   }
   if (typeof document === "undefined" || !document.body) {
     throw new Error("clipboard unavailable");
@@ -18,8 +17,7 @@ export async function copyText(text: string): Promise<void> {
   ta.setAttribute("readonly", "");
   document.body.appendChild(ta);
   const selection = document.getSelection();
-  const savedRange =
-    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
   ta.select();
   ta.setSelectionRange(0, text.length);
   let ok = false;

@@ -26,8 +26,7 @@ function ensureInit(): void {
     try {
       mkdirSync(dataPath("wechat"), { recursive: true });
       writeFileSync(p, "", "utf8");
-    } catch {
-    }
+    } catch {}
   }
 }
 
@@ -36,6 +35,5 @@ export function logSessionEvent(event: SessionLogEvent): void {
   const line = JSON.stringify({ ts: new Date().toISOString(), ...event });
   try {
     appendFileSync(logPath(), line + "\n", "utf8");
-  } catch {
-  }
+  } catch {}
 }

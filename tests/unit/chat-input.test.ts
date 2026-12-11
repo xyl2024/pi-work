@@ -57,7 +57,7 @@ describe("ChatInputAttachments", () => {
     container?.remove();
   });
 
-  function render(images: typeof image[] = [], selectedSlashResources: SlashResource[] = []) {
+  function render(images: (typeof image)[] = [], selectedSlashResources: SlashResource[] = []) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -114,7 +114,9 @@ describe("ChatInputAttachments", () => {
 
   it("translates the composer placeholder", () => {
     expect(
-      ZH_TRANSLATIONS["Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level"],
+      ZH_TRANSLATIONS[
+        "Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level"
+      ],
     ).toBe("输入 / 选择技能，输入 @ 选择文件，⌘/Ctrl+Enter 发送，Tab 切换思考强度");
   });
 });
@@ -248,7 +250,9 @@ describe("ChatInput builtin slash actions", () => {
 
     act(() => findButtonByText("Follow-up")!.click());
 
-    const chip = Array.from(container.querySelectorAll("span")).find((node) => node.textContent?.trim() === "next step");
+    const chip = Array.from(container.querySelectorAll("span")).find(
+      (node) => node.textContent?.trim() === "next step",
+    );
     expect(chip).toBeTruthy();
     const box = chip!.closest("[data-chat-input-box]");
     expect(box).toBeTruthy();
@@ -262,7 +266,10 @@ describe("ChatInput builtin slash actions", () => {
     typeInto(textarea, "next step");
 
     act(() => findButtonByText("Follow-up")!.click());
-    const chip = Array.from(container.querySelectorAll("button")).find((button) => button.closest("span")?.textContent?.includes("next step") && !button.textContent?.includes("Follow-up"));
+    const chip = Array.from(container.querySelectorAll("button")).find(
+      (button) =>
+        button.closest("span")?.textContent?.includes("next step") && !button.textContent?.includes("Follow-up"),
+    );
     expect(chip).toBeTruthy();
     act(() => chip!.click());
 
@@ -308,7 +315,6 @@ describe("ChatInput builtin slash actions", () => {
 
     expect(onSend).toHaveBeenCalledWith("later", undefined);
   });
-
 });
 
 describe("ChatInput voice input", () => {
@@ -441,8 +447,10 @@ describe("ChatInput voice input", () => {
   }
 
   function ariaLabelMatches(button: Element | null, labelKey: string) {
-    return button?.getAttribute("aria-label") === ZH_TRANSLATIONS[labelKey as keyof typeof ZH_TRANSLATIONS] ||
-      button?.getAttribute("aria-label") === labelKey;
+    return (
+      button?.getAttribute("aria-label") === ZH_TRANSLATIONS[labelKey as keyof typeof ZH_TRANSLATIONS] ||
+      button?.getAttribute("aria-label") === labelKey
+    );
   }
 
   function dispatchShortcut(target: EventTarget, init: KeyboardEventInit = {}) {
@@ -470,10 +478,11 @@ describe("ChatInput voice input", () => {
       return setTimeout(() => callback(0), 0);
     });
     const fetchMock = vi.fn<typeof fetch>(
-      async () => new Response(JSON.stringify({ text: "voice text" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+      async () =>
+        new Response(JSON.stringify({ text: "voice text" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const { textarea, onSend } = renderInput(createFakeRecorder().recorder);
@@ -550,10 +559,11 @@ describe("ChatInput voice input", () => {
   it("transcribes automatically when the recorder reaches the cap", async () => {
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
     const fetchMock = vi.fn<typeof fetch>(
-      async () => new Response(JSON.stringify({ text: "long phrase" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+      async () =>
+        new Response(JSON.stringify({ text: "long phrase" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const fake = createFakeRecorder();
@@ -740,10 +750,11 @@ describe("ChatInput voice input", () => {
       return setTimeout(() => callback(0), 0);
     });
     const fetchMock = vi.fn<typeof fetch>(
-      async () => new Response(JSON.stringify({ text: "voice text" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+      async () =>
+        new Response(JSON.stringify({ text: "voice text" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const { textarea, onSend } = renderInput(createFakeRecorder().recorder);
@@ -765,9 +776,10 @@ describe("ChatInput voice input", () => {
   it("labels each state and ignores the shortcut while transcribing", async () => {
     let finishTranscription: ((response: Response) => void) | undefined;
     const fetchMock = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => {
-        finishTranscription = resolve;
-      }),
+      () =>
+        new Promise<Response>((resolve) => {
+          finishTranscription = resolve;
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const recorder = createFakeRecorder().recorder;
@@ -798,10 +810,12 @@ describe("ChatInput voice input", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      finishTranscription?.(new Response(JSON.stringify({ text: "voice text" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }));
+      finishTranscription?.(
+        new Response(JSON.stringify({ text: "voice text" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
@@ -888,9 +902,10 @@ describe("ChatInput voice input", () => {
   it("aborts the in-flight transcription on escape and never inserts the late response", async () => {
     let finishTranscription: ((response: Response) => void) | undefined;
     const fetchMock = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => {
-        finishTranscription = resolve;
-      }),
+      () =>
+        new Promise<Response>((resolve) => {
+          finishTranscription = resolve;
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const fake = createFakeRecorder();
@@ -911,10 +926,12 @@ describe("ChatInput voice input", () => {
     expect(signal?.aborted).toBe(true);
 
     await act(async () => {
-      finishTranscription?.(new Response(JSON.stringify({ text: "late voice text" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }));
+      finishTranscription?.(
+        new Response(JSON.stringify({ text: "late voice text" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
@@ -1049,11 +1066,7 @@ describe("ChatInput voice input", () => {
   });
 
   it.each([
-    [
-      "the microphone is denied",
-      new DOMException("denied", "NotAllowedError"),
-      "Microphone access was denied",
-    ],
+    ["the microphone is denied", new DOMException("denied", "NotAllowedError"), "Microphone access was denied"],
     ["the capture pipeline breaks", new Error("boom"), "Voice input failed"],
   ])("shows one neutral message and stays idle when %s", async (_name, error, key) => {
     const adapter: VoiceRecorderAdapter = {
@@ -1079,9 +1092,15 @@ describe("ChatInput voice input", () => {
 
   it("drops a late failure after cancel without showing a message", async () => {
     let settle: ((response: Response) => void) | undefined;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => {
-      settle = resolve;
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            settle = resolve;
+          }),
+      ),
+    );
     const fake = createFakeRecorder();
     const cancelRef: { current: (() => Promise<void>) | null } = { current: null };
 
@@ -1135,11 +1154,13 @@ describe("ChatInput composer shortcuts", () => {
     container?.remove();
   });
 
-  function render(options: {
-    suggestedPrompt?: string | null;
-    thinkingLevel?: "off" | "low" | "high";
-    availableThinkingLevels?: string[];
-  } = {}) {
+  function render(
+    options: {
+      suggestedPrompt?: string | null;
+      thinkingLevel?: "off" | "low" | "high";
+      availableThinkingLevels?: string[];
+    } = {},
+  ) {
     const onThinkingLevelChange = vi.fn();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -1257,20 +1278,16 @@ describe("ChatInput voice entry handover", () => {
         createElement(
           I18nProvider,
           null,
-          createElement(
-            ShellModeContext.Provider,
-            { value: mode },
-            [
-              createElement(ChatInput, {
-                key: "input",
-                onSend: () => undefined,
-                onAbort: () => undefined,
-                isStreaming: false,
-                voiceRecorderFactory: () => idleRecorder(),
-              }),
-              createElement(VoiceProbe, { key: "probe" }),
-            ],
-          ),
+          createElement(ShellModeContext.Provider, { value: mode }, [
+            createElement(ChatInput, {
+              key: "input",
+              onSend: () => undefined,
+              onAbort: () => undefined,
+              isStreaming: false,
+              voiceRecorderFactory: () => idleRecorder(),
+            }),
+            createElement(VoiceProbe, { key: "probe" }),
+          ]),
         ),
       );
     });

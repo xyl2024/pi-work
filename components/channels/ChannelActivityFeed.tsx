@@ -51,21 +51,44 @@ export function ChannelActivityFeed({ activity }: { activity: ChannelActivity[] 
   const [open, setOpen] = useState(true);
 
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 8, background: "var(--bg)" }}>
+    <section
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+        padding: 12,
+        borderRadius: 8,
+        background: "var(--bg)",
+      }}
+    >
       <button
         onClick={() => setOpen((v) => !v)}
         style={{
-          display: "flex", alignItems: "center", gap: 6, background: "none", border: "none",
-          padding: 0, cursor: "pointer", textAlign: "left", color: "var(--text)", fontSize: 13, fontWeight: 600,
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          background: "none",
+          border: "none",
+          padding: 0,
+          cursor: "pointer",
+          textAlign: "left",
+          color: "var(--text)",
+          fontSize: 13,
+          fontWeight: 600,
         }}
       >
         <span>{t("channels.act.title")}</span>
       </button>
 
       {open && (
-        <div data-scroll-inset style={{ display: "flex", flexDirection: "column", maxHeight: 260, overflowY: "auto", gap: 2 }}>
+        <div
+          data-scroll-inset
+          style={{ display: "flex", flexDirection: "column", maxHeight: 260, overflowY: "auto", gap: 2 }}
+        >
           {activity.length === 0 ? (
-            <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 2px" }}>{t("channels.act.empty")}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 2px" }}>
+              {t("channels.act.empty")}
+            </div>
           ) : (
             activity.map((e, i) => {
               const label = t(labelKey(e.kind));
@@ -84,13 +107,35 @@ export function ChannelActivityFeed({ activity }: { activity: ChannelActivity[] 
               return (
                 <div
                   key={`${e.ts}-${i}`}
-                  style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--text)", padding: "3px 2px", alignItems: "baseline" }}
+                  style={{
+                    display: "flex",
+                    gap: 8,
+                    fontSize: 12,
+                    color: "var(--text)",
+                    padding: "3px 2px",
+                    alignItems: "baseline",
+                  }}
                 >
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)", flexShrink: 0 }}>{fmtTime(e.ts)}</span>
-                  <span style={{ width: 7, height: 7, borderRadius: 4, background: KIND_COLOR[e.kind] ?? "var(--text-muted)", flexShrink: 0, alignSelf: "center" }} />
+                  <span
+                    style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)", flexShrink: 0 }}
+                  >
+                    {fmtTime(e.ts)}
+                  </span>
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: 4,
+                      background: KIND_COLOR[e.kind] ?? "var(--text-muted)",
+                      flexShrink: 0,
+                      alignSelf: "center",
+                    }}
+                  />
                   <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     <span style={{ color: "var(--text)" }}>{label}</span>
-                    {e.fromUserId ? <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>{preview(e.fromUserId, 24)}</span> : null}
+                    {e.fromUserId ? (
+                      <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>{preview(e.fromUserId, 24)}</span>
+                    ) : null}
                     {body ? <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>· {body}</span> : null}
                   </span>
                 </div>

@@ -64,10 +64,7 @@ describe("status topics", () => {
   });
 
   it("decodes repeated topic parameters and drops duplicates and unknown entries", () => {
-    expect(parseStatusTopics(["global", "cwd%3A%2Fw", "global", "nope", ""])).toEqual([
-      "global",
-      "cwd:/w",
-    ]);
+    expect(parseStatusTopics(["global", "cwd%3A%2Fw", "global", "nope", ""])).toEqual(["global", "cwd:/w"]);
     expect(parseStatusTopics([])).toEqual([]);
   });
 
@@ -110,7 +107,12 @@ describe("status topics", () => {
 describe("status frames", () => {
   it("tags a snapshot with the topic it belongs to", () => {
     expect(statusFrame("global", 3, GLOBAL_STATUS)).toEqual({ type: "global", revision: 3, status: GLOBAL_STATUS });
-    expect(statusFrame("cwd:/w", 1, CWD_STATUS)).toEqual({ type: "cwd", topic: "cwd:/w", revision: 1, status: CWD_STATUS });
+    expect(statusFrame("cwd:/w", 1, CWD_STATUS)).toEqual({
+      type: "cwd",
+      topic: "cwd:/w",
+      revision: 1,
+      status: CWD_STATUS,
+    });
   });
 
   it("decodes every frame shape it can produce", () => {

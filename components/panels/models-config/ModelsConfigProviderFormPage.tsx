@@ -32,9 +32,10 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
   const summaryJson = JSON.stringify(provider, null, 2);
   const problem = selectModelsConfigProblem(state);
   const displayName = providerNames[name] ?? name;
-  const nameError = problem && problem.location.providerName === name
-    ? modelsConfigProblemText(problem, t, displayName) ?? undefined
-    : undefined;
+  const nameError =
+    problem && problem.location.providerName === name
+      ? (modelsConfigProblemText(problem, t, displayName) ?? undefined)
+      : undefined;
   const rawError = providerRawEdit
     ? modelsConfigProblemText(modelsConfigProblem(providerRawEdit.text, name), t, displayName)
     : null;

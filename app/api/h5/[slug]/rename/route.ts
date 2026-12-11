@@ -17,9 +17,7 @@ export async function POST(req: Request, { params }: RouteContext): Promise<Resp
     body = null;
   }
   const payload =
-    typeof body === "object" && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
+    typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
   const sessionId = typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
   if (!sessionId) return NextResponse.json({ error: "session is required" }, { status: 400 });
   const name = payload.name;

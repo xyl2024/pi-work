@@ -6,10 +6,10 @@ import type { DeepSeekApiKeyStatus } from "@/lib/shared/deepseek";
 
 const root = mkdtempSync(join(tmpdir(), "pi-work-deepseek-route-"));
 
-let GET: typeof import("@/app/api/settings/deepseek-key/route")["GET"];
-let POST: typeof import("@/app/api/settings/deepseek-key/route")["POST"];
-let DELETE: typeof import("@/app/api/settings/deepseek-key/route")["DELETE"];
-let deleteDeepSeekApiKey: typeof import("@/lib/server/deepseek/credentials")["deleteDeepSeekApiKey"];
+let GET: (typeof import("@/app/api/settings/deepseek-key/route"))["GET"];
+let POST: (typeof import("@/app/api/settings/deepseek-key/route"))["POST"];
+let DELETE: (typeof import("@/app/api/settings/deepseek-key/route"))["DELETE"];
+let deleteDeepSeekApiKey: (typeof import("@/lib/server/deepseek/credentials"))["deleteDeepSeekApiKey"];
 
 function post(body: unknown): Request {
   return new Request("http://localhost/api/settings/deepseek-key", {

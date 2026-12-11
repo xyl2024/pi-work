@@ -6,10 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/hooks/useI18n";
 import { ToastProvider } from "@/components/ui/Toast";
 import { IconSection } from "@/components/cwd-settings/sections/IconSection";
-import {
-  filterCwdEmoji,
-  filterCwdIconNames,
-} from "@/components/cwd-settings/sections/icon-search";
+import { filterCwdEmoji, filterCwdIconNames } from "@/components/cwd-settings/sections/icon-search";
 import { CWD_EMOJI_OPTIONS } from "@/components/files/cwd-emoji-list";
 import { useCwdIcon } from "@/hooks/cwdIconStore";
 import { setCwdIcon } from "@/hooks/cwdIconStore";
@@ -124,10 +121,7 @@ afterEach(() => {
 
 describe("cwd icon search", () => {
   it("matches icon names case insensitively", () => {
-    expect(filterCwdIconNames(["Folder", "FolderOpen", "Star"], "folder")).toEqual([
-      "Folder",
-      "FolderOpen",
-    ]);
+    expect(filterCwdIconNames(["Folder", "FolderOpen", "Star"], "folder")).toEqual(["Folder", "FolderOpen"]);
     expect(filterCwdIconNames(["Folder"], "zzz")).toEqual([]);
   });
 

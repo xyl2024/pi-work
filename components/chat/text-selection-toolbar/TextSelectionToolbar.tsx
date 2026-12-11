@@ -9,13 +9,31 @@ import { copyText } from "@/lib/client/clipboard";
 
 const Icon = {
   Copy: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </svg>
   ),
   Translate: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M3 5h8" />
       <path d="M9 3v2" />
       <path d="M5 5c0 4 3 7 6 9" />
@@ -25,7 +43,16 @@ const Icon = {
     </svg>
   ),
   Quote: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M3 21c0-3 2-6 6-7" />
       <path d="M9 11a4 4 0 1 0-4-4" />
       <path d="M15 21c0-3 2-6 6-7" />
@@ -84,15 +111,18 @@ export function TextSelectionToolbar({ state, onQuote, onHide, actions = DEFAULT
     onHide();
   }, [state.text, toast, t, onHide]);
 
-  const openBubble = useCallback((direction: "zh" | "en") => {
-    if (!state.text || !state.rect) return;
-    openTranslateBubble(direction, state.text, {
-      top: state.rect.top,
-      centerX: state.rect.centerX,
-      width: state.rect.width,
-    });
-    onHide();
-  }, [state.text, state.rect, onHide]);
+  const openBubble = useCallback(
+    (direction: "zh" | "en") => {
+      if (!state.text || !state.rect) return;
+      openTranslateBubble(direction, state.text, {
+        top: state.rect.top,
+        centerX: state.rect.centerX,
+        width: state.rect.width,
+      });
+      onHide();
+    },
+    [state.text, state.rect, onHide],
+  );
 
   const handleQuote = useCallback(() => {
     if (!state.text || !onQuote) return;
@@ -129,22 +159,24 @@ export function TextSelectionToolbar({ state, onQuote, onHide, actions = DEFAULT
       ref={ref}
       role="toolbar"
       aria-label={t("Text actions")}
-      style={{
-        position: "fixed",
-        ...(pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }),
-        zIndex: 8000,
-        display: "flex",
-        alignItems: "center",
-        gap: 2,
-        padding: 4,
-        background: "var(--bg-panel)",
-        color: "var(--text)",
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius-md)",
-        boxShadow: "var(--elevation-prominent)",
-        animation: "selection-toolbar-in var(--dur-base) var(--ease-standard) forwards",
-        transformOrigin: "bottom center",
-      } as React.CSSProperties}
+      style={
+        {
+          position: "fixed",
+          ...(pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }),
+          zIndex: 8000,
+          display: "flex",
+          alignItems: "center",
+          gap: 2,
+          padding: 4,
+          background: "var(--bg-panel)",
+          color: "var(--text)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-md)",
+          boxShadow: "var(--elevation-prominent)",
+          animation: "selection-toolbar-in var(--dur-base) var(--ease-standard) forwards",
+          transformOrigin: "bottom center",
+        } as React.CSSProperties
+      }
       onMouseDown={(e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -155,23 +187,32 @@ export function TextSelectionToolbar({ state, onQuote, onHide, actions = DEFAULT
           key={b.key}
           onClick={b.onClick}
           aria-label={b.label}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            padding: "5px 8px",
-            background: "transparent",
-            color: "var(--text)",
-            border: "none",
-            borderRadius: "var(--radius-sm)",
-            cursor: "pointer",
-            fontSize: 12,
-            lineHeight: 1,
-            transition: "background-color var(--dur-base)",
-          } as React.CSSProperties}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-hover)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-          onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
+          style={
+            {
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "5px 8px",
+              background: "transparent",
+              color: "var(--text)",
+              border: "none",
+              borderRadius: "var(--radius-sm)",
+              cursor: "pointer",
+              fontSize: 12,
+              lineHeight: 1,
+              transition: "background-color var(--dur-base)",
+            } as React.CSSProperties
+          }
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = "var(--bg-hover)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = "transparent";
+          }}
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
         >
           {b.icon}
           <span>{b.label}</span>

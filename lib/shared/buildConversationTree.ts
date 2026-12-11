@@ -1,9 +1,5 @@
 import type { AgentMessage, CompactionEntry, CompactionUsage, SessionEntry, SessionTreeNode } from "./types";
-import {
-  countAssistantBlocks,
-  countImages,
-  extractMessageText,
-} from "./message-content";
+import { countAssistantBlocks, countImages, extractMessageText } from "./message-content";
 
 export type CardRole = "user" | "assistant" | "compaction";
 
@@ -73,10 +69,7 @@ function entryRole(entry: SessionEntry): CardRole | null {
 function precomputeRounds(
   index: RawNodeIndex,
 ): Map<string, { finalAssistantId: string | null; stats: { thinking: number; toolCalls: number } }> {
-  const rounds = new Map<
-    string,
-    { finalAssistantId: string | null; stats: { thinking: number; toolCalls: number } }
-  >();
+  const rounds = new Map<string, { finalAssistantId: string | null; stats: { thinking: number; toolCalls: number } }>();
   for (const [userEntryId, node] of index.byId) {
     if (entryRole(node.entry) !== "user") continue;
     let cursor = userEntryId;
@@ -148,10 +141,7 @@ function buildCardFromEntry(
   };
 }
 
-export function buildConversationTree(
-  roots: SessionTreeNode[],
-  activeLeafId: string | null,
-): ConversationTree {
+export function buildConversationTree(roots: SessionTreeNode[], activeLeafId: string | null): ConversationTree {
   if (roots.length === 0) {
     return { cards: [], activePathIds: new Set() };
   }
@@ -167,9 +157,7 @@ export function buildConversationTree(
   const walk = (node: SessionTreeNode, parentCardId: string | null): void => {
     const role = entryRole(node.entry);
     if (role === "compaction") {
-      cards.push(
-        buildCardFromEntry(node.entry, "compaction", parentCardId, null),
-      );
+      cards.push(buildCardFromEntry(node.entry, "compaction", parentCardId, null));
       const compactionCardId = node.entry.id;
       for (const child of node.children) {
         walk(child, compactionCardId);
@@ -178,14 +166,10 @@ export function buildConversationTree(
     }
     if (role === "user") {
       const round = rounds.get(node.entry.id)!;
-      cards.push(
-        buildCardFromEntry(node.entry, "user", parentCardId, round.stats),
-      );
+      cards.push(buildCardFromEntry(node.entry, "user", parentCardId, round.stats));
       if (round.finalAssistantId && index.byId.has(round.finalAssistantId)) {
         const aNode = index.byId.get(round.finalAssistantId)!;
-        cards.push(
-          buildCardFromEntry(aNode.entry, "assistant", node.entry.id, null),
-        );
+        cards.push(buildCardFromEntry(aNode.entry, "assistant", node.entry.id, null));
         for (const aChild of aNode.children) {
           walk(aChild, aNode.entry.id);
         }

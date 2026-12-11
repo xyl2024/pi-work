@@ -29,10 +29,7 @@ let runtimePromise: Promise<OpenUiRuntime> | null = null;
 
 function loadOpenUiRuntime(): Promise<OpenUiRuntime> {
   if (!runtimePromise) {
-    runtimePromise = Promise.all([
-      import("@openuidev/react-lang"),
-      import("@openuidev/react-ui/genui-lib"),
-    ]).then(
+    runtimePromise = Promise.all([import("@openuidev/react-lang"), import("@openuidev/react-ui/genui-lib")]).then(
       ([renderer, library]) => ({ Renderer: renderer.Renderer, library: library.openuiLibrary }),
       (error: unknown) => {
         runtimePromise = null;
@@ -43,10 +40,7 @@ function loadOpenUiRuntime(): Promise<OpenUiRuntime> {
   return runtimePromise;
 }
 
-type OpenUiRuntimeState =
-  | { status: "loading" }
-  | { status: "failed" }
-  | { status: "ready"; runtime: OpenUiRuntime };
+type OpenUiRuntimeState = { status: "loading" } | { status: "failed" } | { status: "ready"; runtime: OpenUiRuntime };
 
 export function OpenUiCard(props: OpenUiCardProps) {
   const state = useOpenUiRuntime();
@@ -76,7 +70,16 @@ function useOpenUiRuntime(): OpenUiRuntimeState {
   return state;
 }
 
-function OpenUiCardView({ runtime, program, isStreaming, disabled, initialState, onAction, onStateUpdate, onRenderError }: OpenUiCardProps & { runtime: OpenUiRuntime }) {
+function OpenUiCardView({
+  runtime,
+  program,
+  isStreaming,
+  disabled,
+  initialState,
+  onAction,
+  onStateUpdate,
+  onRenderError,
+}: OpenUiCardProps & { runtime: OpenUiRuntime }) {
   const { t } = useI18n();
   const [drawn, setDrawn] = useState(false);
   const [failed, setFailed] = useState(false);

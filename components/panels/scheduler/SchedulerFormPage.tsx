@@ -23,11 +23,7 @@ import {
   SchedulerToolsSelect,
 } from "./SchedulerFormFields";
 import { inputMonoStyle, inputStyle, sectionTitleStyle, textareaStyle } from "@/components/scheduler/styles";
-import {
-  listTimezones,
-  parseMaxLifetimeMinutes,
-  RUNNER_DEFAULT_MAX_LIFETIME_MS,
-} from "@/lib/shared/scheduler-form";
+import { listTimezones, parseMaxLifetimeMinutes, RUNNER_DEFAULT_MAX_LIFETIME_MS } from "@/lib/shared/scheduler-form";
 import { resolveSchedulerFormLayout } from "@/lib/shared/scheduler-form-layout";
 import { MainViewSaveBar } from "@/components/main-view/MainViewSaveBar";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
@@ -54,7 +50,9 @@ export function SchedulerFormPage() {
   const [customExpanded, setCustomExpanded] = useState(false);
 
   useEffect(() => {
-    void fetchWechatChannels().then(setChannels).catch(() => setChannels([]));
+    void fetchWechatChannels()
+      .then(setChannels)
+      .catch(() => setChannels([]));
   }, []);
 
   const formCwd = form?.cwd ?? "";
@@ -186,10 +184,7 @@ export function SchedulerFormPage() {
   const scheduleSection = (
     <Section title={t("Schedule")} first={split}>
       <Field label={t("Cron expression")} error={cronError}>
-        <CronBuilder
-          value={form.cron}
-          onChange={(cron, valid) => update({ cron, cronValid: valid })}
-        />
+        <CronBuilder value={form.cron} onChange={(cron, valid) => update({ cron, cronValid: valid })} />
       </Field>
       <Field label={t("Max lifetime")} error={maxLifetimeError}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -361,14 +356,30 @@ function NotificationsSection({
         <>
           <Field label={t("Notify on outcome")}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-              <OutcomeToggle label={t("On success")} checked={form.notifySuccess} onChange={(v) => update({ notifySuccess: v })} />
-              <OutcomeToggle label={t("On error")} checked={form.notifyError} onChange={(v) => update({ notifyError: v })} />
-              <OutcomeToggle label={t("On timeout")} checked={form.notifyTimeout} onChange={(v) => update({ notifyTimeout: v })} />
+              <OutcomeToggle
+                label={t("On success")}
+                checked={form.notifySuccess}
+                onChange={(v) => update({ notifySuccess: v })}
+              />
+              <OutcomeToggle
+                label={t("On error")}
+                checked={form.notifyError}
+                onChange={(v) => update({ notifyError: v })}
+              />
+              <OutcomeToggle
+                label={t("On timeout")}
+                checked={form.notifyTimeout}
+                onChange={(v) => update({ notifyTimeout: v })}
+              />
             </div>
           </Field>
 
           <Field label={t("Channel")}>
-            <select value={form.channelType} onChange={(e) => update({ channelType: e.target.value })} style={inputStyle}>
+            <select
+              value={form.channelType}
+              onChange={(e) => update({ channelType: e.target.value })}
+              style={inputStyle}
+            >
               <option value="wechat">{t("WeChat")}</option>
             </select>
           </Field>
@@ -425,7 +436,15 @@ function NotificationsSection({
   );
 }
 
-function OutcomeToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function OutcomeToggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />

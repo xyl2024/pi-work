@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  readSessionNotify,
-  writeSessionNotify,
-  deleteSessionNotify,
-} from "@/lib/server/session-notify";
+import { readSessionNotify, writeSessionNotify, deleteSessionNotify } from "@/lib/server/session-notify";
 import { getChannel } from "@/lib/server/channels";
 import { createLogger } from "@/lib/server/logger";
 
@@ -19,7 +15,7 @@ export async function GET(_req: Request, { params }: RouteContext) {
 export async function PUT(req: Request, { params }: RouteContext) {
   const { id } = await params;
   try {
-    const body = await req.json() as { channelId?: unknown };
+    const body = (await req.json()) as { channelId?: unknown };
     const channelId = typeof body.channelId === "string" ? body.channelId.trim() : "";
 
     if (!channelId) {

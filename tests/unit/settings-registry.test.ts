@@ -31,9 +31,7 @@ describe("settings registry invariants", () => {
   });
 
   it("makes the navigation order equal the render order", () => {
-    const renderOrder = SETTINGS_GROUPS.flatMap((group) =>
-      sectionsForGroup(group.id).map((section) => section.id),
-    );
+    const renderOrder = SETTINGS_GROUPS.flatMap((group) => sectionsForGroup(group.id).map((section) => section.id));
     expect([...SETTINGS_SECTION_IDS]).toEqual(renderOrder);
     expect(renderOrder).toEqual(SETTINGS_SECTIONS.map((s) => s.id));
   });

@@ -53,10 +53,12 @@ function modelsApiUrl(refresh: boolean, providerId: string | undefined): string 
   return `/api/models?refresh=true${provider}`;
 }
 
-export function useModelsApi(input: {
-  providerId?: string;
-  messages?: Partial<ModelsApiMessages>;
-} = {}): ModelsApiState {
+export function useModelsApi(
+  input: {
+    providerId?: string;
+    messages?: Partial<ModelsApiMessages>;
+  } = {},
+): ModelsApiState {
   const { t } = useI18n();
   const toast = useToast();
   const [data, setData] = useState<ModelsApiPayload>(EMPTY_PAYLOAD);
@@ -68,34 +70,40 @@ export function useModelsApi(input: {
   const providerId = input.providerId;
   const messages = { ...DEFAULT_MESSAGES, ...input.messages };
 
-  const load = useCallback(async (isRefresh: boolean) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(modelsApiUrl(isRefresh, providerId), { cache: "no-store" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body = (await response.json()) as ModelsApiResponse;
-      if (!mounted.current) return;
-      setLoaded(true);
-      setData({
-        catalog: body.catalog ?? EMPTY_CATALOG,
-        modelList: body.modelList ?? [],
-        modelIcons: body.modelIcons ?? {},
-      });
-      if (isRefresh) toast.show({ kind: "success", message: t(messages.refreshSuccessKey) });
-    } catch (e) {
-      if (!mounted.current) return;
-      const message = e instanceof Error && e.message ? e.message : t(isRefresh ? messages.refreshFailureKey : messages.loadFailureKey);
-      setError(message);
-      if (isRefresh) toast.show({ kind: "error", message });
-    } finally {
-      if (mounted.current) {
-        setRefreshing(false);
-        setLoading(false);
+  const load = useCallback(
+    async (isRefresh: boolean) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const response = await fetch(modelsApiUrl(isRefresh, providerId), { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = (await response.json()) as ModelsApiResponse;
+        if (!mounted.current) return;
+        setLoaded(true);
+        setData({
+          catalog: body.catalog ?? EMPTY_CATALOG,
+          modelList: body.modelList ?? [],
+          modelIcons: body.modelIcons ?? {},
+        });
+        if (isRefresh) toast.show({ kind: "success", message: t(messages.refreshSuccessKey) });
+      } catch (e) {
+        if (!mounted.current) return;
+        const message =
+          e instanceof Error && e.message
+            ? e.message
+            : t(isRefresh ? messages.refreshFailureKey : messages.loadFailureKey);
+        setError(message);
+        if (isRefresh) toast.show({ kind: "error", message });
+      } finally {
+        if (mounted.current) {
+          setRefreshing(false);
+          setLoading(false);
+        }
       }
-    }
-  }, [providerId, t, toast, messages.refreshSuccessKey, messages.refreshFailureKey, messages.loadFailureKey]);
+    },
+    [providerId, t, toast, messages.refreshSuccessKey, messages.refreshFailureKey, messages.loadFailureKey],
+  );
 
   useEffect(() => {
     mounted.current = true;

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createReplayRoot, removeReplayRoots, writeSessionRecord, type RecordedSession } from "./support/session-records";
+import {
+  createReplayRoot,
+  removeReplayRoots,
+  writeSessionRecord,
+  type RecordedSession,
+} from "./support/session-records";
 import { createReplayDream, replayPlan } from "./support/dream-replay";
 import {
   isArchivedMemoryFile,
@@ -99,9 +104,7 @@ describe("收敛回放", () => {
       const label = `第 ${index + 1} 次整理（${run.id}）`;
       expect(["success", "unfinished"], `${label} 状态异常：${String(run.error)}`).toContain(run.status);
       if (run.status === "unfinished") {
-        expect(run.error, `${label} 只应因为触碰上限而未完成，实际：${String(run.error)}`).toBe(
-          "note limit reached",
-        );
+        expect(run.error, `${label} 只应因为触碰上限而未完成，实际：${String(run.error)}`).toBe("note limit reached");
       }
     }
     expect(runs.length, `整理没有收敛：跑了 ${runs.length} 次提要仍未列全`).toBeLessThan(10);
@@ -132,9 +135,7 @@ describe("收敛回放", () => {
     }
 
     for (const note of h.notes()) {
-      expect(after.text.includes(note.title), `整理后仍在 notes/ 的 ${note.file} 没进提要：${after.text}`).toBe(
-        true,
-      );
+      expect(after.text.includes(note.title), `整理后仍在 notes/ 的 ${note.file} 没进提要：${after.text}`).toBe(true);
     }
   });
 });

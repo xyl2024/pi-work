@@ -68,20 +68,14 @@ export default function LoadingState({
   elapsedSince?: number | null;
 }) {
   return (
-    <div
-      className="flex w-fit items-center gap-2.5"
-      role="status"
-      aria-live="polite"
-    >
+    <div className="flex w-fit items-center gap-2.5" role="status" aria-live="polite">
       {variant === "dot-pulse" ? (
         <DotPulseLoader />
       ) : (
         <InlineLoader variant={variant} size={18} color="var(--accent)" />
       )}
       {typeof elapsedSince === "number" && <ElapsedClock since={elapsedSince} />}
-      <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-muted)" }}>
-        {label}
-      </span>
+      <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-muted)" }}>{label}</span>
     </div>
   );
 }

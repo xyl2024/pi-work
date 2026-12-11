@@ -68,13 +68,10 @@ let leafChangeHandlerRef: ((leafId: string | null) => void) | null = null;
 
 let leafChangeOwner: string | null = null;
 
-export function setLeafChangeHandler(
-  fn: ((leafId: string | null) => void) | null,
-  ownerId?: string,
-) {
+export function setLeafChangeHandler(fn: ((leafId: string | null) => void) | null, ownerId?: string) {
   if (fn === null && ownerId && leafChangeOwner !== ownerId) return;
   leafChangeHandlerRef = fn;
-  leafChangeOwner = fn === null ? null : ownerId ?? null;
+  leafChangeOwner = fn === null ? null : (ownerId ?? null);
 }
 
 export function useSessionLeafChange(): (leafId: string | null) => void {
@@ -90,7 +87,7 @@ const agentControlsListeners = new Set<() => void>();
 export function setAgentControls(c: AgentControls | null, ownerId?: string) {
   if (c === null && ownerId && agentControlsOwner !== ownerId) return;
   agentControlsRef = c;
-  agentControlsOwner = c === null ? null : ownerId ?? null;
+  agentControlsOwner = c === null ? null : (ownerId ?? null);
   for (const l of agentControlsListeners) l();
 }
 

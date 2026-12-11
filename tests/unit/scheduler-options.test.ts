@@ -15,7 +15,10 @@ const models: SchedulerModelCatalog = {
 
 const deps = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
   readModels: async () => models,
-  listTools: async () => [{ name: "read", description: "read a file" }, { name: "bash", description: null }],
+  listTools: async () => [
+    { name: "read", description: "read a file" },
+    { name: "bash", description: null },
+  ],
   readCwdToolSelection: () => ["read", "bash"],
   readAllowedRoots: async () => new Set(["/srv/two", "/srv/one"]),
   ...overrides,

@@ -54,85 +54,94 @@ export interface ToolCheckRowProps {
 
 type RowBase = Omit<LabelHTMLAttributes<HTMLLabelElement>, "onChange">;
 
-export const ToolCheckRow = forwardRef<HTMLLabelElement, ToolCheckRowProps & RowBase>(
-  function ToolCheckRow({ name, checked, focused = false, memberCount = 0, onChange, className, style, ...rest }, ref) {
-    const isGroup = memberCount > 0;
-    return (
-      <label
-        {...rest}
-        ref={ref}
-        data-checked={checked ? "true" : "false"}
-        data-focused={focused ? "true" : "false"}
-        className={["tool-picker__row", className].filter(Boolean).join(" ")}
+export const ToolCheckRow = forwardRef<HTMLLabelElement, ToolCheckRowProps & RowBase>(function ToolCheckRow(
+  { name, checked, focused = false, memberCount = 0, onChange, className, style, ...rest },
+  ref,
+) {
+  const isGroup = memberCount > 0;
+  return (
+    <label
+      {...rest}
+      ref={ref}
+      data-checked={checked ? "true" : "false"}
+      data-focused={focused ? "true" : "false"}
+      className={["tool-picker__row", className].filter(Boolean).join(" ")}
+      style={{
+        position: "relative",
+        display: "flex",
+        alignItems: "center",
+        gap: 9,
+        minWidth: 0,
+        padding: "7px 10px",
+        borderRadius: "var(--radius-sm)",
+        fontSize: 12,
+        userSelect: "none",
+        ...(style as CSSProperties),
+      }}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
         style={{
-          position: "relative",
-          display: "flex",
-          alignItems: "center",
-          gap: 9,
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: 24,
+          height: "100%",
+          margin: 0,
+          opacity: 0,
+          cursor: "pointer",
+          zIndex: 1,
+        }}
+      />
+      <ToolCheckbox checked={checked} />
+      <span
+        style={{
+          flex: 1,
           minWidth: 0,
-          padding: "7px 10px",
-          borderRadius: "var(--radius-sm)",
-          fontSize: 12,
-          userSelect: "none",
-          ...(style as CSSProperties),
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          fontFamily: "var(--font-mono)",
+          fontSize: "inherit",
+          color: "var(--text)",
         }}
       >
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: 24,
-            height: "100%",
-            margin: 0,
-            opacity: 0,
-            cursor: "pointer",
-            zIndex: 1,
-          }}
-        />
-        <ToolCheckbox checked={checked} />
+        {name}
+      </span>
+      {isGroup && (
         <span
           style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            flexShrink: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 3,
+            padding: "1px 6px",
+            borderRadius: "var(--radius-pill)",
+            background: accentTint(12),
+            color: "var(--text-muted)",
             fontFamily: "var(--font-mono)",
-            fontSize: "inherit",
-            color: "var(--text)",
+            fontSize: 10,
+            lineHeight: "14px",
           }}
         >
-          {name}
-        </span>
-        {isGroup && (
-          <span
-            style={{
-              flexShrink: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 3,
-              padding: "1px 6px",
-              borderRadius: "var(--radius-pill)",
-              background: accentTint(12),
-              color: "var(--text-muted)",
-              fontFamily: "var(--font-mono)",
-              fontSize: 10,
-              lineHeight: "14px",
-            }}
+          <svg
+            width="9"
+            height="9"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
           >
-            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <path d="M12 3 20 7 12 11 4 7Z" />
-              <path d="M4 12 12 16 20 12" />
-              <path d="M4 17 12 21 20 17" />
-            </svg>
-            {memberCount}
-          </span>
-        )}
-      </label>
-    );
-  },
-);
+            <path d="M12 3 20 7 12 11 4 7Z" />
+            <path d="M4 12 12 16 20 12" />
+            <path d="M4 17 12 21 20 17" />
+          </svg>
+          {memberCount}
+        </span>
+      )}
+    </label>
+  );
+});

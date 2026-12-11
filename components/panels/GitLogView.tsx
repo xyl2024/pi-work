@@ -72,17 +72,20 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
   const [detailHeight, setDetailHeight] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
 
-  const fetchPage = useCallback(async (skip: number, limit: number): Promise<GitLogPageResponse> => {
-    const params = new URLSearchParams({ cwd });
-    if (branch) params.set("branch", branch);
-    if (sinceTs !== null) params.set("since", toISODay(sinceTs));
-    if (untilTs !== null) params.set("until", toISODay(untilTs));
-    params.set("skip", String(skip));
-    params.set("limit", String(limit));
-    const res = await fetch(`/api/git/log?${params.toString()}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as GitLogPageResponse;
-  }, [cwd, branch, sinceTs, untilTs]);
+  const fetchPage = useCallback(
+    async (skip: number, limit: number): Promise<GitLogPageResponse> => {
+      const params = new URLSearchParams({ cwd });
+      if (branch) params.set("branch", branch);
+      if (sinceTs !== null) params.set("since", toISODay(sinceTs));
+      if (untilTs !== null) params.set("until", toISODay(untilTs));
+      params.set("skip", String(skip));
+      params.set("limit", String(limit));
+      const res = await fetch(`/api/git/log?${params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as GitLogPageResponse;
+    },
+    [cwd, branch, sinceTs, untilTs],
+  );
 
   const loadFirstPage = useCallback(async () => {
     setListLoading(true);
@@ -128,10 +131,13 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
     }
   }, [hasMore, listLoading, commits.length, fetchPage]);
 
-  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) void loadMore();
-  }, [loadMore]);
+  const handleScroll = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) void loadMore();
+    },
+    [loadMore],
+  );
 
   useEffect(() => {
     if (!selected) {
@@ -162,16 +168,21 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
         if (!cancelled) setDetailLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [selected, cwd, t]);
 
-  const handleSelectCommit = useCallback((c: GitLogCommit) => {
-    setSelectedFile(null);
-    setFileDiffText(null);
-    setDetailHeight(null);
-    setSelected(c);
-    onCommitSelected?.();
-  }, [onCommitSelected]);
+  const handleSelectCommit = useCallback(
+    (c: GitLogCommit) => {
+      setSelectedFile(null);
+      setFileDiffText(null);
+      setDetailHeight(null);
+      setSelected(c);
+      onCommitSelected?.();
+    },
+    [onCommitSelected],
+  );
 
   const handleResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -236,13 +247,21 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
         if (!cancelled) setFileDiffLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [selected, selectedFile, cwd]);
 
   const handleReset = useCallback(() => {
     let changed = false;
-    if (sinceTs !== null) { setSinceTs(null); changed = true; }
-    if (untilTs !== null) { setUntilTs(null); changed = true; }
+    if (sinceTs !== null) {
+      setSinceTs(null);
+      changed = true;
+    }
+    if (untilTs !== null) {
+      setUntilTs(null);
+      changed = true;
+    }
     if (changed) {
       setSelected(null);
       setDetail(null);
@@ -257,18 +276,28 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
       <div
         onScroll={handleScroll}
         style={{
-          flex: showDetail ? "0 0 42%" : "1 1 100%", minWidth: 140, height: "100%",
-          overflowY: "auto", overflowX: "hidden", borderRight: "1px solid var(--border)",
+          flex: showDetail ? "0 0 42%" : "1 1 100%",
+          minWidth: 140,
+          height: "100%",
+          overflowY: "auto",
+          overflowX: "hidden",
+          borderRight: "1px solid var(--border)",
           background: "transparent",
         }}
       >
-        <div style={{
-          position: "sticky", top: 0, zIndex: 2,
-          display: "flex", alignItems: "center", gap: 6,
-          padding: "6px 8px 8px",
-          borderBottom: dateFilterDirty ? "1px solid var(--border)" : "1px solid transparent",
-          background: "transparent",
-        }}>
+        <div
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 2,
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "6px 8px 8px",
+            borderBottom: dateFilterDirty ? "1px solid var(--border)" : "1px solid transparent",
+            background: "transparent",
+          }}
+        >
           <DatePicker
             value={sinceTs}
             onChange={setSinceTs}
@@ -292,10 +321,14 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
                 onClick={handleReset}
                 aria-label={t("Show all")}
                 style={{
-                  padding: "2px 7px", fontSize: 11,
-                  background: "var(--bg)", color: "var(--text-muted)",
-                  border: "1px solid var(--border)", borderRadius: "var(--radius-sm)",
-                  cursor: "pointer", flexShrink: 0,
+                  padding: "2px 7px",
+                  fontSize: 11,
+                  background: "var(--bg)",
+                  color: "var(--text-muted)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-sm)",
+                  cursor: "pointer",
+                  flexShrink: 0,
                   fontFamily: "inherit",
                 }}
               >
@@ -305,11 +338,21 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
           )}
         </div>
         {listError ? (
-          <div style={{ padding: "16px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+          <div
+            style={{ padding: "16px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}
+          >
             <div style={{ fontSize: 12, color: "var(--error)", textAlign: "center" }}>{listError}</div>
             <button
               onClick={() => void loadFirstPage()}
-              style={{ padding: "4px 12px", fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", cursor: "pointer" }}
+              style={{
+                padding: "4px 12px",
+                fontSize: 12,
+                background: "var(--bg)",
+                color: "var(--text)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                cursor: "pointer",
+              }}
             >
               {t("Retry")}
             </button>
@@ -326,23 +369,63 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
                 key={c.fullHash}
                 onClick={() => handleSelectCommit(c)}
                 style={{
-                  display: "flex", flexDirection: "column", gap: 2,
-                  width: "calc(100% - 12px)", boxSizing: "border-box", margin: "3px 6px", padding: "7px 10px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                  width: "calc(100% - 12px)",
+                  boxSizing: "border-box",
+                  margin: "3px 6px",
+                  padding: "7px 10px",
                   background: active ? "var(--bg-selected)" : "transparent",
-                  border: "none", borderRadius: "var(--radius-sm)",
-                  color: "var(--text)", cursor: "pointer", textAlign: "left",
-                  fontSize: 12, overflowWrap: "anywhere",
+                  border: "none",
+                  borderRadius: "var(--radius-sm)",
+                  color: "var(--text)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  fontSize: 12,
+                  overflowWrap: "anywhere",
                 }}
-                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = active ? "var(--bg-selected)" : "transparent"; }}
+                onMouseEnter={(e) => {
+                  if (!active) e.currentTarget.style.background = "var(--bg-hover)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = active ? "var(--bg-selected)" : "transparent";
+                }}
               >
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                  <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent)", fontWeight: 600 }}>{c.shortHash}</span>
-                  <span style={{ flex: 1, minWidth: 0, color: "var(--text)", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10,
+                      color: "var(--accent)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {c.shortHash}
+                  </span>
+                  <span
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      color: "var(--text)",
+                      whiteSpace: "normal",
+                      overflowWrap: "anywhere",
+                      wordBreak: "break-word",
+                    }}
+                  >
                     {c.subject}
                   </span>
                 </span>
-                <span style={{ fontSize: 10, color: "var(--text-dim)", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                <span
+                  style={{
+                    fontSize: 10,
+                    color: "var(--text-dim)",
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
+                  }}
+                >
                   {c.authorName} · {formatDate(c.authorDate)}
                 </span>
               </button>
@@ -361,136 +444,230 @@ export function GitLogView({ cwd, branch, refreshToken, showDetail, onCommitSele
         )}
       </div>
 
-      {showDetail && <div ref={detailColumnRef} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: "100%", background: "transparent" }}>
-        {!selected ? (
-          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 12px", color: "var(--text-dim)", fontSize: 12, textAlign: "center" }}>
-            {t("Select a commit to view its details")}
-          </div>
-        ) : (
-          <>
-            <div style={{
-              flex: detailHeight === null ? "0 0 auto" : `0 0 ${detailHeight}px`,
-              minHeight: 100,
-              maxHeight: detailHeight === null ? "50%" : undefined,
-              overflowY: "auto",
-              borderBottom: "1px solid var(--border)",
-            }}>
-              {detailLoading ? (
-                <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--text-dim)" }}>{t("Loading…")}</div>
-              ) : detailError ? (
-                <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--error)" }}>{detailError}</div>
-              ) : !detail ? null : (
-                <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent)", fontWeight: 700 }}>{detail.commit.fullHash}</span>
-                    {detail.commit.isMerge && (
-                      <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent)", border: "1px solid var(--accent)", borderRadius: "var(--radius-xs)", padding: "0 4px" }}>
-                        {t("Merge commit")}
+      {showDetail && (
+        <div
+          ref={detailColumnRef}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            height: "100%",
+            background: "transparent",
+          }}
+        >
+          {!selected ? (
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0 12px",
+                color: "var(--text-dim)",
+                fontSize: 12,
+                textAlign: "center",
+              }}
+            >
+              {t("Select a commit to view its details")}
+            </div>
+          ) : (
+            <>
+              <div
+                style={{
+                  flex: detailHeight === null ? "0 0 auto" : `0 0 ${detailHeight}px`,
+                  minHeight: 100,
+                  maxHeight: detailHeight === null ? "50%" : undefined,
+                  overflowY: "auto",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              >
+                {detailLoading ? (
+                  <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--text-dim)" }}>{t("Loading…")}</div>
+                ) : detailError ? (
+                  <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--error)" }}>{detailError}</div>
+                ) : !detail ? null : (
+                  <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span
+                        style={{
+                          fontFamily: "var(--font-mono)",
+                          fontSize: 11,
+                          color: "var(--accent)",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {detail.commit.fullHash}
                       </span>
+                      {detail.commit.isMerge && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            color: "var(--accent)",
+                            border: "1px solid var(--accent)",
+                            borderRadius: "var(--radius-xs)",
+                            padding: "0 4px",
+                          }}
+                        >
+                          {t("Merge commit")}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.4 }}>
+                      {detail.commit.subject}
+                    </div>
+                    <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
+                      {detail.commit.authorName} &lt;{detail.commit.authorEmail}&gt; ·{" "}
+                      {formatDate(detail.commit.authorDate)}
+                    </div>
+                    {detail.body && (
+                      <div
+                        style={{
+                          fontSize: 11,
+                          color: "var(--text-muted)",
+                          lineHeight: 1.5,
+                          whiteSpace: "pre-wrap",
+                          wordBreak: "break-word",
+                          borderTop: "1px solid var(--border)",
+                          paddingTop: 6,
+                        }}
+                      >
+                        {detail.body}
+                      </div>
+                    )}
+                    {detail.commit.isMerge ? (
+                      <div
+                        style={{
+                          marginTop: 6,
+                          padding: "6px 10px",
+                          fontSize: 11,
+                          background: "var(--accent-soft)",
+                          color: "var(--accent)",
+                          border: "1px solid rgba(59,130,246,0.25)",
+                          borderRadius: "var(--radius-sm)",
+                        }}
+                      >
+                        {t("Merge commit")} — {t("Per-file stats are unavailable for merge commits")}
+                      </div>
+                    ) : (
+                      <>
+                        <div style={{ marginTop: 6, fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>
+                          {t("Files changed")} ({detail.files.length})
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column" }}>
+                          {detail.files.length === 0 ? (
+                            <div style={{ padding: "8px 0", fontSize: 11, color: "var(--text-dim)" }}>
+                              {t("No file changes in this commit")}
+                            </div>
+                          ) : (
+                            detail.files.map((f: GitCommitFile) => {
+                              const active = f.path === selectedFile;
+                              const badge = statusBadge(f.status);
+                              return (
+                                <button
+                                  key={f.path}
+                                  onClick={() => setSelectedFile(f.path)}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    width: "100%",
+                                    padding: "4px 6px",
+                                    background: active ? "var(--bg-selected)" : "transparent",
+                                    border: "none",
+                                    borderRadius: "var(--radius-xs)",
+                                    cursor: "pointer",
+                                    textAlign: "left",
+                                    fontSize: 11.5,
+                                    color: "var(--text)",
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    if (!active) e.currentTarget.style.background = "var(--bg-hover)";
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = active ? "var(--bg-selected)" : "transparent";
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      width: 16,
+                                      flexShrink: 0,
+                                      textAlign: "center",
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      color: badge.color,
+                                      border: `1px solid ${badge.color}`,
+                                      borderRadius: "var(--radius-xs)",
+                                      padding: "0 1px",
+                                    }}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                  <span
+                                    style={{
+                                      flex: 1,
+                                      minWidth: 0,
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    {f.path}
+                                  </span>
+                                  <span style={{ flexShrink: 0, fontSize: 10, fontFamily: "var(--font-mono)" }}>
+                                    {f.additions > 0 && (
+                                      <span style={{ color: "var(--git-status-added)" }}>+{f.additions}</span>
+                                    )}
+                                    {f.additions > 0 && f.deletions > 0 && " "}
+                                    {f.deletions > 0 && (
+                                      <span style={{ color: "var(--git-status-deleted)" }}>-{f.deletions}</span>
+                                    )}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </>
                     )}
                   </div>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.4 }}>
-                    {detail.commit.subject}
-                  </div>
-                  <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
-                    {detail.commit.authorName} &lt;{detail.commit.authorEmail}&gt; · {formatDate(detail.commit.authorDate)}
-                  </div>
-                  {detail.body && (
-                    <div style={{
-                      fontSize: 11, color: "var(--text-muted)", lineHeight: 1.5,
-                      whiteSpace: "pre-wrap", wordBreak: "break-word",
-                      borderTop: "1px solid var(--border)", paddingTop: 6,
-                    }}>
-                      {detail.body}
-                    </div>
-                  )}
-                  {detail.commit.isMerge ? (
-                    <div style={{ marginTop: 6, padding: "6px 10px", fontSize: 11, background: "var(--accent-soft)", color: "var(--accent)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: "var(--radius-sm)" }}>
-                      {t("Merge commit")} — {t("Per-file stats are unavailable for merge commits")}
-                    </div>
-                  ) : (
-                    <>
-                      <div style={{ marginTop: 6, fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>
-                        {t("Files changed")} ({detail.files.length})
-                      </div>
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        {detail.files.length === 0 ? (
-                          <div style={{ padding: "8px 0", fontSize: 11, color: "var(--text-dim)" }}>
-                            {t("No file changes in this commit")}
-                          </div>
-                        ) : (
-                          detail.files.map((f: GitCommitFile) => {
-                            const active = f.path === selectedFile;
-                            const badge = statusBadge(f.status);
-                            return (
-                              <button
-                                key={f.path}
-                                onClick={() => setSelectedFile(f.path)}
-                                style={{
-                                  display: "flex", alignItems: "center", gap: 8,
-                                  width: "100%", padding: "4px 6px",
-                                  background: active ? "var(--bg-selected)" : "transparent",
-                                  border: "none", borderRadius: "var(--radius-xs)",
-                                  cursor: "pointer", textAlign: "left", fontSize: 11.5,
-                                  color: "var(--text)",
-                                }}
-                                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "var(--bg-hover)"; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.background = active ? "var(--bg-selected)" : "transparent"; }}
-                              >
-                                <span style={{ width: 16, flexShrink: 0, textAlign: "center", fontSize: 10, fontWeight: 700, color: badge.color, border: `1px solid ${badge.color}`, borderRadius: "var(--radius-xs)", padding: "0 1px" }}>
-                                  {badge.label}
-                                </span>
-                                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                  {f.path}
-                                </span>
-                                <span style={{ flexShrink: 0, fontSize: 10, fontFamily: "var(--font-mono)" }}>
-                                  {f.additions > 0 && <span style={{ color: "var(--git-status-added)" }}>+{f.additions}</span>}
-                                  {f.additions > 0 && f.deletions > 0 && " "}
-                                  {f.deletions > 0 && <span style={{ color: "var(--git-status-deleted)" }}>-{f.deletions}</span>}
-                                </span>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            <div
-              role="separator"
-              aria-orientation="horizontal"
-              onPointerDown={handleResizeStart}
-              style={{
-                flex: "0 0 6px",
-                cursor: "row-resize",
-                background: "transparent",
-                borderBottom: "none",
-                touchAction: "none",
-              }}
-            />
-            <div style={{ flex: 1, minHeight: 0, overflowY: "auto", background: "transparent" }}>
-              {fileDiffError ? (
-                <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--error)" }}>{fileDiffError}</div>
-              ) : fileDiffLoading ? (
-                <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--text-dim)" }}>{t("Loading…")}</div>
-              ) : !selectedFile ? (
-                <div style={{ padding: "24px 12px", fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
-                  {t("Select a file to view its diff")}
-                </div>
-              ) : fileDiffText === null ? (
-                <div style={{ padding: "24px 12px", fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
-                  {t("No changes for this file")}
-                </div>
-              ) : (
-                <GitDiffViewer diff={fileDiffText} truncated={fileDiffTruncated} />
-              )}
-            </div>
-          </>
-        )}
-      </div>}
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                onPointerDown={handleResizeStart}
+                style={{
+                  flex: "0 0 6px",
+                  cursor: "row-resize",
+                  background: "transparent",
+                  borderBottom: "none",
+                  touchAction: "none",
+                }}
+              />
+              <div style={{ flex: 1, minHeight: 0, overflowY: "auto", background: "transparent" }}>
+                {fileDiffError ? (
+                  <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--error)" }}>{fileDiffError}</div>
+                ) : fileDiffLoading ? (
+                  <div style={{ padding: "16px 12px", fontSize: 12, color: "var(--text-dim)" }}>{t("Loading…")}</div>
+                ) : !selectedFile ? (
+                  <div style={{ padding: "24px 12px", fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
+                    {t("Select a file to view its diff")}
+                  </div>
+                ) : fileDiffText === null ? (
+                  <div style={{ padding: "24px 12px", fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
+                    {t("No changes for this file")}
+                  </div>
+                ) : (
+                  <GitDiffViewer diff={fileDiffText} truncated={fileDiffTruncated} />
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

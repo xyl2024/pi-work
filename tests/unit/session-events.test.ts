@@ -6,10 +6,7 @@ import {
   isReducedSessionEvent,
   reduceSessionEvent,
 } from "@/lib/shared/session-events";
-import type {
-  SessionEvent,
-  SessionEventEffect,
-} from "@/lib/shared/session-events";
+import type { SessionEvent, SessionEventEffect } from "@/lib/shared/session-events";
 import type { AgentMessage } from "@/lib/shared/types";
 import {
   createSessionRuntimeState,
@@ -47,16 +44,14 @@ describe("session event protocol", () => {
   it("gives every deliberately-ignored event a written reason", () => {
     expect(ignoredTypes.length).toBeGreaterThan(0);
     for (const type of ignoredTypes) {
-      expect(IGNORED_SESSION_EVENTS[type as keyof typeof IGNORED_SESSION_EVENTS].trim().length)
-        .toBeGreaterThan(0);
+      expect(IGNORED_SESSION_EVENTS[type as keyof typeof IGNORED_SESSION_EVENTS].trim().length).toBeGreaterThan(0);
     }
   });
 
   it("gives every reduced branch a note", () => {
     expect(reducedTypes.length).toBeGreaterThan(0);
     for (const type of reducedTypes) {
-      expect(REDUCED_SESSION_EVENTS[type as keyof typeof REDUCED_SESSION_EVENTS].trim().length)
-        .toBeGreaterThan(0);
+      expect(REDUCED_SESSION_EVENTS[type as keyof typeof REDUCED_SESSION_EVENTS].trim().length).toBeGreaterThan(0);
     }
   });
 });
@@ -69,27 +64,30 @@ const permissionEvent = {
   justification: "the toolchain lives outside the project",
 } satisfies SessionEvent;
 
-function askEvent(toolCallId: string, ts = 1_700_000_000_000): Extract<SessionEvent, { type: "ask_user_questions_request" }> {
+function askEvent(
+  toolCallId: string,
+  ts = 1_700_000_000_000,
+): Extract<SessionEvent, { type: "ask_user_questions_request" }> {
   return {
     type: "ask_user_questions_request",
     toolCallId,
     ts,
-    questions: [{
-      question: "Which one?",
-      header: "Pick",
-      multiSelect: false,
-      required: true,
-      options: [
-        { label: "A", description: "first" },
-        { label: "B", description: "second" },
-      ],
-    }],
+    questions: [
+      {
+        question: "Which one?",
+        header: "Pick",
+        multiSelect: false,
+        required: true,
+        options: [
+          { label: "A", description: "first" },
+          { label: "B", description: "second" },
+        ],
+      },
+    ],
   };
 }
 
-function answerEvent(
-  toolCallId = "ask-1",
-): Extract<SessionEvent, { type: "ask_user_questions_answer" }> {
+function answerEvent(toolCallId = "ask-1"): Extract<SessionEvent, { type: "ask_user_questions_answer" }> {
   return {
     type: "ask_user_questions_answer",
     toolCallId,
@@ -140,8 +138,7 @@ describe("session event reducer", () => {
 
     const inB = reduceSessionEvent(b, permissionEvent);
 
-    expect(inB.effects.map((effect) => effect.kind))
-      .toEqual(["enqueue_permission_request", "play_ui_sound"]);
+    expect(inB.effects.map((effect) => effect.kind)).toEqual(["enqueue_permission_request", "play_ui_sound"]);
   });
 
   it("records an ask-user-questions request and returns its effects", () => {
@@ -172,8 +169,7 @@ describe("session event reducer", () => {
     const second = reduceSessionEvent(first.state, askEvent("ask-2"));
 
     expect(second.state.seenAskUserQuestionsToolCallIds.has("ask-2")).toBe(true);
-    expect(second.effects.map((effect) => effect.kind))
-      .toEqual(["pending_ask_user_questions", "play_ui_sound"]);
+    expect(second.effects.map((effect) => effect.kind)).toEqual(["pending_ask_user_questions", "play_ui_sound"]);
   });
 
   it("isolates the ask-user-questions ledger per session", () => {
@@ -184,16 +180,13 @@ describe("session event reducer", () => {
     expect(a.seenAskUserQuestionsToolCallIds.has("ask-1")).toBe(true);
     expect(b.seenAskUserQuestionsToolCallIds.has("ask-1")).toBe(false);
     const inB = reduceSessionEvent(b, askEvent("ask-1"));
-    expect(inB.effects.map((effect) => effect.kind))
-      .toEqual(["pending_ask_user_questions", "play_ui_sound"]);
+    expect(inB.effects.map((effect) => effect.kind)).toEqual(["pending_ask_user_questions", "play_ui_sound"]);
   });
 
   it("clears the pending question once it is answered", () => {
     const reduction = reduceSessionEvent(createSessionRuntimeState(), answerEvent());
 
-    expect(reduction.effects).toEqual([
-      { kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" },
-    ]);
+    expect(reduction.effects).toEqual([{ kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" }]);
   });
 
   it("shows a batch answered in another tab as answered right away", () => {
@@ -214,9 +207,7 @@ describe("session event reducer", () => {
     } as unknown as SessionEvent);
 
     expect(reduction.state).toBe(state);
-    expect(reduction.effects).toEqual([
-      { kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" },
-    ]);
+    expect(reduction.effects).toEqual([{ kind: "clear_pending_ask_user_questions", toolCallId: "ask-1" }]);
   });
 
   it("drops a malformed question batch without changing state or ringing", () => {
@@ -314,8 +305,7 @@ describe("session event reducer: tool execution", () => {
 
     const replayed = reduceSessionEvent(streaming.state, start);
 
-    expect(replayed.state.inFlightTools.get("call-1")?.result?.content)
-      .toEqual([{ type: "text", text: "partial" }]);
+    expect(replayed.state.inFlightTools.get("call-1")?.result?.content).toEqual([{ type: "text", text: "partial" }]);
     expect(replayed.state.agentPhase).toEqual({
       kind: "running_tools",
       tools: [{ id: "call-1", name: "bash", args: { command: "ls" } }],
@@ -323,11 +313,7 @@ describe("session event reducer: tool execution", () => {
   });
 
   it("keeps the phase chip in step as several tools run and finish", () => {
-    const events: SessionEvent[] = [
-      toolStart("a", "bash", {}),
-      toolStart("b", "edit", {}),
-      toolEnd("a", "bash"),
-    ];
+    const events: SessionEvent[] = [toolStart("a", "bash", {}), toolStart("b", "edit", {}), toolEnd("a", "bash")];
 
     const running = reduceAll(createSessionRuntimeState(), events);
 
@@ -384,9 +370,12 @@ describe("session event reducer: tool execution", () => {
     expect(empty.state).toBe(started.state);
     expect(empty.effects).toEqual([]);
 
-    const unknown = reduceSessionEvent(started.state, toolUpdate("call-9", "bash", {
-      content: [{ type: "text", text: "stray" }],
-    }));
+    const unknown = reduceSessionEvent(
+      started.state,
+      toolUpdate("call-9", "bash", {
+        content: [{ type: "text", text: "stray" }],
+      }),
+    );
     expect(unknown.state).toBe(started.state);
     expect(unknown.effects).toEqual([]);
   });
@@ -526,22 +515,23 @@ describe("session event reducer: messages and the conversation tree", () => {
   it("normalizes a streamed tool call into the render shape", () => {
     const reduction = reduceSessionEvent(
       createSessionRuntimeState(),
-      messageUpdate(assistantMessage({ content: [{ type: "toolCall", id: "c1", name: "bash", arguments: { command: "ls" } }] })),
+      messageUpdate(
+        assistantMessage({ content: [{ type: "toolCall", id: "c1", name: "bash", arguments: { command: "ls" } }] }),
+      ),
     );
 
-    expect(reduction.effects).toEqual([{
-      kind: "stream_message",
-      message: assistantMessage({
-        content: [{ type: "toolCall", toolCallId: "c1", toolName: "bash", input: { command: "ls" } }],
-      }),
-    }]);
+    expect(reduction.effects).toEqual([
+      {
+        kind: "stream_message",
+        message: assistantMessage({
+          content: [{ type: "toolCall", toolCallId: "c1", toolName: "bash", input: { command: "ls" } }],
+        }),
+      },
+    ]);
   });
 
   it("keeps the waiting phase alive until the first delta arrives", () => {
-    const started = reduceSessionEvent(
-      midTurn(),
-      messageStart(assistantMessage({ content: [] })),
-    );
+    const started = reduceSessionEvent(midTurn(), messageStart(assistantMessage({ content: [] })));
 
     expect(started.state.agentPhase).toEqual({ kind: "waiting_model" });
 
@@ -551,10 +541,7 @@ describe("session event reducer: messages and the conversation tree", () => {
   });
 
   it("does not stream a user message", () => {
-    const reduction = reduceSessionEvent(
-      createSessionRuntimeState(),
-      messageStart({ role: "user", content: "hi" }),
-    );
+    const reduction = reduceSessionEvent(createSessionRuntimeState(), messageStart({ role: "user", content: "hi" }));
 
     expect(reduction.effects).toEqual([]);
   });
@@ -602,7 +589,10 @@ describe("session event reducer: messages and the conversation tree", () => {
     const second = reduceSessionEvent(first.state, messageEnd(assistantMessage({ timestamp: 2 })));
     expect(second.state.messages).toHaveLength(2);
 
-    const toolA = reduceSessionEvent(createSessionRuntimeState(), messageEnd({ role: "toolResult", toolCallId: "a", content: [] }));
+    const toolA = reduceSessionEvent(
+      createSessionRuntimeState(),
+      messageEnd({ role: "toolResult", toolCallId: "a", content: [] }),
+    );
     const toolB = reduceSessionEvent(toolA.state, messageEnd({ role: "toolResult", toolCallId: "b", content: [] }));
     expect(toolB.state.messages).toHaveLength(2);
   });
@@ -611,7 +601,8 @@ describe("session event reducer: messages and the conversation tree", () => {
     const state = patchSessionRuntimeState(createSessionRuntimeState(), "messages", [
       { role: "user", content: "/skill:tdd fix this\nwith tests", timestamp: 1 },
     ]);
-    const content = '<skill name="tdd" location="/skills/tdd/SKILL.md">\nSkill instructions\n</skill>\n\nfix this\nwith tests';
+    const content =
+      '<skill name="tdd" location="/skills/tdd/SKILL.md">\nSkill instructions\n</skill>\n\nfix this\nwith tests';
     const event = messageEnd({ role: "user", content: [{ type: "text", text: content }], timestamp: 2 });
 
     const reduction = reduceSessionEvent(state, event);
@@ -636,9 +627,7 @@ describe("session event reducer: messages and the conversation tree", () => {
       origin: { kind: "web" },
     });
 
-    expect(reduction.state.messages).toEqual([
-      { role: "user", content, timestamp: 1, origin: { kind: "web" } },
-    ]);
+    expect(reduction.state.messages).toEqual([{ role: "user", content, timestamp: 1, origin: { kind: "web" } }]);
   });
 
   it("appends a question answer instead of giving its origin to the earlier question", () => {
@@ -661,35 +650,37 @@ describe("session event reducer: messages and the conversation tree", () => {
   });
 
   it("does not append a skill message when there is no optimistic user message", () => {
-    const reduction = reduceSessionEvent(createSessionRuntimeState(), messageEnd({
-      role: "user",
-      content: '<skill name="tdd" location="/skills/tdd/SKILL.md">\nInstructions\n</skill>',
-    }));
+    const reduction = reduceSessionEvent(
+      createSessionRuntimeState(),
+      messageEnd({
+        role: "user",
+        content: '<skill name="tdd" location="/skills/tdd/SKILL.md">\nInstructions\n</skill>',
+      }),
+    );
 
     expect(reduction.state.messages).toEqual([]);
   });
 
-  it.each([
-    "/skill:other fix this",
-    "/skill:tdd different arguments",
-    "ordinary message",
-  ])("does not replace an unrelated user message: %s", (content) => {
-    const state = patchSessionRuntimeState(createSessionRuntimeState(), "messages", [
-      { role: "user", content, timestamp: 1 },
-    ]);
-    const reduction = reduceSessionEvent(state, messageEnd({
-      role: "user",
-      content: '<skill name="tdd" location="/skills/tdd/SKILL.md">\nInstructions\n</skill>\n\nfix this',
-    }));
+  it.each(["/skill:other fix this", "/skill:tdd different arguments", "ordinary message"])(
+    "does not replace an unrelated user message: %s",
+    (content) => {
+      const state = patchSessionRuntimeState(createSessionRuntimeState(), "messages", [
+        { role: "user", content, timestamp: 1 },
+      ]);
+      const reduction = reduceSessionEvent(
+        state,
+        messageEnd({
+          role: "user",
+          content: '<skill name="tdd" location="/skills/tdd/SKILL.md">\nInstructions\n</skill>\n\nfix this',
+        }),
+      );
 
-    expect(reduction.state.messages).toBe(state.messages);
-  });
+      expect(reduction.state.messages).toBe(state.messages);
+    },
+  );
 
   it("settles a user message without committing it or refreshing context", () => {
-    const reduction = reduceSessionEvent(
-      createSessionRuntimeState(),
-      messageEnd({ role: "user", content: "hi" }),
-    );
+    const reduction = reduceSessionEvent(createSessionRuntimeState(), messageEnd({ role: "user", content: "hi" }));
 
     expect(reduction.state.messages).toEqual([]);
     expect(reduction.effects).toEqual([{ kind: "settle_stream", message: null, keepForError: false }]);
@@ -748,9 +739,11 @@ describe("session event reducer: messages and the conversation tree", () => {
   it("does not classify a tool-only answer as a body message", () => {
     const reduction = reduceSessionEvent(
       createSessionRuntimeState(),
-      messageEnd(assistantMessage({
-        content: [{ type: "toolCall", toolCallId: "c1", toolName: "bash", input: {} }],
-      })),
+      messageEnd(
+        assistantMessage({
+          content: [{ type: "toolCall", toolCallId: "c1", toolName: "bash", input: {} }],
+        }),
+      ),
     );
 
     expect(reduction.state.lastAssistantIsBody).toBe(false);
@@ -790,7 +783,14 @@ function agentEnd(): AgentEndEvent {
 const agentSettled: SessionEvent = { type: "agent_settled" };
 
 function compactionEnd(overrides: Partial<CompactionEndEvent> = {}): CompactionEndEvent {
-  return { type: "compaction_end", reason: "threshold", result: undefined, aborted: false, willRetry: false, ...overrides };
+  return {
+    type: "compaction_end",
+    reason: "threshold",
+    result: undefined,
+    aborted: false,
+    willRetry: false,
+    ...overrides,
+  };
 }
 
 function replayEvents(events: SessionEvent[]): { state: SessionRuntimeState; effects: SessionEventEffect[] } {
@@ -829,11 +829,7 @@ describe("session event reducer: turn and phase", () => {
     expect(reduction.state.isCompacting).toBe(false);
     expect(reduction.state.agentPhase).toEqual({ kind: "waiting_model" });
     expect(reduction.state.lastAssistantIsBody).toBe(false);
-    expect(kindsOf(reduction.effects)).toEqual([
-      "begin_stream",
-      "refresh_system_prompt",
-      "set_bot_baseline",
-    ]);
+    expect(kindsOf(reduction.effects)).toEqual(["begin_stream", "refresh_system_prompt", "set_bot_baseline"]);
   });
 
   it("does not clear a pending error when a new turn starts", () => {
@@ -1026,10 +1022,10 @@ describe("session event reducer: turn and phase", () => {
   });
 
   it("marks the session as compacting while compaction runs", () => {
-    const reduction = reduceSessionEvent(
-      createSessionRuntimeState({ agentRunning: false }),
-      { type: "compaction_start", reason: "threshold" },
-    );
+    const reduction = reduceSessionEvent(createSessionRuntimeState({ agentRunning: false }), {
+      type: "compaction_start",
+      reason: "threshold",
+    });
 
     expect(reduction.state.agentRunning).toBe(false);
     expect(reduction.state.isCompacting).toBe(true);
@@ -1099,10 +1095,7 @@ describe("session event reducer: turn and phase", () => {
     expect(retrying.state.agentRunning).toBe(true);
     expect(retrying.effects).toEqual([{ kind: "show_compaction_error_toast", message: "summary failed" }]);
 
-    const done = reduceSessionEvent(
-      midTurn({ isCompacting: true }),
-      compactionEnd({ errorMessage: "summary failed" }),
-    );
+    const done = reduceSessionEvent(midTurn({ isCompacting: true }), compactionEnd({ errorMessage: "summary failed" }));
     expect(done.state.agentRunning).toBe(true);
     expect(kindsOf(done.effects)).toEqual(["show_compaction_error_toast"]);
   });

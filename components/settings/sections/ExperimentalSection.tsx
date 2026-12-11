@@ -123,11 +123,7 @@ export function ExperimentalSection({
       </SettingsRow>
 
       {ROWS.map((row) => (
-        <SettingsRow
-          key={row.key}
-          title={t(row.titleKey)}
-          description={t(row.descriptionKey)}
-        >
+        <SettingsRow key={row.key} title={t(row.titleKey)} description={t(row.descriptionKey)}>
           <ToggleSwitch
             on={config.experimental[row.key]}
             onChange={(next) => {

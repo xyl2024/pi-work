@@ -1,19 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  createChildSessionFactory,
-  createScriptedRunner,
-  type ScriptedTurn,
-} from "./support/subagent-runtime";
+import { createChildSessionFactory, createScriptedRunner, type ScriptedTurn } from "./support/subagent-runtime";
 import {
   createSubagentTaskManager,
   setSubagentTaskManagerForTests,
@@ -39,10 +29,7 @@ import {
   subagentChildSessionStartOptions,
 } from "@/lib/server/subagent-restore";
 import { createSubagentProfile, deleteSubagentProfile } from "@/lib/server/subagent-profiles";
-import {
-  deleteSessionToolSelection,
-  writeSessionToolSelection,
-} from "@/lib/server/session-tools-config";
+import { deleteSessionToolSelection, writeSessionToolSelection } from "@/lib/server/session-tools-config";
 import {
   setSubagentParentResolverForTests,
   subagentTool,
@@ -136,7 +123,7 @@ async function run(params: ExecuteParams, parentSessionId: string) {
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function startManager(options: { reconcileOnCreate?: boolean } = {}) {
@@ -249,32 +236,40 @@ function writeLegacyChildSession(input: {
   const entries: string[] = [];
   let parentId: string | null = null;
   if (input.thinkingLevel) {
-    entries.push(JSON.stringify({
-      type: "thinking_level_change",
-      id: "t1",
-      parentId,
-      timestamp,
-      thinkingLevel: input.thinkingLevel,
-    }) + "\n");
+    entries.push(
+      JSON.stringify({
+        type: "thinking_level_change",
+        id: "t1",
+        parentId,
+        timestamp,
+        thinkingLevel: input.thinkingLevel,
+      }) + "\n",
+    );
     parentId = "t1";
   }
-  entries.push(JSON.stringify({
-    type: "message",
-    id: "m1",
-    parentId,
-    timestamp,
-    message: {
-      role: "assistant",
-      provider: input.model.provider,
-      model: input.model.modelId,
-      content: [{ type: "text", text: input.text ?? "legacy answer" }],
-      timestamp: 1,
-    },
-  }) + "\n");
-  writeFileSync(filePath, [
-    JSON.stringify({ type: "session", version: 3, id: input.sessionId, timestamp, cwd: input.cwd }) + "\n",
-    ...entries,
-  ].join(""), "utf8");
+  entries.push(
+    JSON.stringify({
+      type: "message",
+      id: "m1",
+      parentId,
+      timestamp,
+      message: {
+        role: "assistant",
+        provider: input.model.provider,
+        model: input.model.modelId,
+        content: [{ type: "text", text: input.text ?? "legacy answer" }],
+        timestamp: 1,
+      },
+    }) + "\n",
+  );
+  writeFileSync(
+    filePath,
+    [
+      JSON.stringify({ type: "session", version: 3, id: input.sessionId, timestamp, cwd: input.cwd }) + "\n",
+      ...entries,
+    ].join(""),
+    "utf8",
+  );
   return filePath;
 }
 
@@ -338,7 +333,8 @@ describe("after a restart", () => {
     const parent = unique("parent-view");
     const child = unique("child");
     const leftover = seedTask({ parent, child, status: "running" });
-    getSubagentDb().prepare("UPDATE subagent_tasks SET config_snapshot = ? WHERE task_id = ?")
+    getSubagentDb()
+      .prepare("UPDATE subagent_tasks SET config_snapshot = ? WHERE task_id = ?")
       .run(JSON.stringify(snapshot), leftover.taskId);
 
     simulateRestart();
@@ -347,20 +343,19 @@ describe("after a restart", () => {
 
     const listed = await run({ action: "list", status: "interrupted", limit: 10 }, parent);
     expect(listed.isError).toBeUndefined();
-    const entries = (listed.details as { entries: Array<{ sessionId: string; latestTask: { status: string } }> }).entries;
+    const entries = (listed.details as { entries: Array<{ sessionId: string; latestTask: { status: string } }> })
+      .entries;
     expect(entries.map((entry) => entry.sessionId)).toEqual([child]);
     expect(entries[0].latestTask.status).toBe("interrupted");
 
     const got = await run({ action: "get", session_id: child }, parent);
     expect(got.isError).toBeUndefined();
-    const detail = (got.details as { detail: { task: { taskId: string; status: string; error: string | null } } }).detail;
+    const detail = (got.details as { detail: { task: { taskId: string; status: string; error: string | null } } })
+      .detail;
     expect(detail.task).toMatchObject({ taskId: leftover.taskId, status: "interrupted" });
     expect(detail.task.error).toContain("restarted");
 
-    const continued = await run(
-      { action: "continue", session_id: child, prompt: "pick it up", wait_ms: 0 },
-      parent,
-    );
+    const continued = await run({ action: "continue", session_id: child, prompt: "pick it up", wait_ms: 0 }, parent);
     expect(continued.isError).toBeUndefined();
     const continuedId = (continued.details as { taskId: string }).taskId;
     expect(runner.turns).toHaveLength(1);
@@ -405,10 +400,7 @@ describe("after a restart", () => {
 
     simulateRestart();
     const restarted = startManager({ reconcileOnCreate: true });
-    const continued = await run(
-      { action: "continue", session_id: child, prompt: "again", wait_ms: 0 },
-      parent,
-    );
+    const continued = await run({ action: "continue", session_id: child, prompt: "again", wait_ms: 0 }, parent);
     expect(continued.isError).toBeUndefined();
     expect(restarted.runner.turns).toHaveLength(1);
     expect(restarted.runner.turns[0].spec).toMatchObject({
@@ -535,10 +527,7 @@ describe("legacy rows without a configuration snapshot", () => {
     bootstrap();
     const { runner, manager } = startManager({ reconcileOnCreate: true });
 
-    const continued = await run(
-      { action: "continue", session_id: child, prompt: "carry on", wait_ms: 0 },
-      parent,
-    );
+    const continued = await run({ action: "continue", session_id: child, prompt: "carry on", wait_ms: 0 }, parent);
     expect(continued.isError).toBeUndefined();
     const newTaskId = (continued.details as { taskId: string }).taskId;
 
@@ -568,15 +557,16 @@ describe("legacy rows without a configuration snapshot", () => {
     await settle(runner.turns[0], child, "carried on");
     await manager.idle();
 
-    expect(row(parent, seeded.taskId)).toMatchObject({ status: "completed", result: "legacy answer", prompt: "old input" });
+    expect(row(parent, seeded.taskId)).toMatchObject({
+      status: "completed",
+      result: "legacy answer",
+      prompt: "old input",
+    });
 
     deleteSessionToolSelection(child);
     simulateRestart();
     const restarted = startManager({ reconcileOnCreate: true });
-    const again = await run(
-      { action: "continue", session_id: child, prompt: "once more", wait_ms: 0 },
-      parent,
-    );
+    const again = await run({ action: "continue", session_id: child, prompt: "once more", wait_ms: 0 }, parent);
     expect(again.isError).toBeUndefined();
     await waitFor(() => restarted.runner.turns.length === 1, "the frozen turn");
     expect(restarted.runner.turns[0].spec).toMatchObject({
@@ -658,13 +648,17 @@ describe("legacy rows without a configuration snapshot", () => {
     const noModelChild = unique("child");
     const noModelFile = join(agentDir, "sessions", "--tmp-legacy-project--", `${noModelChild}.jsonl`);
     mkdirSync(join(agentDir, "sessions", "--tmp-legacy-project--"), { recursive: true });
-    writeFileSync(noModelFile, JSON.stringify({
-      type: "session",
-      version: 3,
-      id: noModelChild,
-      timestamp: "2026-01-02T03:04:05.000Z",
-      cwd: "/tmp/legacy-project",
-    }) + "\n", "utf8");
+    writeFileSync(
+      noModelFile,
+      JSON.stringify({
+        type: "session",
+        version: 3,
+        id: noModelChild,
+        timestamp: "2026-01-02T03:04:05.000Z",
+        cwd: "/tmp/legacy-project",
+      }) + "\n",
+      "utf8",
+    );
     writeSessionToolSelection(noModelChild, ["read"]);
     seedLegacyChild(parent, noModelChild);
 
@@ -706,10 +700,7 @@ describe("legacy rows without a configuration snapshot", () => {
     seedLegacyChild(parent, child);
 
     const { runner, manager } = startManager({ reconcileOnCreate: true });
-    const continued = await run(
-      { action: "continue", session_id: child, prompt: "carry on", wait_ms: 0 },
-      parent,
-    );
+    const continued = await run({ action: "continue", session_id: child, prompt: "carry on", wait_ms: 0 }, parent);
     expect(continued.isError).toBeUndefined();
     const taskId = (continued.details as { taskId: string }).taskId;
 
@@ -790,7 +781,10 @@ describe("request-id dedupe across a restart", () => {
     expect((retriedContinue.details as { taskId: string }).taskId).toBe(continuedId);
     expect(third.runner.turns).toHaveLength(0);
 
-    const nextContinue = await run({ ...continueParams, prompt: "second follow-up", request_id: "restart-continue-2" }, parent);
+    const nextContinue = await run(
+      { ...continueParams, prompt: "second follow-up", request_id: "restart-continue-2" },
+      parent,
+    );
     expect(nextContinue.isError).toBeUndefined();
     expect((nextContinue.details as { taskId: string }).taskId).not.toBe(continuedId);
     await waitFor(() => third.runner.turns.length === 1, "the next continue turn");
@@ -801,7 +795,13 @@ describe("request-id dedupe across a restart", () => {
     const otherChild = unique("child");
     seedFinishedChild({ parent, child: otherChild });
     const mismatch = await run(
-      { action: "continue", session_id: otherChild, prompt: "one follow-up", wait_ms: 0, request_id: "restart-continue" },
+      {
+        action: "continue",
+        session_id: otherChild,
+        prompt: "one follow-up",
+        wait_ms: 0,
+        request_id: "restart-continue",
+      },
       parent,
     );
     expect(mismatch.isError).toBe(true);
@@ -830,15 +830,21 @@ describe("store migration across restarts", () => {
         finished_at      INTEGER
       )
     `);
-    legacy.prepare(`
+    legacy
+      .prepare(
+        `
       INSERT INTO subagent_tasks
         (task_id, parent_session_id, child_session_id, subagent_name, description, prompt, status, created_at)
       VALUES ('legacy-task', 'parent-legacy-db', 'child-legacy-db', 'codebase_explorer', 'old', 'old input', 'completed', 1)
-    `).run();
+    `,
+      )
+      .run();
     legacy.close();
 
-    const columns = () => (getSubagentDb().prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>)
-      .map((column) => column.name);
+    const columns = () =>
+      (getSubagentDb().prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{ name: string }>).map(
+        (column) => column.name,
+      );
 
     expect(columns()).toEqual(expect.arrayContaining(["origin", "request_id", "config_snapshot"]));
     expect(row("parent-legacy-db", "legacy-task")).toMatchObject({
@@ -853,8 +859,15 @@ describe("store migration across restarts", () => {
     simulateRestart();
     const reopened = getSubagentDb();
     expect(columns()).toEqual(expect.arrayContaining(["origin", "request_id", "config_snapshot"]));
-    expect(row("parent-legacy-db", "legacy-task")).toMatchObject({ status: "completed", result: null, prompt: "old input" });
-    expect((reopened.prepare("PRAGMA index_list(subagent_tasks)").all() as Array<{ name: string }>)
-      .map((index) => index.name)).toContain("idx_subagent_tasks_request");
+    expect(row("parent-legacy-db", "legacy-task")).toMatchObject({
+      status: "completed",
+      result: null,
+      prompt: "old input",
+    });
+    expect(
+      (reopened.prepare("PRAGMA index_list(subagent_tasks)").all() as Array<{ name: string }>).map(
+        (index) => index.name,
+      ),
+    ).toContain("idx_subagent_tasks_request");
   });
 });

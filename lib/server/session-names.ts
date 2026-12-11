@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { dataPath } from "./data-dir";
@@ -53,8 +46,7 @@ export function writeSessionName(sessionId: string, name: string): boolean {
   } catch (error) {
     try {
       unlinkSync(tmp);
-    } catch {
-    }
+    } catch {}
     throw error;
   }
 }
@@ -65,8 +57,7 @@ export function deleteSessionName(sessionId: string): void {
   try {
     unlinkSync(join(getSideCarDir(), `${id}.json`));
     invalidateSessionNamesCache();
-  } catch {
-  }
+  } catch {}
 }
 
 export function readSessionName(sessionId: string): SessionNameEntry | null {
@@ -85,10 +76,7 @@ export function readSessionName(sessionId: string): SessionNameEntry | null {
   }
 }
 
-async function readSessionNameAsync(
-  id: string,
-  filePath: string,
-): Promise<[string, SessionNameEntry] | null> {
+async function readSessionNameAsync(id: string, filePath: string): Promise<[string, SessionNameEntry] | null> {
   try {
     const raw = await readFile(filePath, "utf8");
     const parsed = JSON.parse(raw) as { name?: unknown; updatedAt?: unknown };

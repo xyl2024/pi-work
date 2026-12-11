@@ -183,11 +183,7 @@ export function dropSystemPromptSection(prompt: string, name: string): string {
   return prompt.replace(sectionRe(name), "");
 }
 
-export function rewriteSystemPromptSection(
-  prompt: string,
-  name: string,
-  render: (body: string) => string,
-): string {
+export function rewriteSystemPromptSection(prompt: string, name: string, render: (body: string) => string): string {
   return prompt.replace(sectionRe(name), (_match, body: string) => `\n\n${render(body)}\n`);
 }
 

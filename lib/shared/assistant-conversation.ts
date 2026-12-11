@@ -31,11 +31,7 @@ export interface AssistantConversationOptions {
   pageSize?: number;
 }
 
-function pageRange(
-  messages: readonly AgentMessage[],
-  start: number,
-  end: number,
-): AssistantConversationPage {
+function pageRange(messages: readonly AgentMessage[], start: number, end: number): AssistantConversationPage {
   return {
     messages: messages.slice(start, end),
     start,

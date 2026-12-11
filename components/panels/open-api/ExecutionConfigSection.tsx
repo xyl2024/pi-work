@@ -8,7 +8,12 @@ import { configFromDraft, draftFromConfig } from "@/lib/client/open-api-executio
 import type { OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 import type { ToolInfo } from "@/lib/shared/types";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
-import { ExecutionModelSelect, ExecutionSandboxPolicySelect, ExecutionThinkingSelect, ExecutionToolsSelect } from "@/components/execution-config/ExecutionConfigControls";
+import {
+  ExecutionModelSelect,
+  ExecutionSandboxPolicySelect,
+  ExecutionThinkingSelect,
+  ExecutionToolsSelect,
+} from "@/components/execution-config/ExecutionConfigControls";
 
 export function ExecutionConfigSection({
   cwd,

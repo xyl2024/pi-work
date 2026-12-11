@@ -143,9 +143,11 @@ describe("suggestForSession", () => {
     completedTurn(agentDir);
     const { generator } = recordingGenerator("那退避策略呢？");
 
-    await expect(
-      suggestForSession({ sessionId: "session-1", generate: generator }),
-    ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
+    await expect(suggestForSession({ sessionId: "session-1", generate: generator })).resolves.toEqual({
+      kind: "suggestion",
+      suggestion: "那退避策略呢？",
+      leafId: "a2",
+    });
   });
 
   it("feeds the whole active branch to the model with generation options pinned", async () => {
@@ -229,9 +231,10 @@ describe("suggestForSession", () => {
     markSubagentRunning("parent-session", task.taskId, "child-session");
     const { generator, calls } = recordingGenerator("不该出现");
 
-    await expect(
-      suggestForSession({ sessionId: "child-session", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "subagent-session" });
+    await expect(suggestForSession({ sessionId: "child-session", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "subagent-session",
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -248,9 +251,10 @@ describe("suggestForSession", () => {
     recordRunEnd(run.id, { status: "success", sessionId: "scheduled-session" });
     const { generator, calls } = recordingGenerator("不该出现");
 
-    await expect(
-      suggestForSession({ sessionId: "scheduled-session", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "scheduled-session" });
+    await expect(suggestForSession({ sessionId: "scheduled-session", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "scheduled-session",
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -258,9 +262,10 @@ describe("suggestForSession", () => {
     sandbox();
     const { generator, calls } = recordingGenerator("不该出现");
 
-    await expect(
-      suggestForSession({ sessionId: "does-not-exist", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "session-not-found" });
+    await expect(suggestForSession({ sessionId: "does-not-exist", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "session-not-found",
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -271,9 +276,11 @@ describe("suggestForSession", () => {
       Promise.reject(new Error("LLM call timed out after 10000ms")),
     );
 
-    await expect(
-      suggestForSession({ sessionId: "session-5", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "generation-failed", leafId: "a2" });
+    await expect(suggestForSession({ sessionId: "session-5", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "generation-failed",
+      leafId: "a2",
+    });
     expect(calls).toHaveLength(1);
   });
 
@@ -282,9 +289,11 @@ describe("suggestForSession", () => {
     completedTurn(agentDir, "session-6");
     const { generator } = recordingGenerator("");
 
-    await expect(
-      suggestForSession({ sessionId: "session-6", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "empty-suggestion", leafId: "a2" });
+    await expect(suggestForSession({ sessionId: "session-6", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "empty-suggestion",
+      leafId: "a2",
+    });
   });
 
   it("drops a suggestion that exceeds the character limit instead of truncating it", async () => {
@@ -292,9 +301,11 @@ describe("suggestForSession", () => {
     completedTurn(agentDir, "session-7");
     const { generator } = recordingGenerator("问".repeat(151));
 
-    await expect(
-      suggestForSession({ sessionId: "session-7", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "suggestion-too-long", leafId: "a2" });
+    await expect(suggestForSession({ sessionId: "session-7", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "suggestion-too-long",
+      leafId: "a2",
+    });
   });
 
   it("cleans markdown and quote noise from the suggestion", async () => {
@@ -302,9 +313,11 @@ describe("suggestForSession", () => {
     completedTurn(agentDir, "session-8");
     const { generator } = recordingGenerator("**「那退避策略呢？」**");
 
-    await expect(
-      suggestForSession({ sessionId: "session-8", generate: generator }),
-    ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
+    await expect(suggestForSession({ sessionId: "session-8", generate: generator })).resolves.toEqual({
+      kind: "suggestion",
+      suggestion: "那退避策略呢？",
+      leafId: "a2",
+    });
   });
 
   it("keeps the suggestion of a turn after the model moved the leaf", async () => {
@@ -316,12 +329,14 @@ describe("suggestForSession", () => {
     ]);
     const { generator, calls } = recordingGenerator("那退避策略呢？");
 
-    await expect(
-      suggestForSession({ sessionId: "session-model", generate: generator }),
-    ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
-    await expect(
-      suggestForSession({ sessionId: "session-model", leafId: "m1", generate: generator }),
-    ).resolves.toEqual({ kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" });
+    await expect(suggestForSession({ sessionId: "session-model", generate: generator })).resolves.toEqual({
+      kind: "suggestion",
+      suggestion: "那退避策略呢？",
+      leafId: "a2",
+    });
+    await expect(suggestForSession({ sessionId: "session-model", leafId: "m1", generate: generator })).resolves.toEqual(
+      { kind: "suggestion", suggestion: "那退避策略呢？", leafId: "a2" },
+    );
     expect(calls).toHaveLength(1);
   });
 
@@ -357,9 +372,10 @@ describe("suggestForSession", () => {
     setSuggestedPromptConfig({ enabled: false });
     const { generator, calls } = recordingGenerator("不该出现");
 
-    await expect(
-      suggestForSession({ sessionId: "session-11", generate: generator }),
-    ).resolves.toEqual({ kind: "none", reason: "disabled" });
+    await expect(suggestForSession({ sessionId: "session-11", generate: generator })).resolves.toEqual({
+      kind: "none",
+      reason: "disabled",
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -443,10 +459,9 @@ describe("suggest route caching", () => {
     const { generator } = recordingGenerator("那退避策略呢？");
     await suggestForSession({ sessionId: "session-get-3", generate: generator });
 
-    const response = await suggestGetRoute(
-      new Request("http://localhost:30143/api/sessions/session-get-3/suggest"),
-      { params: Promise.resolve({ id: "session-get-3" }) },
-    );
+    const response = await suggestGetRoute(new Request("http://localhost:30143/api/sessions/session-get-3/suggest"), {
+      params: Promise.resolve({ id: "session-get-3" }),
+    });
 
     await expect(response.json()).resolves.toEqual({
       suggestion: "那退避策略呢？",

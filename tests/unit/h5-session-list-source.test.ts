@@ -47,10 +47,7 @@ describe("h5 session list source", () => {
 
   it("keeps the sessions of the channel cwd and hands the cursor back", async () => {
     const { fetchImpl } = fakeFetch({
-      sessions: [
-        row({ id: "mine", cwd: "/work/demo", name: "Morning" }),
-        row({ id: "elsewhere", cwd: "/work/other" }),
-      ],
+      sessions: [row({ id: "mine", cwd: "/work/demo", name: "Morning" }), row({ id: "elsewhere", cwd: "/work/other" })],
       nextCursor: "c2",
     });
     const source = createH5SessionListSource("abc", "/work/demo", fetchImpl);

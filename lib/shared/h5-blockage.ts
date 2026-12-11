@@ -1,8 +1,4 @@
-export type H5BlockageKind =
-  | "session_ended"
-  | "session_in_use"
-  | "session_not_found"
-  | "session_unavailable";
+export type H5BlockageKind = "session_ended" | "session_in_use" | "session_not_found" | "session_unavailable";
 
 export type H5BlockageExit = "back_to_list" | "retry";
 
@@ -27,12 +23,7 @@ export const H5_BLOCKAGE_KINDS: readonly H5BlockageKind[] = [
   "session_unavailable",
 ];
 
-export const H5_NOTICE_KINDS: readonly H5NoticeKind[] = [
-  "queue_full",
-  "busy",
-  "permission_stale",
-  "connection_lost",
-];
+export const H5_NOTICE_KINDS: readonly H5NoticeKind[] = ["queue_full", "busy", "permission_stale", "connection_lost"];
 
 const BLOCKAGE_EXITS: Record<H5BlockageKind, H5BlockageExit[]> = {
   session_ended: ["back_to_list"],

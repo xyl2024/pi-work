@@ -30,20 +30,14 @@ function readTailSpaceHeight(transcript: HTMLElement, viewport: HTMLElement): nu
     toPixels(window.getComputedStyle(viewport).marginBottom);
   for (let sibling = viewport.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
     const style = window.getComputedStyle(sibling);
-    height +=
-      sibling.getBoundingClientRect().height +
-      toPixels(style.marginTop) +
-      toPixels(style.marginBottom);
+    height += sibling.getBoundingClientRect().height + toPixels(style.marginTop) + toPixels(style.marginBottom);
   }
   return height;
 }
 
 function readLeadingSpaceHeight(viewport: HTMLElement, userMessage: HTMLElement | null): number {
   if (!userMessage) return 0;
-  return Math.max(
-    0,
-    viewport.getBoundingClientRect().top - userMessage.getBoundingClientRect().top,
-  );
+  return Math.max(0, viewport.getBoundingClientRect().top - userMessage.getBoundingClientRect().top);
 }
 
 export function useStreamingViewportHeight({

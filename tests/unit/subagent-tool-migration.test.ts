@@ -163,11 +163,7 @@ describe("stored tool selections migrate on load", () => {
   });
 
   it("migrates a cwd default written before the rename", async () => {
-    writeFileSync(
-      join(dir, "cwd-tools.json"),
-      JSON.stringify({ "/tmp/work": ["spawn_subagent", "read"] }),
-      "utf8",
-    );
+    writeFileSync(join(dir, "cwd-tools.json"), JSON.stringify({ "/tmp/work": ["spawn_subagent", "read"] }), "utf8");
     const { readCwdToolSelection } = await import("@/lib/server/cwd-tools-config");
     expect(readCwdToolSelection("/tmp/work")).toEqual(["subagent", "read"]);
   });

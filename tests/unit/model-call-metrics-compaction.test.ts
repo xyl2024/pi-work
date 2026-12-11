@@ -419,9 +419,7 @@ describe("compaction and branch-summary model calls", () => {
     );
 
     expect(result.cancelled).toBe(false);
-    expect(session.sessionManager.getEntry(session.sessionManager.getLeafId() ?? "")?.type).toBe(
-      "branch_summary",
-    );
+    expect(session.sessionManager.getEntry(session.sessionManager.getLeafId() ?? "")?.type).toBe("branch_summary");
     const { rows, total } = await queryCalls();
     expect(total).toBe(1);
     expect(rows[0]).toMatchObject({
@@ -441,9 +439,7 @@ describe("compaction and branch-summary model calls", () => {
       messages: [
         {
           role: "system",
-          content: [
-            { type: "text", text: "You are a context summarization assistant. Produce a summary." },
-          ],
+          content: [{ type: "text", text: "You are a context summarization assistant. Produce a summary." }],
         },
         {
           role: "user",
@@ -484,9 +480,9 @@ describe("compaction and branch-summary model calls", () => {
       compaction: { reserveTokens: 1_000, keepRecentTokens: 200 },
     });
 
-    await expect(
-      runWithLlmAuditContext(userContext(dir), () => session.compact()),
-    ).rejects.toThrow(/Nothing to compact/);
+    await expect(runWithLlmAuditContext(userContext(dir), () => session.compact())).rejects.toThrow(
+      /Nothing to compact/,
+    );
     expect(controlled.calls()).toBe(0);
     const { rows, total } = await queryCalls();
     expect(total).toBe(0);

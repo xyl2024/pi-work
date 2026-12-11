@@ -24,10 +24,7 @@ export function SkillsList() {
   const { cwd, skills, loaded, loadError, query, selectedFilePath, toggleBusy } = view;
 
   const groups = useMemo(() => groupSkills(filterSkills(skills, query)), [skills, query]);
-  const visibleCount = useMemo(
-    () => groups.reduce((total, group) => total + group.skills.length, 0),
-    [groups],
-  );
+  const visibleCount = useMemo(() => groups.reduce((total, group) => total + group.skills.length, 0), [groups]);
 
   const listGroups: MainViewListGroup[] = groups.map(({ group, skills: groupSkills }) => ({
     key: group,

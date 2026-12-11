@@ -5,10 +5,7 @@ import type { SessionRuntimeState, StateUpdater } from "@/lib/shared/session-run
 import { playUiSoundEvent } from "@/lib/client/ui-sounds";
 import { setGrokbotConfig } from "@/lib/client/grokbot-store";
 import { triggerCelebration } from "@/lib/client/celebrate-store";
-import {
-  clearAskUserQuestionPending,
-  markAskUserQuestionPending,
-} from "../askUserQuestionsPendingStore";
+import { clearAskUserQuestionPending, markAskUserQuestionPending } from "../askUserQuestionsPendingStore";
 import {
   scheduleStreamingUpdate,
   flushStreamingUpdateSync,
@@ -50,10 +47,7 @@ type AgentSessionEventsOptions = {
   sessionIdRef: { current: string | null };
   dispatch: Dispatch<StreamAction>;
   runtimeStateRef: { current: SessionRuntimeState };
-  patchRuntime: <K extends keyof SessionRuntimeState>(
-    key: K,
-    value: StateUpdater<SessionRuntimeState[K]>,
-  ) => void;
+  patchRuntime: <K extends keyof SessionRuntimeState>(key: K, value: StateUpdater<SessionRuntimeState[K]>) => void;
   commitRuntime: (next: SessionRuntimeState) => void;
   botRevertTimerRef: { current: ReturnType<typeof setTimeout> | null };
   refreshSystemPrompt: () => void;
@@ -177,8 +171,11 @@ function performEffect(
     case "adopt_tool_selection": {
       const next = effect.selection;
       setToolSelection((prev) =>
-        prev === next || (Array.isArray(prev) && Array.isArray(next)
-          && prev.length === next.length && prev.every((name, i) => name === next[i]))
+        prev === next ||
+        (Array.isArray(prev) &&
+          Array.isArray(next) &&
+          prev.length === next.length &&
+          prev.every((name, i) => name === next[i]))
           ? prev
           : next,
       );
@@ -194,13 +191,20 @@ function performEffect(
       if (!sid) return;
       fetch(`/api/agent/${encodeURIComponent(sid)}`)
         .then((response) => response.json())
-        .then((data: { state?: { contextUsage?: { percent: number | null; contextWindow: number; tokens: number | null } | null; contextComposition?: ContextComposition | null } }) => {
-          feedInput({
-            type: "client_context_usage",
-            contextUsage: data.state?.contextUsage,
-            contextComposition: data.state?.contextComposition,
-          });
-        })
+        .then(
+          (data: {
+            state?: {
+              contextUsage?: { percent: number | null; contextWindow: number; tokens: number | null } | null;
+              contextComposition?: ContextComposition | null;
+            };
+          }) => {
+            feedInput({
+              type: "client_context_usage",
+              contextUsage: data.state?.contextUsage,
+              contextComposition: data.state?.contextComposition,
+            });
+          },
+        )
         .catch(() => {});
       return;
     }
@@ -214,7 +218,9 @@ function performEffect(
       }
       void (async () => {
         await loadSession(sid);
-        try { await refreshAgentRuntimeStateRef.current?.(sid); } catch {}
+        try {
+          await refreshAgentRuntimeStateRef.current?.(sid);
+        } catch {}
         if (!runtimeStateRef.current.agentRunning) closeEvents();
       })();
       return;
@@ -251,16 +257,20 @@ export function useAgentSessionEvents(options: AgentSessionEventsOptions) {
   }, []);
   applyRuntimeInputRef.current = applyRuntimeInput;
 
-  const handleAgentEvent = useCallback((rawEvent: SessionEvent) => {
-    if (rawEvent.type === "suggested_prompt") {
-      optionsRef.current.onSuggestedPrompt?.(rawEvent);
-      return;
-    }
-    const event: SessionEvent = rawEvent.type === "prompt_failed" && !rawEvent.error
-      ? { ...rawEvent, error: optionsRef.current.t("Failed to send message") }
-      : rawEvent;
-    applyRuntimeInput(event);
-  }, [applyRuntimeInput]);
+  const handleAgentEvent = useCallback(
+    (rawEvent: SessionEvent) => {
+      if (rawEvent.type === "suggested_prompt") {
+        optionsRef.current.onSuggestedPrompt?.(rawEvent);
+        return;
+      }
+      const event: SessionEvent =
+        rawEvent.type === "prompt_failed" && !rawEvent.error
+          ? { ...rawEvent, error: optionsRef.current.t("Failed to send message") }
+          : rawEvent;
+      applyRuntimeInput(event);
+    },
+    [applyRuntimeInput],
+  );
 
   return { handleAgentEvent, applyRuntimeInput };
 }

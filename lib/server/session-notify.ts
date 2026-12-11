@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataPath } from "./data-dir";
 
@@ -50,8 +43,7 @@ export function writeSessionNotify(sessionId: string, channelId: string): boolea
   } catch (error) {
     try {
       unlinkSync(tmp);
-    } catch {
-    }
+    } catch {}
     throw error;
   }
 }
@@ -77,6 +69,5 @@ export function deleteSessionNotify(sessionId: string): void {
   if (id === null) return;
   try {
     unlinkSync(join(getDir(), `${id}.json`));
-  } catch {
-  }
+  } catch {}
 }

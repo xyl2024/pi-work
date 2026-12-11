@@ -271,13 +271,7 @@ export async function removeSchedulerTask(taskId: string): Promise<void> {
     scope.patch({
       ...CLEARED_FORM_STATE,
       tasks: view.tasks.filter((task) => task.id !== taskId),
-      selectedTaskId: schedulerSelectedAfterDelete(
-        view.tasks,
-        taskId,
-        view.filter,
-        view.query,
-        view.selectedTaskId,
-      ),
+      selectedTaskId: schedulerSelectedAfterDelete(view.tasks, taskId, view.filter, view.query, view.selectedTaskId),
       selectedRunId: null,
     });
     schedulerPanel.resetPages();

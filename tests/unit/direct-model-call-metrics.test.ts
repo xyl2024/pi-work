@@ -128,20 +128,35 @@ function textMessage(text: string, outputTokens = SAMPLE.outputTokens): Assistan
   return assistantMessage({ content: [{ type: "text", text }], usage: usage(outputTokens) });
 }
 
-function scriptedStream(
-  text = `${SAMPLE.firstText}${SAMPLE.secondText}`,
-): AssistantMessageEventStream {
+function scriptedStream(text = `${SAMPLE.firstText}${SAMPLE.secondText}`): AssistantMessageEventStream {
   const stream = createAssistantMessageEventStream();
   clock.now = 0;
   const firstPartial = textMessage(SAMPLE.firstText);
   const lastPartial = textMessage(text);
   queueMicrotask(() => {
     clock.now = SAMPLE.firstAt;
-    stream.push({ type: "start", partial: assistantMessage({ content: [], usage: usage(0) }) } as AssistantMessageEvent);
-    stream.push({ type: "text_start", contentIndex: 0, partial: assistantMessage({ content: [], usage: usage(0) }) } as AssistantMessageEvent);
-    stream.push({ type: "text_delta", contentIndex: 0, delta: SAMPLE.firstText, partial: firstPartial } as AssistantMessageEvent);
+    stream.push({
+      type: "start",
+      partial: assistantMessage({ content: [], usage: usage(0) }),
+    } as AssistantMessageEvent);
+    stream.push({
+      type: "text_start",
+      contentIndex: 0,
+      partial: assistantMessage({ content: [], usage: usage(0) }),
+    } as AssistantMessageEvent);
+    stream.push({
+      type: "text_delta",
+      contentIndex: 0,
+      delta: SAMPLE.firstText,
+      partial: firstPartial,
+    } as AssistantMessageEvent);
     clock.now = SAMPLE.lastAt;
-    stream.push({ type: "text_delta", contentIndex: 0, delta: text.slice(SAMPLE.firstText.length), partial: lastPartial } as AssistantMessageEvent);
+    stream.push({
+      type: "text_delta",
+      contentIndex: 0,
+      delta: text.slice(SAMPLE.firstText.length),
+      partial: lastPartial,
+    } as AssistantMessageEvent);
     stream.push({ type: "text_end", contentIndex: 0, content: text, partial: lastPartial } as AssistantMessageEvent);
     clock.now = SAMPLE.doneAt;
     stream.push({ type: "done", reason: "stop", message: textMessage(text) } as AssistantMessageEvent);
@@ -191,9 +206,17 @@ function abortAwareRuntime(): ModelRuntime {
     };
     queueMicrotask(() => {
       clock.now = SAMPLE.firstAt;
-      stream.push({ type: "start", partial: assistantMessage({ content: [], usage: usage(0) }) } as AssistantMessageEvent);
+      stream.push({
+        type: "start",
+        partial: assistantMessage({ content: [], usage: usage(0) }),
+      } as AssistantMessageEvent);
       stream.push({ type: "text_start", contentIndex: 0, partial: assistantMessage() } as AssistantMessageEvent);
-      stream.push({ type: "text_delta", contentIndex: 0, delta: SAMPLE.firstText, partial: textMessage(SAMPLE.firstText) } as AssistantMessageEvent);
+      stream.push({
+        type: "text_delta",
+        contentIndex: 0,
+        delta: SAMPLE.firstText,
+        partial: textMessage(SAMPLE.firstText),
+      } as AssistantMessageEvent);
       const signal = options?.signal;
       if (signal?.aborted) sendError();
       else signal?.addEventListener("abort", sendError, { once: true });
@@ -314,8 +337,8 @@ describe("auto-name direct calls", () => {
       streamSimple: (model: unknown, context: unknown, options?: { sessionId?: string }) => AssistantMessageEventStream;
     };
     const routingIds: (string | undefined)[] = [];
-    const record = (call: typeof base.stream) =>
-      (model: unknown, context: unknown, options?: { sessionId?: string }) => {
+    const record =
+      (call: typeof base.stream) => (model: unknown, context: unknown, options?: { sessionId?: string }) => {
         routingIds.push(options?.sessionId);
         return call(model, context, options);
       };
@@ -409,8 +432,7 @@ describe("direct-call boundaries", () => {
           body += decoder.decode(value);
           if (body.includes('"delta"')) controller.abort();
         }
-      } catch {
-      }
+      } catch {}
     })();
     await vi.waitFor(() => expect(controller.signal.aborted).toBe(true), { timeout: 2_000 });
     await vi.waitFor(async () => expect((await queryCalls()).total).toBe(1), { timeout: 2_000 });

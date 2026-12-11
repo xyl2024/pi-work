@@ -55,7 +55,9 @@
   font: inherit;
   font-size: 12px;
 }
-.modelSelect:focus-visible, .retestButton:focus-visible, .closeButton:focus-visible {
+.modelSelect:focus-visible,
+.retestButton:focus-visible,
+.closeButton:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }

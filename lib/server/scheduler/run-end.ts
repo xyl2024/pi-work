@@ -35,16 +35,10 @@ export function toRunEnd(result: RunEndInput, taskName: string): RunEnd {
   }
 
   const status: RunEndStatus =
-    result.status === "timeout"
-      ? "timeout"
-      : result.status === "interrupted"
-        ? "interrupted"
-        :
-          "error";
+    result.status === "timeout" ? "timeout" : result.status === "interrupted" ? "interrupted" : "error";
   const error =
     result.status === "completed"
-      ?
-        "agent ended without a final assistant reply"
+      ? "agent ended without a final assistant reply"
       : (result.error ?? `turn ${result.status}`);
 
   return {

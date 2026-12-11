@@ -7,7 +7,7 @@ export function createFileMentionAdapter(cwd: string): DirectoryListingAdapter {
       const params = new URLSearchParams({ cwd, directory });
       const response = await fetch(`/api/file-mentions?${params}`, { signal });
       if (!response.ok) throw new Error("Failed to load files");
-      const data = await response.json() as { entries?: DirectoryListingSourceEntry[] };
+      const data = (await response.json()) as { entries?: DirectoryListingSourceEntry[] };
       return data.entries ?? [];
     },
   };

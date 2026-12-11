@@ -25,9 +25,7 @@ export interface McpServersFile {
   servers: McpServerConfig[];
 }
 
-export type McpServerValidation =
-  | { ok: true; value: McpServerInput }
-  | { ok: false; error: string };
+export type McpServerValidation = { ok: true; value: McpServerInput } | { ok: false; error: string };
 
 export interface McpConnectionState {
   id: string;
@@ -58,9 +56,7 @@ export interface McpServerFormValues {
   cwd: string;
 }
 
-export type McpFormParse =
-  | { ok: true; value: McpServerInput }
-  | { ok: false; error: string };
+export type McpFormParse = { ok: true; value: McpServerInput } | { ok: false; error: string };
 
 function parseName(name: string): { ok: true; value: string } | { ok: false; error: string } {
   const trimmed = name.trim();
@@ -68,7 +64,9 @@ function parseName(name: string): { ok: true; value: string } | { ok: false; err
   return { ok: true, value: trimmed };
 }
 
-function parseHeadersText(headersText: string): { ok: true; value: Record<string, string> } | { ok: false; error: string } {
+function parseHeadersText(
+  headersText: string,
+): { ok: true; value: Record<string, string> } | { ok: false; error: string } {
   const headers: Record<string, string> = {};
   for (const line of headersText.split("\n")) {
     const trimmed = line.trim();

@@ -44,12 +44,7 @@ describe("groupSkills", () => {
     ]);
 
     expect(groups.map((group) => group.group)).toEqual(["pi-work", "project", "global", "path"]);
-    expect(groups.map((group) => group.skills.map((s) => s.name))).toEqual([
-      ["w"],
-      ["j"],
-      ["u"],
-      ["p"],
-    ]);
+    expect(groups.map((group) => group.skills.map((s) => s.name))).toEqual([["w"], ["j"], ["u"], ["p"]]);
   });
 
   it("drops empty groups", () => {

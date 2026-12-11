@@ -10,6 +10,6 @@ export function bootstrap(): void {
   bootstrapped = true;
   startTerminalServer().then(
     () => log.info("terminal bootstrap complete"),
-    (err) => log.error("terminal bootstrap failed", { error: err })
+    (err) => log.error("terminal bootstrap failed", { error: err }),
   );
 }

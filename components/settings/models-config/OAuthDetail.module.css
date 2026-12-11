@@ -79,7 +79,13 @@
 .link:hover {
   color: var(--accent-hover);
 }
-.link:focus-visible, .option:focus-visible, .input:focus-visible, .submit:focus-visible, .primary:focus-visible, .ghost:focus-visible, .danger:focus-visible {
+.link:focus-visible,
+.option:focus-visible,
+.input:focus-visible,
+.submit:focus-visible,
+.primary:focus-visible,
+.ghost:focus-visible,
+.danger:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

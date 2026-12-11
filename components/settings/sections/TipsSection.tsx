@@ -70,14 +70,10 @@ export function TipsSection({
         description={t("Short guides shown in the center of an empty session.")}
         stacked
       >
-        {!customized && (
-          <SecondaryButton onClick={startCustomizing}>{t("Customize")}</SecondaryButton>
-        )}
+        {!customized && <SecondaryButton onClick={startCustomizing}>{t("Customize")}</SecondaryButton>}
       </SettingsRow>
       {!customized && (
-        <SettingsNote>
-          {t("Built-in tips are shown. Customizing replaces them with your own list.")}
-        </SettingsNote>
+        <SettingsNote>{t("Built-in tips are shown. Customizing replaces them with your own list.")}</SettingsNote>
       )}
       {rows.map((item, index) => (
         <TipRow

@@ -18,7 +18,11 @@ export async function GET(_: Request, { params }: Params) {
 export async function PATCH(req: Request, { params }: Params) {
   const { channelId } = await params;
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
   const patch: Record<string, unknown> = {};
   if (typeof body.name === "string") {
     const name = body.name.trim();
@@ -29,7 +33,8 @@ export async function PATCH(req: Request, { params }: Params) {
     if (body.status === "connected") {
       ensureWeChatWorkerRunning(channelId);
     }
-    if (!setEnabled(channelId, body.status === "connected")) return NextResponse.json({ error: "invalid_status_transition" }, { status: 400 });
+    if (!setEnabled(channelId, body.status === "connected"))
+      return NextResponse.json({ error: "invalid_status_transition" }, { status: 400 });
   } else if (["pending", "expired"].includes(String(body.status))) patch.status = body.status;
   const channel = updateChannel(channelId, patch as never);
   return channel ? NextResponse.json({ channel }) : NextResponse.json({ error: "not_found" }, { status: 404 });

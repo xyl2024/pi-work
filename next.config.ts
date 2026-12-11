@@ -13,7 +13,7 @@ try {
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: [...SERVER_EXTERNAL_PACKAGES],
-  allowedDevOrigins: ['192.168.*.*'],
+  allowedDevOrigins: ["192.168.*.*"],
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_PI_VERSION: piVersion,

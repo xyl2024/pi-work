@@ -82,9 +82,19 @@ describe("insertActiveSession", () => {
     const active = { id: "old" };
     const result = insertActiveSession(many, active, SESSION_PAGE_SIZE_GROUPED, keyOf);
     expect(result.map(keyOf)).toEqual([
-      "s0", "s1", "s2", "s3", "s4", "s5",
+      "s0",
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5",
       "old",
-      "s6", "s7", "s8", "s9", "s10", "s11",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s10",
+      "s11",
     ]);
   });
 
@@ -92,7 +102,9 @@ describe("insertActiveSession", () => {
     const partial = [{ id: "s0" }, { id: "s1" }];
     const active = { id: "old" };
     expect(insertActiveSession(partial, active, SESSION_PAGE_SIZE_GROUPED, keyOf).map(keyOf)).toEqual([
-      "s0", "s1", "old",
+      "s0",
+      "s1",
+      "old",
     ]);
   });
 });
@@ -155,15 +167,11 @@ describe("decideChainLoad", () => {
   });
 
   it("refuses a collapsed container (zero layout)", () => {
-    expect(
-      decideChainLoad({ ...base, metrics: { scrollHeight: 0, scrollTop: 0, clientHeight: 0 } }),
-    ).toBe(false);
+    expect(decideChainLoad({ ...base, metrics: { scrollHeight: 0, scrollTop: 0, clientHeight: 0 } })).toBe(false);
   });
 
   it("does not chain while a scrollable page is on screen", () => {
-    expect(
-      decideChainLoad({ ...base, metrics: { scrollHeight: 5000, scrollTop: 0, clientHeight: 600 } }),
-    ).toBe(false);
+    expect(decideChainLoad({ ...base, metrics: { scrollHeight: 5000, scrollTop: 0, clientHeight: 600 } })).toBe(false);
   });
 
   it("does not chain without more pages or while loading", () => {
@@ -178,21 +186,21 @@ describe("decideChainLoad", () => {
 
 describe("showChainFallback", () => {
   it("shows only when there is layout, no scroll and more to load", () => {
-    expect(
-      showChainFallback({ hasMore: true, metrics: { scrollHeight: 400, scrollTop: 0, clientHeight: 600 } }),
-    ).toBe(true);
+    expect(showChainFallback({ hasMore: true, metrics: { scrollHeight: 400, scrollTop: 0, clientHeight: 600 } })).toBe(
+      true,
+    );
   });
 
   it("hides on a scrollable page, without more pages, or without layout", () => {
-    expect(
-      showChainFallback({ hasMore: true, metrics: { scrollHeight: 5000, scrollTop: 0, clientHeight: 600 } }),
-    ).toBe(false);
-    expect(
-      showChainFallback({ hasMore: false, metrics: { scrollHeight: 400, scrollTop: 0, clientHeight: 600 } }),
-    ).toBe(false);
+    expect(showChainFallback({ hasMore: true, metrics: { scrollHeight: 5000, scrollTop: 0, clientHeight: 600 } })).toBe(
+      false,
+    );
+    expect(showChainFallback({ hasMore: false, metrics: { scrollHeight: 400, scrollTop: 0, clientHeight: 600 } })).toBe(
+      false,
+    );
     expect(showChainFallback({ hasMore: true, metrics: null })).toBe(false);
-    expect(
-      showChainFallback({ hasMore: true, metrics: { scrollHeight: 0, scrollTop: 0, clientHeight: 0 } }),
-    ).toBe(false);
+    expect(showChainFallback({ hasMore: true, metrics: { scrollHeight: 0, scrollTop: 0, clientHeight: 0 } })).toBe(
+      false,
+    );
   });
 });

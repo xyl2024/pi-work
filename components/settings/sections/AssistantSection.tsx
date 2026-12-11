@@ -17,10 +17,7 @@ export function AssistantSection({
 
   return (
     <SettingsGroup>
-      <SettingsRow
-        title={t("Sidebar entry")}
-        description={t("Show the assistant entry in the sidebar.")}
-      >
+      <SettingsRow title={t("Sidebar entry")} description={t("Show the assistant entry in the sidebar.")}>
         <ToggleSwitch
           on={shown}
           onChange={(next) => {

@@ -22,9 +22,7 @@ export function TruncatedText({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setOverflowing(
-      el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
-    );
+    setOverflowing(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
   }, [text]);
 
   const showTooltip = always || overflowing;

@@ -15,11 +15,7 @@ vi.mock("@/lib/server/session-registry", () => ({
 }));
 
 import { GET, POST } from "@/app/api/open-api-credential/route";
-import {
-  readOpenApiEntry,
-  resolveBearerCwd,
-  resolveH5ChannelBySlug,
-} from "@/lib/server/open-api/credentials";
+import { readOpenApiEntry, resolveBearerCwd, resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
 let dataDir: string;
@@ -78,13 +74,20 @@ describe("GET /api/open-api-credential", () => {
     await POST(postReq(CWD, "disable"));
 
     const res = await GET(getReq(null));
-    const body = (await res.json()) as { entries: { cwd: string; enabled: boolean; api: unknown; executionConfig: unknown }[] };
+    const body = (await res.json()) as {
+      entries: { cwd: string; enabled: boolean; api: unknown; executionConfig: unknown }[];
+    };
     expect(body.entries).toEqual([
       expect.objectContaining({
         cwd: CWD,
         enabled: true,
         api: expect.objectContaining({ enabled: false }),
-        executionConfig: { model: null, toolNames: null, sandboxPolicy: { mode: "full-access", approval: "never" }, thinkingLevel: null },
+        executionConfig: {
+          model: null,
+          toolNames: null,
+          sandboxPolicy: { mode: "full-access", approval: "never" },
+          thinkingLevel: null,
+        },
       }),
     ]);
   });
@@ -96,10 +99,20 @@ describe("GET /api/open-api-credential", () => {
       enabled: false,
       token: null,
       session: null,
-      executionConfig: { model: null, toolNames: null, sandboxPolicy: { mode: "full-access", approval: "never" }, thinkingLevel: null },
+      executionConfig: {
+        model: null,
+        toolNames: null,
+        sandboxPolicy: { mode: "full-access", approval: "never" },
+        thinkingLevel: null,
+      },
       api: {
         enabled: false,
-        executionConfig: { model: null, toolNames: null, sandboxPolicy: { mode: "full-access", approval: "never" }, thinkingLevel: null },
+        executionConfig: {
+          model: null,
+          toolNames: null,
+          sandboxPolicy: { mode: "full-access", approval: "never" },
+          thinkingLevel: null,
+        },
       },
       h5: {
         enabled: false,
@@ -133,11 +146,13 @@ describe("POST /api/open-api-credential", () => {
     const body = (await res.json()) as { enabled: boolean; token: string };
     expect(body.enabled).toBe(true);
     expect(body.token).toMatch(/^owk_/);
-    expect(resolveBearerCwd(
-      new NextRequest("http://localhost:30143/api/open/status", {
-        headers: { authorization: `Bearer ${body.token}` },
-      }),
-    )).toBe(CWD);
+    expect(
+      resolveBearerCwd(
+        new NextRequest("http://localhost:30143/api/open/status", {
+          headers: { authorization: `Bearer ${body.token}` },
+        }),
+      ),
+    ).toBe(CWD);
   });
 
   it("re-enabling a disabled entry keeps its token", async () => {
@@ -153,16 +168,20 @@ describe("POST /api/open-api-credential", () => {
     const second = (await (await POST(postReq(CWD, "reset"))).json()) as { enabled: boolean; token: string };
     expect(second.token).not.toBe(first.token);
     expect(second.enabled).toBe(true);
-    expect(resolveBearerCwd(
-      new NextRequest("http://localhost:30143/api/open/status", {
-        headers: { authorization: `Bearer ${first.token}` },
-      }),
-    )).toBeNull();
-    expect(resolveBearerCwd(
-      new NextRequest("http://localhost:30143/api/open/status", {
-        headers: { authorization: `Bearer ${second.token}` },
-      }),
-    )).toBe(CWD);
+    expect(
+      resolveBearerCwd(
+        new NextRequest("http://localhost:30143/api/open/status", {
+          headers: { authorization: `Bearer ${first.token}` },
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      resolveBearerCwd(
+        new NextRequest("http://localhost:30143/api/open/status", {
+          headers: { authorization: `Bearer ${second.token}` },
+        }),
+      ),
+    ).toBe(CWD);
   });
 
   it("disable closes only the API channel of an open gate", async () => {
@@ -173,11 +192,13 @@ describe("POST /api/open-api-credential", () => {
     expect(body.enabled).toBe(true);
     expect(body.api.enabled).toBe(false);
     expect(body.token).toBeNull();
-    expect(resolveBearerCwd(
-      new NextRequest("http://localhost:30143/api/open/status", {
-        headers: { authorization: `Bearer ${first.token}` },
-      }),
-    )).toBeNull();
+    expect(
+      resolveBearerCwd(
+        new NextRequest("http://localhost:30143/api/open/status", {
+          headers: { authorization: `Bearer ${first.token}` },
+        }),
+      ),
+    ).toBeNull();
     expect(readOpenApiEntry(CWD)?.token).toBe(first.token);
   });
 
@@ -204,11 +225,13 @@ describe("POST /api/open-api-credential", () => {
       expect(body.api.enabled).toBe(true);
       expect(body.h5.enabled).toBe(true);
       expect(body.token).toBeNull();
-      expect(resolveBearerCwd(
-        new NextRequest("http://localhost:30143/api/open/status", {
-          headers: { authorization: `Bearer ${opened.token}` },
-        }),
-      )).toBeNull();
+      expect(
+        resolveBearerCwd(
+          new NextRequest("http://localhost:30143/api/open/status", {
+            headers: { authorization: `Bearer ${opened.token}` },
+          }),
+        ),
+      ).toBeNull();
       expect(resolveH5ChannelBySlug(opened.slug)).toBeNull();
     });
 
@@ -231,11 +254,13 @@ describe("POST /api/open-api-credential", () => {
       expect(body.h5.enabled).toBe(false);
       expect(body.h5.slug).toBe(opened.slug);
       expect(body.token).toBeNull();
-      expect(resolveBearerCwd(
-        new NextRequest("http://localhost:30143/api/open/status", {
-          headers: { authorization: `Bearer ${opened.token}` },
-        }),
-      )).toBeNull();
+      expect(
+        resolveBearerCwd(
+          new NextRequest("http://localhost:30143/api/open/status", {
+            headers: { authorization: `Bearer ${opened.token}` },
+          }),
+        ),
+      ).toBeNull();
     });
 
     it("restores both channels once the gate and the switches are open again", async () => {
@@ -243,11 +268,13 @@ describe("POST /api/open-api-credential", () => {
       await POST(postReq(CWD, "disableAll"));
       await POST(postReq(CWD, "enableAll"));
 
-      expect(resolveBearerCwd(
-        new NextRequest("http://localhost:30143/api/open/status", {
-          headers: { authorization: `Bearer ${opened.token}` },
-        }),
-      )).toBe(CWD);
+      expect(
+        resolveBearerCwd(
+          new NextRequest("http://localhost:30143/api/open/status", {
+            headers: { authorization: `Bearer ${opened.token}` },
+          }),
+        ),
+      ).toBe(CWD);
       expect(resolveH5ChannelBySlug(opened.slug)?.cwd).toBe(CWD);
     });
   });
@@ -273,17 +300,24 @@ describe("POST /api/open-api-credential", () => {
     it("GET reports the default execution config for a cwd without one", async () => {
       const res = await GET(getReq(CWD));
       expect(await res.json()).toMatchObject({
-        executionConfig: { model: null, toolNames: null, sandboxPolicy: { mode: "full-access", approval: "never" }, thinkingLevel: null },
+        executionConfig: {
+          model: null,
+          toolNames: null,
+          sandboxPolicy: { mode: "full-access", approval: "never" },
+          thinkingLevel: null,
+        },
       });
     });
 
     it("saves a valid config and echoes it back", async () => {
-      const res = await POST(configReq(CWD, {
-        model: { provider: "openai", modelId: "gpt-5" },
-        toolNames: ["read", "edit"],
-        sandboxPolicy: { mode: "read-only", approval: "ask" },
-        thinkingLevel: "high",
-      }));
+      const res = await POST(
+        configReq(CWD, {
+          model: { provider: "openai", modelId: "gpt-5" },
+          toolNames: ["read", "edit"],
+          sandboxPolicy: { mode: "read-only", approval: "ask" },
+          thinkingLevel: "high",
+        }),
+      );
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({
         executionConfig: {
@@ -425,11 +459,7 @@ describe("POST /api/open-api-credential", () => {
 
     function writeLegacyEntry(entry: unknown): void {
       mkdirSync(dataDir, { recursive: true });
-      writeFileSync(
-        join(dataDir, "open-api-tokens.json"),
-        JSON.stringify({ [CWD]: entry }),
-        "utf8",
-      );
+      writeFileSync(join(dataDir, "open-api-tokens.json"), JSON.stringify({ [CWD]: entry }), "utf8");
     }
 
     function writeH5Mapping(slug: string): void {
@@ -444,7 +474,10 @@ describe("POST /api/open-api-credential", () => {
     }
 
     function readH5Mapping(): Record<string, unknown> {
-      return JSON.parse(readFileSync(join(dataDir, "open-management-h5-sessions.json"), "utf8")) as Record<string, unknown>;
+      return JSON.parse(readFileSync(join(dataDir, "open-management-h5-sessions.json"), "utf8")) as Record<
+        string,
+        unknown
+      >;
     }
 
     it("enableH5 opens the gate and mints a slug without opening the API channel", async () => {
@@ -531,12 +564,14 @@ describe("POST /api/open-api-credential", () => {
 
     it("saves a valid H5 config and echoes it back", async () => {
       await POST(postReq(CWD, "enableH5"));
-      const res = await POST(actionReq(CWD, "saveH5Config", {
-        allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
-        toolNames: ["read", "bash"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
-        thinkingLevel: "high",
-      }));
+      const res = await POST(
+        actionReq(CWD, "saveH5Config", {
+          allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
+          toolNames: ["read", "bash"],
+          sandboxPolicy: { mode: "full-access", approval: "never" },
+          thinkingLevel: "high",
+        }),
+      );
 
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({
@@ -566,9 +601,11 @@ describe("POST /api/open-api-credential", () => {
 
     it("400s when the tool set is null or missing", async () => {
       const nullTools = await POST(actionReq(CWD, "saveH5Config", { toolNames: null }));
-      const missingTools = await POST(actionReq(CWD, "saveH5Config", {
-        sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      }));
+      const missingTools = await POST(
+        actionReq(CWD, "saveH5Config", {
+          sandboxPolicy: { mode: "workspace-write", approval: "ask" },
+        }),
+      );
 
       expect(nullTools.status).toBe(400);
       expect(((await nullTools.json()) as { error?: string }).error).toContain("toolNames");
@@ -577,10 +614,12 @@ describe("POST /api/open-api-credential", () => {
     });
 
     it("400s on a policy that is not a sandbox mode plus an approval", async () => {
-      const res = await POST(actionReq(CWD, "saveH5Config", {
-        toolNames: ["read"],
-        sandboxPolicy: { mode: "workspace-write" },
-      }));
+      const res = await POST(
+        actionReq(CWD, "saveH5Config", {
+          toolNames: ["read"],
+          sandboxPolicy: { mode: "workspace-write" },
+        }),
+      );
 
       expect(res.status).toBe(400);
       expect(((await res.json()) as { error?: string }).error).toContain("sandboxPolicy");
@@ -590,10 +629,12 @@ describe("POST /api/open-api-credential", () => {
       const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
       writeH5Mapping(enabled.h5.slug);
 
-      await POST(actionReq(CWD, "saveH5Config", {
-        toolNames: ["read"],
-        sandboxPolicy: { mode: "read-only", approval: "ask" },
-      }));
+      await POST(
+        actionReq(CWD, "saveH5Config", {
+          toolNames: ["read"],
+          sandboxPolicy: { mode: "read-only", approval: "ask" },
+        }),
+      );
 
       expect(readH5Mapping()).toEqual({});
     });
@@ -663,11 +704,13 @@ describe("POST /api/open-api-credential", () => {
       expect(body.executionConfig).toEqual(body.api.executionConfig);
       expect(body.h5.enabled).toBe(false);
       expect(body.h5.slug).toBeNull();
-      expect(resolveBearerCwd(
-        new NextRequest("http://localhost:30143/api/open/status", {
-          headers: { authorization: "Bearer owk_legacy" },
-        }),
-      )).toBe(CWD);
+      expect(
+        resolveBearerCwd(
+          new NextRequest("http://localhost:30143/api/open/status", {
+            headers: { authorization: "Bearer owk_legacy" },
+          }),
+        ),
+      ).toBe(CWD);
     });
 
     it("lists a legacy entry with the total gate and both channels", async () => {
@@ -691,10 +734,12 @@ describe("POST /api/open-api-credential", () => {
     it("writes the normalized shape on the first mutation of a legacy entry", async () => {
       writeLegacyEntry({ token: "owk_legacy", enabled: true });
 
-      await POST(actionReq(CWD, "saveH5Config", {
-        toolNames: ["read"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
-      }));
+      await POST(
+        actionReq(CWD, "saveH5Config", {
+          toolNames: ["read"],
+          sandboxPolicy: { mode: "full-access", approval: "never" },
+        }),
+      );
 
       expect(readTokenStore()[CWD]).toMatchObject({
         enabled: true,

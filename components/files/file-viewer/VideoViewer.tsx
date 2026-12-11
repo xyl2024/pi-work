@@ -78,25 +78,34 @@ export function VideoViewer({ filePath }: { filePath: string }) {
         }}
       >
         <span>{ext || "video"}</span>
-        {resolution && <span>{resolution.w}×{resolution.h}</span>}
+        {resolution && (
+          <span>
+            {resolution.w}×{resolution.h}
+          </span>
+        )}
         {duration != null && <span>{formatDuration(duration)}</span>}
         {size != null && <span>{formatSize(size)}</span>}
         <Tooltip content={watching ? t("Live sync active") : t("Not watching")}>
-        <span
-          style={{ display: "flex", alignItems: "center", gap: 4, color: watching ? "var(--success)" : "var(--text-dim)" }}
-        >
           <span
             style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: watching ? "var(--success)" : "var(--border)",
-              display: "inline-block",
-              boxShadow: watching ? "0 0 4px var(--success)" : "none",
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              color: watching ? "var(--success)" : "var(--text-dim)",
             }}
-          />
-          {watching ? t("live") : t("static")}
-        </span>
+          >
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: watching ? "var(--success)" : "var(--border)",
+                display: "inline-block",
+                boxShadow: watching ? "0 0 4px var(--success)" : "none",
+              }}
+            />
+            {watching ? t("live") : t("static")}
+          </span>
         </Tooltip>
       </div>
       <div
@@ -112,9 +121,7 @@ export function VideoViewer({ filePath }: { filePath: string }) {
       >
         <div style={{ width: "min(900px, 100%)", maxHeight: "100%" }}>
           {error && (
-            <div style={{ color: "var(--error)", fontSize: 13, marginBottom: 12, textAlign: "center" }}>
-              {error}
-            </div>
+            <div style={{ color: "var(--error)", fontSize: 13, marginBottom: 12, textAlign: "center" }}>{error}</div>
           )}
           <video
             key={src}

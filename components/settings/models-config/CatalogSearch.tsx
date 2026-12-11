@@ -2,11 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  catalogSearchResults,
-  moveCatalogHighlight,
-  type CatalogModelEntry,
-} from "@/lib/shared/catalog-search";
+import { catalogSearchResults, moveCatalogHighlight, type CatalogModelEntry } from "@/lib/shared/catalog-search";
 import type { RuntimeModelInfo } from "@/lib/shared/models-config";
 import { SearchIcon } from "@/components/ui/icons";
 import { ModelTable, type ModelTableItem } from "./ModelTable";
@@ -40,11 +36,12 @@ export function CatalogSearch({ entries, loading, error, onSelect, onExit, onSki
 
   const results = useMemo(() => catalogSearchResults(entries, query), [entries, query]);
   const items = useMemo<ModelTableItem[]>(
-    () => results.map(({ model, providerName }) => ({
-      key: `${providerName}:${model.provider}:${model.id}`,
-      model,
-      onOpen: () => onSelect(model),
-    })),
+    () =>
+      results.map(({ model, providerName }) => ({
+        key: `${providerName}:${model.provider}:${model.id}`,
+        model,
+        onOpen: () => onSelect(model),
+      })),
     [results, onSelect],
   );
   const activeKey = items[Math.min(highlight, items.length - 1)]?.key ?? null;
@@ -91,9 +88,7 @@ export function CatalogSearch({ entries, loading, error, onSelect, onExit, onSki
         </div>
         <div className={styles.notes}>
           <span>{t("Only model fields are filled; provider settings stay unchanged.")}</span>
-          {!loading && !error && query.trim() !== "" && (
-            <span>{t("{n} matching models", { n: results.length })}</span>
-          )}
+          {!loading && !error && query.trim() !== "" && <span>{t("{n} matching models", { n: results.length })}</span>}
         </div>
       </div>
 

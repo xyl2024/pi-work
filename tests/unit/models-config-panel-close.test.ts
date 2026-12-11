@@ -73,9 +73,7 @@ describe("models config leave guard", () => {
     const confirm = vi.fn(async () => true);
     setMainViewLeaveConfirm(confirm);
 
-    await expect(
-      requestMainViewLeave({ view: "modelsConfig", intent: "leave_main_view" }),
-    ).resolves.toBe(true);
+    await expect(requestMainViewLeave({ view: "modelsConfig", intent: "leave_main_view" })).resolves.toBe(true);
     expect(confirm).not.toHaveBeenCalled();
   });
 
@@ -85,9 +83,7 @@ describe("models config leave guard", () => {
     selectModelsConfigProvider("openai");
     updateModelsConfigProvider("openai", { api: "openai-completions" });
 
-    await expect(
-      requestMainViewLeave({ view: "modelsConfig", intent: "leave_main_view" }),
-    ).resolves.toBe(false);
+    await expect(requestMainViewLeave({ view: "modelsConfig", intent: "leave_main_view" })).resolves.toBe(false);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith(QUANTIFIED_CONFIRM(1));
     expect(modelsConfigPanel.get().config.providers).toHaveProperty("openai");
@@ -125,9 +121,7 @@ describe("models config leave guard", () => {
     const confirm = vi.fn(async () => true);
     setMainViewLeaveConfirm(confirm);
 
-    await expect(
-      requestMainViewLeave({ view: "modelsConfig", intent: "leave_main_view" }),
-    ).resolves.toBe(true);
+    await expect(requestMainViewLeave({ view: "modelsConfig", intent: "leave_main_view" })).resolves.toBe(true);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(oauth.hasActive()).toBe(false);
   });

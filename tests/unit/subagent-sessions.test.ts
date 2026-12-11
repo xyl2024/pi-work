@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  compareSubagentTaskIdDesc,
-  projectSubagentSessionGroups,
-} from "@/lib/shared/subagent-sessions";
-import type {
-  SubagentSessionStatsView,
-  SubagentTaskSummary,
-} from "@/lib/shared/types";
+import { compareSubagentTaskIdDesc, projectSubagentSessionGroups } from "@/lib/shared/subagent-sessions";
+import type { SubagentSessionStatsView, SubagentTaskSummary } from "@/lib/shared/types";
 
-function task(
-  taskId: string,
-  overrides: Partial<SubagentTaskSummary> = {},
-): SubagentTaskSummary {
+function task(taskId: string, overrides: Partial<SubagentTaskSummary> = {}): SubagentTaskSummary {
   return {
     taskId,
     childSessionId: null,
@@ -26,10 +17,7 @@ function task(
   };
 }
 
-function stats(
-  sessionId: string,
-  overrides: Partial<SubagentSessionStatsView> = {},
-): SubagentSessionStatsView {
+function stats(sessionId: string, overrides: Partial<SubagentSessionStatsView> = {}): SubagentSessionStatsView {
   return {
     sessionId,
     title: `title ${sessionId}`,
@@ -73,10 +61,7 @@ describe("projectSubagentSessionGroups", () => {
     expect(projection.groups).toHaveLength(1);
     expect(projection.groups[0].sessionId).toBe("child-1");
     expect(projection.groups[0].latestTask.description).toBe("newest");
-    expect(projection.groups[0].historyTasks.map((item) => item.description)).toEqual([
-      "middle",
-      "oldest",
-    ]);
+    expect(projection.groups[0].historyTasks.map((item) => item.description)).toEqual(["middle", "oldest"]);
     expect(projection.groups[0].stats).toBe(session);
   });
 
@@ -120,10 +105,7 @@ describe("projectSubagentSessionGroups", () => {
     );
 
     expect(projection.groups[0].latestTask.taskId).toBe("0001");
-    expect(projection.groups[0].historyTasks.map((item) => item.taskId)).toEqual([
-      "subagent:first",
-      "subagent:second",
-    ]);
+    expect(projection.groups[0].historyTasks.map((item) => item.taskId)).toEqual(["subagent:first", "subagent:second"]);
   });
 
   it("gives every task without a child session its own group", () => {
@@ -136,16 +118,8 @@ describe("projectSubagentSessionGroups", () => {
       [stats("child-1"), stats("task:0001")],
     );
 
-    expect(projection.groups.map((group) => group.sessionId)).toEqual([
-      "child-1",
-      null,
-      null,
-    ]);
-    expect(projection.groups.map((group) => group.latestTask.taskId)).toEqual([
-      "0003",
-      "0002",
-      "0001",
-    ]);
+    expect(projection.groups.map((group) => group.sessionId)).toEqual(["child-1", null, null]);
+    expect(projection.groups.map((group) => group.latestTask.taskId)).toEqual(["0003", "0002", "0001"]);
     expect(projection.groups[1].stats).toBeNull();
     expect(projection.groups[2].stats).toBeNull();
   });
@@ -164,10 +138,7 @@ describe("projectSubagentSessionGroups", () => {
 
   it("attaches only one stats record per group", () => {
     const projection = projectSubagentSessionGroups(
-      [
-        task("0001", { childSessionId: "child-1" }),
-        task("0002", { childSessionId: "child-1" }),
-      ],
+      [task("0001", { childSessionId: "child-1" }), task("0002", { childSessionId: "child-1" })],
       [stats("child-1", { assistantCount: 3 })],
     );
 

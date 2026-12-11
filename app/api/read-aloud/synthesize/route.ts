@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
 import { createDeepSeekClient } from "@/lib/server/deepseek/client";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
-import {
-  coalesceSynthesis,
-  createSynthesisCache,
-  synthesisCacheKey,
-} from "@/lib/server/synthesis-cache";
+import { coalesceSynthesis, createSynthesisCache, synthesisCacheKey } from "@/lib/server/synthesis-cache";
 import type { DeepSeekSynthesisErrorCode } from "@/lib/shared/deepseek";
 import {
   READ_ALOUD_MAX_BILLING_CHARS,
@@ -26,8 +22,7 @@ interface SynthesisRequestBody {
 }
 
 type SynthesisOutcome =
-  | { ok: true; audio: Uint8Array; cached: boolean }
-  | { ok: false; code: DeepSeekSynthesisErrorCode };
+  { ok: true; audio: Uint8Array; cached: boolean } | { ok: false; code: DeepSeekSynthesisErrorCode };
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
@@ -51,10 +46,7 @@ export async function POST(req: Request) {
     }
     const billingChars = readAloudBillingChars(text);
     if (billingChars > READ_ALOUD_MAX_BILLING_CHARS) {
-      return NextResponse.json(
-        { error: "too_long" },
-        { status: READ_ALOUD_SERVER_ERROR_STATUS.too_long },
-      );
+      return NextResponse.json({ error: "too_long" }, { status: READ_ALOUD_SERVER_ERROR_STATUS.too_long });
     }
 
     const voiceId = readAloudVoiceId(body.voiceId);

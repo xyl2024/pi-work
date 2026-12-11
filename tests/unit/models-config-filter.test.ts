@@ -19,10 +19,7 @@ const INPUT = {
   providers: {
     "my-endpoint": {
       api: "openai-completions",
-      models: [
-        { id: "claude-3-5-sonnet", name: "Claude Sonnet 3.5" },
-        { id: "gpt-4o" },
-      ],
+      models: [{ id: "claude-3-5-sonnet", name: "Claude Sonnet 3.5" }, { id: "gpt-4o" }],
     },
     "another-endpoint": { api: "openai-completions" },
   },
@@ -94,9 +91,15 @@ describe("filterModelsConfigProviderSections", () => {
   });
 
   it("matches the provider name, the provider id and the model names case-insensitively", () => {
-    expect(filterModelsConfigProviderSections(SECTIONS, "ANTHROPIC").map((s) => s.rows.map((r) => r.id))).toEqual([["anthropic"]]);
-    expect(filterModelsConfigProviderSections(SECTIONS, "openai").map((s) => s.rows.map((r) => r.id))).toEqual([["openai"]]);
-    expect(filterModelsConfigProviderSections(SECTIONS, "sonnet").map((s) => s.rows.map((r) => r.id))).toEqual([["my-endpoint"]]);
+    expect(filterModelsConfigProviderSections(SECTIONS, "ANTHROPIC").map((s) => s.rows.map((r) => r.id))).toEqual([
+      ["anthropic"],
+    ]);
+    expect(filterModelsConfigProviderSections(SECTIONS, "openai").map((s) => s.rows.map((r) => r.id))).toEqual([
+      ["openai"],
+    ]);
+    expect(filterModelsConfigProviderSections(SECTIONS, "sonnet").map((s) => s.rows.map((r) => r.id))).toEqual([
+      ["my-endpoint"],
+    ]);
   });
 
   it("previews the models that matched the query", () => {

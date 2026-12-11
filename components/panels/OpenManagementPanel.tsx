@@ -65,14 +65,8 @@ function ProjectList({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
   const { rows, selectedCwd, query, loaded, loadError } = useOpenManagementPanel();
   const { map } = useCwdAliases();
-  const nameOf = useCallback(
-    (cwd: string) => map?.[cwd] ?? basenameOf(cwd),
-    [map],
-  );
-  const visible = useMemo(
-    () => filterOpenManagementRows(rows, query, nameOf),
-    [rows, query, nameOf],
-  );
+  const nameOf = useCallback((cwd: string) => map?.[cwd] ?? basenameOf(cwd), [map]);
+  const visible = useMemo(() => filterOpenManagementRows(rows, query, nameOf), [rows, query, nameOf]);
 
   return (
     <MainViewContainer>
@@ -97,12 +91,7 @@ function ProjectList({ onRetry }: { onRetry: () => void }) {
             id={row.cwd}
             name={nameOf(row.cwd)}
             tooltip={row.cwd}
-            leading={
-              <MainViewDot
-                tone={row.enabled ? "on" : "off"}
-                label={row.enabled ? t("Active") : undefined}
-              />
-            }
+            leading={<MainViewDot tone={row.enabled ? "on" : "off"} label={row.enabled ? t("Active") : undefined} />}
           />
         ))}
         listState={{
@@ -202,8 +191,7 @@ function CredentialSection({
     try {
       await copyText(text);
       store.markCopied(kind);
-    } catch {
-    }
+    } catch {}
   };
 
   const resetToken = async () => {
@@ -235,27 +223,37 @@ function CredentialSection({
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <code
           style={{
-            flex: 1, minWidth: 0,
-            fontFamily: "var(--font-mono)", fontSize: 11,
+            flex: 1,
+            minWidth: 0,
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
             color: "var(--text)",
             background: "var(--bg)",
             border: "1px solid var(--border)",
             borderRadius: "var(--radius-sm)",
             padding: "6px 8px",
-            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
             userSelect: "all",
           }}
         >
           {state.entry?.token}
         </code>
-        <SmallButton onClick={() => { void copy("token", state.entry?.token ?? ""); }}>
+        <SmallButton
+          onClick={() => {
+            void copy("token", state.entry?.token ?? "");
+          }}
+        >
           {state.copied === "token" ? t("Copied") : t("Copy")}
         </SmallButton>
         <MainViewDangerIconButton
           label={t("Reset token")}
           icon={<KeyIcon width={12} height={12} />}
           disabled={state.busy}
-          onClick={() => { void resetToken(); }}
+          onClick={() => {
+            void resetToken();
+          }}
         />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -266,14 +264,20 @@ function CredentialSection({
           label={t("Reset session")}
           icon={<RefreshIcon width={12} height={12} />}
           disabled={state.busy}
-          onClick={() => { void resetSession(); }}
+          onClick={() => {
+            void resetSession();
+          }}
         />
       </div>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
         <pre
           style={{
-            flex: 1, minWidth: 0, margin: 0,
-            fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.6,
+            flex: 1,
+            minWidth: 0,
+            margin: 0,
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
+            lineHeight: 1.6,
             color: "var(--text-muted)",
             background: "var(--bg)",
             border: "1px solid var(--border)",
@@ -282,8 +286,14 @@ function CredentialSection({
             overflowX: "auto",
             whiteSpace: "pre",
           }}
-        >{example}</pre>
-        <SmallButton onClick={() => { void copy("example", example); }}>
+        >
+          {example}
+        </pre>
+        <SmallButton
+          onClick={() => {
+            void copy("example", example);
+          }}
+        >
           {state.copied === "example" ? t("Copied") : t("Copy example")}
         </SmallButton>
       </div>
@@ -340,7 +350,15 @@ function ApiReference() {
           >
             {row.path}
           </code>
-          <span style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: "var(--text-muted)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {row.desc}
           </span>
         </div>
@@ -372,11 +390,7 @@ function ApiChannel({
         <>
           <div style={{ borderTop: "1px solid var(--border)" }} />
           <ApiReference />
-          <ExecutionConfigSection
-            cwd={cwd}
-            config={draft}
-            onChange={onDraftChange}
-          />
+          <ExecutionConfigSection cwd={cwd} config={draft} onChange={onDraftChange} />
         </>
       )}
     </div>
@@ -417,8 +431,7 @@ function H5Channel({
     try {
       await copyText(text);
       store.markCopied(kind);
-    } catch {
-    }
+    } catch {}
   };
 
   const resetLink = async () => {
@@ -461,28 +474,40 @@ function H5Channel({
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <code
               style={{
-                flex: 1, minWidth: 0,
-                fontFamily: "var(--font-mono)", fontSize: 11,
+                flex: 1,
+                minWidth: 0,
+                fontFamily: "var(--font-mono)",
+                fontSize: 11,
                 color: "var(--text)",
                 background: "var(--bg)",
                 border: "1px solid var(--border)",
                 borderRadius: "var(--radius-sm)",
                 padding: "6px 8px",
-                overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
                 userSelect: "all",
               }}
             >
               {link}
             </code>
-            <SmallButton onClick={() => { void copy("h5Link", link); }}>
+            <SmallButton
+              onClick={() => {
+                void copy("h5Link", link);
+              }}
+            >
               {state.copied === "h5Link" ? t("Copied") : t("Copy link")}
             </SmallButton>
           </div>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
             <pre
               style={{
-                flex: 1, minWidth: 0, margin: 0,
-                fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.6,
+                flex: 1,
+                minWidth: 0,
+                margin: 0,
+                fontFamily: "var(--font-mono)",
+                fontSize: 11,
+                lineHeight: 1.6,
                 color: "var(--text-muted)",
                 background: "var(--bg)",
                 border: "1px solid var(--border)",
@@ -491,8 +516,14 @@ function H5Channel({
                 overflowX: "auto",
                 whiteSpace: "pre",
               }}
-            >{snippet}</pre>
-            <SmallButton onClick={() => { void copy("h5Iframe", snippet); }}>
+            >
+              {snippet}
+            </pre>
+            <SmallButton
+              onClick={() => {
+                void copy("h5Iframe", snippet);
+              }}
+            >
               {state.copied === "h5Iframe" ? t("Copied") : t("Copy snippet")}
             </SmallButton>
           </div>
@@ -516,7 +547,9 @@ function H5Channel({
               label={t("Reset link")}
               icon={<RefreshIcon width={12} height={12} />}
               disabled={state.busy}
-              onClick={() => { void resetLink(); }}
+              onClick={() => {
+                void resetLink();
+              }}
             />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -527,18 +560,15 @@ function H5Channel({
               label={t("Disconnect sessions")}
               icon={<StopIcon width={12} height={12} />}
               disabled={state.busy || state.activeH5Sessions === 0}
-              onClick={() => { void disconnectSessions(); }}
+              onClick={() => {
+                void disconnectSessions();
+              }}
             />
           </div>
         </>
       )}
       <div style={{ borderTop: "1px solid var(--border)" }} />
-      <H5ConfigSection
-        cwd={cwd}
-        config={draft}
-        attempted={attempted}
-        onChange={onDraftChange}
-      />
+      <H5ConfigSection cwd={cwd} config={draft} attempted={attempted} onChange={onDraftChange} />
     </div>
   );
 }
@@ -646,11 +676,7 @@ function ProjectDetail({ onBack }: { onBack?: () => void }) {
         </div>
         <div style={{ marginTop: 14 }}>
           {state.phase === "error" ? (
-            <MainViewState
-              phase="error"
-              onRetry={() => store.load(selectedCwd)}
-              errorMessage={null}
-            />
+            <MainViewState phase="error" onRetry={() => store.load(selectedCwd)} errorMessage={null} />
           ) : activeChannel === "api" ? (
             <ApiChannel
               cwd={selectedCwd}
@@ -677,11 +703,7 @@ function ProjectDetail({ onBack }: { onBack?: () => void }) {
         onBlockedClick={() => setAttempted(true)}
         actions={
           <MainViewPrimaryButton onClick={save} disabled={state.busy || saving}>
-            {saving
-              ? t("Saving...")
-              : activeChannel === "api"
-                ? t("Save config")
-                : t("Save H5 config")}
+            {saving ? t("Saving...") : activeChannel === "api" ? t("Save config") : t("Save H5 config")}
           </MainViewPrimaryButton>
         }
       />
@@ -726,15 +748,10 @@ export function OpenManagementPanel({
       const credential = (await credentialRes.json()) as { entries: OpenApiConfiguredProject[] };
       const workspaces = (await workspacesRes.json()) as WorkspacesResponse;
       if (cancelRef.current) return;
-      openManagementPanel.init(
-        selectOpenManagementProjects(workspaces.workspaces, credential.entries),
-        cwd,
-      );
+      openManagementPanel.init(selectOpenManagementProjects(workspaces.workspaces, credential.entries), cwd);
     } catch (error) {
       if (cancelRef.current) return;
-      openManagementPanel.failLoad(
-        error instanceof Error ? error.message : WORKSPACES_ENDPOINT,
-      );
+      openManagementPanel.failLoad(error instanceof Error ? error.message : WORKSPACES_ENDPOINT);
     }
   }, [cwd]);
 
@@ -750,7 +767,13 @@ export function OpenManagementPanel({
       containerRef={containerRef}
       titleKey={null}
       onBack={null}
-      list={<ProjectList onRetry={() => { void reload(); }} />}
+      list={
+        <ProjectList
+          onRetry={() => {
+            void reload();
+          }}
+        />
+      }
       detail={(onBack) => <ProjectDetail onBack={onBack} />}
       hasDetail={selectedCwd !== null}
       onClearDetail={() => openManagementPanel.clearSelection()}

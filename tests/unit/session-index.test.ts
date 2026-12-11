@@ -1,4 +1,13 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,34 +30,40 @@ function sandbox(): { agentDir: string; dataDir: string } {
 }
 
 function headerLine(id: string, extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    type: "session",
-    version: 3,
-    id,
-    timestamp: "2026-01-02T03:04:05.000Z",
-    cwd: "/tmp/project",
-    ...extra,
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "session",
+      version: 3,
+      id,
+      timestamp: "2026-01-02T03:04:05.000Z",
+      cwd: "/tmp/project",
+      ...extra,
+    }) + "\n"
+  );
 }
 
 function messageLine(id: string, role: "user" | "assistant", text: string): string {
-  return JSON.stringify({
-    type: "message",
-    id,
-    parentId: null,
-    timestamp: "2026-01-02T03:04:06.000Z",
-    message: { role, timestamp: 1, content: [{ type: "text", text }] },
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "message",
+      id,
+      parentId: null,
+      timestamp: "2026-01-02T03:04:06.000Z",
+      message: { role, timestamp: 1, content: [{ type: "text", text }] },
+    }) + "\n"
+  );
 }
 
 function sessionInfoLine(id: string, name: string): string {
-  return JSON.stringify({
-    type: "session_info",
-    id,
-    parentId: null,
-    timestamp: "2026-01-02T03:04:07.000Z",
-    name,
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "session_info",
+      id,
+      parentId: null,
+      timestamp: "2026-01-02T03:04:07.000Z",
+      name,
+    }) + "\n"
+  );
 }
 
 function writeSession(agentDir: string, fileName: string, ...lines: string[]): string {
@@ -172,7 +187,13 @@ describe("the session name does not require reading the whole file", () => {
 
   it("lets the name sidecar win over the file", async () => {
     const { agentDir } = sandbox();
-    writeSession(agentDir, "sidecar.jsonl", headerLine("sidecar-1"), messageLine("u1", "user", "hello"), sessionInfoLine("si1", "file name"));
+    writeSession(
+      agentDir,
+      "sidecar.jsonl",
+      headerLine("sidecar-1"),
+      messageLine("u1", "user", "hello"),
+      sessionInfoLine("si1", "file name"),
+    );
     clearCaches();
     writeSessionName("sidecar-1", "sidecar name");
 
@@ -189,7 +210,9 @@ describe("the listing does not block the event loop", () => {
     clearCaches();
 
     let ticks = 0;
-    const timer = setInterval(() => { ticks += 1; }, 2);
+    const timer = setInterval(() => {
+      ticks += 1;
+    }, 2);
     try {
       const listed = await listAllSessionsHeaderOnly();
       expect(listed).toHaveLength(300);
@@ -229,20 +252,29 @@ describe("sidecar and disk caches never serve stale answers", () => {
 describe("the index survives a process restart", () => {
   it("rebuilds from disk without dropping or duplicating sessions", async () => {
     const { agentDir, dataDir } = sandbox();
-    writeSession(agentDir, "a.jsonl", headerLine("a-1"), messageLine("u1", "user", "hello"), sessionInfoLine("si1", "disk name"));
+    writeSession(
+      agentDir,
+      "a.jsonl",
+      headerLine("a-1"),
+      messageLine("u1", "user", "hello"),
+      sessionInfoLine("si1", "disk name"),
+    );
     writeSession(agentDir, "b.jsonl", headerLine("b-1"));
     clearCaches();
 
     const before = await listAllSessionsHeaderOnly();
 
     await expect
-      .poll(() => {
-        try {
-          return readFileSync(path.join(dataDir, "session-index.json"), "utf8").includes("disk name");
-        } catch {
-          return false;
-        }
-      }, { timeout: 5_000, interval: 50 })
+      .poll(
+        () => {
+          try {
+            return readFileSync(path.join(dataDir, "session-index.json"), "utf8").includes("disk name");
+          } catch {
+            return false;
+          }
+        },
+        { timeout: 5_000, interval: 50 },
+      )
       .toBe(true);
 
     delete (globalThis as Record<string, unknown>).__piSessionIndex;

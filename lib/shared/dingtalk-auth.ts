@@ -144,21 +144,14 @@ export function normalizeDingTalkAuth(
   };
 }
 
-export function withDingTalkTokenState(
-  status: DingTalkAuthStatus,
-  now: number,
-): DingTalkAuthSnapshot {
+export function withDingTalkTokenState(status: DingTalkAuthStatus, now: number): DingTalkAuthSnapshot {
   return {
     ...status,
-    tokenExpired:
-      status.account !== null && selectDingTalkTokenState(status.account, now) === "expired",
+    tokenExpired: status.account !== null && selectDingTalkTokenState(status.account, now) === "expired",
   };
 }
 
-export function selectDingTalkTokenState(
-  account: DingTalkAccount,
-  now: number,
-): DingTalkTokenState {
+export function selectDingTalkTokenState(account: DingTalkAccount, now: number): DingTalkTokenState {
   const expiresAt = account.expiresAt === null ? Number.NaN : Date.parse(account.expiresAt);
   if (!Number.isNaN(expiresAt)) return expiresAt <= now ? "expired" : "valid";
   return !account.tokenValid && account.refreshTokenValid ? "expired" : "valid";
@@ -258,13 +251,8 @@ function records(values: unknown[]): Record<string, unknown>[] {
   return values.filter(isRecord);
 }
 
-function readCurrentProfileId(
-  payload: unknown,
-  profiles: readonly DingTalkProfile[],
-): string | null {
-  const named = isRecord(payload)
-    ? (readText(payload, "current") ?? readText(payload, "current_profile"))
-    : null;
+function readCurrentProfileId(payload: unknown, profiles: readonly DingTalkProfile[]): string | null {
+  const named = isRecord(payload) ? (readText(payload, "current") ?? readText(payload, "current_profile")) : null;
   if (named !== null) return named;
   return profiles.find((profile) => profile.current)?.id ?? null;
 }

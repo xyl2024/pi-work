@@ -23,11 +23,7 @@ let renewTimer: ReturnType<typeof setInterval> | null = null;
 function isLockRecord(value: unknown): value is LockRecord {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Partial<LockRecord>;
-  return (
-    typeof record.pid === "number" &&
-    typeof record.startedAt === "number" &&
-    typeof record.renewedAt === "number"
-  );
+  return typeof record.pid === "number" && typeof record.startedAt === "number" && typeof record.renewedAt === "number";
 }
 
 function readLock(): LockRecord | null {

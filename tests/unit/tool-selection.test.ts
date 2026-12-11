@@ -36,11 +36,13 @@ describe("tool-selection: declarable tools", () => {
 
   it("still expands prefix patterns for the tools that survive", () => {
     const all = ["mcp__docs__search", "mcp__docs__read", "mcp__gh__get"];
-    const declarable = new Set(declarableToolNames([
-      { name: "mcp__docs__search", exposure: "deferred" },
-      { name: "mcp__docs__read", exposure: "deferred" },
-      { name: "mcp__gh__get", exposure: "direct" },
-    ]));
+    const declarable = new Set(
+      declarableToolNames([
+        { name: "mcp__docs__search", exposure: "deferred" },
+        { name: "mcp__docs__read", exposure: "deferred" },
+        { name: "mcp__gh__get", exposure: "direct" },
+      ]),
+    );
 
     expect(expandToolPatterns(["mcp__*"], all).filter((name) => declarable.has(name))).toEqual(["mcp__gh__get"]);
   });
@@ -71,12 +73,7 @@ describe("tool-selection: selection summary", () => {
 
   it("does not double-count unlisted names repeated in the selection", () => {
     const rows = rowsOf([{ name: "read" }]);
-    const summary = summarizeToolSelection(
-      ["legacy_tool", "legacy_tool"],
-      ["read"],
-      rows,
-      new Set(["legacy_tool"]),
-    );
+    const summary = summarizeToolSelection(["legacy_tool", "legacy_tool"], ["read"], rows, new Set(["legacy_tool"]));
 
     expect(summary).toEqual({ selected: 1, total: 2, unlisted: ["legacy_tool"] });
   });

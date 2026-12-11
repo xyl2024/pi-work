@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { AgentMessage, AssistantMessage, ChangeMarker, CompactionPoint, ToolResultMessage, UserMessage } from "@/lib/shared/types";
+import type {
+  AgentMessage,
+  AssistantMessage,
+  ChangeMarker,
+  CompactionPoint,
+  ToolResultMessage,
+  UserMessage,
+} from "@/lib/shared/types";
 import {
   buildChatTimeline,
   buildTimelineDividers,
@@ -17,8 +24,12 @@ const assistant = (blocks: AssistantMessage["content"]): AssistantMessage => ({
   provider: "test-provider",
 });
 
-const toolCall = (toolCallId: string) =>
-  ({ type: "toolCall" as const, toolCallId, toolName: "read", input: { path: "/tmp/a.ts" } });
+const toolCall = (toolCallId: string) => ({
+  type: "toolCall" as const,
+  toolCallId,
+  toolName: "read",
+  input: { path: "/tmp/a.ts" },
+});
 
 const toolResult = (toolCallId: string): ToolResultMessage => ({
   role: "toolResult",
@@ -42,20 +53,13 @@ describe("isVisibleChatMessage", () => {
 
   it("drops tool results and custom messages", () => {
     expect(isVisibleChatMessage(toolResult("call-1"))).toBe(false);
-    expect(
-      isVisibleChatMessage({ role: "custom", customType: "note", content: "x", display: false }),
-    ).toBe(false);
+    expect(isVisibleChatMessage({ role: "custom", customType: "note", content: "x", display: false })).toBe(false);
   });
 });
 
 describe("buildChatTimeline visible messages", () => {
   it("keeps only user / assistant rows, in session order", () => {
-    const messages: AgentMessage[] = [
-      user("one"),
-      assistant([toolCall("call-1")]),
-      toolResult("call-1"),
-      user("two"),
-    ];
+    const messages: AgentMessage[] = [user("one"), assistant([toolCall("call-1")]), toolResult("call-1"), user("two")];
     const timeline = timelineOf(messages);
     expect(timeline.visibleCount).toBe(3);
     expect(timeline.visibleMessages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
@@ -72,12 +76,7 @@ describe("buildChatTimeline visible messages", () => {
 });
 
 describe("buildChatTimeline session ↔ visible index", () => {
-  const messages: AgentMessage[] = [
-    user("one"),
-    assistant([toolCall("call-1")]),
-    toolResult("call-1"),
-    user("two"),
-  ];
+  const messages: AgentMessage[] = [user("one"), assistant([toolCall("call-1")]), toolResult("call-1"), user("two")];
 
   it("maps session indices forward", () => {
     const timeline = timelineOf(messages);
@@ -161,12 +160,7 @@ describe("indexToolResults", () => {
 });
 
 describe("decideSearchJump", () => {
-  const messages: AgentMessage[] = [
-    user("one"),
-    assistant([toolCall("call-a")]),
-    toolResult("call-a"),
-    user("two"),
-  ];
+  const messages: AgentMessage[] = [user("one"), assistant([toolCall("call-a")]), toolResult("call-a"), user("two")];
   const timeline = timelineOf(messages, ["e0", "e1", "e2", "e3"]);
 
   it("skips when nothing is pending", () => {
@@ -195,12 +189,7 @@ describe("decideSearchJump", () => {
 });
 
 describe("buildTimelineDividers", () => {
-  const messages: AgentMessage[] = [
-    user("one"),
-    assistant([toolCall("call-a")]),
-    toolResult("call-a"),
-    user("two"),
-  ];
+  const messages: AgentMessage[] = [user("one"), assistant([toolCall("call-a")]), toolResult("call-a"), user("two")];
   const timeline = timelineOf(messages, ["e0", "e1", "e2", "e3"]);
   const entryIds = ["e0", "e1", "e2", "e3"];
   const compaction = (entryId: string, beforeMessageEntryId?: string): CompactionPoint => ({
@@ -262,9 +251,7 @@ describe("buildTimelineDividers", () => {
       compactionPoints: [compaction("c1", "e3")],
       changeMarkers: [modelChange("mc1", "e3"), thinkingChange("tl1", "e3")],
     });
-    const markers = dividers.beforeVisible.get(2)?.map((d) =>
-      d.kind === "change" ? d.marker.kind : d.kind,
-    );
+    const markers = dividers.beforeVisible.get(2)?.map((d) => (d.kind === "change" ? d.marker.kind : d.kind));
     expect(markers).toEqual(["compaction", "model", "thinking_level"]);
   });
 
@@ -290,21 +277,29 @@ describe("buildTimelineDividers", () => {
     expect(dividers.beforeVisible.size).toBe(0);
   });
 
-  it.each(["model", "thinking_level"] as const)("keeps a pending %s change before the new turn while messages stream", (kind) => {
-    const marker = kind === "model" ? modelChange("mc1") : thinkingChange("tl1");
-    const entryIds = ["old-user", "old-answer"];
-    const history = [user("previous task"), assistant([{ type: "text", text: "previous answer" }])];
-    for (const streamedMessages of [
-      [user("new task")],
-      [user("new task"), assistant([{ type: "text", text: "partial answer" }])],
-      [user("new task"), assistant([toolCall("call-live")]), toolResult("call-live"), assistant([{ type: "text", text: "more output" }])],
-    ]) {
-      const timeline = timelineOf([...history, ...streamedMessages], entryIds);
-      const dividers = buildTimelineDividers({ timeline, entryIds, changeMarkers: [marker] });
-      expect(dividers.beforeVisible.get(2)).toEqual([{ kind: "change", marker }]);
-      expect(dividers.trailingChangeMarkers).toEqual([]);
-    }
-  });
+  it.each(["model", "thinking_level"] as const)(
+    "keeps a pending %s change before the new turn while messages stream",
+    (kind) => {
+      const marker = kind === "model" ? modelChange("mc1") : thinkingChange("tl1");
+      const entryIds = ["old-user", "old-answer"];
+      const history = [user("previous task"), assistant([{ type: "text", text: "previous answer" }])];
+      for (const streamedMessages of [
+        [user("new task")],
+        [user("new task"), assistant([{ type: "text", text: "partial answer" }])],
+        [
+          user("new task"),
+          assistant([toolCall("call-live")]),
+          toolResult("call-live"),
+          assistant([{ type: "text", text: "more output" }]),
+        ],
+      ]) {
+        const timeline = timelineOf([...history, ...streamedMessages], entryIds);
+        const dividers = buildTimelineDividers({ timeline, entryIds, changeMarkers: [marker] });
+        expect(dividers.beforeVisible.get(2)).toEqual([{ kind: "change", marker }]);
+        expect(dividers.trailingChangeMarkers).toEqual([]);
+      }
+    },
+  );
 
   it("keeps both pending change kinds before the task after invisible history entries", () => {
     const entryIds = ["old-user", "old-call", "old-result"];
@@ -422,11 +417,7 @@ describe("buildTimelineDividers entry anchoring", () => {
 
 describe("buildTimelineDividers change marker suppression and folding", () => {
   const entryIds = ["e0", "e1", "e2"];
-  const messages: AgentMessage[] = [
-    user("one"),
-    assistant([{ type: "text", text: "hi" }]),
-    user("two"),
-  ];
+  const messages: AgentMessage[] = [user("one"), assistant([{ type: "text", text: "hi" }]), user("two")];
   const timeline = timelineOf(messages, entryIds);
   const compaction = (entryId: string, beforeMessageEntryId?: string): CompactionPoint => ({
     entryId,
@@ -459,11 +450,7 @@ describe("buildTimelineDividers change marker suppression and folding", () => {
     const dividers = buildTimelineDividers({
       timeline: leadingAssistantTimeline,
       entryIds,
-      changeMarkers: [
-        modelChange("mc0", "e0"),
-        thinkingChange("tl1", "e1"),
-        modelChange("mc2", "e2"),
-      ],
+      changeMarkers: [modelChange("mc0", "e0"), thinkingChange("tl1", "e1"), modelChange("mc2", "e2")],
     });
     expect(dividers.beforeVisible.size).toBe(1);
     expect(dividers.beforeVisible.get(2)?.map((d) => d.kind)).toEqual(["change"]);
@@ -494,10 +481,7 @@ describe("buildTimelineDividers change marker suppression and folding", () => {
       ],
     });
     const markers = dividers.beforeVisible.get(1) ?? [];
-    expect(markers.map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual([
-      "mc2",
-      "tl2",
-    ]);
+    expect(markers.map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual(["mc2", "tl2"]);
   });
 
   it("keeps same-kind changes that land on different anchors", () => {
@@ -506,12 +490,12 @@ describe("buildTimelineDividers change marker suppression and folding", () => {
       entryIds,
       changeMarkers: [modelChange("mc1", "e1"), modelChange("mc2", "e2")],
     });
-    expect(
-      (dividers.beforeVisible.get(1) ?? []).map((d) => (d.kind === "change" ? d.marker.entryId : d.kind)),
-    ).toEqual(["mc1"]);
-    expect(
-      (dividers.beforeVisible.get(2) ?? []).map((d) => (d.kind === "change" ? d.marker.entryId : d.kind)),
-    ).toEqual(["mc2"]);
+    expect((dividers.beforeVisible.get(1) ?? []).map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual(
+      ["mc1"],
+    );
+    expect((dividers.beforeVisible.get(2) ?? []).map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual(
+      ["mc2"],
+    );
   });
 
   it("folds unanchored same-kind changes to the last one", () => {
@@ -531,9 +515,6 @@ describe("buildTimelineDividers change marker suppression and folding", () => {
       changeMarkers: [modelChange("mc1", "e2"), modelChange("mc2", "e2")],
     });
     const markers = dividers.beforeVisible.get(2) ?? [];
-    expect(markers.map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual([
-      "compaction",
-      "mc2",
-    ]);
+    expect(markers.map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual(["compaction", "mc2"]);
   });
 });

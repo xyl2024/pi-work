@@ -6,11 +6,7 @@ import { useToast } from "@/components/ui/Toast";
 import { NumericField } from "@/components/ui/NumericField";
 import { SettingsGroup, SettingsRow } from "../rows";
 import { FILE_VIEWER_UI } from "../constants";
-import {
-  FILE_VIEWER_LIMITS,
-  type FileViewerKind,
-  type FileViewerMaxSizeMb,
-} from "@/lib/shared/file-viewer-limits";
+import { FILE_VIEWER_LIMITS, type FileViewerKind, type FileViewerMaxSizeMb } from "@/lib/shared/file-viewer-limits";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 
 export function FilePreviewSection({
@@ -49,14 +45,12 @@ export function FilePreviewSection({
       {FILE_VIEWER_UI.map(({ kind, labelKey }) => {
         const { min, max } = FILE_VIEWER_LIMITS[kind];
         return (
-          <SettingsRow
-            key={kind}
-            title={t(labelKey)}
-            description={t("Range: {min}–{max} MB", { min, max })}
-          >
+          <SettingsRow key={kind} title={t(labelKey)} description={t("Range: {min}–{max} MB", { min, max })}>
             <NumericField
               value={config.file_viewer.max_size_mb[kind]}
-              onCommit={(next) => { if (next !== null) void handleChange(kind, next); }}
+              onCommit={(next) => {
+                if (next !== null) void handleChange(kind, next);
+              }}
               min={min}
               max={max}
               unit="MB"

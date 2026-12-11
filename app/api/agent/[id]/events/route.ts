@@ -7,10 +7,7 @@ export const dynamic = "force-dynamic";
 
 const log = createLogger("api/agent/[id]/events");
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const startedAt = Date.now();
   const assistant = new URL(req.url).searchParams.get("assistant") === "1";
@@ -52,33 +49,31 @@ export async function GET(
         closed = true;
         try {
           encode({ type: "prompt_failed", error: SESSION_RUNTIME_LOST_MESSAGE });
-        } catch {
-        }
+        } catch {}
         cleanup();
       });
 
       try {
         session.emitTreeUpdate();
-      } catch {
-      }
+      } catch {}
 
       try {
         for (const event of session.snapshotPendingGates()) encode(event);
-      } catch {
-      }
+      } catch {}
 
       const heartbeat = setInterval(() => {
         try {
           controller.enqueue(new TextEncoder().encode(":\n\n"));
-        } catch {
-        }
+        } catch {}
       }, 30_000);
 
       const cleanup = () => {
         clearInterval(heartbeat);
         unsubscribe();
         stopOnDestroy();
-        try { controller.close(); } catch {}
+        try {
+          controller.close();
+        } catch {}
         log.info("agent event stream closed", { id, durationMs: elapsedMs(startedAt) });
       };
 

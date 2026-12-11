@@ -39,19 +39,15 @@ export function ToolChecklist({
 
   const allNames = useMemo(() => tools.map((tool) => tool.name), [tools]);
   const rows = useMemo(
-    () => buildToolChecklistRows(tools, (count) => t("Bound tool family — toggled together ({count} tools)", { count })),
+    () =>
+      buildToolChecklistRows(tools, (count) => t("Bound tool family — toggled together ({count} tools)", { count })),
     [tools, t],
   );
   const filteredRows = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return needle
-      ? rows.filter((row) => `${row.name} ${row.description ?? ""}`.toLowerCase().includes(needle))
-      : rows;
+    return needle ? rows.filter((row) => `${row.name} ${row.description ?? ""}`.toLowerCase().includes(needle)) : rows;
   }, [query, rows]);
-  const raw = useMemo<readonly string[]>(
-    () => (selection === "all" ? allNames : selection),
-    [selection, allNames],
-  );
+  const raw = useMemo<readonly string[]>(() => (selection === "all" ? allNames : selection), [selection, allNames]);
   const selectedSet = useMemo(
     () => new Set(selection === "all" ? allNames : expandToolPatterns(selection, allNames)),
     [selection, allNames],
@@ -116,7 +112,9 @@ export function ToolChecklist({
   return (
     <div className={styles.checklist}>
       <div className={styles.search}>
-        <span aria-hidden="true" className={styles.searchIcon}>⌕</span>
+        <span aria-hidden="true" className={styles.searchIcon}>
+          ⌕
+        </span>
         <input
           className={styles.input}
           value={query}

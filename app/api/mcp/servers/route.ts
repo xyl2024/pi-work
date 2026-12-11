@@ -9,10 +9,7 @@ export async function GET() {
   try {
     return NextResponse.json({ servers: readMcpServers() });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
 
@@ -29,9 +26,6 @@ export async function POST(req: Request) {
     writeMcpServers(servers);
     return NextResponse.json({ server });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }

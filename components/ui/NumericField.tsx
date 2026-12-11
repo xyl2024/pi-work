@@ -127,7 +127,13 @@ export function NumericField({
       {label && <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{label}</div>}
       <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 32 }}>
         <div style={{ display: "inline-flex", alignItems: "stretch", width: "fit-content", flexShrink: 0 }}>
-          <button type="button" disabled={atMin} onClick={() => changeBy(-step)} aria-label={`${ariaLabel ?? label ?? "Value"} decrease`} style={stepButtonStyle("left", atMin)}>
+          <button
+            type="button"
+            disabled={atMin}
+            onClick={() => changeBy(-step)}
+            aria-label={`${ariaLabel ?? label ?? "Value"} decrease`}
+            style={stepButtonStyle("left", atMin)}
+          >
             −
           </button>
           <input
@@ -142,12 +148,24 @@ export function NumericField({
               setDraft(event.target.value.replace(pattern, ""));
               setError(null);
             }}
-            onBlur={() => { setFocused(false); commit(); }}
-            onFocus={(event) => { setFocused(true); event.currentTarget.select(); }}
+            onBlur={() => {
+              setFocused(false);
+              commit();
+            }}
+            onFocus={(event) => {
+              setFocused(true);
+              event.currentTarget.select();
+            }}
             onKeyDown={onKeyDown}
             style={inputStyle}
           />
-          <button type="button" disabled={atMax} onClick={() => changeBy(step)} aria-label={`${ariaLabel ?? label ?? "Value"} increase`} style={stepButtonStyle("right", atMax)}>
+          <button
+            type="button"
+            disabled={atMax}
+            onClick={() => changeBy(step)}
+            aria-label={`${ariaLabel ?? label ?? "Value"} increase`}
+            style={stepButtonStyle("right", atMax)}
+          >
             +
           </button>
         </div>
@@ -168,9 +186,7 @@ function stepButtonStyle(side: "left" | "right", disabled: boolean): CSSProperti
     height: 34,
     padding: 0,
     border: "none",
-    borderRadius: side === "left"
-      ? "var(--radius-sm) 0 0 var(--radius-sm)"
-      : "0 var(--radius-sm) var(--radius-sm) 0",
+    borderRadius: side === "left" ? "var(--radius-sm) 0 0 var(--radius-sm)" : "0 var(--radius-sm) var(--radius-sm) 0",
     background: "var(--bg-panel)",
     color: disabled ? "var(--text-dim)" : "var(--text-muted)",
     cursor: disabled ? "default" : "pointer",

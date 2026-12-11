@@ -10,9 +10,13 @@ vi.mock("@/lib/client/models-config-io", () => ({
 
 import { putModelsConfig } from "@/lib/client/models-config-io";
 import {
-  modelsConfigPanel, updateModelsConfigProvider, renameModelsConfigProvider,
-  saveModelsConfig, selectModelsConfigDirty,
-  selectModelsConfigProblem, selectModelsConfigProvider,
+  modelsConfigPanel,
+  updateModelsConfigProvider,
+  renameModelsConfigProvider,
+  saveModelsConfig,
+  selectModelsConfigDirty,
+  selectModelsConfigProblem,
+  selectModelsConfigProvider,
 } from "@/lib/client/models-config-panel";
 
 describe("provider name waits for explicit Save", () => {

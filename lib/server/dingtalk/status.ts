@@ -13,11 +13,6 @@ export async function readDingTalkAuthStatus(
   runner: DingTalkDwsRunner = defaultDingTalkDwsRunner,
 ): Promise<DingTalkAuthSnapshot> {
   const authOutput = await runner.run(DWS_AUTH_STATUS_ARGV);
-  const versionOutput: DingTalkDwsOutput | null = authOutput.notFound
-    ? null
-    : await runner.run(DWS_VERSION_ARGV);
-  return withDingTalkTokenState(
-    normalizeDingTalkAuth(authOutput, versionOutput),
-    Date.now(),
-  );
+  const versionOutput: DingTalkDwsOutput | null = authOutput.notFound ? null : await runner.run(DWS_VERSION_ARGV);
+  return withDingTalkTokenState(normalizeDingTalkAuth(authOutput, versionOutput), Date.now());
 }

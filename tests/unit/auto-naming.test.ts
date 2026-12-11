@@ -108,33 +108,46 @@ describe("shouldConfirmAutoName", () => {
 
 describe("decideAutoNameApply", () => {
   it("applies the trimmed name", () => {
-    expect(decideAutoNameApply({ mode: "manual", suggestedName: "  Dark mode toggle \n", currentSessionName: null }))
-      .toEqual({ kind: "apply", name: "Dark mode toggle" });
+    expect(
+      decideAutoNameApply({ mode: "manual", suggestedName: "  Dark mode toggle \n", currentSessionName: null }),
+    ).toEqual({ kind: "apply", name: "Dark mode toggle" });
   });
 
   it("abandons an empty answer in both modes", () => {
-    expect(decideAutoNameApply({ mode: "manual", suggestedName: "", currentSessionName: null }))
-      .toEqual({ kind: "abandon", reason: "empty-name" });
-    expect(decideAutoNameApply({ mode: "auto", suggestedName: "   ", currentSessionName: null }))
-      .toEqual({ kind: "abandon", reason: "empty-name" });
-    expect(decideAutoNameApply({ mode: "auto", suggestedName: null, currentSessionName: null }))
-      .toEqual({ kind: "abandon", reason: "empty-name" });
-    expect(decideAutoNameApply({ mode: "auto", suggestedName: undefined, currentSessionName: null }))
-      .toEqual({ kind: "abandon", reason: "empty-name" });
+    expect(decideAutoNameApply({ mode: "manual", suggestedName: "", currentSessionName: null })).toEqual({
+      kind: "abandon",
+      reason: "empty-name",
+    });
+    expect(decideAutoNameApply({ mode: "auto", suggestedName: "   ", currentSessionName: null })).toEqual({
+      kind: "abandon",
+      reason: "empty-name",
+    });
+    expect(decideAutoNameApply({ mode: "auto", suggestedName: null, currentSessionName: null })).toEqual({
+      kind: "abandon",
+      reason: "empty-name",
+    });
+    expect(decideAutoNameApply({ mode: "auto", suggestedName: undefined, currentSessionName: null })).toEqual({
+      kind: "abandon",
+      reason: "empty-name",
+    });
   });
 
   it("still applies a manual name that overwrites an existing one", () => {
-    expect(decideAutoNameApply({ mode: "manual", suggestedName: "Fresh name", currentSessionName: "Old name" }))
-      .toEqual({ kind: "apply", name: "Fresh name" });
+    expect(
+      decideAutoNameApply({ mode: "manual", suggestedName: "Fresh name", currentSessionName: "Old name" }),
+    ).toEqual({ kind: "apply", name: "Fresh name" });
   });
 
   it("abandons the silent auto write when a name appeared during the LLM call (race rule 2)", () => {
-    expect(decideAutoNameApply({ mode: "auto", suggestedName: "Fresh name", currentSessionName: "Renamed by hand" }))
-      .toEqual({ kind: "abandon", reason: "name-already-set" });
+    expect(
+      decideAutoNameApply({ mode: "auto", suggestedName: "Fresh name", currentSessionName: "Renamed by hand" }),
+    ).toEqual({ kind: "abandon", reason: "name-already-set" });
   });
 
   it("treats a whitespace-only current name as no name", () => {
-    expect(decideAutoNameApply({ mode: "auto", suggestedName: "Fresh name", currentSessionName: "  " }))
-      .toEqual({ kind: "apply", name: "Fresh name" });
+    expect(decideAutoNameApply({ mode: "auto", suggestedName: "Fresh name", currentSessionName: "  " })).toEqual({
+      kind: "apply",
+      name: "Fresh name",
+    });
   });
 });

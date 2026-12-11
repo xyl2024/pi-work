@@ -4,21 +4,11 @@ import type { ReactNode } from "react";
 import type { ThemePreset } from "@/hooks/useTheme";
 import { PRESETS } from "@/hooks/useTheme";
 import type { Locale } from "@/hooks/useI18n";
-import {
-  nextSandboxMode,
-  SANDBOX_MODE_LABEL,
-  type SandboxMode,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
+import { nextSandboxMode, SANDBOX_MODE_LABEL, type SandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { ICONS } from "@/components/ui/icons";
 import { PANEL_TAB_SPECS, type PanelViewKind } from "@/lib/shared/panelTabs";
 import { MAIN_VIEW_SPECS, type MainViewKind } from "@/lib/shared/mainView";
-import {
-  Languages,
-  LetterText,
-  PanelRight,
-  FolderOpen,
-} from "lucide-react";
+import { Languages, LetterText, PanelRight, FolderOpen } from "lucide-react";
 
 export interface AgentControls {
   abortStreaming: () => void | Promise<void>;
@@ -44,14 +34,7 @@ const ThemeIcon = ({ preset }: { preset: ThemePreset }) => {
   return preset === "dark" ? <MoonIcon /> : <SunIcon />;
 };
 
-export const COMMAND_GROUPS = [
-  "Session",
-  "Theme",
-  "View",
-  "Panel",
-  "Modal",
-  "Language",
-] as const;
+export const COMMAND_GROUPS = ["Session", "Theme", "View", "Panel", "Modal", "Language"] as const;
 
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
@@ -156,13 +139,23 @@ export function buildCommands(
     title: nextMode ? `${t("Switch to")}: ${t(SANDBOX_MODE_LABEL[nextMode])}` : t("Sandbox mode"),
     group: "Session",
     keywords: [
-      "sandbox", "permission", "permissions", "write", "full", "access", "read", "shield", "yolo",
-      "沙箱", "权限", "只读", "可写", "完全访问",
+      "sandbox",
+      "permission",
+      "permissions",
+      "write",
+      "full",
+      "access",
+      "read",
+      "shield",
+      "yolo",
+      "沙箱",
+      "权限",
+      "只读",
+      "可写",
+      "完全访问",
     ],
     icon: <ShieldIcon />,
-    when: (c) =>
-      !!c.agentControls?.setSandboxMode
-      && !!c.agentControls.sandboxPolicy,
+    when: (c) => !!c.agentControls?.setSandboxMode && !!c.agentControls.sandboxPolicy,
     run: () => {
       const mode = ctx.agentControls?.sandboxPolicy?.mode;
       if (!mode) return;

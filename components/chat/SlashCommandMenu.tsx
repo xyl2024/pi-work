@@ -14,11 +14,7 @@ export function SlashCommandMenu({
 }) {
   const { t } = useI18n();
   if (items.length === 0) {
-    return (
-      <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--text-dim)" }}>
-        {t("No matches")}
-      </div>
-    );
+    return <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--text-dim)" }}>{t("No matches")}</div>;
   }
   return (
     <>
@@ -32,29 +28,63 @@ export function SlashCommandMenu({
               onSelect(item);
             }}
             style={{
-              width: "100%", display: "grid", gridTemplateColumns: "72px minmax(0, 1fr)",
-              gap: 10, padding: "8px 10px",
+              width: "100%",
+              display: "grid",
+              gridTemplateColumns: "72px minmax(0, 1fr)",
+              gap: 10,
+              padding: "8px 10px",
               background: active ? "var(--bg-selected)" : "none",
-              border: "none", borderBottom: "1px solid color-mix(in srgb, var(--border) 55%, transparent)",
+              border: "none",
+              borderBottom: "1px solid color-mix(in srgb, var(--border) 55%, transparent)",
               color: active ? "var(--text)" : "var(--text-muted)",
-              cursor: "pointer", textAlign: "left",
+              cursor: "pointer",
+              textAlign: "left",
             }}
           >
-            <span style={{
-              alignSelf: "start", justifySelf: "start",
-              padding: "2px 6px", borderRadius: "var(--radius-sm)",
-              background: item.source === "skill" ? "rgba(5,150,105,0.10)" : "color-mix(in srgb, var(--warning) 10%, transparent)",
-              color: item.source === "skill" ? "#059669" : "var(--warning)",
-              fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-            }}>
+            <span
+              style={{
+                alignSelf: "start",
+                justifySelf: "start",
+                padding: "2px 6px",
+                borderRadius: "var(--radius-sm)",
+                background:
+                  item.source === "skill"
+                    ? "rgba(5,150,105,0.10)"
+                    : "color-mix(in srgb, var(--warning) 10%, transparent)",
+                color: item.source === "skill" ? "#059669" : "var(--warning)",
+                fontSize: 10,
+                fontWeight: 700,
+                textTransform: "uppercase",
+              }}
+            >
               {item.source}
             </span>
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: "block", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <span
+                style={{
+                  display: "block",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 12,
+                  color: "var(--text)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 /{item.command}
               </span>
               {item.description && (
-                <span style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span
+                  style={{
+                    display: "block",
+                    marginTop: 2,
+                    fontSize: 11,
+                    color: "var(--text-dim)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {item.description}
                 </span>
               )}

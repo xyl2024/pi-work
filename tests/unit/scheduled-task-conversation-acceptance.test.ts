@@ -94,7 +94,11 @@ describe("需求完整（「每天九点提醒我喝水」）", () => {
     const created = await call(capability, createCall());
 
     expect(created.details.error).toBeUndefined();
-    expect(created.details).toMatchObject({ capability: "change_scheduled_task", kind: "create", source: `agent:${SESSION}` });
+    expect(created.details).toMatchObject({
+      capability: "change_scheduled_task",
+      kind: "create",
+      source: `agent:${SESSION}`,
+    });
     expect(created.text).toContain("每天 09:00");
     expect(created.text).toContain(allowedCwd);
     expect(created.text).toContain("不需要二次确认");

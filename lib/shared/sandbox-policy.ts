@@ -63,9 +63,7 @@ export function isSandboxPolicy(value: unknown): value is SandboxPolicy {
 }
 
 export function isLegacyPermissionMode(value: unknown): value is LegacyPermissionMode {
-  return (
-    typeof value === "string" && (LEGACY_PERMISSION_MODES as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (LEGACY_PERMISSION_MODES as readonly string[]).includes(value);
 }
 
 function legacyPolicy(value: unknown): SandboxPolicy | null {
@@ -95,10 +93,7 @@ function readSandboxPolicyField(raw: unknown): unknown {
   return record.sandboxPolicy ?? record.permissionMode;
 }
 
-export type SandboxPolicyFieldRead =
-  | { kind: "absent" }
-  | { kind: "ok"; policy: SandboxPolicy }
-  | { kind: "invalid" };
+export type SandboxPolicyFieldRead = { kind: "absent" } | { kind: "ok"; policy: SandboxPolicy } | { kind: "invalid" };
 
 export const SANDBOX_POLICY_FIELD_ERROR = `sandboxPolicy must be ${SANDBOX_POLICY_FIELD_SHAPE}`;
 

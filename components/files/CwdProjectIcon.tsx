@@ -3,13 +3,7 @@ import { emojiOf } from "@/lib/shared/cwd-icon";
 import { CwdIcon } from "./FileIcons";
 import { CWD_ICON_MAP } from "./cwd-icon-map";
 
-export function CwdProjectIcon({
-  cwd,
-  size = 14,
-}: {
-  cwd: string | null;
-  size?: number;
-}) {
+export function CwdProjectIcon({ cwd, size = 14 }: { cwd: string | null; size?: number }) {
   const value = useCwdIcon(cwd);
 
   if (value) {

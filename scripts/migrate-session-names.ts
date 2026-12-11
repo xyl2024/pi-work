@@ -53,7 +53,7 @@ function scanFileForIdAndLatestName(filePath: string): ScanResult | null {
           continue;
         }
         if (entryType === "session_info" && typeof (entry as { name?: unknown }).name === "string") {
-          const trimmed = ((entry as { name: string }).name).trim();
+          const trimmed = (entry as { name: string }).name.trim();
           if (trimmed) name = trimmed;
         }
       }
@@ -65,8 +65,7 @@ function scanFileForIdAndLatestName(filePath: string): ScanResult | null {
           const trimmed = entry.name.trim();
           if (trimmed) name = trimmed;
         }
-      } catch {
-      }
+      } catch {}
     }
     if (!id) return null;
     const r: ScanResult = { id };
@@ -80,7 +79,9 @@ function scanFileForIdAndLatestName(filePath: string): ScanResult | null {
 async function listAllJsonlFiles(sessionsDir: string): Promise<string[]> {
   let entries: import("node:fs").Dirent[];
   try {
-    entries = await (await import("node:fs/promises")).readdir(sessionsDir, {
+    entries = await (
+      await import("node:fs/promises")
+    ).readdir(sessionsDir, {
       withFileTypes: true,
     });
   } catch {
@@ -96,8 +97,7 @@ async function listAllJsonlFiles(sessionsDir: string): Promise<string[]> {
       for (const f of files) {
         if (f.endsWith(".jsonl")) allFiles.push(join(dir, f));
       }
-    } catch {
-    }
+    } catch {}
   }
   return allFiles;
 }

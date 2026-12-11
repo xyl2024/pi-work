@@ -1,11 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import {
-  foldInsertsAbove,
-  shouldAnimateFoldGrowth,
-  type ProcessFoldState,
-} from "@/lib/shared/process-fold";
+import { foldInsertsAbove, shouldAnimateFoldGrowth, type ProcessFoldState } from "@/lib/shared/process-fold";
 
 export type ProcessFoldMotion = "animate" | "instant";
 

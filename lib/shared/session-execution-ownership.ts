@@ -13,8 +13,6 @@ export function sessionExecutionOwnership(
   return input?.source === "channel" ? "caller" : "session";
 }
 
-export function sessionExecutionIsCallerOwned(
-  input: SessionExecutionOwnershipInput | null | undefined,
-): boolean {
+export function sessionExecutionIsCallerOwned(input: SessionExecutionOwnershipInput | null | undefined): boolean {
   return sessionExecutionOwnership(input) === "caller";
 }

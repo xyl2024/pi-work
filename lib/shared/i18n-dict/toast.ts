@@ -1,12 +1,12 @@
 export const toast = {
   "Toast Test": "通知测试",
 
-  "Kind": "类型",
-  "success": "成功",
-  "error": "失败",
-  "info": "提示",
-  "warning": "警告",
-  "Show": "显示",
+  Kind: "类型",
+  success: "成功",
+  error: "失败",
+  info: "提示",
+  warning: "警告",
+  Show: "显示",
   "Show without icon": "无图标",
   "Show this toast": "显示一条通知",
   "Show with description": "带描述",

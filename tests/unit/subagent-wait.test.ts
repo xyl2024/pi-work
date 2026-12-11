@@ -7,11 +7,7 @@ import {
   subagentTool,
   type SubagentParentContext,
 } from "@/lib/server/subagent-tool";
-import {
-  createChildSessionFactory,
-  createFakeTimers,
-  createScriptedRunner,
-} from "./support/subagent-runtime";
+import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./support/subagent-runtime";
 import {
   createSubagentTaskManager,
   setSubagentTaskManagerForTests,
@@ -75,16 +71,12 @@ function parentContext(parentSessionId: string): SubagentParentContext {
   };
 }
 
-async function run(
-  params: ExecuteParams,
-  parentSessionId: string,
-  signal?: AbortSignal,
-) {
+async function run(params: ExecuteParams, parentSessionId: string, signal?: AbortSignal) {
   return subagentTool.execute!("call-1", params, signal, undefined, fakeContext(parentSessionId));
 }
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? item.text ?? "" : "")).join("\n");
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function setup(parentSessionId: string) {

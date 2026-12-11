@@ -176,10 +176,7 @@ export async function handleOpenApiPrompt(
   });
 }
 
-export async function handleOpenApiStatus(
-  req: Request,
-  port: OpenApiSessionPort = rpcOpenApiPort,
-): Promise<Response> {
+export async function handleOpenApiStatus(req: Request, port: OpenApiSessionPort = rpcOpenApiPort): Promise<Response> {
   const cwd = resolveBearerCwd(req);
   if (!cwd) return json({ error: "unauthorized" }, 401);
   const session = await port.findSession(cwd);
@@ -187,10 +184,7 @@ export async function handleOpenApiStatus(
   return json(session.status(), 200);
 }
 
-export async function handleOpenApiAbort(
-  req: Request,
-  port: OpenApiSessionPort = rpcOpenApiPort,
-): Promise<Response> {
+export async function handleOpenApiAbort(req: Request, port: OpenApiSessionPort = rpcOpenApiPort): Promise<Response> {
   const cwd = resolveBearerCwd(req);
   if (!cwd) return json({ error: "unauthorized" }, 401);
   const session = await port.findSession(cwd);
@@ -226,12 +220,7 @@ const SESSION_SOURCE = "scheduled" as const;
 
 type RpcThinkingLevel = NonNullable<StartRpcSessionOptions["thinkingLevel"]>;
 
-function startOpenApiSession(
-  sessionId: string,
-  sessionFile: string,
-  cwd: string,
-  config: OpenApiExecutionConfig,
-) {
+function startOpenApiSession(sessionId: string, sessionFile: string, cwd: string, config: OpenApiExecutionConfig) {
   return startSessionRuntime({
     sessionId,
     sessionFile,
@@ -241,9 +230,7 @@ function startOpenApiSession(
     options: {
       sandboxPolicy: config.sandboxPolicy,
       ...(config.model ? { model: config.model } : {}),
-      ...(config.thinkingLevel
-        ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel }
-        : {}),
+      ...(config.thinkingLevel ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel } : {}),
     },
   });
 }
@@ -329,9 +316,7 @@ class RpcOpenApiSession implements OpenApiSession {
             error: errorMessageOf(lastAssistant),
           }
         : null,
-      contextUsage: usage
-        ? { percent: usage.percent, contextWindow: usage.contextWindow, tokens: usage.tokens }
-        : null,
+      contextUsage: usage ? { percent: usage.percent, contextWindow: usage.contextWindow, tokens: usage.tokens } : null,
     };
   }
 

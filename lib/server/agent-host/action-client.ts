@@ -29,19 +29,13 @@ export function reportGlobalSignalToMother(frame: AgentHostGlobalStatusFrame): v
   motherLink?.send(frame);
 }
 
-export async function askMother(
-  command: AgentHostCommand,
-  options: AgentHostCallOptions = {},
-): Promise<unknown> {
+export async function askMother(command: AgentHostCommand, options: AgentHostCallOptions = {}): Promise<unknown> {
   const link = motherLink;
   if (!link) throw new AgentHostUnavailableError("This process is not the agent host");
   return await link.request({ type: "command", id: nextAgentHostRequestId("mother"), command }, options);
 }
 
-export async function askAgentHost(
-  command: AgentHostCommand,
-  options: AgentHostCallOptions = {},
-): Promise<unknown> {
+export async function askAgentHost(command: AgentHostCommand, options: AgentHostCallOptions = {}): Promise<unknown> {
   const link = options.link ?? runningHostLink();
   if (!link) throw new AgentHostUnavailableError("The agent host is not running");
   try {

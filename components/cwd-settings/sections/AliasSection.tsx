@@ -25,10 +25,7 @@ export function AliasSection({ cwd }: { cwd: string }) {
     report: (error) => {
       toast.show({
         kind: "error",
-        message:
-          error instanceof Error && error.message
-            ? error.message
-            : t("Failed to save the alias"),
+        message: error instanceof Error && error.message ? error.message : t("Failed to save the alias"),
       });
     },
   });
@@ -39,11 +36,7 @@ export function AliasSection({ cwd }: { cwd: string }) {
     <div className={styles.section}>
       <Field
         label={t("Project alias")}
-        hint={
-          atLimit
-            ? `${ALIAS_MAX_LENGTH}/${ALIAS_MAX_LENGTH}`
-            : t("Leave empty to clear the alias")
-        }
+        hint={atLimit ? `${ALIAS_MAX_LENGTH}/${ALIAS_MAX_LENGTH}` : t("Leave empty to clear the alias")}
       >
         <TextInput
           value={alias.value}

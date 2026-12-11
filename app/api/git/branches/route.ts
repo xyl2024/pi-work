@@ -24,7 +24,10 @@ export async function GET(req: Request) {
 
   const branches = await getBranchList(repoRoot);
   log.info("get git branches completed", {
-    cwd, repoRoot, branchCount: branches.length, durationMs: elapsedMs(startedAt),
+    cwd,
+    repoRoot,
+    branchCount: branches.length,
+    durationMs: elapsedMs(startedAt),
   });
 
   return NextResponse.json({ branches });

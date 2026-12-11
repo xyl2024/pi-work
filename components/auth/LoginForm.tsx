@@ -34,7 +34,9 @@ export function LoginForm() {
         }
       })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -77,9 +79,7 @@ export function LoginForm() {
   }
 
   const errorId = "pi-login-error";
-  const errorProps = error
-    ? { "aria-invalid": true as const, "aria-describedby": errorId }
-    : {};
+  const errorProps = error ? { "aria-invalid": true as const, "aria-describedby": errorId } : {};
 
   return (
     <div
@@ -103,8 +103,15 @@ export function LoginForm() {
         className="pi-login-shell pi-login-card relative w-full max-w-[390px]"
       >
         <div className="mb-9 text-center">
-          <div className="pi-login-mark mx-auto mb-5 grid h-12 w-12 place-items-center rounded-2xl text-xl font-semibold text-white" aria-hidden="true">π</div>
-          <span translate="no" className="block text-[15px] font-semibold tracking-[-0.02em]">Pi Work</span>
+          <div
+            className="pi-login-mark mx-auto mb-5 grid h-12 w-12 place-items-center rounded-2xl text-xl font-semibold text-white"
+            aria-hidden="true"
+          >
+            π
+          </div>
+          <span translate="no" className="block text-[15px] font-semibold tracking-[-0.02em]">
+            Pi Work
+          </span>
           <h1 className="mt-2 text-[25px] font-semibold tracking-[-0.04em]">{t("Welcome back")}</h1>
         </div>
 
@@ -157,12 +164,7 @@ export function LoginForm() {
         </div>
 
         {error && (
-          <p
-            id={errorId}
-            role="alert"
-            className="mt-4 text-[12.5px] leading-snug"
-            style={{ color: "var(--error)" }}
-          >
+          <p id={errorId} role="alert" className="mt-4 text-[12.5px] leading-snug" style={{ color: "var(--error)" }}>
             {error}
           </p>
         )}
@@ -200,7 +202,17 @@ export function LoginForm() {
 
 function EyeIcon() {
   return (
-    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden="true"
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
       <circle cx="12" cy="12" r="3" />
     </svg>
@@ -209,7 +221,17 @@ function EyeIcon() {
 
 function EyeOffIcon() {
   return (
-    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden="true"
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.15 4.19M6.6 6.6A17.6 17.6 0 0 0 2 11s3.5 7 10 7a9.1 9.1 0 0 0 4.4-1.07" />
       <path d="m2 2 20 20" />
     </svg>
@@ -229,11 +251,7 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={htmlFor}
-        className="text-[12px]"
-        style={{ color: "var(--text-muted)" }}
-      >
+      <label htmlFor={htmlFor} className="text-[12px]" style={{ color: "var(--text-muted)" }}>
         {label}
       </label>
       <span className="pi-login-field flex h-10 items-center rounded-md px-3">

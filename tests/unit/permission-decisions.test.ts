@@ -8,13 +8,7 @@ import {
 
 describe("permission decision vocabulary", () => {
   it("keeps one closed word list with the answers a person can give as its first three", () => {
-    expect(PERMISSION_DECISIONS).toEqual([
-      "allowed_once",
-      "allowed_session",
-      "rejected",
-      "cancelled",
-      "unavailable",
-    ]);
+    expect(PERMISSION_DECISIONS).toEqual(["allowed_once", "allowed_session", "rejected", "cancelled", "unavailable"]);
     expect(SESSION_PERMISSION_DECISIONS).toEqual(PERMISSION_DECISIONS.slice(0, 3));
   });
 

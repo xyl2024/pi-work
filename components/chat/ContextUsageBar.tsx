@@ -4,11 +4,7 @@ import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import type { SessionStats } from "@/hooks/sessionUiStore";
-import {
-  contextUsageSignal,
-  formatContextTokensK,
-  formatContextWindowCompact,
-} from "@/lib/shared/context-usage";
+import { contextUsageSignal, formatContextTokensK, formatContextWindowCompact } from "@/lib/shared/context-usage";
 import {
   formatCompositionPercent,
   formatEstimatedTokens,
@@ -38,8 +34,7 @@ export function ContextUsageBar({ contextUsage, sessionStats, contextComposition
   const ring = useMemo(() => {
     if (!contextUsage?.contextWindow || contextUsage.percent === null) return null;
     const pct = Math.max(0, Math.min(100, contextUsage.percent));
-    const tokens =
-      contextUsage.tokens ?? Math.round((contextUsage.contextWindow * pct) / 100);
+    const tokens = contextUsage.tokens ?? Math.round((contextUsage.contextWindow * pct) / 100);
     const signal = contextUsageSignal(tokens);
     const circumference = 2 * Math.PI * 7;
     const dashOffset = circumference * (1 - pct / 100);
@@ -110,13 +105,17 @@ export function ContextUsageBar({ contextUsage, sessionStats, contextComposition
         style={{ flexShrink: 0, overflow: "visible" }}
       >
         <circle
-          cx="8" cy="8" r="7"
+          cx="8"
+          cy="8"
+          r="7"
           fill="none"
           stroke="color-mix(in srgb, var(--text-muted) 25%, var(--bg-panel))"
           strokeWidth="2.2"
         />
         <circle
-          cx="8" cy="8" r="7"
+          cx="8"
+          cy="8"
+          r="7"
           fill="none"
           stroke={ring.color}
           strokeWidth="2.2"
@@ -124,7 +123,10 @@ export function ContextUsageBar({ contextUsage, sessionStats, contextComposition
           strokeDasharray={ring.circumference}
           strokeDashoffset={ring.dashOffset}
           transform="rotate(-90 8 8)"
-          style={{ transition: "stroke-dashoffset var(--dur-slow) var(--ease-standard), stroke var(--dur-base) var(--ease-standard)" }}
+          style={{
+            transition:
+              "stroke-dashoffset var(--dur-slow) var(--ease-standard), stroke var(--dur-base) var(--ease-standard)",
+          }}
         />
       </svg>
       {!compact && (
@@ -143,7 +145,16 @@ export function ContextUsageBar({ contextUsage, sessionStats, contextComposition
           type="button"
           onClick={() => openPanelView("context")}
           aria-label={tooltipText}
-          style={{ ...indicatorStyle, background: "none", border: "none", cursor: "pointer", font: "inherit", fontSize: 12, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
+          style={{
+            ...indicatorStyle,
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            font: "inherit",
+            fontSize: 12,
+            fontVariantNumeric: "tabular-nums",
+            whiteSpace: "nowrap",
+          }}
         >
           {indicator}
         </button>

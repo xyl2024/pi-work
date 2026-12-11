@@ -43,10 +43,7 @@ export async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-export async function fetchHeadText(
-  url: string,
-  init?: RequestInit,
-): Promise<string | null> {
+export async function fetchHeadText(url: string, init?: RequestInit): Promise<string | null> {
   const res = await fetch(url, init);
   if (!res.ok) return null;
   const data = (await res.json().catch(() => ({ content: null }))) as {
@@ -112,9 +109,7 @@ export const DESKTOP_FILE_ACCESS: FileAccess = {
 
   async readHeadText(cwd, filePath) {
     if (cwd === null) return null;
-    return await fetchHeadText(
-      `/api/git/content?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(filePath)}`,
-    );
+    return await fetchHeadText(`/api/git/content?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(filePath)}`);
   },
 
   async loadGitStatus(cwd, force) {

@@ -1,9 +1,7 @@
 import type { ExperimentalConfig } from "./config-types";
 import { MAIN_VIEW_KINDS, type MainViewKind } from "./mainView";
 
-export function hiddenMainViewKinds(
-  experimental: ExperimentalConfig | null | undefined,
-): MainViewKind[] {
+export function hiddenMainViewKinds(experimental: ExperimentalConfig | null | undefined): MainViewKind[] {
   const hidden: MainViewKind[] = [];
   if (experimental?.open_management === false) hidden.push("openManagement");
   if (experimental?.mcp_services === false) hidden.push("mcp");

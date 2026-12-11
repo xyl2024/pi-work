@@ -47,25 +47,23 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid session sources" }, { status: 400 });
   }
   const cursorRaw = url.searchParams.get("cursor");
-  const limit = limitRaw === "all"
-    ? Number.POSITIVE_INFINITY
-    : limitRaw
-      ? Math.max(1, parseInt(limitRaw, 10) || 0)
-      : 5;
+  const limit = limitRaw === "all" ? Number.POSITIVE_INFINITY : limitRaw ? Math.max(1, parseInt(limitRaw, 10) || 0) : 5;
   const cursor = cursorRaw ? decodeCursor(cursorRaw) : null;
 
   log.debug("list workspaces requested", { limit, cwd, sources: sources ?? undefined, hasCursor: !!cursor });
   try {
     const allSessions = await listAllSessionsHeaderOnly();
     const subagentIds = new Set(listSubagentChildSessionIds());
-    const all = allSessions.filter((session) =>
-      !!session.cwd &&
-      (!cwd || session.cwd === cwd) &&
-      matchesSessionSources(session.source, sources) &&
-      isUserVisibleSession(session, subagentIds) &&
-      matchesSessionDate(session.modified, dateRange));
+    const all = allSessions.filter(
+      (session) =>
+        !!session.cwd &&
+        (!cwd || session.cwd === cwd) &&
+        matchesSessionSources(session.source, sources) &&
+        isUserVisibleSession(session, subagentIds) &&
+        matchesSessionDate(session.modified, dateRange),
+    );
 
-    const byCwd = new Map<string, { lastUsed: string; firstSession: typeof all[number] }>();
+    const byCwd = new Map<string, { lastUsed: string; firstSession: (typeof all)[number] }>();
     for (const s of all) {
       if (!s.cwd) continue;
       const existing = byCwd.get(s.cwd);
@@ -112,31 +110,32 @@ export async function GET(request: Request) {
 
     let startIdx = 0;
     if (cursor) {
-      const idx = rows.findIndex(
-        (r) => r.lastUsed === cursor.lastUsed && r.cwd === cursor.cwd,
-      );
+      const idx = rows.findIndex((r) => r.lastUsed === cursor.lastUsed && r.cwd === cursor.cwd);
       if (idx >= 0) startIdx = idx + 1;
     }
 
     const page = rows.slice(startIdx, limit === Number.POSITIVE_INFINITY ? undefined : startIdx + limit);
     const hasMore = startIdx + limit < rows.length;
-    const nextCursor = hasMore && page.length > 0
-      ? encodeCursor({ lastUsed: page[page.length - 1].lastUsed, cwd: page[page.length - 1].cwd })
-      : null;
+    const nextCursor =
+      hasMore && page.length > 0
+        ? encodeCursor({ lastUsed: page[page.length - 1].lastUsed, cwd: page[page.length - 1].cwd })
+        : null;
 
     const response: WorkspacesResponse = {
       workspaces: page,
       nextCursor,
       totalSessions: all.length,
-      ...(todayRange ? {
-        todaySessions: all
-          .filter((session) => matchesSessionDate(session.modified, todayRange))
-          .map((session) => ({
-            ...session,
-            running: runningIds.has(session.id),
-            ...sessionSandboxFields(sandboxStates[session.id]),
-          })),
-      } : {}),
+      ...(todayRange
+        ? {
+            todaySessions: all
+              .filter((session) => matchesSessionDate(session.modified, todayRange))
+              .map((session) => ({
+                ...session,
+                running: runningIds.has(session.id),
+                ...sessionSandboxFields(sandboxStates[session.id]),
+              })),
+          }
+        : {}),
     };
 
     log.info("list workspaces completed", {
@@ -148,9 +147,6 @@ export async function GET(request: Request) {
     return NextResponse.json(response);
   } catch (error) {
     log.error("list workspaces failed", { error, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: String(error) }, { status: 500 });
   }
 }

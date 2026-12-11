@@ -44,17 +44,13 @@ export function writeSuggestions(sessionId: string, items: readonly StoredSugges
   const target = join(dir, `${id}.json`);
   const tmp = join(dir, `${id}.json.tmp.${Date.now()}`);
   try {
-    writeFileSync(
-      tmp,
-      JSON.stringify({ version: SUGGESTED_PROMPT_STORE_VERSION, items }),
-    );
+    writeFileSync(tmp, JSON.stringify({ version: SUGGESTED_PROMPT_STORE_VERSION, items }));
     renameSync(tmp, target);
     return true;
   } catch (error) {
     try {
       unlinkSync(tmp);
-    } catch {
-    }
+    } catch {}
     throw error;
   }
 }
@@ -69,6 +65,5 @@ export function deleteSuggestions(sessionId: string): void {
   if (id === null) return;
   try {
     unlinkSync(join(getSideCarDir(), `${id}.json`));
-  } catch {
-  }
+  } catch {}
 }

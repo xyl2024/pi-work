@@ -30,11 +30,7 @@ describe("memory dream schedule", () => {
   });
 
   it("reads the cron in the given timezone", () => {
-    const next = nextMemoryDreamAt(
-      schedule({ cron: "0 9 * * *" }),
-      new Date("2026-03-02T00:30:00Z"),
-      "Asia/Shanghai",
-    );
+    const next = nextMemoryDreamAt(schedule({ cron: "0 9 * * *" }), new Date("2026-03-02T00:30:00Z"), "Asia/Shanghai");
 
     expect(next?.toISOString()).toBe("2026-03-02T01:00:00.000Z");
   });
@@ -49,7 +45,9 @@ describe("memory dream schedule", () => {
   });
 
   it("schedules nothing when the cron cannot be parsed", () => {
-    expect(nextMemoryDreamAt(schedule({ cron: "every other tuesday" }), new Date("2026-03-02T05:00:00Z"), ZONE)).toBeNull();
+    expect(
+      nextMemoryDreamAt(schedule({ cron: "every other tuesday" }), new Date("2026-03-02T05:00:00Z"), ZONE),
+    ).toBeNull();
   });
 
   it("accepts a parseable cron and rejects garbage", () => {

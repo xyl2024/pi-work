@@ -112,7 +112,8 @@ export function useSlashMenu({
       const nextValue = query ? value.slice(0, query.start) + value.slice(cursor) : value;
 
       setSelectedSlashResources((prev) =>
-        prev.some((picked) => picked.command === item.command) ? prev : [...prev, item]);
+        prev.some((picked) => picked.command === item.command) ? prev : [...prev, item],
+      );
       setValue(nextValue);
       setSlashMenuOpen(false);
       setSlashActiveIndex(0);
@@ -131,16 +132,13 @@ export function useSlashMenu({
     [cursorPosition, value, onSlashAction, textareaRef, setValue, setCursorPosition],
   );
 
-  const syncSlashMenuForEdit = useCallback(
-    (v: string, cursor: number) => {
-      setSlashMenuOpen((prev) => {
-        if (cursor > 0 && v.slice(0, cursor).endsWith("/")) return true;
-        const token = getSlashQuery(v, cursor);
-        return Boolean(prev && token);
-      });
-    },
-    [],
-  );
+  const syncSlashMenuForEdit = useCallback((v: string, cursor: number) => {
+    setSlashMenuOpen((prev) => {
+      if (cursor > 0 && v.slice(0, cursor).endsWith("/")) return true;
+      const token = getSlashQuery(v, cursor);
+      return Boolean(prev && token);
+    });
+  }, []);
 
   const handleSlashKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
@@ -178,10 +176,7 @@ export function useSlashMenu({
     [slashMenuOpen, slashQuery, visibleSlashResources, slashActiveIndex, slashPageCount, selectSlashResource],
   );
 
-  const clearSelectedSlashResources = useCallback(
-    () => setSelectedSlashResources([]),
-    [],
-  );
+  const clearSelectedSlashResources = useCallback(() => setSelectedSlashResources([]), []);
 
   const removeSelectedSlashResource = useCallback(
     (resource: SlashResource) =>

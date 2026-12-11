@@ -59,9 +59,7 @@ describe("pi-work ui catalog search", () => {
     expect(line).toContain("Vertical bars");
     expect(result).toContain("BarChart (Charts (2D))");
     expect(result.split("\n")[0]).toBe('3 components match "barchart":');
-    expect(searchPiWorkUiComponents("EditableTable").split("\n")[0]).toBe(
-      '1 component match "editabletable":',
-    );
+    expect(searchPiWorkUiComponents("EditableTable").split("\n")[0]).toBe('1 component match "editabletable":');
   });
 
   it("caps long result lists and says how many were left out", () => {

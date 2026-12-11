@@ -30,9 +30,12 @@ export function RefreshIconButton({
   const [done, setDone] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const handleClick = useCallback(() => {
     if (disabled) return;
@@ -57,9 +60,14 @@ export function RefreshIconButton({
         aria-label={tip}
         className={className}
         style={{
-          display: "flex", alignItems: "center", justifyContent: "center",
-          width: 26, height: 26, padding: 0,
-          background: finalBg, border: "none",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 26,
+          height: 26,
+          padding: 0,
+          background: finalBg,
+          border: "none",
           color: finalColor,
           cursor: finalCursor,
           borderRadius: "var(--radius-sm)",

@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { registerH5Instance, releaseH5Instance } from "@/lib/server/open-management/h5-instances";
-import {
-  releaseH5InstanceBinding,
-  releaseIdleH5Sessions,
-} from "@/lib/server/open-management/h5-service";
+import { releaseH5InstanceBinding, releaseIdleH5Sessions } from "@/lib/server/open-management/h5-service";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 
@@ -21,9 +18,7 @@ export async function POST(req: Request, { params }: RouteContext): Promise<Resp
     body = null;
   }
   const payload =
-    typeof body === "object" && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
+    typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
   const instanceId = typeof payload.instanceId === "string" ? payload.instanceId.trim() : "";
   if (!instanceId) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
 

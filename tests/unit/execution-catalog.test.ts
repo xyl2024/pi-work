@@ -75,7 +75,12 @@ describe("readToolCatalog", () => {
   it("把工具名与描述规整成统一结构，缺描述补空串", async () => {
     const result = await readToolCatalog(
       "/srv/one",
-      deps({ listTools: async () => [{ name: "read", description: "read a file" }, { name: "bash", description: null }] }),
+      deps({
+        listTools: async () => [
+          { name: "read", description: "read a file" },
+          { name: "bash", description: null },
+        ],
+      }),
     );
 
     expect(result).toEqual({

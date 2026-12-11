@@ -80,13 +80,7 @@ export function useOptionalConfirm(): (options: ConfirmOptions) => Promise<boole
   return useContext(ConfirmContext)?.confirm ?? decline;
 }
 
-function ConfirmDialogView({
-  options,
-  onResolve,
-}: {
-  options: ConfirmOptions;
-  onResolve: (ok: boolean) => void;
-}) {
+function ConfirmDialogView({ options, onResolve }: { options: ConfirmOptions; onResolve: (ok: boolean) => void }) {
   const { t } = useI18n();
   const destructive = options.destructive ?? true;
   const confirmLabel = options.confirmLabel ?? t("Delete");
@@ -171,6 +165,6 @@ function ConfirmDialogView({
         </div>
       </div>
     </div>,
-    portalEl
+    portalEl,
   );
 }

@@ -75,12 +75,7 @@ export function EchartsChart({ option, height, ariaLabel }: Props) {
 
   return (
     <div>
-      <div
-        ref={containerRef}
-        role="img"
-        aria-label={ariaLabel}
-        style={{ width: "100%", height }}
-      />
+      <div ref={containerRef} role="img" aria-label={ariaLabel} style={{ width: "100%", height }} />
       {error && (
         <div
           style={{

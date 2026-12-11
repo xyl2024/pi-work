@@ -36,9 +36,6 @@ export async function GET(req: Request) {
     });
   } catch (error) {
     log.error("memory notes list failed", { error, durationMs: elapsedMs(startedAt) });
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }

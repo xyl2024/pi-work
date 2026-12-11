@@ -1,8 +1,5 @@
 import type { RunTurnSpec, TurnResult, TurnSessionFactory, TurnSessionPolicy } from "@/lib/server/turn";
-import type {
-  SubagentChildSession,
-  SubagentTaskTimers,
-} from "@/lib/server/subagent-tasks";
+import type { SubagentChildSession, SubagentTaskTimers } from "@/lib/server/subagent-tasks";
 
 export interface ScriptedTurn {
   spec: RunTurnSpec;
@@ -61,9 +58,7 @@ export function fakeChildSession(realSessionId: string): SubagentChildSession {
 export function createChildSessionFactory() {
   const created: string[] = [];
   const factory = async (input: { taskId: string; session?: TurnSessionPolicy }) => {
-    const realSessionId = input.session?.kind === "reuse"
-      ? input.session.sessionId
-      : `child-${input.taskId.slice(-6)}`;
+    const realSessionId = input.session?.kind === "reuse" ? input.session.sessionId : `child-${input.taskId.slice(-6)}`;
     created.push(realSessionId);
     return { session: fakeChildSession(realSessionId), sessionId: realSessionId, realSessionId };
   };

@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  SESSION_SOURCE_ENTRY_TYPE,
-  buildSessionSourceMarkerData,
-} from "@/lib/shared/session-source-marker";
+import { SESSION_SOURCE_ENTRY_TYPE, buildSessionSourceMarkerData } from "@/lib/shared/session-source-marker";
 import { readSessionHeader } from "@/lib/server/sessions/reader";
 
 const created: string[] = [];

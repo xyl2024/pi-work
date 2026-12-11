@@ -19,8 +19,7 @@ export interface SandboxBackend {
 }
 
 export type SandboxBackendResolution =
-  | { readonly kind: "backend"; readonly backend: SandboxBackend }
-  | { readonly kind: "none"; readonly reason: string };
+  { readonly kind: "backend"; readonly backend: SandboxBackend } | { readonly kind: "none"; readonly reason: string };
 
 export interface SandboxBackends {
   resolve(): Promise<SandboxBackendResolution>;

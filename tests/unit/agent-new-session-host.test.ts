@@ -97,12 +97,14 @@ describe("POST /api/agent/new in the agent host mode", () => {
     const wired = wireHost();
     mocks.supervisor.link.mockReturnValue(wired.link);
 
-    const response = await POST(newSessionRequest({
-      cwd: process.cwd(),
-      type: "prompt",
-      message: "你好",
-    }));
-    const body = await response.json() as { success?: boolean; sessionId?: string };
+    const response = await POST(
+      newSessionRequest({
+        cwd: process.cwd(),
+        type: "prompt",
+        message: "你好",
+      }),
+    );
+    const body = (await response.json()) as { success?: boolean; sessionId?: string };
 
     expect(response.status).toBe(200);
     expect(body.sessionId).toBe("session-from-host");
@@ -116,15 +118,17 @@ describe("POST /api/agent/new in the agent host mode", () => {
     const wired = wireHost();
     mocks.supervisor.link.mockReturnValue(wired.link);
 
-    const response = await POST(newSessionRequest({
-      cwd: process.cwd(),
-      type: "prompt",
-      message: "hi",
-      provider: "deepseek",
-      modelId: "deepseek-chat",
-      thinkingLevel: "high",
-      sandboxMode: "full-access",
-    }));
+    const response = await POST(
+      newSessionRequest({
+        cwd: process.cwd(),
+        type: "prompt",
+        message: "hi",
+        provider: "deepseek",
+        modelId: "deepseek-chat",
+        thinkingLevel: "high",
+        sandboxMode: "full-access",
+      }),
+    );
     expect(response.status).toBe(200);
 
     const commands = wired.sessions[0]?.commands ?? [];
@@ -147,12 +151,14 @@ describe("POST /api/agent/new in the agent host mode", () => {
     const wired = wireHost();
     mocks.supervisor.link.mockReturnValue(wired.link);
 
-    const response = await POST(newSessionRequest({
-      cwd: process.cwd(),
-      type: "get_state",
-      sandboxMode: "yolo",
-    }));
-    const body = await response.json() as { error?: string; sessionId?: string };
+    const response = await POST(
+      newSessionRequest({
+        cwd: process.cwd(),
+        type: "get_state",
+        sandboxMode: "yolo",
+      }),
+    );
+    const body = (await response.json()) as { error?: string; sessionId?: string };
 
     expect(response.status).toBe(400);
     expect(body.error).toBe("Unknown sandbox mode: yolo");
@@ -179,12 +185,14 @@ describe("POST /api/agent/new in the agent host mode", () => {
     mocks.supervisor.link.mockReturnValue(wired.link);
     writeConfig({ ...readConfig(), new_session_sandbox: { mode: "read-only", approval: "never" } });
 
-    const response = await POST(newSessionRequest({
-      cwd: process.cwd(),
-      type: "get_state",
-      sandboxMode: "workspace-write",
-      sandboxApproval: "ask",
-    }));
+    const response = await POST(
+      newSessionRequest({
+        cwd: process.cwd(),
+        type: "get_state",
+        sandboxMode: "workspace-write",
+        sandboxApproval: "ask",
+      }),
+    );
     expect(response.status).toBe(200);
 
     expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
@@ -197,11 +205,13 @@ describe("POST /api/agent/new in the agent host mode", () => {
     const wired = wireHost();
     mocks.supervisor.link.mockReturnValue(wired.link);
 
-    const response = await POST(newSessionRequest({
-      cwd: process.cwd(),
-      type: "get_state",
-      sandboxApproval: "sometimes",
-    }));
+    const response = await POST(
+      newSessionRequest({
+        cwd: process.cwd(),
+        type: "get_state",
+        sandboxApproval: "sometimes",
+      }),
+    );
 
     expect(response.status).toBe(400);
     expect(wired.sessions).toHaveLength(0);

@@ -41,9 +41,7 @@ describe("context composition (agent API)", () => {
       expect(tools.localTokens).toBeGreaterThan(0);
       expect(tools.leaves.length).toBeGreaterThan(0);
       expect(messages.localTokens).toBe(0);
-      expect(composition!.localTotal).toBe(
-        composition!.buckets.reduce((sum, bucket) => sum + bucket.localTokens, 0),
-      );
+      expect(composition!.localTotal).toBe(composition!.buckets.reduce((sum, bucket) => sum + bucket.localTokens, 0));
 
       expect(composition!.anchoredTotalTokens).toBeNull();
       expect(composition!.topToolResults).toEqual([]);

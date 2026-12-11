@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { modelsConfigProblemText } from "@/lib/client/models-config-problem-text";
-import {
-  missingModelIdProblem,
-  modelsConfigProblem,
-  modelsConfigProblemAt,
-} from "@/lib/shared/models-config-draft";
+import { missingModelIdProblem, modelsConfigProblem, modelsConfigProblemAt } from "@/lib/shared/models-config-draft";
 
 function translate(key: string, params?: Record<string, string | number>): string {
   if (!params) return key;
@@ -31,7 +27,9 @@ describe("models config problem text", () => {
   });
 
   it("names the provider holding the model without an id", () => {
-    const problem = missingModelIdProblem({ providers: { alpha: { api: "openai-completions", models: [{ id: "" }] } } });
+    const problem = missingModelIdProblem({
+      providers: { alpha: { api: "openai-completions", models: [{ id: "" }] } },
+    });
 
     expect(modelsConfigProblemText(problem, translate)).toBe('Provider "alpha" has a model without an ID');
   });

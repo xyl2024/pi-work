@@ -1,12 +1,4 @@
-export type GitFileStatus =
-  | "A"
-  | "M"
-  | "D"
-  | "R"
-  | "C"
-  | "T"
-  | "U"
-  | "??";
+export type GitFileStatus = "A" | "M" | "D" | "R" | "C" | "T" | "U" | "??";
 
 export interface GitDiffFile {
   path: string;

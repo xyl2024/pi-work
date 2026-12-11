@@ -12,10 +12,7 @@ export interface SkillSource {
   baseDir: string;
 }
 
-export function expandSkillCommands(
-  text: string,
-  loadSkill: (name: string) => SkillContent | null,
-): string {
+export function expandSkillCommands(text: string, loadSkill: (name: string) => SkillContent | null): string {
   const parsed = parseSkillCommands(text);
   if (!parsed) return text;
 

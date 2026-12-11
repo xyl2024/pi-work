@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  getSessionTabTitle,
-  type SessionTab,
-  type SessionTabStatus,
-} from "@/hooks/sessionWorkspaceStore";
+import { getSessionTabTitle, type SessionTab, type SessionTabStatus } from "@/hooks/sessionWorkspaceStore";
 import { Tooltip } from "../ui/Tooltip";
 import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
 import { InlineLoader } from "generative-loaders";
@@ -59,7 +55,17 @@ function StatusMark({ status }: { status: SessionTabStatus }) {
   );
 }
 
-export function SessionTabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onNewSession, onBatchClose, onReload, onReorder, leadingControl }: Props) {
+export function SessionTabBar({
+  tabs,
+  activeTabId,
+  onSelectTab,
+  onCloseTab,
+  onNewSession,
+  onBatchClose,
+  onReload,
+  onReorder,
+  leadingControl,
+}: Props) {
   const { t } = useI18n();
   const cm = useContextMenu();
   const dragTabIdRef = useRef<string | null>(null);
@@ -79,9 +85,9 @@ export function SessionTabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onNe
     if (!draggedId) return null;
     const container = scrollRef.current;
     if (!container) return null;
-    const nodes = Array.from(
-      container.querySelectorAll<HTMLElement>("[data-session-tab-id]"),
-    ).filter((node) => node.dataset.sessionTabId !== draggedId);
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>("[data-session-tab-id]")).filter(
+      (node) => node.dataset.sessionTabId !== draggedId,
+    );
     let index = 0;
     for (const node of nodes) {
       const rect = node.getBoundingClientRect();
@@ -112,12 +118,15 @@ export function SessionTabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onNe
     setCloseArmedId(null);
     window.removeEventListener("pointerup", releaseCloseGuard);
   }, []);
-  const armCloseGuard = useCallback((tabId: string) => {
-    releaseCloseGuard();
-    closeArmedRef.current = tabId;
-    setCloseArmedId(tabId);
-    window.addEventListener("pointerup", releaseCloseGuard);
-  }, [releaseCloseGuard]);
+  const armCloseGuard = useCallback(
+    (tabId: string) => {
+      releaseCloseGuard();
+      closeArmedRef.current = tabId;
+      setCloseArmedId(tabId);
+      window.addEventListener("pointerup", releaseCloseGuard);
+    },
+    [releaseCloseGuard],
+  );
   useEffect(() => releaseCloseGuard, [releaseCloseGuard]);
   const isNoDropTarget = (event: { target: EventTarget | null }): boolean =>
     event.target instanceof Element && event.target.closest("[data-no-drop]") !== null;
@@ -156,11 +165,7 @@ export function SessionTabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onNe
         gap: 2,
       }}
     >
-      {leadingControl && (
-        <div style={{ flexShrink: 0, display: "flex", alignItems: "stretch" }}>
-          {leadingControl}
-        </div>
-      )}
+      {leadingControl && <div style={{ flexShrink: 0, display: "flex", alignItems: "stretch" }}>{leadingControl}</div>}
       <div
         ref={scrollRef}
         onWheel={handleWheel}
@@ -220,165 +225,190 @@ export function SessionTabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onNe
           />
         )}
         {tabs.map((tab) => {
-        const active = tab.tabId === activeTabId;
-        const title = tab.kind === "assistant"
-          ? t("Assistant")
-          : tab.kind === "draft"
-            ? t("New session")
-            : getSessionTabTitle(tab.session!);
-        const tooltip = tab.kind === "draft"
-          ? (tab.cwd ? `${t("New session")} · ${tab.cwd}` : t("New session"))
-          : title;
-        const stateText = statusLabel(tab.status, t);
-        return (
-          <div
-            key={tab.tabId}
-            className="group/tab"
-            data-session-tab-id={tab.tabId}
-            draggable={closeArmedId !== tab.tabId}
-            onDragStart={(event) => {
-              if (event.target instanceof Element && event.target.closest("[data-no-drag]")) {
+          const active = tab.tabId === activeTabId;
+          const title =
+            tab.kind === "assistant"
+              ? t("Assistant")
+              : tab.kind === "draft"
+                ? t("New session")
+                : getSessionTabTitle(tab.session!);
+          const tooltip =
+            tab.kind === "draft" ? (tab.cwd ? `${t("New session")} · ${tab.cwd}` : t("New session")) : title;
+          const stateText = statusLabel(tab.status, t);
+          return (
+            <div
+              key={tab.tabId}
+              className="group/tab"
+              data-session-tab-id={tab.tabId}
+              draggable={closeArmedId !== tab.tabId}
+              onDragStart={(event) => {
+                if (event.target instanceof Element && event.target.closest("[data-no-drag]")) {
+                  event.preventDefault();
+                  return;
+                }
+                dragTabIdRef.current = tab.tabId;
+                clearDropTarget();
+                const scroller = scrollRef.current;
+                if (scroller) getAutoscroll().start(scroller);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", tab.tabId);
+              }}
+              onDragEnd={() => {
+                dragEndedAtRef.current = Date.now();
+                resetDrag();
+              }}
+              onClick={() => {
+                if (Date.now() - dragEndedAtRef.current < DRAG_END_SUPPRESS_MS) return;
+                onSelectTab(tab.tabId);
+              }}
+              onDoubleClick={(event) => {
+                if (Date.now() - dragEndedAtRef.current < DRAG_END_SUPPRESS_MS) return;
+                event.stopPropagation();
+                onCloseTab(tab.tabId);
+              }}
+              onContextMenu={(event) => {
                 event.preventDefault();
-                return;
-              }
-              dragTabIdRef.current = tab.tabId;
-              clearDropTarget();
-              const scroller = scrollRef.current;
-              if (scroller) getAutoscroll().start(scroller);
-              event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("text/plain", tab.tabId);
-            }}
-            onDragEnd={() => {
-              dragEndedAtRef.current = Date.now();
-              resetDrag();
-            }}
-            onClick={() => {
-              if (Date.now() - dragEndedAtRef.current < DRAG_END_SUPPRESS_MS) return;
-              onSelectTab(tab.tabId);
-            }}
-            onDoubleClick={(event) => {
-              if (Date.now() - dragEndedAtRef.current < DRAG_END_SUPPRESS_MS) return;
-              event.stopPropagation();
-              onCloseTab(tab.tabId);
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              const index = tabs.findIndex((item) => item.tabId === tab.tabId);
-              const items: ContextMenuItem[] = [
-                { key: "reload", label: t("Refresh"), onSelect: () => onReload?.(tab.tabId), disabled: tab.kind !== "session" || !onReload },
-                { key: "close", label: t("Close tab"), onSelect: () => onCloseTab(tab.tabId), separatorBefore: true },
-                { key: "close-left", label: t("Close tabs to the left"), onSelect: () => onBatchClose?.(tab.tabId, "left"), disabled: index === 0 },
-                { key: "close-right", label: t("Close tabs to the right"), onSelect: () => onBatchClose?.(tab.tabId, "right"), disabled: index === tabs.length - 1 },
-                { key: "close-others", label: t("Close other tabs"), onSelect: () => onBatchClose?.(tab.tabId, "others"), disabled: tabs.length <= 1 },
-              ];
-              cm.open({ x: event.clientX, y: event.clientY, items, triggerElement: event.currentTarget as HTMLElement });
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              height: 24,
-              padding: "0 4px 0 8px",
-              background: active ? "var(--bg-selected)" : "transparent",
-              cursor: "pointer",
-              fontSize: 12,
-              color: active ? "var(--text)" : "var(--text-muted)",
-              whiteSpace: "nowrap",
-              maxWidth: 200,
-              flexShrink: 0,
-              userSelect: "none",
-              transition: "background var(--dur-fast), color var(--dur-fast)",
-              borderRadius: "var(--radius-xs)",
-            }}
-          >
-            <StatusMark status={tab.status} />
-            {tab.dirty && (
-              <Tooltip content={t("Unsaved draft")}>
+                const index = tabs.findIndex((item) => item.tabId === tab.tabId);
+                const items: ContextMenuItem[] = [
+                  {
+                    key: "reload",
+                    label: t("Refresh"),
+                    onSelect: () => onReload?.(tab.tabId),
+                    disabled: tab.kind !== "session" || !onReload,
+                  },
+                  { key: "close", label: t("Close tab"), onSelect: () => onCloseTab(tab.tabId), separatorBefore: true },
+                  {
+                    key: "close-left",
+                    label: t("Close tabs to the left"),
+                    onSelect: () => onBatchClose?.(tab.tabId, "left"),
+                    disabled: index === 0,
+                  },
+                  {
+                    key: "close-right",
+                    label: t("Close tabs to the right"),
+                    onSelect: () => onBatchClose?.(tab.tabId, "right"),
+                    disabled: index === tabs.length - 1,
+                  },
+                  {
+                    key: "close-others",
+                    label: t("Close other tabs"),
+                    onSelect: () => onBatchClose?.(tab.tabId, "others"),
+                    disabled: tabs.length <= 1,
+                  },
+                ];
+                cm.open({
+                  x: event.clientX,
+                  y: event.clientY,
+                  items,
+                  triggerElement: event.currentTarget as HTMLElement,
+                });
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                height: 24,
+                padding: "0 4px 0 8px",
+                background: active ? "var(--bg-selected)" : "transparent",
+                cursor: "pointer",
+                fontSize: 12,
+                color: active ? "var(--text)" : "var(--text-muted)",
+                whiteSpace: "nowrap",
+                maxWidth: 200,
+                flexShrink: 0,
+                userSelect: "none",
+                transition: "background var(--dur-fast), color var(--dur-fast)",
+                borderRadius: "var(--radius-xs)",
+              }}
+            >
+              <StatusMark status={tab.status} />
+              {tab.dirty && (
+                <Tooltip content={t("Unsaved draft")}>
+                  <span
+                    aria-label={t("Unsaved draft")}
+                    style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--warning)", flexShrink: 0 }}
+                  />
+                </Tooltip>
+              )}
+              <Tooltip content={stateText ? `${tooltip} · ${stateText}` : tooltip}>
                 <span
-                  aria-label={t("Unsaved draft")}
-                  style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--warning)", flexShrink: 0 }}
-                />
+                  style={{
+                    minWidth: 0,
+                    flex: 1,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    fontWeight: active ? 500 : 400,
+                  }}
+                >
+                  {title}
+                </span>
               </Tooltip>
-            )}
-            <Tooltip content={stateText ? `${tooltip} · ${stateText}` : tooltip}>
-              <span
-                style={{
-                  minWidth: 0,
-                  flex: 1,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  fontWeight: active ? 500 : 400,
-                }}
-              >
-                {title}
-              </span>
-            </Tooltip>
-            <Tooltip content={t("Close tab")}>
-              <button
-                type="button"
-                aria-label={`${t("Close tab")} ${title}`}
-                draggable={false}
-                data-no-drag
-                onMouseDown={(event) => {
-                  if (event.button !== 0) return;
-                  armCloseGuard(tab.tabId);
-                }}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onCloseTab(tab.tabId);
-                }}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: 16,
-                  height: 16,
-                  padding: 0,
-                  flexShrink: 0,
-                  border: "none",
-                  background: "transparent",
-                  borderRadius: "var(--radius-xs)",
-                  color: "var(--text-muted)",
-                  cursor: "pointer",
-                  fontSize: 14,
-                  lineHeight: 1,
-                }}
-              >
-                ×
-              </button>
-            </Tooltip>
-          </div>
-        );
+              <Tooltip content={t("Close tab")}>
+                <button
+                  type="button"
+                  aria-label={`${t("Close tab")} ${title}`}
+                  draggable={false}
+                  data-no-drag
+                  onMouseDown={(event) => {
+                    if (event.button !== 0) return;
+                    armCloseGuard(tab.tabId);
+                  }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCloseTab(tab.tabId);
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 16,
+                    height: 16,
+                    padding: 0,
+                    flexShrink: 0,
+                    border: "none",
+                    background: "transparent",
+                    borderRadius: "var(--radius-xs)",
+                    color: "var(--text-muted)",
+                    cursor: "pointer",
+                    fontSize: 14,
+                    lineHeight: 1,
+                  }}
+                >
+                  ×
+                </button>
+              </Tooltip>
+            </div>
+          );
         })}
         {onNewSession && (
           <Tooltip content={t("New session")}>
-          <button
-            type="button"
-            aria-label={t("New session")}
-            onClick={onNewSession}
-            data-no-drag
-            data-no-drop
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 24,
-              height: 24,
-              flexShrink: 0,
-              padding: 0,
-              border: "none",
-              background: "transparent",
-              borderRadius: "var(--radius-xs)",
-              color: "var(--text-muted)",
-              cursor: "pointer",
-              fontSize: 16,
-              lineHeight: 1,
-            }}
-          >
-            +
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              aria-label={t("New session")}
+              onClick={onNewSession}
+              data-no-drag
+              data-no-drop
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 24,
+                height: 24,
+                flexShrink: 0,
+                padding: 0,
+                border: "none",
+                background: "transparent",
+                borderRadius: "var(--radius-xs)",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+                fontSize: 16,
+                lineHeight: 1,
+              }}
+            >
+              +
+            </button>
+          </Tooltip>
         )}
       </div>
     </div>

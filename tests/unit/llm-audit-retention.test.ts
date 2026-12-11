@@ -109,7 +109,7 @@ describe("llm-audit retention", () => {
     const db = await freshDb("batch");
     const now = Date.now();
     const oldRows = 1200;
-    for (let i = 0; i < oldRows; i++) insert(db, now - (60 * DAY) - i * 1000, i);
+    for (let i = 0; i < oldRows; i++) insert(db, now - 60 * DAY - i * 1000, i);
     insert(db, now);
 
     process.env.PI_WORK_LLM_AUDIT_RETENTION_DAYS = "30";

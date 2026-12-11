@@ -6,10 +6,7 @@ export function filterCwdIconNames(names: readonly string[], query: string): str
   return names.filter((name) => name.toLowerCase().includes(q));
 }
 
-export function filterCwdEmoji(
-  options: readonly CwdEmojiOption[],
-  query: string,
-): CwdEmojiOption[] {
+export function filterCwdEmoji(options: readonly CwdEmojiOption[], query: string): CwdEmojiOption[] {
   const q = query.trim().toLowerCase();
   const seen = new Set<string>();
   const out: CwdEmojiOption[] = [];

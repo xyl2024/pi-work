@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  SANDBOX_MODES,
-  type SandboxMode,
-} from "@/lib/shared/sandbox-policy";
+import { SANDBOX_MODES, type SandboxMode } from "@/lib/shared/sandbox-policy";
 import {
   sandboxCapabilityDiagnostic,
   sandboxModeChoice,

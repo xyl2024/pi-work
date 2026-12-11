@@ -36,4 +36,9 @@ export const BUILTIN_USAGE: SlashResource = {
   path: "",
 };
 
-export const BUILTIN_SLASH_ACTIONS: SlashResource[] = [BUILTIN_NEW_SESSION, BUILTIN_COMPACT, BUILTIN_MODEL, BUILTIN_USAGE];
+export const BUILTIN_SLASH_ACTIONS: SlashResource[] = [
+  BUILTIN_NEW_SESSION,
+  BUILTIN_COMPACT,
+  BUILTIN_MODEL,
+  BUILTIN_USAGE,
+];

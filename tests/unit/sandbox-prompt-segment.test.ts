@@ -51,7 +51,9 @@ describe("sandbox prompt segment", () => {
 
   it("interpolates the session cwd and the real temp directory for workspace-write", () => {
     const cwd = tempDir();
-    const segment = composeAppendSandboxSegment(resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd));
+    const segment = composeAppendSandboxSegment(
+      resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd),
+    );
 
     expect(segment).toBe(`${WORKSPACE_PREFIX}\n- ${cwd}\n- ${realpathSync(tmpdir())}`);
   });
@@ -61,7 +63,9 @@ describe("sandbox prompt segment", () => {
     const movedTmp = tempDir();
     process.env.TMPDIR = movedTmp;
 
-    const segment = composeAppendSandboxSegment(resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd));
+    const segment = composeAppendSandboxSegment(
+      resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd),
+    );
 
     expect(segment).toContain(`\n- ${movedTmp}`);
     expect(segment.split("\n").filter((line) => line.startsWith("- "))).toEqual([`- ${cwd}`, `- ${movedTmp}`]);
@@ -124,7 +128,9 @@ describe("sandbox prompt segment", () => {
 describe("sandbox prompt segment translation", () => {
   it("turns the fence into chinese but leaves the interpolated paths untouched", () => {
     const cwd = tempDir();
-    const segment = composeAppendSandboxSegment(resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd));
+    const segment = composeAppendSandboxSegment(
+      resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, cwd),
+    );
 
     expect(translateSystemPrompt(segment, "zh")).toBe(
       `沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：\n- ${cwd}\n- ${realpathSync(tmpdir())}`,
@@ -132,7 +138,9 @@ describe("sandbox prompt segment translation", () => {
   });
 
   it("covers the read-only and full-access fences too", () => {
-    const readOnly = composeAppendSandboxSegment(resolveSandboxPolicy({ mode: "read-only", approval: "ask" }, tempDir()));
+    const readOnly = composeAppendSandboxSegment(
+      resolveSandboxPolicy({ mode: "read-only", approval: "ask" }, tempDir()),
+    );
     const fullAccess = composeAppendSandboxSegment(
       resolveSandboxPolicy({ mode: "full-access", approval: "ask" }, tempDir()),
     );

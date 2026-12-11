@@ -1,7 +1,2 @@
 export { handleFilesGet } from "./handler";
-export {
-  handleFileDelete,
-  handleFilePatch,
-  handleFilePost,
-  handleFilePut,
-} from "./mutations";
+export { handleFileDelete, handleFilePatch, handleFilePost, handleFilePut } from "./mutations";

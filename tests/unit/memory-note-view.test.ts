@@ -100,7 +100,10 @@ describe("comparing a draft with its baseline", () => {
 describe("filtering the note list", () => {
   const notes = [
     row(),
-    row({ file: "user-pref.md", title: "提交信息用中文", summary: "不写英文 subject", scope: "user", checked: null }, false),
+    row(
+      { file: "user-pref.md", title: "提交信息用中文", summary: "不写英文 subject", scope: "user", checked: null },
+      false,
+    ),
     row(
       {
         file: "cwd-notes.md",
@@ -123,9 +126,7 @@ describe("filtering the note list", () => {
 
   it("filters by scope and by state together", () => {
     expect(
-      filterMemoryNotes(notes, { scope: "user", state: "all", archived: false, query: "" }).map(
-        (note) => note.file,
-      ),
+      filterMemoryNotes(notes, { scope: "user", state: "all", archived: false, query: "" }).map((note) => note.file),
     ).toEqual(["user-pref.md"]);
     expect(
       filterMemoryNotes(notes, { scope: "all", state: "unverified", archived: false, query: "" }).map(
@@ -139,14 +140,10 @@ describe("filtering the note list", () => {
 
   it("searches title, summary and file name", () => {
     expect(
-      filterMemoryNotes(notes, { scope: "all", state: "all", archived: false, query: "内存" }).map(
-        (note) => note.file,
-      ),
+      filterMemoryNotes(notes, { scope: "all", state: "all", archived: false, query: "内存" }).map((note) => note.file),
     ).toEqual(["memory-budget.md"]);
     expect(
-      filterMemoryNotes(notes, { scope: "all", state: "all", archived: false, query: "PNPM" }).map(
-        (note) => note.file,
-      ),
+      filterMemoryNotes(notes, { scope: "all", state: "all", archived: false, query: "PNPM" }).map((note) => note.file),
     ).toEqual(["cwd-notes.md"]);
   });
 });
@@ -169,9 +166,8 @@ describe("resolving the sources of a note", () => {
   it("marks a source as resolvable only when its session is known", () => {
     const known = new Set(["01a24ab9-0000-7000-8000-000000000000"]);
     expect(
-      memorySourceRefs(
-        ["01a24ab9-0000-7000-8000-000000000000:7fbad798", "gone-session:7fbad798"],
-        (sessionId) => known.has(sessionId),
+      memorySourceRefs(["01a24ab9-0000-7000-8000-000000000000:7fbad798", "gone-session:7fbad798"], (sessionId) =>
+        known.has(sessionId),
       ),
     ).toEqual([
       {

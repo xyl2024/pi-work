@@ -160,7 +160,13 @@ export function createReplayDream(input: ReplayDreamInput): ReplayDreamHarness {
       try {
         return readFileSync(join(notesDir, file), "utf8");
       } catch {
-        throw new Error(`notes/${file} 不存在；当前笔记：${notes().map((note) => note.file).join(", ") || "空"}`);
+        throw new Error(
+          `notes/${file} 不存在；当前笔记：${
+            notes()
+              .map((note) => note.file)
+              .join(", ") || "空"
+          }`,
+        );
       }
     },
     archivedFiles() {

@@ -28,8 +28,7 @@ export function ThinkingLevelMapEditor({
     <div className={styles.rows}>
       {THINKING_LEVELS.map((level) => {
         const raw = map[level];
-        const state: "omit" | "null" | "string" =
-          !(level in map) ? "omit" : raw === null ? "null" : "string";
+        const state: "omit" | "null" | "string" = !(level in map) ? "omit" : raw === null ? "null" : "string";
         const strVal = typeof raw === "string" ? raw : "";
 
         return (
@@ -70,7 +69,9 @@ export function ThinkingLevelMapEditor({
               <input
                 value={strVal}
                 onChange={(e) => setLevel(level, e.target.value)}
-                onFocus={() => { if (state !== "string") setLevel(level, strVal || level); }}
+                onFocus={() => {
+                  if (state !== "string") setLevel(level, strVal || level);
+                }}
                 placeholder={level}
                 maxLength={10}
                 className={styles.input}

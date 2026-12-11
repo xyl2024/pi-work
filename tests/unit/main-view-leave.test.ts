@@ -57,8 +57,9 @@ describe("selectMainViewLeaveConfirm change count", () => {
   });
 
   it("keeps the generic wording when only a login is running", () => {
-    expect(selectMainViewLeaveConfirm({ intent: "leave_main_view", dirty: true, changeCount: 0 }))
-      .toEqual(MAIN_VIEW_LEAVE_CONFIRM);
+    expect(selectMainViewLeaveConfirm({ intent: "leave_main_view", dirty: true, changeCount: 0 })).toEqual(
+      MAIN_VIEW_LEAVE_CONFIRM,
+    );
   });
 
   it("has Chinese copy for the quantified wording", () => {

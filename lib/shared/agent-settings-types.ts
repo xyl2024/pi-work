@@ -47,7 +47,10 @@ export const RETRY_LIMITS = {
   },
 } as const;
 
-export function formatBackoffPreview(baseDelayMs: number, maxRetries: number): {
+export function formatBackoffPreview(
+  baseDelayMs: number,
+  maxRetries: number,
+): {
   shown: number[];
   total: number;
 } {

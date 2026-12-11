@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiffLine } from "@/lib/shared/diff-block";
-import {
-  parseDiffBlock,
-  diffRows,
-  isDiffFoldable,
-  foldDiffRows,
-  truncateDiffRows,
-} from "@/lib/shared/diff-block";
+import { parseDiffBlock, diffRows, isDiffFoldable, foldDiffRows, truncateDiffRows } from "@/lib/shared/diff-block";
 import { countDisplayDiffLines, countUnifiedPatchLines } from "@/lib/shared/tool-diff-stats";
 
 const unified = [
@@ -117,9 +111,7 @@ describe("parseDiffBlock", () => {
   });
 
   it("drops no-newline markers and keeps empty and unknown lines", () => {
-    const result = parseDiffBlock(
-      ["+a", "\\ No newline at end of file", "", "??? weird", "-b"].join("\n"),
-    );
+    const result = parseDiffBlock(["+a", "\\ No newline at end of file", "", "??? weird", "-b"].join("\n"));
     const types = result.files[0].lines.map((l) => l.type);
     expect(types).toEqual(["add", "meta", "context", "context", "del"]);
     expect(result.additions).toBe(1);
@@ -179,13 +171,7 @@ describe("parseDiffBlock", () => {
   });
 
   it("excludes ---/+++ metadata from stats in fragments without hunks", () => {
-    const fragment = [
-      "diff --git a/old.ts b/old.ts",
-      "--- a/old.ts",
-      "+++ b/old.ts",
-      "-x",
-      "+y",
-    ].join("\n");
+    const fragment = ["diff --git a/old.ts b/old.ts", "--- a/old.ts", "+++ b/old.ts", "-x", "+y"].join("\n");
     const result = parseDiffBlock(fragment);
     expect(result.additions).toBe(1);
     expect(result.deletions).toBe(1);
@@ -263,9 +249,7 @@ describe("diff fold and truncate", () => {
 
   it("returns one visible segment when there is no change row", () => {
     const rows: DiffLine[] = ctx(5).map((text) => ({ type: "context" as const, text }));
-    expect(foldDiffRows(rows)).toEqual([
-      { kind: "visible", start: 0, end: 4 },
-    ]);
+    expect(foldDiffRows(rows)).toEqual([{ kind: "visible", start: 0, end: 4 }]);
   });
 
   it("truncates rows beyond the limit and reports the total", () => {

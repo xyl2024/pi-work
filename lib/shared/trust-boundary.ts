@@ -15,10 +15,7 @@ export interface TrustBoundary {
   sessionKeyMaterial: string | null;
 }
 
-export function trustBoundary({
-  credentials,
-  authDisabled = false,
-}: TrustBoundaryInput): TrustBoundary {
+export function trustBoundary({ credentials, authDisabled = false }: TrustBoundaryInput): TrustBoundary {
   return {
     authDisabled,
     loginEnabled: !authDisabled,

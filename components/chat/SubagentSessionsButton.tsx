@@ -20,13 +20,7 @@ interface Props {
   modelIcons?: Record<string, string>;
 }
 
-export function SubagentSessionsButton({
-  parentSessionId,
-  refreshKey,
-  onOpenSession,
-  modelNames,
-  modelIcons,
-}: Props) {
+export function SubagentSessionsButton({ parentSessionId, refreshKey, onOpenSession, modelNames, modelIcons }: Props) {
   const { t } = useI18n();
   const { show: showToast } = useToast();
   const confirm = useOptionalConfirm();
@@ -48,12 +42,11 @@ export function SubagentSessionsButton({
     if (!parentSessionId) return;
     if (!loadedRef.current) setLoading(true);
     try {
-      const response = await fetch(
-        `/api/sessions/${encodeURIComponent(parentSessionId)}/subagents`,
-        { cache: "no-store" },
-      );
+      const response = await fetch(`/api/sessions/${encodeURIComponent(parentSessionId)}/subagents`, {
+        cache: "no-store",
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json() as {
+      const data = (await response.json()) as {
         tasks?: SubagentTaskSummary[];
         sessions?: SubagentSessionStatsView[];
       };
@@ -140,10 +133,9 @@ export function SubagentSessionsButton({
 
     setStoppingAll(true);
     try {
-      const response = await fetch(
-        `/api/sessions/${encodeURIComponent(parentSessionId)}/subagents/stop-all`,
-        { method: "POST" },
-      );
+      const response = await fetch(`/api/sessions/${encodeURIComponent(parentSessionId)}/subagents/stop-all`, {
+        method: "POST",
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       await loadTasks();
     } catch {
@@ -171,9 +163,7 @@ export function SubagentSessionsButton({
         className="flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
         style={{
           background: "var(--bg-panel)",
-          borderColor: running
-            ? "color-mix(in srgb, var(--accent) 55%, var(--border))"
-            : "var(--border)",
+          borderColor: running ? "color-mix(in srgb, var(--accent) 55%, var(--border))" : "var(--border)",
           color: disabled ? "var(--text-dim)" : "var(--text-muted)",
           opacity: disabled ? 0.45 : 1,
         }}

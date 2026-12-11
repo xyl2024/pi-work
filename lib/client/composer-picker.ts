@@ -13,9 +13,7 @@ export type ComposerPickerAction = "image" | "skill" | "file";
 export type ComposerPickerView = "main" | "skill" | "file";
 
 export type ComposerPickerItem =
-  | { action: "image"; opensView: false }
-  | { action: "skill"; opensView: true }
-  | { action: "file"; opensView: true };
+  { action: "image"; opensView: false } | { action: "skill"; opensView: true } | { action: "file"; opensView: true };
 
 export const COMPOSER_PICKER_ITEMS: readonly ComposerPickerItem[] = [
   { action: "image", opensView: false },
@@ -23,10 +21,7 @@ export const COMPOSER_PICKER_ITEMS: readonly ComposerPickerItem[] = [
   { action: "file", opensView: true },
 ];
 
-export function filterComposerSkills(
-  resources: readonly SlashResource[],
-  query: string,
-): SlashResource[] {
+export function filterComposerSkills(resources: readonly SlashResource[], query: string): SlashResource[] {
   return rankSlashResources(
     resources.filter((resource) => resource.source === "skill"),
     query,
@@ -64,9 +59,7 @@ export interface ComposerPickerBackResult {
   closed: boolean;
 }
 
-export type ComposerFileActivation =
-  | { kind: "directory"; directory: string }
-  | { kind: "insert"; text: string };
+export type ComposerFileActivation = { kind: "directory"; directory: string } | { kind: "insert"; text: string };
 
 export interface ComposerPicker {
   get(): ComposerPickerSnapshot;
@@ -121,21 +114,25 @@ const NOOP_ADAPTER: DirectoryListingAdapter = {
 };
 
 function sameFile(a: ComposerFilePickerSnapshot, b: ComposerFilePickerSnapshot): boolean {
-  return a.directory === b.directory
-    && a.activeIndex === b.activeIndex
-    && a.page === b.page
-    && a.loading === b.loading
-    && a.error === b.error
-    && a.entries === b.entries
-    && a.selected === b.selected;
+  return (
+    a.directory === b.directory &&
+    a.activeIndex === b.activeIndex &&
+    a.page === b.page &&
+    a.loading === b.loading &&
+    a.error === b.error &&
+    a.entries === b.entries &&
+    a.selected === b.selected
+  );
 }
 
 function sameSnapshot(a: ComposerPickerSnapshot, b: ComposerPickerSnapshot): boolean {
-  return a.open === b.open
-    && a.view === b.view
-    && a.activeIndex === b.activeIndex
-    && a.skillQuery === b.skillQuery
-    && sameFile(a.file, b.file);
+  return (
+    a.open === b.open &&
+    a.view === b.view &&
+    a.activeIndex === b.activeIndex &&
+    a.skillQuery === b.skillQuery &&
+    sameFile(a.file, b.file)
+  );
 }
 
 function clampIndex(index: number, itemCount: number): number {
@@ -171,10 +168,7 @@ export function createComposerPicker({
       directory: listing.directory,
       entries: listing.entries,
       selected: current.selected,
-      activeIndex: clampIndex(
-        directoryChanged || listing.loading ? 0 : current.activeIndex,
-        page.items.length,
-      ),
+      activeIndex: clampIndex(directoryChanged || listing.loading ? 0 : current.activeIndex, page.items.length),
       page: page.currentPage,
       loading: listing.loading,
       error: listing.error,
@@ -232,7 +226,7 @@ export function createComposerPicker({
 
   function moveActive(delta: number, itemCount: number): void {
     if (!snapshot.open || itemCount <= 0 || delta === 0) return;
-    const next = ((snapshot.activeIndex + delta) % itemCount + itemCount) % itemCount;
+    const next = (((snapshot.activeIndex + delta) % itemCount) + itemCount) % itemCount;
     set({ ...snapshot, activeIndex: next });
   }
 
@@ -267,11 +261,7 @@ export function createComposerPicker({
   }
 
   function fileVisibleEntries(): ComposerFileEntry[] {
-    return pageWindow(
-      snapshot.file.entries,
-      snapshot.file.page,
-      DIRECTORY_PAGE_SIZE,
-    ).items;
+    return pageWindow(snapshot.file.entries, snapshot.file.page, DIRECTORY_PAGE_SIZE).items;
   }
 
   function hasFileEntries(): boolean {
@@ -293,7 +283,7 @@ export function createComposerPicker({
       ...snapshot,
       file: {
         ...snapshot.file,
-        activeIndex: ((snapshot.file.activeIndex + delta) % entries.length + entries.length) % entries.length,
+        activeIndex: (((snapshot.file.activeIndex + delta) % entries.length) + entries.length) % entries.length,
       },
     });
   }
@@ -301,7 +291,7 @@ export function createComposerPicker({
   function nextFilePage(delta: number): void {
     if (delta === 0) return;
     const pageCount = filePageCount();
-    const page = ((snapshot.file.page + delta) % pageCount + pageCount) % pageCount;
+    const page = (((snapshot.file.page + delta) % pageCount) + pageCount) % pageCount;
     set({ ...snapshot, file: { ...snapshot.file, page, activeIndex: 0 } });
   }
 

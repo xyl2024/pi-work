@@ -160,9 +160,7 @@ export function createVoiceRecorder(options: VoiceRecorderOptions): VoiceRecorde
     },
 
     getSnapshot() {
-      return snapshot.phase === "recording"
-        ? { ...snapshot, elapsedMs: elapsed() }
-        : snapshot;
+      return snapshot.phase === "recording" ? { ...snapshot, elapsedMs: elapsed() } : snapshot;
     },
   };
 }

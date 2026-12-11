@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  fileLanguage,
-  groupSkillFiles,
-  stripFrontmatter,
-} from "@/lib/shared/skill-files";
+import { fileLanguage, groupSkillFiles, stripFrontmatter } from "@/lib/shared/skill-files";
 import type { SkillDetailFile } from "@/lib/shared/skills";
 
 function file(relativePath: string, opts: Partial<SkillDetailFile> = {}): SkillDetailFile {
@@ -90,33 +86,17 @@ describe("groupSkillFiles", () => {
       file("scripts/run.sh"),
     ]);
 
-    expect(groups.map((group) => group.key)).toEqual([
-      "scripts",
-      "references",
-      "assets",
-      "zeta",
-    ]);
-    expect(groups.map((group) => group.label)).toEqual([
-      "Scripts",
-      "References",
-      "Assets",
-      "zeta",
-    ]);
+    expect(groups.map((group) => group.key)).toEqual(["scripts", "references", "assets", "zeta"]);
+    expect(groups.map((group) => group.label)).toEqual(["Scripts", "References", "Assets", "zeta"]);
   });
 
   it("keeps deeper files with their top-level directory", () => {
     const groups = groupSkillFiles([dir("scripts"), file("scripts/lib/helper.py")]);
-    expect(groups).toEqual([
-      { key: "scripts", label: "Scripts", files: [file("scripts/lib/helper.py")] },
-    ]);
+    expect(groups).toEqual([{ key: "scripts", label: "Scripts", files: [file("scripts/lib/helper.py")] }]);
   });
 
   it("sorts files within a group by name", () => {
-    const groups = groupSkillFiles([
-      dir("scripts"),
-      file("scripts/z.sh"),
-      file("scripts/a.sh"),
-    ]);
+    const groups = groupSkillFiles([dir("scripts"), file("scripts/z.sh"), file("scripts/a.sh")]);
     expect(groups[0].files.map((f) => f.name)).toEqual(["a.sh", "z.sh"]);
   });
 
@@ -125,12 +105,7 @@ describe("groupSkillFiles", () => {
   });
 
   it("collects loose root files under Other files, last", () => {
-    const groups = groupSkillFiles([
-      file("README.md"),
-      file("LICENSE"),
-      dir("scripts"),
-      file("scripts/run.sh"),
-    ]);
+    const groups = groupSkillFiles([file("README.md"), file("LICENSE"), dir("scripts"), file("scripts/run.sh")]);
     expect(groups.map((group) => group.key)).toEqual(["scripts", "other"]);
     expect(groups[1]).toEqual({
       key: "other",

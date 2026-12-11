@@ -12,7 +12,7 @@ const INVALID_DIR_NAME_RE = /[/\\\0]/;
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json() as { dir_name?: unknown };
+    const body = (await req.json()) as { dir_name?: unknown };
     const dirName = typeof body.dir_name === "string" ? body.dir_name.trim() : "";
 
     if (!dirName) {

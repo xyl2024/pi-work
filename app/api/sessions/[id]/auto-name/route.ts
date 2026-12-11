@@ -45,9 +45,7 @@ interface JsonlEntry {
   };
 }
 
-function extractFirstUserText(
-  filePath: string,
-): { text: string; provider: string | null; modelId: string | null } {
+function extractFirstUserText(filePath: string): { text: string; provider: string | null; modelId: string | null } {
   let text = "";
   let provider: string | null = null;
   let modelId: string | null = null;
@@ -99,10 +97,7 @@ function cleanupName(raw: string): string {
     .trim();
 }
 
-export async function POST(
-  _req: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const startedAt = Date.now();
   log.debug("auto-name requested", { id });
@@ -120,10 +115,7 @@ export async function POST(
         id,
         durationMs: elapsedMs(startedAt),
       });
-      return NextResponse.json(
-        { error: "No usable user message found" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "No usable user message found" }, { status: 400 });
     }
 
     const promptText =
@@ -151,19 +143,13 @@ export async function POST(
       );
     } catch (error) {
       log.error("auto-name llm failed", { id, error, durationMs: elapsedMs(startedAt) });
-      return NextResponse.json(
-        { error: `LLM call failed: ${String(error)}` },
-        { status: 500 },
-      );
+      return NextResponse.json({ error: `LLM call failed: ${String(error)}` }, { status: 500 });
     }
 
     const name = cleanupName(raw);
     if (!name) {
       log.warn("auto-name model returned empty", { id, durationMs: elapsedMs(startedAt) });
-      return NextResponse.json(
-        { error: "Model returned an empty name" },
-        { status: 502 },
-      );
+      return NextResponse.json({ error: "Model returned an empty name" }, { status: 502 });
     }
 
     log.info("auto-name completed", {

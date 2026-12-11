@@ -1,8 +1,6 @@
 import { isRecord, type McpServerInput } from "./mcp";
 
-export type McpImportResult =
-  | { ok: true; servers: McpServerInput[] }
-  | { ok: false; error: string };
+export type McpImportResult = { ok: true; servers: McpServerInput[] } | { ok: false; error: string };
 
 function normalizeEntry(
   name: string,
@@ -50,9 +48,7 @@ function normalizeEntry(
       headers[key] = value;
     }
   }
-  const bearerToken = typeof entry.bearerToken === "string" && entry.bearerToken !== ""
-    ? entry.bearerToken
-    : null;
+  const bearerToken = typeof entry.bearerToken === "string" && entry.bearerToken !== "" ? entry.bearerToken : null;
   return {
     ok: true,
     value: { name, type: "remote", url: entry.url, bearerToken, headers },

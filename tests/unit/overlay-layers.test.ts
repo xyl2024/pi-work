@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  OVERLAY_LAYERS,
-  resolveTopOverlay,
-  type OverlayLayerId,
-} from "@/lib/shared/overlay-layers";
+import { OVERLAY_LAYERS, resolveTopOverlay, type OverlayLayerId } from "@/lib/shared/overlay-layers";
 
 function open(...layers: OverlayLayerId[]) {
   return {
@@ -64,9 +60,7 @@ describe("resolveTopOverlay", () => {
 describe("resolveTopOverlay scope", () => {
   it("keeps the drawer and the panel overlay out of the wide layout", () => {
     expect(resolveTopOverlay(open("panelOverlay", "sidebarDrawer"), "wide")).toBe(null);
-    expect(resolveTopOverlay(open("panelOverlay", "sidebarDrawer", "mainView"), "wide")).toBe(
-      "mainView",
-    );
+    expect(resolveTopOverlay(open("panelOverlay", "sidebarDrawer", "mainView"), "wide")).toBe("mainView");
     expect(resolveTopOverlay(open("sidebarDrawer", "settings"), "wide")).toBe("settings");
   });
 

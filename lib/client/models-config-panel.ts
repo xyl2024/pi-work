@@ -64,8 +64,7 @@ import { OAUTH_LOGIN_IDLE } from "./oauth-login";
 export const MODELS_CONFIG_ROOT_PAGE: ModelsConfigPage = { kind: "root" };
 
 export type ModelsConfigPendingDelete =
-  | { kind: "provider"; name: string }
-  | { kind: "model"; providerName: string; index: number };
+  { kind: "provider"; name: string } | { kind: "model"; providerName: string; index: number };
 
 export interface ModelsConfigDeleteConfirm {
   titleKey: string;
@@ -128,8 +127,10 @@ const INITIAL: ModelsConfigViewState = {
 };
 
 export function selectModelsConfigDirty(state: ModelsConfigViewState): boolean {
-  return Object.entries(state.providerNames).some(([name, text]) => text.trim() !== name)
-    || isModelsConfigDirty({ config: state.config, baseline: state.baseline });
+  return (
+    Object.entries(state.providerNames).some(([name, text]) => text.trim() !== name) ||
+    isModelsConfigDirty({ config: state.config, baseline: state.baseline })
+  );
 }
 
 function renamedProviders(state: ModelsConfigViewState): string[] {
@@ -158,9 +159,7 @@ function draftEdit(patch: Partial<ModelsConfigViewState>): Partial<ModelsConfigV
 const PROVIDER_DELETE_DESCRIPTION = 'Delete "{name}" and its {n} model definitions? This takes effect after saving.';
 const MODEL_DELETE_DESCRIPTION = 'Delete model "{name}"? This takes effect after saving.';
 
-export function selectModelsConfigDeleteConfirm(
-  state: ModelsConfigViewState,
-): ModelsConfigDeleteConfirm | null {
+export function selectModelsConfigDeleteConfirm(state: ModelsConfigViewState): ModelsConfigDeleteConfirm | null {
   const pending = state.pendingDelete;
   if (!pending) return null;
   if (pending.kind === "provider") {
@@ -192,12 +191,13 @@ export function selectModelsConfigSaveState(state: ModelsConfigViewState): MainV
   };
 }
 
-export function selectModelsConfigProblem(
-  state: ModelsConfigViewState,
-): ModelsConfigProblem | null {
+export function selectModelsConfigProblem(state: ModelsConfigViewState): ModelsConfigProblem | null {
   for (const [name, text] of Object.entries(state.providerNames)) {
     if (!text.trim()) {
-      return modelsConfigProblemAt("provider-name", "Provider name cannot be empty", { providerName: name, index: null });
+      return modelsConfigProblemAt("provider-name", "Provider name cannot be empty", {
+        providerName: name,
+        index: null,
+      });
     }
   }
   const claimed = new Map<string, string>();
@@ -205,7 +205,10 @@ export function selectModelsConfigProblem(
     const nextName = (state.providerNames[name] ?? name).trim();
     const owner = claimed.get(nextName);
     if (owner !== undefined) {
-      return modelsConfigProblemAt("provider-name-conflict", "Name already exists", { providerName: name, index: null });
+      return modelsConfigProblemAt("provider-name-conflict", "Name already exists", {
+        providerName: name,
+        index: null,
+      });
     }
     claimed.set(nextName, name);
   }
@@ -287,11 +290,7 @@ function openPanelPage(page: ModelsConfigPage): void {
   replacePages([MODELS_CONFIG_ROOT_PAGE, page]);
 }
 
-function renameProviderPage(
-  pages: readonly ModelsConfigPage[],
-  oldName: string,
-  newName: string,
-): ModelsConfigPage[] {
+function renameProviderPage(pages: readonly ModelsConfigPage[], oldName: string, newName: string): ModelsConfigPage[] {
   return pages.map((page) => {
     if (page.kind === "provider" && page.name === oldName) return { kind: "provider", name: newName };
     if (page.kind === "model" && page.providerName === oldName) return { ...page, providerName: newName };
@@ -462,7 +461,17 @@ export async function saveModelsConfig(): Promise<{ ok: boolean; error?: string 
         if (r.ok) modelsConfigPanel.patch({ defaultModel: nextDefault });
       });
     }
-    scope.patch({ config, rawEdit, providerRawEdit, providerNames, selected, saving: false, savedOk: true, saveError: null, baseline: payload });
+    scope.patch({
+      config,
+      rawEdit,
+      providerRawEdit,
+      providerNames,
+      selected,
+      saving: false,
+      savedOk: true,
+      saveError: null,
+      baseline: payload,
+    });
     replacePages(pages);
     setTimeout(() => modelsConfigPanel.patch({ savedOk: false }), 2000);
     return { ok: true };
@@ -473,10 +482,7 @@ export async function saveModelsConfig(): Promise<{ ok: boolean; error?: string 
   }
 }
 
-export function selectModelsConfigProvider(
-  name: string,
-  kind: ModelsConfigProviderKind = "custom",
-): void {
+export function selectModelsConfigProvider(name: string, kind: ModelsConfigProviderKind = "custom"): void {
   modelsConfigPanel.patch({ selected: { name, kind }, rawEdit: null, providerRawEdit: null });
   if (modelsConfigPanel.currentPage().kind !== "root") modelsConfigPanel.resetPages();
 }
@@ -620,13 +626,15 @@ function deleteModelsConfigProvider(name: string): void {
   const state = modelsConfigPanel.get();
   const providerNames = { ...state.providerNames };
   delete providerNames[name];
-  modelsConfigPanel.patch(draftEdit({
-    providerNames,
-    config: withoutProvider(state.config, name),
-    rawEdit: null,
-    providerRawEdit: null,
-    selected: state.selected?.name === name ? null : state.selected,
-  }));
+  modelsConfigPanel.patch(
+    draftEdit({
+      providerNames,
+      config: withoutProvider(state.config, name),
+      rawEdit: null,
+      providerRawEdit: null,
+      selected: state.selected?.name === name ? null : state.selected,
+    }),
+  );
   modelsConfigPanel.resetPages();
 }
 
@@ -642,29 +650,20 @@ export function addModelsConfigModel(providerName: string): void {
   modelsConfigPanel.patch({ rawEdit: null });
 }
 
-export function addModelsConfigModelFromCatalog(
-  providerName: string,
-  source: RuntimeModelInfo,
-): void {
-  const { config, index } = withAddedModelFromCatalog(
-    modelsConfigPanel.get().config,
-    providerName,
-    source,
-  );
+export function addModelsConfigModelFromCatalog(providerName: string, source: RuntimeModelInfo): void {
+  const { config, index } = withAddedModelFromCatalog(modelsConfigPanel.get().config, providerName, source);
   modelsConfigPanel.patch(draftEdit({ config }));
   openPanelPage({ kind: "model", providerName, index });
   modelsConfigPanel.patch({ rawEdit: null });
 }
 
-export function fillModelsConfigModelFromCatalog(
-  providerName: string,
-  index: number,
-  source: RuntimeModelInfo,
-): void {
+export function fillModelsConfigModelFromCatalog(providerName: string, index: number, source: RuntimeModelInfo): void {
   const state = modelsConfigPanel.get();
-  modelsConfigPanel.patch(draftEdit({
-    config: withModelFromCatalog(state.config, providerName, index, source),
-  }));
+  modelsConfigPanel.patch(
+    draftEdit({
+      config: withModelFromCatalog(state.config, providerName, index, source),
+    }),
+  );
   openPanelPage({ kind: "model", providerName, index });
 }
 
@@ -683,12 +682,12 @@ export function updateModelsConfigRawEdit(text: string): void {
   const rawEdit = state.rawEdit;
   if (!rawEdit) return;
   const parsed = parseModelEntryJson(text);
-  modelsConfigPanel.patch(draftEdit({
-    rawEdit: { ...rawEdit, text },
-    config: parsed.ok
-      ? withModel(state.config, rawEdit.providerName, rawEdit.index, parsed.model)
-      : state.config,
-  }));
+  modelsConfigPanel.patch(
+    draftEdit({
+      rawEdit: { ...rawEdit, text },
+      config: parsed.ok ? withModel(state.config, rawEdit.providerName, rawEdit.index, parsed.model) : state.config,
+    }),
+  );
 }
 
 export function applyModelsConfigRawEdit(): void {
@@ -703,12 +702,12 @@ export function cancelModelsConfigRawEdit(): void {
   const rawEdit = state.rawEdit;
   if (!rawEdit) return;
   const parsed = parseModelEntryJson(rawEdit.originalJson);
-  modelsConfigPanel.patch(draftEdit({
-    rawEdit: null,
-    config: parsed.ok
-      ? withModel(state.config, rawEdit.providerName, rawEdit.index, parsed.model)
-      : state.config,
-  }));
+  modelsConfigPanel.patch(
+    draftEdit({
+      rawEdit: null,
+      config: parsed.ok ? withModel(state.config, rawEdit.providerName, rawEdit.index, parsed.model) : state.config,
+    }),
+  );
 }
 
 export function beginModelsConfigProviderRawEdit(providerName: string, text: string): void {
@@ -720,12 +719,12 @@ export function updateModelsConfigProviderRawEdit(text: string): void {
   const providerRawEdit = state.providerRawEdit;
   if (!providerRawEdit) return;
   const parsed = parseProviderEntryJson(text);
-  modelsConfigPanel.patch(draftEdit({
-    providerRawEdit: { ...providerRawEdit, text },
-    config: parsed.ok
-      ? withProvider(state.config, providerRawEdit.providerName, parsed.provider)
-      : state.config,
-  }));
+  modelsConfigPanel.patch(
+    draftEdit({
+      providerRawEdit: { ...providerRawEdit, text },
+      config: parsed.ok ? withProvider(state.config, providerRawEdit.providerName, parsed.provider) : state.config,
+    }),
+  );
 }
 
 export function applyModelsConfigProviderRawEdit(): void {
@@ -740,10 +739,10 @@ export function cancelModelsConfigProviderRawEdit(): void {
   const providerRawEdit = state.providerRawEdit;
   if (!providerRawEdit) return;
   const parsed = parseProviderEntryJson(providerRawEdit.originalJson);
-  modelsConfigPanel.patch(draftEdit({
-    providerRawEdit: null,
-    config: parsed.ok
-      ? withProvider(state.config, providerRawEdit.providerName, parsed.provider)
-      : state.config,
-  }));
+  modelsConfigPanel.patch(
+    draftEdit({
+      providerRawEdit: null,
+      config: parsed.ok ? withProvider(state.config, providerRawEdit.providerName, parsed.provider) : state.config,
+    }),
+  );
 }

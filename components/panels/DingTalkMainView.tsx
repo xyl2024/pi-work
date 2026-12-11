@@ -59,13 +59,7 @@ interface Entry {
   run: () => void;
 }
 
-export function DingTalkMainView({
-  onExit,
-  visible = true,
-}: {
-  onExit?: () => void;
-  visible?: boolean;
-}) {
+export function DingTalkMainView({ onExit, visible = true }: { onExit?: () => void; visible?: boolean }) {
   const { t } = useI18n();
   const { view } = useDingTalkPanel();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -102,11 +96,7 @@ export function DingTalkMainView({
           }}
         >
           {phase === "error" && (
-            <MainViewState
-              phase="error"
-              errorMessage={view.loadError}
-              onRetry={reloadDingTalkStatus}
-            />
+            <MainViewState phase="error" errorMessage={view.loadError} onRetry={reloadDingTalkStatus} />
           )}
           {phase === "loading" && <MainViewState phase="loading" skeletonRows={2} />}
           {phase === "ready" && view.status !== null && (
@@ -144,9 +134,7 @@ function AuthStatus({
 
   return (
     <>
-      <div style={{ fontSize: 13, color: "var(--text)" }}>
-        {t(dingtalkAuthLabelKey(status.phase))}
-      </div>
+      <div style={{ fontSize: 13, color: "var(--text)" }}>{t(dingtalkAuthLabelKey(status.phase))}</div>
       {status.phase === "not-installed" && <InstallCommand />}
       {status.phase === "signed-out" && (
         <>
@@ -171,9 +159,7 @@ function AuthStatus({
             expiresAt={status.account.expiresAt}
           />
           {status.tokenExpired && (
-            <div style={{ fontSize: 12, color: "var(--warning)" }}>
-              {t(dingtalkTokenLabelKey("expired"))}
-            </div>
+            <div style={{ fontSize: 12, color: "var(--warning)" }}>{t(dingtalkTokenLabelKey("expired"))}</div>
           )}
           <IdentityPicker profiles={profiles} />
           <Actions
@@ -206,9 +192,7 @@ function LoginFlow({ login, acting }: { login: DingTalkLoginState; acting: boole
   if (!login.pending) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ fontSize: 12, color: "var(--warning)" }}>
-          {t("dingtalk.loginFailed", { code })}
-        </div>
+        <div style={{ fontSize: 12, color: "var(--warning)" }}>{t("dingtalk.loginFailed", { code })}</div>
         {login.detail !== null && <pre style={SHELL}>{login.detail}</pre>}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <MainViewPrimaryButton onClick={() => void signInToDingTalk()} disabled={acting}>
@@ -249,9 +233,7 @@ function LoginFlow({ login, acting }: { login: DingTalkLoginState; acting: boole
         </pre>
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <MainViewGhostButton onClick={cancelDingTalkLogin}>
-          {t("dingtalk.loginCancel")}
-        </MainViewGhostButton>
+        <MainViewGhostButton onClick={cancelDingTalkLogin}>{t("dingtalk.loginCancel")}</MainViewGhostButton>
       </div>
     </div>
   );
@@ -303,9 +285,7 @@ function Actions({
           </MainViewDangerTextButton>
         )}
       </div>
-      {actionError !== null && (
-        <div style={MUTED}>{t(dingtalkActionErrorKey(actionError))}</div>
-      )}
+      {actionError !== null && <div style={MUTED}>{t(dingtalkActionErrorKey(actionError))}</div>}
       {actionDetail !== null && <pre style={SHELL}>{actionDetail}</pre>}
     </div>
   );
@@ -317,9 +297,7 @@ function UnreadableDetail({ status }: { status: DingTalkAuthStatus }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={MUTED}>{t("dingtalk.unreadableHint")}</div>
-      <pre style={SHELL}>
-        {[status.reason, status.detail].filter((line) => line !== null).join("\n")}
-      </pre>
+      <pre style={SHELL}>{[status.reason, status.detail].filter((line) => line !== null).join("\n")}</pre>
     </div>
   );
 }
@@ -328,11 +306,7 @@ function OutdatedVersion({ version }: { version: DingTalkDwsVersion }) {
   const { t } = useI18n();
   if (version.current === null) return null;
 
-  return (
-    <div style={MUTED}>
-      {t("dingtalk.dwsOutdated", { current: version.current, required: version.required })}
-    </div>
-  );
+  return <div style={MUTED}>{t("dingtalk.dwsOutdated", { current: version.current, required: version.required })}</div>;
 }
 
 function InstallCommand() {
@@ -369,9 +343,7 @@ function InstallCommand() {
         >
           {DINGTALK_DWS_INSTALL_COMMAND}
         </code>
-        <MainViewGhostButton onClick={() => void copy()}>
-          {copied ? t("Copied") : t("Copy")}
-        </MainViewGhostButton>
+        <MainViewGhostButton onClick={() => void copy()}>{copied ? t("Copied") : t("Copy")}</MainViewGhostButton>
       </div>
       <div style={MUTED}>{t("dingtalk.installHint")}</div>
     </div>
@@ -395,9 +367,7 @@ function AccountLine({
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       {identity !== "" && <div style={MUTED}>{identity}</div>}
       {expires !== null && !Number.isNaN(expires) && (
-        <div style={MUTED}>
-          {t("dingtalk.tokenExpiresAt", { at: new Date(expires).toLocaleString() })}
-        </div>
+        <div style={MUTED}>{t("dingtalk.tokenExpiresAt", { at: new Date(expires).toLocaleString() })}</div>
       )}
     </div>
   );

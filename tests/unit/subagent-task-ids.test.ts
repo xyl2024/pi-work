@@ -58,7 +58,8 @@ describe("per-session task ids", () => {
     const first = createSubagentTask({ ...seed, parentSessionId: "parent-a" });
     createSubagentTask({ ...seed, parentSessionId: "parent-a" });
 
-    getSubagentDb().prepare("DELETE FROM subagent_tasks WHERE parent_session_id = ? AND task_id = ?")
+    getSubagentDb()
+      .prepare("DELETE FROM subagent_tasks WHERE parent_session_id = ? AND task_id = ?")
       .run("parent-a", first.taskId);
 
     expect(listSubagentTasks("parent-a")).toHaveLength(1);
@@ -103,10 +104,14 @@ describe("task id migration", () => {
     expect(listSubagentTasks("parent-legacy")).toHaveLength(3);
     expect(getSubagentTask("parent-legacy", "2")).toMatchObject({ status: "completed" });
 
-    const key = (getSubagentDb().prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{
-      name: string;
-      pk: number;
-    }>).filter((column) => column.pk > 0).map((column) => column.name);
+    const key = (
+      getSubagentDb().prepare("PRAGMA table_info(subagent_tasks)").all() as Array<{
+        name: string;
+        pk: number;
+      }>
+    )
+      .filter((column) => column.pk > 0)
+      .map((column) => column.name);
     expect(key.sort()).toEqual(["parent_session_id", "task_id"]);
 
     expect(createSubagentTask({ ...seed, parentSessionId: "parent-legacy" }).taskId).toBe("0004");

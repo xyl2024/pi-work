@@ -1,7 +1,4 @@
-import type {
-  ContextCompositionBucket,
-  ContextCompositionLeafCount,
-} from "./context-composition";
+import type { ContextCompositionBucket, ContextCompositionLeafCount } from "./context-composition";
 
 export interface ContextCompositionRow {
   id: string;

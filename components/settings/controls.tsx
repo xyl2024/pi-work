@@ -23,7 +23,11 @@ export function Field({
     <div className={styles.field}>
       <label className={styles.fieldLabel}>{label}</label>
       {children}
-      {error && <span role="alert" className={`${styles.fieldMessage} ${styles.fieldError}`}>{error}</span>}
+      {error && (
+        <span role="alert" className={`${styles.fieldMessage} ${styles.fieldError}`}>
+          {error}
+        </span>
+      )}
       {hint && <span className={styles.fieldMessage}>{hint}</span>}
     </div>
   );
@@ -129,14 +133,32 @@ export function SecretTextInput({
           className={styles.revealButton}
         >
           {visible ? (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 16.89 1 12a18.45 18.45 0 0 1 5.06-6.94" />
               <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.11 11 8a18.5 18.5 0 0 1-2.16 3.19" />
               <path d="M14.12 14.12A3 3 0 0 1 9.88 9.88" />
               <path d="M1 1l22 22" />
             </svg>
           ) : (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12Z" />
               <circle cx="12" cy="12" r="3" />
             </svg>
@@ -156,7 +178,15 @@ export function NumInput({
   onChange: (v: string) => void;
   placeholder?: string;
 }) {
-  return <input type="number" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={styles.input} />;
+  return (
+    <input
+      type="number"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={styles.input}
+    />
+  );
 }
 
 export function Select({
@@ -186,11 +216,19 @@ export function Select({
       className={styles.input}
       style={{ color: value ? "var(--text)" : "var(--text-dim)", ...style }}
     >
-      {!required && <option value="">— {t("inherit")} / {t("none")} —</option>}
+      {!required && (
+        <option value="">
+          — {t("inherit")} / {t("none")} —
+        </option>
+      )}
       {options.map((o) => {
         const optionValue = typeof o === "string" ? o : o.value;
         const optionLabel = typeof o === "string" ? o : o.label;
-        return <option key={optionValue} value={optionValue}>{optionLabel}</option>;
+        return (
+          <option key={optionValue} value={optionValue}>
+            {optionLabel}
+          </option>
+        );
       })}
     </select>
   );
@@ -207,7 +245,12 @@ export function Check({
 }) {
   return (
     <label className={styles.check}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className={styles.checkbox} />
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className={styles.checkbox}
+      />
       {label}
     </label>
   );
@@ -240,7 +283,9 @@ export function GroupedSelect({
       {groups.map((group) => (
         <optgroup key={group.label} label={group.label}>
           {group.options.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
           ))}
         </optgroup>
       ))}
@@ -252,7 +297,13 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return <div className={styles.sectionTitle}>{children}</div>;
 }
 
-export function IconField({ value, onChange }: { value: string | undefined; onChange: (v: string | undefined) => void }) {
+export function IconField({
+  value,
+  onChange,
+}: {
+  value: string | undefined;
+  onChange: (v: string | undefined) => void;
+}) {
   const { t } = useI18n();
   return (
     <Field label={t("Icon")} hint={t("Icon source hint")}>
@@ -293,7 +344,15 @@ export function PrimaryButton({ children, onClick, disabled, title, ariaLabel, t
   );
 }
 
-export function SecondaryButton({ children, onClick, disabled, title, ariaLabel, type = "button", style }: ButtonProps) {
+export function SecondaryButton({
+  children,
+  onClick,
+  disabled,
+  title,
+  ariaLabel,
+  type = "button",
+  style,
+}: ButtonProps) {
   return (
     <Tooltip content={title}>
       <button
@@ -393,7 +452,9 @@ export function TextArea({
       placeholder={placeholder}
       disabled={disabled}
       spellCheck={false}
-      className={[styles.input, styles.textarea, mono ? styles.mono : "", invalid ? styles.invalid : ""].filter(Boolean).join(" ")}
+      className={[styles.input, styles.textarea, mono ? styles.mono : "", invalid ? styles.invalid : ""]
+        .filter(Boolean)
+        .join(" ")}
       style={style}
     />
   );

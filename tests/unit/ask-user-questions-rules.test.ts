@@ -126,21 +126,18 @@ describe("recommendation suffix normalization", () => {
   });
 
   it("lights up a suffix-only recommendation with no reason", () => {
-    expect(
-      resolveOptionRecommendation({ label: "src (Recommended)", description: "a" }),
-    ).toEqual({ label: "src", recommended: true, reason: null });
+    expect(resolveOptionRecommendation({ label: "src (Recommended)", description: "a" })).toEqual({
+      label: "src",
+      recommended: true,
+      reason: null,
+    });
   });
 
   it("does not fold a recommendation into the answer", () => {
     const q = question();
     expect(optionIsRecommended(q.options[0])).toBe(true);
     expect(optionIsRecommended(q.options[1])).toBe(false);
-    expect(
-      hasUnansweredRequired(
-        [q],
-        [{ questionIndex: 0, selectedLabels: [], otherText: null }],
-      ),
-    ).toBe(true);
+    expect(hasUnansweredRequired([q], [{ questionIndex: 0, selectedLabels: [], otherText: null }])).toBe(true);
   });
 });
 
@@ -150,9 +147,7 @@ describe("sanitizeAskUserQuestionAnswers", () => {
       [question()],
       [{ questionIndex: 0, selectedLabels: ["src", "not-an-option"], otherText: null }],
     );
-    expect(sanitized).toEqual([
-      { questionIndex: 0, selectedLabels: ["src"], otherText: null },
-    ]);
+    expect(sanitized).toEqual([{ questionIndex: 0, selectedLabels: ["src"], otherText: null }]);
   });
 
   it("fills in a skipped question and trims the Other text", () => {

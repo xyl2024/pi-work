@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type Locale } from "@/hooks/useI18n";
-import {
-  PickerTrigger,
-  PopoverPortal,
-  useControllableOpen,
-  useDismissableLayer,
-} from "@/components/ui/popover";
+import { PickerTrigger, PopoverPortal, useControllableOpen, useDismissableLayer } from "@/components/ui/popover";
 
 export interface TimeValue {
   h: number;
@@ -71,9 +66,7 @@ function formatTime(t: TimeValue, format: "24h" | "12h", locale: Locale): string
   if (format === "24h") return `${pad(t.h)}:${pad(t.m)}`;
   const isAm = t.h < 12;
   const h12 = to12Hour(t.h);
-  const suffix = isAm
-    ? (locale === "zh" ? "上午" : "AM")
-    : (locale === "zh" ? "下午" : "PM");
+  const suffix = isAm ? (locale === "zh" ? "上午" : "AM") : locale === "zh" ? "下午" : "PM";
   return `${pad(h12)}:${pad(t.m)} ${suffix}`;
 }
 
@@ -127,9 +120,7 @@ export function TimePicker({
 
   const current = value ?? null;
   const hourList = format === "12h" ? hours12 : hours24;
-  const hourIdx = current
-    ? (format === "12h" ? to12Hour(current.h) - 1 : current.h)
-    : -1;
+  const hourIdx = current ? (format === "12h" ? to12Hour(current.h) - 1 : current.h) : -1;
   const minIdx = current ? Math.min(minutesArr.length - 1, Math.round(current.m / minuteStep)) : -1;
   const isPm = current ? current.h >= 12 : false;
 
@@ -270,17 +261,8 @@ export function TimePicker({
                 flexShrink: 0,
               }}
             >
-              <SegmentButton
-                active={!isPm}
-                onClick={() => toggleAmPm(false)}
-                label={t("AM")}
-              />
-              <SegmentButton
-                active={isPm}
-                onClick={() => toggleAmPm(true)}
-                label={t("PM")}
-                borderTop
-              />
+              <SegmentButton active={!isPm} onClick={() => toggleAmPm(false)} label={t("AM")} />
+              <SegmentButton active={isPm} onClick={() => toggleAmPm(true)} label={t("PM")} borderTop />
             </div>
           )}
         </div>
@@ -452,12 +434,24 @@ function ColumnWheel({
     const baseIdx = selectedIndex >= 0 ? selectedIndex : 0;
     let next: number | null = null;
     switch (e.key) {
-      case "ArrowDown": next = Math.min(items.length - 1, baseIdx + 1); break;
-      case "ArrowUp":   next = Math.max(0, baseIdx - 1); break;
-      case "PageDown":  next = Math.min(items.length - 1, baseIdx + Math.max(1, Math.floor(VISIBLE_ITEMS / 2))); break;
-      case "PageUp":    next = Math.max(0, baseIdx - Math.max(1, Math.floor(VISIBLE_ITEMS / 2))); break;
-      case "Home":      next = 0; break;
-      case "End":       next = items.length - 1; break;
+      case "ArrowDown":
+        next = Math.min(items.length - 1, baseIdx + 1);
+        break;
+      case "ArrowUp":
+        next = Math.max(0, baseIdx - 1);
+        break;
+      case "PageDown":
+        next = Math.min(items.length - 1, baseIdx + Math.max(1, Math.floor(VISIBLE_ITEMS / 2)));
+        break;
+      case "PageUp":
+        next = Math.max(0, baseIdx - Math.max(1, Math.floor(VISIBLE_ITEMS / 2)));
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = items.length - 1;
+        break;
       default:
         return;
     }
@@ -497,7 +491,8 @@ function ColumnWheel({
         aria-hidden
         style={{
           position: "absolute",
-          left: 4, right: 4,
+          left: 4,
+          right: 4,
           top: MIDDLE_TOP,
           height: ITEM_HEIGHT,
           borderRadius: "var(--radius-sm)",
@@ -518,10 +513,8 @@ function ColumnWheel({
           paddingTop: MIDDLE_TOP,
           paddingBottom: MIDDLE_TOP,
           overscrollBehavior: "contain",
-          maskImage:
-            "linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%)",
+          maskImage: "linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%)",
         }}
       >
         {items.map((it, idx) => {

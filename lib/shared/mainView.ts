@@ -112,18 +112,7 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
     commands: [
       {
         labelKey: "Open management",
-        keywords: [
-          "open management",
-          "open api",
-          "api",
-          "token",
-          "curl",
-          "h5",
-          "开放",
-          "开放管理",
-          "开放接口",
-          "接口",
-        ],
+        keywords: ["open management", "open api", "api", "token", "curl", "h5", "开放", "开放管理", "开放接口", "接口"],
       },
     ],
   },
@@ -146,9 +135,7 @@ export const MAIN_VIEW_SPECS: readonly MainViewSpec[] = Object.values(MAIN_VIEW_
 
 export const MAIN_VIEW_KINDS: readonly MainViewKind[] = MAIN_VIEW_SPECS.map((spec) => spec.kind);
 
-export type MainViewState =
-  | { active: "chat" }
-  | { active: MainViewKind; returnPanelMode: PanelMode };
+export type MainViewState = { active: "chat" } | { active: MainViewKind; returnPanelMode: PanelMode };
 
 export type MainViewAction =
   | { type: "enter"; kind: MainViewKind; panelMode: PanelMode }
@@ -160,10 +147,7 @@ export function createMainViewState(): MainViewState {
   return { active: "chat" };
 }
 
-export function mainViewReducer(
-  state: MainViewState,
-  action: MainViewAction,
-): MainViewState {
+export function mainViewReducer(state: MainViewState, action: MainViewAction): MainViewState {
   switch (action.type) {
     case "enter":
       return { active: action.kind, returnPanelMode: action.panelMode };

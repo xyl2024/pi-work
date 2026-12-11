@@ -48,7 +48,9 @@
   color: var(--text-muted);
   font-size: 12px;
   cursor: pointer;
-  transition: border-color var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard);
+  transition:
+    border-color var(--dur-base) var(--ease-standard),
+    color var(--dur-base) var(--ease-standard);
 }
 
 .startPoint:hover {

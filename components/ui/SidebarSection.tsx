@@ -76,8 +76,14 @@ export function SidebarSection({
           }}
         >
           <svg
-            width="9" height="9" viewBox="0 0 10 10" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+            width="9"
+            height="9"
+            viewBox="0 0 10 10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             style={{
               flexShrink: 0,
               transform: open ? "rotate(90deg)" : "none",
@@ -88,11 +94,7 @@ export function SidebarSection({
           </svg>
           {title}
         </button>
-        {actions && (
-          <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
-            {actions}
-          </div>
-        )}
+        {actions && <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{actions}</div>}
       </div>
       {mounted &&
         (isFixedHeight ? (

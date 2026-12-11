@@ -11,13 +11,7 @@ interface MainViewBackSlot {
 
 const MainViewBackContext = createContext<MainViewBackSlot | null>(null);
 
-export function MainViewBackProvider({
-  onBack,
-  children,
-}: {
-  onBack: (() => void) | null;
-  children: ReactNode;
-}) {
+export function MainViewBackProvider({ onBack, children }: { onBack: (() => void) | null; children: ReactNode }) {
   const value = useMemo(() => (onBack === null ? null : { onBack }), [onBack]);
   if (value === null) return <>{children}</>;
   return <MainViewBackContext.Provider value={value}>{children}</MainViewBackContext.Provider>;

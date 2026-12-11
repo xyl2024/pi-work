@@ -100,9 +100,7 @@ describe("SandboxPolicySelect", () => {
 
   it("shows the policy without offering a menu when the caller owns it", async () => {
     const onChange = vi.fn();
-    await render(
-      createElement(SandboxPolicySelect, { value: POLICY, onChange, readOnly: true }),
-    );
+    await render(createElement(SandboxPolicySelect, { value: POLICY, onChange, readOnly: true }));
 
     expect(trigger().getAttribute("aria-label")).toBe("Sandbox mode: Write this project");
     expect(trigger().getAttribute("aria-disabled")).toBe("true");
@@ -156,9 +154,7 @@ describe("SandboxPolicySelect", () => {
     click(trigger());
 
     expect(modeButton("Read-only").disabled).toBe(false);
-    expect(container.textContent).toContain(
-      "Partial enforcement: writes outside this project can still get through.",
-    );
+    expect(container.textContent).toContain("Partial enforcement: writes outside this project can still get through.");
   });
 
   it("paints no hover state through pointer handlers", async () => {

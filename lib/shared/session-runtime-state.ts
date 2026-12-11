@@ -103,9 +103,7 @@ export interface SessionRuntimeState {
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
 }
 
-export function createSessionRuntimeState(
-  overrides: Partial<SessionRuntimeState> = {},
-): SessionRuntimeState {
+export function createSessionRuntimeState(overrides: Partial<SessionRuntimeState> = {}): SessionRuntimeState {
   return {
     agentRunning: false,
     isCompacting: false,
@@ -138,10 +136,7 @@ export function createSessionRuntimeState(
   };
 }
 
-export function adoptDiskTranscript(
-  current: AgentMessage[],
-  disk: AgentMessage[],
-): AgentMessage[] {
+export function adoptDiskTranscript(current: AgentMessage[], disk: AgentMessage[]): AgentMessage[] {
   if (current.length <= disk.length) return disk;
   return [...disk, ...current.slice(disk.length)];
 }
@@ -151,9 +146,10 @@ export function patchSessionRuntimeState<K extends keyof SessionRuntimeState>(
   key: K,
   value: StateUpdater<SessionRuntimeState[K]>,
 ): SessionRuntimeState {
-  const resolved = typeof value === "function"
-    ? (value as (previous: SessionRuntimeState[K]) => SessionRuntimeState[K])(state[key])
-    : value;
+  const resolved =
+    typeof value === "function"
+      ? (value as (previous: SessionRuntimeState[K]) => SessionRuntimeState[K])(state[key])
+      : value;
   if (Object.is(resolved, state[key])) return state;
   return { ...state, [key]: resolved };
 }
@@ -263,9 +259,8 @@ export function deriveSessionUiPublish(
     agentRunning: state.agentRunning,
     currentModel: sources.isNew ? sources.newSessionModel : sources.sessionModel,
     thinkingLevel: state.thinkingLevel,
-    toolNames: sources.toolSelection === "all"
-      ? sources.availableTools.map((tool) => tool.name)
-      : sources.toolSelection,
+    toolNames:
+      sources.toolSelection === "all" ? sources.availableTools.map((tool) => tool.name) : sources.toolSelection,
     mainSessionMessages: state.messages,
   };
 }

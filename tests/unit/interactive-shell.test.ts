@@ -125,9 +125,7 @@ describe("shellDisplayName", () => {
   });
 
   it("takes the last segment of a Windows path", () => {
-    expect(
-      shellDisplayName("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
-    ).toBe("powershell.exe");
+    expect(shellDisplayName("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe")).toBe("powershell.exe");
   });
 });
 

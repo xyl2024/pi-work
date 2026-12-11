@@ -53,10 +53,7 @@ export function clearAskUserQuestionPending(toolCallId: string): void {
   publish(withoutPendingAskUserQuestion(snapshot.pending, toolCallId));
 }
 
-export function syncSessionAskUserQuestions(
-  sessionId: string,
-  pendingToolCallIds: Iterable<string>,
-): void {
+export function syncSessionAskUserQuestions(sessionId: string, pendingToolCallIds: Iterable<string>): void {
   publish(withSessionPendingAskUserQuestions(snapshot.pending, sessionId, pendingToolCallIds));
 }
 

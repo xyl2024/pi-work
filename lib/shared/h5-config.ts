@@ -55,10 +55,7 @@ function normalizeModelRef(raw: unknown, index: number): ModelRef {
   const provider = typeof raw.provider === "string" ? raw.provider.trim() : "";
   const modelId = typeof raw.modelId === "string" ? raw.modelId.trim() : "";
   if (!provider || !modelId) {
-    throw new H5ConfigValidationError(
-      "allowedModels",
-      `allowedModels[${index}] requires both provider and modelId`,
-    );
+    throw new H5ConfigValidationError("allowedModels", `allowedModels[${index}] requires both provider and modelId`);
   }
   return { provider, modelId };
 }
@@ -167,10 +164,7 @@ export function h5ConfigProblem(config: H5Config): H5ConfigProblem | null {
   return null;
 }
 
-export function selectAllowedModels<T extends ModelRef>(
-  models: readonly T[],
-  allowed: ModelRef[] | null,
-): T[] {
+export function selectAllowedModels<T extends ModelRef>(models: readonly T[], allowed: ModelRef[] | null): T[] {
   if (allowed === null) return [...models];
   const keys = new Set(allowed.map(modelKey));
   return models.filter((model) => keys.has(modelKey(model)));

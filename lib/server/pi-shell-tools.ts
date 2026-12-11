@@ -19,7 +19,13 @@ import {
 import { WAIT_COMMAND_TOOL_NAME } from "@/lib/shared/wait-command-tool-types";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { SandboxBackends } from "@/lib/server/sandbox/backend";
-import { applySandboxReport, sandboxParameterErrorResult, sandboxRefusalResult, withSandboxNotice, type SandboxCallReport } from "@/lib/server/sandbox/outcome";
+import {
+  applySandboxReport,
+  sandboxParameterErrorResult,
+  sandboxRefusalResult,
+  withSandboxNotice,
+  type SandboxCallReport,
+} from "@/lib/server/sandbox/outcome";
 import {
   SANDBOX_ESCALATION_PARAMETERS,
   SANDBOX_ESCALATION_TOOL_NOTE,
@@ -74,7 +80,11 @@ export interface ShellToolOptions {
   escalation?: EscalationAsker | null;
 }
 
-function withHandover(builder: ShellDefinitionBuilder, createOperations: ShellOperationsFactory, options: ShellToolOptions): ShellToolDefinition {
+function withHandover(
+  builder: ShellDefinitionBuilder,
+  createOperations: ShellOperationsFactory,
+  options: ShellToolOptions,
+): ShellToolDefinition {
   const blueprint = builder();
   return {
     ...blueprint,
@@ -136,13 +146,16 @@ function handedOffOutputOf(result: ShellToolResult): HandedOffShellOutput | null
   return output.exit_code === HANDOVER_EXIT_CODE ? output : null;
 }
 
-function describeHandover(result: ShellToolResult, job: BackgroundShellJob, timeoutSeconds: number | undefined): ShellToolResult {
+function describeHandover(
+  result: ShellToolResult,
+  job: BackgroundShellJob,
+  timeoutSeconds: number | undefined,
+): ShellToolResult {
   const handed = handedOffOutputOf(result);
   if (!handed) return result;
   const captured = truncateHead((handed.output ?? "").replace(/\s+$/, ""));
-  const truncated = handed.truncated || captured.truncated
-    ? `\n\n(Output truncated. Full output: ${job.outputFile})`
-    : "";
+  const truncated =
+    handed.truncated || captured.truncated ? `\n\n(Output truncated. Full output: ${job.outputFile})` : "";
   const seconds = typeof timeoutSeconds === "number" ? timeoutSeconds : COMMAND_SYNC_WAIT_SECONDS;
   const note = `Command still running after ${seconds} seconds of synchronous waiting; handed off to background job ${job.id}. Use ${WAIT_COMMAND_TOOL_NAME} with job_id "${job.id}" to read new output and get the exit code.`;
   return {

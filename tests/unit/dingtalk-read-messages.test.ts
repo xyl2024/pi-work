@@ -166,13 +166,7 @@ describe("六种读法拼出的 dws 命令", () => {
 
   it("搜消息把关键词、时间范围与游标一起拼上", () => {
     expect(
-      dingtalkMessageSearchArgv(
-        "发布计划",
-        "2026-03-01T00:00:00+08:00",
-        "2026-03-02T00:00:00+08:00",
-        5,
-        "c2",
-      ),
+      dingtalkMessageSearchArgv("发布计划", "2026-03-01T00:00:00+08:00", "2026-03-02T00:00:00+08:00", 5, "c2"),
     ).toEqual([
       "chat",
       "message",
@@ -193,15 +187,7 @@ describe("六种读法拼出的 dws 命令", () => {
   });
 
   it("群成员复用找目标的成员命令", () => {
-    expect(dingtalkGroupMembersArgv("cidA", "")).toEqual([
-      "chat",
-      "group",
-      "members",
-      "--id",
-      "cidA",
-      "-f",
-      "json",
-    ]);
+    expect(dingtalkGroupMembersArgv("cidA", "")).toEqual(["chat", "group", "members", "--id", "cidA", "-f", "json"]);
   });
 });
 
@@ -334,13 +320,14 @@ describe("某个会话最近的记录", () => {
   it("给群名时先解析成唯一的会话 id", async () => {
     const { deps: d, runDws } = deps((argv) => {
       if (isAuth(argv)) return SIGNED_IN;
-      if (argv[0] === "chat" && argv[1] === "search") return ok({ result: [{ title: "项目冲刺", openConversationId: "cidA" }] });
+      if (argv[0] === "chat" && argv[1] === "search")
+        return ok({ result: [{ title: "项目冲刺", openConversationId: "cidA" }] });
       return ok(HISTORY);
     });
     const { details } = await readDingtalkMessages({ read: "history", target: "项目冲刺" }, d);
 
     expect(businessCalls(runDws.mock.calls)).toEqual([
-      'chat search --query 项目冲刺 --limit 20 -f json',
+      "chat search --query 项目冲刺 --limit 20 -f json",
       "chat message list --conversation-id cidA --direction older --limit 20 -f json",
     ]);
     expect(details.conversation?.openConversationId).toBe("cidA");
@@ -442,7 +429,7 @@ describe("dws 的错误原文原样交给模型", () => {
         : {
             exitCode: 3,
             stdout: "",
-            stderr: 'unknown flag: --count\ncategory: validation\nhint: dws chat message list-unread-conversations',
+            stderr: "unknown flag: --count\ncategory: validation\nhint: dws chat message list-unread-conversations",
             notFound: false,
           },
     );
@@ -553,7 +540,10 @@ describe("注册表里的 read_dingtalk_messages", () => {
     for (const query of ["钉钉 读消息", "钉钉 @我", "钉钉 我是谁", "钉钉 群成员"]) {
       const result = await runPiWorkCall({ action: "search", query });
       const matches = "matches" in result.details ? result.details.matches : [];
-      expect(matches.map((match) => match.name), query).toContain("read_dingtalk_messages");
+      expect(
+        matches.map((match) => match.name),
+        query,
+      ).toContain("read_dingtalk_messages");
     }
   });
 

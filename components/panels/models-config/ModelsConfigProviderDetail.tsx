@@ -36,20 +36,28 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
   const selectedProvider = selected?.name ?? null;
   const kind = selected?.kind ?? "custom";
   const provider = kind === "custom" && selectedProvider !== null ? config.providers?.[selectedProvider] : undefined;
-  const oauthProvider = kind === "subscription" ? oauthProviders.find((item) => item.id === selectedProvider) : undefined;
+  const oauthProvider =
+    kind === "subscription" ? oauthProviders.find((item) => item.id === selectedProvider) : undefined;
   const apiKeyProvider = kind === "apiKey" ? apiKeyProviders.find((item) => item.id === selectedProvider) : undefined;
 
   const known =
     selectedProvider !== null &&
-    (kind === "custom" ? provider !== undefined : kind === "subscription" ? oauthProvider !== undefined : apiKeyProvider !== undefined);
+    (kind === "custom"
+      ? provider !== undefined
+      : kind === "subscription"
+        ? oauthProvider !== undefined
+        : apiKeyProvider !== undefined);
 
   if (!known || selectedProvider === null) {
-    const hasProviders = Object.keys(config.providers ?? {}).length > 0
-      || oauthProviders.some((item) => item.loggedIn)
-      || apiKeyProviders.some((item) => item.configured);
+    const hasProviders =
+      Object.keys(config.providers ?? {}).length > 0 ||
+      oauthProviders.some((item) => item.loggedIn) ||
+      apiKeyProviders.some((item) => item.configured);
     return (
       <div className={`${styles.empty} ${styles.welcome}`}>
-        <span className={styles.providerIcon} aria-hidden="true"><ProviderGearIcon size={24} /></span>
+        <span className={styles.providerIcon} aria-hidden="true">
+          <ProviderGearIcon size={24} />
+        </span>
         <span>{t(hasProviders ? "Select a provider" : "Connect your first provider")}</span>
         <button type="button" className={`${styles.button} ${styles.primary}`} onClick={openModelsConfigAddProvider}>
           + {t("Add provider")}
@@ -65,20 +73,22 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
   const visible = models
     .map((model, index) => ({ model, index }))
     .filter(({ model }) => !needle || `${model.name ?? ""} ${model.id}`.toLowerCase().includes(needle));
-  const connected = kind === "subscription" ? oauthProvider!.loggedIn : kind === "apiKey" ? apiKeyProvider!.configured : null;
-  const title = providerNames[selectedProvider] ?? (kind === "subscription"
-    ? oauthProvider!.name
-    : kind === "apiKey"
-      ? apiKeyProvider!.displayName
-      : selectedProvider);
+  const connected =
+    kind === "subscription" ? oauthProvider!.loggedIn : kind === "apiKey" ? apiKeyProvider!.configured : null;
+  const title =
+    providerNames[selectedProvider] ??
+    (kind === "subscription"
+      ? oauthProvider!.name
+      : kind === "apiKey"
+        ? apiKeyProvider!.displayName
+        : selectedProvider);
   const iconId = provider?.icon ?? selectedProvider;
   const modelCount = kind === "custom" ? models.length : kind === "apiKey" ? apiKeyProvider!.modelCount : null;
   const openAuth = () => {
     if (kind === "subscription") openModelsConfigOAuth(selectedProvider);
     if (kind === "apiKey") openModelsConfigApiKey(selectedProvider);
   };
-  const changed =
-    kind === "custom" && selectModelsConfigChangedProviderNames(state).includes(selectedProvider);
+  const changed = kind === "custom" && selectModelsConfigChangedProviderNames(state).includes(selectedProvider);
 
   return (
     <div className={styles.detail}>
@@ -104,9 +114,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                 {t(connected ? "Connected" : "Not connected")}
               </button>
             )}
-            {changed && (
-              <MainViewDot tone="unsaved" label={t("Unsaved changes")} />
-            )}
+            {changed && <MainViewDot tone="unsaved" label={t("Unsaved changes")} />}
           </>
         }
         actions={
@@ -128,7 +136,17 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                     void confirmDelete(() => requestModelsConfigProviderDelete(selectedProvider));
                   }}
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M3 6h18" />
                     <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
                     <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
@@ -159,7 +177,11 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                   className={styles.search}
                 />
               )}
-              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => openModelsConfigAddModelName(selectedProvider)}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.primary}`}
+                onClick={() => openModelsConfigAddModelName(selectedProvider)}
+              >
                 + {t("Add model")}
               </button>
             </div>
@@ -170,9 +192,11 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
               <button
                 type="button"
                 className={styles.button}
-                onClick={() => models.length === 0
-                  ? openModelsConfigAddModelName(selectedProvider)
-                  : setSearch({ key: searchKey, query: "" })}
+                onClick={() =>
+                  models.length === 0
+                    ? openModelsConfigAddModelName(selectedProvider)
+                    : setSearch({ key: searchKey, query: "" })
+                }
               >
                 {t(models.length === 0 ? "Add model" : "Clear search")}
               </button>
@@ -185,15 +209,21 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                   key: `${selectedProvider}:${index}:${model.id}`,
                   model,
                   onOpen: () => openModelsConfigModel(selectedProvider, index),
-                  isDefault: state.defaultModel?.provider === selectedProvider && state.defaultModel.modelId === model.id,
+                  isDefault:
+                    state.defaultModel?.provider === selectedProvider && state.defaultModel.modelId === model.id,
                   onSetDefault: model.id
-                    ? () => { void requestModelsConfigSetDefault(selectedProvider, model.id!); }
+                    ? () => {
+                        void requestModelsConfigSetDefault(selectedProvider, model.id!);
+                      }
                     : undefined,
-                  onTest: model.id ? () => setTestTarget({
-                    provider: selectedProvider,
-                    displayName: title,
-                    modelIds: [model.id],
-                  }) : undefined,
+                  onTest: model.id
+                    ? () =>
+                        setTestTarget({
+                          provider: selectedProvider,
+                          displayName: title,
+                          modelIds: [model.id],
+                        })
+                    : undefined,
                   onRemove: () => {
                     void confirmDelete(() => requestModelsConfigModelDelete(selectedProvider, index));
                   },

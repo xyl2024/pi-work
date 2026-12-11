@@ -36,9 +36,7 @@ export function CollapsiblePanel({ open, durationMs = 180, children, style }: Pr
         ...style,
       }}
     >
-      <div style={{ overflow: "hidden", minHeight: 0 }}>
-        {children}
-      </div>
+      <div style={{ overflow: "hidden", minHeight: 0 }}>{children}</div>
     </div>
   );
 }

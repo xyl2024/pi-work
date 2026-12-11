@@ -1,11 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { dataPath } from "../data-dir";
 import { readJsonSidecar, writeJsonSidecar } from "../json-sidecar";
-import {
-  SchedulerValidationError,
-  validateExecutionConfig,
-  type ExecutionConfigValues,
-} from "../scheduler/store";
+import { SchedulerValidationError, validateExecutionConfig, type ExecutionConfigValues } from "../scheduler/store";
 import {
   DEFAULT_OPEN_API_EXECUTION_CONFIG,
   OPEN_API_THINKING_LEVELS,
@@ -93,10 +89,7 @@ function writeEntry(store: RawStore, cwd: string, entry: OpenManagementEntry): O
   return entry;
 }
 
-function mutateEntry(
-  cwd: string,
-  mutate: (entry: OpenManagementEntry) => OpenManagementEntry,
-): OpenManagementEntry {
+function mutateEntry(cwd: string, mutate: (entry: OpenManagementEntry) => OpenManagementEntry): OpenManagementEntry {
   const store = readRawStore();
   const entry = writeEntry(store, cwd, mutate(ensureEntry(store, cwd)));
   writeRawStore(store);
@@ -150,13 +143,14 @@ export function disableH5Entry(cwd: string): void {
 export function readH5Config(cwd: string): H5Config {
   const h5 = readEntry(cwd)?.h5;
   if (!h5) return defaultH5Config();
-  return { ...h5, toolNames: [...h5.toolNames], allowedModels: h5.allowedModels?.map((model) => ({ ...model })) ?? null };
+  return {
+    ...h5,
+    toolNames: [...h5.toolNames],
+    allowedModels: h5.allowedModels?.map((model) => ({ ...model })) ?? null,
+  };
 }
 
-export function saveH5Config(
-  cwd: string,
-  raw: unknown,
-): { config: H5Config; changed: boolean } {
+export function saveH5Config(cwd: string, raw: unknown): { config: H5Config; changed: boolean } {
   const store = readRawStore();
   const entry = ensureEntry(store, cwd);
   const current = entry.h5;
@@ -224,9 +218,7 @@ function bearerTokenFrom(req: { headers: { get(name: string): string | null } })
   return token.trim();
 }
 
-export function resolveBearerCwd(
-  req: { headers: { get(name: string): string | null } },
-): string | null {
+export function resolveBearerCwd(req: { headers: { get(name: string): string | null } }): string | null {
   const token = bearerTokenFrom(req);
   if (!token) return null;
   for (const [cwd, raw] of Object.entries(readRawStore())) {
@@ -236,9 +228,7 @@ export function resolveBearerCwd(
   return null;
 }
 
-export function resolveH5ChannelBySlug(
-  slug: string,
-): { cwd: string; config: H5Config } | null {
+export function resolveH5ChannelBySlug(slug: string): { cwd: string; config: H5Config } | null {
   if (!slug) return null;
   for (const [cwd, raw] of Object.entries(readRawStore())) {
     const entry = normalizeOpenManagementEntry(cwd, raw);

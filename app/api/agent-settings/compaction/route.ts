@@ -15,10 +15,7 @@ const log = createLogger("api/agent-settings/compaction");
 type ValidationResult = { ok: true; value: CompactionConfig } | { ok: false; error: string };
 type TokenResult = { ok: true; value: number } | { ok: false; error: string };
 
-function validateToken(
-  value: unknown,
-  field: "reserveTokens" | "keepRecentTokens",
-): TokenResult {
+function validateToken(value: unknown, field: "reserveTokens" | "keepRecentTokens"): TokenResult {
   const range = COMPACTION_LIMITS[field];
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < range.min || value > range.max) {
     return {

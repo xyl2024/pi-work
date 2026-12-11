@@ -39,7 +39,11 @@ export function SchedulerCreateGuide({ cwd }: { cwd: string | null }) {
         color: "var(--text-muted)",
       }}
     >
-      <ClockIcon size={56} strokeWidth={1.2} style={{ color: "var(--text-muted)", margin: "0 auto 12px", display: "block" }} />
+      <ClockIcon
+        size={56}
+        strokeWidth={1.2}
+        style={{ color: "var(--text-muted)", margin: "0 auto 12px", display: "block" }}
+      />
       <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", marginBottom: 6 }}>
         {t("No scheduled tasks yet")}
       </div>

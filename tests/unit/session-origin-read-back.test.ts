@@ -20,50 +20,58 @@ function sandbox(): string {
 }
 
 function headerLine(id: string): string {
-  return JSON.stringify({
-    type: "session",
-    version: 3,
-    id,
-    timestamp: "2026-01-02T03:04:05.000Z",
-    cwd: "/tmp/project",
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "session",
+      version: 3,
+      id,
+      timestamp: "2026-01-02T03:04:05.000Z",
+      cwd: "/tmp/project",
+    }) + "\n"
+  );
 }
 
 function userEntry(id: string, parentId: string | null, text: string): string {
-  return JSON.stringify({
-    type: "message",
-    id,
-    parentId,
-    timestamp: new Date(1700000000000).toISOString(),
-    message: { role: "user", content: [{ type: "text", text }], timestamp: 1700000000000 },
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "message",
+      id,
+      parentId,
+      timestamp: new Date(1700000000000).toISOString(),
+      message: { role: "user", content: [{ type: "text", text }], timestamp: 1700000000000 },
+    }) + "\n"
+  );
 }
 
 function assistantEntry(id: string, parentId: string): string {
-  return JSON.stringify({
-    type: "message",
-    id,
-    parentId,
-    timestamp: new Date(1700000001000).toISOString(),
-    message: {
-      role: "assistant",
-      content: [{ type: "text", text: "ok" }],
-      model: "m",
-      provider: "p",
-      timestamp: 1700000001000,
-    },
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "message",
+      id,
+      parentId,
+      timestamp: new Date(1700000001000).toISOString(),
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text: "ok" }],
+        model: "m",
+        provider: "p",
+        timestamp: 1700000001000,
+      },
+    }) + "\n"
+  );
 }
 
 function originEntry(id: string, parentId: string, data: unknown): string {
-  return JSON.stringify({
-    type: "custom",
-    id,
-    parentId,
-    timestamp: new Date(1700000000100).toISOString(),
-    customType: MESSAGE_ORIGIN_ENTRY_TYPE,
-    data,
-  }) + "\n";
+  return (
+    JSON.stringify({
+      type: "custom",
+      id,
+      parentId,
+      timestamp: new Date(1700000000100).toISOString(),
+      customType: MESSAGE_ORIGIN_ENTRY_TYPE,
+      data,
+    }) + "\n"
+  );
 }
 
 function entry(userId: string, parentId: string, origin: unknown): unknown {
@@ -171,20 +179,16 @@ describe("消息来源读取回环", () => {
   });
 
   it("别的 customType 不参与归属", () => {
-    const otherEntry = JSON.stringify({
-      type: "custom",
-      id: "e0",
-      parentId: "u1",
-      timestamp: new Date(1700000000050).toISOString(),
-      customType: "some_other_type",
-      data: entry("u1", "u1", CHANNEL_ORIGIN),
-    }) + "\n";
-    const ctx = load([
-      headerLine("s-1"),
-      userEntry("u1", null, "第一句"),
-      otherEntry,
-      assistantEntry("a1", "e0"),
-    ])();
+    const otherEntry =
+      JSON.stringify({
+        type: "custom",
+        id: "e0",
+        parentId: "u1",
+        timestamp: new Date(1700000000050).toISOString(),
+        customType: "some_other_type",
+        data: entry("u1", "u1", CHANNEL_ORIGIN),
+      }) + "\n";
+    const ctx = load([headerLine("s-1"), userEntry("u1", null, "第一句"), otherEntry, assistantEntry("a1", "e0")])();
 
     expect(ctx.messages).toHaveLength(2);
     expect((ctx.messages[0] as { origin?: unknown }).origin).toBeUndefined();

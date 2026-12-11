@@ -83,7 +83,9 @@
   font-size: 10px;
   font-weight: 400;
   white-space: nowrap;
-  transition: background 0.1s, color 0.1s;
+  transition:
+    background 0.1s,
+    color 0.1s;
 }
 .option + .option {
   border-left: 1px solid var(--border);
@@ -98,7 +100,8 @@
   color: #fff;
   font-weight: 600;
 }
-.option:focus-visible, .input:focus-visible {
+.option:focus-visible,
+.input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -114,7 +117,9 @@
   color: var(--text-dim);
   font-family: var(--font-mono);
   font-size: 11px;
-  transition: background 0.1s, color 0.1s;
+  transition:
+    background 0.1s,
+    color 0.1s;
 }
 .input[data-state="string"] {
   color: var(--text);

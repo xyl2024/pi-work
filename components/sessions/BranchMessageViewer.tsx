@@ -19,7 +19,10 @@ interface Props {
 function findEntry(
   entryId: string,
   roots: SessionTreeNode[],
-): { kind: "message"; message: AgentMessage; timestamp: string } | { kind: "compaction"; entry: CompactionEntry } | null {
+):
+  | { kind: "message"; message: AgentMessage; timestamp: string }
+  | { kind: "compaction"; entry: CompactionEntry }
+  | null {
   const stack: SessionTreeNode[] = [...roots];
   while (stack.length > 0) {
     const node = stack.pop()!;
@@ -61,10 +64,7 @@ export function BranchMessageViewer({ entryId, branchTree, onClose }: Props) {
     }
   };
 
-  const data = useMemo(
-    () => findEntry(entryId, branchTree),
-    [entryId, branchTree],
-  );
+  const data = useMemo(() => findEntry(entryId, branchTree), [entryId, branchTree]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -290,13 +290,7 @@ export function BranchMessageViewer({ entryId, branchTree, onClose }: Props) {
   );
 }
 
-function CompactionSummaryView({
-  entry,
-  onClose,
-}: {
-  entry: CompactionEntry;
-  onClose: () => void;
-}) {
+function CompactionSummaryView({ entry, onClose }: { entry: CompactionEntry; onClose: () => void }) {
   const { t } = useI18n();
 
   useEffect(() => {
@@ -398,11 +392,7 @@ function CompactionSummaryView({
             <span style={{ color: "var(--text-dim)", fontSize: 11, flexShrink: 0 }}>
               {t("Compacted from {n} tokens", { n: tokenStr })}
             </span>
-            {ts && (
-              <span style={{ color: "var(--text-dim)", fontSize: 11, flexShrink: 0 }}>
-                · {ts}
-              </span>
-            )}
+            {ts && <span style={{ color: "var(--text-dim)", fontSize: 11, flexShrink: 0 }}>· {ts}</span>}
           </div>
           <Tooltip content={t("Close")}>
             <button
@@ -510,14 +500,12 @@ function CompactionSummaryView({
               borderTop: "1px solid var(--border)",
             }}
           >
-            <div>
-              tokensBefore: {tokenStr}
-            </div>
+            <div>tokensBefore: {tokenStr}</div>
             <div>firstKeptEntryId: {entry.firstKeptEntryId}</div>
             {entry.usage && (
               <div>
-                summary usage: {entry.usage.input} in / {entry.usage.output} out /{" "}
-                {entry.usage.cacheRead} cacheRead / {entry.usage.cacheWrite} cacheWrite
+                summary usage: {entry.usage.input} in / {entry.usage.output} out / {entry.usage.cacheRead} cacheRead /{" "}
+                {entry.usage.cacheWrite} cacheWrite
               </div>
             )}
             {(readFiles.length > 0 || modifiedFiles.length > 0) && (

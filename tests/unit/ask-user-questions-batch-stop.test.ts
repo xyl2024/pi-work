@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  countBatchToolCalls,
-  stopTurnAfterQuestions,
-} from "@/lib/server/ask-user-questions-batch-stop";
+import { countBatchToolCalls, stopTurnAfterQuestions } from "@/lib/server/ask-user-questions-batch-stop";
 import { ASK_USER_QUESTIONS_TOOL_NAME } from "@/lib/shared/ask-user-questions-tool-types";
 
 function decide(overrides: Partial<Parameters<typeof stopTurnAfterQuestions>[0]> = {}) {

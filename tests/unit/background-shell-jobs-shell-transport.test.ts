@@ -46,7 +46,11 @@ describe("bash on a shell that takes the command through the environment", () =>
   });
 
   it("keeps the command variable out of the child environment", async () => {
-    const result = await bash({ command: "echo \"[${PI_BASH_COMMAND:-unset}]\"", timeout: 5, description: "env transport" });
+    const result = await bash({
+      command: 'echo "[${PI_BASH_COMMAND:-unset}]"',
+      timeout: 5,
+      description: "env transport",
+    });
 
     expect(textOf(result)).toContain("[unset]");
   });

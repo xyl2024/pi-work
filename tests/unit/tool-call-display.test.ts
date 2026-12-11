@@ -17,11 +17,7 @@ function imageBlock(data: string) {
   };
 }
 
-function textResult(
-  toolCallId: string,
-  text: string,
-  extra?: Partial<ToolResultMessage>,
-): ToolResultMessage {
+function textResult(toolCallId: string, text: string, extra?: Partial<ToolResultMessage>): ToolResultMessage {
   return {
     role: "toolResult",
     toolCallId,
@@ -93,12 +89,8 @@ describe("toolCallDiffStats", () => {
   });
 
   it("returns null when the tool is not a file mutation or the data is missing", () => {
-    expect(
-      toolCallDiffStats({ toolName: "read", input: { path: "/repo/a.ts" } }, textResult("r1", "ok")),
-    ).toBeNull();
-    expect(
-      toolCallDiffStats({ toolName: "edit", input: { path: "/repo/a.ts" } }, textResult("e1", "ok")),
-    ).toBeNull();
+    expect(toolCallDiffStats({ toolName: "read", input: { path: "/repo/a.ts" } }, textResult("r1", "ok"))).toBeNull();
+    expect(toolCallDiffStats({ toolName: "edit", input: { path: "/repo/a.ts" } }, textResult("e1", "ok"))).toBeNull();
     expect(toolCallDiffStats({ toolName: "write", input: { path: "/repo/a.ts" } })).toBeNull();
   });
 });
@@ -116,9 +108,7 @@ describe("isToolResultEmpty", () => {
   });
 
   it("is false when the result carries images but no text", () => {
-    expect(
-      isToolResultEmpty({ role: "toolResult", toolCallId: "t1", content: [imageBlock("AAAA")] }),
-    ).toBe(false);
+    expect(isToolResultEmpty({ role: "toolResult", toolCallId: "t1", content: [imageBlock("AAAA")] })).toBe(false);
     expect(
       isToolResultEmpty({
         role: "toolResult",
@@ -130,27 +120,28 @@ describe("isToolResultEmpty", () => {
 
   it("is false when the result carries text and true with no text blocks", () => {
     expect(isToolResultEmpty(textResult("t1", "actual output"))).toBe(false);
-    expect(
-      isToolResultEmpty({ role: "toolResult", toolCallId: "t1", content: [] }),
-    ).toBe(true);
+    expect(isToolResultEmpty({ role: "toolResult", toolCallId: "t1", content: [] })).toBe(true);
   });
 });
 
 describe("getToolPreview for subagent actions", () => {
   it("previews each action from the input it actually reads", () => {
-    expect(getToolPreview({ toolName: "subagent", input: { action: "continue", description: "Next turn" } })).toBe("Next turn");
+    expect(getToolPreview({ toolName: "subagent", input: { action: "continue", description: "Next turn" } })).toBe(
+      "Next turn",
+    );
     expect(getToolPreview({ toolName: "subagent", input: { action: "cancel", task_id: "t2" } })).toBe("t2");
     expect(getToolPreview({ toolName: "subagent", input: { action: "list", status: "running" } })).toBe("running");
     expect(getToolPreview({ toolName: "subagent", input: { action: "get", session_id: "s1" } })).toBe("s1");
   });
 
   it("previews shell calls from the description and falls back to the command's first line", () => {
-    expect(getToolPreview({ toolName: "bash", input: { command: "pnpm test", description: "Run the test suite" } }))
-      .toBe("Run the test suite");
-    expect(getToolPreview({ toolName: "powershell", input: { command: "Get-ChildItem", description: "List files" } }))
-      .toBe("List files");
-    expect(getToolPreview({ toolName: "bash", input: { command: "git status\n  --short" } }))
-      .toBe("git status");
+    expect(
+      getToolPreview({ toolName: "bash", input: { command: "pnpm test", description: "Run the test suite" } }),
+    ).toBe("Run the test suite");
+    expect(
+      getToolPreview({ toolName: "powershell", input: { command: "Get-ChildItem", description: "List files" } }),
+    ).toBe("List files");
+    expect(getToolPreview({ toolName: "bash", input: { command: "git status\n  --short" } })).toBe("git status");
   });
 });
 
@@ -320,9 +311,7 @@ describe("describeToolCall diff panels", () => {
   it("yields no lines when an edit carries no text at all", () => {
     expect(buildDiffLines("edit", {})).toEqual([]);
     expect(buildDiffLines("edit", { edits: [] })).toEqual([]);
-    expect(buildDiffLines("edit", { edits: [null, 3, { oldText: "x" }] })).toEqual([
-      { kind: "removed", text: "x" },
-    ]);
+    expect(buildDiffLines("edit", { edits: [null, 3, { oldText: "x" }] })).toEqual([{ kind: "removed", text: "x" }]);
   });
 });
 
@@ -358,11 +347,10 @@ describe("describeToolCall shell panels", () => {
   });
 
   it("carries the bash timeout into the shell panel", () => {
-    const view = describeToolCall(
-      { toolName: "bash", input: { command: "pnpm test", timeout: 300 } },
-      undefined,
-      { cwd: "/work/repo", t: translate },
-    );
+    const view = describeToolCall({ toolName: "bash", input: { command: "pnpm test", timeout: 300 } }, undefined, {
+      cwd: "/work/repo",
+      t: translate,
+    });
 
     expect(view.panel).toMatchObject({ kind: "shell", timeout: "300" });
   });
@@ -394,18 +382,14 @@ describe("describeToolCall shell panels", () => {
   });
 
   it("normalizes empty and '(no output)' results", () => {
-    const shell = describeToolCall(
-      { toolName: "bash", input: { command: "true" } },
-      textResult("b1", "(no output)"),
-      { t: translate },
-    );
+    const shell = describeToolCall({ toolName: "bash", input: { command: "true" } }, textResult("b1", "(no output)"), {
+      t: translate,
+    });
     expect(shell.panel).toMatchObject({ kind: "shell", outputEmpty: true, output: "(no output)" });
 
-    const read = describeToolCall(
-      { toolName: "read", input: { path: "/repo/a.ts" } },
-      textResult("r1", "   \n"),
-      { t: translate },
-    );
+    const read = describeToolCall({ toolName: "read", input: { path: "/repo/a.ts" } }, textResult("r1", "   \n"), {
+      t: translate,
+    });
     expect(read.panel).toMatchObject({ kind: "text", bodyEmpty: true });
     expect(read.copyText).toBe("   \n");
   });
@@ -479,7 +463,10 @@ describe("describeToolCall subagent and unknown tools", () => {
 
   it("reports the wait timeout in seconds for the actions that accept wait_ms", () => {
     const spawn = describeToolCall(
-      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", wait_ms: 900000 } },
+      {
+        toolName: "subagent",
+        input: { action: "spawn", subagent_name: "explorer", description: "Explore", wait_ms: 900000 },
+      },
       textResult("s1", "report"),
       { t: translate },
     );
@@ -501,12 +488,18 @@ describe("describeToolCall subagent and unknown tools", () => {
 
   it("carries the prompt of spawn and continue but not of the observing actions", () => {
     const spawn = describeToolCall(
-      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "Map it\n\n- a\n- b" } },
+      {
+        toolName: "subagent",
+        input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "Map it\n\n- a\n- b" },
+      },
       textResult("s1", "report"),
       { t: translate },
     );
     const legacy = describeToolCall(
-      { toolName: "spawn_subagent", input: { subagent_type: "explorer", description: "Explore", prompt: "Legacy prompt" } },
+      {
+        toolName: "spawn_subagent",
+        input: { subagent_type: "explorer", description: "Explore", prompt: "Legacy prompt" },
+      },
       textResult("s2", "report"),
       { t: translate },
     );
@@ -534,7 +527,10 @@ describe("describeToolCall subagent and unknown tools", () => {
 
   it("keeps the prompt out of the copied text", () => {
     const view = describeToolCall(
-      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "do the thing" } },
+      {
+        toolName: "subagent",
+        input: { action: "spawn", subagent_name: "explorer", description: "Explore", prompt: "do the thing" },
+      },
       textResult("s1", "report"),
       { t: translate },
     );
@@ -563,21 +559,15 @@ describe("describeToolCall subagent and unknown tools", () => {
       ["list", "List subagents"],
     ];
     for (const [action, label] of cases) {
-      const view = describeToolCall(
-        { toolName: "subagent", input: { action } },
-        textResult("s1", "report"),
-        { t: translate },
-      );
+      const view = describeToolCall({ toolName: "subagent", input: { action } }, textResult("s1", "report"), {
+        t: translate,
+      });
       expect(view.label).toBe(label);
     }
   });
 
   it("falls back to the plain subagent label when the action is unknown", () => {
-    const view = describeToolCall(
-      { toolName: "subagent", input: {} },
-      textResult("s1", "report"),
-      { t: translate },
-    );
+    const view = describeToolCall({ toolName: "subagent", input: {} }, textResult("s1", "report"), { t: translate });
     expect(view.label).toBe("Subagent");
   });
 
@@ -618,11 +608,7 @@ describe("describeToolCall subagent and unknown tools", () => {
 
 describe("describeToolCall status", () => {
   it("is running when no result arrived yet", () => {
-    const view = describeToolCall(
-      { toolName: "bash", input: { command: "ls" } },
-      undefined,
-      { t: translate },
-    );
+    const view = describeToolCall({ toolName: "bash", input: { command: "ls" } }, undefined, { t: translate });
 
     expect(view.status).toBe("running");
     expect(view.panel).toMatchObject({ kind: "shell", output: null, outputEmpty: false });
@@ -671,7 +657,10 @@ describe("describeToolCall text panels", () => {
 
   it("puts the subagent's name and task in the header and its report in the body", () => {
     const view = describeToolCall(
-      { toolName: "subagent", input: { action: "spawn", subagent_name: "explorer", description: "Map the panel code" } },
+      {
+        toolName: "subagent",
+        input: { action: "spawn", subagent_name: "explorer", description: "Map the panel code" },
+      },
       textResult("s1", "# Findings\n- panels live here"),
       { t: translate },
     );
@@ -715,15 +704,21 @@ describe("describeToolCall platform tools", () => {
   it("gives celebrate, ask_user_questions and pi_work_call their own icon and label", () => {
     const cases = [
       { toolName: "celebrate", input: { style: "confetti" }, icon: "party-popper", label: "Celebrate" },
-      { toolName: "ask_user_questions", input: { questions: [] }, icon: "message-circle-question", label: "Ask user questions" },
-      { toolName: "pi_work_call", input: { action: "call", name: "list_recent_sessions", arguments: {} }, icon: "blocks", label: "Call platform capability" },
+      {
+        toolName: "ask_user_questions",
+        input: { questions: [] },
+        icon: "message-circle-question",
+        label: "Ask user questions",
+      },
+      {
+        toolName: "pi_work_call",
+        input: { action: "call", name: "list_recent_sessions", arguments: {} },
+        icon: "blocks",
+        label: "Call platform capability",
+      },
     ];
     for (const { toolName, input, icon, label } of cases) {
-      const view = describeToolCall(
-        { toolName, input },
-        textResult("p1", "ok", { durationMs: 100 }),
-        { t: translate },
-      );
+      const view = describeToolCall({ toolName, input }, textResult("p1", "ok", { durationMs: 100 }), { t: translate });
       expect(view).toMatchObject({ icon, label, status: "success" });
     }
   });
@@ -763,11 +758,9 @@ describe("describeToolCall json panels", () => {
   });
 
   it("has no result while the tool is still running", () => {
-    const view = describeToolCall(
-      { toolName: "web_fetch", input: { url: "https://example.com" } },
-      undefined,
-      { t: translate },
-    );
+    const view = describeToolCall({ toolName: "web_fetch", input: { url: "https://example.com" } }, undefined, {
+      t: translate,
+    });
 
     expect(view.status).toBe("running");
     expect(view.panel).toEqual({
@@ -804,11 +797,9 @@ describe("describeToolCall handed-off shell cards", () => {
   });
 
   it("leaves the job id empty for a command that finished inside its budget", () => {
-    const view = describeToolCall(
-      { toolName: "bash", input: { command: "pnpm lint" } },
-      textResult("b1", "clean"),
-      { t: translate },
-    );
+    const view = describeToolCall({ toolName: "bash", input: { command: "pnpm lint" } }, textResult("b1", "clean"), {
+      t: translate,
+    });
 
     expect(view.panel).toMatchObject({ kind: "shell", jobId: null });
   });
@@ -856,7 +847,13 @@ describe("describeToolCall wait_command", () => {
       { t: translate },
     );
 
-    expect(view.panel).toMatchObject({ kind: "wait-command", state: "exited", exitCode: 2, elapsed: "3.0s", outputEmpty: true });
+    expect(view.panel).toMatchObject({
+      kind: "wait-command",
+      state: "exited",
+      exitCode: 2,
+      elapsed: "3.0s",
+      outputEmpty: true,
+    });
   });
 
   it("keeps the full output path when the increment was truncated", () => {
@@ -880,11 +877,14 @@ describe("describeToolCall wait_command", () => {
   it("reads the job list when no job id is passed", () => {
     const view = describeToolCall(
       { toolName: "wait_command", input: {} },
-      textResult("w1", [
-        "Background jobs in this session (2):",
-        "- job-1  running  12s  npm test",
-        "- job-2  exited (code 0)  3m2s  pnpm build",
-      ].join("\n")),
+      textResult(
+        "w1",
+        [
+          "Background jobs in this session (2):",
+          "- job-1  running  12s  npm test",
+          "- job-2  exited (code 0)  3m2s  pnpm build",
+        ].join("\n"),
+      ),
       { t: translate },
     );
 
@@ -952,8 +952,9 @@ describe("getToolPreview for pi_work_call", () => {
   });
 
   it("previews a call with the platform capability it ran", () => {
-    expect(preview({ action: "call", name: "list_recent_sessions", arguments: { limit: 5 } }))
-      .toBe("list_recent_sessions");
+    expect(preview({ action: "call", name: "list_recent_sessions", arguments: { limit: 5 } })).toBe(
+      "list_recent_sessions",
+    );
   });
 
   it("falls back to the action name when the field that action reads is missing or unreadable", () => {

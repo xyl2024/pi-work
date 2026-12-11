@@ -2,8 +2,7 @@ import type { CallPurpose } from "./token-audit-types";
 
 const SUMMARIZATION_SYSTEM_PROMPT_PREFIX = "You are a context summarization assistant.";
 
-const BRANCH_SUMMARY_INSTRUCTION_MARKER =
-  "Create a structured summary of this conversation branch";
+const BRANCH_SUMMARY_INSTRUCTION_MARKER = "Create a structured summary of this conversation branch";
 const CONVERSATION_CLOSE_TAG = "</conversation>";
 
 function messageText(content: unknown): string | null {
@@ -18,10 +17,7 @@ function messageText(content: unknown): string | null {
 }
 
 function requestSystemPrompt(context: unknown): string | null {
-  const request = context as
-    | { systemPrompt?: unknown; messages?: unknown }
-    | null
-    | undefined;
+  const request = context as { systemPrompt?: unknown; messages?: unknown } | null | undefined;
   if (typeof request?.systemPrompt === "string") return request.systemPrompt;
   const messages = request?.messages;
   if (!Array.isArray(messages) || messages.length === 0) return null;

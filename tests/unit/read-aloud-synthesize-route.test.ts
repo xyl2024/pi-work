@@ -28,7 +28,7 @@ const root = mkdtempSync(join(tmpdir(), "pi-work-read-aloud-route-"));
 const originalFetch = globalThis.fetch;
 const WAV = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]);
 
-let POST: typeof import("@/app/api/read-aloud/synthesize/route")["POST"];
+let POST: (typeof import("@/app/api/read-aloud/synthesize/route"))["POST"];
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function post(payload: unknown): Request {
@@ -144,9 +144,7 @@ describe("POST /api/read-aloud/synthesize", () => {
   });
 
   it("rejects text above the billing-character ceiling without calling upstream", async () => {
-    const response = await POST(
-      post({ text: "汉".repeat(READ_ALOUD_MAX_BILLING_CHARS / 2 + 1) }),
-    );
+    const response = await POST(post({ text: "汉".repeat(READ_ALOUD_MAX_BILLING_CHARS / 2 + 1) }));
 
     expect(response.status).toBe(413);
     expect(await response.json()).toEqual({ error: "too_long" });
@@ -236,10 +234,7 @@ describe("POST /api/read-aloud/synthesize", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(readdirSync(cacheDir).sort()).toEqual(
-      [
-        `${synthesisCacheKey(text, "stella")}.wav`,
-        `${synthesisCacheKey(text, "tide")}.wav`,
-      ].sort(),
+      [`${synthesisCacheKey(text, "stella")}.wav`, `${synthesisCacheKey(text, "tide")}.wav`].sort(),
     );
   });
 

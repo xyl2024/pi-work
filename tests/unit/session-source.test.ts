@@ -6,11 +6,7 @@ import {
   type DesktopSessionPort,
   type DesktopSessionSnapshot,
 } from "@/lib/client/desktop-session-source";
-import {
-  sessionSourceCanSend,
-  sessionSourceError,
-  type SessionSource,
-} from "@/lib/shared/session-source";
+import { sessionSourceCanSend, sessionSourceError, type SessionSource } from "@/lib/shared/session-source";
 import {
   EMPTY_STREAMING_SNAPSHOT,
   isStreamingBodyMessage,
@@ -233,9 +229,7 @@ describe("deriveDesktopSessionSourceState", () => {
     const runtimeOnly = deriveDesktopSessionSourceState(snapshotOf({ runtimeError: "runtime boom" }));
     expect(sessionSourceError(runtimeOnly)).toBe("runtime boom");
 
-    const both = deriveDesktopSessionSourceState(
-      snapshotOf({ loadError: "load boom", runtimeError: "runtime boom" }),
-    );
+    const both = deriveDesktopSessionSourceState(snapshotOf({ loadError: "load boom", runtimeError: "runtime boom" }));
     expect(both.error).toBe("load boom");
     expect(sessionSourceError(both)).toBe("load boom");
   });
@@ -435,7 +429,12 @@ describe("createDesktopSessionSource", () => {
 
 describe("流式快照判定", () => {
   it("按最后一个块判定正文、工具调用与错误", () => {
-    const body: AgentMessage = { role: "assistant", content: [{ type: "text", text: "hi" }], model: "m", provider: "p" };
+    const body: AgentMessage = {
+      role: "assistant",
+      content: [{ type: "text", text: "hi" }],
+      model: "m",
+      provider: "p",
+    };
     const toolCall: AgentMessage = {
       role: "assistant",
       content: [{ type: "toolCall", toolCallId: "tc1", toolName: "bash", input: { command: "ls" } }],

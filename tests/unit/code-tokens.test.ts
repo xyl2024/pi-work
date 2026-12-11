@@ -56,11 +56,7 @@ describe("highlightDiffLines", () => {
   });
 
   it("keeps a multi-line string inside one contiguous added group", () => {
-    const rows = highlightDiffLines(
-      ["const t = `one", "two", "three`;"],
-      ["add", "add", "add"],
-      "typescript",
-    );
+    const rows = highlightDiffLines(["const t = `one", "two", "three`;"], ["add", "add", "add"], "typescript");
     rows.forEach((row) => {
       expect(colorsOf(row)).toContain("var(--code-string)");
     });
@@ -92,7 +88,7 @@ describe("registered languages", () => {
   });
 
   it("highlights tsx tags", () => {
-    const rows = highlightLines(["const a = <div className=\"x\" />;"], "tsx");
+    const rows = highlightLines(['const a = <div className="x" />;'], "tsx");
     expect(colorsOf(rows[0])).toContain("var(--code-tag)");
   });
 });

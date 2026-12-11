@@ -64,7 +64,7 @@ function toModelEntry(model: {
 export async function POST(req: Request) {
   const startedAt = Date.now();
   try {
-    const body = await req.json() as ConvertBody;
+    const body = (await req.json()) as ConvertBody;
     const providerId = body.providerId?.trim();
     const modelIds = [...new Set(body.modelIds?.map((id) => id.trim()).filter(Boolean) ?? [])];
     if (!providerId) return NextResponse.json({ error: "providerId is required" }, { status: 400 });
@@ -74,7 +74,8 @@ export async function POST(req: Request) {
     const provider = runtime.getProviders().find((p) => p.id === providerId);
     if (!provider) return NextResponse.json({ error: `Unknown provider: ${providerId}` }, { status: 404 });
 
-    const selected = runtime.getModels()
+    const selected = runtime
+      .getModels()
       .filter((m) => m.provider === providerId && modelIds.includes(m.id))
       .map(toModelEntry);
     if (selected.length === 0) {

@@ -34,7 +34,11 @@ export async function GET(req: Request) {
     ? await getFileDiffAtCommit(repoRoot, commit, relFile)
     : await getFileDiff(repoRoot, relFile, staged, baseHead);
   log.info("get git diff completed", {
-    cwd, file: relFile, staged, repoRoot, commit: commit ?? null,
+    cwd,
+    file: relFile,
+    staged,
+    repoRoot,
+    commit: commit ?? null,
     bytes: diff?.length ?? 0,
     truncated,
     durationMs: elapsedMs(startedAt),

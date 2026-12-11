@@ -2,18 +2,9 @@
 
 import { CatalogSearch } from "@/components/settings/models-config/CatalogSearch";
 import { useRuntimeCatalogEntries } from "@/components/settings/models-config/use-catalog-entries";
-import {
-  fillModelsConfigModelFromCatalog,
-  modelsConfigPanel,
-} from "@/lib/client/models-config-panel";
+import { fillModelsConfigModelFromCatalog, modelsConfigPanel } from "@/lib/client/models-config-panel";
 
-export function ModelsConfigFillModelPage({
-  providerName,
-  index,
-}: {
-  providerName: string;
-  index: number;
-}) {
+export function ModelsConfigFillModelPage({ providerName, index }: { providerName: string; index: number }) {
   const { entries, loading, error } = useRuntimeCatalogEntries();
 
   return (

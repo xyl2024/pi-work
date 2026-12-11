@@ -5,10 +5,7 @@ import {
   type OpenManagementCredentialEntry,
   type OpenManagementCredentialsAdapter,
 } from "@/lib/client/open-management-credentials-store";
-import {
-  DEFAULT_OPEN_API_EXECUTION_CONFIG,
-  type OpenApiExecutionConfig,
-} from "@/lib/shared/open-api-execution-config";
+import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "@/lib/shared/open-api-execution-config";
 import { DEFAULT_H5_CONFIG, type H5Config } from "@/lib/shared/h5-config";
 
 const H5_CONFIG: H5Config = {
@@ -29,14 +26,26 @@ function entry(overrides: Partial<OpenManagementCredentialEntry> = {}): OpenMana
   };
 }
 
-function fakeAdapter(
-  overrides: Partial<OpenManagementCredentialsAdapter> = {},
-): OpenManagementCredentialsAdapter {
+function fakeAdapter(overrides: Partial<OpenManagementCredentialsAdapter> = {}): OpenManagementCredentialsAdapter {
   return {
     load: vi.fn(async () => entry()),
-    enable: vi.fn(async () => entry({ enabled: true, token: "owk_new", api: { enabled: true, executionConfig: DEFAULT_OPEN_API_EXECUTION_CONFIG } })),
-    reset: vi.fn(async () => entry({ enabled: true, token: "owk_reset", api: { enabled: true, executionConfig: DEFAULT_OPEN_API_EXECUTION_CONFIG } })),
-    disable: vi.fn(async () => entry({ enabled: true, api: { enabled: false, executionConfig: DEFAULT_OPEN_API_EXECUTION_CONFIG } })),
+    enable: vi.fn(async () =>
+      entry({
+        enabled: true,
+        token: "owk_new",
+        api: { enabled: true, executionConfig: DEFAULT_OPEN_API_EXECUTION_CONFIG },
+      }),
+    ),
+    reset: vi.fn(async () =>
+      entry({
+        enabled: true,
+        token: "owk_reset",
+        api: { enabled: true, executionConfig: DEFAULT_OPEN_API_EXECUTION_CONFIG },
+      }),
+    ),
+    disable: vi.fn(async () =>
+      entry({ enabled: true, api: { enabled: false, executionConfig: DEFAULT_OPEN_API_EXECUTION_CONFIG } }),
+    ),
     resetSession: vi.fn(async () => entry()),
     saveConfig: vi.fn(async (_cwd: string, config: OpenApiExecutionConfig) =>
       entry({ api: { enabled: false, executionConfig: config } }),
@@ -94,7 +103,13 @@ describe("open management credentials store", () => {
   });
 
   it("a failed action surfaces as error state and clears busy", async () => {
-    const store = await ready(fakeAdapter({ enable: vi.fn(async () => { throw new Error("boom"); }) }));
+    const store = await ready(
+      fakeAdapter({
+        enable: vi.fn(async () => {
+          throw new Error("boom");
+        }),
+      }),
+    );
 
     await store.enable();
 
@@ -184,11 +199,13 @@ describe("open management credentials store", () => {
   });
 
   it("a failed saveH5Config keeps phase ready and reports the reason", async () => {
-    const store = await ready(fakeAdapter({
-      saveH5Config: vi.fn(async () => {
-        throw new Error("toolNames must not be empty");
+    const store = await ready(
+      fakeAdapter({
+        saveH5Config: vi.fn(async () => {
+          throw new Error("toolNames must not be empty");
+        }),
       }),
-    }));
+    );
 
     await expect(store.saveH5Config(DEFAULT_H5_CONFIG)).resolves.toBe(false);
 

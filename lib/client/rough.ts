@@ -28,11 +28,7 @@ export function sketchRotateDeg(id: string, maxDeg = 1.6): number {
 function smoothPath(pts: RoughPoint[]): string {
   if (pts.length < 3) {
     return pts
-      .map((p, i) =>
-        i === 0
-          ? `M ${p[0].toFixed(1)} ${p[1].toFixed(1)}`
-          : `L ${p[0].toFixed(1)} ${p[1].toFixed(1)}`,
-      )
+      .map((p, i) => (i === 0 ? `M ${p[0].toFixed(1)} ${p[1].toFixed(1)}` : `L ${p[0].toFixed(1)} ${p[1].toFixed(1)}`))
       .join(" ");
   }
   let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
@@ -50,22 +46,18 @@ function smoothPath(pts: RoughPoint[]): string {
   return d;
 }
 
-export function roughLine(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  seed: number,
-  amplitude = 1.6,
-): string {
-  return roughPolyline([[x1, y1], [x2, y2]], seed, amplitude);
+export function roughLine(x1: number, y1: number, x2: number, y2: number, seed: number, amplitude = 1.6): string {
+  return roughPolyline(
+    [
+      [x1, y1],
+      [x2, y2],
+    ],
+    seed,
+    amplitude,
+  );
 }
 
-export function roughPolyline(
-  points: RoughPoint[],
-  seed: number,
-  amplitude = 1.6,
-): string {
+export function roughPolyline(points: RoughPoint[], seed: number, amplitude = 1.6): string {
   const rnd = mulberry32(seed);
   const pts: RoughPoint[] = [points[0]];
   for (let i = 0; i < points.length - 1; i++) {
@@ -87,14 +79,7 @@ export function roughPolyline(
   return smoothPath(pts);
 }
 
-export function roughRect(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  seed: number,
-  amplitude = 1.1,
-): string[] {
+export function roughRect(x: number, y: number, w: number, h: number, seed: number, amplitude = 1.1): string[] {
   const rnd = mulberry32(seed);
   const out: string[] = [];
   for (let pass = 0; pass < 2; pass++) {

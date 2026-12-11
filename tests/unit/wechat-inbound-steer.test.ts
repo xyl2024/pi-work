@@ -182,10 +182,7 @@ describe("wechat inbound turns", () => {
     expect(specs().map((spec) => spec.prompt)).toEqual(["跑全量测试", "先别跑了，改看日志"]);
     expect(specs()[0].abortSources?.[0].signal.aborted).toBe(true);
     expect(replyTexts()).toEqual(["done"]);
-    expect(mocks.pushActivity).toHaveBeenCalledWith(
-      "ch-1",
-      expect.objectContaining({ kind: "steer" }),
-    );
+    expect(mocks.pushActivity).toHaveBeenCalledWith("ch-1", expect.objectContaining({ kind: "steer" }));
   });
 
   it("queues a message without the prefix behind the running turn", async () => {

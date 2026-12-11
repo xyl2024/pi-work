@@ -51,9 +51,7 @@ describe("settings api", () => {
     expect(before.status).toBe(200);
     original = before.body;
 
-    const nextValue = !(original as Json).ui_sounds
-      ? true
-      : !((original as Json).ui_sounds as Json).enabled;
+    const nextValue = !(original as Json).ui_sounds ? true : !((original as Json).ui_sounds as Json).enabled;
     const put = await api("/api/settings", {
       method: "PUT",
       body: JSON.stringify({ ui_sounds: { enabled: nextValue } }),

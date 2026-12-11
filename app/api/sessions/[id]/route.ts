@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  deleteSession,
-  readSessionDetails,
-  renameSession,
-} from "@/lib/server/sessions";
+import { deleteSession, readSessionDetails, renameSession } from "@/lib/server/sessions";
 import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
 import { resolveSessionSandboxPolicy, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
@@ -64,9 +60,7 @@ export async function GET(req: Request, { params }: RouteContext) {
     });
     return NextResponse.json({
       ...session,
-      info: session.info
-        ? { ...session.info, ...sessionSandboxFields(resolveSessionSandboxPolicy(id)) }
-        : session.info,
+      info: session.info ? { ...session.info, ...sessionSandboxFields(resolveSessionSandboxPolicy(id)) } : session.info,
       ...(agentState !== undefined ? { agentState } : {}),
     });
   } catch (error) {
@@ -80,7 +74,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   const startedAt = Date.now();
   log.debug("rename session requested", { id });
   try {
-    const { name } = await req.json() as { name?: string };
+    const { name } = (await req.json()) as { name?: string };
     if (typeof name !== "string") {
       log.warn("rename session rejected", { id, reason: "missing name", durationMs: elapsedMs(startedAt) });
       return NextResponse.json({ error: "name is required" }, { status: 400 });

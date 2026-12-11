@@ -41,15 +41,12 @@ function handleSubagentChildCommand(
   }).then((submitted) => NextResponse.json({ success: true, data: submitted }));
 }
 
-export async function POST(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const startedAt = Date.now();
 
   try {
-    const body = await req.json() as { type: string; [key: string]: unknown };
+    const body = (await req.json()) as { type: string; [key: string]: unknown };
     const commandType = typeof body.type === "string" ? body.type : "unknown";
     log.info("agent command requested", { id, commandType });
 
@@ -100,10 +97,7 @@ export async function POST(
   }
 }
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const startedAt = Date.now();
   const assistant = new URL(req.url).searchParams.get("assistant") === "1";
@@ -120,7 +114,11 @@ export async function GET(
         }
         log.debug("agent state started session", { id, durationMs: elapsedMs(startedAt) });
       } catch (startError) {
-        log.warn("agent state failed to start session", { id, error: String(startError), durationMs: elapsedMs(startedAt) });
+        log.warn("agent state failed to start session", {
+          id,
+          error: String(startError),
+          durationMs: elapsedMs(startedAt),
+        });
         return NextResponse.json({ running: false });
       }
     }

@@ -1,7 +1,6 @@
 import type { SandboxMode } from "./sandbox-policy";
 
-export const SANDBOX_APPROVAL_OUTCOMES =
-  "allow this call alone or switch the whole session to that mode";
+export const SANDBOX_APPROVAL_OUTCOMES = "allow this call alone or switch the whole session to that mode";
 
 export const SANDBOX_DENIAL_RETRY_HINT = `If this access is genuinely needed, retry once with the narrowest wider sandbox mode that still suffices, passing sandbox_permissions and a justification; the user decides whether to ${SANDBOX_APPROVAL_OUTCOMES}.`;
 

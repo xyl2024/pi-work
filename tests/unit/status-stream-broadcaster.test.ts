@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  createStatusBroadcaster,
-  type StatusSource,
-} from "@/lib/server/status-stream/broadcaster";
+import { createStatusBroadcaster, type StatusSource } from "@/lib/server/status-stream/broadcaster";
 import type { GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
 import type { StatusFrame } from "@/lib/shared/status-stream";
 
@@ -16,7 +13,10 @@ function globalStatus(running: number): GlobalStatus {
 }
 
 function sessionStatus(count: number): SessionStatus {
-  return { sessions: [], active: Array.from({ length: count }, (_, index) => ({ id: `s${index}`, title: "t", cwd: "/w" })) };
+  return {
+    sessions: [],
+    active: Array.from({ length: count }, (_, index) => ({ id: `s${index}`, title: "t", cwd: "/w" })),
+  };
 }
 
 function fakeSource<T>(read: () => T) {
@@ -65,7 +65,10 @@ describe("status broadcaster first frame", () => {
     stop();
   });
 
-  it("tags each frame with the topic it came from", async () => {    const factory = vi.fn((topic: string) => fakeSource(() => (topic === "session" ? sessionStatus(1) : globalStatus(0))).source);
+  it("tags each frame with the topic it came from", async () => {
+    const factory = vi.fn(
+      (topic: string) => fakeSource(() => (topic === "session" ? sessionStatus(1) : globalStatus(0))).source,
+    );
     const broadcaster = createStatusBroadcaster(factory);
     const frames: StatusFrame[] = [];
 
@@ -163,7 +166,8 @@ describe("status broadcaster revisions", () => {
   });
 
   it("numbers each topic on its own", async () => {
-    const factory = (topic: string) => fakeSource(() => (topic === "session" ? sessionStatus(0) : globalStatus(0))).source;
+    const factory = (topic: string) =>
+      fakeSource(() => (topic === "session" ? sessionStatus(0) : globalStatus(0))).source;
     const broadcaster = createStatusBroadcaster(factory);
     const frames: StatusFrame[] = [];
 

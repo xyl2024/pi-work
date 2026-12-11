@@ -19,7 +19,9 @@ const TIMEOUT_MS = 5 * 60 * 1000;
 
 describe("toInboundReply — success", () => {
   it("replies with the agent's text on a clean completion", () => {
-    expect(toInboundReply(result({ text: "全部测试通过", hasReply: true, stopReason: "end_turn" }), TIMEOUT_MS)).toEqual({
+    expect(
+      toInboundReply(result({ text: "全部测试通过", hasReply: true, stopReason: "end_turn" }), TIMEOUT_MS),
+    ).toEqual({
       ok: true,
       text: "全部测试通过",
       error: null,
@@ -48,11 +50,13 @@ describe("toInboundReply — failure", () => {
   });
 
   it("carries the turn module's error for a failed turn", () => {
-    expect(toInboundReply(result({ status: "failed", hasReply: false, error: "missing api key" }), TIMEOUT_MS)).toEqual({
-      ok: false,
-      text: "",
-      error: "missing api key",
-    });
+    expect(toInboundReply(result({ status: "failed", hasReply: false, error: "missing api key" }), TIMEOUT_MS)).toEqual(
+      {
+        ok: false,
+        text: "",
+        error: "missing api key",
+      },
+    );
   });
 
   it("carries the turn module's error for an aborted turn", () => {
@@ -83,7 +87,10 @@ describe("toInboundReply — failure", () => {
   });
 
   it("never sends a reply body on a failure", () => {
-    const reply = toInboundReply(result({ status: "failed", hasReply: true, text: "partial", error: "boom" }), TIMEOUT_MS);
+    const reply = toInboundReply(
+      result({ status: "failed", hasReply: true, text: "partial", error: "boom" }),
+      TIMEOUT_MS,
+    );
     expect(reply).toEqual({ ok: false, text: "", error: "boom" });
   });
 });

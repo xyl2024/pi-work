@@ -104,13 +104,11 @@ export function endProcessTree(options: {
   for (const childPid of tree) {
     try {
       options.sendSignal(childPid, "SIGKILL");
-    } catch {
-    }
+    } catch {}
   }
   try {
     options.sendSignal(options.pid, "SIGKILL");
-  } catch {
-  }
+  } catch {}
   return [...tree, options.pid];
 }
 
@@ -242,8 +240,7 @@ function defaultEndProcessTree(pid: number): number[] {
   if (process.platform === "win32") {
     try {
       execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
-    } catch {
-    }
+    } catch {}
     return [pid];
   }
   return endProcessTree({
@@ -275,16 +272,20 @@ function defaultSpawn(launch: AgentHostLaunch): AgentHostChildProcess {
 }
 
 export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): AgentHostSupervisor {
-  const launch = deps.launch ?? (() => resolveAgentHostLaunch({
-    root: defaultRoot(),
-    distDir: (process.env.NEXT_DIST_DIR ?? "").trim() || ".next",
-  }));
+  const launch =
+    deps.launch ??
+    (() =>
+      resolveAgentHostLaunch({
+        root: defaultRoot(),
+        distDir: (process.env.NEXT_DIST_DIR ?? "").trim() || ".next",
+      }));
   const spawnHost = deps.spawnHost ?? defaultSpawn;
   const listProcesses = deps.listProcesses ?? readProcessTable;
   const sendSignal = deps.sendSignal ?? ((pid: number, signal: NodeJS.Signals) => process.kill(pid, signal));
-  const endTree = deps.listProcesses || deps.sendSignal
-    ? (pid: number): number[] => endProcessTree({ pid, listProcesses, sendSignal })
-    : defaultEndProcessTree;
+  const endTree =
+    deps.listProcesses || deps.sendSignal
+      ? (pid: number): number[] => endProcessTree({ pid, listProcesses, sendSignal })
+      : defaultEndProcessTree;
   const gracefulMs = deps.gracefulMs ?? resolveAgentHostShutdownMs();
   const timers = deps.timers ?? {
     set: (callback, ms) => setTimeout(callback, ms),

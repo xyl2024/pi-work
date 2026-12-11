@@ -14,7 +14,16 @@ interface Props {
 
 function BellIcon() {
   return (
-    <svg width={chatInputMetrics.toolbarIcon} height={chatInputMetrics.toolbarIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TOOLBAR_ICON_STROKE} strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width={chatInputMetrics.toolbarIcon}
+      height={chatInputMetrics.toolbarIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={TOOLBAR_ICON_STROKE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
     </svg>
@@ -34,9 +43,10 @@ export function NewSessionNotifyPicker({ value, onChange }: Props) {
       .then((d: { channels?: ChannelRecord[] }) => {
         if (!cancelled) setChannels(d.channels ?? []);
       })
-      .catch(() => {
-      });
-    return () => { cancelled = true; };
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -44,7 +54,9 @@ export function NewSessionNotifyPicker({ value, onChange }: Props) {
     const onDown = (e: MouseEvent | TouchEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("touchstart", onDown);
     document.addEventListener("keydown", onKey);
@@ -114,12 +126,23 @@ export function NewSessionNotifyPicker({ value, onChange }: Props) {
         <div style={{ display: "flex", flexDirection: "column", padding: 6 }}>
           <button
             type="button"
-            onClick={() => { onChange(null); setOpen(false); }}
+            onClick={() => {
+              onChange(null);
+              setOpen(false);
+            }}
             style={{
-              display: "flex", width: "100%", alignItems: "center", gap: 8,
-              padding: "8px 10px", border: "none", borderRadius: "var(--radius-sm)",
+              display: "flex",
+              width: "100%",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 10px",
+              border: "none",
+              borderRadius: "var(--radius-sm)",
               background: value === null ? "var(--bg-selected)" : "transparent",
-              color: "var(--text)", cursor: "pointer", textAlign: "left", fontSize: 12.5,
+              color: "var(--text)",
+              cursor: "pointer",
+              textAlign: "left",
+              fontSize: 12.5,
             }}
           >
             <span style={{ flex: 1 }}>{t("No notification")}</span>
@@ -137,26 +160,50 @@ export function NewSessionNotifyPicker({ value, onChange }: Props) {
               const selectable = channel.status === "connected" && !!channel.userId;
               const isSelected = value === channel.id;
               const statusColor =
-                channel.status === "connected" ? "var(--accent)"
-                  : channel.status === "expired" ? "var(--error)"
-                    : channel.status === "disabled" ? "var(--text-muted)"
+                channel.status === "connected"
+                  ? "var(--accent)"
+                  : channel.status === "expired"
+                    ? "var(--error)"
+                    : channel.status === "disabled"
+                      ? "var(--text-muted)"
                       : "var(--warning)";
               return (
                 <button
                   key={channel.id}
                   type="button"
                   disabled={!selectable}
-                  onClick={() => { onChange(channel.id); setOpen(false); }}
+                  onClick={() => {
+                    onChange(channel.id);
+                    setOpen(false);
+                  }}
                   style={{
-                    display: "flex", width: "100%", alignItems: "center", gap: 8,
-                    padding: "8px 10px", border: "none", borderRadius: "var(--radius-sm)",
+                    display: "flex",
+                    width: "100%",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "8px 10px",
+                    border: "none",
+                    borderRadius: "var(--radius-sm)",
                     background: isSelected ? "var(--bg-selected)" : "transparent",
-                    color: "var(--text)", cursor: selectable ? "pointer" : "not-allowed",
-                    textAlign: "left", fontSize: 12.5, opacity: selectable ? 1 : 0.5,
+                    color: "var(--text)",
+                    cursor: selectable ? "pointer" : "not-allowed",
+                    textAlign: "left",
+                    fontSize: 12.5,
+                    opacity: selectable ? 1 : 0.5,
                   }}
                 >
-                  <span style={{ width: 7, height: 7, borderRadius: "var(--radius-xs)", background: statusColor, flexShrink: 0 }} />
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: "var(--radius-xs)",
+                      background: statusColor,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span
+                    style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                  >
                     {channel.name}
                   </span>
                   {!selectable && (

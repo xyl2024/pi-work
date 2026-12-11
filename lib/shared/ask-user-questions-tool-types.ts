@@ -58,8 +58,7 @@ export interface AskUserQuestionAnswer {
 }
 
 export type AskUserQuestionsDetails =
-  | { questions: AskUserQuestion[]; pending: true }
-  | { questions: []; pending: false; error: string };
+  { questions: AskUserQuestion[]; pending: true } | { questions: []; pending: false; error: string };
 
 export type AskUserQuestionsRequestPayload = {
   toolCallId: string;
@@ -83,9 +82,7 @@ export function stripRecommendedSuffix(label: string): {
 }
 
 export function optionIsRecommended(option: AskUserQuestionOption): boolean {
-  return (
-    option.recommended !== undefined || stripRecommendedSuffix(option.label).stripped
-  );
+  return option.recommended !== undefined || stripRecommendedSuffix(option.label).stripped;
 }
 
 export function resolveOptionRecommendation(option: AskUserQuestionOption): {
@@ -101,9 +98,7 @@ export function resolveOptionRecommendation(option: AskUserQuestionOption): {
   };
 }
 
-export function validateAskUserQuestions(
-  params: AskUserQuestionsParams,
-): string | null {
+export function validateAskUserQuestions(params: AskUserQuestionsParams): string | null {
   if (!Array.isArray(params.questions)) return "questions must be an array";
   if (
     params.questions.length < ASK_USER_QUESTIONS_MIN_QUESTIONS ||
@@ -132,10 +127,7 @@ export function validateAskUserQuestions(
       return `questions[${i}].required must be a boolean`;
     }
     if (!Array.isArray(q.options)) return `questions[${i}].options must be an array`;
-    if (
-      q.options.length < ASK_USER_QUESTIONS_MIN_OPTIONS ||
-      q.options.length > ASK_USER_QUESTIONS_MAX_OPTIONS
-    ) {
+    if (q.options.length < ASK_USER_QUESTIONS_MIN_OPTIONS || q.options.length > ASK_USER_QUESTIONS_MAX_OPTIONS) {
       return `questions[${i}].options must have ${ASK_USER_QUESTIONS_MIN_OPTIONS}-${ASK_USER_QUESTIONS_MAX_OPTIONS} items, got ${q.options.length}`;
     }
     for (let j = 0; j < q.options.length; j++) {
@@ -150,11 +142,7 @@ export function validateAskUserQuestions(
         return `questions[${i}].options[${j}].description exceeds ${ASK_USER_QUESTIONS_DESCRIPTION_MAX} chars`;
       }
       if (o.recommended !== undefined) {
-        if (
-          typeof o.recommended !== "object" ||
-          o.recommended === null ||
-          typeof o.recommended.reason !== "string"
-        ) {
+        if (typeof o.recommended !== "object" || o.recommended === null || typeof o.recommended.reason !== "string") {
           return `questions[${i}].options[${j}].recommended must be an object with a string reason`;
         }
         if (o.recommended.reason.length > ASK_USER_QUESTIONS_DESCRIPTION_MAX) {
@@ -193,9 +181,7 @@ export function hasUnansweredRequired(
   return false;
 }
 
-export function isQuestionAnswered(
-  answer: AskUserQuestionAnswer | undefined,
-): boolean {
+export function isQuestionAnswered(answer: AskUserQuestionAnswer | undefined): boolean {
   if (!answer || answer.selectedLabels.length === 0) return false;
   const hasOther = answer.selectedLabels.some(isOtherOptionLabel);
   if (hasOther && (answer.otherText ?? "").trim().length === 0) return false;

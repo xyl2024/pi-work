@@ -9,7 +9,7 @@ export async function GET() {
 
   const EXCLUDED = new Set(["anthropic"]);
   const DISPLAY_NAMES: Record<string, string> = {
-    "openai": "ChatGPT Subscription",
+    openai: "ChatGPT Subscription",
     "openai-codex": "ChatGPT Plus/Pro (legacy)",
     "github-copilot": "GitHub Copilot",
   };

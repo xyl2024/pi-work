@@ -29,12 +29,7 @@ export function canFocusChatInput(facts: Pick<ChatShortcutFacts, "foreground">):
 export function matchesVoiceInputShortcut(
   facts: Pick<VoiceInputShortcutFacts, "key" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">,
 ): boolean {
-  return (
-    facts.key.toLowerCase() === "m" &&
-    (facts.metaKey || facts.ctrlKey) &&
-    facts.shiftKey &&
-    !facts.altKey
-  );
+  return facts.key.toLowerCase() === "m" && (facts.metaKey || facts.ctrlKey) && facts.shiftKey && !facts.altKey;
 }
 
 export function canToggleVoiceInput(facts: VoiceInputShortcutFacts): boolean {

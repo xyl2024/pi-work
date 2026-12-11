@@ -61,10 +61,7 @@ export function AppearanceSection({
       </SettingsGroup>
 
       <SettingsGroup title={t("Language")}>
-        <SettingsRow
-          title={t("Interface language")}
-          description={t("Language of the interface.")}
-        >
+        <SettingsRow title={t("Interface language")} description={t("Language of the interface.")}>
           <SegmentedControl
             value={locale}
             onChange={(next) => setLocale(next as typeof locale)}
@@ -77,7 +74,9 @@ export function AppearanceSection({
         </SettingsRow>
         <SettingsRow
           title={t("Agent language")}
-          description={t("Language of the agent's system prompt. New sessions apply it; running sessions are not affected.")}
+          description={t(
+            "Language of the agent's system prompt. New sessions apply it; running sessions are not affected.",
+          )}
         >
           <SegmentedControl
             value={agentLanguage}

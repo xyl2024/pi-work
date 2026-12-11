@@ -1,5 +1,14 @@
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
-import type { AgentMessage, ChangeMarker, CompactionPoint, SessionInfo, SessionTreeNode, ToolInfo, ToolResultMessage, ToolSelection } from "@/lib/shared/types";
+import type {
+  AgentMessage,
+  ChangeMarker,
+  CompactionPoint,
+  SessionInfo,
+  SessionTreeNode,
+  ToolInfo,
+  ToolResultMessage,
+  ToolSelection,
+} from "@/lib/shared/types";
 import type {
   AgentPhase,
   ContextUsage,
@@ -40,10 +49,7 @@ export interface StreamingState {
 }
 
 export type StreamAction =
-  | { type: "start" }
-  | { type: "update"; message: Partial<AgentMessage> }
-  | { type: "end" }
-  | { type: "reset" };
+  { type: "start" } | { type: "update"; message: Partial<AgentMessage> } | { type: "end" } | { type: "reset" };
 
 export type AgentRuntimeState = SessionSnapshotPayload;
 
@@ -116,10 +122,7 @@ export interface SessionDataLoaderRefs {
   isAgentRunning: () => boolean;
 }
 
-export type SessionRuntimeStatus =
-  | { kind: "idle" }
-  | { kind: "running" }
-  | { kind: "compacting" };
+export type SessionRuntimeStatus = { kind: "idle" } | { kind: "running" } | { kind: "compacting" };
 
 export interface SessionModelOption {
   id: string;
@@ -190,8 +193,5 @@ export interface UseAgentSessionResult {
   handleCompact: () => Promise<void>;
   askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
-  handleAskUserQuestionsSubmit: (
-    toolCallId: string,
-    answers: AskUserQuestionAnswer[],
-  ) => Promise<void>;
+  handleAskUserQuestionsSubmit: (toolCallId: string, answers: AskUserQuestionAnswer[]) => Promise<void>;
 }

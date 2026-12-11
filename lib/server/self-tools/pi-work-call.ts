@@ -3,7 +3,11 @@ import { Compile } from "typebox/compile";
 import type { TLocalizedValidationError } from "typebox/error";
 import { defineTool, type ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
-import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION, type PiWorkCallAction } from "@/lib/shared/pi-work-call-actions";
+import {
+  PI_WORK_CALL_CALL_ACTION,
+  PI_WORK_CALL_SEARCH_ACTION,
+  type PiWorkCallAction,
+} from "@/lib/shared/pi-work-call-actions";
 import { channelActionDeps, type ChannelActionDeps } from "./channel-actions";
 import { dingtalkActionDeps, type DingtalkActionDeps } from "./dingtalk-actions";
 import { nameAffinity } from "./capability-name-match";
@@ -126,10 +130,7 @@ function fieldNameOf(instancePath: string): string {
   return segments[segments.length - 1] ?? "";
 }
 
-function argumentFailures(
-  name: PlatformCapabilityName,
-  errors: TLocalizedValidationError[],
-): ArgumentFailure[] {
+function argumentFailures(name: PlatformCapabilityName, errors: TLocalizedValidationError[]): ArgumentFailure[] {
   const failures: ArgumentFailure[] = [];
   for (const error of errors) {
     const path = error.instancePath ? `arguments${error.instancePath.replace(/\//g, ".")}` : "arguments";

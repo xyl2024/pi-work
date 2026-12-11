@@ -102,8 +102,7 @@ async function searchFile(filePath: string, lowerQuery: string): Promise<Session
             }
           }
         }
-      } catch {
-      }
+      } catch {}
     });
 
     rl.on("close", () => {
@@ -193,8 +192,7 @@ export async function searchSessionsPaged(
 
   const page = matchMeta.slice(startIdx, startIdx + limit);
   const hasMore = startIdx + limit < total;
-  const nextCursor =
-    hasMore && page.length > 0 ? page[page.length - 1].id : null;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
 
   const allSessions = await listAllSessionsHeaderOnly(cwd);
   const byId = new Map(allSessions.map((s) => [s.id, s]));
@@ -262,7 +260,10 @@ function extractMessageSearchContent(msg: Record<string, unknown>): string {
   if (Array.isArray(content)) {
     return (content as Array<{ type: string; text?: string; thinking?: string }>)
       .filter((block) => block.type === "text" || block.type === "thinking")
-      .map((block) => (block as { text?: string; thinking?: string }).text ?? (block as { thinking?: string }).thinking ?? "")
+      .map(
+        (block) =>
+          (block as { text?: string; thinking?: string }).text ?? (block as { thinking?: string }).thinking ?? "",
+      )
       .join(" ");
   }
   return "";
@@ -272,10 +273,7 @@ function isSearchableRole(role: unknown): boolean {
   return role === "user" || role === "assistant" || role === "toolResult";
 }
 
-export async function searchSessionMessages(
-  filePath: string,
-  query: string,
-): Promise<SessionMessageSearchResponse> {
+export async function searchSessionMessages(filePath: string, query: string): Promise<SessionMessageSearchResponse> {
   const lowerQuery = query.toLowerCase();
 
   interface RawEntry {
@@ -300,8 +298,7 @@ export async function searchSessionMessages(
         parentId: (entry.parentId as string) ?? null,
         type: entry.type as string,
       });
-    } catch {
-    }
+    } catch {}
   }
 
   const { findLeaf } = buildAdjacency(entries);

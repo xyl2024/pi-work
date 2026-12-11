@@ -16,10 +16,7 @@ vi.mock("@/lib/server/rpc-manager", () => ({
   getRpcSession: rpcMocks.getRpcSession,
 }));
 
-import {
-  rejectPendingH5Permissions,
-  rpcH5SessionPort,
-} from "@/lib/server/open-management/h5-service";
+import { rejectPendingH5Permissions, rpcH5SessionPort } from "@/lib/server/open-management/h5-service";
 import { H5_PERMISSION_CARD_TIMEOUT_MS } from "@/lib/shared/h5-limits";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
 import { InteractionGates } from "@/lib/server/interaction-gates";

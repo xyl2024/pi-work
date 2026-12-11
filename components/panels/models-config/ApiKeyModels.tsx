@@ -5,7 +5,11 @@ import { ModelTable } from "@/components/settings/models-config/ModelTable";
 import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
 import { useModelsApi } from "@/components/settings/models-config/use-catalog-entries";
 import { runtimeModelTableItems } from "@/lib/shared/models-config-table";
-import { openModelsConfigConvert, requestModelsConfigSetDefault, useModelsConfigPanel } from "@/lib/client/models-config-panel";
+import {
+  openModelsConfigConvert,
+  requestModelsConfigSetDefault,
+  useModelsConfigPanel,
+} from "@/lib/client/models-config-panel";
 import styles from "./models-config.module.css";
 
 export function ApiKeyModels({ providerId }: { providerId: string }) {
@@ -22,7 +26,9 @@ export function ApiKeyModels({ providerId }: { providerId: string }) {
     return {
       ...item,
       isDefault: defaultModel?.provider === providerId && defaultModel.modelId === modelId,
-      onSetDefault: () => { void requestModelsConfigSetDefault(providerId, modelId); },
+      onSetDefault: () => {
+        void requestModelsConfigSetDefault(providerId, modelId);
+      },
     };
   });
   const catalogProvider = data.catalog.providers.find((provider) => provider.id === providerId);
@@ -43,7 +49,9 @@ export function ApiKeyModels({ providerId }: { providerId: string }) {
           <button
             type="button"
             className={styles.button}
-            onClick={() => { void refresh(); }}
+            onClick={() => {
+              void refresh();
+            }}
             disabled={loading || refreshing}
           >
             {refreshing ? t("Refreshing...") : t("Refresh models")}

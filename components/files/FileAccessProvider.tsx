@@ -5,13 +5,7 @@ import { DESKTOP_FILE_ACCESS, type FileAccess } from "@/lib/client/file-access";
 
 const FileAccessContext = createContext<FileAccess>(DESKTOP_FILE_ACCESS);
 
-export function FileAccessProvider({
-  access,
-  children,
-}: {
-  access: FileAccess;
-  children: ReactNode;
-}) {
+export function FileAccessProvider({ access, children }: { access: FileAccess; children: ReactNode }) {
   return <FileAccessContext.Provider value={access}>{children}</FileAccessContext.Provider>;
 }
 

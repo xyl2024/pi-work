@@ -25,11 +25,7 @@ function applyDiskTranscript(state: ReturnType<typeof createSessionRuntimeState>
 
 describe("adoptDiskTranscript", () => {
   it("keeps a prompt the user appended while the transcript read was in flight", () => {
-    expect(adoptDiskTranscript([user1, assistant1, user2], [user1, assistant1])).toEqual([
-      user1,
-      assistant1,
-      user2,
-    ]);
+    expect(adoptDiskTranscript([user1, assistant1, user2], [user1, assistant1])).toEqual([user1, assistant1, user2]);
   });
 
   it("adopts a transcript that reaches further than the local one", () => {
@@ -61,11 +57,7 @@ describe("adoptDiskTranscript", () => {
       stopReason: "stop",
       timestamp: 5_000,
     };
-    expect(adoptDiskTranscript([user1, assistant1, user2], [user1, otherBranch])).toEqual([
-      user1,
-      otherBranch,
-      user2,
-    ]);
+    expect(adoptDiskTranscript([user1, assistant1, user2], [user1, otherBranch])).toEqual([user1, otherBranch, user2]);
   });
 });
 

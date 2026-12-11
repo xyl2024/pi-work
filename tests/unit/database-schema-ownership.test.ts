@@ -7,11 +7,7 @@ import { openTokenAuditDb } from "@/lib/server/token-audit-db";
 import { openSubagentDb } from "@/lib/server/subagent-store";
 import { getSchedulerDb } from "@/lib/server/scheduler/db";
 import { db as channelsDb } from "@/lib/server/channels/db";
-import {
-  claimSchemaOwnership,
-  declineSchemaOwnership,
-  ownsSchemaMigrations,
-} from "@/lib/server/schema-ownership";
+import { claimSchemaOwnership, declineSchemaOwnership, ownsSchemaMigrations } from "@/lib/server/schema-ownership";
 
 interface Handle {
   prepare(sql: string): { all: () => unknown };
@@ -49,7 +45,9 @@ afterAll(() => {
 });
 
 function tableNames(db: Handle): string[] {
-  const rows = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{
+  const rows = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .all() as Array<{
     name: string;
   }>;
   return rows.map((row) => row.name);

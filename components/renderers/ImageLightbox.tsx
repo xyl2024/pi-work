@@ -10,10 +10,7 @@ export interface ImageItem {
   src: string;
 }
 
-export function extractImageGallery(
-  content: string,
-  resolveSrc: (raw: string) => string = (s) => s,
-): ImageItem[] {
+export function extractImageGallery(content: string, resolveSrc: (raw: string) => string = (s) => s): ImageItem[] {
   const re = /!\[([^\]]*)\]\(([^)\s]+?)(?:\s+"[^"]*")?\)/g;
   const out: ImageItem[] = [];
   let m: RegExpExecArray | null;
@@ -23,7 +20,13 @@ export function extractImageGallery(
   return out;
 }
 
-export function MarkdownImage({ src, alt, resolveSrc, onImageClick, maxWidth = "100%" }: {
+export function MarkdownImage({
+  src,
+  alt,
+  resolveSrc,
+  onImageClick,
+  maxWidth = "100%",
+}: {
   src?: string | Blob;
   alt?: string;
   resolveSrc: (raw: string) => string;
@@ -71,7 +74,12 @@ export function MarkdownImage({ src, alt, resolveSrc, onImageClick, maxWidth = "
   );
 }
 
-export function ImageLightbox({ images, index, onClose, onIndexChange }: {
+export function ImageLightbox({
+  images,
+  index,
+  onClose,
+  onIndexChange,
+}: {
   images: ImageItem[];
   index: number;
   onClose: () => void;
@@ -295,22 +303,13 @@ export function ImageLightbox({ images, index, onClose, onIndexChange }: {
           ‹
         </button>
         <span style={{ width: 1, height: 18, background: "rgba(255,255,255,0.2)", margin: "0 4px" }} />
-        <button
-          onClick={() => setScale((s) => Math.max(0.1, s * 0.8))}
-          style={btnBase}
-        >
+        <button onClick={() => setScale((s) => Math.max(0.1, s * 0.8))} style={btnBase}>
           −
         </button>
-        <button
-          onClick={resetZoom}
-          style={{ ...btnBase, minWidth: 52, fontWeight: scale === 1 ? 700 : 400 }}
-        >
+        <button onClick={resetZoom} style={{ ...btnBase, minWidth: 52, fontWeight: scale === 1 ? 700 : 400 }}>
           {zoomLabel}
         </button>
-        <button
-          onClick={() => setScale((s) => Math.min(8, s * 1.25))}
-          style={btnBase}
-        >
+        <button onClick={() => setScale((s) => Math.min(8, s * 1.25))} style={btnBase}>
           +
         </button>
         <span style={{ width: 1, height: 18, background: "rgba(255,255,255,0.2)", margin: "0 4px" }} />

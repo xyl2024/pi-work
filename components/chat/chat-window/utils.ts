@@ -23,7 +23,10 @@ function describeShellCall(args: Record<string, unknown> | undefined): string | 
   return description ? description.slice(0, 60) : null;
 }
 
-function singleToolLabel(tool: { name: string; args?: Record<string, unknown> }, t: (key: string, params?: Record<string, string | number>) => string): string {
+function singleToolLabel(
+  tool: { name: string; args?: Record<string, unknown> },
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
   const name = tool.name;
   if (name === "bash" || name === "powershell") {
     const description = describeShellCall(tool.args);
@@ -31,12 +34,17 @@ function singleToolLabel(tool: { name: string; args?: Record<string, unknown> },
   }
   if (name === "bash") return t("Running bash command...");
   const file = extractFileBasename(tool.args);
-  if (name === "edit" || name === "write") return file ? t("Editing file {name}", { name: file }) : t("Running tool {name}", { name });
-  if (name === "read" || name === "grep") return file ? t("Reading file {name}", { name: file }) : t("Running tool {name}", { name });
+  if (name === "edit" || name === "write")
+    return file ? t("Editing file {name}", { name: file }) : t("Running tool {name}", { name });
+  if (name === "read" || name === "grep")
+    return file ? t("Reading file {name}", { name: file }) : t("Running tool {name}", { name });
   return t("Running tool {name}", { name });
 }
 
-export function phaseLabel(phase: AgentPhase, t: (key: string, params?: Record<string, string | number>) => string): string {
+export function phaseLabel(
+  phase: AgentPhase,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
   if (phase?.kind === "running_tools") {
     const tools = phase.tools;
     if (tools.length === 0) return t("Running tool...");
@@ -68,11 +76,7 @@ export function hasFinalAssistantAnswer(msg: AgentMessage): boolean {
   );
 }
 
-export function findFinalAssistantIndex(
-  messages: AgentMessage[],
-  userIdx: number,
-  endIdx: number,
-): number {
+export function findFinalAssistantIndex(messages: AgentMessage[], userIdx: number, endIdx: number): number {
   for (let i = endIdx - 1; i > userIdx; i--) {
     if (hasFinalAssistantAnswer(messages[i])) return i;
   }

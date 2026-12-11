@@ -42,19 +42,16 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onContextMe
   }, []);
 
   return (
-    <div
-      ref={scrollRef}
-      onWheel={handleWheel}
-      data-hide-v-scrollbar
-      data-hit-surface
-      className={styles.strip}
-    >
+    <div ref={scrollRef} onWheel={handleWheel} data-hide-v-scrollbar data-hit-surface className={styles.strip}>
       {tabs.map((tab) => {
         const isActive = tab.id === activeTabId;
-        const displayLabel = tab.kind === "file" ? tab.label ?? "" : t(tab.labelKey);
-        const tooltipContent = tab.kind === "file"
-          ? (tab.params.line === undefined ? tab.params.path : `${tab.params.path}:${tab.params.line}`)
-          : displayLabel;
+        const displayLabel = tab.kind === "file" ? (tab.label ?? "") : t(tab.labelKey);
+        const tooltipContent =
+          tab.kind === "file"
+            ? tab.params.line === undefined
+              ? tab.params.path
+              : `${tab.params.path}:${tab.params.line}`
+            : displayLabel;
         const icon =
           tab.kind === "file"
             ? getFileIcon(tab.label ?? "", 13)

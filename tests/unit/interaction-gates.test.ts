@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  InteractionGates,
-  type GateAuditEntry,
-  type PermissionGateRequest,
-} from "@/lib/server/interaction-gates";
+import { InteractionGates, type GateAuditEntry, type PermissionGateRequest } from "@/lib/server/interaction-gates";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
@@ -111,9 +107,7 @@ describe("a rejection is the only other way out", () => {
 
   it("names what was denied when the call site says so", async () => {
     const { gates } = makeGates();
-    const pending = gates.runPermissionGate(
-      bashGate({ deniedSubject: "the escalation to read-only mode" }),
-    );
+    const pending = gates.runPermissionGate(bashGate({ deniedSubject: "the escalation to read-only mode" }));
 
     gates.resolvePermission("call-1", "rejected");
     await expect(pending).resolves.toEqual({
@@ -368,15 +362,10 @@ describe("questions are not a gate", () => {
   it("keeps the snapshot to permission events only", async () => {
     const { gates, emitted } = makeGates();
     const first = gates.runPermissionGate(bashGate());
-    const second = gates.runPermissionGate(
-      bashGate({ toolCallId: "call-2" }),
-    );
+    const second = gates.runPermissionGate(bashGate({ toolCallId: "call-2" }));
 
     expect(gates.snapshot()).toEqual(emitted);
-    expect(gates.snapshot().map((event) => event.type)).toEqual([
-      "permission_request",
-      "permission_request",
-    ]);
+    expect(gates.snapshot().map((event) => event.type)).toEqual(["permission_request", "permission_request"]);
 
     gates.resolvePermission("call-1", "allowed_once");
     await first;
@@ -404,12 +393,8 @@ describe("questions are not a gate", () => {
 describe("tearing down with the session", () => {
   it("invalidates every open gate", async () => {
     const { gates, emitted } = makeGates();
-    const openA = gates.runPermissionGate(
-      bashGate({ toolCallId: "call-2" }),
-    );
-    const openB = gates.runPermissionGate(
-      bashGate({ toolCallId: "call-3", command: "chmod -R 777 ." }),
-    );
+    const openA = gates.runPermissionGate(bashGate({ toolCallId: "call-2" }));
+    const openB = gates.runPermissionGate(bashGate({ toolCallId: "call-3", command: "chmod -R 777 ." }));
 
     gates.invalidateAll();
     await expect(openA).resolves.toMatchObject({ decision: "deny" });

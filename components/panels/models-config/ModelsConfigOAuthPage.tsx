@@ -17,7 +17,12 @@ export function ModelsConfigOAuthPage({ providerId }: { providerId: string }) {
       <AuthPageHeader title={provider?.name ?? providerId} />
       {provider ? (
         <>
-          <OAuthDetail key={provider.id} provider={provider} loginState={view.oauthLogin} onRefresh={reloadModelsConfigOAuthProviders} />
+          <OAuthDetail
+            key={provider.id}
+            provider={provider}
+            loginState={view.oauthLogin}
+            onRefresh={reloadModelsConfigOAuthProviders}
+          />
         </>
       ) : (
         <div className={styles.muted}>{t("No providers configured")}</div>

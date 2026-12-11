@@ -26,14 +26,16 @@ function writeSession(id: string, assistant: boolean): string {
       cwd,
     },
     ...(assistant
-      ? [{
-          type: "custom",
-          id: markerId,
-          parentId: null,
-          timestamp: "2026-03-01T00:00:00.100Z",
-          customType: "pi_work_assistant_session",
-          data: { version: 1 },
-        }]
+      ? [
+          {
+            type: "custom",
+            id: markerId,
+            parentId: null,
+            timestamp: "2026-03-01T00:00:00.100Z",
+            customType: "pi_work_assistant_session",
+            data: { version: 1 },
+          },
+        ]
       : []),
     {
       type: "message",
@@ -101,8 +103,9 @@ describe("assistant sessions outside the coding lists", () => {
 
     const workspaces = await api("/api/workspaces?limit=all");
     expect(workspaces.status).toBe(200);
-    const workspace = (workspaces.body.workspaces as Array<{ cwd: string; totalSessions: number }>)
-      .find((row) => row.cwd === cwd);
+    const workspace = (workspaces.body.workspaces as Array<{ cwd: string; totalSessions: number }>).find(
+      (row) => row.cwd === cwd,
+    );
     expect(workspace?.totalSessions).toBe(1);
   });
 

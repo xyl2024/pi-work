@@ -41,12 +41,7 @@ describe("cwd settings registry", () => {
   it("splits the sections over the sessions and cwd groups", () => {
     expect(CWD_SETTINGS_GROUPS.map((group) => group.id)).toEqual(["sessions", "cwd"]);
     expect(sectionsForCwdGroup("sessions").map((section) => section.id)).toEqual(["sessions"]);
-    expect(sectionsForCwdGroup("cwd").map((section) => section.id)).toEqual([
-      "tools",
-      "alias",
-      "icon",
-      "memory",
-    ]);
+    expect(sectionsForCwdGroup("cwd").map((section) => section.id)).toEqual(["tools", "alias", "icon", "memory"]);
   });
 
   it("keeps the project word in the group labels but out of the ids", () => {

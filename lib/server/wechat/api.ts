@@ -83,7 +83,14 @@ async function postJson<T>(baseUrl: string, endpoint: string, body: unknown, tok
   }
 }
 
-async function postJsonWithTimeout<T>(baseUrl: string, endpoint: string, body: unknown, token: string | undefined, timeoutMs: number, externalSignal?: AbortSignal): Promise<T> {
+async function postJsonWithTimeout<T>(
+  baseUrl: string,
+  endpoint: string,
+  body: unknown,
+  token: string | undefined,
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): Promise<T> {
   const url = `${baseUrl.replace(/\/$/, "")}/${endpoint}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new DOMException("timeout", "TimeoutError")), timeoutMs);
@@ -127,11 +134,9 @@ async function getJson<T>(baseUrl: string, endpoint: string): Promise<T> {
 }
 
 export async function fetchQrCode(botType: string): Promise<QrCodeResponse> {
-  return postJson<QrCodeResponse>(
-    FIXED_QR_BASE,
-    `ilink/bot/get_bot_qrcode?bot_type=${encodeURIComponent(botType)}`,
-    { base_info: baseInfo() },
-  );
+  return postJson<QrCodeResponse>(FIXED_QR_BASE, `ilink/bot/get_bot_qrcode?bot_type=${encodeURIComponent(botType)}`, {
+    base_info: baseInfo(),
+  });
 }
 
 export async function pollQrStatus(baseUrl: string, qrcode: string, verifyCode?: string): Promise<QrStatusResponse> {
@@ -164,7 +169,12 @@ export async function sendTextMessage(params: {
       context_token: params.contextToken,
     },
   };
-  return postJson<SendMessageResp>(params.baseUrl, "ilink/bot/sendmessage", { ...req, base_info: baseInfo() }, params.token);
+  return postJson<SendMessageResp>(
+    params.baseUrl,
+    "ilink/bot/sendmessage",
+    { ...req, base_info: baseInfo() },
+    params.token,
+  );
 }
 
 export async function notifyStart(params: { baseUrl: string; token: string }): Promise<NotifyResp> {
@@ -222,5 +232,8 @@ export async function getUpdates(params: {
 }
 
 export function newClientId(): string {
-  return createHash("sha1").update(`${Date.now()}-${randomBytes(8).toString("hex")}`).digest("hex").slice(0, 16);
+  return createHash("sha1")
+    .update(`${Date.now()}-${randomBytes(8).toString("hex")}`)
+    .digest("hex")
+    .slice(0, 16);
 }

@@ -5,11 +5,7 @@ import {
   writeLastSettingsSection,
   type SettingsSectionStorage,
 } from "@/lib/client/last-settings-section";
-import {
-  DEFAULT_SETTINGS_SECTION_ID,
-  SETTINGS_SECTION_IDS,
-  isSettingsSectionId,
-} from "@/components/settings/registry";
+import { DEFAULT_SETTINGS_SECTION_ID, SETTINGS_SECTION_IDS, isSettingsSectionId } from "@/components/settings/registry";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const entries = new Map(Object.entries(initial));
@@ -48,15 +44,9 @@ describe("last settings section storage", () => {
   });
 
   it("returns null for a value that is not a registered section", () => {
-    expect(
-      readLastSettingsSection(memoryStorage({ [LAST_SETTINGS_SECTION_KEY]: "not-a-section" })),
-    ).toBeNull();
-    expect(
-      readLastSettingsSection(memoryStorage({ [LAST_SETTINGS_SECTION_KEY]: "" })),
-    ).toBeNull();
-    expect(
-      readLastSettingsSection(memoryStorage({ [LAST_SETTINGS_SECTION_KEY]: "constructor" })),
-    ).toBeNull();
+    expect(readLastSettingsSection(memoryStorage({ [LAST_SETTINGS_SECTION_KEY]: "not-a-section" }))).toBeNull();
+    expect(readLastSettingsSection(memoryStorage({ [LAST_SETTINGS_SECTION_KEY]: "" }))).toBeNull();
+    expect(readLastSettingsSection(memoryStorage({ [LAST_SETTINGS_SECTION_KEY]: "constructor" }))).toBeNull();
   });
 
   it("returns null when storage is unavailable or throws", () => {

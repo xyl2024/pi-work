@@ -127,9 +127,7 @@ describe("scheduled task sandbox policy storage", () => {
   });
 
   it("rejects unknown shapes instead of defaulting to full access", async () => {
-    const { createTask, updateTask, SchedulerValidationError } = await import(
-      "@/lib/server/scheduler/store"
-    );
+    const { createTask, updateTask, SchedulerValidationError } = await import("@/lib/server/scheduler/store");
 
     for (const bad of ["yolo", "", null, 1, { mode: "yolo", approval: "ask" }, { mode: "read-only" }]) {
       expect(() => createTask(minimalTask(bad))).toThrow(SchedulerValidationError);
@@ -137,9 +135,7 @@ describe("scheduled task sandbox policy storage", () => {
 
     const task = createTask(minimalTask());
     for (const bad of ["yolo", "", null]) {
-      expect(() => updateTask({ id: task.id, sandboxPolicy: bad as never })).toThrow(
-        SchedulerValidationError,
-      );
+      expect(() => updateTask({ id: task.id, sandboxPolicy: bad as never })).toThrow(SchedulerValidationError);
     }
   });
 
@@ -149,11 +145,15 @@ describe("scheduled task sandbox policy storage", () => {
     const db = getSchedulerDb();
 
     const auto = createTask(minimalTask());
-    db.prepare("UPDATE scheduled_tasks SET sandbox_policy = NULL, permission_mode = 'auto_deny' WHERE id = ?").run(auto.id);
+    db.prepare("UPDATE scheduled_tasks SET sandbox_policy = NULL, permission_mode = 'auto_deny' WHERE id = ?").run(
+      auto.id,
+    );
     expect(getTask(auto.id)?.sandboxPolicy).toEqual(DEFAULT_POLICY);
 
     const full = createTask(minimalTask());
-    db.prepare("UPDATE scheduled_tasks SET sandbox_policy = NULL, permission_mode = 'full_access' WHERE id = ?").run(full.id);
+    db.prepare("UPDATE scheduled_tasks SET sandbox_policy = NULL, permission_mode = 'full_access' WHERE id = ?").run(
+      full.id,
+    );
     expect(getTask(full.id)?.sandboxPolicy).toEqual(FULL_ACCESS_POLICY);
   });
 
@@ -186,16 +186,16 @@ describe("scheduled task sandbox policy storage", () => {
     const readOnly = createTask(minimalTask({ mode: "read-only", approval: "ask" }));
     const fullRun = recordRunStart(full.id);
     const readOnlyRun = recordRunStart(readOnly.id);
-    const rows = getSchedulerDb()
-      .prepare("SELECT id, sandbox_policy FROM task_runs")
-      .all() as Array<{ id: string; sandbox_policy: string | null }>;
+    const rows = getSchedulerDb().prepare("SELECT id, sandbox_policy FROM task_runs").all() as Array<{
+      id: string;
+      sandbox_policy: string | null;
+    }>;
 
-    expect(JSON.parse(rows.find((row) => row.id === fullRun.id)?.sandbox_policy ?? "null")).toEqual(
-      FULL_ACCESS_POLICY,
-    );
-    expect(
-      JSON.parse(rows.find((row) => row.id === readOnlyRun.id)?.sandbox_policy ?? "null"),
-    ).toEqual({ mode: "read-only", approval: "ask" });
+    expect(JSON.parse(rows.find((row) => row.id === fullRun.id)?.sandbox_policy ?? "null")).toEqual(FULL_ACCESS_POLICY);
+    expect(JSON.parse(rows.find((row) => row.id === readOnlyRun.id)?.sandbox_policy ?? "null")).toEqual({
+      mode: "read-only",
+      approval: "ask",
+    });
   });
 
   it("adds the sandbox_policy columns to an old database idempotently", async () => {

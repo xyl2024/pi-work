@@ -86,13 +86,7 @@ const ghostButtonStyle = {
   fontFamily: "inherit",
 } as const;
 
-export function ChannelDetailPage({
-  channelId,
-  onBack,
-}: {
-  channelId: string;
-  onBack?: () => void;
-}) {
+export function ChannelDetailPage({ channelId, onBack }: { channelId: string; onBack?: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
@@ -114,8 +108,7 @@ export function ChannelDetailPage({
   const refreshStatus = useCallback(async () => {
     try {
       setStatus(await fetchChannelStatus(channelId));
-    } catch {
-    }
+    } catch {}
   }, [channelId]);
 
   useEffect(() => {
@@ -131,7 +124,9 @@ export function ChannelDetailPage({
   }, []);
 
   useEffect(() => {
-    void fetchSchedulerModelMeta().then(setModelMeta).catch(() => {});
+    void fetchSchedulerModelMeta()
+      .then(setModelMeta)
+      .catch(() => {});
   }, []);
 
   const workspaceId = channel?.workspaceId ?? null;
@@ -223,7 +218,16 @@ export function ChannelDetailPage({
 
   if (!channel) {
     return (
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: 12 }}>
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "var(--text-muted)",
+          fontSize: 12,
+        }}
+      >
         {t("channels.unavailable")}
       </div>
     );
@@ -252,7 +256,15 @@ export function ChannelDetailPage({
         title={channel.name}
         onBack={onBack ?? null}
         badge={
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)", fontSize: "var(--fs-11)", color: "var(--text-muted)" }}>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "var(--space-1)",
+              fontSize: "var(--fs-11)",
+              color: "var(--text-muted)",
+            }}
+          >
             {t(channelStatusLabelKey(channel.status))}
             {draft.renameDirty && <span style={{ color: "var(--accent)" }}>{t("Unsaved")}</span>}
           </span>
@@ -278,11 +290,32 @@ export function ChannelDetailPage({
         }
       />
 
-      <div data-scroll-side style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, padding: "0 16px 18px" }}>
+      <div
+        data-scroll-side
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          padding: "0 16px 18px",
+        }}
+      >
         <section style={sectionStyle}>
           <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "6px 12px", fontSize: 12 }}>
             <span style={{ color: "var(--text-muted)" }}>{t("channels.boundUser")}</span>
-            <code style={{ fontFamily: "var(--font-mono)", color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{userId ?? t("channels.notScanned")}</code>
+            <code
+              style={{
+                fontFamily: "var(--font-mono)",
+                color: "var(--text)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {userId ?? t("channels.notScanned")}
+            </code>
           </div>
         </section>
 
@@ -295,10 +328,22 @@ export function ChannelDetailPage({
               id="channel-rename"
               value={renameDraft ?? channel.name}
               onChange={(e) => setChannelRenameDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && draft.renameDirty) void submitRename(); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && draft.renameDirty) void submitRename();
+              }}
               maxLength={50}
               placeholder={t("channels.channelName")}
-              style={{ flex: 1, minWidth: 0, padding: "5px 8px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--bg)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: "5px 8px",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-sm)",
+                background: "var(--bg)",
+                color: "var(--text)",
+                fontSize: 13,
+                fontFamily: "inherit",
+              }}
             />
           </div>
         </section>
@@ -319,38 +364,86 @@ export function ChannelDetailPage({
 
         <section style={{ ...sectionStyle, alignItems: "center" }}>
           {(channel.status === "pending" || channel.status === "expired") && (
-            <button type="button" onClick={() => void startScan()} disabled={busy} style={{ ...primaryButtonStyle, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 }}>
+            <button
+              type="button"
+              onClick={() => void startScan()}
+              disabled={busy}
+              style={{ ...primaryButtonStyle, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 }}
+            >
               {t("channels.scanToConnect")}
             </button>
           )}
           {channel.status === "connected" && (
-            <button type="button" onClick={() => void startScan()} disabled={busy} style={{ ...ghostButtonStyle, cursor: busy ? "not-allowed" : "pointer" }}>
+            <button
+              type="button"
+              onClick={() => void startScan()}
+              disabled={busy}
+              style={{ ...ghostButtonStyle, cursor: busy ? "not-allowed" : "pointer" }}
+            >
               {t("channels.rescan")}
             </button>
           )}
           {login && login.sessionKey && (
             <>
               {login.qrDataUrl && (
-                <div style={{ padding: 10, background: "#fff", borderRadius: 8, border: "1px solid var(--border)", maxWidth: "100%", boxSizing: "border-box" }}>
-                  <SmartImage src={login.qrDataUrl} alt="" width={224} height={224} style={{ display: "block", width: 224, maxWidth: "100%", height: "auto" }} />
+                <div
+                  style={{
+                    padding: 10,
+                    background: "#fff",
+                    borderRadius: 8,
+                    border: "1px solid var(--border)",
+                    maxWidth: "100%",
+                    boxSizing: "border-box",
+                  }}
+                >
+                  <SmartImage
+                    src={login.qrDataUrl}
+                    alt=""
+                    width={224}
+                    height={224}
+                    style={{ display: "block", width: 224, maxWidth: "100%", height: "auto" }}
+                  />
                 </div>
               )}
               <p style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, lineHeight: 1.5, textAlign: "center" }}>
                 {t("channels.scanHint")}
               </p>
               {login.qrUrl && (
-                <a href={login.qrUrl} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: "var(--accent)", fontFamily: "var(--font-mono)", wordBreak: "break-all", textAlign: "center" }}>
+                <a
+                  href={login.qrUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    fontSize: 11,
+                    color: "var(--accent)",
+                    fontFamily: "var(--font-mono)",
+                    wordBreak: "break-all",
+                    textAlign: "center",
+                  }}
+                >
                   {login.qrUrl}
                 </a>
               )}
               {login.phase && (
-                <div style={{ fontSize: 12, color: "var(--text)", padding: "4px 10px", background: "var(--bg-hover)", borderRadius: "var(--radius-xs)", textAlign: "center", maxWidth: "100%" }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text)",
+                    padding: "4px 10px",
+                    background: "var(--bg-hover)",
+                    borderRadius: "var(--radius-xs)",
+                    textAlign: "center",
+                    maxWidth: "100%",
+                  }}
+                >
                   {t(loginPhaseLabelKey(login.phase))}
                   {login.phaseMessage ? ` — ${t(login.phaseMessage)}` : ""}
                 </div>
               )}
               {login.phase === "verifying" && (
-                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}>
+                <div
+                  style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}
+                >
                   <input
                     type="text"
                     value={login.code}
@@ -358,20 +451,45 @@ export function ChannelDetailPage({
                     placeholder={t("channels.pairingCode")}
                     autoFocus
                     inputMode="numeric"
-                    style={{ width: 140, height: 28, padding: "4px 8px", background: "var(--bg)", border: "1px solid var(--border)", borderRadius: "var(--radius-xs)", color: "var(--text)", fontSize: 13, fontFamily: "var(--font-mono)" }}
+                    style={{
+                      width: 140,
+                      height: 28,
+                      padding: "4px 8px",
+                      background: "var(--bg)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-xs)",
+                      color: "var(--text)",
+                      fontSize: 13,
+                      fontFamily: "var(--font-mono)",
+                    }}
                   />
                   <button
                     type="button"
                     onClick={() => void submitCode()}
                     disabled={login.busy || !login.code.trim()}
-                    style={{ padding: "4px 12px", background: "var(--accent)", color: "#fff", border: "none", borderRadius: "var(--radius-xs)", fontSize: 12, cursor: login.busy || !login.code.trim() ? "not-allowed" : "pointer", opacity: login.busy || !login.code.trim() ? 0.5 : 1, fontFamily: "inherit" }}
+                    style={{
+                      padding: "4px 12px",
+                      background: "var(--accent)",
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: "var(--radius-xs)",
+                      fontSize: 12,
+                      cursor: login.busy || !login.code.trim() ? "not-allowed" : "pointer",
+                      opacity: login.busy || !login.code.trim() ? 0.5 : 1,
+                      fontFamily: "inherit",
+                    }}
                   >
                     {t("channels.submit")}
                   </button>
                 </div>
               )}
               {(login.phase === "expired" || login.phase === "error" || login.phase === "verify_blocked") && (
-                <button type="button" onClick={() => refreshLoginQr(channel.id)} disabled={login.busy} style={{ ...ghostButtonStyle, cursor: login.busy ? "not-allowed" : "pointer" }}>
+                <button
+                  type="button"
+                  onClick={() => refreshLoginQr(channel.id)}
+                  disabled={login.busy}
+                  style={{ ...ghostButtonStyle, cursor: login.busy ? "not-allowed" : "pointer" }}
+                >
                   {t("channels.refreshQr")}
                 </button>
               )}

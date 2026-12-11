@@ -70,7 +70,10 @@ export function listMemoryNotes(dir: string = memoryNotesDir()): MemoryNoteListi
   return { notes, diagnostics };
 }
 
-export function readMemoryNote(file: string, dir: string = memoryNotesDir()): { content: string; mtime: string } | null {
+export function readMemoryNote(
+  file: string,
+  dir: string = memoryNotesDir(),
+): { content: string; mtime: string } | null {
   const filePath = noteFilePath(dir, file);
   if (filePath === null) return null;
   try {
@@ -81,9 +84,7 @@ export function readMemoryNote(file: string, dir: string = memoryNotesDir()): { 
 }
 
 export type MemoryNoteWriteResult =
-  | { status: "written"; mtime: string }
-  | { status: "conflict"; content: string; mtime: string }
-  | null;
+  { status: "written"; mtime: string } | { status: "conflict"; content: string; mtime: string } | null;
 
 export function writeMemoryNote(
   file: string,

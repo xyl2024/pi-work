@@ -4,10 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll } from "vitest";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { createFakeAgentSession } from "./support/fake-agent-session";
-import {
-  runSessionRuntimeContractTests,
-  type SessionRuntimeProbe,
-} from "./support/session-runtime-contract";
+import { runSessionRuntimeContractTests, type SessionRuntimeProbe } from "./support/session-runtime-contract";
 
 let dir: string;
 

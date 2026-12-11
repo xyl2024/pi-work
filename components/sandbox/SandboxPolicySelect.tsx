@@ -45,7 +45,9 @@ function OptionButton({
         selected ? styles.optionSelected : "",
         choice.available ? "" : styles.optionUnavailable,
         mode === "full-access" ? styles.optionDanger : "",
-      ].filter(Boolean).join(" ")}
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onClick={() => {
         if (choice.available) onPick();
       }}
@@ -102,7 +104,8 @@ export function SandboxPolicySelect({
   }, [open, readOnly]);
 
   const presets: readonly SandboxPolicyOption[] =
-    options ?? SANDBOX_MODES.map((mode) => ({ value: { mode, approval: value.approval }, labelKey: SANDBOX_MODE_LABEL[mode] }));
+    options ??
+    SANDBOX_MODES.map((mode) => ({ value: { mode, approval: value.approval }, labelKey: SANDBOX_MODE_LABEL[mode] }));
   const current = options?.find((option) => sameSandboxPolicy(option.value, value));
   const label = options && current ? t(current.labelKey) : t(SANDBOX_MODE_LABEL[value.mode]);
   const currentNote = sandboxModeChoice(capability, value.mode).note;
@@ -111,33 +114,18 @@ export function SandboxPolicySelect({
     open ? styles.open : "",
     value.mode === "full-access" ? styles.danger : "",
     readOnly ? styles.readOnly : "",
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 
-  const triggerBody = variant === "field" ? (
-    <button
-      type="button"
-      aria-label={`${t("Sandbox mode")}: ${label}`}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      className={triggerClass}
-      aria-disabled={readOnly || undefined}
-      onClick={() => {
-        if (readOnly) return;
-        setOpen((o) => !o);
-      }}
-    >
-      <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
-      <span className={styles.fieldLabel}>{label}</span>
-    </button>
-  ) : (
-    <Tooltip content={currentNote === null ? `${t("Sandbox mode")} · ${label}` : `${label} · ${t(currentNote)}`}>
+  const triggerBody =
+    variant === "field" ? (
       <button
         type="button"
         aria-label={`${t("Sandbox mode")}: ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         className={triggerClass}
-        style={{ width: chatInputMetrics.toolbarButton, height: chatInputMetrics.toolbarButton }}
         aria-disabled={readOnly || undefined}
         onClick={() => {
           if (readOnly) return;
@@ -145,15 +133,29 @@ export function SandboxPolicySelect({
         }}
       >
         <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
+        <span className={styles.fieldLabel}>{label}</span>
       </button>
-    </Tooltip>
-  );
+    ) : (
+      <Tooltip content={currentNote === null ? `${t("Sandbox mode")} · ${label}` : `${label} · ${t(currentNote)}`}>
+        <button
+          type="button"
+          aria-label={`${t("Sandbox mode")}: ${label}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className={triggerClass}
+          style={{ width: chatInputMetrics.toolbarButton, height: chatInputMetrics.toolbarButton }}
+          aria-disabled={readOnly || undefined}
+          onClick={() => {
+            if (readOnly) return;
+            setOpen((o) => !o);
+          }}
+        >
+          <ICONS.shield size={chatInputMetrics.toolbarIcon} strokeWidth={TOOLBAR_ICON_STROKE} />
+        </button>
+      </Tooltip>
+    );
 
-  const trigger = readOnly && readOnlyReason ? (
-    <Tooltip content={readOnlyReason}>{triggerBody}</Tooltip>
-  ) : (
-    triggerBody
-  );
+  const trigger = readOnly && readOnlyReason ? <Tooltip content={readOnlyReason}>{triggerBody}</Tooltip> : triggerBody;
 
   return (
     <div className={variant === "field" ? styles.fieldWrap : styles.root}>
@@ -187,18 +189,18 @@ export function SandboxPolicySelect({
                 className={styles.approval}
                 onClick={() => onChange({ ...value, approval: value.approval === "ask" ? "never" : "ask" })}
               >
-                {value.approval === "ask"
-                  ? <CheckIcon size={10} className={styles.check} />
-                  : <span className={styles.checkGap} />}
+                {value.approval === "ask" ? (
+                  <CheckIcon size={10} className={styles.check} />
+                ) : (
+                  <span className={styles.checkGap} />
+                )}
                 <span>{t("Ask before approving")}</span>
               </button>
             )}
           </div>
         </AnimatedPopover>
       </div>
-      {variant === "field" && currentNote !== null && (
-        <div className={styles.fieldNote}>{t(currentNote)}</div>
-      )}
+      {variant === "field" && currentNote !== null && <div className={styles.fieldNote}>{t(currentNote)}</div>}
     </div>
   );
 }

@@ -37,20 +37,23 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
       return true;
     case "channel":
       return (
-        typeof o.channelId === "string" && o.channelId !== "" &&
-        typeof o.provider === "string" && o.provider !== "" &&
-        typeof o.name === "string" && o.name !== ""
+        typeof o.channelId === "string" &&
+        o.channelId !== "" &&
+        typeof o.provider === "string" &&
+        o.provider !== "" &&
+        typeof o.name === "string" &&
+        o.name !== ""
       );
     case "scheduled-task":
-      return (
-        typeof o.taskId === "string" && o.taskId !== "" &&
-        typeof o.name === "string" && o.name !== ""
-      );
+      return typeof o.taskId === "string" && o.taskId !== "" && typeof o.name === "string" && o.name !== "";
     case "subagent-session":
       return (
-        typeof o.parentSessionId === "string" && o.parentSessionId !== "" &&
-        typeof o.parentSessionTitle === "string" && o.parentSessionTitle !== "" &&
-        typeof o.childSessionId === "string" && o.childSessionId !== ""
+        typeof o.parentSessionId === "string" &&
+        o.parentSessionId !== "" &&
+        typeof o.parentSessionTitle === "string" &&
+        o.parentSessionTitle !== "" &&
+        typeof o.childSessionId === "string" &&
+        o.childSessionId !== ""
       );
     case "question-answer":
       return typeof o.toolCallId === "string" && o.toolCallId !== "";
@@ -58,10 +61,7 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
       return typeof o.runId === "string" && o.runId !== "";
     case "open-api":
     case "h5":
-      return (
-        typeof o.cwd === "string" && o.cwd !== "" &&
-        typeof o.name === "string" && o.name !== ""
-      );
+      return typeof o.cwd === "string" && o.cwd !== "" && typeof o.name === "string" && o.name !== "";
     default:
       return false;
   }
@@ -72,7 +72,8 @@ export function isMessageOriginEntryData(value: unknown): value is MessageOrigin
   const o = value as Record<string, unknown>;
   return (
     isMessageOrigin(o.origin) &&
-    typeof o.timestamp === "number" && Number.isFinite(o.timestamp) &&
+    typeof o.timestamp === "number" &&
+    Number.isFinite(o.timestamp) &&
     typeof o.messagePrefix === "string"
   );
 }

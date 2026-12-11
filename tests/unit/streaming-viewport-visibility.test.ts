@@ -28,7 +28,7 @@ class ControllableResizeObserver {
   }
   emit() {
     this.callback(
-      [...this.targets].map((target) => ({ target } as ResizeObserverEntry)),
+      [...this.targets].map((target) => ({ target }) as ResizeObserverEntry),
       this as unknown as ResizeObserver,
     );
   }
@@ -73,8 +73,7 @@ function buildLayout() {
   defineMetric(transcript, "clientHeight", () => (layout.visible ? layout.transcriptClientHeight : 0));
 
   userMessage = document.createElement("div");
-  userMessage.getBoundingClientRect = () =>
-    ({ top: layout.historyHeight - layout.transcriptScrollTop }) as DOMRect;
+  userMessage.getBoundingClientRect = () => ({ top: layout.historyHeight - layout.transcriptScrollTop }) as DOMRect;
 
   viewport = document.createElement("div");
   viewport.setAttribute("data-streaming-message-viewport", "");
@@ -162,8 +161,9 @@ afterEach(async () => {
 describe("streaming viewport height from the room around it", () => {
   it("keeps the last user message fully visible above the viewport", () => {
     expect(maxHeight).toBe(roomKeepingUserMessageVisible());
-    expect(maxHeight + layout.userMessageHeight + USER_MESSAGE_GAP + TRANSCRIPT_PADDING_BOTTOM + VIEWPORT_MARGIN_BOTTOM)
-      .toBeLessThanOrEqual(layout.transcriptClientHeight);
+    expect(
+      maxHeight + layout.userMessageHeight + USER_MESSAGE_GAP + TRANSCRIPT_PADDING_BOTTOM + VIEWPORT_MARGIN_BOTTOM,
+    ).toBeLessThanOrEqual(layout.transcriptClientHeight);
   });
 
   it("does not count history above the user message, because scrolling takes it away", async () => {

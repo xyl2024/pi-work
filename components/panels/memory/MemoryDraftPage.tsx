@@ -39,10 +39,7 @@ export function MemoryDraftPage({ onBack }: { onBack: () => void }) {
         onBack={onBack}
         badge={dirty ? <MainViewDot tone="unsaved" label={t("Unsaved changes")} /> : null}
       />
-      <div
-        data-scroll-wide
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 12px" }}
-      >
+      <div data-scroll-wide style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 12px 12px" }}>
         {draft !== null && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
             <Field label={t("File name")}>

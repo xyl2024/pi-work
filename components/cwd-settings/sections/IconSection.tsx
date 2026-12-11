@@ -36,10 +36,7 @@ export function IconSection({ cwd }: { cwd: string }) {
     report: (error) => {
       toast.show({
         kind: "error",
-        message:
-          error instanceof Error && error.message
-            ? error.message
-            : t("Failed to save the icon"),
+        message: error instanceof Error && error.message ? error.message : t("Failed to save the icon"),
       });
     },
   });
@@ -67,10 +64,7 @@ export function IconSection({ cwd }: { cwd: string }) {
             </>
           )}
         </span>
-        <SecondaryButton
-          onClick={() => icon.set(null)}
-          disabled={current === null}
-        >
+        <SecondaryButton onClick={() => icon.set(null)} disabled={current === null}>
           {t("Restore default icon")}
         </SecondaryButton>
       </div>
@@ -111,9 +105,7 @@ export function IconSection({ cwd }: { cwd: string }) {
                         aria-label={name}
                         aria-pressed={current === name}
                         onClick={() => icon.set(name)}
-                        className={[styles.tile, current === name ? styles.tileActive : ""]
-                          .filter(Boolean)
-                          .join(" ")}
+                        className={[styles.tile, current === name ? styles.tileActive : ""].filter(Boolean).join(" ")}
                       >
                         {Glyph ? <Glyph size={17} strokeWidth={1.8} /> : null}
                       </button>
@@ -129,9 +121,7 @@ export function IconSection({ cwd }: { cwd: string }) {
                       aria-label={option.label}
                       aria-pressed={current === value}
                       onClick={() => icon.set(value)}
-                      className={[styles.tile, current === value ? styles.tileActive : ""]
-                        .filter(Boolean)
-                        .join(" ")}
+                      className={[styles.tile, current === value ? styles.tileActive : ""].filter(Boolean).join(" ")}
                     >
                       {option.emoji}
                     </button>

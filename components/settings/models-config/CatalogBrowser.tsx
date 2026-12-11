@@ -63,7 +63,9 @@ export function CatalogBrowser({ configured }: { configured: CatalogConfiguredKe
         <button
           type="button"
           className={styles.refresh}
-          onClick={() => { void refresh(); }}
+          onClick={() => {
+            void refresh();
+          }}
           disabled={busy}
         >
           {refreshing ? t("Refreshing...") : t("Refresh catalog")}
@@ -86,9 +88,7 @@ export function CatalogBrowser({ configured }: { configured: CatalogConfiguredKe
               <section key={row.id} className={styles.provider} aria-label={row.name}>
                 <div className={styles.providerHeader}>
                   <span className={styles.providerIcon} aria-hidden="true">
-                    {hasProviderIcon(row.id)
-                      ? <ProviderIcon id={row.id} size={18} />
-                      : <ProviderGearIcon size={18} />}
+                    {hasProviderIcon(row.id) ? <ProviderIcon id={row.id} size={18} /> : <ProviderGearIcon size={18} />}
                   </span>
                   <div className={styles.identity}>
                     <div className={styles.titleRow}>

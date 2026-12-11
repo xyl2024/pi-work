@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  iconPickerOptions,
-  moveIconPickerIndex,
-} from "@/lib/shared/model-icon-picker";
+import { iconPickerOptions, moveIconPickerIndex } from "@/lib/shared/model-icon-picker";
 
 describe("icon picker options", () => {
   it("puts the inherit slot in front of every icon candidate", () => {
     const options = iconPickerOptions(["openai", "anthropic"]);
 
-    expect(options).toEqual([
-      { kind: "auto" },
-      { kind: "icon", id: "openai" },
-      { kind: "icon", id: "anthropic" },
-    ]);
+    expect(options).toEqual([{ kind: "auto" }, { kind: "icon", id: "openai" }, { kind: "icon", id: "anthropic" }]);
   });
 
   it("keeps candidate order and drops duplicates", () => {

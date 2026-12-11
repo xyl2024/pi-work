@@ -49,9 +49,11 @@ describe("formatModelPrice", () => {
 
 describe("modelCapabilities", () => {
   it("lists the capabilities a model declares", () => {
-    expect(
-      modelCapabilities({ id: "m", reasoning: true, input: ["text", "image"], api: "openai-responses" }),
-    ).toEqual(["Reasoning", "Image input", "API override"]);
+    expect(modelCapabilities({ id: "m", reasoning: true, input: ["text", "image"], api: "openai-responses" })).toEqual([
+      "Reasoning",
+      "Image input",
+      "API override",
+    ]);
   });
 
   it("is empty for a model with no declared capability", () => {
@@ -62,9 +64,21 @@ describe("modelCapabilities", () => {
 
 describe("runtimeModelTableItems", () => {
   const models = [
-    { id: "claude-sonnet-4", name: "Claude Sonnet 4", provider: "anthropic", contextWindow: 200_000, cost: { input: 3, output: 15 } },
+    {
+      id: "claude-sonnet-4",
+      name: "Claude Sonnet 4",
+      provider: "anthropic",
+      contextWindow: 200_000,
+      cost: { input: 3, output: 15 },
+    },
     { id: "gpt-4o", name: "GPT-4o", provider: "openai", contextWindow: 128_000, cost: { input: 2.5, output: 10 } },
-    { id: "claude-haiku-3", name: "Claude Haiku 3", provider: "anthropic", contextWindow: 200_000, cost: { input: 0.25, output: 1.25 } },
+    {
+      id: "claude-haiku-3",
+      name: "Claude Haiku 3",
+      provider: "anthropic",
+      contextWindow: 200_000,
+      cost: { input: 0.25, output: 1.25 },
+    },
   ];
 
   it("keeps only the models of the asked provider, in catalog order", () => {

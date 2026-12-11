@@ -7,12 +7,7 @@ import type {
   H5SurfaceSession,
   H5SurfaceSidebar,
 } from "./h5-surface";
-import {
-  SHELL_DESKTOP_LAYOUT,
-  sidebarInitiallyOpen,
-  type ShellLayout,
-  type ShellRegionId,
-} from "./shell-layout";
+import { SHELL_DESKTOP_LAYOUT, sidebarInitiallyOpen, type ShellLayout, type ShellRegionId } from "./shell-layout";
 
 export const H5_NARROW_MAX_WIDTH = 640;
 

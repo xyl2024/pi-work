@@ -10,10 +10,7 @@ export async function POST(_request: Request, { params }: RouteContext) {
   const { id } = await params;
   try {
     const result = await stopAllSubagentTasks(id);
-    return NextResponse.json(
-      { ok: true, ...result },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     log.error("stop all subagent tasks failed", { id, error });
     return NextResponse.json({ error: "Failed to stop subagent tasks" }, { status: 500 });

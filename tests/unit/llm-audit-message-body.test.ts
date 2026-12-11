@@ -73,9 +73,9 @@ describe("formatRequestBody", () => {
 
 describe("requestBodyFileName", () => {
   it("names the file after the model and the capture time", () => {
-    expect(
-      requestBodyFileName(attempt({ modelId: "deepseek-chat", ts: Date.UTC(2024, 0, 2, 3, 4, 5) })),
-    ).toBe("request-body-deepseek-chat-20240102T030405Z.json");
+    expect(requestBodyFileName(attempt({ modelId: "deepseek-chat", ts: Date.UTC(2024, 0, 2, 3, 4, 5) }))).toBe(
+      "request-body-deepseek-chat-20240102T030405Z.json",
+    );
   });
 
   it("strips characters a filesystem would reject", () => {
@@ -85,8 +85,6 @@ describe("requestBodyFileName", () => {
   });
 
   it("falls back to a neutral segment when the model is unknown", () => {
-    expect(requestBodyFileName(attempt({ modelId: null }))).toBe(
-      "request-body-unknown-20231114T221320Z.json",
-    );
+    expect(requestBodyFileName(attempt({ modelId: null }))).toBe("request-body-unknown-20231114T221320Z.json");
   });
 });

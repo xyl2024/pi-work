@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import { basenameOf } from "@/lib/shared/cwd-basename";
 import { filterOpenManagementRows } from "@/lib/shared/open-management";
 
-const ROWS = [
-  { cwd: "/home/me/pi-work" },
-  { cwd: "/home/me/notes" },
-  { cwd: "/srv/gateway" },
-];
+const ROWS = [{ cwd: "/home/me/pi-work" }, { cwd: "/home/me/notes" }, { cwd: "/srv/gateway" }];
 
 const nameOf = (cwd: string) => basenameOf(cwd);
 

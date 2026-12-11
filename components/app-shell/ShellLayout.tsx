@@ -267,46 +267,57 @@ export function ShellLayout({
   if (narrow) {
     return (
       <ShellModeContext.Provider value="narrow">
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          height: "100dvh",
-          overflow: "hidden",
-          background: "var(--bg-app)",
-        }}
-      >
-        <div data-shell-bar="top" style={{ flexShrink: 0 }}>{slots.narrowTopBar}</div>
-        <div style={{ display: "flex", flex: 1, minHeight: 0, padding: "0 calc(var(--panel-padding) + var(--safe-inline))" }}>
-          {messageFlow}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            height: "100dvh",
+            overflow: "hidden",
+            background: "var(--bg-app)",
+          }}
+        >
+          <div data-shell-bar="top" style={{ flexShrink: 0 }}>
+            {slots.narrowTopBar}
+          </div>
+          <div
+            style={{
+              display: "flex",
+              flex: 1,
+              minHeight: 0,
+              padding: "0 calc(var(--panel-padding) + var(--safe-inline))",
+            }}
+          >
+            {messageFlow}
+          </div>
+          <div data-shell-bar="bottom" style={{ flexShrink: 0 }}>
+            {slots.narrowBottomBar}
+          </div>
         </div>
-        <div data-shell-bar="bottom" style={{ flexShrink: 0 }}>{slots.narrowBottomBar}</div>
-      </div>
       </ShellModeContext.Provider>
     );
   }
 
   return (
     <ShellModeContext.Provider value="wide">
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "calc(100dvh - env(titlebar-area-height, 0px))",
-        overflow: "hidden",
-        padding: "var(--panel-padding)",
-        paddingBottom: 0,
-        background: "var(--bg-app)",
-      }}
-    >
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        <div style={{ display: "flex", flex: 1, flexDirection: "column", minWidth: 0, minHeight: 0 }}>
-          {messageFlow}
-          {hasRegion(effectiveLayout, "statusBar") ? slots.statusBar : null}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "calc(100dvh - env(titlebar-area-height, 0px))",
+          overflow: "hidden",
+          padding: "var(--panel-padding)",
+          paddingBottom: 0,
+          background: "var(--bg-app)",
+        }}
+      >
+        <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+          <div style={{ display: "flex", flex: 1, flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+            {messageFlow}
+            {hasRegion(effectiveLayout, "statusBar") ? slots.statusBar : null}
+          </div>
+          {hasRegion(effectiveLayout, "rightBar") ? slots.rightBar : null}
         </div>
-        {hasRegion(effectiveLayout, "rightBar") ? slots.rightBar : null}
       </div>
-    </div>
     </ShellModeContext.Provider>
   );
 }

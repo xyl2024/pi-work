@@ -25,7 +25,10 @@ function ensureTable(): void {
   handle.exec(`CREATE INDEX IF NOT EXISTS idx_channel_activity_channel_ts ON channel_activity(channel_id, ts);`);
 }
 
-export function pushActivity(channelId: string, event: Omit<ChannelActivity, "ts" | "kind"> & { kind: ChannelActivity["kind"] }): void {
+export function pushActivity(
+  channelId: string,
+  event: Omit<ChannelActivity, "ts" | "kind"> & { kind: ChannelActivity["kind"] },
+): void {
   try {
     ensureTable();
     const rows = db()
@@ -49,8 +52,7 @@ export function pushActivity(channelId: string, event: Omit<ChannelActivity, "ts
         insertCounter = 0;
         try {
           prune(PRUNE_WINDOW_MS);
-        } catch {
-        }
+        } catch {}
       }
     }
   } catch {
@@ -111,8 +113,6 @@ export function listActivitySenders(channelId: string, limit = 10): ActivitySend
 
 export function prune(olderThanMs: number): number {
   const cutoff = new Date(Date.now() - olderThanMs).toISOString();
-  const result = db()
-    .prepare("DELETE FROM channel_activity WHERE ts < ?")
-    .run(cutoff);
+  const result = db().prepare("DELETE FROM channel_activity WHERE ts < ?").run(cutoff);
   return result.changes;
 }

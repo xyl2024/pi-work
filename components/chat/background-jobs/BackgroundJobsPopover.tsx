@@ -76,7 +76,9 @@ function JobRow({ job }: { job: BackgroundJobView }) {
           }}
         />
         <span style={JOB_ID_STYLE}>{job.jobId}</span>
-        <span style={{ ...META_STYLE, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span
+          style={{ ...META_STYLE, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
           {backgroundJobStatusLabel(job.status, job.exitCode, t)}
           {duration ? ` · ${duration}` : ""}
         </span>

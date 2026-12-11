@@ -78,10 +78,7 @@ describe("filterSchedulerTasks", () => {
   });
 
   it("searches name, cron and prompt case-insensitively", () => {
-    expect(ids(filterSchedulerTasks(tasks, "all", "NIGHTLY"))).toEqual([
-      "nightly-backup",
-      "nightly-checks",
-    ]);
+    expect(ids(filterSchedulerTasks(tasks, "all", "NIGHTLY"))).toEqual(["nightly-backup", "nightly-checks"]);
     expect(ids(filterSchedulerTasks(tasks, "all", "summarize"))).toEqual(["daily-report"]);
     expect(ids(filterSchedulerTasks(tasks, "all", "*/5"))).toEqual(["flaky-check"]);
   });
@@ -113,8 +110,13 @@ describe("countSchedulerTasks", () => {
 });
 
 describe("schedulerListState", () => {
-  const phase = (input: { loaded: boolean; loadError: string | null; taskCount: number; visibleCount: number; query: string }) =>
-    selectMainViewListPhase(schedulerListState(input));
+  const phase = (input: {
+    loaded: boolean;
+    loadError: string | null;
+    taskCount: number;
+    visibleCount: number;
+    query: string;
+  }) => selectMainViewListPhase(schedulerListState(input));
 
   it("reads a failed load as an error instead of a never-ending skeleton", () => {
     expect(phase({ loaded: false, loadError: "boom", taskCount: 0, visibleCount: 0, query: "" })).toBe("error");
@@ -126,9 +128,7 @@ describe("schedulerListState", () => {
 
   it("tells an empty task list apart from a filter that matched nothing", () => {
     expect(phase({ loaded: true, loadError: null, taskCount: 0, visibleCount: 0, query: "" })).toBe("empty");
-    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "absent" })).toBe(
-      "no-match",
-    );
+    expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "absent" })).toBe("no-match");
     expect(phase({ loaded: true, loadError: null, taskCount: 3, visibleCount: 0, query: "" })).toBe("no-match");
   });
 
@@ -161,7 +161,11 @@ describe("schedulerSelectedAfterDelete", () => {
   });
 
   it("picks a neighbour from the filtered list the user is looking at", () => {
-    const paused = [makeTask({ id: "a", enabled: false }), makeTask({ id: "b" }), makeTask({ id: "c", enabled: false })];
+    const paused = [
+      makeTask({ id: "a", enabled: false }),
+      makeTask({ id: "b" }),
+      makeTask({ id: "c", enabled: false }),
+    ];
     expect(schedulerSelectedAfterDelete(paused, "a", "disabled", "", "a")).toBe("c");
   });
 });

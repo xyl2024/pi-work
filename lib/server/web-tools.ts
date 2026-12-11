@@ -16,11 +16,7 @@ import {
   type WebSearchToolDetails,
   type WebToolSource,
 } from "@/lib/shared/web-tools";
-import {
-  createDeepSeekClient,
-  type DeepSeekClientOptions,
-  type DeepSeekSearchItem,
-} from "./deepseek/client";
+import { createDeepSeekClient, type DeepSeekClientOptions, type DeepSeekSearchItem } from "./deepseek/client";
 
 const WebSearchParams = Type.Object(
   {
@@ -124,10 +120,12 @@ export function createWebSearchTool(options: DeepSeekClientOptions = {}) {
       }
       if (query.length > WEB_SEARCH_MAX_QUERY_CHARS) {
         return {
-          content: [{
-            type: "text" as const,
-            text: toolErrorText(`query must be at most ${WEB_SEARCH_MAX_QUERY_CHARS} characters.`),
-          }],
+          content: [
+            {
+              type: "text" as const,
+              text: toolErrorText(`query must be at most ${WEB_SEARCH_MAX_QUERY_CHARS} characters.`),
+            },
+          ],
           details: { query, count, includeContent, resultCount: 0, ok: false },
         };
       }

@@ -109,10 +109,7 @@ describe("manifest 契约", () => {
   });
 
   it("颜色取自现有视觉 token", () => {
-    const appBackgrounds = [
-      themeToken("theme-light", "--bg-app"),
-      themeToken("theme-dark", "--bg-app"),
-    ];
+    const appBackgrounds = [themeToken("theme-light", "--bg-app"), themeToken("theme-dark", "--bg-app")];
 
     expect(appBackgrounds).not.toContain(null);
     expect(appBackgrounds).toContain(manifest.theme_color);

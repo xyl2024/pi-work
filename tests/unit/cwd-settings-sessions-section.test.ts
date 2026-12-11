@@ -93,9 +93,7 @@ function text(): string {
 }
 
 function buttonByText(label: string): HTMLButtonElement {
-  const match = [...container.querySelectorAll("button")].find((button) =>
-    (button.textContent ?? "").includes(label),
-  );
+  const match = [...container.querySelectorAll("button")].find((button) => (button.textContent ?? "").includes(label));
   if (!match) throw new Error(`no button labelled ${label}`);
   return match as HTMLButtonElement;
 }
@@ -111,9 +109,7 @@ describe("cwd settings sessions section", () => {
   });
 
   it("lists the sessions of the project", async () => {
-    stubFetch(() =>
-      new Response(pageBody([row("s1", "First session"), row("s2", "Second session")]), { status: 200 }),
-    );
+    stubFetch(() => new Response(pageBody([row("s1", "First session"), row("s2", "Second session")]), { status: 200 }));
 
     await renderSection();
 

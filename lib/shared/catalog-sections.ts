@@ -71,16 +71,12 @@ export function catalogProviderRows(input: {
   }));
 }
 
-export function filterCatalogProviderRows(
-  rows: readonly CatalogProviderRow[],
-  query: string,
-): CatalogProviderRow[] {
+export function filterCatalogProviderRows(rows: readonly CatalogProviderRow[], query: string): CatalogProviderRow[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...rows];
 
   return rows.flatMap((row) => {
-    const providerMatches =
-      matches(row.id, needle) || matches(row.name, needle) || matches(row.baseUrl, needle);
+    const providerMatches = matches(row.id, needle) || matches(row.name, needle) || matches(row.baseUrl, needle);
     const hits = catalogSearchResults(
       row.models.map(({ model }) => ({ model, providerName: row.name })),
       needle,

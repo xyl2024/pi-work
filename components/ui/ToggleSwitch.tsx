@@ -11,13 +11,7 @@ export interface ToggleSwitchProps {
   size?: "sm" | "md";
 }
 
-export function ToggleSwitch({
-  on,
-  onChange,
-  disabled = false,
-  label = "Toggle",
-  size = "md",
-}: ToggleSwitchProps) {
+export function ToggleSwitch({ on, onChange, disabled = false, label = "Toggle", size = "md" }: ToggleSwitchProps) {
   const isSm = size === "sm";
   const width = isSm ? 32 : 40;
   const height = isSm ? 18 : 22;

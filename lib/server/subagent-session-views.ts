@@ -11,9 +11,7 @@ interface SubagentSessionTaskRef {
 
 export type SubagentSessionMetricsView = Omit<SubagentSessionStatsView, "sessionId" | "context">;
 
-export function uniqueSubagentSessionIds(
-  tasks: readonly SubagentSessionTaskRef[],
-): string[] {
+export function uniqueSubagentSessionIds(tasks: readonly SubagentSessionTaskRef[]): string[] {
   const seen = new Set<string>();
   const ids: string[] = [];
   for (const task of tasks) {
@@ -62,18 +60,14 @@ async function readOneSessionMetrics(sessionId: string): Promise<SubagentSession
       toolCallCount: stats.toolCallCount,
       avgTtftMs: usage.avgTtftMs,
       avgGenerationTps: usage.avgGenerationTps,
-      model: stats.provider || stats.model
-        ? { provider: stats.provider, modelId: stats.model }
-        : null,
+      model: stats.provider || stats.model ? { provider: stats.provider, modelId: stats.model } : null,
     };
   } catch {
     return { ...emptyMetrics(), title };
   }
 }
 
-async function readSessionMetricsById(
-  sessionIds: readonly string[],
-): Promise<Map<string, SubagentSessionMetricsView>> {
+async function readSessionMetricsById(sessionIds: readonly string[]): Promise<Map<string, SubagentSessionMetricsView>> {
   const entries = await Promise.all(
     sessionIds.map(async (sessionId) => [sessionId, await readOneSessionMetrics(sessionId)] as const),
   );

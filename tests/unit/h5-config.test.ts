@@ -102,9 +102,7 @@ describe("normalizeH5Config", () => {
   });
 
   it("rejects a policy that is not a sandbox mode plus an approval", () => {
-    expect(() => normalizeH5Config({ sandboxPolicy: { mode: "yolo", approval: "ask" } })).toThrow(
-      /sandboxPolicy/,
-    );
+    expect(() => normalizeH5Config({ sandboxPolicy: { mode: "yolo", approval: "ask" } })).toThrow(/sandboxPolicy/);
     expect(() => normalizeH5Config({ sandboxPolicy: { mode: "read-only" } })).toThrow(/sandboxPolicy/);
     expect(() => normalizeH5Config({ permissionMode: "yolo" })).toThrow(/sandboxPolicy/);
   });
@@ -145,9 +143,7 @@ describe("selectAllowedModels", () => {
   });
 
   it("matches a whitelist entry against both provider and model id", () => {
-    expect(
-      selectAllowedModels(AVAILABLE_MODELS, [{ provider: "openai", modelId: "claude" }]),
-    ).toEqual([]);
+    expect(selectAllowedModels(AVAILABLE_MODELS, [{ provider: "openai", modelId: "claude" }])).toEqual([]);
   });
 
   it("returns nothing for a whitelist without a known model", () => {

@@ -44,9 +44,7 @@ export function MermaidBlock({ code, isStreaming }: Props) {
   const options = useMemo<BeautifulMermaid.RenderOptions>(() => {
     const fallback = (name: string, def: string) => {
       if (typeof document === "undefined") return def;
-      const v = getComputedStyle(document.documentElement)
-        .getPropertyValue(name)
-        .trim();
+      const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
       return v || def;
     };
     void preset;
@@ -90,16 +88,12 @@ export function MermaidBlock({ code, isStreaming }: Props) {
       void copyText(ascii).then(() => {
         flashAsciiCopied();
       });
-    } catch {
-    }
+    } catch {}
   }, [code, lib, flashAsciiCopied]);
 
   const onDownload = useCallback(() => {
     if (!svg) return;
-    const blob = new Blob(
-      ['<?xml version="1.0" encoding="UTF-8"?>\n', svg],
-      { type: "image/svg+xml;charset=utf-8" },
-    );
+    const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -328,11 +322,7 @@ function Header({
         >
           {asciiCopied ? t("copied") : t("ASCII")}
         </HeaderButton>
-        <HeaderButton
-          onClick={onCopy}
-          ariaLabel={t("copy")}
-          title={t("copy")}
-        >
+        <HeaderButton onClick={onCopy} ariaLabel={t("copy")} title={t("copy")}>
           {copied ? t("copied") : t("copy")}
         </HeaderButton>
       </div>

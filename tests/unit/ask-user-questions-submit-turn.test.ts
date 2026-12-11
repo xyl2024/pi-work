@@ -52,27 +52,30 @@ afterEach(async () => {
 });
 
 function stubFetch({ failCommand = false }: { failCommand?: boolean } = {}) {
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === "/api/models") return Response.json({ models: {} });
-    if (url.startsWith("/api/cwd-tools")) return Response.json({ selection: "all" });
-    if (url === "/api/sessions/s1") {
-      return Response.json({
-        sessionId: "s1",
-        leafId: null,
-        context: { messages: [], entryIds: [], model: null },
-      });
-    }
-    if (url === "/api/sessions/s1/context") return Response.json({ context: { messages: [], entryIds: [] } });
-    if (url === "/api/agent/s1" && (init?.method ?? "GET") === "GET") {
-      return Response.json({ state: {} });
-    }
-    if (url === "/api/agent/s1" && init?.method === "POST") {
-      transport.log.push("command");
-      if (failCommand) throw new Error("network down");
-      return Response.json({ ok: true });
-    }
-    throw new Error(`Unexpected request: ${url} ${init?.method ?? "GET"}`);
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/models") return Response.json({ models: {} });
+      if (url.startsWith("/api/cwd-tools")) return Response.json({ selection: "all" });
+      if (url === "/api/sessions/s1") {
+        return Response.json({
+          sessionId: "s1",
+          leafId: null,
+          context: { messages: [], entryIds: [], model: null },
+        });
+      }
+      if (url === "/api/sessions/s1/context") return Response.json({ context: { messages: [], entryIds: [] } });
+      if (url === "/api/agent/s1" && (init?.method ?? "GET") === "GET") {
+        return Response.json({ state: {} });
+      }
+      if (url === "/api/agent/s1" && init?.method === "POST") {
+        transport.log.push("command");
+        if (failCommand) throw new Error("network down");
+        return Response.json({ ok: true });
+      }
+      throw new Error(`Unexpected request: ${url} ${init?.method ?? "GET"}`);
+    }),
+  );
 }
 
 async function mountHook() {
@@ -80,7 +83,9 @@ async function mountHook() {
   let current: UseAgentSessionResult | undefined;
   function Harness() {
     const result = useAgentSession({ session, newSessionCwd: null, isActive: true });
-    useLayoutEffect(() => { current = result; }, [result]);
+    useLayoutEffect(() => {
+      current = result;
+    }, [result]);
     return null;
   }
   container = document.createElement("div");
@@ -96,7 +101,9 @@ describe("answering a question card starts the turn", () => {
     const result = await mountHook();
 
     await act(async () => {
-      await result()!.handleAskUserQuestionsSubmit("call-1", [{ questionIndex: 0, selectedLabels: ["A"], otherText: null }]);
+      await result()!.handleAskUserQuestionsSubmit("call-1", [
+        { questionIndex: 0, selectedLabels: ["A"], otherText: null },
+      ]);
     });
 
     expect(transport.ensureEventsConnected).toHaveBeenCalledWith("s1");
@@ -108,7 +115,9 @@ describe("answering a question card starts the turn", () => {
     const result = await mountHook();
 
     await act(async () => {
-      await result()!.handleAskUserQuestionsSubmit("call-1", [{ questionIndex: 0, selectedLabels: ["A"], otherText: null }]);
+      await result()!.handleAskUserQuestionsSubmit("call-1", [
+        { questionIndex: 0, selectedLabels: ["A"], otherText: null },
+      ]);
     });
 
     expect(result()!.agentRunning).toBe(true);
@@ -120,7 +129,9 @@ describe("answering a question card starts the turn", () => {
 
     await act(async () => {
       await expect(
-        result()!.handleAskUserQuestionsSubmit("call-1", [{ questionIndex: 0, selectedLabels: ["A"], otherText: null }]),
+        result()!.handleAskUserQuestionsSubmit("call-1", [
+          { questionIndex: 0, selectedLabels: ["A"], otherText: null },
+        ]),
       ).rejects.toThrow();
     });
 

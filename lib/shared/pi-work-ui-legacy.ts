@@ -1,4 +1,3 @@
-
 export interface LegacyPiWorkUiLimits {
   hardBytes: number;
   nodes: number;
@@ -227,15 +226,12 @@ function formatMetricValue(value: unknown): string | null {
 }
 
 function relaxedJsonParse(source: string): unknown {
-  const stripped = source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:"'\\])\/\/[^\n"]*$/gm, "$1");
+  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'\\])\/\/[^\n"]*$/gm, "$1");
   for (const candidate of [source, stripped]) {
     try {
       const direct = JSON.parse(candidate);
       if (direct && typeof direct === "object") return direct;
-    } catch {
-    }
+    } catch {}
   }
   const trailingFixed = stripped.replace(/,\s*([}\]])/g, "$1");
   try {
@@ -297,7 +293,7 @@ function parseLayout(
 function parseText(obj: Record<string, unknown>, path: string): LegacyPiWorkUiTextNode {
   const text = clampText(obj.text, PI_WORK_UI_LEGACY_LIMITS.text);
   if (text === null) throw { reason: "schema", path: `${path}.text` };
-  const tone = typeof obj.tone === "string" ? TONE_ALIASES[obj.tone] ?? null : null;
+  const tone = typeof obj.tone === "string" ? (TONE_ALIASES[obj.tone] ?? null) : null;
   return { kind: "text", text, tone: tone === "muted" ? "muted" : null };
 }
 
@@ -305,7 +301,7 @@ function parseMetric(obj: Record<string, unknown>, path: string): LegacyPiWorkUi
   const label = clampText(obj.label, PI_WORK_UI_LEGACY_LIMITS.label);
   const value = formatMetricValue(obj.value);
   if (label === null || value === null) throw { reason: "schema", path };
-  const tone = typeof obj.tone === "string" ? TONE_ALIASES[obj.tone] ?? null : null;
+  const tone = typeof obj.tone === "string" ? (TONE_ALIASES[obj.tone] ?? null) : null;
   const caption = clampText(obj.caption, PI_WORK_UI_LEGACY_LIMITS.label);
   return { kind: "metric", label, value, tone, caption };
 }
@@ -320,7 +316,7 @@ function parseChartValues(source: unknown): (number | null)[] {
 }
 
 function parseChart(obj: Record<string, unknown>, path: string, budget: ParseBudget): LegacyPiWorkUiChartNode {
-  const chartKind = typeof obj.kind === "string" ? CHART_KIND_ALIASES[obj.kind] ?? "bar" : "bar";
+  const chartKind = typeof obj.kind === "string" ? (CHART_KIND_ALIASES[obj.kind] ?? "bar") : "bar";
   const categories = (Array.isArray(obj.categories) ? obj.categories : [])
     .slice(0, PI_WORK_UI_LEGACY_LIMITS.points)
     .map((entry, i) => clampText(entry, PI_WORK_UI_LEGACY_LIMITS.label) ?? `#${i + 1}`);
@@ -369,20 +365,22 @@ function parseCompare(obj: Record<string, unknown>, path: string, budget: ParseB
     else if (item.rows && typeof item.rows === "object" && !Array.isArray(item.rows)) {
       rowsRaw = Object.entries(item.rows as Record<string, unknown>).map(([label, value]) => [label, value]);
     } else rowsRaw = [];
-    const rows = truncate(rowsRaw, PI_WORK_UI_LEGACY_LIMITS.compareRows, budget, "rows").map((row, j): [string, string] => {
-      if (Array.isArray(row) && row.length >= 2) {
-        const label = formatScalar(row[0]);
-        const value = formatScalar(row[1]);
-        if (label !== null && value !== null) return [label, value];
-      }
-      const entryObj = objectEntries(row);
-      if (entryObj) {
-        const label = clampText(entryObj.label ?? entryObj.name, PI_WORK_UI_LEGACY_LIMITS.label);
-        const value = formatScalar(entryObj.value);
-        if (label !== null && value !== null) return [label, value];
-      }
-      throw { reason: "schema", path: `${path}.items[${i}].rows[${j}]` };
-    });
+    const rows = truncate(rowsRaw, PI_WORK_UI_LEGACY_LIMITS.compareRows, budget, "rows").map(
+      (row, j): [string, string] => {
+        if (Array.isArray(row) && row.length >= 2) {
+          const label = formatScalar(row[0]);
+          const value = formatScalar(row[1]);
+          if (label !== null && value !== null) return [label, value];
+        }
+        const entryObj = objectEntries(row);
+        if (entryObj) {
+          const label = clampText(entryObj.label ?? entryObj.name, PI_WORK_UI_LEGACY_LIMITS.label);
+          const value = formatScalar(entryObj.value);
+          if (label !== null && value !== null) return [label, value];
+        }
+        throw { reason: "schema", path: `${path}.items[${i}].rows[${j}]` };
+      },
+    );
     return { title, badge: clampText(item.badge, 12), rows };
   });
   return { kind: "compare", items };
@@ -397,7 +395,7 @@ function parseSteps(obj: Record<string, unknown>, path: string, budget: ParseBud
     if (!item) throw { reason: "schema", path: `${path}.items[${i}]` };
     const label = clampText(item.label ?? item.title, PI_WORK_UI_LEGACY_LIMITS.label);
     if (label === null) throw { reason: "schema", path: `${path}.items[${i}].label` };
-    const status = typeof item.status === "string" ? STEP_STATUS_ALIASES[item.status] ?? "todo" : "todo";
+    const status = typeof item.status === "string" ? (STEP_STATUS_ALIASES[item.status] ?? "todo") : "todo";
     return { label, status, detail: clampText(item.detail, PI_WORK_UI_LEGACY_LIMITS.label) };
   });
   return { kind: "steps", items };
@@ -406,7 +404,7 @@ function parseSteps(obj: Record<string, unknown>, path: string, budget: ParseBud
 function parseCallout(obj: Record<string, unknown>, path: string): LegacyPiWorkUiCalloutNode {
   const text = clampText(obj.text, PI_WORK_UI_LEGACY_LIMITS.text);
   if (text === null) throw { reason: "schema", path: `${path}.text` };
-  const tone = typeof obj.tone === "string" ? TONE_ALIASES[obj.tone] ?? "info" : "info";
+  const tone = typeof obj.tone === "string" ? (TONE_ALIASES[obj.tone] ?? "info") : "info";
   return { kind: "callout", text, tone: tone === "muted" ? "info" : tone };
 }
 
@@ -461,7 +459,11 @@ export function parseLegacyPiWorkUi(source: string): LegacyPiWorkUiParseResult {
     let root: LegacyPiWorkUiNode;
     if (Array.isArray(parsed)) {
       const list = truncate(parsed, PI_WORK_UI_LEGACY_LIMITS.children, budget, "children");
-      root = { kind: "stack", title: null, children: list.map((child, i) => parseNode(child, 1, `children[${i}]`, budget)) };
+      root = {
+        kind: "stack",
+        title: null,
+        children: list.map((child, i) => parseNode(child, 1, `children[${i}]`, budget)),
+      };
     } else {
       root = parseNode(parsed, 1, "root", budget);
     }

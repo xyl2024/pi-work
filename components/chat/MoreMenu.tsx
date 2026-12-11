@@ -41,10 +41,7 @@ export function MoreMenu({ collapsedItems }: MoreMenuProps) {
   if (!hasCollapsed) return null;
 
   return (
-    <div
-      ref={containerRef}
-      style={{ position: "relative", display: "flex", alignItems: "center" }}
-    >
+    <div ref={containerRef} style={{ position: "relative", display: "flex", alignItems: "center" }}>
       <button
         data-hit
         data-hit-surface
@@ -77,7 +74,16 @@ export function MoreMenu({ collapsedItems }: MoreMenuProps) {
           e.currentTarget.style.color = "var(--text-muted)";
         }}
       >
-        <svg width={chatInputMetrics.toolbarIcon} height={chatInputMetrics.toolbarIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TOOLBAR_ICON_STROKE} strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          width={chatInputMetrics.toolbarIcon}
+          height={chatInputMetrics.toolbarIcon}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={TOOLBAR_ICON_STROKE}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <circle cx="12" cy="5" r="1.5" />
           <circle cx="12" cy="12" r="1.5" />
           <circle cx="12" cy="19" r="1.5" />
@@ -117,11 +123,7 @@ export function MoreMenu({ collapsedItems }: MoreMenuProps) {
   );
 }
 
-function MenuRow({ icon, label, onClick }: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
+function MenuRow({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button
       data-hit

@@ -24,15 +24,7 @@ function previewText(card: LayoutCard): string {
   return card.text.replace(/\s+/g, "");
 }
 
-export function ConversationTreeCard({
-  card,
-  disabled,
-  width,
-  height,
-  onClick,
-  onHover,
-  onZoom,
-}: Props) {
+export function ConversationTreeCard({ card, disabled, width, height, onClick, onHover, onZoom }: Props) {
   const { t } = useI18n();
   const [hovered, setHovered] = useState(false);
   const isUser = card.role === "user";

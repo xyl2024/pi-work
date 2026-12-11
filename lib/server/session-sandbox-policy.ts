@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataPath } from "./data-dir";
 import { directorySignature } from "./dir-signature";
@@ -42,11 +34,9 @@ export function writeSessionSandboxPolicy(sessionId: string, policy: SandboxPoli
   const dir = ensureDir();
   const target = join(dir, `${id}.json`);
   const tmp = join(dir, `${id}.json.${process.pid}.tmp`);
-  const payload = JSON.stringify(
-    { mode: policy.mode, approval: policy.approval, updatedAt: new Date().toISOString() },
-    null,
-    2,
-  ) + "\n";
+  const payload =
+    JSON.stringify({ mode: policy.mode, approval: policy.approval, updatedAt: new Date().toISOString() }, null, 2) +
+    "\n";
   try {
     writeFileSync(tmp, payload, "utf8");
     renameSync(tmp, target);
@@ -55,8 +45,7 @@ export function writeSessionSandboxPolicy(sessionId: string, policy: SandboxPoli
   } catch {
     try {
       unlinkSync(tmp);
-    } catch {
-    }
+    } catch {}
     return false;
   }
 }
@@ -113,6 +102,5 @@ export function deleteSessionSandboxPolicy(sessionId: string): void {
   try {
     unlinkSync(join(getDir(), `${id}.json`));
     invalidateSessionSandboxPoliciesCache();
-  } catch {
-  }
+  } catch {}
 }

@@ -17,7 +17,16 @@ interface Props {
   sessionId?: string | null;
 }
 
-function StreamingBubbleInner({ tabId, streaming, modelNames, modelIcons, toolResults, cwd, onOpenFile, sessionId }: Props) {
+function StreamingBubbleInner({
+  tabId,
+  streaming,
+  modelNames,
+  modelIcons,
+  toolResults,
+  cwd,
+  onOpenFile,
+  sessionId,
+}: Props) {
   const reader = useMemo(() => streaming ?? tabStreamingReader(tabId), [streaming, tabId]);
   const { isStreaming, streamingMessage } = useSyncExternalStore(
     reader.subscribe,

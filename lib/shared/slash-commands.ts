@@ -29,12 +29,7 @@ export function rankSlashResources(resources: readonly SlashResource[], query: s
     if (score !== null) ranked.push({ item, score, order });
   });
 
-  ranked.sort(
-    (a, b) =>
-      a.score - b.score ||
-      a.item.command.length - b.item.command.length ||
-      a.order - b.order,
-  );
+  ranked.sort((a, b) => a.score - b.score || a.item.command.length - b.item.command.length || a.order - b.order);
   return ranked.map((entry) => entry.item);
 }
 

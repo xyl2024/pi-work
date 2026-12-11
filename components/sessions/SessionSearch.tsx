@@ -19,10 +19,14 @@ type SearchStatus = "idle" | "loading" | "error" | "no_results" | "results";
 
 function roleLabel(role: string): string {
   switch (role) {
-    case "user": return "You";
-    case "assistant": return "AI";
-    case "toolResult": return "Tool";
-    default: return role;
+    case "user":
+      return "You";
+    case "assistant":
+      return "AI";
+    case "toolResult":
+      return "Tool";
+    default:
+      return role;
   }
 }
 
@@ -46,7 +50,11 @@ function highlightSnippet(snippet: string): React.ReactNode[] {
       parts.push(<span key={key++}>{remaining}</span>);
       break;
     }
-    parts.push(<mark key={key++} className="session-search-highlight">{remaining.slice(0, endIdx)}</mark>);
+    parts.push(
+      <mark key={key++} className="session-search-highlight">
+        {remaining.slice(0, endIdx)}
+      </mark>,
+    );
     remaining = remaining.slice(endIdx + 1);
   }
 
@@ -88,93 +96,104 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
     };
   }, []);
 
-  const performSearch = useCallback(async (q: string) => {
-    if (!q.trim()) {
-      setStatus("idle");
-      setResults([]);
-      setTotalMatches(0);
-      hasResultsRef.current = false;
-      onResultsChange([], "");
-      return;
-    }
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setStatus("loading");
-    setErrorMessage("");
-
-    try {
-      const params = new URLSearchParams({ q: q.trim() });
-      const res = await fetch(
-        `/api/sessions/${encodeURIComponent(sessionId)}/search?${params}`,
-        { signal: controller.signal },
-      );
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-        throw new Error(body.error ?? `HTTP ${res.status}`);
+  const performSearch = useCallback(
+    async (q: string) => {
+      if (!q.trim()) {
+        setStatus("idle");
+        setResults([]);
+        setTotalMatches(0);
+        hasResultsRef.current = false;
+        onResultsChange([], "");
+        return;
       }
 
-      const data: SessionMessageSearchResponse = await res.json();
-      if (controller.signal.aborted) return;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-      setResults(data.results);
-      setTotalMatches(data.totalMatches);
-      setSelectedIndex(0);
-      setStatus(data.totalMatches === 0 ? "no_results" : "results");
-      hasResultsRef.current = data.totalMatches > 0;
-      onResultsChange(data.matchedEntryIds, q.trim());
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setStatus("error");
-      setErrorMessage(err instanceof Error ? err.message : String(err));
-    }
-  }, [sessionId, onResultsChange]);
+      setStatus("loading");
+      setErrorMessage("");
 
-  const handleInputChange = useCallback((value: string) => {
-    setQuery(value);
-    debounceRef.current && clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => performSearch(value), DEBOUNCE_MS);
-  }, [performSearch]);
+      try {
+        const params = new URLSearchParams({ q: q.trim() });
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/search?${params}`, {
+          signal: controller.signal,
+        });
 
-  const handleJumpTo = useCallback((result: SessionMessageSearchResult) => {
-    onJumpTo(result.entryId, result.leafId);
-  }, [onJumpTo]);
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+          throw new Error(body.error ?? `HTTP ${res.status}`);
+        }
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      if (query) {
-        setQuery("");
-        handleInputChange("");
-      } else {
-        onClose();
+        const data: SessionMessageSearchResponse = await res.json();
+        if (controller.signal.aborted) return;
+
+        setResults(data.results);
+        setTotalMatches(data.totalMatches);
+        setSelectedIndex(0);
+        setStatus(data.totalMatches === 0 ? "no_results" : "results");
+        hasResultsRef.current = data.totalMatches > 0;
+        onResultsChange(data.matchedEntryIds, q.trim());
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setStatus("error");
+        setErrorMessage(err instanceof Error ? err.message : String(err));
       }
-      return;
-    }
+    },
+    [sessionId, onResultsChange],
+  );
 
-    if (e.key === "Enter") {
-      e.preventDefault();
-      if (results.length > 0 && selectedIndex >= 0 && selectedIndex < results.length) {
-        handleJumpTo(results[selectedIndex]);
+  const handleInputChange = useCallback(
+    (value: string) => {
+      setQuery(value);
+      debounceRef.current && clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => performSearch(value), DEBOUNCE_MS);
+    },
+    [performSearch],
+  );
+
+  const handleJumpTo = useCallback(
+    (result: SessionMessageSearchResult) => {
+      onJumpTo(result.entryId, result.leafId);
+    },
+    [onJumpTo],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (query) {
+          setQuery("");
+          handleInputChange("");
+        } else {
+          onClose();
+        }
+        return;
       }
-      return;
-    }
 
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSelectedIndex((prev) => Math.min(prev + 1, Math.min(results.length, MAX_LIST_ITEMS) - 1));
-      return;
-    }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (results.length > 0 && selectedIndex >= 0 && selectedIndex < results.length) {
+          handleJumpTo(results[selectedIndex]);
+        }
+        return;
+      }
 
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      return;
-    }
-  }, [query, handleInputChange, results, selectedIndex, handleJumpTo, onClose]);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.min(prev + 1, Math.min(results.length, MAX_LIST_ITEMS) - 1));
+        return;
+      }
+
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.max(prev - 1, 0));
+        return;
+      }
+    },
+    [query, handleInputChange, results, selectedIndex, handleJumpTo, onClose],
+  );
 
   useEffect(() => {
     if (!listRef.current) return;
@@ -269,11 +288,19 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
               }}
             >
               <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
-                <polyline points="10 4 6 8 10 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline
+                  points="10 4 6 8 10 12"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </svg>
             </button>
             <button
-              onClick={() => setSelectedIndex((prev) => Math.min(prev + 1, Math.min(results.length, MAX_LIST_ITEMS) - 1))}
+              onClick={() =>
+                setSelectedIndex((prev) => Math.min(prev + 1, Math.min(results.length, MAX_LIST_ITEMS) - 1))
+              }
               disabled={selectedIndex >= Math.min(results.length, MAX_LIST_ITEMS) - 1}
               style={{
                 display: "flex",
@@ -284,14 +311,23 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
                 background: "none",
                 border: "1px solid var(--border)",
                 borderRadius: "var(--radius-xs)",
-                color: selectedIndex >= Math.min(results.length, MAX_LIST_ITEMS) - 1 ? "var(--text-dim)" : "var(--text-muted)",
+                color:
+                  selectedIndex >= Math.min(results.length, MAX_LIST_ITEMS) - 1
+                    ? "var(--text-dim)"
+                    : "var(--text-muted)",
                 cursor: selectedIndex >= Math.min(results.length, MAX_LIST_ITEMS) - 1 ? "default" : "pointer",
                 flexShrink: 0,
                 opacity: selectedIndex >= Math.min(results.length, MAX_LIST_ITEMS) - 1 ? 0.4 : 1,
               }}
             >
               <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
-                <polyline points="6 4 10 8 6 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline
+                  points="6 4 10 8 6 12"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </svg>
             </button>
           </>
@@ -325,7 +361,15 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
             borderRadius: "var(--radius-xs)",
           }}
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -356,9 +400,7 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
 
           {status === "error" && (
             <div style={{ padding: "16px", textAlign: "center" }}>
-              <div style={{ color: "var(--danger)", fontSize: 12, marginBottom: 8 }}>
-                {errorMessage}
-              </div>
+              <div style={{ color: "var(--danger)", fontSize: 12, marginBottom: 8 }}>{errorMessage}</div>
               <button
                 onClick={() => performSearch(query)}
                 style={{
@@ -407,13 +449,17 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
                     padding: "1px 5px",
                     borderRadius: "var(--radius-xs)",
                     background:
-                      result.role === "user" ? "var(--accent-soft)" :
-                      result.role === "assistant" ? "rgba(139,92,246,0.15)" :
-                      "var(--success-bg)",
+                      result.role === "user"
+                        ? "var(--accent-soft)"
+                        : result.role === "assistant"
+                          ? "rgba(139,92,246,0.15)"
+                          : "var(--success-bg)",
                     color:
-                      result.role === "user" ? "var(--accent)" :
-                      result.role === "assistant" ? "#a78bfa" :
-                      "var(--success)",
+                      result.role === "user"
+                        ? "var(--accent)"
+                        : result.role === "assistant"
+                          ? "#a78bfa"
+                          : "var(--success)",
                   }}
                 >
                   {roleLabel(result.role)}

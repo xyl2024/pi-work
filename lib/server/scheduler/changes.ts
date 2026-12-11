@@ -238,8 +238,7 @@ function momentParts(at: number, timezone: string): { day: string; time: string;
     weekday: "short",
     hour12: false,
   }).formatToParts(at);
-  const pick = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((part) => part.type === type)?.value ?? "";
+  const pick = (type: Intl.DateTimeFormatPartTypes): string => parts.find((part) => part.type === type)?.value ?? "";
   const hour = pick("hour") === "24" ? "00" : pick("hour");
   return {
     day: `${pick("year")}-${pick("month")}-${pick("day")}`,
@@ -267,7 +266,7 @@ export function formatMoment(at: number, timezone: string, now = Date.now()): st
       ? "今天"
       : target.day === tomorrow.day
         ? "明天"
-        : WEEKDAY_ZH[target.weekday] ?? target.weekday;
+        : (WEEKDAY_ZH[target.weekday] ?? target.weekday);
   return `${relative} ${target.time}（${target.day} ${target.time} ${timezone}）`;
 }
 
@@ -339,7 +338,8 @@ function factLabel(name: string, isDefault: boolean): string {
 
 function describeCreate(payload: CreateTaskInput, now: number): Described {
   const timezone = payload.timezone ?? "UTC";
-  const nextRunAt = payload.enabled === false ? null : cronNextRuns(payload.cron, 1, timezone, new Date(now))[0] ?? null;
+  const nextRunAt =
+    payload.enabled === false ? null : (cronNextRuns(payload.cron, 1, timezone, new Date(now))[0] ?? null);
   const nextRunText = nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, timezone, now);
   const sandboxPolicy = payload.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY;
   const defaults = {
@@ -378,7 +378,8 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
   if (payload.name !== undefined) changed.push(`名称：${task.name} → ${payload.name}`);
   if (payload.cron !== undefined) changed.push(`调度：${cronLine(task.cron)} → ${cronLine(payload.cron)}`);
   if (payload.cwd !== undefined) changed.push(`工作目录：${task.cwd} → ${payload.cwd}`);
-  if (payload.prompt !== undefined) changed.push(`任务内容：${clipForSummary(task.prompt, 60)} → ${clipForSummary(payload.prompt, 60)}`);
+  if (payload.prompt !== undefined)
+    changed.push(`任务内容：${clipForSummary(task.prompt, 60)} → ${clipForSummary(payload.prompt, 60)}`);
   if (payload.enabled !== undefined) {
     changed.push(`状态：${task.enabled ? "启用" : "停用"} → ${payload.enabled ? "启用" : "停用"}`);
   }
@@ -404,7 +405,7 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
     changed.push(`通知：${notificationText(task.notification)} → ${notificationTarget(payload.notification)}`);
   }
   const enabled = payload.enabled ?? task.enabled;
-  const nextRunAt = enabled ? cronNextRuns(cron, 1, timezone, new Date(now))[0] ?? null : null;
+  const nextRunAt = enabled ? (cronNextRuns(cron, 1, timezone, new Date(now))[0] ?? null) : null;
   const nextRunText = nextRunAt === null ? "已停用，暂无下次运行时间" : formatMoment(nextRunAt, timezone, now);
   const lines = [
     "【定时任务 · 修改】",
@@ -418,7 +419,7 @@ function describeUpdate(payload: UpdateTaskInput, task: ScheduledTask, now: numb
 }
 
 function describeSetEnabled(task: ScheduledTask, enabled: boolean, now: number): Described {
-  const nextRunAt = enabled ? cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null : null;
+  const nextRunAt = enabled ? (cronNextRuns(task.cron, 1, task.timezone, new Date(now))[0] ?? null) : null;
   const lines = [
     enabled ? "【定时任务 · 恢复】" : "【定时任务 · 暂停】",
     `任务：${task.name}（id ${task.id}）`,
@@ -439,7 +440,9 @@ function describeExisting(kind: ChangeKind, task: ScheduledTask, now: number): D
   const nextRunText = nextRunAt === null ? "暂无下次运行时间" : formatMoment(nextRunAt, task.timezone, now);
   const header = kind === "delete" ? "【定时任务 · 删除】" : "【定时任务 · 立即运行】";
   const action =
-    kind === "delete" ? "任务与全部运行记录已删除，无法恢复。" : "已立刻执行一次：会消耗一次模型调用，且不改变下次运行时间。";
+    kind === "delete"
+      ? "任务与全部运行记录已删除，无法恢复。"
+      : "已立刻执行一次：会消耗一次模型调用，且不改变下次运行时间。";
   const lines = [
     header,
     `任务：${task.name}（id ${task.id}）`,

@@ -1,7 +1,4 @@
-import type {
-  AgentHostRenameResult,
-  AgentHostSubagentManualInputResult,
-} from "../../shared/agent-host-protocol";
+import type { AgentHostRenameResult, AgentHostSubagentManualInputResult } from "../../shared/agent-host-protocol";
 import type { SessionRuntime } from "../../shared/session-runtime";
 import { createLogger } from "../logger";
 import {

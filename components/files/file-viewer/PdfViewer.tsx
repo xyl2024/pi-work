@@ -125,8 +125,13 @@ export function PdfViewer({ filePath }: FileViewerProps) {
 
   const src = access.readUrl(filePath, bust || undefined);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async function flattenOutline(items: any[], doc: any, depth: number): Promise<Array<{ title: string; pageNumber: number; depth: number }>> {
+  async function flattenOutline(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    items: any[],
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    doc: any,
+    depth: number,
+  ): Promise<Array<{ title: string; pageNumber: number; depth: number }>> {
     const result: Array<{ title: string; pageNumber: number; depth: number }> = [];
     if (!items) return result;
     for (const item of items) {
@@ -134,8 +139,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
       if (item.dest) {
         try {
           if (typeof item.dest === "string") {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const resolved: any = await doc.getDestination(item.dest);
+            const resolved = await doc.getDestination(item.dest);
             if (Array.isArray(resolved) && resolved[0]) {
               const idx: number = await doc.getPageIndex(resolved[0]);
               pageNumber = idx + 1;
@@ -161,12 +165,14 @@ export function PdfViewer({ filePath }: FileViewerProps) {
   function onDocumentLoadSuccess(doc: any) {
     setNumPages(doc.numPages);
     numPagesRef.current = doc.numPages;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    doc.getOutline().then((rawOutline: any[]) => {
-      if (rawOutline && rawOutline.length > 0) {
-        flattenOutline(rawOutline, doc, 0).then(setOutline);
-      }
-    }).catch(() => {});
+    doc
+      .getOutline()
+      .then((rawOutline: unknown[]) => {
+        if (rawOutline && rawOutline.length > 0) {
+          flattenOutline(rawOutline, doc, 0).then(setOutline);
+        }
+      })
+      .catch(() => {});
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -192,9 +198,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
 
   function changeScale(delta: number) {
     setFitWidth(false);
-    setManualScale((prev) =>
-      Math.round(Math.max(0.5, Math.min(3, prev + delta)) * 100) / 100,
-    );
+    setManualScale((prev) => Math.round(Math.max(0.5, Math.min(3, prev + delta)) * 100) / 100);
   }
 
   function resetFitWidth() {
@@ -202,12 +206,12 @@ export function PdfViewer({ filePath }: FileViewerProps) {
     setManualScale(1);
   }
 
-  const displayPercent = fitWidth && pageNaturalWidth > 0 && containerWidth > 0
-    ? Math.round(containerWidth * 0.9 / pageNaturalWidth * 100)
-    : Math.round(manualScale * 100);
-  const effectiveScale = fitWidth && containerWidth > 0 && pageNaturalWidth > 0
-    ? containerWidth * 0.9 / pageNaturalWidth
-    : manualScale;
+  const displayPercent =
+    fitWidth && pageNaturalWidth > 0 && containerWidth > 0
+      ? Math.round(((containerWidth * 0.9) / pageNaturalWidth) * 100)
+      : Math.round(manualScale * 100);
+  const effectiveScale =
+    fitWidth && containerWidth > 0 && pageNaturalWidth > 0 ? (containerWidth * 0.9) / pageNaturalWidth : manualScale;
 
   const formatSizeStr = size != null ? formatSize(size) : null;
 
@@ -265,13 +269,15 @@ export function PdfViewer({ filePath }: FileViewerProps) {
             fontFamily: "var(--font-mono)",
           }}
         />
-        <span style={{ color: "var(--text-dim)", minWidth: 28, textAlign: "center" }}>
-          / {numPages || "…"}
-        </span>
+        <span style={{ color: "var(--text-dim)", minWidth: 28, textAlign: "center" }}>/ {numPages || "…"}</span>
         <button
           onClick={() => changePage(1)}
           disabled={pageNumber >= numPages}
-          style={{ ...btnBase, opacity: pageNumber >= numPages ? 0.4 : 1, cursor: pageNumber >= numPages ? "default" : "pointer" }}
+          style={{
+            ...btnBase,
+            opacity: pageNumber >= numPages ? 0.4 : 1,
+            cursor: pageNumber >= numPages ? "default" : "pointer",
+          }}
         >
           ›
         </button>
@@ -280,7 +286,11 @@ export function PdfViewer({ filePath }: FileViewerProps) {
         <button
           onClick={() => changeScale(-0.25)}
           disabled={!fitWidth && manualScale <= 0.5}
-          style={{ ...btnBase, opacity: !fitWidth && manualScale <= 0.5 ? 0.4 : 1, cursor: !fitWidth && manualScale <= 0.5 ? "default" : "pointer" }}
+          style={{
+            ...btnBase,
+            opacity: !fitWidth && manualScale <= 0.5 ? 0.4 : 1,
+            cursor: !fitWidth && manualScale <= 0.5 ? "default" : "pointer",
+          }}
         >
           −
         </button>
@@ -300,14 +310,20 @@ export function PdfViewer({ filePath }: FileViewerProps) {
         <button
           onClick={() => changeScale(0.25)}
           disabled={!fitWidth && manualScale >= 3}
-          style={{ ...btnBase, opacity: !fitWidth && manualScale >= 3 ? 0.4 : 1, cursor: !fitWidth && manualScale >= 3 ? "default" : "pointer" }}
+          style={{
+            ...btnBase,
+            opacity: !fitWidth && manualScale >= 3 ? 0.4 : 1,
+            cursor: !fitWidth && manualScale >= 3 ? "default" : "pointer",
+          }}
         >
           +
         </button>
 
         {outline.length > 0 && (
           <span style={{ position: "relative" }}>
-            <span style={{ width: 1, height: 18, background: "var(--border)", margin: "0 4px", display: "inline-block" }} />
+            <span
+              style={{ width: 1, height: 18, background: "var(--border)", margin: "0 4px", display: "inline-block" }}
+            />
             <Tooltip content={t("Table of contents")}>
               <button
                 ref={outlineBtnRef}
@@ -364,7 +380,14 @@ export function PdfViewer({ filePath }: FileViewerProps) {
 
         <span style={{ width: 1, height: 18, background: "var(--border)", margin: "0 4px" }} />
         <Tooltip content={watching ? t("Live sync active") : t("Not watching")}>
-          <span style={{ display: "flex", alignItems: "center", gap: 4, color: watching ? "var(--success)" : "var(--text-dim)" }}>
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              color: watching ? "var(--success)" : "var(--text-dim)",
+            }}
+          >
             <span
               style={{
                 width: 7,
@@ -402,18 +425,11 @@ export function PdfViewer({ filePath }: FileViewerProps) {
               if (!error) toast.show({ kind: "error", message: t("Failed to load file") });
               setError(t("Failed to load PDF"));
             }}
-            loading={
-              <div style={{ color: "var(--text-muted)", fontSize: 13, marginTop: 40 }}>
-                {t("Loading...")}
-              </div>
-            }
+            loading={<div style={{ color: "var(--text-muted)", fontSize: 13, marginTop: 40 }}>{t("Loading...")}</div>}
           >
             {numPages > 0 && pageNumber > 1 && (
               <div style={{ display: "none" }}>
-                <Page
-                  pageNumber={pageNumber - 1}
-                  scale={effectiveScale}
-                />
+                <Page pageNumber={pageNumber - 1} scale={effectiveScale} />
               </div>
             )}
             <Page
@@ -425,10 +441,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
             />
             {numPages > 0 && pageNumber < numPages && (
               <div style={{ display: "none" }}>
-                <Page
-                  pageNumber={pageNumber + 1}
-                  scale={effectiveScale}
-                />
+                <Page pageNumber={pageNumber + 1} scale={effectiveScale} />
               </div>
             )}
           </Document>

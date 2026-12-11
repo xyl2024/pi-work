@@ -3,13 +3,9 @@ import { modelDisplayName } from "@/lib/shared/model-display";
 
 describe("modelDisplayName", () => {
   it("prefers the provider-qualified name", () => {
-    expect(
-      modelDisplayName(
-        { "anthropic:claude-x": "Claude X", "claude-x": "Short" },
-        "anthropic",
-        "claude-x",
-      ),
-    ).toBe("Claude X");
+    expect(modelDisplayName({ "anthropic:claude-x": "Claude X", "claude-x": "Short" }, "anthropic", "claude-x")).toBe(
+      "Claude X",
+    );
   });
 
   it("falls back to the bare model id key", () => {

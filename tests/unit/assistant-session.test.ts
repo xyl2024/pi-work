@@ -41,4 +41,3 @@ describe("selectLatestAssistantSession", () => {
     expect(selectLatestAssistantSession([])).toBeNull();
   });
 });
-

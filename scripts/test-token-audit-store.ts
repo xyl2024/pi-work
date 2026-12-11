@@ -31,8 +31,7 @@ function assert(cond: unknown, msg: string) {
 function cleanup() {
   try {
     rmSync(tmpDir, { recursive: true, force: true });
-  } catch {
-  }
+  } catch {}
 }
 
 const NOW = Date.now();
@@ -110,10 +109,7 @@ const BASE: TokenCallInsert = {
     assert(sumNone.buckets.length === 0, "no buckets for groupBy=none");
     assert(sumNone.totals.calls === 4, "totals.calls === 4");
     assert(sumNone.totals.inputTokens === 100 + 200 + 100 + 100, "totals.inputTokens");
-    assert(
-      sumNone.totals.outputTokens === 50 + 100 + 50 + 50,
-      "totals.outputTokens",
-    );
+    assert(sumNone.totals.outputTokens === 50 + 100 + 50 + 50, "totals.outputTokens");
     assert(sumNone.totals.firstAt === NOW - 60 * 86_400_000, "totals.firstAt is the 60d-old row");
     assert(sumNone.totals.lastAt === NOW, "totals.lastAt is the most recent row");
 

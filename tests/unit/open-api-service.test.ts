@@ -26,10 +26,7 @@ import {
   type OpenApiStatusSnapshot,
 } from "@/lib/server/open-api/open-api-service";
 import { enableOpenApiEntry, saveOpenApiExecutionConfig } from "@/lib/server/open-api/credentials";
-import {
-  rpcOpenApiPort,
-  terminateOpenApiSession,
-} from "@/lib/server/open-api/open-api-service";
+import { rpcOpenApiPort, terminateOpenApiSession } from "@/lib/server/open-api/open-api-service";
 import { dataPath } from "@/lib/server/data-dir";
 
 let dataDir: string;
@@ -163,12 +160,7 @@ class FakePort implements OpenApiSessionPort {
   }
 }
 
-function bearerRequest(
-  method: "GET" | "POST",
-  path: string,
-  token: string | null,
-  body?: unknown,
-): Request {
+function bearerRequest(method: "GET" | "POST", path: string, token: string | null, body?: unknown): Request {
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   return new Request(`http://localhost:30143${path}`, {
@@ -464,11 +456,7 @@ describe("open api session lifecycle", () => {
     rpcMocks.getRpcSession.mockReturnValue(undefined);
     const file = dataPath("open-api-sessions.json");
     mkdirSync(dataDir, { recursive: true });
-    writeFileSync(
-      file,
-      JSON.stringify({ "/work": { sessionId: "dead-1", sessionFile: "" } }),
-      "utf8",
-    );
+    writeFileSync(file, JSON.stringify({ "/work": { sessionId: "dead-1", sessionFile: "" } }), "utf8");
 
     terminateOpenApiSession("/work");
 
@@ -484,11 +472,7 @@ describe("open api session lifecycle", () => {
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
     const file = dataPath("open-api-sessions.json");
     mkdirSync(dataDir, { recursive: true });
-    writeFileSync(
-      file,
-      JSON.stringify({ "/work": { sessionId: "live-1", sessionFile: "" } }),
-      "utf8",
-    );
+    writeFileSync(file, JSON.stringify({ "/work": { sessionId: "live-1", sessionFile: "" } }), "utf8");
 
     const res = await prompt(rpcOpenApiPort, { prompt: "hi" }, tokenFor("/work"));
 

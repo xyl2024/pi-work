@@ -127,9 +127,7 @@ describe("dingtalk panel loading", () => {
 
   it("shows the loading phase until the first read settles", async () => {
     let resolve: (status: DingTalkAuthSnapshot) => void = () => {};
-    io.fetchDingTalkStatus.mockImplementation(
-      () => new Promise<DingTalkAuthSnapshot>((done) => (resolve = done)),
-    );
+    io.fetchDingTalkStatus.mockImplementation(() => new Promise<DingTalkAuthSnapshot>((done) => (resolve = done)));
 
     openDingTalk();
     await settle();
@@ -346,9 +344,7 @@ describe("dingtalk panel actions", () => {
   it("shows the action as busy until the request settles", async () => {
     io.fetchDingTalkStatus.mockResolvedValue(SIGNED_OUT);
     let finish: (value: DingTalkLoginFrame) => void = () => {};
-    io.startDingTalkLogin.mockImplementation(
-      () => new Promise<DingTalkLoginFrame>((resolve) => (finish = resolve)),
-    );
+    io.startDingTalkLogin.mockImplementation(() => new Promise<DingTalkLoginFrame>((resolve) => (finish = resolve)));
     await openPage();
 
     const pending = signInToDingTalk();
@@ -366,9 +362,7 @@ describe("dingtalk panel actions", () => {
   it("drops an action result that lands after the page is released", async () => {
     io.fetchDingTalkStatus.mockResolvedValue(SIGNED_OUT);
     let finish: (value: DingTalkLoginFrame) => void = () => {};
-    io.startDingTalkLogin.mockImplementation(
-      () => new Promise<DingTalkLoginFrame>((resolve) => (finish = resolve)),
-    );
+    io.startDingTalkLogin.mockImplementation(() => new Promise<DingTalkLoginFrame>((resolve) => (finish = resolve)));
     await openPage();
 
     const pending = signInToDingTalk();

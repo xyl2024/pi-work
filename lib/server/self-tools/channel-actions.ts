@@ -1,9 +1,6 @@
 import { api } from "@/lib/server/wechat";
 import { askMother, isInsideAgentHost } from "@/lib/server/agent-host/action-client";
-import type {
-  AgentHostActionCommand,
-  AgentHostWechatSendResult,
-} from "@/lib/shared/agent-host-protocol";
+import type { AgentHostActionCommand, AgentHostWechatSendResult } from "@/lib/shared/agent-host-protocol";
 import { getChannel, listChannels, updateChannel } from "@/lib/server/channels/db";
 import { loadChannelAccount } from "@/lib/server/channels/credentials";
 import { listActivitySenders, pushActivity } from "@/lib/server/channels/activity";
@@ -19,12 +16,7 @@ const RECIPIENT_LIMIT = 10;
 const TOKEN_REJECTED = /expired|invalid.*token|401/i;
 
 export type ChannelActionErrorCode =
-  | "internal"
-  | "validation"
-  | "not_found"
-  | "channel_not_connected"
-  | "no_credentials"
-  | "send_failed";
+  "internal" | "validation" | "not_found" | "channel_not_connected" | "no_credentials" | "send_failed";
 
 export interface ChannelRecipientSummary {
   userId: string;
@@ -64,7 +56,13 @@ export interface ChannelActionDeps {
   loadAccount: (channelId: string) => WeChatAccount | null;
   listRecipients: (channelId: string, limit: number) => ChannelRecipient[];
   listActivitySenders: (channelId: string, limit: number) => ActivitySender[];
-  sendText: (input: { baseUrl: string; token: string; to: string; text: string; clientId: string }) => Promise<{ ret?: number; errmsg?: string }>;
+  sendText: (input: {
+    baseUrl: string;
+    token: string;
+    to: string;
+    text: string;
+    clientId: string;
+  }) => Promise<{ ret?: number; errmsg?: string }>;
   newClientId: () => string;
   recordSent: (channelId: string, recipientId: string, text: string) => void;
   markExpired: (channelId: string) => void;
@@ -245,10 +243,10 @@ export async function sendWechatMessageLocally(
   }
 
   deps.recordSent(channelId, recipientId, text);
-  return result(
-    `Sent to ${recipientId} through channel "${channel.name}" (${text.length} chars).`,
-    { ...base, sent: true },
-  );
+  return result(`Sent to ${recipientId} through channel "${channel.name}" (${text.length} chars).`, {
+    ...base,
+    sent: true,
+  });
 }
 
 async function sendWechatMessageThroughMother(
@@ -263,7 +261,7 @@ async function sendWechatMessageThroughMother(
     recipientId: (params.recipientId ?? "").trim(),
     text: params.text ?? "",
   };
-  const answer = await askMother(command) as AgentHostWechatSendResult | null;
+  const answer = (await askMother(command)) as AgentHostWechatSendResult | null;
   if (!answer) throw new Error("The mother process did not answer the WeChat send");
   return result(answer.text, answer.details as SendWechatMessageDetails);
 }

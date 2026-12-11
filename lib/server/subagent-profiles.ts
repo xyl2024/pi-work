@@ -150,7 +150,7 @@ declare global {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
 function parseTools(raw: string): string[] {
@@ -168,13 +168,17 @@ function parseBot(raw: string): SubagentBotAppearance {
     const parsed = asRecord(JSON.parse(raw));
     if (!parsed) return { ...DEFAULT_SUBAGENT_BOT };
     return {
-      expression: typeof parsed.expression === "number" && Number.isFinite(parsed.expression)
-        ? Math.max(0, Math.floor(parsed.expression)) : DEFAULT_SUBAGENT_BOT.expression,
-      stateKey: typeof parsed.stateKey === "string" && parsed.stateKey ? parsed.stateKey : DEFAULT_SUBAGENT_BOT.stateKey,
+      expression:
+        typeof parsed.expression === "number" && Number.isFinite(parsed.expression)
+          ? Math.max(0, Math.floor(parsed.expression))
+          : DEFAULT_SUBAGENT_BOT.expression,
+      stateKey:
+        typeof parsed.stateKey === "string" && parsed.stateKey ? parsed.stateKey : DEFAULT_SUBAGENT_BOT.stateKey,
       shapeId: typeof parsed.shapeId === "string" && parsed.shapeId ? parsed.shapeId : DEFAULT_SUBAGENT_BOT.shapeId,
       parts: Array.isArray(parsed.parts) ? parsed.parts.filter((p): p is string => typeof p === "string") : [],
       accessories: Array.isArray(parsed.accessories)
-        ? parsed.accessories.filter((a): a is string => typeof a === "string") : [],
+        ? parsed.accessories.filter((a): a is string => typeof a === "string")
+        : [],
     };
   } catch {
     return { ...DEFAULT_SUBAGENT_BOT };
@@ -183,7 +187,7 @@ function parseBot(raw: string): SubagentBotAppearance {
 
 function rowToProfile(row: ProfileRow): SubagentProfile {
   const thinkingLevel = SUBAGENT_THINKING_LEVELS.includes(row.thinking_level as SubagentThinkingLevel)
-    ? row.thinking_level as SubagentThinkingLevel
+    ? (row.thinking_level as SubagentThinkingLevel)
     : "off";
   return {
     name: row.name,
@@ -191,9 +195,7 @@ function rowToProfile(row: ProfileRow): SubagentProfile {
     systemPrompt: row.system_prompt,
     inheritSystemPrompt: row.inherit_system_prompt === 1,
     tools: parseTools(row.tools),
-    model: row.model_provider && row.model_id
-      ? { provider: row.model_provider, modelId: row.model_id }
-      : null,
+    model: row.model_provider && row.model_id ? { provider: row.model_provider, modelId: row.model_id } : null,
     thinkingLevel,
     sandboxPolicy: parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode),
     bot: parseBot(row.bot),
@@ -209,7 +211,8 @@ function normalizeBot(raw: unknown): SubagentBotAppearance {
   if (!obj) return { ...DEFAULT_SUBAGENT_BOT };
   const parts = Array.isArray(obj.parts) ? obj.parts.filter((p): p is string => typeof p === "string") : [];
   const accessories = Array.isArray(obj.accessories)
-    ? obj.accessories.filter((a): a is string => typeof a === "string") : [];
+    ? obj.accessories.filter((a): a is string => typeof a === "string")
+    : [];
   if (typeof obj.expression === "number" && !Number.isFinite(obj.expression)) {
     throw new SubagentProfileError("bot.expression must be a finite number");
   }
@@ -220,8 +223,8 @@ function normalizeBot(raw: unknown): SubagentBotAppearance {
     throw new SubagentProfileError("bot.shapeId must be a string");
   }
   return {
-    expression: typeof obj.expression === "number"
-      ? Math.max(0, Math.floor(obj.expression)) : DEFAULT_SUBAGENT_BOT.expression,
+    expression:
+      typeof obj.expression === "number" ? Math.max(0, Math.floor(obj.expression)) : DEFAULT_SUBAGENT_BOT.expression,
     stateKey: typeof obj.stateKey === "string" && obj.stateKey ? obj.stateKey : DEFAULT_SUBAGENT_BOT.stateKey,
     shapeId: typeof obj.shapeId === "string" && obj.shapeId ? obj.shapeId : DEFAULT_SUBAGENT_BOT.shapeId,
     parts,
@@ -265,22 +268,28 @@ export function normalizeSubagentProfileInput(raw: unknown): NormalizedSubagentP
   let model: SubagentProfileInput["model"] = null;
   if (obj.model !== null && obj.model !== undefined) {
     const modelObj = asRecord(obj.model);
-    if (!modelObj || typeof modelObj.provider !== "string" || !modelObj.provider
-      || typeof modelObj.modelId !== "string" || !modelObj.modelId) {
+    if (
+      !modelObj ||
+      typeof modelObj.provider !== "string" ||
+      !modelObj.provider ||
+      typeof modelObj.modelId !== "string" ||
+      !modelObj.modelId
+    ) {
       throw new SubagentProfileError("model must be null or { provider, modelId }");
     }
     model = { provider: modelObj.provider, modelId: modelObj.modelId };
   }
 
-  const thinkingLevel = typeof obj.thinkingLevel === "string"
-    && SUBAGENT_THINKING_LEVELS.includes(obj.thinkingLevel as SubagentThinkingLevel)
-    ? obj.thinkingLevel as SubagentThinkingLevel
-    : (() => {
-        if (obj.thinkingLevel !== undefined) {
-          throw new SubagentProfileError(`thinkingLevel must be one of ${SUBAGENT_THINKING_LEVELS.join(", ")}`);
-        }
-        return "off" as const;
-      })();
+  const thinkingLevel =
+    typeof obj.thinkingLevel === "string" &&
+    SUBAGENT_THINKING_LEVELS.includes(obj.thinkingLevel as SubagentThinkingLevel)
+      ? (obj.thinkingLevel as SubagentThinkingLevel)
+      : (() => {
+          if (obj.thinkingLevel !== undefined) {
+            throw new SubagentProfileError(`thinkingLevel must be one of ${SUBAGENT_THINKING_LEVELS.join(", ")}`);
+          }
+          return "off" as const;
+        })();
 
   const read = readSandboxPolicyChoice(obj);
   if (read.kind === "invalid") {
@@ -288,11 +297,12 @@ export function normalizeSubagentProfileInput(raw: unknown): NormalizedSubagentP
   }
   const sandboxPolicy: SandboxPolicy = read.kind === "ok" ? read.policy : { ...DEFAULT_SANDBOX_POLICY };
 
-  const timeoutMs = obj.timeoutMs === undefined
-    ? DEFAULT_SUBAGENT_TIMEOUT_MS
-    : typeof obj.timeoutMs === "number" && Number.isFinite(obj.timeoutMs)
-      ? Math.floor(obj.timeoutMs)
-      : NaN;
+  const timeoutMs =
+    obj.timeoutMs === undefined
+      ? DEFAULT_SUBAGENT_TIMEOUT_MS
+      : typeof obj.timeoutMs === "number" && Number.isFinite(obj.timeoutMs)
+        ? Math.floor(obj.timeoutMs)
+        : NaN;
   if (!Number.isFinite(timeoutMs) || timeoutMs < MIN_SUBAGENT_TIMEOUT_MS || timeoutMs > MAX_SUBAGENT_TIMEOUT_MS) {
     throw new SubagentProfileError(
       `timeoutMs must be between ${MIN_SUBAGENT_TIMEOUT_MS} and ${MAX_SUBAGENT_TIMEOUT_MS}`,
@@ -328,9 +338,10 @@ function seedBuiltinsIfEmpty(): void {
     `);
     const now = Date.now();
     const count = (db.prepare("SELECT COUNT(*) AS count FROM subagent_profiles").get() as { count: number }).count;
-    const seeds = count === 0
-      ? BUILTIN_SUBAGENT_SEEDS
-      : BUILTIN_SUBAGENT_SEEDS.filter((seed) => seedsAddedInUpgrade(version).includes(seed.name));
+    const seeds =
+      count === 0
+        ? BUILTIN_SUBAGENT_SEEDS
+        : BUILTIN_SUBAGENT_SEEDS.filter((seed) => seedsAddedInUpgrade(version).includes(seed.name));
     db.transaction(() => {
       for (const seed of seeds) {
         insert.run({
@@ -362,17 +373,15 @@ export function listSubagentProfiles(): SubagentProfile[] {
 
 export function getSubagentProfile(name: string): SubagentProfile | null {
   seedBuiltinsIfEmpty();
-  const row = getSubagentDb()
-    .prepare("SELECT * FROM subagent_profiles WHERE name = ?")
-    .get(name) as ProfileRow | undefined;
+  const row = getSubagentDb().prepare("SELECT * FROM subagent_profiles WHERE name = ?").get(name) as
+    ProfileRow | undefined;
   return row ? rowToProfile(row) : null;
 }
 
 export function subagentProfileExists(name: string): boolean {
   seedBuiltinsIfEmpty();
-  const row = getSubagentDb()
-    .prepare("SELECT 1 AS present FROM subagent_profiles WHERE name = ?")
-    .get(name) as { present: number } | undefined;
+  const row = getSubagentDb().prepare("SELECT 1 AS present FROM subagent_profiles WHERE name = ?").get(name) as
+    { present: number } | undefined;
   return row !== undefined;
 }
 
@@ -382,27 +391,31 @@ export function createSubagentProfile(input: SubagentProfileInput): SubagentProf
     throw new SubagentProfileError(`a subagent named "${input.name}" already exists`);
   }
   const now = Date.now();
-  getSubagentDb().prepare(`
+  getSubagentDb()
+    .prepare(
+      `
     INSERT INTO subagent_profiles
       (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
        thinking_level, sandbox_policy, bot, timeout_ms, builtin, created_at, updated_at)
     VALUES
       (@name, @description, @systemPrompt, @inheritSystemPrompt, @tools, @modelProvider, @modelId,
        @thinkingLevel, @sandboxPolicy, @bot, @timeoutMs, 0, @now, @now)
-  `).run({
-    name: input.name,
-    description: input.description,
-    systemPrompt: input.systemPrompt,
-    inheritSystemPrompt: input.inheritSystemPrompt ? 1 : 0,
-    tools: JSON.stringify(input.tools),
-    modelProvider: input.model?.provider ?? null,
-    modelId: input.model?.modelId ?? null,
-    thinkingLevel: input.thinkingLevel,
-    sandboxPolicy: JSON.stringify(input.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
-    bot: JSON.stringify(input.bot),
-    timeoutMs: input.timeoutMs,
-    now,
-  });
+  `,
+    )
+    .run({
+      name: input.name,
+      description: input.description,
+      systemPrompt: input.systemPrompt,
+      inheritSystemPrompt: input.inheritSystemPrompt ? 1 : 0,
+      tools: JSON.stringify(input.tools),
+      modelProvider: input.model?.provider ?? null,
+      modelId: input.model?.modelId ?? null,
+      thinkingLevel: input.thinkingLevel,
+      sandboxPolicy: JSON.stringify(input.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
+      bot: JSON.stringify(input.bot),
+      timeoutMs: input.timeoutMs,
+      now,
+    });
   return getSubagentProfile(input.name)!;
 }
 
@@ -411,7 +424,9 @@ export function updateSubagentProfile(input: SubagentProfileInput): SubagentProf
   if (!subagentProfileExists(input.name)) {
     throw new SubagentProfileError(`no subagent named "${input.name}"`);
   }
-  getSubagentDb().prepare(`
+  getSubagentDb()
+    .prepare(
+      `
     UPDATE subagent_profiles
     SET description = @description,
         system_prompt = @systemPrompt,
@@ -425,20 +440,22 @@ export function updateSubagentProfile(input: SubagentProfileInput): SubagentProf
         timeout_ms = @timeoutMs,
         updated_at = @now
     WHERE name = @name
-  `).run({
-    name: input.name,
-    description: input.description,
-    systemPrompt: input.systemPrompt,
-    inheritSystemPrompt: input.inheritSystemPrompt ? 1 : 0,
-    tools: JSON.stringify(input.tools),
-    modelProvider: input.model?.provider ?? null,
-    modelId: input.model?.modelId ?? null,
-    thinkingLevel: input.thinkingLevel,
-    sandboxPolicy: JSON.stringify(input.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
-    bot: JSON.stringify(input.bot),
-    timeoutMs: input.timeoutMs,
-    now: Date.now(),
-  });
+  `,
+    )
+    .run({
+      name: input.name,
+      description: input.description,
+      systemPrompt: input.systemPrompt,
+      inheritSystemPrompt: input.inheritSystemPrompt ? 1 : 0,
+      tools: JSON.stringify(input.tools),
+      modelProvider: input.model?.provider ?? null,
+      modelId: input.model?.modelId ?? null,
+      thinkingLevel: input.thinkingLevel,
+      sandboxPolicy: JSON.stringify(input.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
+      bot: JSON.stringify(input.bot),
+      timeoutMs: input.timeoutMs,
+      now: Date.now(),
+    });
   return getSubagentProfile(input.name)!;
 }
 

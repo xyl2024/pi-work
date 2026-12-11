@@ -51,12 +51,7 @@ export function MainViewListRow({
       >
         {leading !== null && <span className={styles.rowLeading}>{leading}</span>}
         {dot !== null && (
-          <span
-            role="img"
-            aria-label={dot.label}
-            className={styles.rowDot}
-            style={{ background: dot.color }}
-          />
+          <span role="img" aria-label={dot.label} className={styles.rowDot} style={{ background: dot.color }} />
         )}
         <span className={styles.rowBody}>
           <span className={styles.rowHead}>

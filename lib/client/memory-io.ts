@@ -1,15 +1,8 @@
 "use client";
 
 import type { MemoryNoteDraft } from "@/lib/shared/memory-note";
-import type {
-  MemoryNoteDetailResponse,
-  MemoryNotesResponse,
-} from "@/lib/shared/memory-view";
-import type {
-  MemoryDreamRunResponse,
-  MemoryDreamsResponse,
-  MemoryDreamStartResponse,
-} from "@/lib/shared/memory-dream";
+import type { MemoryNoteDetailResponse, MemoryNotesResponse } from "@/lib/shared/memory-view";
+import type { MemoryDreamRunResponse, MemoryDreamsResponse, MemoryDreamStartResponse } from "@/lib/shared/memory-dream";
 
 export class MemoryDisabledError extends Error {
   constructor() {
@@ -43,10 +36,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export async function fetchMemoryNotes(
-  cwd: string | null,
-  signal?: AbortSignal,
-): Promise<MemoryNotesResponse> {
+export async function fetchMemoryNotes(cwd: string | null, signal?: AbortSignal): Promise<MemoryNotesResponse> {
   const query = cwd === null ? "" : `?cwd=${encodeURIComponent(cwd)}`;
   return request<MemoryNotesResponse>(`/api/memory/notes${query}`, { signal });
 }

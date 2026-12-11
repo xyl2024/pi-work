@@ -1,5 +1,5 @@
 export const terminal = {
-  "Terminal": "终端",
+  Terminal: "终端",
   "Open terminal": "打开终端",
   "Hide terminal": "隐藏终端",
   "New terminal": "新建终端",

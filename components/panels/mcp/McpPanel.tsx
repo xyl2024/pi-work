@@ -7,13 +7,7 @@ import { McpList } from "./McpList";
 import { McpFormPage } from "./McpFormPage";
 import { McpImportPage } from "./McpImportPage";
 
-export function McpPanel({
-  onExit,
-  visible = true,
-}: {
-  onExit?: () => void;
-  visible?: boolean;
-}) {
+export function McpPanel({ onExit, visible = true }: { onExit?: () => void; visible?: boolean }) {
   const { view } = useMcpPanel();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -51,7 +45,7 @@ export function McpPanel({
       onClearDetail={clearDetail}
       onExit={onExit}
       visible={visible}
-      focusKey={creating ? "create" : editingId ?? (importing ? "import" : selectedId ?? "")}
+      focusKey={creating ? "create" : (editingId ?? (importing ? "import" : (selectedId ?? "")))}
     />
   );
 }

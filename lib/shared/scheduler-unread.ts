@@ -27,10 +27,7 @@ export function tallySchedulerUnread(countByStatus: Partial<Record<TaskRunStatus
   return { success, failed };
 }
 
-export function schedulerUnreadSince(
-  finished: readonly SchedulerFinishedRun[],
-  seenAt: number,
-): SchedulerUnreadCounts {
+export function schedulerUnreadSince(finished: readonly SchedulerFinishedRun[], seenAt: number): SchedulerUnreadCounts {
   const countByStatus: Partial<Record<TaskRunStatus, number>> = {};
   for (const run of finished) {
     if (run.endedAt <= seenAt) continue;

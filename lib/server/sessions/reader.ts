@@ -24,23 +24,17 @@ import {
 } from "@/lib/shared/ask-user-questions-session";
 import { normalizeToolCalls } from "@/lib/shared/normalize";
 import { cleanFirstMessage } from "@/lib/shared/session-title";
-import {
-  SUBAGENT_ACTIVITY_DEFAULT_LIMIT,
-  SUBAGENT_ACTIVITY_MAX_LIMIT,
-} from "@/lib/shared/subagent";
+import { SUBAGENT_ACTIVITY_DEFAULT_LIMIT, SUBAGENT_ACTIVITY_MAX_LIMIT } from "@/lib/shared/subagent";
 import { extractMessageText, readSessionHeader, type SessionHeaderScan } from "./header";
-import {
-  listSessionsFromIndex,
-  invalidateSessionIndex,
-  isSessionIndexLoaded,
-} from "./index-store";
+import { listSessionsFromIndex, invalidateSessionIndex, isSessionIndexLoaded } from "./index-store";
 
 export { readSessionHeader, isSessionIndexLoaded };
 export type { SessionHeaderScan };
 export { getAgentDir };
 
-
-export function stripSessionInfoNodes<T extends { entry: { type?: string; parentId?: string | null }; children: T[] }>(nodes: T[]): T[] {
+export function stripSessionInfoNodes<T extends { entry: { type?: string; parentId?: string | null }; children: T[] }>(
+  nodes: T[],
+): T[] {
   const out: T[] = [];
   for (const n of nodes) {
     if (n.entry.type === "session_info") {
@@ -58,10 +52,7 @@ export function stripSessionInfoNodes<T extends { entry: { type?: string; parent
   return out;
 }
 
-export function fallbackSessionLeafId(
-  sm: { getEntry(id: string): unknown },
-  leafId: string | null,
-): string | null {
+export function fallbackSessionLeafId(sm: { getEntry(id: string): unknown }, leafId: string | null): string | null {
   let cur = leafId;
   const seen = new Set<string>();
   while (cur && !seen.has(cur)) {
@@ -83,7 +74,6 @@ export async function listAllSessionsHeaderOnly(cwd?: string): Promise<SessionIn
   return all.filter((s) => s.cwd === cwd);
 }
 
-
 export { resolveSessionPath, cacheSessionPath, invalidateSessionPathCache } from "./paths";
 import { resolveSessionPath } from "./paths";
 
@@ -100,12 +90,30 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
 
   let targetLeaf: SessionEntry | undefined;
   if (leafId === null) {
-    return { messages: [], entryIds: [], entryTimestamps: [], thinkingLevel: piCtx.thinkingLevel, model: piCtx.model, compactionPoints: [], changeMarkers: [], askUserQuestions: [] };
+    return {
+      messages: [],
+      entryIds: [],
+      entryTimestamps: [],
+      thinkingLevel: piCtx.thinkingLevel,
+      model: piCtx.model,
+      compactionPoints: [],
+      changeMarkers: [],
+      askUserQuestions: [],
+    };
   }
   if (leafId) targetLeaf = byId.get(leafId);
   if (!targetLeaf) targetLeaf = entries[entries.length - 1];
   if (!targetLeaf) {
-    return { messages: [], entryIds: [], entryTimestamps: [], thinkingLevel: piCtx.thinkingLevel, model: piCtx.model, compactionPoints: [], changeMarkers: [], askUserQuestions: [] };
+    return {
+      messages: [],
+      entryIds: [],
+      entryTimestamps: [],
+      thinkingLevel: piCtx.thinkingLevel,
+      model: piCtx.model,
+      compactionPoints: [],
+      changeMarkers: [],
+      askUserQuestions: [],
+    };
   }
 
   const path: SessionEntry[] = [];
@@ -152,9 +160,10 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       entry as unknown as PiSessionEntry,
     ) as unknown as AgentMessage[];
     for (const message of projectedMessages) {
-      const withOrigin = originByUserEntryId.has(entry.id) && message.role === "user"
-        ? { ...message, origin: originByUserEntryId.get(entry.id) } as AgentMessage
-        : message;
+      const withOrigin =
+        originByUserEntryId.has(entry.id) && message.role === "user"
+          ? ({ ...message, origin: originByUserEntryId.get(entry.id) } as AgentMessage)
+          : message;
       messages.push(normalizeToolCalls(withOrigin));
       entryIds.push(entry.id);
       const ts = typeof entry.timestamp === "string" ? new Date(entry.timestamp).getTime() : undefined;
@@ -163,12 +172,14 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
   }
 
   const askUserQuestions = reduceAskUserQuestions(
-    path.slice(compactedBefore).filter(
-      (entry) =>
-        entry.type === "custom" &&
-        ((entry as unknown as { customType?: string }).customType === ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE ||
-          (entry as unknown as { customType?: string }).customType === ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE),
-    ) as unknown as { customType?: string; data?: unknown }[],
+    path
+      .slice(compactedBefore)
+      .filter(
+        (entry) =>
+          entry.type === "custom" &&
+          ((entry as unknown as { customType?: string }).customType === ASK_USER_QUESTIONS_REQUEST_ENTRY_TYPE ||
+            (entry as unknown as { customType?: string }).customType === ASK_USER_QUESTIONS_ANSWER_ENTRY_TYPE),
+      ) as unknown as { customType?: string; data?: unknown }[],
   );
 
   const visibleEntryIds = new Set(entryIds);
@@ -209,22 +220,23 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
         break;
       }
     }
-    const marker = e.type === "model_change"
-      ? {
-          entryId: e.id,
-          kind: "model" as const,
-          provider: e.provider,
-          modelId: e.modelId,
-          beforeMessageEntryId: afterId,
-          timestamp: e.timestamp,
-        }
-      : {
-          entryId: e.id,
-          kind: "thinking_level" as const,
-          thinkingLevel: e.thinkingLevel,
-          beforeMessageEntryId: afterId,
-          timestamp: e.timestamp,
-        };
+    const marker =
+      e.type === "model_change"
+        ? {
+            entryId: e.id,
+            kind: "model" as const,
+            provider: e.provider,
+            modelId: e.modelId,
+            beforeMessageEntryId: afterId,
+            timestamp: e.timestamp,
+          }
+        : {
+            entryId: e.id,
+            kind: "thinking_level" as const,
+            thinkingLevel: e.thinkingLevel,
+            beforeMessageEntryId: afterId,
+            timestamp: e.timestamp,
+          };
     changeMarkers.push(marker);
   }
 
@@ -259,24 +271,25 @@ export async function readSessionDetails(sessionId: string) {
   let modified = header?.timestamp ?? new Date().toISOString();
   try {
     modified = statSync(filePath).mtime.toISOString();
-  } catch {
-  }
+  } catch {}
   const parentSessionId = resolveParentSessionId(header?.parentSession);
-  const info = header ? {
-    path: filePath,
-    id: header.id,
-    cwd: header.cwd ?? "",
-    name: sm.getSessionName(),
-    created: header.timestamp,
-    modified,
-    messageCount: context.messages.length,
-    firstMessage: cleanFirstMessage(
-      extractMessageText(
-        (context.messages.find((m) => m.role === "user") as { content?: unknown } | undefined)?.content,
-      ),
-    ),
-    parentSessionId,
-  } : null;
+  const info = header
+    ? {
+        path: filePath,
+        id: header.id,
+        cwd: header.cwd ?? "",
+        name: sm.getSessionName(),
+        created: header.timestamp,
+        modified,
+        messageCount: context.messages.length,
+        firstMessage: cleanFirstMessage(
+          extractMessageText(
+            (context.messages.find((m) => m.role === "user") as { content?: unknown } | undefined)?.content,
+          ),
+        ),
+        parentSessionId,
+      }
+    : null;
 
   return {
     sessionId,
@@ -391,8 +404,20 @@ function getSubagentLiveCache(): Map<string, SubagentLiveCacheEntry> {
 }
 
 const ACTIVITY_SUMMARY_KEYS = [
-  "path", "pattern", "query", "symbol", "command", "action", "url", "name",
-  "file", "description", "mode", "filter", "subject", "taskId",
+  "path",
+  "pattern",
+  "query",
+  "symbol",
+  "command",
+  "action",
+  "url",
+  "name",
+  "file",
+  "description",
+  "mode",
+  "filter",
+  "subject",
+  "taskId",
 ] as const;
 
 const ACTIVITY_SUMMARY_MAX = 120;
@@ -436,7 +461,13 @@ export async function readSubagentLiveInfo(
   });
   if (cached && cached.mtimeMs === mtimeMs) return limited(cached.info);
 
-  const empty: SubagentLiveSnapshot = { assistantCount: 0, readCount: 0, model: null, activities: [], activityCount: 0 };
+  const empty: SubagentLiveSnapshot = {
+    assistantCount: 0,
+    readCount: 0,
+    model: null,
+    activities: [],
+    activityCount: 0,
+  };
   let info: SubagentLiveSnapshot = empty;
   try {
     const sm = SessionManager.open(filePath);
@@ -477,8 +508,7 @@ export async function readSubagentLiveInfo(
       activities: activities.slice(-ACTIVITY_CACHE_LIMIT),
       activityCount: activities.length,
     };
-  } catch {
-  }
+  } catch {}
 
   cache.set(sessionId, { mtimeMs, info });
   return limited(info);

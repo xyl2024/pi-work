@@ -90,11 +90,13 @@ function findAssistant(state: SessionWorkspaceState): SessionTab | undefined {
   return state.tabOrder.map((id) => state.tabs[id]).find((tab) => tab?.kind === "assistant");
 }
 
-export function createSessionWorkspaceState(options: {
-  withDraft?: boolean;
-  draftId?: string;
-  cwd?: string | null;
-} = {}): SessionWorkspaceState {
+export function createSessionWorkspaceState(
+  options: {
+    withDraft?: boolean;
+    draftId?: string;
+    cwd?: string | null;
+  } = {},
+): SessionWorkspaceState {
   if (options.withDraft === false) {
     return { tabOrder: [], tabs: {}, activeTabId: null };
   }
@@ -203,7 +205,11 @@ export function sessionWorkspaceReducer(
         if (action.activate !== false) next.activeTabId = existing.tabId;
         return next;
       }
-      return addTab(state, createSessionTab(action.session, action.tabId ?? `session:${action.session.id}`), action.activate !== false);
+      return addTab(
+        state,
+        createSessionTab(action.session, action.tabId ?? `session:${action.session.id}`),
+        action.activate !== false,
+      );
     }
 
     case "activate": {
@@ -264,11 +270,12 @@ export function sessionWorkspaceReducer(
       next.tabs[action.tabId] = {
         ...tab,
         status: action.status,
-        session: tab.session && action.status === "running"
-          ? { ...tab.session, running: true }
-          : tab.session && action.status !== "running"
-            ? { ...tab.session, running: false }
-            : tab.session,
+        session:
+          tab.session && action.status === "running"
+            ? { ...tab.session, running: true }
+            : tab.session && action.status !== "running"
+              ? { ...tab.session, running: false }
+              : tab.session,
       };
       return next;
     }
@@ -330,7 +337,7 @@ export function sessionWorkspaceReducer(
 }
 
 export function getActiveSessionTab(state: SessionWorkspaceState): SessionTab | null {
-  return state.activeTabId ? state.tabs[state.activeTabId] ?? null : null;
+  return state.activeTabId ? (state.tabs[state.activeTabId] ?? null) : null;
 }
 
 export function getSessionTab(state: SessionWorkspaceState, sessionId: string): SessionTab | null {

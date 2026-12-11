@@ -8,11 +8,7 @@ export interface EdgeRect {
   right: number;
 }
 
-export function computeEdgeScrollVelocity(
-  clientX: number,
-  rect: EdgeRect,
-  options: EdgeScrollOptions = {},
-): number {
+export function computeEdgeScrollVelocity(clientX: number, rect: EdgeRect, options: EdgeScrollOptions = {}): number {
   const edgeZone = options.edgeZone ?? 40;
   const maxSpeed = options.maxSpeed ?? 14;
   const tLeft = (clientX - rect.left) / edgeZone;
@@ -23,10 +19,7 @@ export function computeEdgeScrollVelocity(
   return tLeft <= tRight ? -speed : speed;
 }
 
-export function keepPointerInRect(
-  clientX: number | null,
-  rect: EdgeRect,
-): number | null {
+export function keepPointerInRect(clientX: number | null, rect: EdgeRect): number | null {
   if (clientX === null) return null;
   if (clientX < rect.left || clientX > rect.right) return null;
   return clientX;

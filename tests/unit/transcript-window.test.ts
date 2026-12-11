@@ -41,9 +41,7 @@ describe("turnStartVisibleIndices", () => {
     const messages = roles.map((role) => ({ role }) as unknown as AgentMessage);
     const visibleOffset = [0, 1, 1, 2, 3, 4];
 
-    expect(turnStartVisibleIndices(messages, (sessionIndex) => visibleOffset[sessionIndex])).toEqual([
-      0, 2,
-    ]);
+    expect(turnStartVisibleIndices(messages, (sessionIndex) => visibleOffset[sessionIndex])).toEqual([0, 2]);
   });
 
   it("has nothing to anchor when the transcript is empty", () => {
@@ -157,11 +155,13 @@ describe("prependWindowStart", () => {
     const second = prependWindowStart(first, turnsList) as number;
 
     expect(second).toBeLessThan(first.startVisibleIndex);
-    expect(resolveTranscriptWindow({
-      visibleCount: 200,
-      turnStartVisibleIndices: turnsList,
-      windowStartVisibleIndex: second,
-    }).startVisibleIndex).toBeLessThan(second);
+    expect(
+      resolveTranscriptWindow({
+        visibleCount: 200,
+        turnStartVisibleIndices: turnsList,
+        windowStartVisibleIndex: second,
+      }).startVisibleIndex,
+    ).toBeLessThan(second);
   });
 
   it("walks back to the transcript start and then stops", () => {

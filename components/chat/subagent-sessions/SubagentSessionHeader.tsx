@@ -16,23 +16,27 @@ interface Props {
   onOpenSession: (sessionId: string) => void;
 }
 
-export function SubagentSessionHeader({
-  childSessionId,
-  profileName,
-  bot,
-  title,
-  status,
-  onOpenSession,
-}: Props) {
+export function SubagentSessionHeader({ childSessionId, profileName, bot, title, status, onOpenSession }: Props) {
   const { t } = useI18n();
   const statusColor = SUBAGENT_STATUS_COLORS[status];
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <span aria-hidden="true" style={{ flexShrink: 0, width: 30, marginTop: -4 }}>
-        {bot
-          ? <GrokBot appearance={bot} size={30} interactive={false} />
-          : <span style={{ display: "inline-block", width: 7, height: 7, marginTop: 4, borderRadius: "50%", background: statusColor }} />}
+        {bot ? (
+          <GrokBot appearance={bot} size={30} interactive={false} />
+        ) : (
+          <span
+            style={{
+              display: "inline-block",
+              width: 7,
+              height: 7,
+              marginTop: 4,
+              borderRadius: "50%",
+              background: statusColor,
+            }}
+          />
+        )}
       </span>
       <span style={{ minWidth: 0, flex: 1 }}>
         <span

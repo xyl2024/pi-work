@@ -108,7 +108,10 @@
   text-align: right;
   white-space: nowrap;
 }
-.removeButton, .testButton, .defaultButton, .defaultMark {
+.removeButton,
+.testButton,
+.defaultButton,
+.defaultMark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,7 +147,9 @@
   background: var(--error-bg);
   color: var(--error);
 }
-.removeButton:focus-visible, .testButton:focus-visible, .defaultButton:focus-visible {
+.removeButton:focus-visible,
+.testButton:focus-visible,
+.defaultButton:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 1px;
 }

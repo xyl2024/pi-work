@@ -1,6 +1,4 @@
-export type TaskOrigin =
-  | { kind: "ui" }
-  | { kind: "agent"; sessionId: string | null };
+export type TaskOrigin = { kind: "ui" } | { kind: "agent"; sessionId: string | null };
 
 const AGENT_PREFIX = "agent:";
 const SHORT_ID_LENGTH = 8;

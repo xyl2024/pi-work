@@ -53,9 +53,7 @@ export function ActiveSessionsButton({ sessions, onOpenSession }: ActiveSessions
         }}
       >
         {t("Active sessions")}:{" "}
-        <span style={{ color: sessions.length > 0 ? "var(--accent)" : "inherit" }}>
-          {sessions.length}
-        </span>
+        <span style={{ color: sessions.length > 0 ? "var(--accent)" : "inherit" }}>{sessions.length}</span>
       </button>
       <PopoverPortal
         open={open}
@@ -79,9 +77,7 @@ export function ActiveSessionsButton({ sessions, onOpenSession }: ActiveSessions
         }}
       >
         {sessions.length === 0 ? (
-          <div style={{ padding: "6px 8px", fontSize: 12, color: "var(--text-dim)" }}>
-            {t("No running sessions")}
-          </div>
+          <div style={{ padding: "6px 8px", fontSize: 12, color: "var(--text-dim)" }}>{t("No running sessions")}</div>
         ) : (
           sessions.map((session) => (
             <button
@@ -106,7 +102,15 @@ export function ActiveSessionsButton({ sessions, onOpenSession }: ActiveSessions
                 cursor: "pointer",
               }}
             >
-              <span style={{ maxWidth: 300, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <span
+                style={{
+                  maxWidth: 300,
+                  fontSize: 12,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 {session.title}
               </span>
               {session.cwd && (

@@ -39,12 +39,7 @@ export function elementScrollTop(input: {
 }
 
 export type ScrollCommand =
-  | "none"
-  | "toBottomSmooth"
-  | "toBottomInstant"
-  | "toTopSmooth"
-  | "userMessageToTop"
-  | "toMessagesEnd";
+  "none" | "toBottomSmooth" | "toBottomInstant" | "toTopSmooth" | "userMessageToTop" | "toMessagesEnd";
 
 export interface ScrollFollowDecision {
   follow: Partial<ScrollFollowState>;
@@ -71,10 +66,7 @@ export function upwardTouchDistancePx(drag: TouchDragSample): number {
   return drag.touchStartY - drag.touchCurrentY;
 }
 
-export function isUpwardTouchScroll(
-  drag: TouchDragSample,
-  thresholdPx: number = TOUCH_PAUSE_THRESHOLD_PX,
-): boolean {
+export function isUpwardTouchScroll(drag: TouchDragSample, thresholdPx: number = TOUCH_PAUSE_THRESHOLD_PX): boolean {
   return upwardTouchDistancePx(drag) > thresholdPx;
 }
 
@@ -112,9 +104,7 @@ export interface ViewportResizeSignal {
   heightAfter: number;
 }
 
-export function decideScrollFollowOnViewportResize(
-  signal: ViewportResizeSignal,
-): ScrollFollowDecision {
+export function decideScrollFollowOnViewportResize(signal: ViewportResizeSignal): ScrollFollowDecision {
   if (signal.paused || signal.heightAfter === signal.heightBefore) return NO_FOLLOW_CHANGE;
   return { follow: { paused: false, showToBottom: false }, command: "toBottomInstant" };
 }
@@ -125,10 +115,7 @@ export interface ScrollGrowth {
   isActive: boolean;
 }
 
-export function decideScrollFollowOnGrowth(
-  paused: boolean,
-  growth: ScrollGrowth,
-): ScrollFollowDecision {
+export function decideScrollFollowOnGrowth(paused: boolean, growth: ScrollGrowth): ScrollFollowDecision {
   if (!growth.isActive || !growth.metrics || paused || growth.heightDelta <= 0) {
     return NO_FOLLOW_CHANGE;
   }

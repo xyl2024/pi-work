@@ -2,12 +2,7 @@
 
 import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "@/components/ui/Tooltip";
-import {
-  chatInputMetrics,
-  VOICE_INPUT_ACCENT_COLOR,
-  VOICE_INPUT_WARNING_COLOR,
-  voiceInputMetrics,
-} from "./metrics";
+import { chatInputMetrics, VOICE_INPUT_ACCENT_COLOR, VOICE_INPUT_WARNING_COLOR, voiceInputMetrics } from "./metrics";
 import { isVoiceInputNearLimit, type VoiceInputPhase } from "@/lib/shared/voice-input";
 
 export interface VoiceInputButtonProps {
@@ -34,7 +29,16 @@ function formatElapsed(elapsedMs: number): string {
 
 function MicIcon() {
   return (
-    <svg width={chatInputMetrics.sendIcon} height={chatInputMetrics.sendIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width={chatInputMetrics.sendIcon}
+      height={chatInputMetrics.sendIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect x="9" y="2" width="6" height="12" rx="3" />
       <path d="M5 10a7 7 0 0 0 14 0" />
       <line x1="12" y1="17" x2="12" y2="21" />
@@ -45,16 +49,38 @@ function MicIcon() {
 
 function SpinnerIcon() {
   return (
-    <svg width={chatInputMetrics.sendIcon} height={chatInputMetrics.sendIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <svg
+      width={chatInputMetrics.sendIcon}
+      height={chatInputMetrics.sendIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
       <circle cx="12" cy="12" r="9" opacity="0.25" />
       <path d="M21 12a9 9 0 0 0-9-9">
-        <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite" />
+        <animateTransform
+          attributeName="transform"
+          type="rotate"
+          from="0 12 12"
+          to="360 12 12"
+          dur="0.8s"
+          repeatCount="indefinite"
+        />
       </path>
     </svg>
   );
 }
 
-export function VoiceInputButton({ phase, elapsedMs, level, onClick, disabled = false, size = chatInputMetrics.sendButton }: VoiceInputButtonProps) {
+export function VoiceInputButton({
+  phase,
+  elapsedMs,
+  level,
+  onClick,
+  disabled = false,
+  size = chatInputMetrics.sendButton,
+}: VoiceInputButtonProps) {
   const { t } = useI18n();
   const label = t(PHASE_TEXT[phase].label);
   const title = t(PHASE_TEXT[phase].title);

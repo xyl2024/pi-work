@@ -21,11 +21,7 @@ export function H5RightPanel({ slug, cwd, tab, onClose }: H5RightPanelProps) {
   const gitStatus = useH5GitStatus(slug, cwd, gitDiffActive);
 
   const title =
-    tab === null
-      ? ""
-      : tab.kind === "file"
-        ? (tab.label ?? "")
-        : t(PANEL_TAB_SPEC_BY_KIND[tab.kind].labelKey);
+    tab === null ? "" : tab.kind === "file" ? (tab.label ?? "") : t(PANEL_TAB_SPEC_BY_KIND[tab.kind].labelKey);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
@@ -88,11 +84,15 @@ export function H5RightPanel({ slug, cwd, tab, onClose }: H5RightPanelProps) {
             {t("No file open")}
           </div>
         ) : tab.kind === "file" ? (
-          <FileViewer filePath={tab.params.path} line={tab.params.line} revealKey={tab.openCount} cwd={cwd} rightPanelState="normal" />
+          <FileViewer
+            filePath={tab.params.path}
+            line={tab.params.line}
+            revealKey={tab.openCount}
+            cwd={cwd}
+            rightPanelState="normal"
+          />
         ) : gitStatus === null ? (
-          <div style={{ padding: 16, color: "var(--text-dim)", fontSize: 12 }}>
-            {t("Loading…")}
-          </div>
+          <div style={{ padding: 16, color: "var(--text-dim)", fontSize: 12 }}>{t("Loading…")}</div>
         ) : (
           <GitDiffView cwd={cwd} status={gitStatus} />
         )}

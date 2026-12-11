@@ -3,12 +3,12 @@ import { importMcpServersJson } from "@/lib/shared/mcp-import";
 
 const CLAUDE_SNIPPET = JSON.stringify({
   mcpServers: {
-    "deepwiki": {
+    deepwiki: {
       type: "http",
       url: "https://mcp.deepwiki.com/mcp",
       headers: { "X-API-Key": "secret" },
     },
-    "plain": { url: "https://example.com/mcp" },
+    plain: { url: "https://example.com/mcp" },
   },
 });
 
@@ -50,9 +50,7 @@ describe("importMcpServersJson", () => {
   });
 
   it("rejects an entry without a url", () => {
-    const result = importMcpServersJson(
-      JSON.stringify({ mcpServers: { broken: { type: "http" } } }),
-    );
+    const result = importMcpServersJson(JSON.stringify({ mcpServers: { broken: { type: "http" } } }));
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toContain("broken");

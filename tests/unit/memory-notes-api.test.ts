@@ -26,12 +26,7 @@ function notesDir(sandbox: Sandbox): string {
   return join(sandbox.dataDir, "memory", "notes");
 }
 
-function seedNote(
-  sandbox: Sandbox,
-  file: string,
-  overrides: Partial<MemoryNoteDraft> = {},
-  archive = false,
-): void {
+function seedNote(sandbox: Sandbox, file: string, overrides: Partial<MemoryNoteDraft> = {}, archive = false): void {
   const dir = archive ? join(notesDir(sandbox), "_archive") : notesDir(sandbox);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
@@ -60,9 +55,7 @@ function listRequest(cwd = CWD): Request {
 }
 
 function readRequest(file: string, archive = false): Request {
-  return new Request(
-    `http://localhost/api/memory/note?file=${encodeURIComponent(file)}${archive ? "&archive=1" : ""}`,
-  );
+  return new Request(`http://localhost/api/memory/note?file=${encodeURIComponent(file)}${archive ? "&archive=1" : ""}`);
 }
 
 function writeRequest(body: Record<string, unknown>): Request {
@@ -103,9 +96,8 @@ describe("memory notes api", () => {
     expect((await writeNote(writeRequest({ file: "memory-budget.md", draft: DRAFT }))).status).toBe(404);
     expect((await createNote(createRequest({ file: "new.md", draft: DRAFT }))).status).toBe(404);
     expect(
-      (await deleteNote(
-        new Request("http://localhost/api/memory/note?file=memory-budget.md", { method: "DELETE" }),
-      )).status,
+      (await deleteNote(new Request("http://localhost/api/memory/note?file=memory-budget.md", { method: "DELETE" })))
+        .status,
     ).toBe(404);
     resetPiWorkRuntimeState();
   });
@@ -127,9 +119,7 @@ describe("memory notes api", () => {
 
     expect(body.notes.map((note) => note.file)).toEqual(["memory-budget.md", "other-project.md"]);
     expect(body.archived.map((note) => note.file)).toEqual(["old.md"]);
-    expect(body.digest.lines).toEqual([
-      "- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手 (machine, 2026-12-06)",
-    ]);
+    expect(body.digest.lines).toEqual(["- 内存是唯一瓶颈 — 8G 内存，重活先看内存再动手 (machine, 2026-12-06)"]);
     expect(body.digest.omitted).toBe(0);
     expect(loadMemoryPromptBlock(true, CWD)).toContain(body.digest.lines[0]);
     resetPiWorkRuntimeState();
@@ -203,9 +193,7 @@ describe("memory notes api", () => {
     const later = new Date(statSync(path).mtimeMs + 5000);
     await utimes(path, later, later);
 
-    const response = await writeNote(
-      writeRequest({ file: "memory-budget.md", draft: DRAFT, mtime: opened.mtime }),
-    );
+    const response = await writeNote(writeRequest({ file: "memory-budget.md", draft: DRAFT, mtime: opened.mtime }));
     expect(response.status).toBe(409);
     const body = (await json(response)) as { content?: string; mtime?: string };
     expect(body.content).toContain("agent 改过的摘要");
@@ -223,15 +211,11 @@ describe("memory notes api", () => {
     setMemoryEnabled(true);
     seedNote(sandbox, "memory-budget.md");
 
-    const noTitle = await writeNote(
-      writeRequest({ file: "memory-budget.md", draft: { ...DRAFT, title: "  " } }),
-    );
+    const noTitle = await writeNote(writeRequest({ file: "memory-budget.md", draft: { ...DRAFT, title: "  " } }));
     expect(noTitle.status).toBe(400);
     expect((await json(noTitle)).problems).toEqual(["title"]);
 
-    const badScope = await writeNote(
-      writeRequest({ file: "memory-budget.md", draft: { ...DRAFT, scope: "project" } }),
-    );
+    const badScope = await writeNote(writeRequest({ file: "memory-budget.md", draft: { ...DRAFT, scope: "project" } }));
     expect(badScope.status).toBe(400);
     expect((await json(badScope)).problems).toEqual(["scope"]);
     resetPiWorkRuntimeState();
@@ -292,11 +276,8 @@ describe("memory notes api", () => {
     expect(listed.notes.map((note) => note.file)).toEqual(["memory-budget.md"]);
 
     expect(
-      (
-        await deleteNote(
-          new Request("http://localhost/api/memory/note?file=memory-budget.md", { method: "DELETE" }),
-        )
-      ).status,
+      (await deleteNote(new Request("http://localhost/api/memory/note?file=memory-budget.md", { method: "DELETE" })))
+        .status,
     ).toBe(200);
     expect(readFileSync(legacyIndex, "utf8")).toBe(legacyRaw);
 

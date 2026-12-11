@@ -78,9 +78,7 @@ describe("PermissionDialog", () => {
   it("says the third button covers this session and not just this call", () => {
     render(REQUEST);
 
-    expect(document.body.textContent).toContain(
-      "This session runs at this mode from now on, without asking again.",
-    );
+    expect(document.body.textContent).toContain("This session runs at this mode from now on, without asking again.");
   });
 
   it("offers no session-wide approval when the request names no mode", () => {

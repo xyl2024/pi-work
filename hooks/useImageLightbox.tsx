@@ -24,14 +24,7 @@ export function useImageLightbox(images: ImageItem[]): {
   const lightbox = useMemo(() => {
     if (index === null) return null;
     if (images.length === 0) return null;
-    return (
-      <ImageLightbox
-        images={images}
-        index={index}
-        onClose={close}
-        onIndexChange={setIndex}
-      />
-    );
+    return <ImageLightbox images={images} index={index} onClose={close} onIndexChange={setIndex} />;
   }, [index, images, close]);
 
   return { index, openAt, close, lightbox };

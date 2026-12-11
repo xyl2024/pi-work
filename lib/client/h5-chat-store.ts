@@ -24,11 +24,7 @@ export interface H5ChatAdapter {
   prompt(instanceId: string, text: string): Promise<void>;
   abort(instanceId: string): Promise<void>;
   setModel(instanceId: string, model: ModelRef): Promise<void>;
-  permission(
-    instanceId: string,
-    toolCallId: string,
-    decision: H5PermissionDecision,
-  ): Promise<boolean>;
+  permission(instanceId: string, toolCallId: string, decision: H5PermissionDecision): Promise<boolean>;
 }
 
 export type H5ChatErrorCode = "queue_full" | "send_failed";
@@ -95,8 +91,7 @@ async function responseErrorCode(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: unknown };
     if (typeof body.error === "string" && body.error) return body.error;
-  } catch {
-  }
+  } catch {}
   return `http_${res.status}`;
 }
 

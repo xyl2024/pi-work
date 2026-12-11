@@ -19,9 +19,9 @@ function result(overrides: Partial<TurnResult> = {}): TurnResult {
 
 describe("toSubagentEnd", () => {
   it("completes a turn that produced a reply", () => {
-    expect(
-      toSubagentEnd(result({ text: "found it", hasReply: true, stopReason: "end_turn" }), MAX_RUNTIME_MS),
-    ).toEqual({ status: "completed", error: null, partialOutput: false });
+    expect(toSubagentEnd(result({ text: "found it", hasReply: true, stopReason: "end_turn" }), MAX_RUNTIME_MS)).toEqual(
+      { status: "completed", error: null, partialOutput: false },
+    );
   });
 
   it("fails a completed turn that produced no reply", () => {
@@ -44,10 +44,7 @@ describe("toSubagentEnd", () => {
 
   it("fails a provider error under the subagent's own wording", () => {
     expect(
-      toSubagentEnd(
-        result({ status: "failed", error: "rate limited", stopReason: "error" }),
-        MAX_RUNTIME_MS,
-      ),
+      toSubagentEnd(result({ status: "failed", error: "rate limited", stopReason: "error" }), MAX_RUNTIME_MS),
     ).toEqual({ status: "failed", error: "Subagent run failed: rate limited", partialOutput: true });
   });
 
@@ -60,7 +57,9 @@ describe("toSubagentEnd", () => {
   });
 
   it("cancels a child that stopped itself, naming the external stop", () => {
-    expect(toSubagentEnd(result({ status: "aborted", error: "aborted", stopReason: "aborted" }), MAX_RUNTIME_MS)).toEqual({
+    expect(
+      toSubagentEnd(result({ status: "aborted", error: "aborted", stopReason: "aborted" }), MAX_RUNTIME_MS),
+    ).toEqual({
       status: "cancelled",
       error: "Subagent was aborted before it finished (the subagent session was stopped externally)",
       partialOutput: true,
@@ -69,7 +68,10 @@ describe("toSubagentEnd", () => {
 
   it("cancels a turn cut short by one of the tool's own stop sources", () => {
     expect(
-      toSubagentEnd(result({ status: "cancelled", error: "Subagent stopped because the parent session was stopped" }), MAX_RUNTIME_MS),
+      toSubagentEnd(
+        result({ status: "cancelled", error: "Subagent stopped because the parent session was stopped" }),
+        MAX_RUNTIME_MS,
+      ),
     ).toEqual({
       status: "cancelled",
       error: "Subagent stopped because the parent session was stopped",
@@ -78,7 +80,12 @@ describe("toSubagentEnd", () => {
   });
 
   it("cancels an interrupted turn as the closed child session it is", () => {
-    expect(toSubagentEnd(result({ status: "interrupted", error: "agent session destroyed before agent_end" }), MAX_RUNTIME_MS)).toEqual({
+    expect(
+      toSubagentEnd(
+        result({ status: "interrupted", error: "agent session destroyed before agent_end" }),
+        MAX_RUNTIME_MS,
+      ),
+    ).toEqual({
       status: "cancelled",
       error: SUBAGENT_SESSION_CLOSED_ERROR,
       partialOutput: false,

@@ -1,10 +1,5 @@
 import { filterMainViewRows } from "./main-view-filter";
-import {
-  parseMemorySource,
-  type MemoryNote,
-  type MemoryNoteDraft,
-  type MemoryNoteState,
-} from "./memory-note";
+import { parseMemorySource, type MemoryNote, type MemoryNoteDraft, type MemoryNoteState } from "./memory-note";
 
 export { isCwdMemoryScope, memoryScopeCwd, parseMemoryNoteDraft, parseMemorySource } from "./memory-note";
 
@@ -93,10 +88,7 @@ export function sameMemoryDraft(left: MemoryNoteDraft, right: MemoryNoteDraft): 
   );
 }
 
-export function filterMemoryNotes(
-  notes: readonly MemoryNoteRow[],
-  filter: MemoryNoteFilter,
-): MemoryNoteRow[] {
+export function filterMemoryNotes(notes: readonly MemoryNoteRow[], filter: MemoryNoteFilter): MemoryNoteRow[] {
   const scope = filter.scope === MEMORY_FILTER_ALL ? null : filter.scope;
   const state = filter.state === MEMORY_FILTER_ALL ? null : filter.state;
   return filterMainViewRows(

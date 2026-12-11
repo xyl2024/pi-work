@@ -34,9 +34,7 @@ function toSessionInfo(row: H5SessionRow): SessionInfo {
 
 function today(rows: readonly H5SessionRow[]): SessionInfo[] {
   const range = localSessionDay(new Date());
-  return rows
-    .filter((row) => matchesSessionDate(row.modified, range))
-    .map(toSessionInfo);
+  return rows.filter((row) => matchesSessionDate(row.modified, range)).map(toSessionInfo);
 }
 
 function workspaceOf(cwd: string, rows: readonly H5SessionRow[]): Workspace | null {
@@ -58,11 +56,7 @@ function sourceParams(sources: readonly SessionSourceKind[] | null | undefined):
   return params;
 }
 
-export function createH5SessionListSource(
-  slug: string,
-  cwd: string,
-  fetcher: typeof fetch = fetch,
-): SessionListSource {
+export function createH5SessionListSource(slug: string, cwd: string, fetcher: typeof fetch = fetch): SessionListSource {
   const sessionsUrl = `/api/h5/${encodeURIComponent(slug)}/sessions`;
 
   const read = async (params: URLSearchParams, signal?: AbortSignal): Promise<H5SessionListPage> => {

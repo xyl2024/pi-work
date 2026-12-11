@@ -44,9 +44,7 @@ describe("h5 shell layout", () => {
   });
 
   it("keeps the desktop order whatever order the surface lists its regions in", () => {
-    const config = deriveH5ShellConfig(
-      surface({ regions: ["statusBar", "conversation", "sidebar"] }),
-    );
+    const config = deriveH5ShellConfig(surface({ regions: ["statusBar", "conversation", "sidebar"] }));
 
     expect(config.layout.regions.map((region) => region.id)).toEqual(["sidebar", "chat", "statusBar"]);
   });
@@ -70,9 +68,10 @@ describe("h5 shell layout", () => {
 
   it("offers only machine, git and usage on the status bar, in that order", () => {
     expect(deriveH5ShellConfig(surface()).statusBarItems).toEqual(["machine", "git", "usage"]);
-    expect(
-      deriveH5ShellConfig(surface({ statusBarItems: ["usage", "machine"] })).statusBarItems,
-    ).toEqual(["machine", "usage"]);
+    expect(deriveH5ShellConfig(surface({ statusBarItems: ["usage", "machine"] })).statusBarItems).toEqual([
+      "machine",
+      "usage",
+    ]);
   });
 
   it("turns every composer action off", () => {

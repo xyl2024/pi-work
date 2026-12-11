@@ -28,10 +28,7 @@ import {
   readH5SessionMapping,
   writeH5SessionMapping,
 } from "@/lib/server/open-management/h5-sessions";
-import {
-  registerH5Instance,
-  activeH5InstanceCount,
-} from "@/lib/server/open-management/h5-instances";
+import { registerH5Instance, activeH5InstanceCount } from "@/lib/server/open-management/h5-instances";
 import { enableH5Entry, readH5Config, saveH5Config } from "@/lib/server/open-api/credentials";
 
 let dataDir: string;

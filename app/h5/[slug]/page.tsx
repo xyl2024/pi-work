@@ -17,12 +17,7 @@ export default async function H5Page({ params }: { params: Promise<{ slug: strin
 
   return (
     <H5Providers>
-      <H5Shell
-        slug={slug}
-        cwd={resolved.cwd}
-        projectName={projectName}
-        surface={surface}
-      />
+      <H5Shell slug={slug} cwd={resolved.cwd} projectName={projectName} surface={surface} />
     </H5Providers>
   );
 }

@@ -16,11 +16,18 @@ export function McpImportPage({ onBack }: { onBack?: () => void }) {
   return (
     <MainViewContainer>
       <MainViewDetailHeader title={t("Import JSON")} onBack={onBack} />
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
-        <Field
-          label="mcpServers"
-          hint={t("Paste a Claude Desktop / Claude Code mcpServers snippet")}
-        >
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          padding: "0 16px 16px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+        }}
+      >
+        <Field label="mcpServers" hint={t("Paste a Claude Desktop / Claude Code mcpServers snippet")}>
           <TextArea
             value={importText}
             onChange={setMcpImportText}

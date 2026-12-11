@@ -35,9 +35,9 @@ function switchToFreshDbs(): void {
 }
 
 type Modules = {
-  insertProviderCall: typeof import("@/lib/server/llm-audit-db")["insertProviderCall"];
-  recordModelCall: typeof import("@/lib/server/token-audit-store")["recordModelCall"];
-  getMessageRequestBody: typeof import("@/lib/server/llm-audit-message-body")["getMessageRequestBody"];
+  insertProviderCall: (typeof import("@/lib/server/llm-audit-db"))["insertProviderCall"];
+  recordModelCall: (typeof import("@/lib/server/token-audit-store"))["recordModelCall"];
+  getMessageRequestBody: (typeof import("@/lib/server/llm-audit-message-body"))["getMessageRequestBody"];
 };
 
 let mods: Modules;

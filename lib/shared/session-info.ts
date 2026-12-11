@@ -10,10 +10,6 @@ const EMPTY_SESSION_INFO = {
   running: false,
 } as const;
 
-export function sessionInfoOf(
-  id: string,
-  cwd: string,
-  patch: Partial<SessionInfo> = {},
-): SessionInfo {
+export function sessionInfoOf(id: string, cwd: string, patch: Partial<SessionInfo> = {}): SessionInfo {
   return { ...EMPTY_SESSION_INFO, id, cwd, ...patch };
 }

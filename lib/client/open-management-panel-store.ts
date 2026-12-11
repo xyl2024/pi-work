@@ -6,10 +6,7 @@ import {
   type OpenApiConfiguredProject,
   type OpenApiExecutionConfig,
 } from "@/lib/shared/open-api-execution-config";
-import {
-  DEFAULT_OPEN_CHANNEL,
-  type OpenChannel,
-} from "@/lib/shared/open-management";
+import { DEFAULT_OPEN_CHANNEL, type OpenChannel } from "@/lib/shared/open-management";
 import { h5CapabilityEquals, type H5Config } from "@/lib/shared/h5-config";
 import { registerMainViewLeaveGuard, requestMainViewLeave } from "./main-view-leave";
 
@@ -95,14 +92,10 @@ export function selectOpenManagementDraftDirty(
 ): boolean {
   const entry = state.drafts[cwd];
   if (!entry) return false;
-  return channel === "api"
-    ? selectOpenManagementApiDraftDirty(entry.api)
-    : selectOpenManagementH5DraftDirty(entry.h5);
+  return channel === "api" ? selectOpenManagementApiDraftDirty(entry.api) : selectOpenManagementH5DraftDirty(entry.h5);
 }
 
-export function selectOpenManagementPanelDirty(
-  state: OpenManagementPanelState,
-): boolean {
+export function selectOpenManagementPanelDirty(state: OpenManagementPanelState): boolean {
   return Object.values(state.drafts).some(
     (entry) => selectOpenManagementApiDraftDirty(entry.api) || selectOpenManagementH5DraftDirty(entry.h5),
   );
@@ -172,13 +165,10 @@ function createOpenManagementPanelStore(): OpenManagementPanelStore {
     },
     init(rows, currentCwd) {
       const current = state.selectedCwd;
-      const keepSelection =
-        current !== null && rows.some((row) => row.cwd === current);
+      const keepSelection = current !== null && rows.some((row) => row.cwd === current);
       patch({
         rows: [...rows],
-        selectedCwd: keepSelection
-          ? current
-          : selectDefaultSelection(rows, currentCwd),
+        selectedCwd: keepSelection ? current : selectDefaultSelection(rows, currentCwd),
         loaded: true,
         loadError: null,
       });

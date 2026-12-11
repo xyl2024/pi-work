@@ -238,10 +238,14 @@ describe("opening a note", () => {
 
     await saveMemoryNote();
 
-    expect(saveMemoryNoteRequest).toHaveBeenCalledWith("memory-budget.md", { ...DRAFT, body: "改过的正文" }, {
-      openedMtime: "2026-12-06T00:00:00.000Z",
-      force: undefined,
-    });
+    expect(saveMemoryNoteRequest).toHaveBeenCalledWith(
+      "memory-budget.md",
+      { ...DRAFT, body: "改过的正文" },
+      {
+        openedMtime: "2026-12-06T00:00:00.000Z",
+        force: undefined,
+      },
+    );
     const state = memoryPanel.get();
     expect(state.draft?.body).toBe("改过的正文");
     expect(state.baseline?.body).toBe("改过的正文");

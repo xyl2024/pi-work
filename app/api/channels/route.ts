@@ -11,7 +11,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   let body: { name?: unknown; provider?: unknown };
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const provider = body.provider === "wechat" ? "wechat" : null;
   if (!name) return NextResponse.json({ error: "name_required" }, { status: 400 });

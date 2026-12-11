@@ -23,10 +23,7 @@ const EMPTY_STATE: TextSelectionState = {
   visible: false,
 };
 
-export function useTextSelection(
-  containerRef: React.RefObject<HTMLElement | null>,
-  enabled = true,
-) {
+export function useTextSelection(containerRef: React.RefObject<HTMLElement | null>, enabled = true) {
   const [state, setState] = useState<TextSelectionState>(EMPTY_STATE);
   const stateRef = useRef<TextSelectionState>(EMPTY_STATE);
   stateRef.current = state;
@@ -79,7 +76,7 @@ export function useTextSelection(
     const container = containerRef.current;
     if (!container) return;
 
-    const handleMouseUp = (_e: MouseEvent) => { // eslint-disable-line @typescript-eslint/no-unused-vars
+    const handleMouseUp = () => {
       const selection = window.getSelection();
       if (!selection) return;
       const next = inspectSelection(selection);

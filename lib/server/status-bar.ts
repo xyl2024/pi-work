@@ -10,7 +10,10 @@ function linuxDistributionName(): string | null {
     const content = readFileSync("/etc/os-release", "utf8");
     const match = content.match(/^NAME=(.*)$/m) ?? content.match(/^PRETTY_NAME=(.*)$/m);
     if (!match) return null;
-    const value = match[1].trim().replace(/^("|')(.*)\1$/, "$2").trim();
+    const value = match[1]
+      .trim()
+      .replace(/^("|')(.*)\1$/, "$2")
+      .trim();
     return value || null;
   } catch {
     return null;
@@ -19,10 +22,14 @@ function linuxDistributionName(): string | null {
 
 export function machineOsName(): string {
   switch (process.platform) {
-    case "win32": return "Windows";
-    case "darwin": return "macOS";
-    case "linux": return linuxDistributionName() ?? "Linux";
-    default: return process.platform;
+    case "win32":
+      return "Windows";
+    case "darwin":
+      return "macOS";
+    case "linux":
+      return linuxDistributionName() ?? "Linux";
+    default:
+      return process.platform;
   }
 }
 
@@ -32,9 +39,7 @@ export async function readGitSummary(
 ): Promise<GitWorkingSummary> {
   if (!cwd) return EMPTY_GIT_SUMMARY;
   try {
-    const status = options.force
-      ? await getRepoStatus(cwd, { force: true })
-      : await getRepoStatus(cwd);
+    const status = options.force ? await getRepoStatus(cwd, { force: true }) : await getRepoStatus(cwd);
     return {
       branch: status.branch,
       changedFiles: status.files.length,
@@ -51,7 +56,6 @@ export function sessionUsageSummary(sessionId: string | null): SessionUsageSumma
   let subagentSessionIds: string[] = [];
   try {
     subagentSessionIds = listDescendantSubagentSessionIds(sessionId);
-  } catch {
-  }
+  } catch {}
   return summarizeSessions([sessionId, ...subagentSessionIds]);
 }

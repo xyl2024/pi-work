@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useId,
-} from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useId } from "react";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import {
   GROKBOT_EXPRESSIONS,
@@ -155,10 +148,13 @@ export const GrokBot = forwardRef<GrokBotHandle, GrokBotProps>(function GrokBot(
   const storeConfig = useGrokbotConfig();
   const controlled = appearance !== undefined;
   const config: SubagentBotAppearance = appearance ?? storeConfig;
-  const update = useCallback((patch: Partial<SubagentBotAppearance>) => {
-    if (controlled) onAppearanceChange?.(patch);
-    else setGrokbotConfig(patch);
-  }, [controlled, onAppearanceChange]);
+  const update = useCallback(
+    (patch: Partial<SubagentBotAppearance>) => {
+      if (controlled) onAppearanceChange?.(patch);
+      else setGrokbotConfig(patch);
+    },
+    [controlled, onAppearanceChange],
+  );
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const eye0Ref = useRef<SVGPathElement>(null);
@@ -259,10 +255,13 @@ export const GrokBot = forwardRef<GrokBotHandle, GrokBotProps>(function GrokBot(
     if (t.blink) clearTimeout(t.blink);
     const cadence = GROKBOT_BLINK[config.stateKey];
     if (!cadence) return;
-    t.blink = setTimeout(() => {
-      anim.current.blinkStart = performance.now();
-      scheduleBlink();
-    }, cadence[0] + Math.random() * (cadence[1] - cadence[0]));
+    t.blink = setTimeout(
+      () => {
+        anim.current.blinkStart = performance.now();
+        scheduleBlink();
+      },
+      cadence[0] + Math.random() * (cadence[1] - cadence[0]),
+    );
   };
 
   useEffect(() => {
@@ -276,10 +275,13 @@ export const GrokBot = forwardRef<GrokBotHandle, GrokBotProps>(function GrokBot(
       if (t.blink) clearTimeout(t.blink);
       const cadence = GROKBOT_BLINK[config.stateKey];
       if (!cadence) return;
-      t.blink = setTimeout(() => {
-        anim.current.blinkStart = performance.now();
-        scheduleBlinkLocal();
-      }, cadence[0] + Math.random() * (cadence[1] - cadence[0]));
+      t.blink = setTimeout(
+        () => {
+          anim.current.blinkStart = performance.now();
+          scheduleBlinkLocal();
+        },
+        cadence[0] + Math.random() * (cadence[1] - cadence[0]),
+      );
     };
 
     const a = anim.current;
@@ -351,35 +353,36 @@ export const GrokBot = forwardRef<GrokBotHandle, GrokBotProps>(function GrokBot(
     anim.current.blinkStart = performance.now();
   };
 
-  useImperativeHandle(ref, () => ({
-    setExpression(index: number) {
-      update({ expression: index });
-    },
-    setState(stateKey: string) {
-      update({ stateKey });
-    },
-    playQuickAction(action: string) {
-      const svg = svgRef.current;
-      if (!svg) return;
-      const t = timers.current;
-      if (t.quick) clearTimeout(t.quick);
-      svg.classList.remove(...ALL_BOT_CLASSES);
-      stageRef.current?.classList.remove("grokbot-guides");
-      void svg.getBoundingClientRect();
-      const cls = `grokbot-quick-${action}`;
-      svg.classList.add(cls);
-      t.quick = setTimeout(
-        () => {
+  useImperativeHandle(
+    ref,
+    () => ({
+      setExpression(index: number) {
+        update({ expression: index });
+      },
+      setState(stateKey: string) {
+        update({ stateKey });
+      },
+      playQuickAction(action: string) {
+        const svg = svgRef.current;
+        if (!svg) return;
+        const t = timers.current;
+        if (t.quick) clearTimeout(t.quick);
+        svg.classList.remove(...ALL_BOT_CLASSES);
+        stageRef.current?.classList.remove("grokbot-guides");
+        void svg.getBoundingClientRect();
+        const cls = `grokbot-quick-${action}`;
+        svg.classList.add(cls);
+        t.quick = setTimeout(() => {
           svg.classList.remove(cls);
           stageRef.current?.classList.remove("grokbot-guides");
-        },
-        QUICK_ACTION_DURATION[action] ?? 950,
-      );
-    },
-    triggerBlink() {
-      anim.current.blinkStart = performance.now();
-    },
-  }), [update]);
+        }, QUICK_ACTION_DURATION[action] ?? 950);
+      },
+      triggerBlink() {
+        anim.current.blinkStart = performance.now();
+      },
+    }),
+    [update],
+  );
 
   const shapePath = GROKBOT_SHAPES.find((s) => s.id === config.shapeId)?.path ?? GROKBOT_SHAPES[0].path;
 

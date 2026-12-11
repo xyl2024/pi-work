@@ -48,7 +48,16 @@ export interface BottomToolbarProps {
   model?: { provider: string; modelId: string } | null;
   modelNames?: Record<string, string>;
   modelIcons?: Record<string, string>;
-  modelList?: { id: string; name: string; provider: string; reasoning?: boolean; input?: string[]; contextWindow?: number; maxTokens?: number; cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number } }[];
+  modelList?: {
+    id: string;
+    name: string;
+    provider: string;
+    reasoning?: boolean;
+    input?: string[];
+    contextWindow?: number;
+    maxTokens?: number;
+    cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
+  }[];
   onModelChange?: (provider: string, modelId: string) => void;
   cwd?: string | null;
   onCwdChange?: (cwd: string) => void;
@@ -102,17 +111,35 @@ export function BottomToolbar(props: BottomToolbarProps) {
     onInsertComposerText,
     onOpenSkillsPanel,
     composerSlashResources,
-    model, modelNames, modelIcons, modelList, onModelChange,
-    cwd, onCwdChange,
-    contextUsage, sessionStats, contextComposition,
+    model,
+    modelNames,
+    modelIcons,
+    modelList,
+    onModelChange,
+    cwd,
+    onCwdChange,
+    contextUsage,
+    sessionStats,
+    contextComposition,
     sandboxPolicy,
     onSandboxModeChange,
-    thinkingLevel, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
-    toolSelection, availableTools, toolsLoading, toolsError,
+    thinkingLevel,
+    onThinkingLevelChange,
+    availableThinkingLevels,
+    thinkingLevelMap,
+    toolSelection,
+    availableTools,
+    toolsLoading,
+    toolsError,
     toolDropdownRef,
-    onToolSelectionChange, executionReadOnly = false, onEnsureAvailableTools,
-    customExpanded, toggleCustomExpanded,
-    showNotifyPicker = false, notifyChannelId = null, onNotifyChannelChange,
+    onToolSelectionChange,
+    executionReadOnly = false,
+    onEnsureAvailableTools,
+    customExpanded,
+    toggleCustomExpanded,
+    showNotifyPicker = false,
+    notifyChannelId = null,
+    onNotifyChannelChange,
     voiceInput = null,
   } = props;
 
@@ -121,25 +148,25 @@ export function BottomToolbar(props: BottomToolbarProps) {
 
   const modelOptionsEmpty = (modelList?.length ?? 0) === 0 && Object.keys(modelNames ?? {}).length === 0;
   const currentModelName = model
-    ? (modelList?.find((m) => m.id === model.modelId && m.provider === model.provider)?.name
-       ?? modelNames?.[model.modelId]
-       ?? model.modelId)
+    ? (modelList?.find((m) => m.id === model.modelId && m.provider === model.provider)?.name ??
+      modelNames?.[model.modelId] ??
+      model.modelId)
     : null;
 
   const currentModelMeta = model
     ? modelList?.find((m) => m.id === model.modelId && m.provider === model.provider)
     : undefined;
   const formatTokens = (n: number): string =>
-    n >= 1_048_576
-      ? `${(n / 1_048_576).toFixed(1)}M`
-      : n >= 1024
-        ? `${(n / 1024).toFixed(0)}k`
-        : String(n);
+    n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)}M` : n >= 1024 ? `${(n / 1024).toFixed(0)}k` : String(n);
   const formatCost = (n: number): string => `$${n.toLocaleString(undefined, { maximumFractionDigits: 3 })}`;
 
-  const modelMetaTooltip = !currentModelMeta ? currentModelName : (
+  const modelMetaTooltip = !currentModelMeta ? (
+    currentModelName
+  ) : (
     <div style={{ display: "grid", gridTemplateColumns: "auto auto", gap: "2px 12px", whiteSpace: "nowrap" }}>
-      <span style={{ gridColumn: "1 / -1", fontWeight: 600, marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis" }}>
+      <span
+        style={{ gridColumn: "1 / -1", fontWeight: 600, marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis" }}
+      >
         {currentModelMeta.name}
       </span>
       <span style={{ color: "var(--text-dim)" }}>{t("Context window")}</span>
@@ -154,23 +181,32 @@ export function BottomToolbar(props: BottomToolbarProps) {
         <>
           <span style={{ color: "var(--text-dim)" }}>{t("Cost (per million tokens)")}</span>
           <span>
-            {t("Input")} {formatCost(currentModelMeta.cost.input)} · {t("Output")} {formatCost(currentModelMeta.cost.output ?? 0)}
+            {t("Input")} {formatCost(currentModelMeta.cost.input)} · {t("Output")}{" "}
+            {formatCost(currentModelMeta.cost.output ?? 0)}
           </span>
         </>
       )}
-      <span style={{ gridColumn: "1 / -1", marginTop: 2, fontFamily: "var(--font-mono)", color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <span
+        style={{
+          gridColumn: "1 / -1",
+          marginTop: 2,
+          fontFamily: "var(--font-mono)",
+          color: "var(--text-dim)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
         {currentModelMeta.provider} · {currentModelMeta.id}
       </span>
     </div>
   );
 
   const currentThinkingLevel: ThinkingLevel = (thinkingLevel ?? "off") as ThinkingLevel;
-  const currentThinkingMapped = thinkingLevelMap
-    ? thinkingLevelMap[currentThinkingLevel]
-    : undefined;
-  const currentThinkingDisplay = currentThinkingMapped != null && currentThinkingMapped !== currentThinkingLevel
-    ? currentThinkingMapped
-    : currentThinkingLevel;
+  const currentThinkingMapped = thinkingLevelMap ? thinkingLevelMap[currentThinkingLevel] : undefined;
+  const currentThinkingDisplay =
+    currentThinkingMapped != null && currentThinkingMapped !== currentThinkingLevel
+      ? currentThinkingMapped
+      : currentThinkingLevel;
 
   const effectivePolicy = sandboxPolicy ?? DEFAULT_SANDBOX_POLICY;
 
@@ -186,14 +222,9 @@ export function BottomToolbar(props: BottomToolbarProps) {
   const [collapsedCwdOpen, setCollapsedCwdOpen] = useState(false);
   const cwdCollapsed = layout.collapsed.includes("cwd");
 
-  const modelTooltipMaxWidth = width === null
-    ? 420
-    : Math.max(0, Math.min(420, width - 24));
+  const modelTooltipMaxWidth = width === null ? 420 : Math.max(0, Math.min(420, width - 24));
 
-  const availableLevels = useMemo(
-    () => availableThinkingLevelsOf(availableThinkingLevels),
-    [availableThinkingLevels],
-  );
+  const availableLevels = useMemo(() => availableThinkingLevelsOf(availableThinkingLevels), [availableThinkingLevels]);
 
   const collapsedEntries = useMemo<CollapsedMenuEntry[]>(() => {
     const entries: CollapsedMenuEntry[] = [];
@@ -230,9 +261,19 @@ export function BottomToolbar(props: BottomToolbarProps) {
     }
     return entries;
   }, [
-    thinkingCollapsed, toolsCollapsed, cwdCollapsed,
-    onThinkingLevelChange, onToolSelectionChange, executionReadOnly, onCwdChange, isStreaming,
-    t, currentThinkingDisplay, currentThinkingLevel, availableLevels, cwd,
+    thinkingCollapsed,
+    toolsCollapsed,
+    cwdCollapsed,
+    onThinkingLevelChange,
+    onToolSelectionChange,
+    executionReadOnly,
+    onCwdChange,
+    isStreaming,
+    t,
+    currentThinkingDisplay,
+    currentThinkingLevel,
+    availableLevels,
+    cwd,
   ]);
 
   return (
@@ -242,50 +283,52 @@ export function BottomToolbar(props: BottomToolbarProps) {
       style={{ marginTop: chatInputMetrics.toolbarGap, display: "flex", alignItems: "center", gap: layout.buttonGap }}
     >
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: chatInputMetrics.groupGap }}>
-        {attachFiles !== false && <ComposerPicker
-          picker={composerPicker}
-          onPickImage={onPickComposerImage}
-          cwd={cwd}
-          slashResources={composerSlashResources}
-          onSelectSkill={onSelectComposerSkill}
-          onInsertText={onInsertComposerText}
-          onOpenSkillsPanel={onOpenSkillsPanel}
-        />}
+        {attachFiles !== false && (
+          <ComposerPicker
+            picker={composerPicker}
+            onPickImage={onPickComposerImage}
+            cwd={cwd}
+            slashResources={composerSlashResources}
+            onSelectSkill={onSelectComposerSkill}
+            onInsertText={onInsertComposerText}
+            onOpenSkillsPanel={onOpenSkillsPanel}
+          />
+        )}
         {!modelOptionsEmpty && (
-          <Tooltip
-            content={modelMetaTooltip}
-            interactive
-            maxWidth={modelTooltipMaxWidth}
-          >
-          <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
-          <button
-            type="button"
-            data-hit
-            onClick={() => setModelPickerOpen(true)}
-            disabled={isStreaming}
-            aria-label={showModelName ? t("Switch model") : `${t("Switch model")}: ${currentModelName}`}
-            className={styles.button}
-            style={{
-              display: "flex", alignItems: "center", justifyContent: showModelName ? "flex-start" : "center",
-              gap: chatInputMetrics.groupGap + 4,
-              padding: showModelName ? chatInputMetrics.labeledPadding : 0,
-              height: chatInputMetrics.toolbarButton,
-              width: showModelName ? undefined : chatInputMetrics.toolbarButton,
-              maxWidth: layout.modelLabelWidth ?? chatInputMetrics.toolbarButton,
-              borderRadius: chatInputMetrics.toolbarRadius,
-              fontSize: chatInputMetrics.font,
-            }}
-          >
-            <ProviderIcon
-              id={resolveProviderIcon(model?.provider, model?.modelId, modelIcons) ?? ""}
-              size={chatInputMetrics.toolbarIcon}
-              fallback={<ProviderGearIcon size={chatInputMetrics.toolbarIcon} />}
-            />
-            {showModelName && (
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{currentModelName}</span>
-            )}
-          </button>
-          </span>
+          <Tooltip content={modelMetaTooltip} interactive maxWidth={modelTooltipMaxWidth}>
+            <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
+              <button
+                type="button"
+                data-hit
+                onClick={() => setModelPickerOpen(true)}
+                disabled={isStreaming}
+                aria-label={showModelName ? t("Switch model") : `${t("Switch model")}: ${currentModelName}`}
+                className={styles.button}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: showModelName ? "flex-start" : "center",
+                  gap: chatInputMetrics.groupGap + 4,
+                  padding: showModelName ? chatInputMetrics.labeledPadding : 0,
+                  height: chatInputMetrics.toolbarButton,
+                  width: showModelName ? undefined : chatInputMetrics.toolbarButton,
+                  maxWidth: layout.modelLabelWidth ?? chatInputMetrics.toolbarButton,
+                  borderRadius: chatInputMetrics.toolbarRadius,
+                  fontSize: chatInputMetrics.font,
+                }}
+              >
+                <ProviderIcon
+                  id={resolveProviderIcon(model?.provider, model?.modelId, modelIcons) ?? ""}
+                  size={chatInputMetrics.toolbarIcon}
+                  fallback={<ProviderGearIcon size={chatInputMetrics.toolbarIcon} />}
+                />
+                {showModelName && (
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                    {currentModelName}
+                  </span>
+                )}
+              </button>
+            </span>
           </Tooltip>
         )}
         <ModelPickerModal
@@ -317,7 +360,12 @@ export function BottomToolbar(props: BottomToolbarProps) {
 
       {contextUsage && (
         <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: 4 }}>
-          <ContextUsageBar contextUsage={contextUsage} sessionStats={sessionStats} contextComposition={contextComposition} compact={compactContext} />
+          <ContextUsageBar
+            contextUsage={contextUsage}
+            sessionStats={sessionStats}
+            contextComposition={contextComposition}
+            compact={compactContext}
+          />
         </div>
       )}
 
@@ -325,11 +373,19 @@ export function BottomToolbar(props: BottomToolbarProps) {
         {isStreaming && (
           <span
             style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
-              height: chatInputMetrics.toolbarButton, padding: showThinkingLabel ? chatInputMetrics.toolbarLabelPadding : 0,
-              width: showThinkingLabel ? undefined : chatInputMetrics.toolbarButton, flexShrink: 0,
-              fontSize: chatInputMetrics.font, color: THINKING_LEVEL_COLOR[currentThinkingLevel],
-              background: "none", border: "none", borderRadius: chatInputMetrics.toolbarRadius,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              height: chatInputMetrics.toolbarButton,
+              padding: showThinkingLabel ? chatInputMetrics.toolbarLabelPadding : 0,
+              width: showThinkingLabel ? undefined : chatInputMetrics.toolbarButton,
+              flexShrink: 0,
+              fontSize: chatInputMetrics.font,
+              color: THINKING_LEVEL_COLOR[currentThinkingLevel],
+              background: "none",
+              border: "none",
+              borderRadius: chatInputMetrics.toolbarRadius,
               whiteSpace: "nowrap",
               fontFamily: "var(--font-mono)",
             }}
@@ -364,19 +420,19 @@ export function BottomToolbar(props: BottomToolbarProps) {
                 aria-disabled={executionReadOnly || undefined}
                 className={styles.button}
                 style={{
-                  display: "flex", alignItems: "center", justifyContent: showToolsLabel ? "flex-start" : "center", gap: 6,
-                  padding: showToolsLabel ? chatInputMetrics.toolbarLabelPadding : 0, height: chatInputMetrics.toolbarButton,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: showToolsLabel ? "flex-start" : "center",
+                  gap: 6,
+                  padding: showToolsLabel ? chatInputMetrics.toolbarLabelPadding : 0,
+                  height: chatInputMetrics.toolbarButton,
                   width: showToolsLabel ? undefined : chatInputMetrics.toolbarButton,
                   borderRadius: chatInputMetrics.toolbarRadius,
                   fontSize: chatInputMetrics.font,
                 }}
               >
                 <ToolsIcon />
-                {showToolsLabel && (
-                  <span style={{ whiteSpace: "nowrap" }}>
-                    {t("Tools")}
-                  </span>
-                )}
+                {showToolsLabel && <span style={{ whiteSpace: "nowrap" }}>{t("Tools")}</span>}
               </button>
             </Tooltip>
           </div>
@@ -405,10 +461,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
           />
         )}
         {showNotifyPicker && onNotifyChannelChange && (
-          <NewSessionNotifyPicker
-            value={notifyChannelId}
-            onChange={onNotifyChannelChange}
-          />
+          <NewSessionNotifyPicker value={notifyChannelId} onChange={onNotifyChannelChange} />
         )}
         <MoreMenu collapsedItems={collapsedEntries} />
         {voiceInput && (
@@ -427,7 +480,17 @@ export function BottomToolbar(props: BottomToolbarProps) {
 }
 function ToolsIcon({ size = chatInputMetrics.toolbarIcon }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TOOLBAR_ICON_STROKE} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={TOOLBAR_ICON_STROKE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ flexShrink: 0 }}
+    >
       <path d="M14.7 6a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
     </svg>
   );

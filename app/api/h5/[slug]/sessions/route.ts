@@ -30,8 +30,6 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
   const page = rows.slice(startIdx, startIdx + limit);
   const last = page[page.length - 1];
   const nextCursor =
-    last && startIdx + limit < rows.length
-      ? encodeSessionCursor({ modified: last.modified, id: last.id })
-      : null;
+    last && startIdx + limit < rows.length ? encodeSessionCursor({ modified: last.modified, id: last.id }) : null;
   return NextResponse.json({ sessions: page, nextCursor });
 }

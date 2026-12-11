@@ -12,7 +12,14 @@ export interface PendingFollowUp {
   images?: AttachedImage[];
 }
 
-export function ChatInputAttachments({ images, selectedSlashResources, pendingFollowUps, onRemoveImage, onRemoveSlashResource, onRemoveFollowUp }: {
+export function ChatInputAttachments({
+  images,
+  selectedSlashResources,
+  pendingFollowUps,
+  onRemoveImage,
+  onRemoveSlashResource,
+  onRemoveFollowUp,
+}: {
   images: AttachedImage[];
   selectedSlashResources: SlashResource[];
   pendingFollowUps?: PendingFollowUp[];
@@ -20,16 +27,12 @@ export function ChatInputAttachments({ images, selectedSlashResources, pendingFo
   onRemoveSlashResource: (resource: SlashResource) => void;
   onRemoveFollowUp?: (id: number) => void;
 }) {
-  if (images.length === 0 && selectedSlashResources.length === 0 && !(pendingFollowUps?.length)) return null;
+  if (images.length === 0 && selectedSlashResources.length === 0 && !pendingFollowUps?.length) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "2px 2px 0" }}>
       <AttachmentList images={images} onRemove={onRemoveImage} />
       {selectedSlashResources.map((resource) => (
-        <SlashCommandHint
-          key={resource.command}
-          resource={resource}
-          onRemove={() => onRemoveSlashResource(resource)}
-        />
+        <SlashCommandHint key={resource.command} resource={resource} onRemove={() => onRemoveSlashResource(resource)} />
       ))}
       {pendingFollowUps?.map((entry) => (
         <FollowUpHint key={entry.id} text={entry.message} onRemove={() => onRemoveFollowUp?.(entry.id)} />

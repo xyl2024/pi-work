@@ -13,8 +13,7 @@ function ensureTable(): void {
   );`);
 }
 
-const HEALTH_COLUMNS =
-  "last_poll_at, last_failure_at, consecutive_failures, next_retry_at";
+const HEALTH_COLUMNS = "last_poll_at, last_failure_at, consecutive_failures, next_retry_at";
 
 interface WorkerHealthRow {
   last_poll_at: string | null;
@@ -36,9 +35,9 @@ export function listWorkerHealth(): Map<string, ChannelWorkerHealth> {
   const result = new Map<string, ChannelWorkerHealth>();
   try {
     ensureTable();
-    const rows = db()
-      .prepare(`SELECT channel_id, ${HEALTH_COLUMNS} FROM channel_worker_state`)
-      .all() as Array<WorkerHealthRow & { channel_id: string }>;
+    const rows = db().prepare(`SELECT channel_id, ${HEALTH_COLUMNS} FROM channel_worker_state`).all() as Array<
+      WorkerHealthRow & { channel_id: string }
+    >;
     for (const row of rows) result.set(row.channel_id, healthOfRow(row));
   } catch {
     return new Map();
@@ -85,8 +84,7 @@ export function updateWorkerHealth(channelId: string, patch: HealthPatch): void 
       )
       .run(channelId, next.lastPollAt, next.lastFailureAt, next.consecutiveFailures, next.nextRetryAt, next.updatedAt);
     notifyStatus("global");
-  } catch {
-  }
+  } catch {}
 }
 
 export function clearWorkerHealth(channelId: string): void {
@@ -94,6 +92,5 @@ export function clearWorkerHealth(channelId: string): void {
     ensureTable();
     db().prepare("DELETE FROM channel_worker_state WHERE channel_id = ?").run(channelId);
     notifyStatus("global");
-  } catch {
-  }
+  } catch {}
 }

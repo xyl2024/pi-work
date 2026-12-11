@@ -307,7 +307,10 @@ describe("logical model call metrics", () => {
   });
 
   it("records failures and cancellations with TTFT but without throughput", async () => {
-    for (const [reason, status] of [["error", "failed"], ["aborted", "cancelled"]] as const) {
+    for (const [reason, status] of [
+      ["error", "failed"],
+      ["aborted", "cancelled"],
+    ] as const) {
       switchToTempDb();
       const c = fakeClock();
       const { runtime } = metricsRuntime(c.clock);
@@ -410,9 +413,7 @@ describe("call lifecycle edge cases", () => {
     await runWithLlmAuditContext(USER_CONTEXT, async () => {
       const stream = runtime.streamSimple(MODEL as never, { messages: [] }, {});
       c.advance(1500);
-      stream.push(
-        errored(assistantMessage({ stopReason: "error", errorMessage: "upstream 500", usage: usage(0, 0) })),
-      );
+      stream.push(errored(assistantMessage({ stopReason: "error", errorMessage: "upstream 500", usage: usage(0, 0) })));
       await stream.result();
     });
     const { rows } = await queryCalls();
@@ -436,9 +437,7 @@ describe("call lifecycle edge cases", () => {
       c.advance(1000);
       stream.push(delta("text_delta", "partial"));
       c.advance(1000);
-      stream.push(
-        errored(assistantMessage({ stopReason: "error", errorMessage: "mid-stream", usage: usage(40, 10) })),
-      );
+      stream.push(errored(assistantMessage({ stopReason: "error", errorMessage: "mid-stream", usage: usage(40, 10) })));
       await stream.result();
     });
     const { rows } = await queryCalls();
@@ -464,9 +463,7 @@ describe("call lifecycle edge cases", () => {
       c.advance(400);
       stream.push(delta("text_delta", "b"));
       c.advance(800);
-      stream.push(
-        errored(assistantMessage({ stopReason: "aborted", usage: usage(25, 10) }), "aborted"),
-      );
+      stream.push(errored(assistantMessage({ stopReason: "aborted", usage: usage(25, 10) }), "aborted"));
       await stream.result();
     });
     const { rows } = await queryCalls();
@@ -582,9 +579,7 @@ describe("call lifecycle edge cases", () => {
         throw new Error("audit db is down");
       },
     });
-    expect(() => throwingRuntime.streamSimple(MODEL as never, { messages: [] }, {})).toThrow(
-      "setup exploded",
-    );
+    expect(() => throwingRuntime.streamSimple(MODEL as never, { messages: [] }, {})).toThrow("setup exploded");
   });
 
   it("treats missing, negative or non-finite output usage as unknown instead of zero", async () => {
@@ -723,8 +718,20 @@ describe("call lifecycle edge cases", () => {
     const c = fakeClock();
     const { runtime } = metricsRuntime(c.clock);
     const model = { provider: "provider-a", id: "model-a", api: "api-a" } as const;
-    const ctxA = { sessionId: "session-shared", source: "user" as const, cwd: "/tmp", sessionName: null, purpose: "chat" as const };
-    const ctxB = { sessionId: "session-shared", source: "subagent" as const, cwd: "/tmp", sessionName: null, purpose: "compaction" as const };
+    const ctxA = {
+      sessionId: "session-shared",
+      source: "user" as const,
+      cwd: "/tmp",
+      sessionName: null,
+      purpose: "chat" as const,
+    };
+    const ctxB = {
+      sessionId: "session-shared",
+      source: "subagent" as const,
+      cwd: "/tmp",
+      sessionName: null,
+      purpose: "compaction" as const,
+    };
 
     let streamA!: AssistantMessageEventStream;
     let streamB!: AssistantMessageEventStream;
@@ -983,14 +990,18 @@ describe("billing compatibility and query contract", () => {
         UNIQUE(session_id, message_id)
       );
     `);
-    old.prepare(`
+    old
+      .prepare(
+        `
       INSERT INTO token_calls
         (ts, session_id, message_id, source, provider, model_id, api,
          input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
          cost_input, cost_output, cost_read, cost_write, cost_total, duration_ms, error)
       VALUES (?, ?, ?, 'user', 'deepseek', 'deepseek-chat', 'openai-completions',
               10, 20, 0, 0, 0.01, 0.02, 0, 0, 0.03, 1234, NULL)
-    `).run(1_700_000_000_000, "legacy-session", "legacy-message");
+    `,
+      )
+      .run(1_700_000_000_000, "legacy-session", "legacy-message");
     old.close();
 
     const first = await queryCalls();

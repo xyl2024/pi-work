@@ -18,7 +18,11 @@ import {
 } from "@/lib/client/oauth-login-store";
 import { isOAuthLoginWorking } from "@/lib/client/oauth-login";
 
-export function OAuthDetail({ provider, loginState, onRefresh }: {
+export function OAuthDetail({
+  provider,
+  loginState,
+  onRefresh,
+}: {
   provider: OAuthProvider;
   loginState: OAuthLoginState;
   onRefresh: () => void;
@@ -56,15 +60,21 @@ export function OAuthDetail({ provider, loginState, onRefresh }: {
     void logoutOAuthProvider(provider.id).then(onRefresh);
   }, [provider.id, onRefresh]);
 
-  const submitCode = useCallback(async (code: string) => {
-    if (!code.trim()) return;
-    const ok = await submitOAuthLoginCode(provider.id, code, t("Verifying…"));
-    if (ok) setInputValue("");
-  }, [provider.id, t]);
+  const submitCode = useCallback(
+    async (code: string) => {
+      if (!code.trim()) return;
+      const ok = await submitOAuthLoginCode(provider.id, code, t("Verifying…"));
+      if (ok) setInputValue("");
+    },
+    [provider.id, t],
+  );
 
-  const submitSelection = useCallback(async (value: string) => {
-    await submitOAuthLoginCode(provider.id, value, t("Continuing…"));
-  }, [provider.id, t]);
+  const submitSelection = useCallback(
+    async (value: string) => {
+      await submitOAuthLoginCode(provider.id, value, t("Continuing…"));
+    },
+    [provider.id, t],
+  );
 
   const copyDeviceCode = useCallback(() => {
     const code = oauthDeviceCodeCopyText(loginState);
@@ -83,9 +93,7 @@ export function OAuthDetail({ provider, loginState, onRefresh }: {
         <SectionTitle>{t("Subscription")}</SectionTitle>
         <div className={styles.status} data-connected={provider.loggedIn ? "true" : undefined}>
           <span className={styles.statusDot} />
-          <span className={styles.statusText}>
-            {provider.loggedIn ? t("Connected") : t("Not connected")}
-          </span>
+          <span className={styles.statusText}>{provider.loggedIn ? t("Connected") : t("Not connected")}</span>
         </div>
       </div>
 
@@ -97,15 +105,18 @@ export function OAuthDetail({ provider, loginState, onRefresh }: {
               : t("Connect your {name} account.", { name: provider.name })}
           </p>
         )}
-        {loginState.phase === "connecting" && (
-          <p className={styles.text}>{t("Opening browser...")}</p>
-        )}
+        {loginState.phase === "connecting" && <p className={styles.text}>{t("Opening browser...")}</p>}
         {loginState.phase === "select" && (
           <div className={styles.group}>
             <p className={styles.text}>{loginState.message}</p>
             <div className={styles.options}>
               {loginState.options.map((option) => (
-                <button key={option.id} type="button" className={styles.option} onClick={() => submitSelection(option.id)}>
+                <button
+                  key={option.id}
+                  type="button"
+                  className={styles.option}
+                  onClick={() => submitSelection(option.id)}
+                >
                   {option.label}
                 </button>
               ))}
@@ -116,7 +127,9 @@ export function OAuthDetail({ provider, loginState, onRefresh }: {
           <div className={styles.group}>
             <p className={styles.text}>
               {loginState.phase === "auth"
-                ? t("Complete sign-in in the browser, then copy the redirect URL from the address bar and paste it below.")
+                ? t(
+                    "Complete sign-in in the browser, then copy the redirect URL from the address bar and paste it below.",
+                  )
                 : loginState.message}
             </p>
             {loginState.phase === "auth" && (
@@ -138,8 +151,14 @@ export function OAuthDetail({ provider, loginState, onRefresh }: {
                 spellCheck={false}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") submitCode(inputValue); }}
-                placeholder={loginState.phase === "auth" ? "http://localhost:1455/auth/callback?code=…" : (loginState.placeholder ?? t("Enter value…"))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") submitCode(inputValue);
+                }}
+                placeholder={
+                  loginState.phase === "auth"
+                    ? "http://localhost:1455/auth/callback?code=…"
+                    : (loginState.placeholder ?? t("Enter value…"))
+                }
                 className={styles.input}
               />
               <button
@@ -173,15 +192,9 @@ export function OAuthDetail({ provider, loginState, onRefresh }: {
             </p>
           </div>
         )}
-        {loginState.phase === "progress" && (
-          <p className={styles.text}>{loginState.message}</p>
-        )}
-        {loginState.phase === "success" && (
-          <p className={styles.success}>{t("Connected successfully.")}</p>
-        )}
-        {loginState.phase === "error" && (
-          <p className={styles.error}>{loginState.message}</p>
-        )}
+        {loginState.phase === "progress" && <p className={styles.text}>{loginState.message}</p>}
+        {loginState.phase === "success" && <p className={styles.success}>{t("Connected successfully.")}</p>}
+        {loginState.phase === "error" && <p className={styles.error}>{loginState.message}</p>}
       </div>
 
       <div className={styles.actions}>

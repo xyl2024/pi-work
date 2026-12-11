@@ -9,7 +9,7 @@ import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 const root = mkdtempSync(join(tmpdir(), "pi-work-sandbox-mode-command-"));
 
 let sidecar: typeof import("@/lib/server/session-sandbox-policy");
-let AgentSessionWrapper: typeof import("@/lib/server/rpc-manager")["AgentSessionWrapper"];
+let AgentSessionWrapper: (typeof import("@/lib/server/rpc-manager"))["AgentSessionWrapper"];
 
 const WRITE_PROJECT_ASK: SandboxPolicy = { mode: "workspace-write", approval: "ask" };
 
@@ -107,9 +107,7 @@ describe("set_sandbox_mode", () => {
     await wrapper.send({ type: "set_sandbox_mode", mode: "full-access" });
     events.length = 0;
 
-    await expect(wrapper.send({ type: "set_sandbox_mode", mode: "yolo" })).rejects.toThrow(
-      /Unknown sandbox mode/,
-    );
+    await expect(wrapper.send({ type: "set_sandbox_mode", mode: "yolo" })).rejects.toThrow(/Unknown sandbox mode/);
 
     expect(wrapper.sandboxPolicy.mode).toBe("full-access");
     expect(sidecar.readSessionSandboxPolicy("toggling-session-2").mode).toBe("full-access");

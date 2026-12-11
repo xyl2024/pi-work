@@ -5,7 +5,11 @@ import { ClockIcon, SteerIcon } from "../ui/icons";
 import { useI18n } from "@/hooks/useI18n";
 import styles from "./SendModeActions.module.css";
 
-export function SendModeActions({ enabled, onSteer, onQueue }: {
+export function SendModeActions({
+  enabled,
+  onSteer,
+  onQueue,
+}: {
   enabled: boolean;
   onSteer?: () => void;
   onQueue: () => void;

@@ -11,7 +11,11 @@ const readable: Array<[string, string, string]> = [
   ["0 9 * * *", "每天 09:00", "daily at 09:00"],
   ["30 8 * * 1-5", "每个工作日 08:30", "every weekday at 08:30"],
   ["0 8 * * 1,3,5", "每周一、周三、周五 08:00", "every Monday, Wednesday, Friday at 08:00"],
-  ["0 8 * * 1-7", "每周一、周二、周三、周四、周五、周六、周日 08:00", "every Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday at 08:00"],
+  [
+    "0 8 * * 1-7",
+    "每周一、周二、周三、周四、周五、周六、周日 08:00",
+    "every Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday at 08:00",
+  ],
   ["*/5 * * * *", "每 5 分钟", "every 5 minutes"],
   ["0 */6 * * *", "每 6 小时", "every 6 hours"],
   ["0 */6 * * 2", "每 6 小时（周二）", "every 6 hours (Tuesday)"],
@@ -54,16 +58,12 @@ describe("isOnceCron", () => {
     expect(isOnceCron("0 0 9 1 1 * 2027")).toBe(true);
   });
 
-  it.each([
-    "0 9 * * *",
-    "0 9 * * 1",
-    "5 0 9 1 1 * 2027",
-    "0 0 9 1 1 1 2027",
-    "0 0 9 1 1 * 27",
-    "not a cron",
-  ])("%s 不是一次性", (cron) => {
-    expect(isOnceCron(cron)).toBe(false);
-  });
+  it.each(["0 9 * * *", "0 9 * * 1", "5 0 9 1 1 * 2027", "0 0 9 1 1 1 2027", "0 0 9 1 1 * 27", "not a cron"])(
+    "%s 不是一次性",
+    (cron) => {
+      expect(isOnceCron(cron)).toBe(false);
+    },
+  );
 });
 
 describe("isOnceTaskDone", () => {
@@ -95,7 +95,9 @@ describe("cronNextRuns", () => {
   });
 
   it("按时区计算", () => {
-    expect(cronNextRuns("0 9 * * *", 1, "Asia/Tokyo", new Date(Date.UTC(2026, 11, 31, 12)))).toEqual([Date.UTC(2027, 0, 1, 0, 0, 0)]);
+    expect(cronNextRuns("0 9 * * *", 1, "Asia/Tokyo", new Date(Date.UTC(2026, 11, 31, 12)))).toEqual([
+      Date.UTC(2027, 0, 1, 0, 0, 0),
+    ]);
   });
 
   it("不传时区时按本地时区计算", () => {

@@ -20,21 +20,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: urlCheck.error }, { status: 400 });
     }
     if (!urlCheck.url) {
-      return NextResponse.json(
-        { error: "Enter a proxy address first" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "Enter a proxy address first" }, { status: 400 });
     }
 
     const noProxy = typeof body.no_proxy === "string" ? body.no_proxy : "";
-    const probeUrl = typeof body.probe_url === "string" && body.probe_url.trim()
-      ? body.probe_url.trim()
-      : undefined;
+    const probeUrl = typeof body.probe_url === "string" && body.probe_url.trim() ? body.probe_url.trim() : undefined;
 
-    const result = await probeProxy(
-      { enabled: true, url: urlCheck.url, no_proxy: noProxy },
-      probeUrl,
-    );
+    const result = await probeProxy({ enabled: true, url: urlCheck.url, no_proxy: noProxy }, probeUrl);
 
     log.info("proxy probe finished", {
       url: urlCheck.url,

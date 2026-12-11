@@ -11,12 +11,7 @@ function tokenFor(cwd: string): string {
   return enableOpenApiEntry(cwd).token;
 }
 
-const TRACKED_ENV = [
-  "PI_WORK_DATA_DIR",
-  "PI_WORK_AUTH_DISABLED",
-  "PI_WORK_AUTH_USERNAME",
-  "PI_WORK_AUTH_PASSWORD",
-];
+const TRACKED_ENV = ["PI_WORK_DATA_DIR", "PI_WORK_AUTH_DISABLED", "PI_WORK_AUTH_USERNAME", "PI_WORK_AUTH_PASSWORD"];
 let saved: Record<string, string | undefined> = {};
 let dataDir: string;
 
@@ -62,9 +57,7 @@ describe("open api branch", () => {
   it("401s /api/open/* with an invalid token", () => {
     tokenFor("/home/me/project");
 
-    expect(
-      authProxy(request("/api/open/status", { authorization: "Bearer nope" })).status,
-    ).toBe(401);
+    expect(authProxy(request("/api/open/status", { authorization: "Bearer nope" })).status).toBe(401);
   });
 
   it("does not let a session cookie through to /api/open/*", () => {

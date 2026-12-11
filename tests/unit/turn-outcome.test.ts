@@ -73,10 +73,7 @@ describe("observeTurnEvent", () => {
     const failed = observe([runEnd([], { error: "provider exploded", willRetry: true })]);
     expect(failed.error).toBe("provider exploded");
 
-    const recovered = observe([
-      runEnd([], { error: "provider exploded", willRetry: true }),
-      runEnd([REPLY]),
-    ]);
+    const recovered = observe([runEnd([], { error: "provider exploded", willRetry: true }), runEnd([REPLY])]);
     expect(recovered.error).toBeNull();
     expect(recovered.lastRunMessages).toEqual([REPLY]);
   });
@@ -141,10 +138,7 @@ describe("classifyTurnEnd — settle", () => {
   });
 
   it("reports failed without an errorMessage using the stopReason fallback", () => {
-    const outcome = classifyTurnEnd(
-      observe([runEnd([assistant("", { stopReason: "error" })])]),
-      { kind: "settled" },
-    );
+    const outcome = classifyTurnEnd(observe([runEnd([assistant("", { stopReason: "error" })])]), { kind: "settled" });
     expect(outcome.status).toBe("failed");
     expect(outcome.error).toBe("assistant stopReason=error");
   });
@@ -160,10 +154,9 @@ describe("classifyTurnEnd — settle", () => {
   });
 
   it("keeps the raw stopReason so the output-limit stop is identifiable", () => {
-    const outcome = classifyTurnEnd(
-      observe([runEnd([assistant("truncated", { stopReason: "length" })])]),
-      { kind: "settled" },
-    );
+    const outcome = classifyTurnEnd(observe([runEnd([assistant("truncated", { stopReason: "length" })])]), {
+      kind: "settled",
+    });
     expect(outcome.status).toBe("completed");
     expect(outcome.stopReason).toBe("length");
   });

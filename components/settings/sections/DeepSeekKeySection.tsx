@@ -103,25 +103,20 @@ export function DeepSeekKeySection({ onDirtyChange }: { onDirtyChange?: DirtyRep
   return (
     <>
       <SettingsGroup
-        action={(
+        action={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <UnsavedHint show={keyDirty} />
-            <SaveButton
-              canSave={keyDirty && !saving && !clearing}
-              saving={saving}
-              saved={saveOk}
-              onClick={saveKey}
-            />
+            <SaveButton canSave={keyDirty && !saving && !clearing} saving={saving} saved={saveOk} onClick={saveKey} />
           </div>
-        )}
+        }
       >
         <SettingsRow
           title={t("API key")}
-          description={(
+          description={
             <span style={{ color: status?.configured ? "var(--success)" : "var(--text-muted)" }}>
               {loading ? t("Loading...") : statusLabel}
             </span>
-          )}
+          }
           stacked
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -136,22 +131,19 @@ export function DeepSeekKeySection({ onDirtyChange }: { onDirtyChange?: DirtyRep
                   : t("Enter the DeepSeek API Key")
               }
             />
-            <DangerButton
-              onClick={clearKey}
-              disabled={status?.source !== "file" || saving || clearing}
-            >
+            <DangerButton onClick={clearKey} disabled={status?.source !== "file" || saving || clearing}>
               {clearing ? t("Clearing...") : t("Clear")}
             </DangerButton>
           </div>
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsNote>
-        {t("Web search/fetch, voice transcription and read-aloud share this key")}
-      </SettingsNote>
+      <SettingsNote>{t("Web search/fetch, voice transcription and read-aloud share this key")}</SettingsNote>
 
       <SettingsNote>
-        {t("The key is stored in the Pi Work data directory with 0600 permissions and takes priority over the DEEPSEEK_API_KEY environment variable.")}
+        {t(
+          "The key is stored in the Pi Work data directory with 0600 permissions and takes priority over the DEEPSEEK_API_KEY environment variable.",
+        )}
       </SettingsNote>
     </>
   );

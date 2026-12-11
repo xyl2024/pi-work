@@ -58,7 +58,13 @@ export function sandboxRefusalReport(
   refusal: Exclude<ConfineResult, { kind: "confined" }>,
 ): SandboxCallReport {
   if (refusal.kind === "no-backend") {
-    return { mode, denied: false, enforcement: "none", failure: "no-backend", note: sandboxUnavailableMessage(refusal.reason) };
+    return {
+      mode,
+      denied: false,
+      enforcement: "none",
+      failure: "no-backend",
+      note: sandboxUnavailableMessage(refusal.reason),
+    };
   }
   return {
     mode,
@@ -128,10 +134,7 @@ export interface SandboxReportedResult {
   structuredContent?: unknown;
 }
 
-export function applySandboxReport<T extends SandboxReportedResult>(
-  result: T,
-  report: SandboxCallReport | null,
-): T {
+export function applySandboxReport<T extends SandboxReportedResult>(result: T, report: SandboxCallReport | null): T {
   if (!report) return result;
   const structuredContent = {
     ...((result.structuredContent as Record<string, unknown> | undefined) ?? {}),

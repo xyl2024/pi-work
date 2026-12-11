@@ -195,7 +195,8 @@ describe("find_dingtalk_target 看会话与成员", () => {
   it("给群名时先解析成唯一的会话 id 再读", async () => {
     const { deps: d, runDws } = deps((argv) => {
       if (isAuth(argv)) return SIGNED_IN;
-      if (argv[0] === "chat" && argv[1] === "search") return ok({ result: [{ title: "项目冲刺", openConversationId: "cidA" }] });
+      if (argv[0] === "chat" && argv[1] === "search")
+        return ok({ result: [{ title: "项目冲刺", openConversationId: "cidA" }] });
       if (argv[0] === "chat" && argv[1] === "conversation-info") return ok(CONVERSATION);
       return ok(MEMBERS);
     });
@@ -212,7 +213,9 @@ describe("find_dingtalk_target 看会话与成员", () => {
     const { content, details } = await findDingtalkTarget({ target: "conversation", query: "项目冲刺" }, d);
 
     expect(details.groups).toHaveLength(2);
-    expect(runDws.mock.calls.map(([argv]) => argv.join(" ")).some((line) => line.includes("conversation-info"))).toBe(false);
+    expect(runDws.mock.calls.map(([argv]) => argv.join(" ")).some((line) => line.includes("conversation-info"))).toBe(
+      false,
+    );
     expect(content[0].text).toContain("let them choose");
   });
 });
@@ -236,15 +239,13 @@ describe("dws 的错误原文原样交给模型", () => {
     expect(details.dws?.stderr).toContain("unknown flag: --query");
     expect(content[0].text).toContain("Error [dws_failed]: dws exited with 3");
     expect(content[0].text).toContain("unknown flag: --query");
-    expect(content[0].text).toContain('dws chat search --query 项目冲刺 --limit 20 -f json');
+    expect(content[0].text).toContain("dws chat search --query 项目冲刺 --limit 20 -f json");
     expect(content[0].text).not.toContain("操作失败");
   });
 
   it("-f json 输出不是 JSON 时把 stdout 原文带出来", async () => {
     const { deps: d } = deps((argv) =>
-      isAuth(argv)
-        ? SIGNED_IN
-        : { exitCode: 0, stdout: 'id  name\nu1  张三', stderr: "", notFound: false },
+      isAuth(argv) ? SIGNED_IN : { exitCode: 0, stdout: "id  name\nu1  张三", stderr: "", notFound: false },
     );
     const { content, details } = await findDingtalkTarget({ target: "person", query: "张三" }, d);
 
@@ -268,9 +269,7 @@ describe("未登录与未安装都不是裸错误", () => {
 
   it("登录态读不出来时把 dws 的原话带出来", async () => {
     const { deps: d } = deps((argv) =>
-      isAuth(argv)
-        ? { exitCode: 2, stdout: "", stderr: "profile lock held", notFound: false }
-        : undefined,
+      isAuth(argv) ? { exitCode: 2, stdout: "", stderr: "profile lock held", notFound: false } : undefined,
     );
     const { content, details } = await findDingtalkTarget({ target: "person", query: "张三" }, d);
 

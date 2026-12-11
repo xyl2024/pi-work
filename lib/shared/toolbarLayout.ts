@@ -117,10 +117,7 @@ function layoutForTier(tier: ToolbarTier): ToolbarLayout {
   return { tier, ...spec, collapsed: [...spec.collapsed] };
 }
 
-export function resolveToolbarLayout(
-  width: number,
-  prev: ToolbarLayout | null = null,
-): ToolbarLayout {
+export function resolveToolbarLayout(width: number, prev: ToolbarLayout | null = null): ToolbarLayout {
   const natural = tierForWidth(width);
   if (!prev || natural >= prev.tier) return layoutForTier(natural);
 

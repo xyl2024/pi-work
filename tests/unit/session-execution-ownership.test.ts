@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  sessionExecutionIsCallerOwned,
-  sessionExecutionOwnership,
-} from "@/lib/shared/session-execution-ownership";
+import { sessionExecutionIsCallerOwned, sessionExecutionOwnership } from "@/lib/shared/session-execution-ownership";
 
 describe("session execution ownership", () => {
   it("takes what the server handed down", () => {

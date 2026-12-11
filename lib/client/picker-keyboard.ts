@@ -3,14 +3,7 @@ import type { ComposerPickerView } from "./composer-picker";
 export type PickerKeyRegion = "navigation" | "trigger" | "control";
 
 export type PickerKeyAction =
-  | "move-previous"
-  | "move-next"
-  | "page-previous"
-  | "page-next"
-  | "activate"
-  | "toggle-selection"
-  | "back"
-  | "native";
+  "move-previous" | "move-next" | "page-previous" | "page-next" | "activate" | "toggle-selection" | "back" | "native";
 
 export function resolvePickerKeyAction({
   key,

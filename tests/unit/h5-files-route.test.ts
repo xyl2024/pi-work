@@ -52,10 +52,9 @@ function listRequest(slug: string, path?: string): Promise<Response> {
 }
 
 function readRequest(slug: string, path: string): Promise<Response> {
-  return fileRoute.GET(
-    new Request(`http://localhost/api/h5/${slug}/file?path=${encodeURIComponent(path)}`),
-    { params: Promise.resolve({ slug }) },
-  );
+  return fileRoute.GET(new Request(`http://localhost/api/h5/${slug}/file?path=${encodeURIComponent(path)}`), {
+    params: Promise.resolve({ slug }),
+  });
 }
 
 describe("h5 files route", () => {
@@ -64,10 +63,7 @@ describe("h5 files route", () => {
 
     const body = await (await listRequest(slug)).json();
 
-    expect(body.entries.map((entry: { name: string }) => entry.name)).toEqual([
-      "src",
-      "README.md",
-    ]);
+    expect(body.entries.map((entry: { name: string }) => entry.name)).toEqual(["src", "README.md"]);
   });
 
   it("lists a nested directory of the cwd", async () => {
@@ -75,9 +71,7 @@ describe("h5 files route", () => {
 
     const body = await (await listRequest(slug, "src")).json();
 
-    expect(body.entries).toEqual([
-      expect.objectContaining({ name: "main.ts", isDir: false }),
-    ]);
+    expect(body.entries).toEqual([expect.objectContaining({ name: "main.ts", isDir: false })]);
   });
 
   it("never lists beyond the cwd", async () => {

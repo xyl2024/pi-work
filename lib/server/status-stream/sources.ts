@@ -75,10 +75,7 @@ function globalSource(options: StatusSourceOptions = {}): StatusSource<GlobalSta
     minGapMs: options.fallbackMinGapMs,
     onChange: () => listener?.(),
   });
-  const coalescer = createSignalCoalescer(
-    () => listener?.(),
-    options.globalSignalWindowMs ?? GLOBAL_SIGNAL_WINDOW_MS,
-  );
+  const coalescer = createSignalCoalescer(() => listener?.(), options.globalSignalWindowMs ?? GLOBAL_SIGNAL_WINDOW_MS);
   const silence = () => {
     poll.stop();
     coalescer.dispose();
@@ -118,10 +115,7 @@ export interface StatusSourceOptions {
   globalSignalWindowMs?: number;
 }
 
-export function createCwdSource(
-  topic: `cwd:${string}`,
-  options: StatusSourceOptions = {},
-): StatusSource<CwdStatus> {
+export function createCwdSource(topic: `cwd:${string}`, options: StatusSourceOptions = {}): StatusSource<CwdStatus> {
   const cwd = cwdOfTopic(topic);
   let forced = true;
   let listener: (() => void) | null = null;

@@ -78,8 +78,7 @@ export function useSessionNotifyBinding({
           return;
         }
         setBoundChannelId(parseSessionNotifyChannelId(data.config));
-      } catch {
-      }
+      } catch {}
     })();
     return () => {
       cancelled = true;

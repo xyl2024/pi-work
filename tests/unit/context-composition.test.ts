@@ -80,7 +80,11 @@ Use the read tool to load a skill's file when the task matches its description.
 </cwd>`;
 
 const TOOLS = [
-  { name: "read", description: "Read a file", parameters: { type: "object", properties: { path: { type: "string" } } } },
+  {
+    name: "read",
+    description: "Read a file",
+    parameters: { type: "object", properties: { path: { type: "string" } } },
+  },
   { name: "bash", description: "Run a command", parameters: { type: "object" } },
 ];
 
@@ -115,7 +119,12 @@ describe("computeContextComposition", () => {
   });
 
   it("anchors every leaf to the provider total exactly", () => {
-    const result = composition({ systemPrompt: SYSTEM_PROMPT, tools: TOOLS, messages: MESSAGES, anchoredTotalTokens: 700 });
+    const result = composition({
+      systemPrompt: SYSTEM_PROMPT,
+      tools: TOOLS,
+      messages: MESSAGES,
+      anchoredTotalTokens: 700,
+    });
 
     expect(result.localTotal).toBeGreaterThan(0);
     expect(sum(result.buckets.map((candidate) => candidate.tokens))).toBe(700);
@@ -126,7 +135,12 @@ describe("computeContextComposition", () => {
   });
 
   it("keeps every parent equal to the sum of its children", () => {
-    const result = composition({ systemPrompt: SYSTEM_PROMPT, tools: TOOLS, messages: MESSAGES, anchoredTotalTokens: 1234 });
+    const result = composition({
+      systemPrompt: SYSTEM_PROMPT,
+      tools: TOOLS,
+      messages: MESSAGES,
+      anchoredTotalTokens: 1234,
+    });
 
     for (const candidate of result.buckets) {
       expect(candidate.localTokens).toBe(sum(candidate.leaves.map((item) => item.localTokens)));
@@ -166,7 +180,9 @@ describe("computeContextComposition", () => {
   });
 
   it("serializes a tool from its name, description and parameter schema", () => {
-    const result = composition({ tools: [{ name: "read", description: "Read a file", parameters: { type: "object" } }] });
+    const result = composition({
+      tools: [{ name: "read", description: "Read a file", parameters: { type: "object" } }],
+    });
 
     const tool = bucket(result, "system-tools").leaves[0];
     expect(tool.id).toBe("tool:read");
@@ -174,8 +190,16 @@ describe("computeContextComposition", () => {
   });
 
   it("normalizes in both directions", () => {
-    const up = composition({ tools: [{ name: "x", description: "y", parameters: {} }], anchoredTotalTokens: 1000, countTokens: () => 100 });
-    const down = composition({ tools: [{ name: "x", description: "y", parameters: {} }], anchoredTotalTokens: 10, countTokens: () => 100 });
+    const up = composition({
+      tools: [{ name: "x", description: "y", parameters: {} }],
+      anchoredTotalTokens: 1000,
+      countTokens: () => 100,
+    });
+    const down = composition({
+      tools: [{ name: "x", description: "y", parameters: {} }],
+      anchoredTotalTokens: 10,
+      countTokens: () => 100,
+    });
 
     expect(bucket(up, "system-tools").localTokens).toBe(100);
     expect(bucket(up, "system-tools").tokens).toBe(1000);
@@ -282,9 +306,7 @@ describe("top tool results", () => {
 
   it("still lists a result with no toolCallId, but leaves it unjumpable", () => {
     const result = composition({
-      messages: [
-        { role: "toolResult", toolName: "bash", content: [{ type: "text", text: "x".repeat(40) }] },
-      ],
+      messages: [{ role: "toolResult", toolName: "bash", content: [{ type: "text", text: "x".repeat(40) }] }],
     });
 
     expect(result.topToolResults).toHaveLength(1);
@@ -297,7 +319,12 @@ describe("top tool results", () => {
   it("treats a result whose call is not in the transcript as unjumpable", () => {
     const result = composition({
       messages: [
-        { role: "toolResult", toolCallId: "compacted-away", toolName: "read", content: [{ type: "text", text: "x".repeat(40) }] },
+        {
+          role: "toolResult",
+          toolCallId: "compacted-away",
+          toolName: "read",
+          content: [{ type: "text", text: "x".repeat(40) }],
+        },
       ],
     });
 
