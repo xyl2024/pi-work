@@ -65,8 +65,7 @@ describe("status broadcaster first frame", () => {
     stop();
   });
 
-  it("tags each frame with the topic it came from", async () => {
-    const factory = vi.fn((topic: string) => fakeSource(() => (topic === "session" ? sessionStatus(1) : globalStatus(0))).source);
+  it("tags each frame with the topic it came from", async () => {    const factory = vi.fn((topic: string) => fakeSource(() => (topic === "session" ? sessionStatus(1) : globalStatus(0))).source);
     const broadcaster = createStatusBroadcaster(factory);
     const frames: StatusFrame[] = [];
 
@@ -75,6 +74,40 @@ describe("status broadcaster first frame", () => {
 
     expect(frames.map((frame) => frame.type).sort()).toEqual(["global", "session"]);
     stop();
+  });
+
+  it("delivers the current snapshot to a subscriber that arrives after the first one", async () => {
+    const { source } = fakeSource(() => globalStatus(4));
+    const broadcaster = createStatusBroadcaster(() => source);
+    const first: StatusFrame[] = [];
+    const late: StatusFrame[] = [];
+
+    const stopFirst = broadcaster.subscribe(["global"], (frame) => first.push(frame));
+    await tick();
+    const stopLate = broadcaster.subscribe(["global"], (frame) => late.push(frame));
+
+    expect(late.map((frame) => frame.status)).toEqual([globalStatus(4)]);
+    expect(late[0].revision).toBeGreaterThan(first[0].revision);
+    stopFirst();
+    stopLate();
+  });
+
+  it("gives every subscriber of a shared topic the next change", async () => {
+    const { source, trigger } = fakeSource(() => globalStatus(0));
+    const broadcaster = createStatusBroadcaster(() => source);
+    const first: StatusFrame[] = [];
+    const second: StatusFrame[] = [];
+
+    const stopFirst = broadcaster.subscribe(["global"], (frame) => first.push(frame));
+    const stopSecond = broadcaster.subscribe(["global"], (frame) => second.push(frame));
+    await tick();
+    trigger();
+    await tick();
+
+    expect(first.map((frame) => frame.revision)).toEqual([1, 2]);
+    expect(second.map((frame) => frame.revision)).toEqual([1, 2]);
+    stopFirst();
+    stopSecond();
   });
 });
 

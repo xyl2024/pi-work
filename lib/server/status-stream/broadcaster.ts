@@ -25,6 +25,7 @@ interface TopicEntry {
   refreshing: boolean;
   scheduled: boolean;
   dirty: boolean;
+  lastStatus: { value: unknown } | null;
 }
 
 declare global {
@@ -42,8 +43,14 @@ export function createStatusBroadcaster(factory: StatusSourceFactory): StatusBro
   }
 
   function deliver(topic: StatusTopic, entry: TopicEntry, status: unknown): void {
+    entry.lastStatus = { value: status };
     const frame = statusFrame(topic, nextRevision(topic), status);
     for (const listener of [...entry.listeners]) listener(frame);
+  }
+
+  function deliverCurrent(topic: StatusTopic, entry: TopicEntry, listener: (frame: StatusFrame) => void): void {
+    if (entry.lastStatus === null) return;
+    listener(statusFrame(topic, nextRevision(topic), entry.lastStatus.value));
   }
 
   async function refresh(topic: StatusTopic, entry: TopicEntry): Promise<void> {
@@ -85,6 +92,7 @@ export function createStatusBroadcaster(factory: StatusSourceFactory): StatusBro
       refreshing: false,
       scheduled: false,
       dirty: false,
+      lastStatus: null,
     };
     entry.unsubscribe = source.subscribe(() => {
       if (entries.get(topic) !== entry) return;
@@ -106,8 +114,10 @@ export function createStatusBroadcaster(factory: StatusSourceFactory): StatusBro
     subscribe(topics, listener) {
       const attached: Array<[StatusTopic, TopicEntry]> = [];
       for (const topic of new Set(topics)) {
-        const entry = entries.get(topic) ?? attach(topic);
+        const existing = entries.get(topic);
+        const entry = existing ?? attach(topic);
         entry.listeners.add(listener);
+        if (existing) deliverCurrent(topic, entry, listener);
         attached.push([topic, entry]);
       }
       let active = true;

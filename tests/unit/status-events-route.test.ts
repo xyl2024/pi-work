@@ -113,6 +113,22 @@ describe("status events route", () => {
     abort.abort();
   });
 
+  it("pushes the current snapshot to every connection, not just the first", async () => {
+    installBroadcaster(globalSource().factory);
+    const first = open("?topics=global");
+    const firstReader = (await first.response).body!.getReader();
+    await readFrame(firstReader);
+
+    const second = open("?topics=global");
+    const secondReader = (await second.response).body!.getReader();
+    const frame = await readFrame(secondReader);
+
+    expect(frame?.status).toEqual(GLOBAL_STATUS);
+
+    first.abort.abort();
+    second.abort.abort();
+  });
+
   it("releases the subscription when the client goes away", async () => {
     const source = globalSource();
     installBroadcaster(source.factory);
