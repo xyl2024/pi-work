@@ -1,6 +1,7 @@
 import { waitCommandStatusText, type BackgroundCommandStatus, type TranslateStatus } from "./wait-command-tool-types";
 
 export const BACKGROUND_JOB_OUTPUT_TAIL_BYTES = 16 * 1024;
+export const BACKGROUND_JOB_VIEW_LIMIT = 20;
 
 export interface BackgroundJobView {
   jobId: string;

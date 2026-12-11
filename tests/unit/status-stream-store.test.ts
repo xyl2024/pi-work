@@ -190,7 +190,7 @@ describe("status stream store frames", () => {
       type: "cwd",
       topic: "cwd:/work",
       revision: 1,
-      status: { git: { branch: "main", changedFiles: 0, additions: 0, deletions: 0 } },
+      status: { git: { branch: "main", changedFiles: 0, additions: 0, deletions: 0 }, jobs: {} },
     });
     stopCwd();
 

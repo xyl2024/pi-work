@@ -5,6 +5,7 @@ import { countRunningRuns, listRecentFinishedRuns } from "@/lib/server/scheduler
 import { listRunningRpcSessions } from "@/lib/server/session-registry";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { readGitSummary } from "@/lib/server/status-bar";
+import { backgroundJobsOfCwd } from "@/lib/server/background-jobs-status";
 import { summarize } from "@/lib/server/token-audit-store";
 import type { StatusSource, StatusSourceFactory } from "./broadcaster";
 import { onStatusChange } from "./events";
@@ -57,7 +58,7 @@ function cwdSource(topic: `cwd:${string}`): StatusSource<CwdStatus> {
     snapshot: async () => {
       const force = fresh;
       fresh = false;
-      return { git: await readGitSummary(cwd, { force }) };
+      return { git: await readGitSummary(cwd, { force }), jobs: backgroundJobsOfCwd(cwd) };
     },
     subscribe: (onChange) =>
       onStatusChange(topic, () => {

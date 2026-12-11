@@ -15,7 +15,10 @@ const GLOBAL_STATUS: GlobalStatus = {
   scheduler: { running: 1, finished: [{ status: "success", endedAt: 5 }] },
   today: { tokens: 0, cost: 0 },
 };
-const CWD_STATUS: CwdStatus = { git: { branch: "main", changedFiles: 2, additions: 3, deletions: 4 } };
+const CWD_STATUS: CwdStatus = {
+  git: { branch: "main", changedFiles: 2, additions: 3, deletions: 4 },
+  jobs: {},
+};
 
 describe("status topics", () => {
   it("builds a cwd topic from a path", () => {

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { BackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import { readBackgroundJobViews } from "@/lib/server/background-jobs-view";
+import { BACKGROUND_JOB_VIEW_LIMIT } from "@/lib/shared/background-jobs";
 
 const jobs = new BackgroundShellJobs();
 const sessions: string[] = [];
@@ -58,6 +59,21 @@ describe("background job views", () => {
     expect(view.status).toBe("exited");
     expect(view.exitCode).toBe(1);
     expect(view.endedAt).toBeGreaterThanOrEqual(view.startedAt);
+  });
+
+  it("caps the list at the newest jobs the ui can show", () => {
+    const session = sessionId("limit");
+    const ids: string[] = [];
+    for (let index = 0; index < BACKGROUND_JOB_VIEW_LIMIT + 3; index += 1) {
+      const job = register(session, `job ${index}`);
+      job.markExited(0);
+      ids.push(job.id);
+    }
+
+    const views = readBackgroundJobViews(session, { jobs });
+
+    expect(views).toHaveLength(BACKGROUND_JOB_VIEW_LIMIT);
+    expect(views.map((view) => view.jobId)).toEqual(ids.reverse().slice(0, BACKGROUND_JOB_VIEW_LIMIT));
   });
 
   it("keeps only the tail of a long output and says it truncated", () => {
