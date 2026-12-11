@@ -3,7 +3,9 @@ export const WAIT_COMMAND_TOOL_NAME = "wait_command";
 export const WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS = 600;
 export const WAIT_COMMAND_MAX_TIMEOUT_SECONDS = 3_600;
 
-export type BackgroundCommandStatus = "running" | "exited" | "cancelled";
+export const BACKGROUND_COMMAND_STATUSES = ["running", "exited", "cancelled"] as const;
+
+export type BackgroundCommandStatus = (typeof BACKGROUND_COMMAND_STATUSES)[number];
 
 export interface WaitCommandDetails {
   jobId: string;

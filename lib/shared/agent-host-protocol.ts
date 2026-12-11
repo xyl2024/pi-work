@@ -11,6 +11,8 @@ import type { LegacyPermissionMode, SandboxPolicy } from "./sandbox-policy";
 import type { LlmAuditSource } from "./llm-audit-types";
 import type { BackgroundJobView } from "./background-jobs";
 
+import { BACKGROUND_COMMAND_STATUSES } from "./wait-command-tool-types";
+
 export const AGENT_HOST_PROTOCOL_VERSION = 1;
 
 export const AGENT_HOST_FRAME_TYPES = ["command", "response", "event", "host_status", "global_status"] as const;
@@ -163,7 +165,7 @@ export const AGENT_HOST_QUERY_ACTIONS = [
 
 export type AgentHostQueryAction = (typeof AGENT_HOST_QUERY_ACTIONS)[number];
 
-export const BACKGROUND_JOB_STATUSES = ["running", "exited", "cancelled"] as const;
+export const BACKGROUND_JOB_STATUSES = BACKGROUND_COMMAND_STATUSES;
 
 export interface AgentHostToolCatalogEntry {
   name: string;

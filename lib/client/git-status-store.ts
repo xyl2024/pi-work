@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { isContentEqual } from "@/lib/client/shallowEqual";
 import type { GitDiffFile, GitFileStatus, GitStatusResponse } from "@/lib/shared/git-diff-types";
+import { gitSummaryKey } from "@/lib/shared/git-summary";
 import { cwdTopic } from "@/lib/shared/status-stream";
 import type { CwdStatus } from "@/lib/shared/status-stream-types";
 import { statusStream } from "./status-stream";
@@ -99,9 +100,7 @@ const desktopLoader: GitStatusLoader = async (cwd, force) => {
 let loader: GitStatusLoader = desktopLoader;
 
 function pushedSummary(cwd: string): string {
-  const git = statusStream.getSnapshot<CwdStatus>(cwdTopic(cwd))?.git;
-  if (!git) return "";
-  return `${git.branch ?? ""}\u0000${git.changedFiles}\u0000${git.additions}\u0000${git.deletions}`;
+  return gitSummaryKey(statusStream.getSnapshot<CwdStatus>(cwdTopic(cwd))?.git);
 }
 
 function trackPushedSummary(cwd: string): void {
