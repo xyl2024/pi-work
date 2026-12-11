@@ -10,7 +10,7 @@ services:
     network_mode: host
 
     volumes:
-      - ./volumes/pi_home:/root:rw
+      - ${PI_WORK_HOME_VOLUME:-../pi-work-volumes/pi_home}:/root:rw
 
     restart: unless-stopped
 
