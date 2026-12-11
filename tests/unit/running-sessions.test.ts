@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runningSessionsPayload } from "@/lib/shared/running-sessions";
+import { runningSessionsPayload, runningSessionsSnapshot } from "@/lib/shared/running-sessions";
 import type { SessionInfo } from "@/lib/shared/types";
 
 function session(id: string, patch: Partial<SessionInfo> = {}): SessionInfo {
@@ -60,5 +60,34 @@ describe("runningSessionsPayload", () => {
       "delta-012345",
     ]);
     expect(payload.active[1].cwd).toBe("");
+  });
+});
+
+describe("runningSessionsSnapshot", () => {
+  it("stays empty until the session topic delivers its first frame", () => {
+    const snapshot = runningSessionsSnapshot(undefined);
+
+    expect(snapshot.active).toEqual([]);
+    expect(snapshot.count).toBe(0);
+    expect(snapshot.byId.size).toBe(0);
+  });
+
+  it("turns the payload into the running flags and rows consumers read", () => {
+    const payload = runningSessionsPayload(
+      [
+        { id: "alpha", running: true },
+        { id: "beta", running: false },
+      ],
+      [session("alpha", { name: "Fix login redirect", cwd: "/home/me/web" })],
+    );
+
+    const snapshot = runningSessionsSnapshot(payload);
+
+    expect(snapshot.byId.get("alpha")).toBe(true);
+    expect(snapshot.byId.get("beta")).toBe(false);
+    expect(snapshot.count).toBe(1);
+    expect(snapshot.active).toEqual([
+      { id: "alpha", title: "Fix login redirect", cwd: "/home/me/web" },
+    ]);
   });
 });

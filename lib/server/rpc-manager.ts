@@ -50,7 +50,8 @@ import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-question
 import { celebrateTool } from "./celebrate-tool";
 import { piWorkUiTool } from "./pi-work-ui-tool";
 import { resolveMemoryInjectionForSession } from "./memory-injection";
-import { getRegistry } from "./session-registry";
+import { getRegistry, registerSessionRuntime, unregisterSessionRuntime } from "./session-registry";
+import { notifyStatus } from "./status-stream/events";
 import { subagentWebTools } from "./web-tools";
 import {
   composeAppendSystemPrompt,
@@ -612,6 +613,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   private updateRunningState(event: SessionEvent): void {
+    const before = this.isRunning();
     switch (event.type) {
       case "agent_start":
         this._running = true;
@@ -620,6 +622,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         this._running = false;
         break;
     }
+    if (this.isRunning() !== before) notifyStatus("session");
   }
 
   private resetIdleTimer(): void {
@@ -734,6 +737,7 @@ export class AgentSessionWrapper implements SessionRuntime {
           throw new Error("Agent is busy; wait for the current operation to finish before compacting.");
         }
         this.compactInFlight = true;
+        notifyStatus("session");
         try {
           const result = await this.inner.compact();
           log.info("manual compact completed", {
@@ -765,6 +769,7 @@ export class AgentSessionWrapper implements SessionRuntime {
           };
         } finally {
           this.compactInFlight = false;
+          notifyStatus("session");
         }
       }
 
@@ -1410,9 +1415,9 @@ export async function startRpcSession(
     }
 
     wrapper.onDestroy(() => {
-      registry.delete(realSessionId);
+      unregisterSessionRuntime(realSessionId);
     });
-    registry.set(realSessionId, wrapper);
+    registerSessionRuntime(realSessionId, wrapper);
 
     log.info("agent session started", {
       sessionId,

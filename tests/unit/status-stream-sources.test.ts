@@ -4,9 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createStatusSources } from "@/lib/server/status-stream/sources";
+import { createStatusBroadcaster } from "@/lib/server/status-stream/broadcaster";
 import { notifyStatus } from "@/lib/server/status-stream/events";
+import { getRegistry, registerSessionRuntime } from "@/lib/server/session-registry";
 import { createTask, recordRunEnd, recordRunStart } from "@/lib/server/scheduler/store";
-import type { GlobalStatus } from "@/lib/shared/status-stream-types";
+import type { GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
+import type { SessionRuntime } from "@/lib/shared/session-runtime";
 
 let dir: string;
 let savedDb: string | undefined;
@@ -26,6 +29,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  getRegistry().clear();
+  delete globalThis.__piSessions;
   resetSchedulerGlobals();
   if (savedDb === undefined) delete process.env.PI_WORK_SCHEDULER_DB;
   else process.env.PI_WORK_SCHEDULER_DB = savedDb;
@@ -41,11 +46,14 @@ async function snapshotOf(source: ReturnType<ReturnType<typeof createStatusSourc
   return (await source.snapshot()) as GlobalStatus;
 }
 
+function fakeRuntime(running: boolean): SessionRuntime {
+  return { isRunning: () => running, destroy: () => {} } as unknown as SessionRuntime;
+}
+
 describe("status sources", () => {
   it("refuses the topics no ticket has filled in yet", () => {
     const factory = createStatusSources();
 
-    expect(() => factory("session")).toThrow(/not implemented/);
     expect(() => factory("cwd:/work")).toThrow(/not implemented/);
   });
 
@@ -88,5 +96,22 @@ describe("status sources", () => {
     notifyStatus("global");
     expect(onChange).toHaveBeenCalledTimes(2);
     source.dispose();
+  });
+
+  it("pushes the running sessions as a snapshot first, then again on every registry change", async () => {
+    const broadcaster = createStatusBroadcaster(createStatusSources());
+    const frames: SessionStatus[] = [];
+    const stop = broadcaster.subscribe(["session"], (frame) => {
+      if (frame.type === "session") frames.push(frame.status);
+    });
+
+    await vi.waitFor(() => expect(frames).toEqual([{ sessions: [], active: [] }]));
+
+    registerSessionRuntime("alpha", fakeRuntime(true));
+
+    await vi.waitFor(() => expect(frames).toHaveLength(2));
+    expect(frames[1].active).toEqual([{ id: "alpha", title: "alpha", cwd: "" }]);
+
+    stop();
   });
 });
