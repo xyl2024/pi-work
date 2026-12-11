@@ -118,6 +118,7 @@ import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { usePendingPermissions } from "@/hooks/usePendingPermissions";
 import { EMPTY_GIT_SUMMARY } from "@/lib/shared/git-summary";
+import type { StatusBarSnapshot } from "@/lib/shared/status-bar-format";
 import {
   APP_TITLE,
   createDraftTabId,
@@ -1144,48 +1145,38 @@ export function AppShell() {
 
   const selectedSessionId = selectedSession?.id ?? null;
   const selectedCwd = selectedSession?.cwd ?? newSessionCwd ?? null;
-  const [statusBar, setStatusBar] = useState<ShellStatusBarData>({
-    os: "—",
-    shell: "—",
-    channels: 0,
-    git: EMPTY_GIT_SUMMARY,
-    today: { tokens: 0, cost: 0 },
-    session: null,
-  });
+  const [machine, setMachine] = useState<StatusBarSnapshot>({ os: "—", shell: "—", session: null });
   const { active: runningSessions } = useRunningSessions();
   const pushedCwdStatus = useCwdStatus(selectedCwd);
   const pushedGlobalStatus = useGlobalStatus();
-  const gitIsPushed = pushedCwdStatus !== undefined;
   const shellStatusBar: ShellStatusBarData = {
-    ...statusBar,
-    ...(pushedCwdStatus === undefined ? {} : { git: pushedCwdStatus.git }),
-    ...(pushedGlobalStatus === undefined
-      ? {}
-      : { today: pushedGlobalStatus.today, channels: pushedGlobalStatus.channels.connected }),
+    os: machine.os,
+    shell: machine.shell,
+    channels: pushedGlobalStatus?.channels.connected ?? 0,
+    git: pushedCwdStatus?.git ?? EMPTY_GIT_SUMMARY,
+    today: pushedGlobalStatus?.today ?? { tokens: 0, cost: 0 },
+    session: machine.session,
   };
 
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
       try {
-        const params = new URLSearchParams();
-        if (selectedCwd && !gitIsPushed) params.set("cwd", selectedCwd);
-        if (selectedSessionId) params.set("sessionId", selectedSessionId);
-        const query = params.toString();
-        const response = await fetch(`/api/status-bar${query ? `?${query}` : ""}`, { cache: "no-store" });
+        const query = selectedSessionId
+          ? `?sessionId=${encodeURIComponent(selectedSessionId)}`
+          : "";
+        const response = await fetch(`/api/status-bar${query}`, { cache: "no-store" });
         if (!response.ok) return;
-        const data = await response.json();
-        if (!cancelled) setStatusBar(data);
+        const data = (await response.json()) as StatusBarSnapshot;
+        if (!cancelled) setMachine(data);
       } catch {
       }
     };
     void refresh();
-    const timer = window.setInterval(refresh, 5000);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
     };
-  }, [selectedCwd, selectedSessionId, gitIsPushed]);
+  }, [selectedSessionId, pushedGlobalStatus]);
 
   const rightBarCtx: RightBarCtx = {
     rightPanelState,

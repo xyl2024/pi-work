@@ -158,6 +158,21 @@ describe("status sources", () => {
     source.dispose();
   });
 
+  it("re-reads the global snapshot on the fallback cadence while subscribed", async () => {
+    const source = createStatusSources({ fallbackPollMs: 10 })("global");
+    const onChange = vi.fn();
+    const stop = source.subscribe(onChange);
+
+    await vi.waitFor(() => expect(onChange.mock.calls.length).toBeGreaterThan(1));
+
+    stop();
+    const settled = onChange.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(onChange.mock.calls.length).toBe(settled);
+    source.dispose();
+  });
+
   it("pushes the running sessions as a snapshot first, then again on every registry change", async () => {
     const broadcaster = createStatusBroadcaster(createStatusSources());
     const frames: SessionStatus[] = [];

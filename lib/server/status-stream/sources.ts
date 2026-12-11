@@ -67,18 +67,29 @@ async function readGlobalStatus(): Promise<GlobalStatus> {
   };
 }
 
-function globalSource(): StatusSource<GlobalStatus> {
+function globalSource(options: StatusSourceOptions = {}): StatusSource<GlobalStatus> {
+  let listener: (() => void) | null = null;
+  const poll = createFallbackPoll({
+    intervalMs: options.fallbackPollMs ?? GLOBAL_FALLBACK_MS,
+    minGapMs: options.fallbackMinGapMs,
+    onChange: () => listener?.(),
+  });
+  const silence = () => {
+    poll.stop();
+    listener = null;
+  };
   return {
     snapshot: readGlobalStatus,
     subscribe: (onChange) => {
+      listener = onChange;
       const stopSignal = onStatusChange("global", onChange);
-      const timer = setInterval(onChange, GLOBAL_FALLBACK_MS);
+      poll.start();
       return () => {
         stopSignal();
-        clearInterval(timer);
+        silence();
       };
     },
-    dispose: () => {},
+    dispose: silence,
   };
 }
 
@@ -95,14 +106,14 @@ function sessionSource(): StatusSource<SessionStatus> {
   };
 }
 
-export interface CwdSourceOptions {
+export interface StatusSourceOptions {
   fallbackPollMs?: number;
   fallbackMinGapMs?: number;
 }
 
 export function createCwdSource(
   topic: `cwd:${string}`,
-  options: CwdSourceOptions = {},
+  options: StatusSourceOptions = {},
 ): StatusSource<CwdStatus> {
   const cwd = cwdOfTopic(topic);
   let forced = true;
@@ -140,15 +151,15 @@ export function createCwdSource(
   };
 }
 
-export function createStatusSources(): StatusSourceFactory {
+export function createStatusSources(options: StatusSourceOptions = {}): StatusSourceFactory {
   return (topic) => {
     switch (topic) {
       case "global":
-        return globalSource();
+        return globalSource(options);
       case "session":
         return sessionSource();
       default:
-        return createCwdSource(topic);
+        return createCwdSource(topic, options);
     }
   };
 }
