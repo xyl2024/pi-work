@@ -8,6 +8,7 @@ import { readGitSummary } from "@/lib/server/status-bar";
 import { summarize } from "@/lib/server/token-audit-store";
 import type { StatusSource, StatusSourceFactory } from "./broadcaster";
 import { onStatusChange } from "./events";
+import { createFallbackPoll } from "./fallback-poll";
 
 export const SCHEDULER_FINISHED_RUNS_LIMIT = 100;
 
@@ -50,21 +51,48 @@ function sessionSource(): StatusSource<SessionStatus> {
   };
 }
 
-function cwdSource(topic: `cwd:${string}`): StatusSource<CwdStatus> {
+export interface CwdSourceOptions {
+  fallbackPollMs?: number;
+  fallbackMinGapMs?: number;
+}
+
+export function createCwdSource(
+  topic: `cwd:${string}`,
+  options: CwdSourceOptions = {},
+): StatusSource<CwdStatus> {
   const cwd = cwdOfTopic(topic);
-  let fresh = true;
+  let forced = true;
+  let listener: (() => void) | null = null;
+  const poll = createFallbackPoll({
+    intervalMs: options.fallbackPollMs,
+    minGapMs: options.fallbackMinGapMs,
+    onChange: () => listener?.(),
+  });
+  const silence = () => {
+    poll.stop();
+    listener = null;
+  };
   return {
     snapshot: async () => {
-      const force = fresh;
-      fresh = false;
-      return { git: await readGitSummary(cwd, { force }) };
+      const force = forced;
+      forced = false;
+      const git = await readGitSummary(cwd, { force });
+      poll.noteFetch();
+      return { git };
     },
-    subscribe: (onChange) =>
-      onStatusChange(topic, () => {
-        fresh = true;
+    subscribe: (onChange) => {
+      listener = onChange;
+      const stopSignal = onStatusChange(topic, () => {
+        forced = true;
         onChange();
-      }),
-    dispose: () => {},
+      });
+      poll.start();
+      return () => {
+        stopSignal();
+        silence();
+      };
+    },
+    dispose: silence,
   };
 }
 
@@ -76,7 +104,7 @@ export function createStatusSources(): StatusSourceFactory {
       case "session":
         return sessionSource();
       default:
-        return cwdSource(topic);
+        return createCwdSource(topic);
     }
   };
 }
