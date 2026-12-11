@@ -7,16 +7,10 @@ import { useStatusTopicOf } from "@/lib/client/status-stream-hooks";
 import { cwdTopic } from "@/lib/shared/status-stream";
 import type { CwdStatus } from "@/lib/shared/status-stream-types";
 import { EMPTY_GIT_SUMMARY, type GitWorkingSummary } from "@/lib/shared/git-summary";
-import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
-
-export interface H5StatusBarSnapshot {
-  os: string;
-  shell: string;
-  session: SessionUsageSummary | null;
-}
+import type { StatusBarSnapshot } from "@/lib/shared/status-bar-format";
 
 export function h5StatusBarData(
-  snapshot: H5StatusBarSnapshot | null,
+  snapshot: StatusBarSnapshot | null,
   git: GitWorkingSummary | undefined,
 ): ShellStatusBarData {
   return {
@@ -33,8 +27,8 @@ function useH5StatusBarSnapshot(
   slug: string,
   instanceId: string,
   running: boolean,
-): H5StatusBarSnapshot | null {
-  const [snapshot, setSnapshot] = useState<H5StatusBarSnapshot | null>(null);
+): StatusBarSnapshot | null {
+  const [snapshot, setSnapshot] = useState<StatusBarSnapshot | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,7 +39,7 @@ function useH5StatusBarSnapshot(
           cache: "no-store",
         });
         if (!res.ok) return;
-        const body = (await res.json()) as H5StatusBarSnapshot;
+        const body = (await res.json()) as StatusBarSnapshot;
         if (!cancelled) setSnapshot(body);
       } catch {
       }

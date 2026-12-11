@@ -3,6 +3,12 @@ import type { SessionUsageSummary } from "./token-audit-types";
 
 export const EMPTY_READING = "—";
 
+export interface StatusBarSnapshot {
+  os: string;
+  shell: string;
+  session: SessionUsageSummary | null;
+}
+
 export type SessionUsageKey = "in" | "out" | "total" | "cost" | "cache" | "ttft" | "tps";
 
 export interface SessionUsageEntry {

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "@/components/ui/Toast";
+import { useSessionStatus } from "@/lib/client/status-stream-hooks";
 import { hasRunningSubagentTask, hasUnfinishedSubagentTask } from "@/lib/shared/subagent-task-duration";
+import type { SessionStatus } from "@/lib/shared/status-stream-types";
 import type { SubagentSessionStatsView, SubagentTaskSummary } from "@/lib/shared/types";
 import { PopoverPortal, useDismissableLayer } from "@/components/ui/popover";
 import { useOptionalConfirm } from "@/components/ui/ConfirmDialog";
@@ -88,14 +90,20 @@ export function SubagentSessionsButton({
 
   const hasUnfinishedTask = hasUnfinishedSubagentTask(tasks);
   const hasRunningTask = hasRunningSubagentTask(tasks);
+  const sessionStatus = useSessionStatus();
+  const sessionFramesRef = useRef<SessionStatus | undefined>(undefined);
 
   useEffect(() => {
+    if (sessionStatus === undefined || sessionFramesRef.current === sessionStatus) return;
+    sessionFramesRef.current = sessionStatus;
     if (!parentSessionId || (!hasUnfinishedTask && !open)) return;
-    const timer = setInterval(() => {
-      void loadTasks();
-    }, 5_000);
-    return () => clearInterval(timer);
-  }, [hasUnfinishedTask, loadTasks, open, parentSessionId]);
+    void loadTasks();
+  }, [hasUnfinishedTask, loadTasks, open, parentSessionId, sessionStatus]);
+
+  useEffect(() => {
+    if (!open || !parentSessionId) return;
+    void loadTasks();
+  }, [loadTasks, open, parentSessionId]);
 
   const handleDismiss = useCallback(() => {
     setOpen(false);

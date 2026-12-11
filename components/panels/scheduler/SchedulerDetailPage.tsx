@@ -15,14 +15,13 @@ import { formatRelative } from "@/components/scheduler/utils";
 import { isOnceTaskDone } from "@/lib/shared/cron-human";
 import { useNow } from "@/components/scheduler/useNow";
 import { fetchTaskRuns, fetchWechatChannels } from "@/lib/client/scheduler-io";
-import { schedulerPollDelayMs } from "@/lib/shared/scheduler-cadence";
+import { useGlobalStatus } from "@/lib/client/status-stream-hooks";
 import { resolveSchedulerRunSelection } from "@/lib/shared/scheduler-runs";
 import {
   openSchedulerForm,
   removeSchedulerTask,
   schedulerPanel,
   setSchedulerRunSelected,
-  setSchedulerRunsVisible,
   toggleSchedulerTask,
   triggerSchedulerTaskNow,
   useSchedulerPanel,
@@ -68,6 +67,8 @@ export function SchedulerDetailPage({
   const [runFilter, setRunFilter] = useState<RunFilter>("all");
   const [channelMeta, setChannelMeta] = useState<ChannelMeta | null>(null);
 
+  const pushedGlobalStatus = useGlobalStatus();
+
   const loadRuns = useCallback(async () => {
     setRunsLoading(true);
     try {
@@ -86,34 +87,11 @@ export function SchedulerDetailPage({
   useEffect(() => {
     setRuns([]);
     setRunFilter("all");
+  }, [taskId]);
+
+  useEffect(() => {
     void loadRuns();
-  }, [taskId, loadRuns]);
-
-  useEffect(() => {
-    setSchedulerRunsVisible(true);
-    return () => setSchedulerRunsVisible(false);
-  }, []);
-
-  useEffect(() => {
-    const delay = schedulerPollDelayMs({
-      runsVisible: runs.some((run) => run.status === "running"),
-      hidden: typeof document !== "undefined" && document.hidden,
-    });
-    if (delay === null) return;
-    const timer = setTimeout(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      void loadRuns();
-    }, delay);
-    return () => clearTimeout(timer);
-  }, [runs, loadRuns]);
-
-  useEffect(() => {
-    const onVisibility = () => {
-      if (typeof document !== "undefined" && !document.hidden) void loadRuns();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [loadRuns]);
+  }, [taskId, loadRuns, pushedGlobalStatus]);
 
   useEffect(() => {
     let alive = true;
