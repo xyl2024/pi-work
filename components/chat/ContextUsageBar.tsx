@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import type { SessionStats } from "@/hooks/sessionUiStore";

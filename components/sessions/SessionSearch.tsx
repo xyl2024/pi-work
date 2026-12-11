@@ -91,7 +91,7 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
 
   useEffect(() => {
     return () => {
-      debounceRef.current && clearTimeout(debounceRef.current);
+      if (debounceRef.current !== null) clearTimeout(debounceRef.current);
       abortRef.current?.abort();
     };
   }, []);
@@ -146,7 +146,7 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
   const handleInputChange = useCallback(
     (value: string) => {
       setQuery(value);
-      debounceRef.current && clearTimeout(debounceRef.current);
+      if (debounceRef.current !== null) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => performSearch(value), DEBOUNCE_MS);
     },
     [performSearch],

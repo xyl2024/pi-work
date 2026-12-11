@@ -54,7 +54,7 @@
     "build:agent-host": "node scripts/build-agent-host.mjs",
     "postinstall": "node scripts/copy-pdf-worker.mjs",
     "start": "next start -p 30141",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --max-warnings=0",
     "format": "prettier --write \"**/*.{ts,tsx,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,css}\"",
     "test": "vitest run",
@@ -133,6 +133,7 @@
     "pre-commit": "pnpm exec lint-staged"
   },
   "lint-staged": {
+    "*.{ts,tsx}": "eslint --fix --cache --max-warnings=0 --no-warn-ignored",
     "*.{ts,tsx,css}": "prettier --write"
   }
 }

@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   isPathAllowed: vi.fn(() => true),
   getAllowedRoots: vi.fn(async () => [] as string[]),
   sendTyping: vi.fn(async () => {}),
-  sendTextMessage: vi.fn(async (_message: { text: string; to: string }) => {}),
+  sendTextMessage: vi.fn<(message: { text: string; to: string }) => Promise<void>>(async () => {}),
   newClientId: vi.fn(() => "client-1"),
   logSessionEvent: vi.fn(),
 }));
