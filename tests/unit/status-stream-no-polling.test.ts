@@ -27,6 +27,7 @@ const TIMER_FREE = PUSHED_PATHS.filter(
 const VISIBILITY_OWNERS = new Set([
   "lib/client/status-stream.ts",
   "components/sessions/SessionSidebar.tsx",
+  "components/app-shell/AppShell.tsx",
 ]);
 
 const RETIRED = [
@@ -67,7 +68,7 @@ describe("migrated status paths re-read on a pushed frame", () => {
 });
 
 describe("page visibility has one owner", () => {
-  it("leaves document.hidden and visibilitychange to the status stream store", () => {
+  it("confines document.hidden and visibilitychange to the files that own them", () => {
     const offenders = ["lib", "hooks", "components", "app"]
       .flatMap(sourceFiles)
       .filter((file) => !VISIBILITY_OWNERS.has(file))

@@ -1159,22 +1159,41 @@ export function AppShell() {
   };
 
   useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      try {
-        const query = selectedSessionId
-          ? `?sessionId=${encodeURIComponent(selectedSessionId)}`
-          : "";
-        const response = await fetch(`/api/status-bar${query}`, { cache: "no-store" });
-        if (!response.ok) return;
-        const data = (await response.json()) as StatusBarSnapshot;
-        if (!cancelled) setMachine(data);
-      } catch {
-      }
+    let active: AbortController | null = null;
+    const refresh = () => {
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      const query = selectedSessionId
+        ? `?sessionId=${encodeURIComponent(selectedSessionId)}`
+        : "";
+      void (async () => {
+        try {
+          const response = await fetch(`/api/status-bar${query}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (!response.ok) return;
+          const data = (await response.json()) as StatusBarSnapshot;
+          if (active === controller) setMachine(data);
+        } catch {
+        }
+      })();
     };
-    void refresh();
+    const onVisibility = () => {
+      if (document.hidden) {
+        active?.abort();
+        active = null;
+        return;
+      }
+      refresh();
+    };
+    refresh();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      active?.abort();
+      active = null;
     };
   }, [selectedSessionId, pushedGlobalStatus]);
 
