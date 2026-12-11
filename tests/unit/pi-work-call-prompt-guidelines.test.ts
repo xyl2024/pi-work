@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { piWorkCallTool } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkCallTool, PI_WORK_CALL_DESCRIPTION } from "@/lib/server/self-tools/pi-work-call";
 import { PLATFORM_CAPABILITIES } from "@/lib/server/self-tools/platform-capabilities";
 
 const guidelinesOf = (name: keyof typeof PLATFORM_CAPABILITIES): string =>
@@ -23,10 +23,14 @@ describe("工具级提示文本", () => {
     expect(mentions(snippet, "search", "call")).toBe(true);
   });
 
-  it("描述里不再有扁平动作的长篇说明，只剩开场一句与能力清单", () => {
-    const lines = piWorkCallTool.description.split("\n");
-    expect(lines).toHaveLength(1 + 12);
-    expect(mentions(lines[0], "search", "call")).toBe(true);
+  it("描述只有开场说明与指路 search 两句，不再逐条列出能力", () => {
+    expect(piWorkCallTool.description).toBe(PI_WORK_CALL_DESCRIPTION);
+    const [header, pointer] = piWorkCallTool.description.split("\n");
+    expect(mentions(header, "Pi Work platform capabilities", "search", "call", "arguments")).toBe(true);
+    expect(mentions(pointer, "`search` with no query", "list every platform capability")).toBe(true);
+    for (const name of Object.keys(PLATFORM_CAPABILITIES)) {
+      expect(piWorkCallTool.description, name).not.toContain(name);
+    }
   });
 });
 
@@ -72,5 +76,13 @@ describe("使用纪律挂在各自的能力上", () => {
     expect(mentions(guidelines, "list_channels", "cannot be invented")).toBe(true);
     expect(mentions(guidelines, "repeat the channel", "cannot be unsent")).toBe(true);
     expect(mentions(guidelines, "own reply")).toBe(true);
+  });
+
+  it("发钉钉面：先复述收件人与正文，收不回，多候选停下问人", () => {
+    const guidelines = guidelinesOf("send_dingtalk_message");
+    expect(mentions(guidelines, "repeat the recipient and the body", "cannot be unsent")).toBe(true);
+    expect(mentions(guidelines, "let the user choose", "never pick one yourself")).toBe(true);
+    expect(mentions(guidelines, "no such target")).toBe(true);
+    expect(mentions(guidelines, "never build `dws` commands in bash")).toBe(true);
   });
 });

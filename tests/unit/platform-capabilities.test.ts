@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
 import { piWorkCallTool, runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
-import { PLATFORM_CAPABILITIES, PLATFORM_CAPABILITY_NAMES } from "@/lib/server/self-tools/platform-capabilities";
+import { DINGTALK_SHARED_GUIDELINES } from "@/lib/server/self-tools/dingtalk-actions";
+import {
+  PLATFORM_CAPABILITIES,
+  PLATFORM_CAPABILITY_NAMES,
+  PLATFORM_SHARED_GUIDELINES,
+} from "@/lib/server/self-tools/platform-capabilities";
 import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "@/lib/server/self-tools/wechat-limits";
 
 interface SchemaNode {
@@ -36,9 +41,9 @@ function schemaViolations(
 }
 
 const descriptionLines = piWorkCallTool.description.split("\n");
-const capabilityLines = descriptionLines.filter((line) => /^[a-z][a-z_]* — /.test(line));
-const describedNames = capabilityLines.map((line) => line.split(" — ")[0]);
-const summaryLine = (name: string) => capabilityLines.find((line) => line.startsWith(`${name} — `)) ?? "";
+const capabilityNamesInDescription = PLATFORM_CAPABILITY_NAMES.filter((name) =>
+  new RegExp(`\\b${name}\\b`).test(piWorkCallTool.description),
+);
 
 describe("平台能力注册表", () => {
   it("每个平台能力都登记了唯一的名字、摘要、检索词与执行函数", () => {
@@ -78,40 +83,53 @@ describe("平台能力注册表", () => {
     expect(pattern.test("wxid_alice")).toBe(false);
   });
 
-  it("工具描述里列出的名字集合与注册表键集合完全一致", () => {
-    expect(new Set(describedNames)).toEqual(new Set(PLATFORM_CAPABILITY_NAMES));
-    expect(describedNames).toHaveLength(PLATFORM_CAPABILITY_NAMES.length);
-  });
-
-  it("工具描述一行一个能力，名字与半句摘要都从注册表派生", () => {
+  it("工具描述不再逐条列出能力，只留一句指路的话", () => {
+    expect(piWorkCallTool.description).toMatch(/search/);
+    expect(piWorkCallTool.description).not.toMatch(/^[a-z][a-z_]* — /m);
     for (const name of PLATFORM_CAPABILITY_NAMES) {
-      expect(piWorkCallTool.description).toContain(`${name} — ${PLATFORM_CAPABILITIES[name].summary}`);
+      expect(piWorkCallTool.description).not.toContain(PLATFORM_CAPABILITIES[name].summary);
     }
   });
 
-  it("工具描述在 900 字符以内，开场说明在清单之前", () => {
+  it("工具描述里一个能力名也不出现", () => {
+    expect(capabilityNamesInDescription).toEqual([]);
+  });
+
+  it("工具描述在 900 字符以内，开场说明点到 search 与 call", () => {
     expect(piWorkCallTool.description.length).toBeLessThanOrEqual(DESCRIPTION_LIMIT);
     expect(descriptionLines[0]).toMatch(/search/i);
     expect(descriptionLines[0]).toMatch(/call/i);
   });
 
   it("有真实外部副作用的能力在摘要行里明写", () => {
-    expect(summaryLine("send_wechat_message")).toMatch(/cannot be unsent/);
-    expect(summaryLine("change_scheduled_task")).toMatch(/writes immediately/);
+    expect(PLATFORM_CAPABILITIES.send_wechat_message.summary).toMatch(/cannot be unsent/);
+    expect(PLATFORM_CAPABILITIES.send_dingtalk_message.summary).toMatch(/cannot be unsent/);
+    expect(PLATFORM_CAPABILITIES.change_scheduled_task.summary).toMatch(/writes immediately/);
   });
 
-  it("每条纪律都挂在某个能力上，唯一共用的只有查目录那条", () => {
-    const attached = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].guidelines);
+  it("每条纪律都挂在某个能力上，跨能力重复的只允许来自显式导出的共用集合", () => {
     for (const name of PLATFORM_CAPABILITY_NAMES) {
       for (const guideline of PLATFORM_CAPABILITIES[name].guidelines) {
         expect(guideline.trim().length, name).toBeGreaterThan(0);
         expect(guideline, name).not.toContain("\n");
       }
     }
-    const repeated = attached.filter((guideline, index) => attached.indexOf(guideline) !== index);
-    expect(new Set(repeated).size).toBe(1);
-    expect(PLATFORM_CAPABILITIES.list_tools.guidelines).toContain(repeated[0]);
-    expect(attached.length).toBeGreaterThan(0);
+
+    const shared = new Set<string>([...PLATFORM_SHARED_GUIDELINES, ...DINGTALK_SHARED_GUIDELINES]);
+    const owners = new Map<string, string[]>();
+    for (const name of PLATFORM_CAPABILITY_NAMES) {
+      for (const guideline of new Set(PLATFORM_CAPABILITIES[name].guidelines)) {
+        owners.set(guideline, [...(owners.get(guideline) ?? []), name]);
+      }
+    }
+
+    for (const [guideline, names] of owners) {
+      if (names.length === 1) continue;
+      expect(shared.has(guideline), `${names.join(", ")}: ${guideline}`).toBe(true);
+    }
+    for (const guideline of shared) {
+      expect(owners.get(guideline)?.length ?? 0, guideline).toBeGreaterThan(1);
+    }
   });
 
   it("顶层 action 只有 search 与 call，扁平字段全部消失", () => {

@@ -9,6 +9,21 @@ import {
   type SendWechatMessageDetails,
 } from "./channel-actions";
 import {
+  findDingtalkTarget,
+  FIND_DINGTALK_TARGET_GUIDELINES,
+  sendDingtalkMessage,
+  SEND_DINGTALK_MESSAGE_GUIDELINES,
+  MAX_DINGTALK_TEXT,
+  type DingtalkActionDeps,
+  type DingtalkSendDetails,
+  type DingtalkTargetDetails,
+} from "./dingtalk-actions";
+import {
+  readDingtalkMessages,
+  READ_DINGTALK_MESSAGES_GUIDELINES,
+  type DingtalkReadDetails,
+} from "./dingtalk-read-actions";
+import {
   getScheduledTask,
   listModels,
   listScheduledTasks,
@@ -63,6 +78,9 @@ export type PiWorkCallDetails =
   | ChangeScheduledTaskDetails
   | ListChannelsDetails
   | SendWechatMessageDetails
+  | DingtalkTargetDetails
+  | DingtalkReadDetails
+  | DingtalkSendDetails
   | PiWorkCallErrorDetails;
 
 export interface PiWorkCallResult {
@@ -85,6 +103,7 @@ export interface PlatformCapabilityContext {
   scheduler: SchedulerCapability;
   turn: PiWorkCallTurn;
   channels: ChannelActionDeps;
+  dingtalk: DingtalkActionDeps;
 }
 
 export interface PlatformCapability {
@@ -121,6 +140,8 @@ const GUIDELINE_RECIPIENT_FROM_USER =
   "Ask the user to name who receives a WeChat message and repeat the channel, the recipient and the text once before sending — the message lands on a real phone and cannot be unsent.";
 const GUIDELINE_NO_RELAY_OWN_REPLY =
   "Do not relay a turn's own reply through send_wechat_message: a WeChat-originated session already answers its user, and the tool is for messages the user asked you to deliver out of band.";
+
+export const PLATFORM_SHARED_GUIDELINES: readonly string[] = [GUIDELINE_LOOK_UP_BEFORE_GUESSING];
 
 const WECHAT_RECIPIENT_PATTERN = `^.+${WECHAT_USER_SUFFIX.replace(/\./g, "\\.")}$`;
 
@@ -416,6 +437,217 @@ export const PLATFORM_CAPABILITIES = {
     guidelines: [GUIDELINE_LIST_CHANNELS_FIRST, GUIDELINE_RECIPIENT_FROM_USER, GUIDELINE_NO_RELAY_OWN_REPLY],
     run: (args, { channels, turn }) => sendWechatMessage(args, channels, turn.sessionId),
   }),
+  find_dingtalk_target: definePlatformCapability<{
+    target?: string;
+    query?: string;
+    limit?: number;
+    cursor?: string;
+  }>({
+    summary:
+      "finds DingTalk people, groups or one conversation's profile and members (`target`, `query`) — read-only",
+    keywords: [
+      "dingtalk",
+      "ding",
+      "person",
+      "contact",
+      "group",
+      "conversation",
+      "members",
+      "userId",
+      "openConversationId",
+      "钉钉",
+      "找人",
+      "找群",
+      "群成员",
+      "通讯录",
+      "会话",
+    ],
+    parameters: Type.Object(
+      {
+        target: Type.Optional(
+          Type.Union(
+            [
+              Type.Literal("person"),
+              Type.Literal("group"),
+              Type.Literal("conversation"),
+            ],
+            {
+              description:
+                "'person' searches the contact directory by name, 'group' searches the groups the user belongs to by name, 'conversation' reads one conversation's profile and members.",
+            },
+          ),
+        ),
+        query: Type.Optional(
+          Type.String({
+            minLength: 1,
+            description:
+              "The name to look up; for 'conversation' either an openConversationId returned earlier or a group name to resolve first.",
+          }),
+        ),
+        limit: Type.Optional(
+          Type.Integer({
+            minimum: 1,
+            maximum: 50,
+            default: 20,
+            description: "How many candidates or members to return (1-50, default 20).",
+          }),
+        ),
+        cursor: Type.Optional(
+          Type.String({
+            description:
+              "conversation only: the nextCursor from a previous call, to read the next page of members.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    guidelines: FIND_DINGTALK_TARGET_GUIDELINES,
+    run: (args, { dingtalk }) => findDingtalkTarget(args, dingtalk),
+  }),
+  read_dingtalk_messages: definePlatformCapability<{
+    read?: string;
+    target?: string;
+    since?: string;
+    until?: string;
+    limit?: number;
+    cursor?: string;
+  }>({
+    summary:
+      "reads who you are, your @-mentions, unread conversations, one conversation's history, keyword hits or group members (`read`) — read-only, one page",
+    keywords: [
+      "dingtalk",
+      "messages",
+      "read",
+      "mentions",
+      "at me",
+      "unread",
+      "history",
+      "search messages",
+      "who am i",
+      "group members",
+      "钉钉",
+      "读消息",
+      "@我",
+      "未读",
+      "聊天记录",
+      "搜消息",
+      "我是谁",
+      "群成员",
+    ],
+    parameters: Type.Object(
+      {
+        read: Type.Optional(
+          Type.Union(
+            [
+              Type.Literal("identity"),
+              Type.Literal("mentions"),
+              Type.Literal("unread"),
+              Type.Literal("history"),
+              Type.Literal("search"),
+              Type.Literal("members"),
+            ],
+            {
+              description:
+                "'identity' reads the signed-in account and its org, 'mentions' reads messages that @-mention you, 'unread' lists conversations with unread messages, 'history' reads one conversation's messages, 'search' finds messages by keyword, 'members' lists one group's members.",
+            },
+          ),
+        ),
+        target: Type.Optional(
+          Type.String({
+            minLength: 1,
+            description:
+              "The keyword for 'search'; for 'history' and 'members' either an openConversationId returned earlier or a group name to resolve first. Not used by the other reads.",
+          }),
+        ),
+        since: Type.Optional(
+          Type.String({
+            description:
+              "ISO-8601 lower time bound for 'mentions' and 'search'; for 'history' it reads forward from this moment instead of reading back.",
+          }),
+        ),
+        until: Type.Optional(
+          Type.String({
+            description:
+              "ISO-8601 upper time bound for 'mentions' and 'search'; for 'history' it reads back from this moment. 'history' takes `since` or `until`, never both.",
+          }),
+        ),
+        limit: Type.Optional(
+          Type.Integer({
+            minimum: 1,
+            maximum: 50,
+            default: 20,
+            description: "How many messages, conversations or members to return (1-50, default 20).",
+          }),
+        ),
+        cursor: Type.Optional(
+          Type.String({
+            description:
+              "The nextCursor from a previous call of the same read, to fetch the next page; omit it to read the first page.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    guidelines: READ_DINGTALK_MESSAGES_GUIDELINES,
+    run: (args, { dingtalk }) => readDingtalkMessages(args, dingtalk),
+  }),
+  send_dingtalk_message: definePlatformCapability<{
+    target?: string;
+    recipient?: string;
+    text?: string;
+    markdown?: boolean;
+  }>({
+    summary: "sends a real DingTalk message to a person or group — arrives at once, cannot be unsent",
+    keywords: [
+      "dingtalk",
+      "ding",
+      "send",
+      "message",
+      "notify",
+      "direct message",
+      "group chat",
+      "钉钉",
+      "发钉钉",
+      "发送消息",
+      "发通知",
+      "单聊",
+      "群聊",
+    ],
+    parameters: Type.Object(
+      {
+        target: Type.Optional(
+          Type.Union([Type.Literal("person"), Type.Literal("group")], {
+            description:
+              "'person' delivers to one person's single chat, 'group' delivers into one group chat.",
+          }),
+        ),
+        recipient: Type.Optional(
+          Type.String({
+            minLength: 1,
+            description:
+              "Who receives it: for 'person' a userId, an openDingTalkId, or a name looked up in the contact directory; for 'group' an openConversationId or a group name. A name that matches several people or groups comes back as candidates and nothing is sent.",
+          }),
+        ),
+        text: Type.Optional(
+          Type.String({
+            minLength: 1,
+            maxLength: MAX_DINGTALK_TEXT,
+            description: `The message body, sent verbatim over stdin at most ${MAX_DINGTALK_TEXT} chars; line breaks and Markdown survive.`,
+          }),
+        ),
+        markdown: Type.Optional(
+          Type.Boolean({
+            default: true,
+            description:
+              "Send as Markdown (default true) so headings, lists and tables render; false sends plain text.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    guidelines: SEND_DINGTALK_MESSAGE_GUIDELINES,
+    run: (args, { dingtalk }) => sendDingtalkMessage(args, dingtalk),
+  }),
 } satisfies Record<string, PlatformCapability>;
 
 export type PlatformCapabilityName = keyof typeof PLATFORM_CAPABILITIES;
@@ -425,5 +657,3 @@ export const PLATFORM_CAPABILITY_NAMES = Object.keys(PLATFORM_CAPABILITIES) as P
 export function platformCapabilitySummaryLine(name: PlatformCapabilityName): string {
   return `${name} — ${PLATFORM_CAPABILITIES[name].summary}`;
 }
-
-export const PLATFORM_CAPABILITY_CATALOG = PLATFORM_CAPABILITY_NAMES.map(platformCapabilitySummaryLine).join("\n");

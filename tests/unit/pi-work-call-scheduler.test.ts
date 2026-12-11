@@ -163,7 +163,11 @@ describe("runPiWorkCall 的定时任务动作", () => {
     expect(result.content[0].text).toContain("Error: not_found:");
   });
 
-  it("工具描述与 prompt snippet 覆盖平台能力面", () => {
+  it("能力清单改由 search 提供，工具描述与 prompt snippet 只指路", async () => {
+    expect(piWorkCallTool.description).toContain("search");
+    expect(piWorkCallTool.promptSnippet).toContain("search");
+    expect(piWorkCallTool.promptSnippet).toContain("call");
+    const result = await runPiWorkCall({ action: "search" });
     for (const action of [
       "list_scheduled_tasks",
       "get_scheduled_task",
@@ -173,9 +177,7 @@ describe("runPiWorkCall 的定时任务动作", () => {
       "list_tools",
       "change_scheduled_task",
     ]) {
-      expect(piWorkCallTool.description).toContain(action);
+      expect(result.content[0].text).toContain(action);
     }
-    expect(piWorkCallTool.promptSnippet).toContain("search");
-    expect(piWorkCallTool.promptSnippet).toContain("call");
   });
 });

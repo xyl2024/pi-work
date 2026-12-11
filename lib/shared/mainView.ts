@@ -5,6 +5,7 @@ export interface MainViewParams {
   modelsConfig: undefined;
   skills: undefined;
   channels: undefined;
+  dingtalk: undefined;
   tokens: undefined;
   memory: undefined;
   openManagement: undefined;
@@ -71,9 +72,20 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
       },
     ],
   },
+  dingtalk: {
+    kind: "dingtalk",
+    navPriority: 5,
+    labelKey: "DingTalk connections",
+    commands: [
+      {
+        labelKey: "Open DingTalk connections",
+        keywords: ["dingtalk", "ding", "dws", "connection", "connections", "钉钉", "钉钉连接", "连接"],
+      },
+    ],
+  },
   tokens: {
     kind: "tokens",
-    navPriority: 5,
+    navPriority: 6,
     labelKey: "Token audit",
     commands: [
       {
@@ -84,7 +96,7 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
   },
   memory: {
     kind: "memory",
-    navPriority: 6,
+    navPriority: 7,
     labelKey: "Memory management",
     commands: [
       {
@@ -95,7 +107,7 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
   },
   openManagement: {
     kind: "openManagement",
-    navPriority: 7,
+    navPriority: 8,
     labelKey: "Open management",
     commands: [
       {
@@ -117,7 +129,7 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
   },
   mcp: {
     kind: "mcp",
-    navPriority: 8,
+    navPriority: 9,
     labelKey: "MCP services",
     commands: [
       {

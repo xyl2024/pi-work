@@ -83,6 +83,11 @@ export const PaletteIcon = (props: IconProps) => <Icon {...props}><path d="M12 3
 export const VolumeIcon = (props: IconProps) => <Icon {...props}><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></Icon>;
 export const KeyIcon = (props: IconProps) => <Icon {...props}><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 4l3 3M14 6l3 3" /></Icon>;
 export const SteerIcon = (props: IconProps) => <Icon {...props}><line x1="3" y1="12" x2="12" y2="12" /><polyline points="9 8 13 12 9 16" /><line x1="19" y1="4" x2="19" y2="20" /></Icon>;
+export const DingTalkIcon = (props: IconProps) => (
+  <Icon {...props} viewBox="0 0 24 24" fill="currentColor" stroke="none">
+    <path d="M13.7 2.2 3.3 13.5a.9.9 0 0 0 .67 1.5h4.9l-1.6 6.5a.8.8 0 0 0 1.4.64l9.4-11.3a.9.9 0 0 0-.69-1.46h-5.1l2.4-6.5a.8.8 0 0 0-1.38-.68Z" />
+  </Icon>
+);
 export const WeChatIcon = (props: IconProps) => (
   <Icon {...props} viewBox="0 0 35 35" fill="currentColor" stroke="none">
     <path d="M29.81,31.3a2,2,0,0,1-.34,0l-2.81-.54a11.53,11.53,0,0,1-2.41.25c-5.7,0-10.34-4.17-10.34-9.29s4.64-9.29,10.34-9.29S34.6,16.57,34.6,21.69A8.76,8.76,0,0,1,31.82,28l-.17,1.62h0a1.85,1.85,0,0,1-1.84,1.66Zm-3.24-.59h0Zm.17,0Zm3.82-1.18h0Zm-3.91-1a2,2,0,0,1,.34,0L29.5,29l.14-1.37a1.83,1.83,0,0,1,.58-1.15,6.58,6.58,0,0,0,2.18-4.82c0-3.91-3.65-7.09-8.15-7.09s-8.14,3.18-8.14,7.09,3.65,7.09,8.14,7.09a9,9,0,0,0,2-.22A1.72,1.72,0,0,1,26.65,28.52Z" />
