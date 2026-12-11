@@ -83,6 +83,7 @@ describe("agent host protocol codec", () => {
       { type: "response", id: "8", ok: false, error: { code: "not_implemented", message: "no" } },
       eventFrame({ type: "agent_start" }),
       { type: "host_status", status: "idle", at: 1 },
+      { type: "global_status", signal: "token_audit", at: 1 },
     ];
     for (const frame of frames) {
       expect(roundTrip(frame)).toEqual(frame);
@@ -166,6 +167,24 @@ describe("agent host protocol codec", () => {
     expect(decodeAgentHostFrame('{"type":"telepathy","id":"1"}')).toMatchObject({
       ok: false,
       reason: "unknown_type",
+    });
+  });
+
+  it("decodes a global frame that carries no session and no request id", () => {
+    expect(decodeAgentHostFrame('{"type":"global_status","signal":"token_audit","at":42}')).toEqual({
+      ok: true,
+      frame: { type: "global_status", signal: "token_audit", at: 42 },
+    });
+  });
+
+  it("reports a global frame with a signal the protocol does not know as malformed", () => {
+    expect(decodeAgentHostFrame('{"type":"global_status","signal":"weather","at":1}')).toMatchObject({
+      ok: false,
+      reason: "malformed",
+    });
+    expect(decodeAgentHostFrame('{"type":"global_status","at":1}')).toMatchObject({
+      ok: false,
+      reason: "malformed",
     });
   });
 

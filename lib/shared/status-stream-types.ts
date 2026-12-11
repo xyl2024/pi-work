@@ -9,6 +9,12 @@ export interface SchedulerStatus {
 
 export interface GlobalStatus {
   scheduler: SchedulerStatus;
+  today: GlobalTodayUsage;
+}
+
+export interface GlobalTodayUsage {
+  tokens: number;
+  cost: number;
 }
 
 export type SessionStatus = RunningSessionsPayload;

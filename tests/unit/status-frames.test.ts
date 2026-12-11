@@ -11,7 +11,10 @@ import {
 } from "@/lib/shared/status-stream";
 import type { CwdStatus, GlobalStatus } from "@/lib/shared/status-stream-types";
 
-const GLOBAL_STATUS: GlobalStatus = { scheduler: { running: 1, finished: [{ status: "success", endedAt: 5 }] } };
+const GLOBAL_STATUS: GlobalStatus = {
+  scheduler: { running: 1, finished: [{ status: "success", endedAt: 5 }] },
+  today: { tokens: 0, cost: 0 },
+};
 const CWD_STATUS: CwdStatus = { git: { branch: "main", changedFiles: 2, additions: 3, deletions: 4 } };
 
 describe("status topics", () => {

@@ -5,10 +5,19 @@ import { countRunningRuns, listRecentFinishedRuns } from "@/lib/server/scheduler
 import { listRunningRpcSessions } from "@/lib/server/session-registry";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { readGitSummary } from "@/lib/server/status-bar";
+import { summarize } from "@/lib/server/token-audit-store";
 import type { StatusSource, StatusSourceFactory } from "./broadcaster";
 import { onStatusChange } from "./events";
 
 export const SCHEDULER_FINISHED_RUNS_LIMIT = 100;
+
+function readTodayUsage(): GlobalStatus["today"] {
+  const totals = summarize("today", "none").totals;
+  return {
+    tokens: totals.inputTokens + totals.outputTokens + totals.cacheReadTokens + totals.cacheWriteTokens,
+    cost: totals.costTotal,
+  };
+}
 
 function readGlobalStatus(): GlobalStatus {
   return {
@@ -16,6 +25,7 @@ function readGlobalStatus(): GlobalStatus {
       running: countRunningRuns(),
       finished: listRecentFinishedRuns(SCHEDULER_FINISHED_RUNS_LIMIT),
     },
+    today: readTodayUsage(),
   };
 }
 

@@ -38,10 +38,20 @@ export function installMotherActionHandlers(
   deps: AgentHostMotherActionDeps = {},
 ): () => void {
   return link.onFrame((frame) => {
-    if (frame.type !== "command" || frame.command.kind !== "action") return;
-    const command = frame.command;
-    if (!isMotherSideAction(command)) return;
-    void handle(link, frame, command, deps);
+    switch (frame.type) {
+      case "command": {
+        if (frame.command.kind !== "action") return;
+        const command = frame.command;
+        if (!isMotherSideAction(command)) return;
+        void handle(link, frame, command, deps);
+        return;
+      }
+      case "event":
+      case "global_status":
+      case "host_status":
+      case "response":
+        return;
+    }
   });
 }
 

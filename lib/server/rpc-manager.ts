@@ -35,6 +35,7 @@ import type { SkillSource } from "@/lib/shared/expand-skill-commands";
 import path from "node:path";
 
 import { recordCall } from "./token-audit-store";
+import { announceTokenUsage } from "./agent-host/global-signal";
 import { getAuditModelRuntime, installLlmFetchAudit, runWithLlmAuditContext } from "./llm-audit";
 import type { LlmAuditSource } from "../shared/llm-audit-types";
 import type { ModelCallCommandOptions } from "../shared/token-audit-types";
@@ -1289,6 +1290,7 @@ export async function startRpcSession(
                 durationMs: Math.max(0, hookAt - finalizedAt),
                 error: msg.stopReason === "error" ? (msg.errorMessage ?? "error") : null,
               });
+              announceTokenUsage();
             } catch (e) {
               log.warn("token-audit record failed", {
                 sessionId: capturedSessionId,

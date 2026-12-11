@@ -113,7 +113,7 @@ import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { MainViewPopProvider, type MainViewPopHandler } from "@/components/main-view/MainViewPop";
 import type { OverlayLayerId, OverlayOpenState } from "@/lib/shared/overlay-layers";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
-import { useCwdStatus } from "@/lib/client/status-stream-hooks";
+import { useCwdStatus, useGlobalStatus } from "@/lib/client/status-stream-hooks";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { usePendingPermissions } from "@/hooks/usePendingPermissions";
@@ -1154,9 +1154,13 @@ export function AppShell() {
   });
   const { active: runningSessions } = useRunningSessions();
   const pushedCwdStatus = useCwdStatus(selectedCwd);
+  const pushedGlobalStatus = useGlobalStatus();
   const gitIsPushed = pushedCwdStatus !== undefined;
-  const shellStatusBar: ShellStatusBarData =
-    pushedCwdStatus === undefined ? statusBar : { ...statusBar, git: pushedCwdStatus.git };
+  const shellStatusBar: ShellStatusBarData = {
+    ...statusBar,
+    ...(pushedCwdStatus === undefined ? {} : { git: pushedCwdStatus.git }),
+    ...(pushedGlobalStatus === undefined ? {} : { today: pushedGlobalStatus.today }),
+  };
 
   useEffect(() => {
     let cancelled = false;

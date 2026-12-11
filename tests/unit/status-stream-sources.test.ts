@@ -8,11 +8,13 @@ import { createStatusBroadcaster } from "@/lib/server/status-stream/broadcaster"
 import { notifyStatus } from "@/lib/server/status-stream/events";
 import { getRegistry, registerSessionRuntime } from "@/lib/server/session-registry";
 import { createTask, recordRunEnd, recordRunStart } from "@/lib/server/scheduler/store";
+import { recordCall } from "@/lib/server/token-audit-store";
 import type { GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
 
 let dir: string;
 let savedDb: string | undefined;
+let savedTokenDb: string | undefined;
 
 function resetSchedulerGlobals(): void {
   const globals = globalThis as { __piSchedulerDb?: { close: () => void }; __piSchedulerMigrated?: boolean };
@@ -21,19 +23,31 @@ function resetSchedulerGlobals(): void {
   delete globals.__piSchedulerMigrated;
 }
 
+function resetTokenAuditGlobals(): void {
+  const globals = globalThis as { __piTokenAuditDb?: { close: () => void } };
+  globals.__piTokenAuditDb?.close();
+  delete globals.__piTokenAuditDb;
+}
+
 beforeEach(() => {
   savedDb = process.env.PI_WORK_SCHEDULER_DB;
+  savedTokenDb = process.env.PI_WORK_TOKEN_AUDIT_DB;
   dir = mkdtempSync(join(tmpdir(), "status-stream-sources-"));
   resetSchedulerGlobals();
+  resetTokenAuditGlobals();
   process.env.PI_WORK_SCHEDULER_DB = join(dir, "scheduler.db");
+  process.env.PI_WORK_TOKEN_AUDIT_DB = join(dir, "token-audit.db");
 });
 
 afterEach(() => {
   getRegistry().clear();
   delete globalThis.__piSessions;
   resetSchedulerGlobals();
+  resetTokenAuditGlobals();
   if (savedDb === undefined) delete process.env.PI_WORK_SCHEDULER_DB;
   else process.env.PI_WORK_SCHEDULER_DB = savedDb;
+  if (savedTokenDb === undefined) delete process.env.PI_WORK_TOKEN_AUDIT_DB;
+  else process.env.PI_WORK_TOKEN_AUDIT_DB = savedTokenDb;
   rmSync(dir, { recursive: true, force: true });
   vi.useRealTimers();
 });
@@ -79,7 +93,34 @@ describe("status sources", () => {
     resetSchedulerGlobals();
     const source = createStatusSources()("global");
 
-    expect(await snapshotOf(source)).toEqual({ scheduler: { running: 0, finished: [] } });
+    expect(await snapshotOf(source)).toEqual({ scheduler: { running: 0, finished: [] }, today: { tokens: 0, cost: 0 } });
+  });
+
+  it("reports today's tokens and cost from the token audit database", async () => {
+    const source = createStatusSources()("global");
+
+    recordCall({
+      ts: Date.now(),
+      sessionId: "session-1",
+      messageId: "message-1",
+      source: "user",
+      provider: "test-provider",
+      modelId: "test-model",
+      api: "test-api",
+      inputTokens: 100,
+      outputTokens: 50,
+      cacheReadTokens: 300,
+      cacheWriteTokens: 20,
+      costInput: 0.1,
+      costOutput: 0.2,
+      costRead: 0.3,
+      costWrite: 0.4,
+      costTotal: 1,
+      durationMs: 10,
+      error: null,
+    });
+
+    expect((await snapshotOf(source)).today).toEqual({ tokens: 470, cost: 1 });
   });
 
   it("fires the change signal the moment a run starts and ends", () => {
