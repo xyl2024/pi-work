@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createStatusBroadcaster } from "@/lib/server/status-stream/broadcaster";
-import { createStatusSources } from "@/lib/server/status-stream/sources";
+import { createCwdSource, createStatusSources } from "@/lib/server/status-stream/sources";
 import { notifyStatus, onStatusChange } from "@/lib/server/status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "@/lib/server/status-stream/worktree";
 import { cwdTopic, type CwdStatusFrame, type StatusFrame } from "@/lib/shared/status-stream";
@@ -158,6 +158,76 @@ describe("cwd topic frames", () => {
 
     unsubscribe();
     forgetWorktreeSignals("session-1");
+  });
+});
+
+describe("cwd fallback poll", () => {
+  function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  it("polls only while a subscriber is attached and stops once it leaves", async () => {
+    const source = createCwdSource(cwdTopic(repo), { fallbackPollMs: 20, fallbackMinGapMs: 0 });
+    const onChange = vi.fn();
+
+    const stop = source.subscribe(onChange);
+    await vi.waitFor(() => expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(2));
+
+    stop();
+    const settled = onChange.mock.calls.length;
+    await wait(120);
+
+    expect(onChange.mock.calls.length).toBe(settled);
+  });
+
+  it("stops polling when the source is disposed", async () => {
+    const source = createCwdSource(cwdTopic(repo), { fallbackPollMs: 20, fallbackMinGapMs: 0 });
+    const onChange = vi.fn();
+
+    source.subscribe(onChange);
+    await vi.waitFor(() => expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(1));
+
+    source.dispose();
+    const settled = onChange.mock.calls.length;
+    await wait(120);
+
+    expect(onChange.mock.calls.length).toBe(settled);
+  });
+
+  it("reads through the git cache on a fallback tick and forces after the change signal", async () => {
+    const topic = cwdTopic(repo);
+    const source = createCwdSource(topic, { fallbackPollMs: 20, fallbackMinGapMs: 0 });
+    const changedFiles: number[] = [];
+    let reading = false;
+
+    const stop = source.subscribe(async () => {
+      if (reading) return;
+      reading = true;
+      changedFiles.push(((await source.snapshot()) as CwdStatus).git.changedFiles);
+      reading = false;
+    });
+
+    await vi.waitFor(() => expect(changedFiles.length).toBeGreaterThanOrEqual(1));
+    addUntracked("a.txt");
+    await vi.waitFor(() => expect(changedFiles.length).toBeGreaterThanOrEqual(3));
+    expect(changedFiles.at(-1)).toBe(0);
+
+    notifyStatus(topic);
+    await vi.waitFor(() => expect(changedFiles.at(-1)).toBe(1));
+
+    stop();
+  });
+
+  it("skips a fallback tick that lands soon after a real fetch", async () => {
+    const source = createCwdSource(cwdTopic(repo), { fallbackPollMs: 10, fallbackMinGapMs: 5_000 });
+    const onChange = vi.fn();
+
+    await source.snapshot();
+    const stop = source.subscribe(onChange);
+    await wait(150);
+
+    expect(onChange).not.toHaveBeenCalled();
+    stop();
   });
 });
 
