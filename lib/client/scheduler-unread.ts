@@ -1,22 +1,20 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import {
   NO_SCHEDULER_UNREAD,
+  schedulerUnreadSince,
   type SchedulerUnreadCounts,
 } from "@/lib/shared/scheduler-unread";
+import { useGlobalStatus } from "./status-stream-hooks";
 
 const SEEN_AT_KEY = "pi-work/scheduler-unread-seen-at";
-const POLL_MS = 60_000;
 
-let counts: SchedulerUnreadCounts = NO_SCHEDULER_UNREAD;
-let seenAt: number | null = null;
-let timer: ReturnType<typeof setInterval> | null = null;
-let inFlight = false;
 const listeners = new Set<() => void>();
+let seenAt: number | null = null;
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of [...listeners]) listener();
 }
 
 function writeSeenAt(value: number): void {
@@ -29,6 +27,7 @@ function writeSeenAt(value: number): void {
 
 function readSeenAt(): number {
   if (seenAt !== null) return seenAt;
+  if (typeof window === "undefined") return 0;
   let stored: number | null = null;
   try {
     const raw = window.localStorage.getItem(SEEN_AT_KEY);
@@ -41,56 +40,28 @@ function readSeenAt(): number {
   return resolved;
 }
 
-async function refresh(): Promise<void> {
-  if (inFlight) return;
-  inFlight = true;
-  try {
-    const response = await fetch(`/api/scheduled-tasks/unread?since=${readSeenAt()}`, { cache: "no-store" });
-    if (!response.ok) return;
-    const data = (await response.json()) as Partial<SchedulerUnreadCounts>;
-    const next = { success: data.success ?? 0, failed: data.failed ?? 0 };
-    if (next.success === counts.success && next.failed === counts.failed) return;
-    counts = next;
-    emit();
-  } catch {
-  } finally {
-    inFlight = false;
-  }
-}
-
-function handleVisibility(): void {
-  if (!document.hidden) void refresh();
-}
-
-function subscribe(listener: () => void): () => void {
+function subscribeSeenAt(listener: () => void): () => void {
   listeners.add(listener);
-  if (listeners.size === 1) {
-    readSeenAt();
-    void refresh();
-    timer = setInterval(() => void refresh(), POLL_MS);
-    document.addEventListener("visibilitychange", handleVisibility);
-  }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) {
-      if (timer !== null) clearInterval(timer);
-      timer = null;
-      document.removeEventListener("visibilitychange", handleVisibility);
-    }
   };
 }
 
-function getSnapshot(): SchedulerUnreadCounts {
-  return counts;
+function getSeenAt(): number {
+  return readSeenAt();
 }
 
 export function markSchedulerSeen(): void {
   writeSeenAt(Date.now());
-  if (counts.success === 0 && counts.failed === 0) return;
-  counts = NO_SCHEDULER_UNREAD;
   emit();
 }
 
 export function useSchedulerUnread(): SchedulerUnreadCounts {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const global = useGlobalStatus();
+  const seen = useSyncExternalStore(subscribeSeenAt, getSeenAt, getSeenAt);
+  const finished = global?.scheduler.finished;
+  return useMemo(
+    () => (finished === undefined ? NO_SCHEDULER_UNREAD : schedulerUnreadSince(finished, seen)),
+    [finished, seen],
+  );
 }

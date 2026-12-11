@@ -1068,6 +1068,10 @@ span.linenumber {
   }
 }
 
+[data-shell-region="statusBar"] [data-cell-state="stale"] {
+  opacity: 0.45;
+}
+
 @keyframes attention-ring {
   0%, 100% {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 0 0 color-mix(in srgb, var(--accent) 28%, transparent);
