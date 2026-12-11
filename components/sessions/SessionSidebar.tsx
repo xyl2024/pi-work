@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import type { SessionInfo, Workspace } from "@/lib/shared/types";
 import { FileExplorer } from "../files/FileExplorer";
-import { notifyMutated } from "@/lib/client/git-status-store";
+import { refreshGitStatus } from "@/lib/client/git-status-store";
 import { useExplorerReveal } from "@/lib/client/explorer-reveal";
 import { ProfileBlock } from "../settings/ProfileBlock";
 import { useI18n } from "@/hooks/useI18n";
@@ -336,7 +336,7 @@ export function SessionSidebar({ selectedSession, selectedSessionId, openSession
 
   const triggerExplorerRefresh = useCallback(() => {
     setExplorerKey((k) => k + 1);
-    if (selectedCwdProp) notifyMutated(selectedCwdProp);
+    if (selectedCwdProp) refreshGitStatus(selectedCwdProp);
   }, [selectedCwdProp]);
 
   const triggerCollapseAll = useCallback(() => {

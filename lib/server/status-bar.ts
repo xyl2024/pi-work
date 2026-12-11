@@ -25,10 +25,13 @@ export function machineOsName(): string {
 
 export async function readGitSummary(
   cwd: string | null | undefined,
+  options: { force?: boolean } = {},
 ): Promise<GitWorkingSummary> {
   if (!cwd) return EMPTY_GIT_SUMMARY;
   try {
-    const status = await getRepoStatus(cwd);
+    const status = options.force
+      ? await getRepoStatus(cwd, { force: true })
+      : await getRepoStatus(cwd);
     return {
       branch: status.branch,
       changedFiles: status.files.length,

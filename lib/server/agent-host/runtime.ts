@@ -25,6 +25,7 @@ import {
   type SandboxPolicy,
 } from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
+import { forgetWorktreeSignals, signalWorktreeMutations } from "../status-stream/worktree";
 import type { AgentHostLink } from "./link";
 import { getAgentHostSupervisor } from "./supervisor";
 
@@ -111,6 +112,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     running = false;
     compacting = false;
     pendingGates = [];
+    forgetWorktreeSignals(sessionId);
     settleAllPending(new Error(reason));
     listeners.clear();
     for (const callback of [...destroyCallbacks]) {
@@ -210,6 +212,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       droppedEvents += 1;
       return;
     }
+    signalWorktreeMutations(sessionId, request.cwd, frame.event);
     emitLocal(frame.event);
   });
 

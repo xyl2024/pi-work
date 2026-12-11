@@ -1,8 +1,10 @@
-import type { GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
+import type { CwdStatus, GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
+import { cwdOfTopic } from "@/lib/shared/status-stream";
 import { runningSessionsPayload } from "@/lib/shared/running-sessions";
 import { countRunningRuns, listRecentFinishedRuns } from "@/lib/server/scheduler/store";
 import { listRunningRpcSessions } from "@/lib/server/session-registry";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
+import { readGitSummary } from "@/lib/server/status-bar";
 import type { StatusSource, StatusSourceFactory } from "./broadcaster";
 import { onStatusChange } from "./events";
 
@@ -38,6 +40,24 @@ function sessionSource(): StatusSource<SessionStatus> {
   };
 }
 
+function cwdSource(topic: `cwd:${string}`): StatusSource<CwdStatus> {
+  const cwd = cwdOfTopic(topic);
+  let fresh = true;
+  return {
+    snapshot: async () => {
+      const force = fresh;
+      fresh = false;
+      return { git: await readGitSummary(cwd, { force }) };
+    },
+    subscribe: (onChange) =>
+      onStatusChange(topic, () => {
+        fresh = true;
+        onChange();
+      }),
+    dispose: () => {},
+  };
+}
+
 export function createStatusSources(): StatusSourceFactory {
   return (topic) => {
     switch (topic) {
@@ -46,7 +66,7 @@ export function createStatusSources(): StatusSourceFactory {
       case "session":
         return sessionSource();
       default:
-        throw new Error(`status topic not implemented: ${topic}`);
+        return cwdSource(topic);
     }
   };
 }

@@ -51,10 +51,12 @@ function fakeRuntime(running: boolean): SessionRuntime {
 }
 
 describe("status sources", () => {
-  it("refuses the topics no ticket has filled in yet", () => {
+  it("serves every topic the merge has filled in", () => {
     const factory = createStatusSources();
 
-    expect(() => factory("cwd:/work")).toThrow(/not implemented/);
+    for (const topic of ["global", "session", "cwd:/work"] as const) {
+      expect(factory(topic).snapshot).toBeTypeOf("function");
+    }
   });
 
   it("reports the scheduler of the current process as the global snapshot", async () => {

@@ -209,6 +209,7 @@ function parseFrameData(data: string): StatusFrame | null {
 export function eventSourceTransport(): StatusStreamTransport {
   return {
     open(topics, handlers) {
+      if (typeof EventSource === "undefined") return () => {};
       const source = new EventSource(`/api/status/events?topics=${statusTopicParam(topics)}`);
       source.onopen = () => handlers.onConnection("live");
       source.onmessage = (event: MessageEvent<string>) => {
