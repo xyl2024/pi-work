@@ -3,12 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const gitMocks = vi.hoisted(() => ({ getRepoStatus: vi.fn() }));
 const auditMocks = vi.hoisted(() => ({ summarizeSessions: vi.fn() }));
 const subagentMocks = vi.hoisted(() => ({ listDescendantSubagentSessionIds: vi.fn() }));
 const shellMocks = vi.hoisted(() => ({ currentInteractiveShellName: vi.fn() }));
 
-vi.mock("@/lib/server/git-diff", () => ({ getRepoStatus: gitMocks.getRepoStatus }));
 vi.mock("@/lib/server/token-audit-store", () => ({ summarizeSessions: auditMocks.summarizeSessions }));
 vi.mock("@/lib/server/subagent-store", () => ({
   listDescendantSubagentSessionIds: subagentMocks.listDescendantSubagentSessionIds,
@@ -20,7 +18,6 @@ vi.mock("@/lib/server/interactive-shell", () => ({
 import { GET } from "@/app/api/h5/[slug]/status-bar/route";
 import { enableH5Entry } from "@/lib/server/open-api/credentials";
 import { writeH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
-import { EMPTY_GIT_SUMMARY } from "@/lib/shared/git-summary";
 
 const USAGE = {
   inputTokensWithCache: 1200,
@@ -43,13 +40,6 @@ beforeEach(() => {
   savedDataDir = process.env.PI_WORK_DATA_DIR;
   dataDir = mkdtempSync(join(tmpdir(), "h5-status-bar-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
-  gitMocks.getRepoStatus.mockReset().mockResolvedValue({
-    branch: "main",
-    files: [
-      { path: "a.ts", additions: 3, deletions: 1 },
-      { path: "b.ts", additions: 2, deletions: 0 },
-    ],
-  });
   auditMocks.summarizeSessions.mockReset().mockReturnValue(USAGE);
   subagentMocks.listDescendantSubagentSessionIds.mockReset().mockReturnValue(["sub1"]);
   shellMocks.currentInteractiveShellName.mockReset().mockReturnValue("bash");
@@ -75,20 +65,17 @@ function request(slug: string, instance?: string): Promise<Response> {
 }
 
 describe("h5 status bar route", () => {
-  it("reports the machine and the channel cwd repository", async () => {
-    const cwd = "/work/demo";
-    const slug = openChannel(cwd);
+  it("reports the machine facts of this instance", async () => {
+    const slug = openChannel("/work/demo");
 
     const res = await request(slug);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
+    expect(await res.json()).toEqual({
       os: expect.any(String),
       shell: "bash",
-      git: { branch: "main", changedFiles: 2, additions: 5, deletions: 1 },
       session: null,
     });
-    expect(gitMocks.getRepoStatus).toHaveBeenCalledWith(cwd);
   });
 
   it("reports the usage of the session the instance is bound to, subagents included", async () => {
@@ -101,21 +88,12 @@ describe("h5 status bar route", () => {
     expect(auditMocks.summarizeSessions).toHaveBeenCalledWith(["sess-1", "sub1"]);
   });
 
-  it("carries no global numbers", async () => {
+  it("carries no git summary and no global numbers", async () => {
     const slug = openChannel("/work/demo");
 
     const body = await (await request(slug, "inst-1")).json();
 
-    expect(Object.keys(body).sort()).toEqual(["git", "os", "session", "shell"]);
-  });
-
-  it("falls back to an empty git summary when the cwd is not a repository", async () => {
-    const slug = openChannel("/work/demo");
-    gitMocks.getRepoStatus.mockRejectedValue(new Error("not a repo"));
-
-    const res = await request(slug);
-
-    expect((await res.json()).git).toEqual(EMPTY_GIT_SUMMARY);
+    expect(Object.keys(body).sort()).toEqual(["os", "session", "shell"]);
   });
 
   it("404s for a slug whose channel is not open", async () => {

@@ -18,6 +18,8 @@ export interface StatusStreamTransport {
   open(topics: readonly StatusTopic[], handlers: StatusStreamHandlers): () => void;
 }
 
+export type StatusStreamEndpoint = (topics: readonly StatusTopic[]) => string;
+
 export interface StatusStreamStore {
   subscribe(topic: StatusTopic, listener: () => void): () => void;
   subscribeConnection(listener: () => void): () => void;
@@ -206,11 +208,17 @@ function parseFrameData(data: string): StatusFrame | null {
   return decodeStatusFrame(parsed);
 }
 
-export function eventSourceTransport(): StatusStreamTransport {
+function statusEventsEndpoint(topics: readonly StatusTopic[]): string {
+  return `/api/status/events?topics=${statusTopicParam(topics)}`;
+}
+
+export function eventSourceTransport(
+  endpoint: StatusStreamEndpoint = statusEventsEndpoint,
+): StatusStreamTransport {
   return {
     open(topics, handlers) {
       if (typeof EventSource === "undefined") return () => {};
-      const source = new EventSource(`/api/status/events?topics=${statusTopicParam(topics)}`);
+      const source = new EventSource(endpoint(topics));
       source.onopen = () => handlers.onConnection("live");
       source.onmessage = (event: MessageEvent<string>) => {
         const frame = parseFrameData(event.data);
