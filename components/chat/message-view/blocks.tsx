@@ -703,7 +703,9 @@ function ShellToolCallContent({
             >
               {panel.cwdName && <span style={PANEL_HEADER_TEXT_STYLE}>{panel.cwdName}</span>}
               {panel.timeout !== null && (
-                <span style={PANEL_HEADER_TEXT_STYLE}>{t("(timeout: {seconds})", { seconds: panel.timeout })}</span>
+                <span style={PANEL_HEADER_TEXT_STYLE}>
+                  {t("Synchronous wait: {seconds}s", { seconds: panel.timeout })}
+                </span>
               )}
               {panel.jobId !== null && (
                 <span style={PANEL_HEADER_TEXT_STYLE}>{t("Background job {jobId}", { jobId: panel.jobId })}</span>
@@ -1037,7 +1039,9 @@ function SubagentToolCallContent({
                 </Tooltip>
               )}
               {panel.timeout !== null && (
-                <span style={PANEL_HEADER_TEXT_STYLE}>{t("(timeout: {seconds})", { seconds: panel.timeout })}</span>
+                <span style={PANEL_HEADER_TEXT_STYLE}>
+                  {t("Synchronous wait: {seconds}s", { seconds: panel.timeout })}
+                </span>
               )}
             </span>
           )}
