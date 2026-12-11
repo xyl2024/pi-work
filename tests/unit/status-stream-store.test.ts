@@ -17,7 +17,7 @@ interface FakeConnection {
 }
 
 function globalStatus(running: number): GlobalStatus {
-  return { scheduler: { running, finished: [] }, today: { tokens: 0, cost: 0 } };
+  return { scheduler: { running, finished: [] }, today: { tokens: 0, cost: 0 }, channels: { connected: 0, live: [] } };
 }
 
 function fakeTransport() {

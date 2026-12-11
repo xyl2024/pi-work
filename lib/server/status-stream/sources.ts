@@ -1,4 +1,4 @@
-import type { CwdStatus, GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
+import type { ChannelLiveState, CwdStatus, GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
 import { cwdOfTopic } from "@/lib/shared/status-stream";
 import { runningSessionsPayload } from "@/lib/shared/running-sessions";
 import { countRunningRuns, listRecentFinishedRuns } from "@/lib/server/scheduler/store";
@@ -6,10 +6,18 @@ import { listRunningRpcSessions } from "@/lib/server/session-registry";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { readGitSummary } from "@/lib/server/status-bar";
 import { summarize } from "@/lib/server/token-audit-store";
+import { listActivity } from "@/lib/server/channels/activity";
+import { listChannels } from "@/lib/server/channels/db";
+import { listWorkerHealth } from "@/lib/server/channels/health";
+import { isRunning } from "@/lib/server/channels/manager";
+import { channelWorkspaceAvailable } from "@/lib/server/channels/workspace";
 import type { StatusSource, StatusSourceFactory } from "./broadcaster";
 import { onStatusChange } from "./events";
 
 export const SCHEDULER_FINISHED_RUNS_LIMIT = 100;
+export const CHANNEL_ACTIVITY_LIMIT = 50;
+export const CHANNEL_ACTIVITY_FRAME_BUDGET = 200;
+export const GLOBAL_FALLBACK_MS = 30_000;
 
 function readTodayUsage(): GlobalStatus["today"] {
   const totals = summarize("today", "none").totals;
@@ -19,20 +27,55 @@ function readTodayUsage(): GlobalStatus["today"] {
   };
 }
 
-function readGlobalStatus(): GlobalStatus {
+function activityBudget(channelCount: number): number {
+  return Math.min(
+    CHANNEL_ACTIVITY_LIMIT,
+    Math.max(1, Math.floor(CHANNEL_ACTIVITY_FRAME_BUDGET / Math.max(1, channelCount))),
+  );
+}
+
+async function readChannelsStatus(): Promise<GlobalStatus["channels"]> {
+  const channels = listChannels();
+  const health = listWorkerHealth();
+  const perChannel = activityBudget(channels.length);
+  const live: ChannelLiveState[] = [];
+  for (const channel of channels) {
+    live.push({
+      id: channel.id,
+      monitorRunning: isRunning(channel.id),
+      workspaceAvailable: await channelWorkspaceAvailable(channel.workspaceId),
+      health: health.get(channel.id) ?? null,
+      activity: listActivity(channel.id, perChannel),
+    });
+  }
+  return {
+    connected: channels.filter((channel) => channel.status === "connected").length,
+    live,
+  };
+}
+
+async function readGlobalStatus(): Promise<GlobalStatus> {
   return {
     scheduler: {
       running: countRunningRuns(),
       finished: listRecentFinishedRuns(SCHEDULER_FINISHED_RUNS_LIMIT),
     },
     today: readTodayUsage(),
+    channels: await readChannelsStatus(),
   };
 }
 
 function globalSource(): StatusSource<GlobalStatus> {
   return {
     snapshot: readGlobalStatus,
-    subscribe: (onChange) => onStatusChange("global", onChange),
+    subscribe: (onChange) => {
+      const stopSignal = onStatusChange("global", onChange);
+      const timer = setInterval(onChange, GLOBAL_FALLBACK_MS);
+      return () => {
+        stopSignal();
+        clearInterval(timer);
+      };
+    },
     dispose: () => {},
   };
 }

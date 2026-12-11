@@ -15,12 +15,19 @@ import type { SessionRuntime } from "@/lib/shared/session-runtime";
 let dir: string;
 let savedDb: string | undefined;
 let savedTokenDb: string | undefined;
+let savedChannelsDb: string | undefined;
 
 function resetSchedulerGlobals(): void {
   const globals = globalThis as { __piSchedulerDb?: { close: () => void }; __piSchedulerMigrated?: boolean };
   globals.__piSchedulerDb?.close();
   delete globals.__piSchedulerDb;
   delete globals.__piSchedulerMigrated;
+}
+
+function resetChannelsGlobals(): void {
+  const globals = globalThis as { __piChannelsDb?: { close: () => void } };
+  globals.__piChannelsDb?.close();
+  delete globals.__piChannelsDb;
 }
 
 function resetTokenAuditGlobals(): void {
@@ -32,11 +39,14 @@ function resetTokenAuditGlobals(): void {
 beforeEach(() => {
   savedDb = process.env.PI_WORK_SCHEDULER_DB;
   savedTokenDb = process.env.PI_WORK_TOKEN_AUDIT_DB;
+  savedChannelsDb = process.env.PI_WORK_CHANNELS_DB;
   dir = mkdtempSync(join(tmpdir(), "status-stream-sources-"));
   resetSchedulerGlobals();
   resetTokenAuditGlobals();
+  resetChannelsGlobals();
   process.env.PI_WORK_SCHEDULER_DB = join(dir, "scheduler.db");
   process.env.PI_WORK_TOKEN_AUDIT_DB = join(dir, "token-audit.db");
+  process.env.PI_WORK_CHANNELS_DB = join(dir, "channels.db");
 });
 
 afterEach(() => {
@@ -44,6 +54,9 @@ afterEach(() => {
   delete globalThis.__piSessions;
   resetSchedulerGlobals();
   resetTokenAuditGlobals();
+  resetChannelsGlobals();
+  if (savedChannelsDb === undefined) delete process.env.PI_WORK_CHANNELS_DB;
+  else process.env.PI_WORK_CHANNELS_DB = savedChannelsDb;
   if (savedDb === undefined) delete process.env.PI_WORK_SCHEDULER_DB;
   else process.env.PI_WORK_SCHEDULER_DB = savedDb;
   if (savedTokenDb === undefined) delete process.env.PI_WORK_TOKEN_AUDIT_DB;
@@ -93,7 +106,11 @@ describe("status sources", () => {
     resetSchedulerGlobals();
     const source = createStatusSources()("global");
 
-    expect(await snapshotOf(source)).toEqual({ scheduler: { running: 0, finished: [] }, today: { tokens: 0, cost: 0 } });
+    expect(await snapshotOf(source)).toEqual({
+      scheduler: { running: 0, finished: [] },
+      today: { tokens: 0, cost: 0 },
+      channels: { connected: 0, live: [] },
+    });
   });
 
   it("reports today's tokens and cost from the token audit database", async () => {

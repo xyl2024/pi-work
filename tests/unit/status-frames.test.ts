@@ -14,6 +14,18 @@ import type { CwdStatus, GlobalStatus } from "@/lib/shared/status-stream-types";
 const GLOBAL_STATUS: GlobalStatus = {
   scheduler: { running: 1, finished: [{ status: "success", endedAt: 5 }] },
   today: { tokens: 0, cost: 0 },
+  channels: {
+    connected: 1,
+    live: [
+      {
+        id: "channel-1",
+        monitorRunning: true,
+        workspaceAvailable: null,
+        health: null,
+        activity: [{ ts: "2024-01-01T10:00:00.000Z", kind: "message_received" }],
+      },
+    ],
+  },
 };
 const CWD_STATUS: CwdStatus = { git: { branch: "main", changedFiles: 2, additions: 3, deletions: 4 } };
 

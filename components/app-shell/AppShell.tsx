@@ -1159,7 +1159,9 @@ export function AppShell() {
   const shellStatusBar: ShellStatusBarData = {
     ...statusBar,
     ...(pushedCwdStatus === undefined ? {} : { git: pushedCwdStatus.git }),
-    ...(pushedGlobalStatus === undefined ? {} : { today: pushedGlobalStatus.today }),
+    ...(pushedGlobalStatus === undefined
+      ? {}
+      : { today: pushedGlobalStatus.today, channels: pushedGlobalStatus.channels.connected }),
   };
 
   useEffect(() => {

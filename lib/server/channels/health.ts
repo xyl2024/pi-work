@@ -1,11 +1,6 @@
 import { db } from "./db";
-
-export interface WorkerHealth {
-  lastPollAt: string | null;
-  lastFailureAt: string | null;
-  consecutiveFailures: number;
-  nextRetryAt: string | null;
-}
+import { notifyStatus } from "../status-stream/events";
+import type { ChannelWorkerHealth } from "@/lib/shared/channels/types";
 
 function ensureTable(): void {
   db().exec(`CREATE TABLE IF NOT EXISTS channel_worker_state (
@@ -18,7 +13,34 @@ function ensureTable(): void {
   );`);
 }
 
-export function getWorkerHealth(channelId: string): WorkerHealth | null {
+export function listWorkerHealth(): Map<string, ChannelWorkerHealth> {
+  const result = new Map<string, ChannelWorkerHealth>();
+  try {
+    ensureTable();
+    const rows = db()
+      .prepare("SELECT channel_id, last_poll_at, last_failure_at, consecutive_failures, next_retry_at FROM channel_worker_state")
+      .all() as Array<{
+      channel_id: string;
+      last_poll_at: string | null;
+      last_failure_at: string | null;
+      consecutive_failures: number;
+      next_retry_at: string | null;
+    }>;
+    for (const row of rows) {
+      result.set(row.channel_id, {
+        lastPollAt: row.last_poll_at,
+        lastFailureAt: row.last_failure_at,
+        consecutiveFailures: row.consecutive_failures,
+        nextRetryAt: row.next_retry_at,
+      });
+    }
+  } catch {
+    return new Map();
+  }
+  return result;
+}
+
+export function getWorkerHealth(channelId: string): ChannelWorkerHealth | null {
   try {
     ensureTable();
     const row = db()
@@ -39,7 +61,7 @@ export function getWorkerHealth(channelId: string): WorkerHealth | null {
 }
 
 type HealthPatch = Partial<
-  Pick<WorkerHealth, "lastPollAt" | "lastFailureAt" | "consecutiveFailures" | "nextRetryAt">
+  Pick<ChannelWorkerHealth, "lastPollAt" | "lastFailureAt" | "consecutiveFailures" | "nextRetryAt">
 >;
 
 export function updateWorkerHealth(channelId: string, patch: HealthPatch): void {
@@ -64,6 +86,7 @@ export function updateWorkerHealth(channelId: string, patch: HealthPatch): void 
            updated_at = excluded.updated_at`,
       )
       .run(channelId, next.lastPollAt, next.lastFailureAt, next.consecutiveFailures, next.nextRetryAt, next.updatedAt);
+    notifyStatus("global");
   } catch {
   }
 }
@@ -72,6 +95,7 @@ export function clearWorkerHealth(channelId: string): void {
   try {
     ensureTable();
     db().prepare("DELETE FROM channel_worker_state WHERE channel_id = ?").run(channelId);
+    notifyStatus("global");
   } catch {
   }
 }
