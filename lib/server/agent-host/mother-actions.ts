@@ -51,6 +51,10 @@ export function installMotherActionHandlers(
       case "host_status":
       case "response":
         return;
+      default: {
+        const exhaustive: never = frame;
+        return exhaustive;
+      }
     }
   });
 }

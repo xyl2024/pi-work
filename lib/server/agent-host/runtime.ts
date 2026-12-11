@@ -222,6 +222,10 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
         emitLocal(frame.event);
         return;
       }
+      default: {
+        const exhaustive: never = frame;
+        return exhaustive;
+      }
     }
   });
 

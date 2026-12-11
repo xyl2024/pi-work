@@ -98,6 +98,10 @@ link.onFrame((frame) => {
     case "response":
     case "event":
       return;
+    default: {
+      const exhaustive: never = frame;
+      return exhaustive;
+    }
   }
 });
 

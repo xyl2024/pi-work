@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   createAgentHostFrameSplitter,
   decodeAgentHostFrame,
@@ -24,6 +26,20 @@ function roundTrip(frame: AgentHostFrame): AgentHostFrame {
   if (!result.ok) throw new Error(`decode failed: ${result.reason} ${result.detail}`);
   return result.frame;
 }
+
+describe("frame dispatch is exhaustive on both sides", () => {
+  const DISPATCHERS = [
+    "lib/server/agent-host/main.ts",
+    "lib/server/agent-host/supervisor.ts",
+    "lib/server/agent-host/runtime.ts",
+    "lib/server/agent-host/mother-actions.ts",
+  ];
+
+  it.each(DISPATCHERS)("%s closes its frame switch with a never", (file) => {
+    const source = readFileSync(join(process.cwd(), file), "utf8");
+    expect(source).toContain("const exhaustive: never = frame");
+  });
+});
 
 describe("agent host protocol codec", () => {
   it("round-trips every frame type", () => {

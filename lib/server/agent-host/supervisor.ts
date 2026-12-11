@@ -325,6 +325,10 @@ export function createAgentHostSupervisor(deps: AgentHostSupervisorDeps = {}): A
         case "response":
         case "event":
           return;
+        default: {
+          const exhaustive: never = frame;
+          return exhaustive;
+        }
       }
     });
     const handleGone = (): void => {
