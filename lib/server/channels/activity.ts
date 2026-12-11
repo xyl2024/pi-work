@@ -1,6 +1,7 @@
 import { db } from "./db";
 import type { ChannelActivity } from "@/lib/shared/channels/types";
 import { createLogger } from "@/lib/server/logger";
+import { notifyStatus } from "../status-stream/events";
 
 const log = createLogger("channels/activity");
 
@@ -43,6 +44,7 @@ export function pushActivity(channelId: string, event: Omit<ChannelActivity, "ts
       );
     if (rows.changes > 0) {
       insertCounter += 1;
+      notifyStatus("global");
       if (insertCounter >= PRUNE_EVERY) {
         insertCounter = 0;
         try {

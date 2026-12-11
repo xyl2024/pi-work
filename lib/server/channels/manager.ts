@@ -1,4 +1,5 @@
 import { createLogger } from "@/lib/server/logger";
+import { notifyStatus } from "../status-stream/events";
 import { getChannel, updateChannel } from "./db";
 
 const log = createLogger("channels/manager");
@@ -15,6 +16,7 @@ export function registerWorker(channelId: string, worker: ChannelWorker): void {
   const previous = workers.get(channelId);
   if (previous && previous !== worker) previous.stop();
   workers.set(channelId, worker);
+  notifyStatus("global");
 }
 
 export function startChannel(channelId: string): boolean {
@@ -23,12 +25,14 @@ export function startChannel(channelId: string): boolean {
   if (!channel || !worker || channel.status !== "connected") return false;
   worker.start();
   log.info("channel worker started", { channelId });
+  notifyStatus("global");
   return true;
 }
 
 export function stopChannel(channelId: string): void {
   workers.get(channelId)?.stop();
   log.info("channel worker stopped", { channelId });
+  notifyStatus("global");
 }
 
 export function setEnabled(channelId: string, enabled: boolean): boolean {

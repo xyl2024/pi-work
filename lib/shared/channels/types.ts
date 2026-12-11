@@ -25,6 +25,13 @@ export interface ChannelRecord {
   updatedAt: string;
 }
 
+export interface ChannelWorkerHealth {
+  lastPollAt: string | null;
+  lastFailureAt: string | null;
+  consecutiveFailures: number;
+  nextRetryAt: string | null;
+}
+
 export interface ChannelActivity {
   ts: string;
   kind:

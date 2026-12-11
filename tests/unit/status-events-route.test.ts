@@ -15,6 +15,7 @@ import type { GlobalStatus } from "@/lib/shared/status-stream-types";
 const GLOBAL_STATUS: GlobalStatus = {
   scheduler: { running: 1, finished: [{ status: "error", endedAt: 42 }] },
   today: { tokens: 0, cost: 0 },
+  channels: { connected: 0, live: [] },
 };
 
 function fakeFactory() {
@@ -106,7 +107,7 @@ describe("status events route", () => {
     const reader = (await response).body!.getReader();
     await readFrame(reader);
 
-    const next: GlobalStatus = { scheduler: { running: 0, finished: [] }, today: { tokens: 0, cost: 0 } };
+    const next: GlobalStatus = { scheduler: { running: 0, finished: [] }, today: { tokens: 0, cost: 0 }, channels: { connected: 0, live: [] } };
     fake.setStatus(next);
     notifyStatus("global");
     const frame = await readFrame(reader);
@@ -124,7 +125,7 @@ describe("status events route", () => {
     await readFrame(reader);
 
     abort.abort();
-    fake.setStatus({ scheduler: { running: 7, finished: [] }, today: { tokens: 0, cost: 0 } });
+    fake.setStatus({ scheduler: { running: 7, finished: [] }, today: { tokens: 0, cost: 0 }, channels: { connected: 0, live: [] } });
     notifyStatus("global");
 
     expect(fake.dispose).toHaveBeenCalledTimes(1);

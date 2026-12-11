@@ -1,11 +1,21 @@
 import { existsSync, statSync } from "fs";
-import { ensurePathAllowed } from "@/lib/server/file-access";
+import { ensurePathAllowed, getAllowedRoots, isPathAllowed } from "@/lib/server/file-access";
 
 export class WorkspaceError extends Error {
   readonly code: string;
   constructor(code: string) {
     super(code);
     this.code = code;
+  }
+}
+
+export async function channelWorkspaceAvailable(workspaceId: string | null): Promise<boolean | null> {
+  if (!workspaceId) return null;
+  try {
+    if (!existsSync(workspaceId) || !statSync(workspaceId).isDirectory()) return false;
+    return isPathAllowed(workspaceId, await getAllowedRoots());
+  } catch {
+    return false;
   }
 }
 

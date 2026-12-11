@@ -1,11 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ChannelActivity } from "@/lib/shared/channels/types";
 import { formatChannelConfigChangeDetail } from "@/lib/shared/channel-config-change";
-
-const ACTIVITY_LIMIT = 50;
 
 const KIND_COLOR: Record<ChannelActivity["kind"], string> = {
   message_received: "var(--text-muted)",
@@ -48,30 +46,9 @@ function preview(text: string | undefined, max = 60): string {
   return oneLine.length > max ? oneLine.slice(0, max) + "…" : oneLine;
 }
 
-export function ChannelActivityFeed({ channelId }: { channelId: string }) {
+export function ChannelActivityFeed({ activity }: { activity: ChannelActivity[] }) {
   const { t } = useI18n();
-  const [events, setEvents] = useState<ChannelActivity[]>([]);
   const [open, setOpen] = useState(true);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const refresh = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/channels/${channelId}/activity?limit=${ACTIVITY_LIMIT}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { activity?: ChannelActivity[] };
-      if (data.activity) setEvents(data.activity);
-    } catch {
-    }
-  }, [channelId]);
-
-  useEffect(() => {
-    void refresh();
-    timer.current = setInterval(() => void refresh(), 3500);
-    return () => {
-      if (timer.current) clearInterval(timer.current);
-      timer.current = null;
-    };
-  }, [refresh]);
 
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 8, background: "var(--bg)" }}>
@@ -87,10 +64,10 @@ export function ChannelActivityFeed({ channelId }: { channelId: string }) {
 
       {open && (
         <div data-scroll-inset style={{ display: "flex", flexDirection: "column", maxHeight: 260, overflowY: "auto", gap: 2 }}>
-          {events.length === 0 ? (
+          {activity.length === 0 ? (
             <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "6px 2px" }}>{t("channels.act.empty")}</div>
           ) : (
-            events.map((e, i) => {
+            activity.map((e, i) => {
               const label = t(labelKey(e.kind));
               const detail = e.detail
                 ? e.kind === "config_changed"

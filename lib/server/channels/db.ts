@@ -11,6 +11,9 @@ import {
 import { isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { dataPath } from "../data-dir";
 import { ownsSchemaMigrations } from "../schema-ownership";
+import { notifyStatus } from "../status-stream/events";
+
+const SILENT_PATCH_KEYS = new Set<string>(["syncBuf"]);
 
 const DEFAULT_TOOL_NAMES_JSON = JSON.stringify(DEFAULT_CHANNEL_TOOL_NAMES);
 const DEFAULT_SANDBOX_POLICY_JSON = JSON.stringify(DEFAULT_CHANNEL_SANDBOX_POLICY);
@@ -130,6 +133,7 @@ export function createChannel(name: string, provider: ChannelProvider = "wechat"
       JSON.stringify(channel.toolNames), JSON.stringify(channel.sandboxPolicy),
       channel.currentSessionId, channel.syncBuf, channel.accountId, channel.userId, now, now,
     );
+  notifyStatus("global");
   return channel;
 }
 
@@ -163,9 +167,12 @@ export function updateChannel(id: string, patch: ChannelPatch): ChannelRecord | 
       JSON.stringify(next.toolNames), JSON.stringify(next.sandboxPolicy),
       next.currentSessionId, next.syncBuf, next.accountId, next.userId, next.updatedAt, id,
     );
+  if (Object.keys(patch).some((key) => !SILENT_PATCH_KEYS.has(key))) notifyStatus("global");
   return next;
 }
 
 export function deleteChannel(id: string): boolean {
-  return db().prepare("DELETE FROM channels WHERE id=?").run(id).changes > 0;
+  const deleted = db().prepare("DELETE FROM channels WHERE id=?").run(id).changes > 0;
+  if (deleted) notifyStatus("global");
+  return deleted;
 }

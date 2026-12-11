@@ -1,3 +1,4 @@
+import type { ChannelActivity, ChannelWorkerHealth } from "./channels/types";
 import type { GitWorkingSummary } from "./git-summary";
 import type { RunningSessionsPayload } from "./running-sessions";
 import type { SchedulerFinishedRun } from "./scheduler-unread";
@@ -10,6 +11,20 @@ export interface SchedulerStatus {
 export interface GlobalStatus {
   scheduler: SchedulerStatus;
   today: GlobalTodayUsage;
+  channels: GlobalChannels;
+}
+
+export interface GlobalChannels {
+  connected: number;
+  live: ChannelLiveState[];
+}
+
+export interface ChannelLiveState {
+  id: string;
+  monitorRunning: boolean;
+  workspaceAvailable: boolean | null;
+  health: ChannelWorkerHealth | null;
+  activity: ChannelActivity[];
 }
 
 export interface GlobalTodayUsage {
