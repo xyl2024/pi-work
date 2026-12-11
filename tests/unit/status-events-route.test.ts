@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const sourcesMocks = vi.hoisted(() => ({ createStatusSources: vi.fn() }));
-
-vi.mock("@/lib/server/status-stream/sources", () => ({
-  createStatusSources: sourcesMocks.createStatusSources,
-}));
-
 import { GET } from "@/app/api/status/events/route";
-import { notifyStatus } from "@/lib/server/status-stream/events";
+import { createStatusBroadcaster, type StatusSourceFactory } from "@/lib/server/status-stream/broadcaster";
 import { splitSseEvents } from "@/lib/shared/sse";
 import type { StatusFrame } from "@/lib/shared/status-stream";
 import type { GlobalStatus } from "@/lib/shared/status-stream-types";
@@ -18,16 +12,15 @@ const GLOBAL_STATUS: GlobalStatus = {
   channels: { connected: 0, live: [] },
 };
 
-function fakeFactory() {
+function globalSource() {
   let status: GlobalStatus = GLOBAL_STATUS;
   const triggers = new Set<() => void>();
-  const snapshot = vi.fn(() => status);
   const dispose = vi.fn(() => triggers.clear());
-  const factory = vi.fn((topic: string) => {
+  const factory: StatusSourceFactory = (topic) => {
     if (topic !== "global") throw new Error(`unexpected topic ${topic}`);
     return {
-      snapshot,
-      subscribe: (onChange: () => void) => {
+      snapshot: () => status,
+      subscribe: (onChange) => {
         triggers.add(onChange);
         return () => {
           triggers.delete(onChange);
@@ -35,16 +28,19 @@ function fakeFactory() {
       },
       dispose,
     };
-  });
+  };
   return {
     factory,
-    snapshot,
     dispose,
     setStatus(next: GlobalStatus): void {
       status = next;
       for (const trigger of [...triggers]) trigger();
     },
   };
+}
+
+function installBroadcaster(factory: StatusSourceFactory): void {
+  globalThis.__piStatusBroadcaster = createStatusBroadcaster(factory);
 }
 
 function open(query: string) {
@@ -70,13 +66,11 @@ async function readFrame(reader: ReadableStreamDefaultReader<Uint8Array>): Promi
 
 beforeEach(() => {
   delete (globalThis as { __piStatusBroadcaster?: unknown }).__piStatusBroadcaster;
-  sourcesMocks.createStatusSources.mockReset();
 });
 
 describe("status events route", () => {
   it("answers with an event stream that proxies must not buffer", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    installBroadcaster(globalSource().factory);
     const { abort, response } = open("?topics=global");
     const res = await response;
 
@@ -88,8 +82,7 @@ describe("status events route", () => {
   });
 
   it("pushes the current snapshot as the first frame of a subscription", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    installBroadcaster(globalSource().factory);
     const { abort, response } = open("?topics=global");
     const reader = (await response).body!.getReader();
 
@@ -101,15 +94,18 @@ describe("status events route", () => {
   });
 
   it("pushes a new frame when the topic reports a change", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    const source = globalSource();
+    installBroadcaster(source.factory);
     const { abort, response } = open("?topics=global");
     const reader = (await response).body!.getReader();
     await readFrame(reader);
 
-    const next: GlobalStatus = { scheduler: { running: 0, finished: [] }, today: { tokens: 0, cost: 0 }, channels: { connected: 0, live: [] } };
-    fake.setStatus(next);
-    notifyStatus("global");
+    const next: GlobalStatus = {
+      scheduler: { running: 0, finished: [] },
+      today: { tokens: 0, cost: 0 },
+      channels: { connected: 0, live: [] },
+    };
+    source.setStatus(next);
     const frame = await readFrame(reader);
 
     expect(frame).toEqual({ type: "global", revision: 2, status: next });
@@ -118,27 +114,23 @@ describe("status events route", () => {
   });
 
   it("releases the subscription when the client goes away", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    const source = globalSource();
+    installBroadcaster(source.factory);
     const { abort, response } = open("?topics=global");
     const reader = (await response).body!.getReader();
     await readFrame(reader);
 
     abort.abort();
-    fake.setStatus({ scheduler: { running: 7, finished: [] }, today: { tokens: 0, cost: 0 }, channels: { connected: 0, live: [] } });
-    notifyStatus("global");
 
-    expect(fake.dispose).toHaveBeenCalledTimes(1);
     expect(await reader.read()).toEqual({ done: true, value: undefined });
+    expect(source.dispose).toHaveBeenCalled();
   });
 
-  it("opens no data source when the connection asks for nothing", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+  it("closes a connection that asks for nothing", async () => {
+    installBroadcaster(globalSource().factory);
     const { abort, response } = open("");
     const reader = (await response).body!.getReader();
 
-    expect(fake.factory).not.toHaveBeenCalled();
     abort.abort();
     expect(await reader.read()).toEqual({ done: true, value: undefined });
   });

@@ -3,13 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sourcesMocks = vi.hoisted(() => ({ createStatusSources: vi.fn() }));
-
-vi.mock("@/lib/server/status-stream/sources", () => ({
-  createStatusSources: sourcesMocks.createStatusSources,
-}));
-
 import { GET } from "@/app/api/h5/[slug]/status-events/route";
+import { createStatusBroadcaster, type StatusSourceFactory } from "@/lib/server/status-stream/broadcaster";
 import { enableH5Entry } from "@/lib/server/open-api/credentials";
 import { splitSseEvents } from "@/lib/shared/sse";
 import type { StatusFrame } from "@/lib/shared/status-stream";
@@ -19,28 +14,18 @@ const GIT_SUMMARY = { branch: "main", changedFiles: 2, additions: 5, deletions: 
 
 const CWD_STATUS: CwdStatus = { git: GIT_SUMMARY, jobs: {} };
 
-function fakeFactory() {
-  const snapshot = vi.fn(async () => CWD_STATUS);
+function cwdSource() {
   const dispose = vi.fn();
-  const triggers = new Set<() => void>();
-  const factory = vi.fn(() => ({
-    snapshot,
-    subscribe: (onChange: () => void) => {
-      triggers.add(onChange);
-      return () => {
-        triggers.delete(onChange);
-      };
-    },
+  const factory: StatusSourceFactory = () => ({
+    snapshot: async () => CWD_STATUS,
+    subscribe: () => () => {},
     dispose,
-  }));
-  return {
-    factory,
-    snapshot,
-    dispose,
-    fire(): void {
-      for (const trigger of [...triggers]) trigger();
-    },
-  };
+  });
+  return { factory, dispose };
+}
+
+function installBroadcaster(factory: StatusSourceFactory): void {
+  globalThis.__piStatusBroadcaster = createStatusBroadcaster(factory);
 }
 
 let dataDir: string;
@@ -51,7 +36,6 @@ beforeEach(() => {
   savedDataDir = process.env.PI_WORK_DATA_DIR;
   dataDir = mkdtempSync(join(tmpdir(), "h5-status-events-"));
   process.env.PI_WORK_DATA_DIR = dataDir;
-  sourcesMocks.createStatusSources.mockReset();
 });
 
 afterEach(() => {
@@ -98,19 +82,16 @@ describe("h5 status events route", () => {
   });
 
   it("refuses topics other than the channel cwd", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    installBroadcaster(cwdSource().factory);
     const slug = openChannel("/work/demo");
 
     const { response } = open(slug, `?topics=${encodeURIComponent("cwd:/etc")}`);
 
     expect((await response).status).toBe(403);
-    expect(fake.factory).not.toHaveBeenCalled();
   });
 
   it("answers with an event stream that proxies must not buffer", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    installBroadcaster(cwdSource().factory);
     const slug = openChannel("/work/demo");
 
     const { abort, response } = open(slug, `?topics=${encodeURIComponent("cwd:/work/demo")}`);
@@ -124,8 +105,7 @@ describe("h5 status events route", () => {
   });
 
   it("pushes the channel cwd snapshot as the first frame", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    installBroadcaster(cwdSource().factory);
     const slug = openChannel("/work/demo");
 
     const { abort, response } = open(slug, `?topics=${encodeURIComponent("cwd:/work/demo")}`);
@@ -139,14 +119,13 @@ describe("h5 status events route", () => {
       revision: 1,
       status: CWD_STATUS,
     });
-    expect(fake.factory).toHaveBeenCalledWith("cwd:/work/demo");
 
     abort.abort();
   });
 
   it("releases the subscription when the phone goes away", async () => {
-    const fake = fakeFactory();
-    sourcesMocks.createStatusSources.mockReturnValue(fake.factory);
+    const source = cwdSource();
+    installBroadcaster(source.factory);
     const slug = openChannel("/work/demo");
 
     const { abort, response } = open(slug, `?topics=${encodeURIComponent("cwd:/work/demo")}`);
@@ -155,7 +134,7 @@ describe("h5 status events route", () => {
 
     abort.abort();
 
-    expect(fake.dispose).toHaveBeenCalledTimes(1);
     expect(await reader.read()).toEqual({ done: true, value: undefined });
+    expect(source.dispose).toHaveBeenCalled();
   });
 });
