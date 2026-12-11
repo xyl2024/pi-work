@@ -33,7 +33,7 @@ describe("h5 status stream endpoint", () => {
 
   it("keeps the topic order the status stream declares", () => {
     expect(h5StatusEventsPath("slug-1", ["session", "global"])).toBe(
-      "/api/h5/slug-1/status-events?topics=global,session",
+      "/api/h5/slug-1/status-events?topics=global&topics=session",
     );
   });
 });

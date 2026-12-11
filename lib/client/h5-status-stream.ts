@@ -1,6 +1,6 @@
 "use client";
 
-import { statusTopicParam, type StatusTopic } from "@/lib/shared/status-stream";
+import { statusTopicsQuery, type StatusTopic } from "@/lib/shared/status-stream";
 import {
   createStatusStreamStore,
   eventSourceTransport,
@@ -9,7 +9,7 @@ import {
 } from "./status-stream";
 
 export function h5StatusEventsPath(slug: string, topics: readonly StatusTopic[]): string {
-  return `/api/h5/${encodeURIComponent(slug)}/status-events?topics=${statusTopicParam(topics)}`;
+  return `/api/h5/${encodeURIComponent(slug)}/status-events?${statusTopicsQuery(topics)}`;
 }
 
 export function createH5StatusStream(

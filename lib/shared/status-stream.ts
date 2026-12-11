@@ -52,11 +52,10 @@ function decodeTopicSegment(raw: string): string | null {
   }
 }
 
-export function parseStatusTopics(raw: string | null): StatusTopic[] {
-  if (raw === null) return [];
+export function parseStatusTopics(values: readonly string[]): StatusTopic[] {
   const topics: StatusTopic[] = [];
-  for (const segment of raw.split(",")) {
-    const decoded = decodeTopicSegment(segment);
+  for (const value of values) {
+    const decoded = decodeTopicSegment(value);
     const topic = decoded === null ? null : parseStatusTopic(decoded);
     if (topic !== null && !topics.includes(topic)) topics.push(topic);
   }
@@ -66,13 +65,14 @@ export function parseStatusTopics(raw: string | null): StatusTopic[] {
 export function statusTopicsOfUrl(url: string): StatusTopic[] {
   const queryStart = url.indexOf("?");
   if (queryStart === -1) return [];
+  const values: string[] = [];
   for (const pair of url.slice(queryStart + 1).split("&")) {
     const equals = pair.indexOf("=");
     if (equals === -1) continue;
     if (pair.slice(0, equals) !== "topics") continue;
-    return parseStatusTopics(pair.slice(equals + 1));
+    values.push(pair.slice(equals + 1));
   }
-  return [];
+  return parseStatusTopics(values);
 }
 
 function topicRank(topic: StatusTopic): number {
@@ -81,11 +81,11 @@ function topicRank(topic: StatusTopic): number {
   return 2;
 }
 
-export function statusTopicParam(topics: readonly StatusTopic[]): string {
+export function statusTopicsQuery(topics: readonly StatusTopic[]): string {
   return [...topics]
     .sort((left, right) => topicRank(left) - topicRank(right) || (left < right ? -1 : left > right ? 1 : 0))
-    .map((topic) => encodeURIComponent(topic))
-    .join(",");
+    .map((topic) => `topics=${encodeURIComponent(topic)}`)
+    .join("&");
 }
 
 export function statusFrame(topic: StatusTopic, revision: number, status: unknown): StatusFrame {

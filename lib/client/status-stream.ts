@@ -2,7 +2,7 @@
 
 import {
   decodeStatusFrame,
-  statusTopicParam,
+  statusTopicsQuery,
   type StatusFrame,
   type StatusTopic,
 } from "@/lib/shared/status-stream";
@@ -209,7 +209,7 @@ function parseFrameData(data: string): StatusFrame | null {
 }
 
 function statusEventsEndpoint(topics: readonly StatusTopic[]): string {
-  return `/api/status/events?topics=${statusTopicParam(topics)}`;
+  return `/api/status/events?${statusTopicsQuery(topics)}`;
 }
 
 export function eventSourceTransport(

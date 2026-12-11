@@ -1,5 +1,8 @@
 import { statusFrame, type StatusFrame, type StatusTopic } from "@/lib/shared/status-stream";
+import { createLogger } from "@/lib/server/logger";
 import { createStatusSources } from "./sources";
+
+const log = createLogger("status-stream");
 
 export interface StatusSource<TStatus = unknown> {
   snapshot(): TStatus | Promise<TStatus>;
@@ -62,7 +65,8 @@ export function createStatusBroadcaster(factory: StatusSourceFactory): StatusBro
         let status: unknown;
         try {
           status = await entry.source.snapshot();
-        } catch {
+        } catch (error) {
+          log.warn("status snapshot failed", { topic, error: String(error) });
           return;
         }
         if (entries.get(topic) !== entry) return;

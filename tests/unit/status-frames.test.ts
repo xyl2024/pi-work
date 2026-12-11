@@ -6,7 +6,7 @@ import {
   parseStatusTopic,
   parseStatusTopics,
   statusFrame,
-  statusTopicParam,
+  statusTopicsQuery,
   statusTopicsOfUrl,
   type StatusFrame,
   type StatusTopic,
@@ -52,25 +52,28 @@ describe("status topics", () => {
     expect(parseStatusTopic("CWD:/x")).toBeNull();
   });
 
-  it("encodes a topic list into one query value", () => {
-    expect(statusTopicParam(["global", "session"])).toBe("global,session");
-    expect(statusTopicParam(["cwd:/home/xyl/p"])).toBe("cwd%3A%2Fhome%2Fxyl%2Fp");
+  it("writes every topic as its own query parameter", () => {
+    expect(statusTopicsQuery(["global", "session"])).toBe("topics=global&topics=session");
+    expect(statusTopicsQuery(["cwd:/home/xyl/p"])).toBe("topics=cwd%3A%2Fhome%2Fxyl%2Fp");
   });
 
   it("puts a topic list into a stable order regardless of subscription order", () => {
-    expect(statusTopicParam(["cwd:/b", "session", "cwd:/a", "global"])).toBe(
-      statusTopicParam(["global", "session", "cwd:/a", "cwd:/b"]),
+    expect(statusTopicsQuery(["cwd:/b", "session", "cwd:/a", "global"])).toBe(
+      statusTopicsQuery(["global", "session", "cwd:/a", "cwd:/b"]),
     );
   });
 
-  it("decodes a topic list and drops duplicates and unknown entries", () => {
-    expect(parseStatusTopics("global,session,cwd:/w,global,nope,")).toEqual(["global", "session", "cwd:/w"]);
-    expect(parseStatusTopics(null)).toEqual([]);
+  it("decodes repeated topic parameters and drops duplicates and unknown entries", () => {
+    expect(parseStatusTopics(["global", "cwd%3A%2Fw", "global", "nope", ""])).toEqual([
+      "global",
+      "cwd:/w",
+    ]);
+    expect(parseStatusTopics([])).toEqual([]);
   });
 
   it("round-trips a topic list through the connection query", () => {
     const topics = ["global", "session", cwdTopic("/home/xyl/p")] as const;
-    const url = `http://localhost/api/status/events?topics=${statusTopicParam(topics)}`;
+    const url = `http://localhost/api/status/events?${statusTopicsQuery(topics)}`;
 
     expect(statusTopicsOfUrl(url)).toEqual([...topics]);
   });
@@ -83,13 +86,19 @@ describe("status topics", () => {
     ["a percent sign", cwdTopic("/work/100%done")],
     ["an ampersand", cwdTopic("/work/a&b")],
   ])("keeps a cwd containing %s intact across the connection query", (_label, topic: StatusTopic) => {
-    const url = `http://localhost/api/status/events?topics=${statusTopicParam(["global", topic])}`;
+    const url = `http://localhost/api/status/events?${statusTopicsQuery(["global", topic])}`;
 
     expect(statusTopicsOfUrl(url)).toEqual(["global", topic]);
   });
 
-  it("drops a segment whose percent encoding is broken", () => {
-    expect(parseStatusTopics("global,cwd:%ZZ")).toEqual(["global"]);
+  it("drops a value whose percent encoding is broken", () => {
+    expect(parseStatusTopics(["global", "cwd:%ZZ"])).toEqual(["global"]);
+  });
+
+  it("keeps topics apart even when a proxy re-encodes the separators", () => {
+    const url = "http://localhost/api/status/events?topics=global%2Csession";
+
+    expect(statusTopicsOfUrl(url)).toEqual([]);
   });
 
   it("ignores the query parts that come before and after the topics value", () => {
