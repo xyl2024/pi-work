@@ -2,8 +2,6 @@ import type { CwdStatus, GlobalStatus, SessionStatus } from "./status-stream-typ
 
 export type StatusTopic = "global" | "session" | `cwd:${string}`;
 
-export const STATUS_TOPIC_KEYS = ["global", "session"] as const;
-
 export const STATUS_FRAME_TYPES = ["global", "session", "cwd"] as const;
 
 export type StatusFrameType = (typeof STATUS_FRAME_TYPES)[number];
@@ -46,14 +44,35 @@ export function parseStatusTopic(raw: string): StatusTopic | null {
   return raw as `cwd:${string}`;
 }
 
+function decodeTopicSegment(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function parseStatusTopics(raw: string | null): StatusTopic[] {
   if (raw === null) return [];
   const topics: StatusTopic[] = [];
-  for (const part of raw.split(",")) {
-    const topic = parseStatusTopic(part);
+  for (const segment of raw.split(",")) {
+    const decoded = decodeTopicSegment(segment);
+    const topic = decoded === null ? null : parseStatusTopic(decoded);
     if (topic !== null && !topics.includes(topic)) topics.push(topic);
   }
   return topics;
+}
+
+export function statusTopicsOfUrl(url: string): StatusTopic[] {
+  const queryStart = url.indexOf("?");
+  if (queryStart === -1) return [];
+  for (const pair of url.slice(queryStart + 1).split("&")) {
+    const equals = pair.indexOf("=");
+    if (equals === -1) continue;
+    if (pair.slice(0, equals) !== "topics") continue;
+    return parseStatusTopics(pair.slice(equals + 1));
+  }
+  return [];
 }
 
 function topicRank(topic: StatusTopic): number {

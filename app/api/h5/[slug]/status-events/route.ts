@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cwdTopic, parseStatusTopics } from "@/lib/shared/status-stream";
+import { cwdTopic, statusTopicsOfUrl } from "@/lib/shared/status-stream";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { statusEventResponse } from "@/lib/server/status-stream/respond";
 
@@ -12,7 +12,7 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
   const resolved = resolveH5ChannelBySlug(slug);
   if (!resolved) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const channelTopic = cwdTopic(resolved.cwd);
-  const topics = parseStatusTopics(new URL(req.url).searchParams.get("topics"));
+  const topics = statusTopicsOfUrl(req.url);
   if (topics.some((topic) => topic !== channelTopic)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

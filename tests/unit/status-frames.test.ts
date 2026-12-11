@@ -7,7 +7,9 @@ import {
   parseStatusTopics,
   statusFrame,
   statusTopicParam,
+  statusTopicsOfUrl,
   type StatusFrame,
+  type StatusTopic,
 } from "@/lib/shared/status-stream";
 import type { CwdStatus, GlobalStatus } from "@/lib/shared/status-stream-types";
 
@@ -68,9 +70,31 @@ describe("status topics", () => {
 
   it("round-trips a topic list through the connection query", () => {
     const topics = ["global", "session", cwdTopic("/home/xyl/p")] as const;
-    const url = new URL(`http://localhost/api/status/events?topics=${statusTopicParam(topics)}`);
+    const url = `http://localhost/api/status/events?topics=${statusTopicParam(topics)}`;
 
-    expect(parseStatusTopics(url.searchParams.get("topics"))).toEqual([...topics]);
+    expect(statusTopicsOfUrl(url)).toEqual([...topics]);
+  });
+
+  it.each([
+    ["a comma", cwdTopic("/work/a,b")],
+    ["a space", cwdTopic("/work/a b")],
+    ["a non-ascii path", cwdTopic("/work/中文目录")],
+    ["a trailing slash", cwdTopic("/work/a/")],
+    ["a percent sign", cwdTopic("/work/100%done")],
+    ["an ampersand", cwdTopic("/work/a&b")],
+  ])("keeps a cwd containing %s intact across the connection query", (_label, topic: StatusTopic) => {
+    const url = `http://localhost/api/status/events?topics=${statusTopicParam(["global", topic])}`;
+
+    expect(statusTopicsOfUrl(url)).toEqual(["global", topic]);
+  });
+
+  it("drops a segment whose percent encoding is broken", () => {
+    expect(parseStatusTopics("global,cwd:%ZZ")).toEqual(["global"]);
+  });
+
+  it("ignores the query parts that come before and after the topics value", () => {
+    expect(statusTopicsOfUrl("http://localhost/api/status/events?token=a&topics=global&x=1")).toEqual(["global"]);
+    expect(statusTopicsOfUrl("http://localhost/api/status/events")).toEqual([]);
   });
 });
 
