@@ -1,17 +1,20 @@
 #!/bin/sh
 set -eu
 
-SOURCE="${PI_WORK_SKILLS_HOME:-/opt/pi-work-skills}"
 TARGET="${HOME:-/root}/.pi-work/skills"
 
-if [ -d "$SOURCE" ]; then
+seed() {
+  [ -d "$1" ] || return 0
   mkdir -p "$TARGET"
-  for skill in "$SOURCE"/*; do
+  for skill in "$1"/*; do
     [ -d "$skill" ] || continue
     name="$(basename "$skill")"
-    [ -e "$TARGET/$name" ] && continue
-    cp -a "$skill" "$TARGET/$name"
+    if [ ! -e "$TARGET/$name" ]; then cp -a "$skill" "$TARGET/$name"; fi
   done
-fi
+}
+
+seed "${PI_WORK_SKILLS_HOME:-/opt/pi-work-skills}"
+seed "${PLAYWRIGHT_CLI_SKILLS_HOME:-/opt/playwright-cli-home}/.agents/skills"
+seed "${DWS_SKILLS_HOME:-/opt/dws-home}/.agents/skills"
 
 exec "$@"

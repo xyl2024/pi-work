@@ -92,8 +92,13 @@ docker run --rm --network host -v /tmp/fakehome:/root -w /app piwork-base:node24
 
 交互链路（`open` → `find` → `fill/click` → `eval` → `screenshot`）也在 `https://demo.playwright.dev/todomvc/` 上跑通过。
 
-**注意**：`ENTRYPOINT` 会被 pi-work 根目录 `Dockerfile` 的 runtime 阶段覆盖，走 `BASE_IMAGE=piwork-base:node24-playwright-cli`
-构建出来的 `pi-work` 镜像不会自动播种 skills（与 `node24-dws` 同一取舍）。需要时在容器内手动拷一次：
+**注意**：`ENTRYPOINT` 会被 pi-work 根目录 `Dockerfile` 的 runtime 阶段覆盖。根目录的
+`scripts/docker-entrypoint.sh` 除了播种自身 `agent-skills/`，也认 `PLAYWRIGHT_CLI_SKILLS_HOME` /
+`DWS_SKILLS_HOME`，所以 `BASE_IMAGE=piwork-base:node24-playwright-cli` 构建出的 `pi-work` 镜像
+启动时会把 `playwright-cli` 一并播种到 `$HOME/.pi-work/skills`（`node24-dws` 的 `dingtalk-*` 同理，
+16 个一起进）。已存在的同名 skill 不覆盖，宿主卷里的版本仍然优先。
+
+旧基础镜像（entrypoint 只认 `PI_WORK_SKILLS_HOME`）需要时在容器内手动拷一次：
 
 ```bash
 cp -a /opt/playwright-cli-home/.agents/skills/playwright-cli "$HOME/.agents/skills/"

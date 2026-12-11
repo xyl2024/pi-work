@@ -178,7 +178,10 @@ COPY --from=prod-deps /app/package.json    ./
 # Skills live outside /root because a host directory is usually mounted over HOME
 # at run time: anything under /root gets covered. The entrypoint seeds them into
 # $HOME/.pi-work/skills, skipping names that already exist there, so a host
-# volume's own skills keep winning and the image still ships them.
+# volume's own skills keep winning and the image still ships them. Skills that a
+# BASE_IMAGE already carries (piwork-base:node24-playwright-cli's playwright-cli,
+# node24-dws's dingtalk-*) are seeded from their PLAYWRIGHT_CLI_SKILLS_HOME /
+# DWS_SKILLS_HOME by the same entrypoint.
 COPY agent-skills/ /opt/pi-work-skills/
 COPY scripts/docker-entrypoint.sh /usr/local/bin/pi-work-entrypoint.sh
 
