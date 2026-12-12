@@ -300,6 +300,99 @@
   font-size: var(--fs-12);
 }
 
+.pi-work-timeline {
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  width: 100%;
+}
+
+.pi-work-timeline__row {
+  display: flex;
+  gap: var(--openui-space-m);
+}
+
+.pi-work-timeline__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 24px;
+  flex-shrink: 0;
+}
+
+.pi-work-timeline__dot {
+  width: 8px;
+  height: 8px;
+  margin: calc(var(--openui-space-2xs) + 8px) 0 0;
+  border-radius: var(--radius-circle);
+  background: var(--openui-border-interactive-selected);
+  box-sizing: border-box;
+}
+
+.pi-work-timeline__row[data-variant="info"] .pi-work-timeline__dot {
+  background: var(--openui-border-info-emphasis);
+}
+
+.pi-work-timeline__row[data-variant="warning"] .pi-work-timeline__dot {
+  background: var(--openui-border-alert-emphasis);
+}
+
+.pi-work-timeline__row[data-variant="error"] .pi-work-timeline__dot {
+  background: var(--openui-border-danger-emphasis);
+}
+
+.pi-work-timeline__row[data-variant="success"] .pi-work-timeline__dot {
+  background: var(--openui-border-success-emphasis);
+}
+
+.pi-work-timeline__line {
+  width: 1px;
+  flex-grow: 1;
+  margin-top: var(--openui-space-2xs);
+  background: var(--openui-sunk);
+}
+
+.pi-work-timeline__row:last-child .pi-work-timeline__line {
+  display: none;
+}
+
+.pi-work-timeline__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openui-space-3xs);
+  padding-top: var(--openui-space-2xs);
+  padding-bottom: var(--openui-space-l);
+  min-width: 0;
+}
+
+.pi-work-timeline__row:last-child .pi-work-timeline__body {
+  padding-bottom: 0;
+}
+
+.pi-work-timeline__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--openui-space-s);
+}
+
+.pi-work-timeline__time {
+  flex-shrink: 0;
+  color: var(--openui-text-neutral-tertiary);
+  font: var(--openui-text-label-sm);
+  letter-spacing: var(--openui-text-label-sm-letter-spacing);
+  font-variant-numeric: tabular-nums;
+}
+
+.pi-work-timeline__title {
+  color: var(--openui-text-neutral-secondary);
+}
+
+.pi-work-timeline__details {
+  color: var(--openui-text-neutral-secondary);
+  font: var(--openui-text-body-default);
+  letter-spacing: var(--openui-text-body-default-letter-spacing);
+}
+
 [data-streaming-message-viewport]
   > .streaming-message-viewport-content
   > .streaming-message-item:last-child

@@ -1,6 +1,6 @@
 import type { PiWorkUiCatalogComponent, PiWorkUiCatalogGroup } from "./types";
 
-export const PI_WORK_UI_CATALOG_SOURCE = "@openuidev/react-ui openuiLibrary.extend().toSpec()";
+export const PI_WORK_UI_CATALOG_SOURCE = "lib/shared/pi-work-ui-catalog/library.ts extend(openuiLibrary).toSpec()";
 export const PI_WORK_UI_CATALOG_REGENERATE_COMMAND = "node scripts/generate-pi-work-ui-catalog.mjs";
 export const PI_WORK_UI_CATALOG_ROOT = "Stack";
 
@@ -60,7 +60,9 @@ export const PI_WORK_UI_CATALOG_GROUPS: PiWorkUiCatalogGroup[] = [
       "Steps",
       "StepsItem",
       "Carousel",
-      "Separator"
+      "Separator",
+      "Timeline",
+      "TimelineItem"
     ]
   },
   {
@@ -275,6 +277,42 @@ export const PI_WORK_UI_CATALOG_COMPONENTS: PiWorkUiCatalogComponent[] = [
       },
       {
         "name": "decorative",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "Timeline",
+    "group": "Layout",
+    "signature": "Timeline(items: TimelineItem[])",
+    "description": "Events in the order they happened, each carrying its own time label; use it for moments, concurrency and elapsed time, and Steps for a numbered procedure",
+    "params": [
+      {
+        "name": "items",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "TimelineItem",
+    "group": "Layout",
+    "signature": "TimelineItem(time: string, title: string, details?: string, variant?: \"neutral\" | \"info\" | \"warning\" | \"error\" | \"success\")",
+    "description": "one moment on a timeline: a time label, what happened, optional markdown details and a variant colouring its dot",
+    "params": [
+      {
+        "name": "time",
+        "required": true
+      },
+      {
+        "name": "title",
+        "required": true
+      },
+      {
+        "name": "details",
+        "required": false
+      },
+      {
+        "name": "variant",
         "required": false
       }
     ]

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { writeFileSync } from "fs";
 import { dirname, join } from "path";
-import { fileURLToPath } from "url";
-import { createRequire } from "module";
+import { fileURLToPath, pathToFileURL } from "url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(import.meta.url);
-const { openuiLibrary } = require("@openuidev/react-ui/genui-lib");
+
+await import(pathToFileURL(join(root, "scripts/ts-source-hooks.mjs")).href);
+const { piWorkUiRenderLibrary, PI_WORK_UI_CUSTOM_GROUP_NAMES } = await import(
+  pathToFileURL(join(root, "lib/shared/pi-work-ui-catalog/library.ts")).href
+);
 
 const RETIRED_COMPONENTS = [
   "Modal",
@@ -62,7 +64,7 @@ function withoutRetiredComponents(library) {
   }
 }
 
-const { library, retired } = withoutRetiredComponents(openuiLibrary);
+const { library, retired } = withoutRetiredComponents(piWorkUiRenderLibrary);
 const spec = library.toSpec();
 const schema = library.toJSONSchema();
 
@@ -90,7 +92,12 @@ function buildCatalog() {
   const ungrouped = Object.keys(spec.components)
     .filter((name) => !grouped.has(name))
     .sort();
-  if (ungrouped.length > 0) groups.push({ name: "Ungrouped", components: ungrouped });
+  for (const [name, groupName] of Object.entries(PI_WORK_UI_CUSTOM_GROUP_NAMES)) {
+    const target = groups.find((group) => group.name === groupName);
+    if (target) target.components.push(name);
+  }
+  const strays = ungrouped.filter((name) => !(name in PI_WORK_UI_CUSTOM_GROUP_NAMES));
+  if (strays.length > 0) groups.push({ name: "Ungrouped", components: strays });
 
   const components = groups
     .flatMap((group) => group.components.map((name) => ({ name, group: group.name })))
@@ -111,7 +118,7 @@ function buildCatalog() {
 
 function renderModule(catalog) {
   const provenance = [
-    'export const PI_WORK_UI_CATALOG_SOURCE = "@openuidev/react-ui openuiLibrary.extend().toSpec()";',
+    'export const PI_WORK_UI_CATALOG_SOURCE = "lib/shared/pi-work-ui-catalog/library.ts extend(openuiLibrary).toSpec()";',
     'export const PI_WORK_UI_CATALOG_REGENERATE_COMMAND = "node scripts/generate-pi-work-ui-catalog.mjs";',
     `export const PI_WORK_UI_CATALOG_ROOT = ${JSON.stringify(catalog.root)};`,
   ].join("\n");

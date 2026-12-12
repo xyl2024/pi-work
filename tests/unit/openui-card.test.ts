@@ -38,6 +38,11 @@ const FORM_PROGRAM = [
   'buttons = Buttons([Button("Book")])',
 ].join("\n");
 
+const TIMELINE_PROGRAM = [
+  "root = Stack([events])",
+  'events = Timeline([TimelineItem("09:12", "Deploy started"), TimelineItem("09:14", "Image built", "Took 2m", "success"), TimelineItem("09:20", "Traffic switched", "", "error")])',
+].join("\n");
+
 function uiCall(input: Record<string, unknown>): ToolCallContent {
   return {
     type: "toolCall",
@@ -166,6 +171,17 @@ describe("the pi_work_ui render call", () => {
     expect(container.textContent).toContain("Visual reply");
     expect(container.querySelector("[data-openui-card]")).toBeNull();
     expect(container.textContent).not.toContain("Deploy summary");
+  });
+
+  it("draws a timeline with its times, dots and variants", async () => {
+    await mount(uiCall({ action: "render", ui: TIMELINE_PROGRAM }));
+
+    const rows = [...container.querySelectorAll(".pi-work-timeline__row")];
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.getAttribute("data-variant"))).toEqual(["neutral", "success", "error"]);
+    expect(rows[0].querySelector(".pi-work-timeline__time")?.textContent).toBe("09:12");
+    expect(container.textContent).toContain("Deploy started");
+    expect(container.textContent).toContain("Took 2m");
   });
 
   it("keeps a plain tool row for the other actions", async () => {

@@ -23,6 +23,7 @@ describe("pi-work ui catalog list", () => {
     expect(first).toContain("LineChart");
     expect(first).toContain("Card");
     expect(first).toContain("MetricIndicatorInline");
+    expect(first).toContain("Timeline");
 
     const positions = PI_WORK_UI_GROUP_NAMES.map((name) => first.indexOf(`${name} (`));
     expect(positions.every((at) => at >= 0)).toBe(true);
@@ -79,7 +80,7 @@ describe("pi-work ui catalog get_schema", () => {
 
 describe("pi-work ui catalog data", () => {
   it("covers the whole exposed library exactly once", () => {
-    expect(PI_WORK_UI_COMPONENT_COUNT).toBe(41);
+    expect(PI_WORK_UI_COMPONENT_COUNT).toBe(43);
 
     const grouped = PI_WORK_UI_CATALOG_GROUPS.flatMap((group) => group.components);
     expect(grouped).toHaveLength(PI_WORK_UI_COMPONENT_COUNT);
@@ -100,8 +101,15 @@ describe("pi-work ui catalog data", () => {
     expect(getPiWorkUiComponentSchemas(["Modal"])).toContain('Unknown component "Modal"');
   });
 
+  it("carries the components the catalog adds on top of upstream", () => {
+    const timeline = getPiWorkUiComponentSchemas(["Timeline", "TimelineItem"]);
+    expect(timeline).toContain("Timeline(items: TimelineItem[])");
+    expect(timeline).toContain("TimelineItem(time: string, title: string, details?: string, variant?:");
+    expect(PI_WORK_UI_GROUP_NAMES).toContain("Layout");
+  });
+
   it("points back at the script that generates it", () => {
-    expect(PI_WORK_UI_CATALOG_SOURCE).toContain("openuiLibrary");
+    expect(PI_WORK_UI_CATALOG_SOURCE).toContain("library.ts");
     expect(PI_WORK_UI_CATALOG_REGENERATE_COMMAND).toContain("scripts/generate-pi-work-ui-catalog.mjs");
   });
 });

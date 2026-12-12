@@ -6,7 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "@/components/ui/Tooltip";
 
 type OpenUiRenderer = typeof import("@openuidev/react-lang").Renderer;
-type OpenUiLibrary = typeof import("@openuidev/react-ui/genui-lib").openuiLibrary;
+type OpenUiLibrary = typeof import("@/lib/shared/pi-work-ui-catalog/library").piWorkUiRenderLibrary;
 
 interface OpenUiRuntime {
   Renderer: OpenUiRenderer;
@@ -29,8 +29,11 @@ let runtimePromise: Promise<OpenUiRuntime> | null = null;
 
 function loadOpenUiRuntime(): Promise<OpenUiRuntime> {
   if (!runtimePromise) {
-    runtimePromise = Promise.all([import("@openuidev/react-lang"), import("@openuidev/react-ui/genui-lib")]).then(
-      ([renderer, library]) => ({ Renderer: renderer.Renderer, library: library.openuiLibrary }),
+    runtimePromise = Promise.all([
+      import("@openuidev/react-lang"),
+      import("@/lib/shared/pi-work-ui-catalog/library"),
+    ]).then(
+      ([renderer, library]) => ({ Renderer: renderer.Renderer, library: library.piWorkUiRenderLibrary }),
       (error: unknown) => {
         runtimePromise = null;
         throw error;
