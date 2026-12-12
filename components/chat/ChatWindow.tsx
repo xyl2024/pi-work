@@ -43,7 +43,6 @@ import { Tooltip } from "../ui/Tooltip";
 import { BackgroundJobsButton } from "./BackgroundJobsButton";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { UsefulTips } from "./UsefulTips";
-import { MoreActionsRow } from "./chat-window/MoreActionsRow";
 import { AskUserQuestionsRuntimeProvider, type AskUserQuestionsRuntime } from "./ask-user-questions-panel/runtime";
 import { ASK_PANEL_STYLES } from "./ask-user-questions-panel/constants";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
@@ -1433,7 +1432,6 @@ function ChatWindowContent({
                   >
                     <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
                     <div className="flex items-center gap-2">
-                      <MoreActionsRow />
                       <BackgroundJobsButton
                         sessionId={session?.id ?? currentSessionId}
                         cwd={session?.cwd ?? cwd ?? null}
