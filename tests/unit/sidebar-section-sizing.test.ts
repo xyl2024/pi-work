@@ -1,20 +1,16 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SidebarSection } from "@/components/ui/SidebarSection";
+import {
+  EXPLORER_CONTENT_HEIGHT_PX,
+  SIDEBAR_SECTION_SIZING,
+  type SidebarSectionSizing,
+} from "@/lib/shared/sidebar-section";
 
-const sessionSidebarSource = readFileSync(
-  path.resolve(process.cwd(), "components/sessions/SessionSidebar.tsx"),
-  "utf8",
-);
-
-interface SectionOptions {
+interface SectionOptions extends SidebarSectionSizing {
   open?: boolean;
-  grow?: number;
-  contentHeight?: number;
 }
 
 let container: HTMLDivElement;
@@ -55,13 +51,6 @@ function body(): HTMLElement {
   return section().querySelector("[data-section-body]") as HTMLElement;
 }
 
-function sectionChunks(): string[] {
-  return sessionSidebarSource
-    .split("<SidebarSection")
-    .slice(1)
-    .map((chunk) => chunk.split("</SidebarSection>")[0]);
-}
-
 describe("SidebarSection sizing", () => {
   it("lets the scroll viewport take the remaining height when no fixed content height is given", () => {
     renderSection({});
@@ -89,12 +78,16 @@ describe("SidebarSection sizing", () => {
 });
 
 describe("SessionSidebar section sizing", () => {
-  it("makes the sessions section elastic and the explorer fixed", () => {
-    const chunks = sectionChunks();
-    const sessions = chunks.find((chunk) => chunk.includes('t("Sessions")')) ?? "";
-    const explorer = chunks.find((chunk) => chunk.includes('t("Explorer")')) ?? "";
+  it("makes the sessions section elastic", () => {
+    renderSection(SIDEBAR_SECTION_SIZING.sessions);
+    expect(body().style.height).toBe("");
+    expect(body().style.flexGrow).toBe("1");
+    expect(section().style.flexGrow).toBe("1");
+  });
 
-    expect(sessions).not.toContain("contentHeight");
-    expect(explorer).toMatch(/contentHeight=\{[A-Z_]+_PX\}/);
+  it("keeps the explorer at its own fixed height", () => {
+    renderSection(SIDEBAR_SECTION_SIZING.explorer);
+    expect(body().style.height).toBe(`${EXPLORER_CONTENT_HEIGHT_PX}px`);
+    expect(section().style.flexGrow).toBe("0");
   });
 });

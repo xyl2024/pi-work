@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@/components/ui/ContextMenu";
+import type { ContextMenuItem } from "./context-menu-item";
 import type { SessionExportFormat } from "./session-export";
 
 export type SessionTabMenuTabKind = "session" | "draft" | "assistant";
@@ -23,6 +23,7 @@ export interface SessionTabMenuTab {
   kind: SessionTabMenuTabKind;
   index: number;
   count: number;
+  carriesSessionActions: boolean;
   onReload?: () => void;
   onClose: () => void;
   onBatchClose?: (mode: SessionTabMenuBatchMode) => void;
@@ -69,7 +70,7 @@ function actionItems({ actions, t }: SessionTabMenuInput): ContextMenuItem[] {
   return items;
 }
 
-function tabItems({ tab, t }: SessionTabMenuInput): ContextMenuItem[] {
+function tabItems({ tab, t }: SessionTabMenuInput, leadingSeparator: boolean): ContextMenuItem[] {
   const close = (mode: SessionTabMenuBatchMode) => () => tab.onBatchClose?.(mode);
   return [
     {
@@ -77,7 +78,7 @@ function tabItems({ tab, t }: SessionTabMenuInput): ContextMenuItem[] {
       label: t("Refresh"),
       onSelect: () => tab.onReload?.(),
       disabled: tab.kind !== "session" || !tab.onReload,
-      separatorBefore: true,
+      separatorBefore: leadingSeparator,
     },
     { key: "close", label: t("Close tab"), onSelect: tab.onClose },
     {
@@ -102,5 +103,6 @@ function tabItems({ tab, t }: SessionTabMenuInput): ContextMenuItem[] {
 }
 
 export function sessionTabMenuItems(input: SessionTabMenuInput): ContextMenuItem[] {
-  return [...actionItems(input), ...tabItems(input)];
+  const actions = input.tab.carriesSessionActions ? actionItems(input) : [];
+  return [...actions, ...tabItems(input, actions.length > 0)];
 }

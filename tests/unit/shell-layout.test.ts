@@ -51,6 +51,14 @@ function resolveClamp(width: string | number, viewport: number): number {
   return Math.min(Math.max(preferred, parseFloat(min)), parseFloat(max));
 }
 
+function clampBetween(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function percent(ratio: number): string {
+  return `${Math.round(ratio * 100)}%`;
+}
+
 function slot(name: string): ReactNode {
   return createElement("div", { "data-slot": name });
 }
@@ -157,22 +165,42 @@ describe("shell layout configuration", () => {
   });
 
   it("turns the sizes into the width tokens the panels use", () => {
-    expect(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe("clamp(220px, 18%, 300px)");
+    const sizes = SHELL_LAYOUT_SIZES;
+    expect(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe(
+      `clamp(${sizes.sidebarMinWidth}px, ${percent(sizes.sidebarRatio)}, ${sizes.sidebarMaxWidth}px)`,
+    );
     expect(sidebarWidth(SHELL_DESKTOP_LAYOUT, { ...openState, sidebarOpen: false })).toBe(0);
-    expect(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe("clamp(280px, 32%, 420px)");
+    expect(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe(
+      `clamp(${sizes.rightPanelMinWidth}px, ${percent(sizes.rightPanelRatio)}, ${sizes.rightPanelMaxWidth}px)`,
+    );
     expect(rightPanelWidth(SHELL_DESKTOP_LAYOUT, { ...openState, rightPanelMode: "closed" })).toBe(0);
   });
 
   it("keeps both column widths inside their bounds at every window width", () => {
-    const sidebar = [1024, 1440, 2560].map((viewport) =>
-      resolveClamp(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState), viewport),
-    );
-    const rightPanel = [1024, 1440, 2560].map((viewport) =>
-      resolveClamp(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState), viewport),
-    );
+    const sizes = SHELL_LAYOUT_SIZES;
+    const viewports = [1024, 1440, 2560];
+    const widths = (width: string | number): number[] => viewports.map((viewport) => resolveClamp(width, viewport));
+    const sidebar = widths(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState));
+    const rightPanel = widths(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState));
 
-    expect(sidebar).toEqual([220, 259.2, 300]);
-    expect(rightPanel).toEqual([327.68, 420, 420]);
+    expect(sidebar).toEqual(
+      viewports.map((viewport) =>
+        clampBetween(viewport * sizes.sidebarRatio, sizes.sidebarMinWidth, sizes.sidebarMaxWidth),
+      ),
+    );
+    expect(rightPanel).toEqual(
+      viewports.map((viewport) =>
+        clampBetween(viewport * sizes.rightPanelRatio, sizes.rightPanelMinWidth, sizes.rightPanelMaxWidth),
+      ),
+    );
+    for (const width of sidebar) {
+      expect(width).toBeGreaterThanOrEqual(sizes.sidebarMinWidth);
+      expect(width).toBeLessThanOrEqual(sizes.sidebarMaxWidth);
+    }
+    for (const width of rightPanel) {
+      expect(width).toBeGreaterThanOrEqual(sizes.rightPanelMinWidth);
+      expect(width).toBeLessThanOrEqual(sizes.rightPanelMaxWidth);
+    }
   });
 
   it("clamps the terminal between its minimum and the room left for the chat", () => {
@@ -624,10 +652,10 @@ describe("ShellStatusBar", () => {
     expect(todayCost).toBe(sessionCost);
   });
 
-  it("shows an em dash instead of a fake zero when today has no data", () => {
+  it("shows an em dash inside today's sentence instead of a fake zero when today has no data", () => {
     renderStatusBar({ ...data, today: null });
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
-    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("—");
+    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("Today: — tokens · —");
   });
 
   it("keeps today's reading when the day really is zero", () => {
@@ -831,6 +859,12 @@ describe("NarrowTopBar", () => {
     expect(text).toContain("Out 420");
     expect(text).toContain("Total 1.9k");
     expect(text).toContain("Cache 25%");
+  });
+
+  it("keeps today's sentence in the overflow menu when the day has no data", () => {
+    renderTopBar({ ...data, today: null });
+    openOverflow();
+    expect(document.body.textContent).toContain("Today: — tokens · —");
   });
 
   it("opens settings and the command palette from the overflow menu", () => {

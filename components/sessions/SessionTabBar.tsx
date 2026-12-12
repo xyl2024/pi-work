@@ -189,6 +189,7 @@ export function SessionTabBar({
         kind: tab.kind,
         index: tabs.findIndex((item) => item.tabId === tab.tabId),
         count: tabs.length,
+        carriesSessionActions: tab.tabId === activeTabId && tab.kind === "session",
         onReload: onReload ? () => onReload(tab.tabId) : undefined,
         onClose: () => onCloseTab(tab.tabId),
         onBatchClose: onBatchClose ? (mode) => onBatchClose(tab.tabId, mode) : undefined,

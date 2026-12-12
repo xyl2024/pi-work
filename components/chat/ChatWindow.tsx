@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronUp } from "lucide-react";
 import type { AgentMessage, SessionInfo, ToolSelection } from "@/lib/shared/types";
 import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
@@ -45,7 +45,11 @@ import { BackgroundJobsButton } from "./BackgroundJobsButton";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { ChatCornerControl } from "./ChatCornerControl";
 import { useSubagentSessions } from "./subagent-sessions/useSubagentSessions";
-import { resolveChatCornerScrollHint, visibleChatCornerControls } from "@/lib/shared/chat-corner-controls";
+import {
+  resolveChatCornerScrollHint,
+  visibleChatCornerControls,
+  type ChatCornerControlId,
+} from "@/lib/shared/chat-corner-controls";
 import { runningBackgroundJobCount } from "@/lib/shared/background-jobs";
 import { useCwdStatus } from "@/lib/client/status-stream-hooks";
 import { UsefulTips } from "./UsefulTips";
@@ -684,6 +688,44 @@ function ChatWindowContent({
     collapseAllEnabled,
     scrollHint: cornerScrollHint,
   });
+  const scrollControlLabel = cornerScrollHint === "toTop" ? t("Scroll to top") : t("Scroll to bottom");
+  const cornerControlNodes: Record<ChatCornerControlId, ReactNode> = {
+    jobs: <BackgroundJobsButton sessionId={cornerSessionId} cwd={cornerCwd} />,
+    subagents: (
+      <SubagentSessionsButton
+        parentSessionId={cornerSessionId}
+        tasks={subagentSessions.tasks}
+        sessions={subagentSessions.sessions}
+        loading={subagentSessions.loading}
+        error={subagentSessions.error}
+        onReload={subagentSessions.reload}
+        onOpenSession={onOpenSession}
+        modelNames={modelNames}
+        modelIcons={modelIcons}
+      />
+    ),
+    collapseAll: (
+      <Tooltip content={t("Collapse all")}>
+        <ChatCornerControl label={t("Collapse all")} onClick={handleCollapseAll}>
+          <ChevronsDownUp size={14} strokeWidth={1.8} aria-hidden="true" />
+        </ChatCornerControl>
+      </Tooltip>
+    ),
+    scroll: (
+      <Tooltip content={scrollControlLabel}>
+        <ChatCornerControl
+          label={scrollControlLabel}
+          onClick={cornerScrollHint === "toBottom" ? handleToBottom : scrollFollow.handleToTop}
+        >
+          {cornerScrollHint === "toBottom" ? (
+            <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <ChevronUp size={14} strokeWidth={1.8} aria-hidden="true" />
+          )}
+        </ChatCornerControl>
+      </Tooltip>
+    ),
+  };
 
   let lastUserIdx = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -1447,52 +1489,9 @@ function ChatWindowContent({
                     <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
                     {cornerControls.length > 0 && (
                       <div className="pointer-events-auto flex items-center gap-1.5">
-                        {cornerControls.map((control) => {
-                          if (control === "jobs") {
-                            return <BackgroundJobsButton key={control} sessionId={cornerSessionId} cwd={cornerCwd} />;
-                          }
-                          if (control === "subagents") {
-                            return (
-                              <SubagentSessionsButton
-                                key={control}
-                                parentSessionId={cornerSessionId}
-                                tasks={subagentSessions.tasks}
-                                sessions={subagentSessions.sessions}
-                                loading={subagentSessions.loading}
-                                error={subagentSessions.error}
-                                onReload={subagentSessions.reload}
-                                onOpenSession={onOpenSession}
-                                modelNames={modelNames}
-                                modelIcons={modelIcons}
-                              />
-                            );
-                          }
-                          if (control === "collapseAll") {
-                            return (
-                              <Tooltip key={control} content={t("Collapse all")}>
-                                <ChatCornerControl label={t("Collapse all")} onClick={handleCollapseAll}>
-                                  <ChevronsDownUp size={14} strokeWidth={1.8} aria-hidden="true" />
-                                </ChatCornerControl>
-                              </Tooltip>
-                            );
-                          }
-                          const toBottom = cornerScrollHint === "toBottom";
-                          const scrollLabel = toBottom ? t("Scroll to bottom") : t("Scroll to top");
-                          return (
-                            <Tooltip key={control} content={scrollLabel}>
-                              <ChatCornerControl
-                                label={scrollLabel}
-                                onClick={toBottom ? handleToBottom : scrollFollow.handleToTop}
-                              >
-                                {toBottom ? (
-                                  <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-                                ) : (
-                                  <ChevronUp size={14} strokeWidth={1.8} aria-hidden="true" />
-                                )}
-                              </ChatCornerControl>
-                            </Tooltip>
-                          );
-                        })}
+                        {cornerControls.map((control) => (
+                          <Fragment key={control}>{cornerControlNodes[control]}</Fragment>
+                        ))}
                       </div>
                     )}
                   </div>

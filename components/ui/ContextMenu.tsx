@@ -14,17 +14,10 @@ import {
 import { createPortal } from "react-dom";
 import { useLongPressContextMenu } from "@/hooks/useLongPressContextMenu";
 import { isTouchCompatMouseEvent } from "@/lib/client/touch-compat";
+import type { ContextMenuItem } from "@/lib/shared/context-menu-item";
 import styles from "./ContextMenu.module.css";
 
-export interface ContextMenuItem {
-  key: string;
-  label?: string;
-  ariaLabel?: string;
-  onSelect: () => void;
-  destructive?: boolean;
-  separatorBefore?: boolean;
-  disabled?: boolean;
-}
+export type { ContextMenuItem };
 
 interface ContextMenuState {
   id: string;

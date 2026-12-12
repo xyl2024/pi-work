@@ -28,6 +28,7 @@ function baseInput(overrides: { actions?: Partial<SessionTabMenuActions>; tab?: 
       kind: "session",
       index: 1,
       count: 3,
+      carriesSessionActions: true,
       onReload: vi.fn(),
       onClose: vi.fn(),
       onBatchClose: vi.fn(),
@@ -85,9 +86,34 @@ describe("sessionTabMenuItems", () => {
     expect(keys(input)).toEqual(["reload", "close", "close-left", "close-right", "close-others"]);
   });
 
-  it("分隔符只在压缩上下文与标签动作之间出现一次", () => {
+  it("不是当前会话的标签只给标签动作，不给别人的会话动作", () => {
+    const input = baseInput({ tab: { carriesSessionActions: false } });
+    expect(keys(input)).toEqual(["reload", "close", "close-left", "close-right", "close-others"]);
+  });
+
+  it("会话动作一个都不出现时不拿分隔符打头", () => {
+    const input = baseInput({
+      tab: { kind: "draft", carriesSessionActions: false },
+      actions: { exportVisible: false, autoNameVisible: false, compactVisible: false },
+    });
+    expect(sessionTabMenuItems(input).filter((entry) => entry.separatorBefore)).toEqual([]);
+  });
+
+  it("会话动作全部可见性为假时也不留空的分隔符", () => {
+    const input = baseInput({ actions: { exportVisible: false, autoNameVisible: false, compactVisible: false } });
+    expect(sessionTabMenuItems(input).filter((entry) => entry.separatorBefore)).toEqual([]);
+  });
+
+  it("分隔符只在会话动作与标签动作之间出现一次", () => {
     const withSeparator = sessionTabMenuItems(baseInput()).filter((entry) => entry.separatorBefore);
     expect(withSeparator.map((entry) => entry.key)).toEqual(["reload"]);
+  });
+
+  it("从不让分隔符连着出现", () => {
+    const input = baseInput({ tab: { kind: "draft", carriesSessionActions: false } });
+    const items = sessionTabMenuItems(input);
+    expect(items.some((entry, index) => entry.separatorBefore && items[index - 1]?.separatorBefore)).toBe(false);
+    expect(items[0].separatorBefore).not.toBe(true);
   });
 
   it("导出进行中时两个导出项都禁用", () => {
