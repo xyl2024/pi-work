@@ -1,5 +1,15 @@
 export type ChatCornerControlId = "jobs" | "subagents" | "collapseAll" | "scroll";
 
+export const CHAT_CORNER_CONTROL_METRICS = {
+  sizePx: 28,
+  badgeMinWidthPx: 15,
+  badgeHeightPx: 15,
+  badgeOffsetPx: -5,
+  badgeFontSizePx: 9,
+  badgeRingPx: 2,
+  badgeMaxCount: 99,
+} as const;
+
 export type ChatCornerScrollHint = "toBottom" | "toTop" | "none";
 
 export interface ChatCornerControlInput {
