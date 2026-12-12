@@ -1,1 +1,3 @@
 export const SESSION_ROW_HEIGHT_PX = 28;
+
+export const EXPLORER_CONTENT_HEIGHT_PX = 220;
