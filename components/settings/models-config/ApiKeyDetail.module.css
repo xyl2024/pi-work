@@ -18,7 +18,7 @@
   width: 7px;
   height: 7px;
   display: inline-block;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--border);
 }
 .status[data-configured="true"] .statusDot {
@@ -51,7 +51,7 @@
   flex-shrink: 0;
   padding: 6px 12px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text-dim);
   cursor: not-allowed;
@@ -86,7 +86,7 @@
   align-self: flex-start;
   padding: 5px 12px;
   border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--error);
   cursor: pointer;

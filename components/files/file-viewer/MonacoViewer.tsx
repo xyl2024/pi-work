@@ -550,7 +550,7 @@ function SaveButton({ state, error, onClick }: { state: SaveState; error: string
           style={{
             width: 8,
             height: 8,
-            borderRadius: "50%",
+            borderRadius: "var(--radius-circle)",
             border: "1.5px solid var(--text-muted)",
             borderTopColor: "transparent",
             animation: "pi-spin 0.8s linear infinite",

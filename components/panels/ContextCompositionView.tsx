@@ -41,7 +41,7 @@ function StackedBar({ segments, height, weight }: { segments: Segment[]; height:
       <div
         style={{
           height,
-          borderRadius: height / 2,
+          borderRadius: "var(--radius-pill)",
           background: "color-mix(in srgb, var(--text-muted) 18%, transparent)",
         }}
         aria-hidden
@@ -53,7 +53,7 @@ function StackedBar({ segments, height, weight }: { segments: Segment[]; height:
       style={{
         display: "flex",
         height,
-        borderRadius: height / 2,
+        borderRadius: "var(--radius-pill)",
         overflow: "hidden",
         background: "color-mix(in srgb, var(--text-muted) 18%, transparent)",
       }}

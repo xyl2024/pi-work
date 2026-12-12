@@ -29,7 +29,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           style={{
             width: 22,
             height: 22,
-            borderRadius: "50%",
+            borderRadius: "var(--radius-circle)",
             border: "2px solid var(--border)",
             borderTopColor: "var(--accent)",
             animation: "pi-auth-spin 0.8s linear infinite",

@@ -75,7 +75,7 @@ export function PiWorkUiLegacyBlock({ source, isStreaming, onReply }: Props) {
   ) {
     return (
       <div style={{ ...cardStyle, display: "grid", gap: 8 }} aria-busy="true">
-        <div style={{ height: 10, width: "40%", borderRadius: 4, background: "var(--bg-subtle)" }} />
+        <div style={{ height: 10, width: "40%", borderRadius: "var(--radius-xs)", background: "var(--bg-subtle)" }} />
         <div style={{ height: 28, borderRadius: "var(--radius-sm)", background: "var(--bg-subtle)" }} />
         <div style={{ height: 28, width: "70%", borderRadius: "var(--radius-sm)", background: "var(--bg-subtle)" }} />
       </div>
@@ -492,7 +492,7 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
                       key={si}
                       style={{
                         height: 12,
-                        borderRadius: 3,
+                        borderRadius: "var(--radius-xs)",
                         background: palette[si % palette.length],
                         width: `${(Math.abs(v) / max) * 100}%`,
                         transition: chartTransition,
@@ -543,7 +543,7 @@ function ChartView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "chart"
                           width: Math.max(8, 100 / series.length - 4),
                           height: `${(Math.abs(v) / max) * 100}%`,
                           minHeight: 2,
-                          borderRadius: "3px 3px 0 0",
+                          borderRadius: "var(--radius-xs) var(--radius-xs) 0 0",
                           background: palette[si % palette.length],
                           transition: chartTransition,
                           opacity: dimOpacity(selected, i),
@@ -586,7 +586,7 @@ function LegendItem({ color, label, value, dim }: { color: string; label: string
         opacity: dim ?? 1,
       }}
     >
-      <span style={{ width: 8, height: 8, borderRadius: 2, background: color, flex: "none" }} />
+      <span style={{ width: 8, height: 8, borderRadius: "var(--radius-xs)", background: color, flex: "none" }} />
       <span>{label}</span>
       {value !== undefined ? (
         <span style={{ color: "var(--text)" }}>
@@ -675,7 +675,7 @@ function StepsView({ node }: { node: Extract<LegacyPiWorkUiNode, { kind: "steps"
               style={{
                 width: 10,
                 height: 10,
-                borderRadius: "50%",
+                borderRadius: "var(--radius-circle)",
                 border: `2px solid ${dot.color}`,
                 background: dot.fill,
                 flex: "none",

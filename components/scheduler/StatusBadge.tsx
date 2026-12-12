@@ -67,7 +67,7 @@ export function StatusBadge({ status, size = "sm", bare = false, className, styl
             display: "inline-block",
             width: size === "md" ? 7 : 6,
             height: size === "md" ? 7 : 6,
-            borderRadius: "50%",
+            borderRadius: "var(--radius-circle)",
             background: "currentColor",
             flexShrink: 0,
           }}

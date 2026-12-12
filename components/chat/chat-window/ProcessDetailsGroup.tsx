@@ -153,7 +153,7 @@ export function ProcessDetailsGroup({
                     flexShrink: 0,
                     padding: "2px 9px",
                     border: "1px solid var(--border)",
-                    borderRadius: 999,
+                    borderRadius: "var(--radius-pill)",
                     background: "var(--bg-panel)",
                     color: "var(--text-muted)",
                     fontSize: 11,

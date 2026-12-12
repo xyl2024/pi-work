@@ -439,7 +439,7 @@ export function ConversationTreePanel({ isStreaming, agentRunning, onCardClick }
           alignItems: "center",
           gap: 2,
           padding: 3,
-          borderRadius: 999,
+          borderRadius: "var(--radius-pill)",
           background: "color-mix(in srgb, var(--bg-panel) 92%, transparent)",
           border: "1px solid var(--border)",
           boxShadow: "var(--elevation-2)",

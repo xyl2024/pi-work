@@ -1055,7 +1055,7 @@ function ChatWindowContent({
               {[0, 0.8, 1.6].map((delay) => (
                 <div
                   key={delay}
-                  className="absolute h-[720px] w-[720px] rounded-full border-[1.5px] border-solid border-[var(--accent)] animate-[drop-ripple_2.4s_ease-out_infinite_backwards]"
+                  className="absolute h-[720px] w-[720px] rounded-[var(--radius-circle)] border-[1.5px] border-solid border-[var(--accent)] animate-[drop-ripple_2.4s_ease-out_infinite_backwards]"
                   style={{ transformOrigin: "center", animationDelay: `${delay}s` }}
                 />
               ))}

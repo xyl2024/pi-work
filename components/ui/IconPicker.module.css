@@ -7,7 +7,7 @@
   padding: 0 10px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -44,7 +44,7 @@
   padding: 8px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
   max-height: 320px;
   overflow-y: auto;
@@ -64,7 +64,7 @@
   padding: 8px 4px 6px;
   background: none;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
   min-width: 0;

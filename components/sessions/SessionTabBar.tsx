@@ -50,7 +50,7 @@ function StatusMark({ status }: { status: SessionTabStatus }) {
       style={{
         width: 6,
         height: 6,
-        borderRadius: "50%",
+        borderRadius: "var(--radius-circle)",
         flexShrink: 0,
         background: status === "error" ? "var(--error)" : "var(--success)",
       }}
@@ -266,7 +266,7 @@ export function SessionTabBar({
               bottom: 2,
               left: 0,
               width: 2,
-              borderRadius: 1,
+              borderRadius: "var(--radius-pill)",
               background: "var(--accent)",
               transform: `translateX(${indicatorX - 1}px)`,
               pointerEvents: "none",
@@ -339,7 +339,7 @@ export function SessionTabBar({
                 flexShrink: 0,
                 userSelect: "none",
                 transition: "background var(--dur-fast), color var(--dur-fast)",
-                borderRadius: "var(--radius-xs)",
+                borderRadius: "var(--panel-radius)",
               }}
             >
               <StatusMark status={tab.status} />
@@ -347,7 +347,13 @@ export function SessionTabBar({
                 <Tooltip content={t("Unsaved draft")}>
                   <span
                     aria-label={t("Unsaved draft")}
-                    style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--warning)", flexShrink: 0 }}
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "var(--radius-circle)",
+                      background: "var(--warning)",
+                      flexShrink: 0,
+                    }}
                   />
                 </Tooltip>
               )}

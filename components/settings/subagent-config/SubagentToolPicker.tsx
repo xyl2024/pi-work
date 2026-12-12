@@ -102,7 +102,7 @@ export function SubagentToolPicker({ value, onChange }: { value: string[]; onCha
           style={{
             flex: 1,
             padding: "6px 8px",
-            borderRadius: 6,
+            borderRadius: "var(--radius-sm)",
             border: "1px solid var(--border)",
             background: "var(--bg)",
             color: "var(--text)",
@@ -115,7 +115,13 @@ export function SubagentToolPicker({ value, onChange }: { value: string[]; onCha
       </div>
 
       <div
-        style={{ maxHeight: 220, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 8, padding: 6 }}
+        style={{
+          maxHeight: 220,
+          overflowY: "auto",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-sm)",
+          padding: 6,
+        }}
         data-hide-v-scrollbar
       >
         {filteredRows.length === 0 ? (

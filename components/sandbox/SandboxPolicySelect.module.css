@@ -23,7 +23,7 @@
   flex-shrink: 0;
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: none;
   color: var(--text-muted);
   font-family: inherit;

@@ -25,7 +25,7 @@ export function SubagentCard({
         gap: 10,
         padding: 10,
         border: "1px solid var(--border)",
-        borderRadius: 10,
+        borderRadius: "var(--radius-sm)",
         background: "var(--bg-panel)",
       }}
     >
@@ -51,7 +51,7 @@ export function SubagentCard({
               style={{
                 fontSize: 9,
                 padding: "1px 5px",
-                borderRadius: 4,
+                borderRadius: "var(--radius-xs)",
                 border: "1px solid var(--border)",
                 color: "var(--text-dim)",
               }}

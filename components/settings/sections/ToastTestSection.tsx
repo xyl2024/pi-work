@@ -130,7 +130,15 @@ export function ToastTestSection() {
             value: k,
             label: (
               <>
-                <span style={{ width: 8, height: 8, borderRadius: "50%", background: KIND_ACCENT[k], flexShrink: 0 }} />
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "var(--radius-circle)",
+                    background: KIND_ACCENT[k],
+                    flexShrink: 0,
+                  }}
+                />
                 {t(KIND_LABEL_KEY[k])}
               </>
             ),

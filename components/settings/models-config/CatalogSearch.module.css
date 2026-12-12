@@ -18,7 +18,7 @@
   padding: 0 11px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .field:focus-within {
   border-color: var(--accent);
@@ -76,7 +76,7 @@
   padding: 4px 10px;
   background: none;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;

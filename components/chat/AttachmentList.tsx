@@ -29,7 +29,7 @@ export function AttachmentList({ images, onRemove }: { images: AttachedImage[]; 
               right: -4,
               width: 16,
               height: 16,
-              borderRadius: "50%",
+              borderRadius: "var(--radius-circle)",
               background: "var(--bg-panel)",
               border: "1px solid var(--border)",
               display: "flex",

@@ -132,7 +132,7 @@ function StatusDot({ state }: { state: "on" | "off" }) {
       style={{
         width: 7,
         height: 7,
-        borderRadius: 999,
+        borderRadius: "var(--radius-pill)",
         flexShrink: 0,
         background: state === "on" ? "var(--success)" : "var(--border)",
       }}
@@ -148,7 +148,7 @@ function TypeBadge({ label }: { label: string }) {
         fontWeight: 600,
         color: "var(--text-muted)",
         border: "1px solid var(--border)",
-        borderRadius: 999,
+        borderRadius: "var(--radius-pill)",
         padding: "1px 6px",
         lineHeight: 1.4,
       }}

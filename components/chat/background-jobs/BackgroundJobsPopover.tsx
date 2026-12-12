@@ -70,7 +70,7 @@ function JobRow({ job }: { job: BackgroundJobView }) {
           style={{
             width: 6,
             height: 6,
-            borderRadius: "50%",
+            borderRadius: "var(--radius-circle)",
             flexShrink: 0,
             background: backgroundJobStateColor(job.status, job.exitCode),
           }}

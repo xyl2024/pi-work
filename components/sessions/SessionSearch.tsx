@@ -339,7 +339,7 @@ export function SessionSearch({ sessionId, onJumpTo, onResultsChange, onClose, v
               height: 14,
               border: "2px solid var(--border)",
               borderTopColor: "var(--accent)",
-              borderRadius: "50%",
+              borderRadius: "var(--radius-circle)",
               animation: "spin 0.6s linear infinite",
               flexShrink: 0,
             }}

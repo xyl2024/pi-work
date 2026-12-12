@@ -392,7 +392,7 @@ export function PdfViewer({ filePath }: FileViewerProps) {
               style={{
                 width: 7,
                 height: 7,
-                borderRadius: "50%",
+                borderRadius: "var(--radius-circle)",
                 background: watching ? "var(--success)" : "var(--border)",
                 display: "inline-block",
                 boxShadow: watching ? "0 0 4px var(--success)" : "none",

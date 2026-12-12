@@ -28,6 +28,7 @@ export async function exportMessageAsPng(source: HTMLElement, padding = "0"): Pr
   const borderColor = rootCss.getPropertyValue("--border").trim();
   const pad = paddingTotals(padding);
   const borderWidth = borderColor ? CARD_BORDER_WIDTH : 0;
+  const cardRadius = rootCss.getPropertyValue("--radius-md").trim();
 
   const options: ExportOptions = {
     width: source.clientWidth + pad.horizontal + borderWidth,
@@ -40,7 +41,7 @@ export async function exportMessageAsPng(source: HTMLElement, padding = "0"): Pr
       margin: "0",
       padding,
       border: borderColor ? `1px solid ${borderColor}` : "none",
-      borderRadius: "12px",
+      borderRadius: cardRadius,
     },
   };
 

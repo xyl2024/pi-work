@@ -330,7 +330,7 @@ function InlineSpinner() {
         height: 12,
         border: "1.5px solid color-mix(in srgb, var(--text-dim) 40%, transparent)",
         borderTopColor: "var(--text-muted)",
-        borderRadius: "50%",
+        borderRadius: "var(--radius-circle)",
         animation: "spin 0.8s linear infinite",
         verticalAlign: "middle",
       }}

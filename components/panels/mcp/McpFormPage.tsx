@@ -124,7 +124,7 @@ export function McpFormPage({ onBack }: { onBack?: () => void }) {
                     ...textButtonStyle,
                     color: form.serverType === type ? "var(--accent)" : "var(--text-muted)",
                     padding: "4px 10px",
-                    borderRadius: 6,
+                    borderRadius: "var(--radius-sm)",
                     border: "1px solid " + (form.serverType === type ? "var(--accent)" : "var(--border)"),
                   }}
                 >

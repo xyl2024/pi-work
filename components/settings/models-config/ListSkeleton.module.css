@@ -12,14 +12,14 @@
 }
 .bar {
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-hover);
   animation: list-skeleton-pulse 1.4s ease-in-out infinite;
 }
 .icon {
   width: 22px;
   height: 22px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 .name {

@@ -20,7 +20,7 @@ function DotPulseLoader() {
           style={{
             width: 4,
             height: 4,
-            borderRadius: "50%",
+            borderRadius: "var(--radius-circle)",
             background: "var(--accent)",
             animation: "loading-dot-pulse 1.2s ease-in-out infinite",
             animationDelay: `${index * 0.15}s`,

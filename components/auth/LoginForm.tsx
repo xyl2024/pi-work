@@ -88,7 +88,7 @@ export function LoginForm() {
     >
       <a
         href="#pi-login-form"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-[13px]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-[var(--radius-sm)] focus:px-3 focus:py-2 focus:text-[13px]"
         style={{ background: "var(--accent)", color: "#fff" }}
       >
         {t("Skip to content")}
@@ -104,7 +104,7 @@ export function LoginForm() {
       >
         <div className="mb-9 text-center">
           <div
-            className="pi-login-mark mx-auto mb-5 grid h-12 w-12 place-items-center rounded-2xl text-xl font-semibold text-white"
+            className="pi-login-mark mx-auto mb-5 grid h-12 w-12 place-items-center rounded-[var(--radius-lg)] text-xl font-semibold text-white"
             aria-hidden="true"
           >
             π
@@ -142,7 +142,7 @@ export function LoginForm() {
                 aria-label={showPassword ? t("Hide password") : t("Show password")}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((v) => !v)}
-                className="pi-login-toggle -mr-1 grid h-7 w-7 place-items-center rounded-md"
+                className="pi-login-toggle -mr-1 grid h-7 w-7 place-items-center rounded-[var(--radius-sm)]"
                 style={{ color: "var(--text-dim)" }}
               >
                 {showPassword ? <EyeOffIcon /> : <EyeIcon />}
@@ -173,7 +173,7 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="pi-login-submit h-10 min-w-0 flex-1 rounded-md text-[13px] font-medium text-white"
+            className="pi-login-submit h-10 min-w-0 flex-1 rounded-[var(--radius-sm)] text-[13px] font-medium text-white"
           >
             {submitting ? t("Signing in…") : t("Sign in")}
           </button>
@@ -182,7 +182,7 @@ export function LoginForm() {
             onClick={handleToggleTheme}
             aria-label={t("Switch theme")}
             aria-pressed={isDark}
-            className="pi-login-theme grid h-10 w-10 shrink-0 place-items-center rounded-md"
+            className="pi-login-theme grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-sm)]"
           >
             <MorphToggleIcon from={SUN} to={MOON} active={isDark} size={16} strokeWidth={2} />
           </button>
@@ -254,7 +254,7 @@ function Field({
       <label htmlFor={htmlFor} className="text-[12px]" style={{ color: "var(--text-muted)" }}>
         {label}
       </label>
-      <span className="pi-login-field flex h-10 items-center rounded-md px-3">
+      <span className="pi-login-field flex h-10 items-center rounded-[var(--radius-sm)] px-3">
         <span className="min-w-0 flex-1">{children}</span>
         {trailing}
       </span>

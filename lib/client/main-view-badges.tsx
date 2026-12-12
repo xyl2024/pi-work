@@ -17,7 +17,7 @@ const dirtyPillStyle = {
   minWidth: 16,
   height: 16,
   padding: "0 4px",
-  borderRadius: 999,
+  borderRadius: "var(--radius-pill)",
   background: "var(--accent)",
   color: "var(--bg)",
   fontSize: 10,
@@ -29,7 +29,7 @@ const runningDotStyle = {
   display: "block",
   width: 6,
   height: 6,
-  borderRadius: "50%",
+  borderRadius: "var(--radius-circle)",
   background: "var(--accent)",
 } as const;
 
@@ -80,7 +80,7 @@ function SchedulerBadge() {
             alignItems: "center",
             justifyContent: "center",
             height: 16,
-            borderRadius: 999,
+            borderRadius: "var(--radius-pill)",
             border: "1px solid var(--border)",
             overflow: "hidden",
             fontSize: 10,

@@ -276,7 +276,7 @@ export function SessionItem({
             : hovered
               ? "var(--bg-hover)"
               : "transparent",
-        borderRadius: "var(--radius-sm)",
+        borderRadius: "var(--panel-radius)",
         boxShadow: itemShadow,
         transition: "background var(--dur-fast), box-shadow var(--dur-base)",
         opacity: deleting ? 0.5 : 1,
@@ -413,7 +413,7 @@ export function SessionItem({
                     display: "inline-block",
                     width: 7,
                     height: 7,
-                    borderRadius: "50%",
+                    borderRadius: "var(--radius-circle)",
                     background: "var(--error)",
                     boxShadow: "0 0 0 2px color-mix(in srgb, var(--error) 20%, transparent)",
                     animation: "ask-sidebar-pulse 1.6s ease-in-out infinite",
@@ -430,7 +430,7 @@ export function SessionItem({
                     display: "inline-block",
                     width: 7,
                     height: 7,
-                    borderRadius: "50%",
+                    borderRadius: "var(--radius-circle)",
                     background: "var(--warning)",
                     boxShadow: "0 0 0 2px color-mix(in srgb, var(--warning) 20%, transparent)",
                     animation: "ask-sidebar-pulse 1.6s ease-in-out infinite",

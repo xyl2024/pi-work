@@ -13,7 +13,7 @@
 .testButton {
   padding: 4px 9px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text);
   cursor: pointer;
@@ -38,7 +38,7 @@
 .copyButton {
   padding: 4px 9px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--text-muted);
   cursor: pointer;
@@ -80,7 +80,7 @@ pre.dump {
   overflow: auto;
   margin: 0;
   padding: 8px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text-muted);
   font-size: 11px;

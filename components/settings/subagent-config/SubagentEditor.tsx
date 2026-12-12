@@ -183,7 +183,7 @@ export function SubagentEditor({
           flexDirection: "column",
           background: "var(--bg-panel)",
           border: "1px solid var(--border)",
-          borderRadius: 12,
+          borderRadius: "var(--radius-md)",
           boxShadow: "0 12px 40px rgba(0,0,0,0.25)",
           overflow: "hidden",
         }}
@@ -214,7 +214,7 @@ export function SubagentEditor({
               padding: 0,
               background: "none",
               border: "none",
-              borderRadius: 6,
+              borderRadius: "var(--radius-sm)",
               color: "var(--text-dim)",
               cursor: "pointer",
             }}
@@ -347,7 +347,7 @@ export function SubagentEditor({
                 color: "var(--error)",
                 padding: "8px 10px",
                 border: "1px solid var(--error)",
-                borderRadius: 8,
+                borderRadius: "var(--radius-sm)",
               }}
             >
               {error}

@@ -390,7 +390,7 @@ export function ChannelDetailPage({ channelId, onBack }: { channelId: string; on
                   style={{
                     padding: 10,
                     background: "#fff",
-                    borderRadius: 8,
+                    borderRadius: "var(--radius-sm)",
                     border: "1px solid var(--border)",
                     maxWidth: "100%",
                     boxSizing: "border-box",

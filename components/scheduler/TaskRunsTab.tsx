@@ -83,7 +83,7 @@ export function TaskRunsTab({
                 style={{
                   width: 6,
                   height: 6,
-                  borderRadius: "50%",
+                  borderRadius: "var(--radius-circle)",
                   background: "currentColor",
                   display: "inline-block",
                 }}

@@ -110,7 +110,7 @@ export function VoiceInputButton({
           padding: 0,
           background: active ? voiceInputMetrics.activeBackground : "var(--bg-panel)",
           border: "none",
-          borderRadius: "50%",
+          borderRadius: "var(--radius-circle)",
           color: active ? VOICE_INPUT_ACCENT_COLOR : "var(--text-dim)",
           cursor: disabled || phase === "transcribing" ? "default" : "pointer",
           opacity: disabled ? 0.6 : 1,
@@ -132,7 +132,7 @@ export function VoiceInputButton({
               style={{
                 width: voiceInputMetrics.dot,
                 height: voiceInputMetrics.dot,
-                borderRadius: "50%",
+                borderRadius: "var(--radius-circle)",
                 background: VOICE_INPUT_ACCENT_COLOR,
               }}
             />

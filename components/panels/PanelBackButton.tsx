@@ -43,7 +43,7 @@ export function PanelBackButton({
         padding: inline ? 0 : "4px 9px",
         background: "none",
         border: inline ? "none" : "1px solid var(--border)",
-        borderRadius: inline ? 0 : 5,
+        borderRadius: inline ? 0 : "var(--radius-xs)",
         color: "var(--text-muted)",
         cursor: enabled ? "pointer" : "default",
         fontSize: 12,

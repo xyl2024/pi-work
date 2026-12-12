@@ -272,7 +272,13 @@ export function ExecutionThinkingSelect({
               >
                 <CheckOrGap active={active} />
                 <span
-                  style={{ width: 8, height: 8, borderRadius: "50%", background: THINKING_COLOR[lvl], flexShrink: 0 }}
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "var(--radius-circle)",
+                    background: THINKING_COLOR[lvl],
+                    flexShrink: 0,
+                  }}
                 />
                 <span style={{ flex: 1 }}>{label}</span>
                 {mappedVal != null && mappedVal !== lvl && (

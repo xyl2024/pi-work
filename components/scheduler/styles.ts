@@ -5,7 +5,7 @@ export const inputStyle: CSSProperties = {
   fontSize: 13,
   padding: "7px 10px",
   border: "1px solid var(--scheduler-input-border, var(--border))",
-  borderRadius: 6,
+  borderRadius: "var(--radius-sm)",
   background: "var(--bg)",
   color: "var(--text)",
   boxSizing: "border-box",
@@ -70,6 +70,6 @@ export const codePillStyle: CSSProperties = {
   fontSize: 12,
   padding: "1px 6px",
   background: "var(--bg-subtle)",
-  borderRadius: 4,
+  borderRadius: "var(--radius-xs)",
   color: "var(--text)",
 };

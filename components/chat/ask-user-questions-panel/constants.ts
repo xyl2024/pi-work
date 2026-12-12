@@ -11,7 +11,7 @@ export const ASK_PANEL_STYLES = `
   .askq-fade-up-delayed { animation: askq-fade-up 350ms ease-out 120ms both; }
   .askq-icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+    width: 24px; height: 24px; border-radius: var(--radius-sm); flex-shrink: 0;
     background: transparent; border: none; cursor: pointer;
     color: var(--text-dim); transition: color 0.1s, background-color 0.1s;
   }
@@ -20,7 +20,7 @@ export const ASK_PANEL_STYLES = `
   .askq-icon-btn:disabled:hover { background: transparent; color: var(--text-dim); }
   .askq-opt {
     display: flex; align-items: flex-start; gap: 11px;
-    padding: 9px 12px; border-radius: 10px;
+    padding: 9px 12px; border-radius: var(--radius-sm);
     border: 1px solid transparent;
     background: transparent; cursor: pointer;
     transition: background-color 0.13s ease, border-color 0.13s ease;
@@ -41,7 +41,7 @@ export const ASK_PANEL_STYLES = `
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 1px 7px;
   }
   .askq-opt:has(.askq-input:focus-visible) {
@@ -54,7 +54,7 @@ export const ASK_PANEL_STYLES = `
   }
   .askq-opt:active .askq-marker { transform: scale(0.85); }
   .askq-radio {
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     border: 2px solid color-mix(in srgb, var(--text-dim) 75%, transparent);
     transition: background-color 0.15s ease, border-color 0.15s ease;
   }
@@ -65,7 +65,7 @@ export const ASK_PANEL_STYLES = `
     border-color: transparent;
   }
   .askq-checkbox {
-    border-radius: 4.5px;
+    border-radius: var(--radius-xs);
     border: 2px solid color-mix(in srgb, var(--text-dim) 75%, transparent);
     transition: background-color 0.15s ease, border-color 0.15s ease;
   }

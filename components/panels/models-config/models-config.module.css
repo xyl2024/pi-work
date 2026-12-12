@@ -120,7 +120,7 @@
 .statusDot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--text-dim);
   flex-shrink: 0;
 }
@@ -239,7 +239,7 @@
 .authNoticeDot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--success);
   flex-shrink: 0;
 }

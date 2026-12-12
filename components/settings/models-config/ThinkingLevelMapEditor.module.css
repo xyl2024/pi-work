@@ -9,7 +9,7 @@
   gap: 8px;
   padding: 5px 4px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 .label {
@@ -22,7 +22,7 @@
 .dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex-shrink: 0;
   background: var(--text-dim);
 }
@@ -60,13 +60,13 @@
   display: flex;
   flex-shrink: 0;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 .groupCustom {
   display: flex;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   transition: border-color 0.1s;
 }

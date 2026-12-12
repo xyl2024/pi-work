@@ -57,7 +57,7 @@ export function ChannelActivityFeed({ activity }: { activity: ChannelActivity[] 
         flexDirection: "column",
         gap: 8,
         padding: 12,
-        borderRadius: 8,
+        borderRadius: "var(--radius-sm)",
         background: "var(--bg)",
       }}
     >
@@ -125,7 +125,7 @@ export function ChannelActivityFeed({ activity }: { activity: ChannelActivity[] 
                     style={{
                       width: 7,
                       height: 7,
-                      borderRadius: 4,
+                      borderRadius: "var(--radius-xs)",
                       background: KIND_COLOR[e.kind] ?? "var(--text-muted)",
                       flexShrink: 0,
                       alignSelf: "center",

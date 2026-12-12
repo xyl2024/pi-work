@@ -90,7 +90,13 @@ export function SchedulerTaskList({ cwd }: { cwd: string | null }) {
         >
           <span
             data-running-pulse="true"
-            style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "currentColor" }}
+            style={{
+              display: "inline-block",
+              width: 6,
+              height: 6,
+              borderRadius: "var(--radius-circle)",
+              background: "currentColor",
+            }}
           />
           {t("{n} tasks running", { n: runningCount })}
         </div>

@@ -23,7 +23,7 @@
   position: absolute;
   top: 3px;
   left: 3px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: #fff;
   box-shadow: var(--elevation-1);
   transition: transform var(--dur-base) var(--ease-standard);

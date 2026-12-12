@@ -320,7 +320,7 @@ function ToastCard({ item, exiting, onDismiss }: { item: ToastItem; exiting: boo
                 marginTop: 8,
                 background: "transparent",
                 border: `1px solid ${tone.fg}`,
-                borderRadius: 6,
+                borderRadius: "var(--radius-sm)",
                 padding: "3px 10px",
                 fontSize: 12,
                 fontWeight: 600,
@@ -359,7 +359,7 @@ function ToastCard({ item, exiting, onDismiss }: { item: ToastItem; exiting: boo
             cursor: "pointer",
             fontSize: 14,
             lineHeight: 1,
-            borderRadius: 4,
+            borderRadius: "var(--radius-xs)",
             transition: "color 0.15s, background 0.15s",
           }}
           onMouseEnter={(e) => {

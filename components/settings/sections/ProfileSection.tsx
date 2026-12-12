@@ -187,7 +187,7 @@ export function ProfileSection({
               width: 64,
               height: 64,
               flexShrink: 0,
-              borderRadius: "50%",
+              borderRadius: "var(--radius-circle)",
               overflow: "hidden",
               background: "var(--bg-panel)",
               display: "flex",

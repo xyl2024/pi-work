@@ -159,7 +159,7 @@ function OpenQuestions({ toolCallId, questions }: { toolCallId: string; question
                         display: "inline-block",
                         width: 6,
                         height: 6,
-                        borderRadius: "50%",
+                        borderRadius: "var(--radius-circle)",
                         background: answeredTab ? "var(--accent)" : "transparent",
                         border: answeredTab ? "none" : "1px solid var(--text-dim)",
                       }}

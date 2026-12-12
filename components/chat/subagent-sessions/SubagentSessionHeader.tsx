@@ -32,7 +32,7 @@ export function SubagentSessionHeader({ childSessionId, profileName, bot, title,
               width: 7,
               height: 7,
               marginTop: 4,
-              borderRadius: "50%",
+              borderRadius: "var(--radius-circle)",
               background: statusColor,
             }}
           />

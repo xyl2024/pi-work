@@ -46,7 +46,7 @@
   gap: 4px;
   padding: 3px 7px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text-muted);
   cursor: pointer;
@@ -67,7 +67,7 @@
   max-height: 280px;
   margin: 8px 0 0;
   padding: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text-muted);
   font-size: 11px;
@@ -88,7 +88,7 @@
   max-height: 420px;
   padding: 6px 9px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
@@ -104,7 +104,7 @@
 .error {
   padding: 5px 8px;
   border: 1px solid color-mix(in srgb, var(--error) 25%, transparent);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--error) 8%, transparent);
   color: var(--error);
   font-size: 11px;
@@ -117,7 +117,7 @@
 .ghostButton {
   padding: 4px 12px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--text-muted);
   cursor: pointer;
@@ -131,7 +131,7 @@
 .primaryButton {
   padding: 4px 12px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--accent);
   color: #fff;
   cursor: pointer;
@@ -165,7 +165,7 @@
   gap: 4px;
   padding: 3px 7px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text-muted);
   cursor: pointer;
@@ -194,7 +194,7 @@ pre.preview {
   padding: 8px;
   max-height: 280px;
   overflow: auto;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
   color: var(--text-muted);
   font-size: 11px;

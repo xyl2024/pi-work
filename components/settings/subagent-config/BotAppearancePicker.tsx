@@ -34,7 +34,7 @@ function ToggleChip({ label, active, onClick }: { label: string; active: boolean
       onClick={onClick}
       style={{
         padding: "4px 9px",
-        borderRadius: 6,
+        borderRadius: "var(--radius-sm)",
         fontSize: 11,
         cursor: "pointer",
         border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
@@ -77,7 +77,14 @@ export function BotAppearancePicker({
   return (
     <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
       <div style={{ flexShrink: 0, width: 150 }}>
-        <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 6, background: "var(--bg)" }}>
+        <div
+          style={{
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            padding: 6,
+            background: "var(--bg)",
+          }}
+        >
           <GrokBot appearance={value} size={136} interactive onAppearanceChange={(next) => patch(next)} />
         </div>
       </div>
@@ -105,7 +112,7 @@ export function BotAppearancePicker({
             style={{
               width: "100%",
               padding: "6px 8px",
-              borderRadius: 6,
+              borderRadius: "var(--radius-sm)",
               border: "1px solid var(--border)",
               background: "var(--bg)",
               color: "var(--text)",
@@ -183,7 +190,7 @@ export function BotAppearancePicker({
                       width: 44,
                       height: 44,
                       padding: 0,
-                      borderRadius: 6,
+                      borderRadius: "var(--radius-sm)",
                       cursor: "pointer",
                       border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
                       background: active ? "var(--bg-hover)" : "transparent",
