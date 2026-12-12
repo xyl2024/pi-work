@@ -9,7 +9,7 @@ import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useI18n } from "@/hooks/useI18n";
 import { MENU, PANEL_LEFT } from "@/lib/client/icon-paths";
 import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
-import { EMPTY_READING, hasSessionUsage, sessionUsageEntries, todayUsageReading } from "@/lib/shared/status-bar-format";
+import { hasSessionUsage, sessionUsageEntries, todayUsageReading } from "@/lib/shared/status-bar-format";
 import type { ShellStatusBarData } from "./ShellStatusBar";
 
 export interface NarrowTopBarProps {
@@ -108,7 +108,7 @@ export function NarrowTopBar({
 
   const usage = statusBar.session;
   const usageEntries = usage && hasSessionUsage(usage) ? sessionUsageEntries(usage, formatCost) : [];
-  const todayUsage = statusBar.today ? todayUsageReading(statusBar.today, formatCost) : null;
+  const todayUsage = todayUsageReading(statusBar.today, formatCost);
 
   const iconButton = (options: {
     entry: "drawer" | "overflow";
@@ -290,7 +290,7 @@ export function NarrowTopBar({
             </span>,
           ),
         )}
-        {reading("today", <span>{todayUsage ? t("Today: {tokens} tokens · {cost}", todayUsage) : EMPTY_READING}</span>)}
+        {reading("today", <span>{t("Today: {tokens} tokens · {cost}", todayUsage)}</span>)}
         <div style={{ height: 1, margin: "4px 6px", background: "var(--border-soft)" }} />
         {reading(
           "settings",

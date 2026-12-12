@@ -624,10 +624,10 @@ describe("ShellStatusBar", () => {
     expect(todayCost).toBe(sessionCost);
   });
 
-  it("shows an em dash instead of a fake zero when today has no data", () => {
+  it("shows an em dash inside today's sentence instead of a fake zero when today has no data", () => {
     renderStatusBar({ ...data, today: null });
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
-    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("—");
+    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("Today: — tokens · —");
   });
 
   it("keeps today's reading when the day really is zero", () => {
@@ -831,6 +831,12 @@ describe("NarrowTopBar", () => {
     expect(text).toContain("Out 420");
     expect(text).toContain("Total 1.9k");
     expect(text).toContain("Cache 25%");
+  });
+
+  it("keeps today's sentence in the overflow menu when the day has no data", () => {
+    renderTopBar({ ...data, today: null });
+    openOverflow();
+    expect(document.body.textContent).toContain("Today: — tokens · —");
   });
 
   it("opens settings and the command palette from the overflow menu", () => {
