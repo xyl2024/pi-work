@@ -41,6 +41,24 @@ const openState: ShellLayoutState = {
   rightPanelMode: "normal",
 };
 
+function resolveClamp(width: string | number, viewport: number): number {
+  if (typeof width !== "string") return width;
+  const [min, ratio, max] = width
+    .replace(/^clamp\(|\)$/g, "")
+    .split(",")
+    .map((part) => part.trim());
+  const preferred = (parseFloat(ratio) / 100) * viewport;
+  return Math.min(Math.max(preferred, parseFloat(min)), parseFloat(max));
+}
+
+function clampBetween(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function percent(ratio: number): string {
+  return `${Math.round(ratio * 100)}%`;
+}
+
 function slot(name: string): ReactNode {
   return createElement("div", { "data-slot": name });
 }
@@ -109,7 +127,11 @@ describe("shell layout configuration", () => {
   it("keeps the sizes the shell shipped with", () => {
     expect(SHELL_DESKTOP_LAYOUT.sizes).toEqual({
       sidebarRatio: 0.18,
+      sidebarMinWidth: 220,
+      sidebarMaxWidth: 300,
       rightPanelRatio: 0.32,
+      rightPanelMinWidth: 280,
+      rightPanelMaxWidth: 420,
       minChatHeight: 240,
       minTerminalHeight: 80,
       defaultTerminalHeight: 200,
@@ -143,10 +165,42 @@ describe("shell layout configuration", () => {
   });
 
   it("turns the sizes into the width tokens the panels use", () => {
-    expect(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe("18%");
+    const sizes = SHELL_LAYOUT_SIZES;
+    expect(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe(
+      `clamp(${sizes.sidebarMinWidth}px, ${percent(sizes.sidebarRatio)}, ${sizes.sidebarMaxWidth}px)`,
+    );
     expect(sidebarWidth(SHELL_DESKTOP_LAYOUT, { ...openState, sidebarOpen: false })).toBe(0);
-    expect(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe("32%");
+    expect(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState)).toBe(
+      `clamp(${sizes.rightPanelMinWidth}px, ${percent(sizes.rightPanelRatio)}, ${sizes.rightPanelMaxWidth}px)`,
+    );
     expect(rightPanelWidth(SHELL_DESKTOP_LAYOUT, { ...openState, rightPanelMode: "closed" })).toBe(0);
+  });
+
+  it("keeps both column widths inside their bounds at every window width", () => {
+    const sizes = SHELL_LAYOUT_SIZES;
+    const viewports = [1024, 1440, 2560];
+    const widths = (width: string | number): number[] => viewports.map((viewport) => resolveClamp(width, viewport));
+    const sidebar = widths(sidebarWidth(SHELL_DESKTOP_LAYOUT, openState));
+    const rightPanel = widths(rightPanelWidth(SHELL_DESKTOP_LAYOUT, openState));
+
+    expect(sidebar).toEqual(
+      viewports.map((viewport) =>
+        clampBetween(viewport * sizes.sidebarRatio, sizes.sidebarMinWidth, sizes.sidebarMaxWidth),
+      ),
+    );
+    expect(rightPanel).toEqual(
+      viewports.map((viewport) =>
+        clampBetween(viewport * sizes.rightPanelRatio, sizes.rightPanelMinWidth, sizes.rightPanelMaxWidth),
+      ),
+    );
+    for (const width of sidebar) {
+      expect(width).toBeGreaterThanOrEqual(sizes.sidebarMinWidth);
+      expect(width).toBeLessThanOrEqual(sizes.sidebarMaxWidth);
+    }
+    for (const width of rightPanel) {
+      expect(width).toBeGreaterThanOrEqual(sizes.rightPanelMinWidth);
+      expect(width).toBeLessThanOrEqual(sizes.rightPanelMaxWidth);
+    }
   });
 
   it("clamps the terminal between its minimum and the room left for the chat", () => {
@@ -318,9 +372,9 @@ describe("ShellLayout", () => {
 
   it("sizes the sidebar and the right panel from the configuration", () => {
     render();
-    expect(region("sidebar").style.width).toBe("18%");
-    expect(region("sidebar").style.minWidth).toBe("18%");
-    expect(region("rightPanel").style.width).toBe("32%");
+    expect(region("sidebar").style.width).toBe("clamp(220px, 18%, 300px)");
+    expect(region("sidebar").style.minWidth).toBe("clamp(220px, 18%, 300px)");
+    expect(region("rightPanel").style.width).toBe("clamp(280px, 32%, 420px)");
     expect(region("rightPanel").className).toBe("right-panel-container right-panel-normal");
   });
 
@@ -381,8 +435,8 @@ describe("ShellLayout", () => {
     render();
 
     expect(region("rightPanel").style.position).toBe("");
-    expect(region("rightPanel").style.width).toBe("32%");
-    expect(region("rightPanel").style.minWidth).toBe("32%");
+    expect(region("rightPanel").style.width).toBe("clamp(280px, 32%, 420px)");
+    expect(region("rightPanel").style.minWidth).toBe("clamp(280px, 32%, 420px)");
     expect(region("rightPanel").hasAttribute("data-shell-overlay")).toBe(false);
   });
 
@@ -514,7 +568,7 @@ describe("ShellStatusBar", () => {
     shell: "zsh",
     channels: 2,
     git: { branch: "main", changedFiles: 2, additions: 3, deletions: 1 },
-    today: { tokens: 12345, cost: 0.05 },
+    today: { tokens: 97_475_055, cost: 1.1981 },
     session: {
       inputTokens: 1000,
       inputTokensWithCache: 1500,
@@ -585,8 +639,39 @@ describe("ShellStatusBar", () => {
     expect(text).toContain("-1");
     expect(text).toContain("Active sessions: 2");
     expect(text).toContain("WeChat connections: 2");
-    expect(text).toContain("Today: 1,2345 tokens $0.0500");
+    expect(text).toContain("Today: 97,475,055 tokens · $1.1981");
     expect(text.indexOf("Active sessions: 2")).toBeLessThan(text.indexOf("WeChat connections: 2"));
+  });
+
+  it("spends the same currency on today's cost as on the session cost", () => {
+    renderStatusBar();
+    const text = container.textContent ?? "";
+    const sessionCost = /Cost\s+(\D)/u.exec(text)?.[1];
+    const todayCost = /tokens · (\D)/u.exec(text)?.[1];
+    expect(sessionCost).toBeDefined();
+    expect(todayCost).toBe(sessionCost);
+  });
+
+  it("shows an em dash inside today's sentence instead of a fake zero when today has no data", () => {
+    renderStatusBar({ ...data, today: null });
+    const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
+    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("Today: — tokens · —");
+  });
+
+  it("keeps today's reading when the day really is zero", () => {
+    renderStatusBar({ ...data, today: { tokens: 0, cost: 0 } });
+    const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
+    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("Today: 0 tokens · $0");
+  });
+
+  it("translates today's sentence", () => {
+    localStorage.setItem("pi-locale", "zh");
+    try {
+      renderStatusBar();
+      expect(container.textContent).toContain("今天 97,475,055 tokens");
+    } finally {
+      localStorage.removeItem("pi-locale");
+    }
   });
 
   it("lists the running sessions only after the active counter is clicked", () => {
@@ -637,6 +722,17 @@ describe("ShellStatusBar", () => {
     expect(text).toContain("Cache 25%");
   });
 
+  it("paints the bar and every reading in the faint text tier", () => {
+    renderStatusBar();
+    const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
+    const dim = [...(bar?.querySelectorAll<HTMLElement>("[style]") ?? [])]
+      .map((element) => element.getAttribute("style") ?? "")
+      .filter((style) => style.includes("--text-dim"));
+
+    expect(bar?.getAttribute("style")).toContain("color: var(--text-faint)");
+    expect(dim).toEqual([]);
+  });
+
   it("sizes the bar from the layout", () => {
     renderStatusBar();
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
@@ -657,7 +753,7 @@ describe("NarrowTopBar", () => {
     shell: "zsh",
     channels: 2,
     git: { branch: "main", changedFiles: 2, additions: 3, deletions: 1 },
-    today: { tokens: 12345, cost: 0.05 },
+    today: { tokens: 97_475_055, cost: 1.1981 },
     session: {
       inputTokens: 1000,
       inputTokensWithCache: 1500,
@@ -758,11 +854,17 @@ describe("NarrowTopBar", () => {
     expect(text).toContain("-1");
     expect(text).toContain("Active sessions: 2");
     expect(text).toContain("WeChat connections: 2");
-    expect(text).toContain("Today: 1,2345 tokens $0.0500");
+    expect(text).toContain("Today: 97,475,055 tokens · $1.1981");
     expect(text).toContain("In 1.5k");
     expect(text).toContain("Out 420");
     expect(text).toContain("Total 1.9k");
     expect(text).toContain("Cache 25%");
+  });
+
+  it("keeps today's sentence in the overflow menu when the day has no data", () => {
+    renderTopBar({ ...data, today: null });
+    openOverflow();
+    expect(document.body.textContent).toContain("Today: — tokens · —");
   });
 
   it("opens settings and the command palette from the overflow menu", () => {

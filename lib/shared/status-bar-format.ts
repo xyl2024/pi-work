@@ -1,5 +1,6 @@
 import { formatTps, formatTtft } from "./model-call-metrics";
 import type { SessionUsageSummary } from "./token-audit-types";
+import type { GlobalTodayUsage } from "./status-stream-types";
 
 export const EMPTY_READING = "—";
 
@@ -25,8 +26,24 @@ export function formatTokenCount(tokens: number): string {
   return String(Math.round(tokens));
 }
 
+const TOKEN_GROUP_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
 export function formatTodayTokens(tokens: number): string {
-  return tokens.toString().replace(/\B(?=(\d{4})+(?!\d))/g, ",");
+  if (!Number.isFinite(tokens) || tokens < 0) return "0";
+  return TOKEN_GROUP_FORMAT.format(Math.round(tokens));
+}
+
+export type TodayUsageReading = {
+  tokens: string;
+  cost: string;
+};
+
+export function todayUsageReading(
+  today: GlobalTodayUsage | null,
+  formatCost: (usd: number) => string,
+): TodayUsageReading {
+  if (!today) return { tokens: EMPTY_READING, cost: EMPTY_READING };
+  return { tokens: formatTodayTokens(today.tokens), cost: formatCost(today.cost) };
 }
 
 export function formatCacheHitRate(rate: number | null): string {

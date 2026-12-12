@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronsDownUp, ChevronUp } from "lucide-react";
 import type { AgentMessage, SessionInfo, ToolSelection } from "@/lib/shared/types";
 import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
@@ -42,8 +43,16 @@ import { ModelPickerModal } from "./ModelPickerModal";
 import { Tooltip } from "../ui/Tooltip";
 import { BackgroundJobsButton } from "./BackgroundJobsButton";
 import { SubagentSessionsButton } from "./SubagentSessionsButton";
+import { ChatCornerControl } from "./ChatCornerControl";
+import { useSubagentSessions } from "./subagent-sessions/useSubagentSessions";
+import {
+  resolveChatCornerScrollHint,
+  visibleChatCornerControls,
+  type ChatCornerControlId,
+} from "@/lib/shared/chat-corner-controls";
+import { runningBackgroundJobCount } from "@/lib/shared/background-jobs";
+import { useCwdStatus } from "@/lib/client/status-stream-hooks";
 import { UsefulTips } from "./UsefulTips";
-import { MoreActionsRow } from "./chat-window/MoreActionsRow";
 import { AskUserQuestionsRuntimeProvider, type AskUserQuestionsRuntime } from "./ask-user-questions-panel/runtime";
 import { ASK_PANEL_STYLES } from "./ask-user-questions-panel/constants";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
@@ -326,8 +335,7 @@ function ChatWindowContent({
     [agentRunning, handleSend, chatInputRef],
   );
 
-  const { pickedChannelId, setPickedChannelId, boundChannelId, setNotifyChannel } = useSessionNotifyBinding({
-    sessionId: session?.id ?? null,
+  const { pickedChannelId, setPickedChannelId } = useSessionNotifyBinding({
     currentSessionId,
     isActive,
     showToast,
@@ -667,6 +675,58 @@ function ChatWindowContent({
   );
   const collapseAllEnabled = hasCollapsible && !agentRunning;
 
+  const cornerSessionId = session?.id ?? currentSessionId;
+  const cornerCwd = session?.cwd ?? cwd ?? null;
+  const cwdStatus = useCwdStatus(cornerCwd);
+  const subagentSessions = useSubagentSessions(cornerSessionId, subagentRefreshKey);
+  const cornerScrollHint = resolveChatCornerScrollHint(scrollFollow);
+  const cornerControls = visibleChatCornerControls({
+    runningJobCount: runningBackgroundJobCount(
+      cornerSessionId === null ? [] : (cwdStatus?.jobs[cornerSessionId] ?? []),
+    ),
+    subagentCount: subagentSessions.tasks.length,
+    collapseAllEnabled,
+    scrollHint: cornerScrollHint,
+  });
+  const scrollControlLabel = cornerScrollHint === "toTop" ? t("Scroll to top") : t("Scroll to bottom");
+  const cornerControlNodes: Record<ChatCornerControlId, ReactNode> = {
+    jobs: <BackgroundJobsButton sessionId={cornerSessionId} cwd={cornerCwd} />,
+    subagents: (
+      <SubagentSessionsButton
+        parentSessionId={cornerSessionId}
+        tasks={subagentSessions.tasks}
+        sessions={subagentSessions.sessions}
+        loading={subagentSessions.loading}
+        error={subagentSessions.error}
+        onReload={subagentSessions.reload}
+        onOpenSession={onOpenSession}
+        modelNames={modelNames}
+        modelIcons={modelIcons}
+      />
+    ),
+    collapseAll: (
+      <Tooltip content={t("Collapse all")}>
+        <ChatCornerControl label={t("Collapse all")} onClick={handleCollapseAll}>
+          <ChevronsDownUp size={14} strokeWidth={1.8} aria-hidden="true" />
+        </ChatCornerControl>
+      </Tooltip>
+    ),
+    scroll: (
+      <Tooltip content={scrollControlLabel}>
+        <ChatCornerControl
+          label={scrollControlLabel}
+          onClick={cornerScrollHint === "toBottom" ? handleToBottom : scrollFollow.handleToTop}
+        >
+          {cornerScrollHint === "toBottom" ? (
+            <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <ChevronUp size={14} strokeWidth={1.8} aria-hidden="true" />
+          )}
+        </ChatCornerControl>
+      </Tooltip>
+    ),
+  };
+
   let lastUserIdx = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i].role === "user") {
@@ -829,9 +889,6 @@ function ChatWindowContent({
       compactVisible: Boolean(session) && !agentRunning && Boolean(handleCompact),
       isCompacting: agentPhase?.kind === "compacting",
       compactDisabled: agentRunning,
-      onSetNotifyChannel: setNotifyChannel,
-      notifyVisible: Boolean(session),
-      currentNotifyChannelId: boundChannelId,
     }),
     [
       agentRunning,
@@ -844,8 +901,6 @@ function ChatWindowContent({
       handleCompactClick,
       handleCompact,
       agentPhase,
-      setNotifyChannel,
-      boundChannelId,
     ],
   );
 
@@ -1432,112 +1487,13 @@ function ChatWindowContent({
                     }}
                   >
                     <div className="flex h-9 min-w-0 items-center">{turnActivity}</div>
-                    <div className="flex items-center gap-2">
-                      <MoreActionsRow />
-                      <BackgroundJobsButton
-                        sessionId={session?.id ?? currentSessionId}
-                        cwd={session?.cwd ?? cwd ?? null}
-                      />
-                      <SubagentSessionsButton
-                        parentSessionId={session?.id ?? currentSessionId}
-                        refreshKey={subagentRefreshKey}
-                        onOpenSession={onOpenSession}
-                        modelNames={modelNames}
-                        modelIcons={modelIcons}
-                      />
-                      <Tooltip content={t("Collapse all")}>
-                        <button
-                          type="button"
-                          onClick={handleCollapseAll}
-                          disabled={!collapseAllEnabled}
-                          aria-label={t("Collapse all")}
-                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                          style={{
-                            background: "var(--bg-panel)",
-                            borderColor: "var(--border)",
-                            color: collapseAllEnabled ? "var(--text-muted)" : "var(--text-dim)",
-                            opacity: collapseAllEnabled ? 1 : 0.45,
-                          }}
-                        >
-                          <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <polyline points="4 6 12 12 20 6" />
-                            <polyline points="4 12 12 18 20 12" />
-                            <polyline points="4 18 12 24 20 18" />
-                          </svg>
-                        </button>
-                      </Tooltip>
-                      <Tooltip content={t("Scroll to bottom")}>
-                        <button
-                          type="button"
-                          onClick={handleToBottom}
-                          disabled={!scrollFollow.showToBottom}
-                          aria-label={t("Scroll to bottom")}
-                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                          style={{
-                            background: "var(--bg-panel)",
-                            borderColor: "var(--border)",
-                            color: scrollFollow.showToBottom ? "var(--text-muted)" : "var(--text-dim)",
-                            opacity: scrollFollow.showToBottom ? 1 : 0.45,
-                          }}
-                        >
-                          <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 16 16"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              d="M4 6L8 10L12 6"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </button>
-                      </Tooltip>
-                      <Tooltip content={t("Scroll to top")}>
-                        <button
-                          type="button"
-                          onClick={scrollFollow.handleToTop}
-                          disabled={scrollFollow.atTop}
-                          aria-label={t("Scroll to top")}
-                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-                          style={{
-                            background: "var(--bg-panel)",
-                            borderColor: "var(--border)",
-                            color: scrollFollow.atTop ? "var(--text-dim)" : "var(--text-muted)",
-                            opacity: scrollFollow.atTop ? 0.45 : 1,
-                          }}
-                        >
-                          <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 16 16"
-                            fill="none"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              d="M4 10L8 6L12 10"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </button>
-                      </Tooltip>
-                    </div>
+                    {cornerControls.length > 0 && (
+                      <div className="pointer-events-auto flex items-center gap-1.5">
+                        {cornerControls.map((control) => (
+                          <Fragment key={control}>{cornerControlNodes[control]}</Fragment>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </MessageCallMetricsProvider>

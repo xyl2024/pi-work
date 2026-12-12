@@ -99,6 +99,7 @@ export function SidebarSection({
       {mounted &&
         (isFixedHeight ? (
           <div
+            data-section-body
             style={{
               display: "grid",
               gridTemplateRows: open ? "1fr" : "0fr",
@@ -127,6 +128,7 @@ export function SidebarSection({
           </div>
         ) : (
           <div
+            data-section-body
             style={{
               flex: contentHeight === undefined ? "1 1 0" : "1 1 auto",
               height: contentHeight === undefined ? undefined : open ? contentHeight : 0,

@@ -3,10 +3,11 @@
 import { useCallback, useRef, useState } from "react";
 import { SquareTerminal } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
-import { hasRunningBackgroundJob } from "@/lib/shared/background-jobs";
+import { runningBackgroundJobCount } from "@/lib/shared/background-jobs";
 import { useCwdStatus } from "@/lib/client/status-stream-hooks";
 import { PopoverPortal, useDismissableLayer } from "@/components/ui/popover";
 import { BackgroundJobsPopover } from "./background-jobs/BackgroundJobsPopover";
+import { ChatCornerControl } from "./ChatCornerControl";
 
 interface Props {
   sessionId: string | null;
@@ -35,53 +36,20 @@ export function BackgroundJobsButton({ sessionId, cwd }: Props) {
   });
 
   const disabled = !sessionId;
-  const running = hasRunningBackgroundJob(jobs) && !disabled;
+  const running = runningBackgroundJobCount(jobs);
 
   return (
     <div ref={rootRef} className="pointer-events-auto relative">
-      <button
+      <ChatCornerControl
         ref={triggerRef}
-        type="button"
-        disabled={disabled}
+        label={t("Background jobs ({count})", { count: running })}
+        count={running}
+        attention={running > 0}
+        expanded={open}
         onClick={() => setOpen((value) => !value)}
-        aria-label={t("Background jobs")}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        data-attention-pulse={running ? "" : undefined}
-        className="flex h-9 w-9 items-center justify-center rounded-full border shadow-lg transition-all duration-200 hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
-        style={{
-          background: "var(--bg-panel)",
-          borderColor: running ? "color-mix(in srgb, var(--accent) 55%, var(--border))" : "var(--border)",
-          color: disabled ? "var(--text-dim)" : "var(--text-muted)",
-          opacity: disabled ? 0.45 : 1,
-        }}
       >
-        <SquareTerminal size={16} strokeWidth={1.8} aria-hidden="true" />
-        {jobs.length > 0 && (
-          <span
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              transform: "translate(14px, -14px)",
-              minWidth: 18,
-              height: 18,
-              padding: "0 5px",
-              borderRadius: "var(--radius-md)",
-              background: "var(--accent)",
-              color: "var(--bg)",
-              fontSize: 10,
-              fontWeight: 700,
-              fontFamily: "var(--font-mono)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 0 0 2px var(--bg-panel)",
-            }}
-          >
-            {jobs.length > 99 ? "99+" : jobs.length}
-          </span>
-        )}
-      </button>
+        <SquareTerminal size={14} strokeWidth={1.8} aria-hidden="true" />
+      </ChatCornerControl>
 
       <PopoverPortal
         open={open && !disabled}

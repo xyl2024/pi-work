@@ -18,7 +18,7 @@ export function h5StatusBarData(
     shell: snapshot?.shell ?? "—",
     channels: 0,
     git: git ?? EMPTY_GIT_SUMMARY,
-    today: { tokens: 0, cost: 0 },
+    today: null,
     session: snapshot?.session ?? null,
   };
 }

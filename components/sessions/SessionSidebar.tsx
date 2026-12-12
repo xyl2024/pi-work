@@ -17,8 +17,7 @@ import { CHECK, CHEVRONS_UP } from "@/lib/client/icon-paths";
 import { MultiCwdList, type CwdSessionsState } from "./MultiCwdList";
 import type { SessionMenuActions } from "./SessionItem";
 import { SidebarSection } from "../ui/SidebarSection";
-import { SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
-import { HIT_TARGET_MIN_PX } from "@/lib/shared/hit-target";
+import { SESSION_ROW_HEIGHT_PX, SIDEBAR_SECTION_SIZING } from "@/lib/shared/sidebar-section";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { MAIN_VIEW_SPEC_BY_KIND, type MainViewKind } from "@/lib/shared/mainView";
 import { visibleMainViewKinds } from "@/lib/shared/main-view-visibility";
@@ -77,10 +76,6 @@ interface Props {
   sessionActions?: SessionMenuActions;
   explorer?: boolean;
   explorerCwd?: string;
-}
-
-function sessionsContentHeight(rowHeight: number): number {
-  return 1 * 34 + 6 * rowHeight + 5 * 6 + 4 + 12;
 }
 
 const MAIN_VIEW_NAV_ROWS = 3;
@@ -283,7 +278,6 @@ export function SessionSidebar({
   const scopeSources = useMemo(() => parseSessionSourceList(scopeSourcesKey) ?? null, [scopeSourcesKey]);
   const { byId: runningById } = useRunningSessions();
   const { t } = useI18n();
-  const narrow = useShellNarrowLayout();
   const toast = useToast();
   const [todayOnly, setTodayOnly] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
@@ -1048,12 +1042,11 @@ export function SessionSidebar({
       {!assistantActive && (
         <>
           <SidebarSection
+            {...SIDEBAR_SECTION_SIZING.sessions}
             title={todayOnly ? `${t("Sessions")} (${todayView.count})` : t("Sessions")}
             open={sessionsOpen}
             onToggle={() => setSessionsOpen((v) => !v)}
             scrollRef={attachSessionsScroll}
-            contentHeight={sessionsContentHeight(narrow ? HIT_TARGET_MIN_PX : SESSION_ROW_HEIGHT_PX)}
-            grow={!assistantActive && explorerCwd && explorerOpen ? 0 : 1}
             actions={
               <>
                 <Tooltip content={t("Only today's sessions")}>
@@ -1144,6 +1137,7 @@ export function SessionSidebar({
       {explorerCwd && (
         <>
           <SidebarSection
+            {...SIDEBAR_SECTION_SIZING.explorer}
             title={t("Explorer")}
             open={explorerOpen}
             onToggle={() => setExplorerOpen((v) => !v)}

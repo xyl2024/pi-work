@@ -12,7 +12,7 @@ pi-work 的界面一直是「能用的拼装品」：228 个 `.tsx` 里 161 个�
 
 - 面：`--bg-app`（外壳底）、`--bg`（卡片/聊天）、`--bg-panel`（侧栏、输入底座）、`--bg-elevated`（浮层）。
 - 线：`--border`（可见分隔，10%~12% 黑/白）、`--border-soft`（4%~7%）、`--panel-border`（面板外框）。
-- 字：`--text` / `--text-muted` / `--text-dim` 三级。
+- 字：`--text` / `--text-muted` / `--text-dim` / `--text-faint` 四级。分档的依据是字号，不是「想让它多淡」：`--text-muted` 及以上不受限制，`--text-dim` 只用于 ≥14px 的非交互文字，`--text-faint` 是小字号场景的底线档——浅色 `#686f76`、深色 `#8b8f96`，对 `--bg-app` 与 `--bg` 都 ≥4.5:1（实测浅色 4.59 / 5.09，深色 5.57 / 5.13）。
 - 交互：`--bg-hover` / `--bg-selected` 改成**半透明**（浅 `rgba(38,49,72,0.06)` / 深 `rgba(255,255,255,0.08)`）。这是这一轮最省事也最见效的一刀：同一份悬停规则落在白卡片、灰侧栏、浮层上都对，不再需要「侧栏另配一套 `--bg-hover`」。
 - 浮起：`--elevation-1/2/panel/prominent/soft`，每档都带一条 0.5px 的 `--elevation-stroke-color` 发丝，替代「边框 + 阴影」双描边。
 - 语义色：`--success/warning/error/info` 与其 `-bg`、`--danger`（此前是幽灵 token）、`--git-status-*`。
@@ -26,6 +26,8 @@ pi-work 的界面一直是「能用的拼装品」：228 个 `.tsx` 里 161 个�
 
 **六、少量版式向参考实现靠拢**：用户气泡用 `--radius-xl` 且去掉边框、输入卡 `--radius-xl`、消息 markdown 标题改成 1.4/1.24/1.1/1em 的固定阶梯（原来全是相对 em，实际只有 16px 上下）、代码块与内联 code 用 `--radius-md`/`--radius-xs`、外壳从「12px 内边距 + 一圈边框」改成「10px 内边距 + `--bg-app` 底 + 卡片浮在上面」。
 
+**七、小字号靠更深的一档灰，不靠更大的字号。** 状态栏的 11px `--text-dim` 压在 `--bg-app` 上只有 2.85:1，axe 判 serious。本可以把字号提到 14px 继续用 `--text-dim`，但状态栏的高度由 `SHELL_LAYOUT_SIZES.statusBarHeight` 固定 26px，一行里还挤着图标、分支名和数字，字号一提就要重排整行，而它下面是唯一能长高的聊天区；窄屏（<768px）状态栏本来就不渲染，收益只落在桌面。所以这一轮在同样的字号下换一档更深的灰（`--text-faint`），把 4.5:1 这条底线交给 `tests/unit/token-contrast.test.ts` 守住，不再靠人眼比对。
+
 ## Considered options
 
 - **把 token 全部改成参考实现的 `--dsw-alias-*` 命名。** 语义更干净，但要同时改 161 个文件、1806 处内联样式，且改完的收益只在命名上；本轮的选择是「补齐 + 局部新名」，让新代码能用好名字，旧代码继续跑。
@@ -37,6 +39,8 @@ pi-work 的界面一直是「能用的拼装品」：228 个 `.tsx` 里 161 个�
 ## Consequences
 
 - 新样式优先用 token，不再写颜色/圆角/时长字面量；`--bg-app`、`--bg-elevated`、`--border-soft`、`--elevation-*` 是新代码的默认选择。
+- 小字号文字（≤12px）用 `--text-faint`，≥14px 的非交互文字才用 `--text-dim`；这两档的对比度下限由 `tests/unit/token-contrast.test.ts` 校验，新增底色或新一档灰时在那里补断言。
+- `lib/shared/wcag-contrast` 是纯模块（`relativeLuminance` / `contrastRatio`），只给测试与后续 token 检查用，不参与渲染。
 - 悬停色是半透明的，意味着**不能**再拿 `--bg-hover` 当不透明填充去盖住下层内容（例如需要遮住文字时用 `--bg-panel`）。
 - 焦点环恢复后，个别自带 `box-shadow` 焦点的控件可能出现「环 + 阴影」双层；发现一个就在该控件上把 `outline: none` 补回去，不要改全局规则。
 - 深色主题的底色整体压暗（`#1e1e20` 卡片 / `#161618` 外壳），并且从中性灰蓝转向中性灰；依赖「深色偏蓝」的插图与截图会显得色偏。
