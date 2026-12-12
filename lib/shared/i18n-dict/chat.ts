@@ -185,6 +185,7 @@ export const chat = {
   "Close tabs to the left": "关闭左侧标签页",
   "Close tabs to the right": "关闭右侧标签页",
   "Close other tabs": "关闭其他标签页",
+  "Session actions": "会话操作",
   Low: "低",
   "No active session": "没有活动会话",
   "Empty session": "空会话",

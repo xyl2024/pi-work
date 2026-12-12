@@ -4,9 +4,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useI18n } from "@/hooks/useI18n";
 import { getSessionTabTitle, type SessionTab, type SessionTabStatus } from "@/hooks/sessionWorkspaceStore";
 import { Tooltip } from "../ui/Tooltip";
-import { useContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
+import { useContextMenu } from "../ui/ContextMenu";
+import { useOptionalConfirm } from "../ui/ConfirmDialog";
 import { InlineLoader } from "generative-loaders";
 import { createEdgeAutoscroll } from "@/lib/client/tab-bar-autoscroll";
+import { useChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
+import { sessionTabMenuItems, type SessionTabMenuActions } from "@/lib/shared/session-tab-menu";
 
 const DRAG_END_SUPPRESS_MS = 500;
 
@@ -68,6 +71,8 @@ export function SessionTabBar({
 }: Props) {
   const { t } = useI18n();
   const cm = useContextMenu();
+  const confirm = useOptionalConfirm();
+  const headerActions = useChatHeaderActions();
   const dragTabIdRef = useRef<string | null>(null);
   const dropIndexRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -149,6 +154,49 @@ export function SessionTabBar({
     e.preventDefault();
     el.scrollLeft = next;
   }, []);
+
+  const requestCompact = async () => {
+    const ok = await confirm({
+      title: t("Compact context?"),
+      description: t(
+        "This will summarize the conversation so far and clear older messages from the visible context. The compaction summary will be kept.",
+      ),
+      confirmLabel: t("Compact"),
+      cancelLabel: t("Cancel"),
+      destructive: false,
+    });
+    if (ok) headerActions?.onCompact();
+  };
+
+  const actions: SessionTabMenuActions = {
+    onExport: (format) => headerActions?.onExport(format),
+    exportVisible: headerActions?.exportVisible ?? false,
+    isExporting: headerActions?.isExporting ?? false,
+    onAutoName: () => headerActions?.onAutoName(),
+    autoNameVisible: headerActions?.autoNameVisible ?? false,
+    canAutoName: headerActions?.canAutoName ?? false,
+    isAutoNaming: headerActions?.isAutoNaming ?? false,
+    onCompact: requestCompact,
+    compactVisible: headerActions?.compactVisible ?? false,
+    isCompacting: headerActions?.isCompacting ?? false,
+    compactDisabled: headerActions?.compactDisabled ?? false,
+  };
+
+  const menuItemsFor = (tab: SessionTab) =>
+    sessionTabMenuItems({
+      actions,
+      tab: {
+        kind: tab.kind,
+        index: tabs.findIndex((item) => item.tabId === tab.tabId),
+        count: tabs.length,
+        onReload: onReload ? () => onReload(tab.tabId) : undefined,
+        onClose: () => onCloseTab(tab.tabId),
+        onBatchClose: onBatchClose ? (mode) => onBatchClose(tab.tabId, mode) : undefined,
+      },
+      t,
+    });
+
+  const activeTab = tabs.find((tab) => tab.tabId === activeTabId) ?? null;
 
   return (
     <div
@@ -268,38 +316,10 @@ export function SessionTabBar({
               }}
               onContextMenu={(event) => {
                 event.preventDefault();
-                const index = tabs.findIndex((item) => item.tabId === tab.tabId);
-                const items: ContextMenuItem[] = [
-                  {
-                    key: "reload",
-                    label: t("Refresh"),
-                    onSelect: () => onReload?.(tab.tabId),
-                    disabled: tab.kind !== "session" || !onReload,
-                  },
-                  { key: "close", label: t("Close tab"), onSelect: () => onCloseTab(tab.tabId), separatorBefore: true },
-                  {
-                    key: "close-left",
-                    label: t("Close tabs to the left"),
-                    onSelect: () => onBatchClose?.(tab.tabId, "left"),
-                    disabled: index === 0,
-                  },
-                  {
-                    key: "close-right",
-                    label: t("Close tabs to the right"),
-                    onSelect: () => onBatchClose?.(tab.tabId, "right"),
-                    disabled: index === tabs.length - 1,
-                  },
-                  {
-                    key: "close-others",
-                    label: t("Close other tabs"),
-                    onSelect: () => onBatchClose?.(tab.tabId, "others"),
-                    disabled: tabs.length <= 1,
-                  },
-                ];
                 cm.open({
                   x: event.clientX,
                   y: event.clientY,
-                  items,
+                  items: menuItemsFor(tab),
                   triggerElement: event.currentTarget as HTMLElement,
                 });
               }}
@@ -411,6 +431,44 @@ export function SessionTabBar({
           </Tooltip>
         )}
       </div>
+      {activeTab?.kind === "session" && (
+        <Tooltip content={t("Session actions")}>
+          <button
+            type="button"
+            aria-label={t("Session actions")}
+            aria-haspopup="menu"
+            data-no-drag
+            data-no-drop
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              cm.open({
+                x: rect.left,
+                y: rect.bottom,
+                items: menuItemsFor(activeTab),
+                triggerElement: event.currentTarget,
+              });
+            }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 24,
+              height: 24,
+              flexShrink: 0,
+              padding: 0,
+              border: "none",
+              background: "transparent",
+              borderRadius: "var(--radius-xs)",
+              color: "var(--text-muted)",
+              cursor: "pointer",
+              fontSize: 14,
+              lineHeight: 1,
+            }}
+          >
+            ⋯
+          </button>
+        </Tooltip>
+      )}
     </div>
   );
 }
