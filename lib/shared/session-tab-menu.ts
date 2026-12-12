@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@/components/ui/ContextMenu";
+import type { ContextMenuItem } from "./context-menu-item";
 import type { SessionExportFormat } from "./session-export";
 
 export type SessionTabMenuTabKind = "session" | "draft" | "assistant";
