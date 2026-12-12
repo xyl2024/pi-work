@@ -20,6 +20,7 @@ import type { AgentMessage, ToolSelection } from "../../shared/types";
 import { isBackgroundSessionSource } from "../../shared/session-source-marker";
 import { isSandboxMode, isSandboxPolicy, parseSandboxPolicy, type SandboxPolicy } from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
+import { notifyStatus } from "../status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "../status-stream/worktree";
 import type { AgentHostLink } from "./link";
 import { getAgentHostSupervisor } from "./supervisor";
@@ -195,12 +196,14 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       }
       case "event": {
         if (frame.sessionId !== sessionId) return;
+        const wasRunning = running;
         if (frame.state) {
           running = frame.state.isRunning;
           compacting = frame.state.isCompacting;
           contextUsage = frame.state.contextUsage;
           if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
         }
+        if (running !== wasRunning) notifyStatus("session");
         if (frame.event.type === "sandbox_policy_changed") {
           sandboxPolicy = frame.event.policy;
         }
