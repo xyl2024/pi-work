@@ -17,7 +17,7 @@ import { CHECK, CHEVRONS_UP } from "@/lib/client/icon-paths";
 import { MultiCwdList, type CwdSessionsState } from "./MultiCwdList";
 import type { SessionMenuActions } from "./SessionItem";
 import { SidebarSection } from "../ui/SidebarSection";
-import { EXPLORER_CONTENT_HEIGHT_PX, SESSION_ROW_HEIGHT_PX } from "@/lib/shared/sidebar-section";
+import { SESSION_ROW_HEIGHT_PX, SIDEBAR_SECTION_SIZING } from "@/lib/shared/sidebar-section";
 import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { MAIN_VIEW_SPEC_BY_KIND, type MainViewKind } from "@/lib/shared/mainView";
 import { visibleMainViewKinds } from "@/lib/shared/main-view-visibility";
@@ -1042,6 +1042,7 @@ export function SessionSidebar({
       {!assistantActive && (
         <>
           <SidebarSection
+            {...SIDEBAR_SECTION_SIZING.sessions}
             title={todayOnly ? `${t("Sessions")} (${todayView.count})` : t("Sessions")}
             open={sessionsOpen}
             onToggle={() => setSessionsOpen((v) => !v)}
@@ -1136,11 +1137,10 @@ export function SessionSidebar({
       {explorerCwd && (
         <>
           <SidebarSection
+            {...SIDEBAR_SECTION_SIZING.explorer}
             title={t("Explorer")}
             open={explorerOpen}
             onToggle={() => setExplorerOpen((v) => !v)}
-            grow={0}
-            contentHeight={EXPLORER_CONTENT_HEIGHT_PX}
             actions={
               <>
                 <Tooltip content={t("Collapse all")}>
