@@ -92,7 +92,6 @@ interface Props {
   sessionId?: string | null;
   userMessageHistory?: string[];
   onDraftChange?: (draft: { dirty: boolean; text: string; imageCount: number; cursorPosition: number }) => void;
-  enterToSend?: boolean;
   hideToolbar?: boolean;
   disabled?: boolean;
   showNotifyPicker?: boolean;
@@ -155,7 +154,6 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     attachFiles = true,
     voiceInputEnabled = true,
     slashMenu = true,
-    enterToSend = false,
     hideToolbar = false,
     disabled = false,
     showNotifyPicker = false,
@@ -478,7 +476,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
       if (e.key !== "Enter" || e.nativeEvent.isComposing) return false;
       const primary = e.ctrlKey || e.metaKey;
-      if (!primary && (e.shiftKey || !enterToSend)) return false;
+      if (!primary && e.shiftKey) return false;
       const trimmed = value.trim();
       const builtinAction = BUILTIN_SLASH_ACTIONS.find((item) => trimmed === `/${item.command}`);
       if (builtinAction) {
@@ -498,17 +496,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
       }
       return true;
     },
-    [
-      value,
-      onSlashAction,
-      handleSend,
-      sendQueued,
-      isStreaming,
-      onSteer,
-      clearSelectedSlashResources,
-      setSlashMenuOpen,
-      enterToSend,
-    ],
+    [value, onSlashAction, handleSend, sendQueued, isStreaming, onSteer, clearSelectedSlashResources, setSlashMenuOpen],
   );
 
   const handleShiftBackspaceClear = useCallback(
@@ -771,12 +759,12 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
                   suggestion: suggestedPrompt,
                   inputText: value,
                   fallback: isStreaming
-                    ? t("⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
+                    ? t("Enter to steer · ⌘/Ctrl+Shift+Enter to queue")
                     : slashMenu
                       ? t(
-                          "Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level",
+                          "Type / to select a skill, @ to select a file, Enter to send · Shift+Enter for a newline · Tab to switch thinking level",
                         )
-                      : t("⌘/Ctrl+Enter to send"),
+                      : t("Enter to send · Shift+Enter for a newline"),
                 })}
                 disabled={disabled}
                 style={{

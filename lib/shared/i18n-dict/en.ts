@@ -79,7 +79,6 @@ export const EN_TRANSLATIONS = {
   "This confirmation is no longer valid. The command was not run.":
     "This confirmation is no longer valid. The command was not run.",
   "The connection dropped. The pending command was denied.": "The connection dropped. The pending command was denied.",
-  "⌘/Ctrl+Enter to send": "⌘/Ctrl+Enter to send",
   "Message from H5 {project}": "From H5 in {project}",
   "Reset token": "Reset token",
   Session: "Session",

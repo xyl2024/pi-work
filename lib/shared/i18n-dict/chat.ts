@@ -27,7 +27,7 @@ export const chat = {
   Stop: "停止",
   Steer: "插话",
   "Follow-up": "排队",
-  "⌘/Ctrl+Enter to steer · ⌘/Ctrl+Shift+Enter to queue": "⌘/Ctrl+Enter 插话 · ⌘/Ctrl+Shift+Enter 排队",
+  "Enter to steer · ⌘/Ctrl+Shift+Enter to queue": "Enter 插话 · ⌘/Ctrl+Shift+Enter 排队",
   "Interrupt the running agent and inject this message": "打断 Agent 当前运行，立即注入消息",
   "Queue this message after the agent finishes": "在 Agent 完成后排队发送",
   "Start voice input": "开始语音输入",
@@ -57,9 +57,9 @@ export const chat = {
   "Read aloud failed, try again": "朗读失败，请再试一次",
   "Nothing to read aloud": "没有可朗读的内容",
   Remove: "移除",
-  "Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level":
-    "输入 / 选择技能，输入 @ 选择文件，⌘/Ctrl+Enter 发送，Tab 切换思考强度",
-  "⌘/Ctrl+Enter to send": "⌘/Ctrl+Enter 发送",
+  "Type / to select a skill, @ to select a file, Enter to send · Shift+Enter for a newline · Tab to switch thinking level":
+    "输入 / 选择技能，输入 @ 选择文件，Enter 发送，Shift+Enter 换行，Tab 切换思考强度",
+  "Enter to send · Shift+Enter for a newline": "Enter 发送 · Shift+Enter 换行",
   "Upload image": "上传图片",
   "Add context": "添加内容",
   "Choose skill": "选择技能",

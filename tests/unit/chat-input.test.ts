@@ -115,9 +115,9 @@ describe("ChatInputAttachments", () => {
   it("translates the composer placeholder", () => {
     expect(
       ZH_TRANSLATIONS[
-        "Type / to select a skill, @ to select a file, ⌘/Ctrl+Enter to send · Tab to switch thinking level"
+        "Type / to select a skill, @ to select a file, Enter to send · Shift+Enter for a newline · Tab to switch thinking level"
       ],
-    ).toBe("输入 / 选择技能，输入 @ 选择文件，⌘/Ctrl+Enter 发送，Tab 切换思考强度");
+    ).toBe("输入 / 选择技能，输入 @ 选择文件，Enter 发送，Shift+Enter 换行，Tab 切换思考强度");
   });
 });
 
@@ -130,7 +130,7 @@ describe("ChatInput builtin slash actions", () => {
     container?.remove();
   });
 
-  function renderInput(options: { enterToSend?: boolean; streaming?: boolean; onSteer?: (m: string) => void } = {}) {
+  function renderInput(options: { streaming?: boolean; onSteer?: (m: string) => void } = {}) {
     const onSend = vi.fn();
     const onSlashAction = vi.fn();
     container = document.createElement("div");
@@ -148,7 +148,6 @@ describe("ChatInput builtin slash actions", () => {
               isStreaming: streaming,
               onSteer: options.onSteer,
               onSlashAction,
-              enterToSend: options.enterToSend,
             }),
           ),
         );
@@ -178,10 +177,10 @@ describe("ChatInput builtin slash actions", () => {
   }
 
   it("dispatches the usage action instead of sending on the exact command shortcut", () => {
-    const { textarea, onSend, onSlashAction } = renderInput({ enterToSend: true });
+    const { textarea, onSend, onSlashAction } = renderInput();
     typeInto(textarea, "  /usage  ");
 
-    pressEnter(textarea, { ctrlKey: true });
+    pressEnter(textarea);
 
     expect(onSlashAction).toHaveBeenCalledWith("usage");
     expect(onSend).not.toHaveBeenCalled();
@@ -200,10 +199,10 @@ describe("ChatInput builtin slash actions", () => {
   });
 
   it("still sends the command with arguments as a normal message", () => {
-    const { textarea, onSend, onSlashAction } = renderInput({ enterToSend: true });
+    const { textarea, onSend, onSlashAction } = renderInput();
     typeInto(textarea, "/usage opencode");
 
-    pressEnter(textarea, { ctrlKey: true });
+    pressEnter(textarea);
 
     expect(onSlashAction).not.toHaveBeenCalled();
     expect(onSend).toHaveBeenCalledWith("/usage opencode", undefined);
@@ -215,7 +214,7 @@ describe("ChatInput builtin slash actions", () => {
 
   it("steers via the onSteer callback while streaming and Enter defaults to steer", () => {
     const onSteer = vi.fn();
-    const { textarea, onSend } = renderInput({ streaming: true, onSteer, enterToSend: true });
+    const { textarea, onSend } = renderInput({ streaming: true, onSteer });
     typeInto(textarea, "hello");
 
     const steerButton = findButtonByText("Steer");
@@ -228,7 +227,7 @@ describe("ChatInput builtin slash actions", () => {
   });
 
   it("queues a follow-up chip and sends it after the agent finishes", () => {
-    const { textarea, onSend, render } = renderInput({ streaming: true, enterToSend: true });
+    const { textarea, onSend, render } = renderInput({ streaming: true });
     typeInto(textarea, "next step");
 
     const followUpButton = findButtonByText("Follow-up");
@@ -245,7 +244,7 @@ describe("ChatInput builtin slash actions", () => {
   });
 
   it("keeps the queued follow-up chip inside the input box, above the textarea", () => {
-    const { textarea, onSend } = renderInput({ streaming: true, enterToSend: true });
+    const { textarea, onSend } = renderInput({ streaming: true });
     typeInto(textarea, "next step");
 
     act(() => findButtonByText("Follow-up")!.click());
@@ -262,7 +261,7 @@ describe("ChatInput builtin slash actions", () => {
   });
 
   it("drops a queued follow-up when its chip is removed", () => {
-    const { textarea, onSend, render } = renderInput({ streaming: true, enterToSend: true });
+    const { textarea, onSend, render } = renderInput({ streaming: true });
     typeInto(textarea, "next step");
 
     act(() => findButtonByText("Follow-up")!.click());
@@ -278,8 +277,23 @@ describe("ChatInput builtin slash actions", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("sends on a bare Enter and keeps Shift+Enter for a newline", () => {
+    const { textarea, onSend } = renderInput();
+    typeInto(textarea, "hello");
+
+    pressEnter(textarea, { shiftKey: true });
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("hello");
+
+    pressEnter(textarea);
+
+    expect(onSend).toHaveBeenCalledWith("hello", undefined);
+    expect(textarea.value).toBe("");
+  });
+
   it("sends Enter as follow-up while streaming when steer is unavailable", () => {
-    const { textarea, onSend, render } = renderInput({ streaming: true, enterToSend: true });
+    const { textarea, onSend, render } = renderInput({ streaming: true });
     typeInto(textarea, "hello");
 
     pressEnter(textarea);
@@ -291,7 +305,7 @@ describe("ChatInput builtin slash actions", () => {
 
   it("sends Enter as steer while streaming when only steer is available", () => {
     const onSteer = vi.fn();
-    const { textarea, onSend } = renderInput({ streaming: true, onSteer, enterToSend: true });
+    const { textarea, onSend } = renderInput({ streaming: true, onSteer });
     typeInto(textarea, "hello");
 
     pressEnter(textarea);
@@ -302,10 +316,10 @@ describe("ChatInput builtin slash actions", () => {
 
   it("queues with Ctrl+Shift+Enter while streaming even when steer is available", () => {
     const onSteer = vi.fn();
-    const { textarea, onSend, render } = renderInput({ streaming: true, onSteer, enterToSend: false });
+    const { textarea, onSend, render } = renderInput({ streaming: true, onSteer });
     typeInto(textarea, "later");
 
-    pressEnter(textarea, { ctrlKey: true, shiftKey: true });
+    pressEnter(textarea, { shiftKey: true, ctrlKey: true });
 
     expect(onSteer).not.toHaveBeenCalled();
     expect(textarea.value).toBe("");
