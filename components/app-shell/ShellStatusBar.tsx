@@ -7,8 +7,9 @@ import { ActiveSessionsButton } from "./ActiveSessionsButton";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { useI18n } from "@/hooks/useI18n";
 import { useStatusStreamConnection } from "@/lib/client/status-stream-hooks";
-import { formatTodayTokens, hasSessionUsage, sessionUsageEntries } from "@/lib/shared/status-bar-format";
+import { EMPTY_READING, hasSessionUsage, sessionUsageEntries, todayUsageReading } from "@/lib/shared/status-bar-format";
 import type { ActiveSessionRow } from "@/lib/shared/running-sessions";
+import type { GlobalTodayUsage } from "@/lib/shared/status-stream-types";
 import type { ShellLayoutSizes } from "@/lib/shared/shell-layout";
 import type { SessionUsageSummary } from "@/lib/shared/token-audit-types";
 import type { GitWorkingSummary } from "@/lib/shared/git-summary";
@@ -18,7 +19,7 @@ export interface ShellStatusBarData {
   shell: string;
   channels: number;
   git: GitWorkingSummary;
-  today: { tokens: number; cost: number };
+  today: GlobalTodayUsage | null;
   session: SessionUsageSummary | null;
 }
 
@@ -56,6 +57,7 @@ export function ShellStatusBar({
 }: ShellStatusBarProps) {
   const { t } = useI18n();
   const { formatCost } = useFormatCurrency();
+  const today = statusBar.today ? todayUsageReading(statusBar.today, formatCost) : null;
   const shown = (item: ShellStatusBarItem): boolean => items.includes(item);
   const stale = useStatusStreamConnection() === "unavailable";
   const cellState = stale ? "stale" : undefined;
@@ -189,7 +191,7 @@ export function ShellStatusBar({
       {shown("usage") && statusBar.session && usageItems(statusBar.session)}
       {shown("today") && (
         <span data-cell-state={cellState} style={{ marginLeft: "auto" }}>
-          Today: {formatTodayTokens(statusBar.today.tokens)} tokens ${statusBar.today.cost.toFixed(4)}
+          {today ? t("Today: {tokens} tokens · {cost}", { tokens: today.tokens, cost: today.cost }) : EMPTY_READING}
         </span>
       )}
     </div>

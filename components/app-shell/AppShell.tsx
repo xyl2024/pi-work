@@ -1236,7 +1236,7 @@ export function AppShell() {
     shell: machine.shell,
     channels: pushedGlobalStatus?.channels.connected ?? 0,
     git: pushedCwdStatus?.git ?? EMPTY_GIT_SUMMARY,
-    today: pushedGlobalStatus?.today ?? { tokens: 0, cost: 0 },
+    today: pushedGlobalStatus?.today ?? null,
     session: machine.session,
   };
 
