@@ -179,7 +179,7 @@ export interface UseAgentSessionResult {
   messagesEndRef: RefObject<HTMLDivElement | null>;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   lastUserMsgRef: RefObject<HTMLDivElement | null>;
-  pendingScrollToUserRef: MutableRefObject<boolean>;
+  pendingScrollToBottomRef: MutableRefObject<boolean>;
   userJustSentRef: MutableRefObject<boolean>;
   handleSend: (message: string, images?: AttachedImage[]) => Promise<boolean>;
   handleAbort: () => Promise<void>;

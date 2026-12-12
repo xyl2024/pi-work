@@ -98,7 +98,7 @@ class FakeDesktopStore {
       scrollContainer: { current: null },
       messagesEnd: { current: null },
       lastUserMessage: { current: null },
-      pendingScrollToUser: { current: false },
+      pendingScrollToBottom: { current: false },
     },
     streaming: {
       getSnapshot: () => this.streamingSnapshot,

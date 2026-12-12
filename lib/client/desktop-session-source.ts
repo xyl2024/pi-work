@@ -337,7 +337,7 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
     scrollContainer: agent.scrollContainerRef,
     messagesEnd: agent.messagesEndRef,
     lastUserMessage: agent.lastUserMsgRef,
-    pendingScrollToUser: agent.pendingScrollToUserRef,
+    pendingScrollToBottom: agent.pendingScrollToBottomRef,
   });
 
   const streamReader = useMemo(

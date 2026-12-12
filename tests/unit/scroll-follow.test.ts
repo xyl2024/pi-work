@@ -14,7 +14,6 @@ import {
   decideScrollFollowOnViewportResize,
   decideScrollFollowOnWheel,
   distanceFromBottom,
-  elementScrollTop,
   isAtTop,
   isUpwardTouchScroll,
   resolveScrollFollow,
@@ -47,16 +46,6 @@ describe("isAtTop", () => {
     expect(isAtTop(metrics(SCROLL_TOP_THRESHOLD_PX))).toBe(true);
     expect(isAtTop(metrics(SCROLL_TOP_THRESHOLD_PX + 1))).toBe(false);
     expect(isAtTop(metrics(1200))).toBe(false);
-  });
-});
-
-describe("elementScrollTop", () => {
-  it("converts a row's viewport rect into a scrollport offset", () => {
-    expect(elementScrollTop({ containerTop: 100, elementTop: 340, containerScrollTop: 1200 })).toBe(1440);
-  });
-
-  it("handles a row above the scrollport top", () => {
-    expect(elementScrollTop({ containerTop: 100, elementTop: -40, containerScrollTop: 1200 })).toBe(1060);
   });
 });
 
@@ -320,41 +309,46 @@ describe("resolveScrollFollow", () => {
 
 describe("decideEntryScroll", () => {
   it("does nothing while there are no messages", () => {
-    expect(decideEntryScroll({ messageCount: 0, pendingScrollToUser: true, initialScrollDone: false })).toEqual({
+    expect(decideEntryScroll({ messageCount: 0, pendingScrollToBottom: true, initialScrollDone: false })).toEqual({
       command: "none",
-      pendingScrollToUser: true,
+      follow: {},
+      pendingScrollToBottom: true,
       initialScrollDone: false,
     });
   });
 
   it("sticks the first entry to the bottom, instantly", () => {
-    expect(decideEntryScroll({ messageCount: 1, pendingScrollToUser: false, initialScrollDone: false })).toEqual({
+    expect(decideEntryScroll({ messageCount: 1, pendingScrollToBottom: false, initialScrollDone: false })).toEqual({
       command: "toBottomInstant",
-      pendingScrollToUser: false,
+      follow: {},
+      pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
 
-  it("lands the last user message at the top after a send, smoothly", () => {
-    expect(decideEntryScroll({ messageCount: 4, pendingScrollToUser: true, initialScrollDone: true })).toEqual({
-      command: "userMessageToTop",
-      pendingScrollToUser: false,
+  it("lands a send at the bottom, instantly, and follows the reply again", () => {
+    expect(decideEntryScroll({ messageCount: 4, pendingScrollToBottom: true, initialScrollDone: true })).toEqual({
+      command: "toBottomInstant",
+      follow: { paused: false, showToBottom: false },
+      pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
 
   it("prefers the send landing over the first-entry stick when both apply", () => {
-    expect(decideEntryScroll({ messageCount: 1, pendingScrollToUser: true, initialScrollDone: false })).toEqual({
-      command: "userMessageToTop",
-      pendingScrollToUser: false,
+    expect(decideEntryScroll({ messageCount: 1, pendingScrollToBottom: true, initialScrollDone: false })).toEqual({
+      command: "toBottomInstant",
+      follow: { paused: false, showToBottom: false },
+      pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
 
   it("moves nothing on later growth", () => {
-    expect(decideEntryScroll({ messageCount: 9, pendingScrollToUser: false, initialScrollDone: true })).toEqual({
+    expect(decideEntryScroll({ messageCount: 9, pendingScrollToBottom: false, initialScrollDone: true })).toEqual({
       command: "none",
-      pendingScrollToUser: false,
+      follow: {},
+      pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
@@ -362,14 +356,19 @@ describe("decideEntryScroll", () => {
   it("consumes the send trigger only once", () => {
     const first = decideEntryScroll({
       messageCount: 2,
-      pendingScrollToUser: true,
+      pendingScrollToBottom: true,
       initialScrollDone: true,
     });
     const second = decideEntryScroll({
       messageCount: 3,
-      pendingScrollToUser: first.pendingScrollToUser,
+      pendingScrollToBottom: first.pendingScrollToBottom,
       initialScrollDone: first.initialScrollDone,
     });
-    expect(second).toEqual({ command: "none", pendingScrollToUser: false, initialScrollDone: true });
+    expect(second).toEqual({
+      command: "none",
+      follow: {},
+      pendingScrollToBottom: false,
+      initialScrollDone: true,
+    });
   });
 });

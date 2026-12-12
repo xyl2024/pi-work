@@ -11,7 +11,6 @@ import {
   decideScrollFollowOnTouchMove,
   decideScrollFollowOnViewportResize,
   decideScrollFollowOnWheel,
-  elementScrollTop,
   isAtTop,
   resolveScrollFollow,
   resolveScrollFollowPaused,
@@ -19,8 +18,6 @@ import {
   type ScrollFollowDecision,
   type ScrollMetrics,
 } from "@/lib/shared/scroll-follow";
-
-const USER_MESSAGE_TOP_GAP_PX = 16;
 
 const ENTRY_SCROLL_SETTLE_MS = 100;
 
@@ -30,10 +27,9 @@ export interface UseScrollFollowOptions {
   isActive: boolean;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   messagesEndRef: RefObject<HTMLDivElement | null>;
-  lastUserMsgRef: RefObject<HTMLDivElement | null>;
   pausedRef: RefObject<boolean>;
   messageCount: number;
-  pendingScrollToUserRef: RefObject<boolean>;
+  pendingScrollToBottomRef: RefObject<boolean>;
   initialScrollDoneRef: RefObject<boolean>;
   onScrollComplete?: () => void;
 }
@@ -57,7 +53,6 @@ export interface UseScrollFollowResult {
 
 interface ScrollTargets {
   container: HTMLDivElement | null;
-  lastUserMessage: HTMLDivElement | null;
   messagesEnd: HTMLDivElement | null;
 }
 
@@ -89,16 +84,6 @@ const SCROLL_COMMANDS: Record<ScrollCommand, (targets: ScrollTargets) => void> =
     if (!container) return;
     container.scrollTo({ top: 0, behavior: "smooth" });
   },
-  userMessageToTop: ({ container, lastUserMessage }) => {
-    if (!container || !lastUserMessage) return;
-    const top =
-      elementScrollTop({
-        containerTop: container.getBoundingClientRect().top,
-        elementTop: lastUserMessage.getBoundingClientRect().top,
-        containerScrollTop: container.scrollTop,
-      }) - USER_MESSAGE_TOP_GAP_PX;
-    container.scrollTo({ top, behavior: "smooth" });
-  },
   toMessagesEnd: ({ messagesEnd }) => {
     messagesEnd?.scrollIntoView({ behavior: "smooth" });
   },
@@ -108,10 +93,9 @@ export function useScrollFollow({
   isActive,
   scrollContainerRef,
   messagesEndRef,
-  lastUserMsgRef,
   pausedRef,
   messageCount,
-  pendingScrollToUserRef,
+  pendingScrollToBottomRef,
   initialScrollDoneRef,
   onScrollComplete,
 }: UseScrollFollowOptions): UseScrollFollowResult {
@@ -123,10 +107,9 @@ export function useScrollFollow({
   const readTargets = useCallback(
     (): ScrollTargets => ({
       container: scrollContainerRef.current,
-      lastUserMessage: lastUserMsgRef.current,
       messagesEnd: messagesEndRef.current,
     }),
-    [scrollContainerRef, lastUserMsgRef, messagesEndRef],
+    [scrollContainerRef, messagesEndRef],
   );
 
   const syncAtTop = useCallback(() => {
@@ -242,14 +225,16 @@ export function useScrollFollow({
   useEffect(() => {
     const decision = decideEntryScroll({
       messageCount,
-      pendingScrollToUser: pendingScrollToUserRef.current,
+      pendingScrollToBottom: pendingScrollToBottomRef.current,
       initialScrollDone: initialScrollDoneRef.current,
     });
-    pendingScrollToUserRef.current = decision.pendingScrollToUser;
+    pendingScrollToBottomRef.current = decision.pendingScrollToBottom;
     initialScrollDoneRef.current = decision.initialScrollDone;
+    pausedRef.current = decision.follow.paused ?? pausedRef.current;
+    setShowToBottom((prev) => decision.follow.showToBottom ?? prev);
     SCROLL_COMMANDS[decision.command](readTargets());
     syncAtTop();
-  }, [messageCount, pendingScrollToUserRef, initialScrollDoneRef, readTargets, syncAtTop]);
+  }, [messageCount, pendingScrollToBottomRef, initialScrollDoneRef, pausedRef, readTargets, syncAtTop]);
 
   const handleEntryNavigated = useCallback(() => {
     window.setTimeout(() => {

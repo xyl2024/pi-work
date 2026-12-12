@@ -249,7 +249,7 @@ function ChatWindowContent({
     scrollContainer: scrollContainerRef,
     messagesEnd: messagesEndRef,
     lastUserMessage: lastUserMsgRef,
-    pendingScrollToUser: pendingScrollToUserRef,
+    pendingScrollToBottom: pendingScrollToBottomRef,
   } = source.handles;
 
   const handleSend = useCallback(
@@ -470,10 +470,9 @@ function ChatWindowContent({
     isActive,
     scrollContainerRef,
     messagesEndRef,
-    lastUserMsgRef,
     pausedRef: userScrolledUpRef,
     messageCount: messages.length,
-    pendingScrollToUserRef,
+    pendingScrollToBottomRef,
     initialScrollDoneRef,
     onScrollComplete,
   });

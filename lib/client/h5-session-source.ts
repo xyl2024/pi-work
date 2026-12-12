@@ -135,7 +135,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     scrollContainer: { current: null as HTMLDivElement | null },
     messagesEnd: { current: null as HTMLDivElement | null },
     lastUserMessage: { current: null as HTMLDivElement | null },
-    pendingScrollToUser: { current: false },
+    pendingScrollToBottom: { current: false },
   };
 
   const initialRuntime = (): SessionRuntimeState =>

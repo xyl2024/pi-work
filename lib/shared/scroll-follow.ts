@@ -30,16 +30,7 @@ export function isAtTop(metrics: ScrollMetrics): boolean {
   return metrics.scrollTop <= SCROLL_TOP_THRESHOLD_PX;
 }
 
-export function elementScrollTop(input: {
-  containerTop: number;
-  elementTop: number;
-  containerScrollTop: number;
-}): number {
-  return input.elementTop - input.containerTop + input.containerScrollTop;
-}
-
-export type ScrollCommand =
-  "none" | "toBottomSmooth" | "toBottomInstant" | "toTopSmooth" | "userMessageToTop" | "toMessagesEnd";
+export type ScrollCommand = "none" | "toBottomSmooth" | "toBottomInstant" | "toTopSmooth" | "toMessagesEnd";
 
 export interface ScrollFollowDecision {
   follow: Partial<ScrollFollowState>;
@@ -136,15 +127,18 @@ export function resolveScrollFollow(): ScrollFollowDecision {
   return { follow: { paused: false, showToBottom: false }, command: "none" };
 }
 
+const RESUMED_SCROLL_FOLLOW: Partial<ScrollFollowState> = { paused: false, showToBottom: false };
+
 export interface EntryScrollSignals {
   messageCount: number;
-  pendingScrollToUser: boolean;
+  pendingScrollToBottom: boolean;
   initialScrollDone: boolean;
 }
 
 export interface EntryScrollDecision {
   command: ScrollCommand;
-  pendingScrollToUser: boolean;
+  follow: Partial<ScrollFollowState>;
+  pendingScrollToBottom: boolean;
   initialScrollDone: boolean;
 }
 
@@ -152,19 +146,26 @@ export function decideEntryScroll(signals: EntryScrollSignals): EntryScrollDecis
   if (signals.messageCount === 0) {
     return {
       command: "none",
-      pendingScrollToUser: signals.pendingScrollToUser,
+      follow: {},
+      pendingScrollToBottom: signals.pendingScrollToBottom,
       initialScrollDone: signals.initialScrollDone,
     };
   }
-  if (signals.pendingScrollToUser) {
-    return { command: "userMessageToTop", pendingScrollToUser: false, initialScrollDone: true };
+  if (signals.pendingScrollToBottom) {
+    return {
+      command: "toBottomInstant",
+      follow: RESUMED_SCROLL_FOLLOW,
+      pendingScrollToBottom: false,
+      initialScrollDone: true,
+    };
   }
   if (!signals.initialScrollDone) {
-    return { command: "toBottomInstant", pendingScrollToUser: false, initialScrollDone: true };
+    return { command: "toBottomInstant", follow: {}, pendingScrollToBottom: false, initialScrollDone: true };
   }
   return {
     command: "none",
-    pendingScrollToUser: signals.pendingScrollToUser,
+    follow: {},
+    pendingScrollToBottom: signals.pendingScrollToBottom,
     initialScrollDone: signals.initialScrollDone,
   };
 }

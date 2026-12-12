@@ -102,7 +102,7 @@ export interface SessionSourceHandles {
   scrollContainer: SessionSourceHandle<HTMLDivElement | null>;
   messagesEnd: SessionSourceHandle<HTMLDivElement | null>;
   lastUserMessage: SessionSourceHandle<HTMLDivElement | null>;
-  pendingScrollToUser: SessionSourceHandle<boolean>;
+  pendingScrollToBottom: SessionSourceHandle<boolean>;
 }
 
 export interface SessionSource {

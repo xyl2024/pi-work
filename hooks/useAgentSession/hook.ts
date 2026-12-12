@@ -243,7 +243,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const handleAgentEventRef = useRef<((event: SessionEvent) => void) | null>(null);
   const handledScrollEntryRef = useRef<string | null>(null);
   const lastUserMsgRef = useRef<HTMLDivElement | null>(null);
-  const pendingScrollToUserRef = useRef(false);
+  const pendingScrollToBottomRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const userJustSentRef = useRef(false);
@@ -433,7 +433,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       setAgentPhase({ kind: "waiting_model" });
       dispatch({ type: "start" });
       startStreamingStore(streamingKey);
-      pendingScrollToUserRef.current = true;
+      pendingScrollToBottomRef.current = true;
       userJustSentRef.current = true;
 
       const piImages = images?.map((img) => ({ type: "image" as const, data: img.data, mimeType: img.mimeType }));
@@ -550,6 +550,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
         ...prev,
         { role: "user", content: `[steer] ${message}`, timestamp: Date.now() } as AgentMessage,
       ]);
+      pendingScrollToBottomRef.current = true;
       const piImages = images?.map((img) => ({ type: "image" as const, data: img.data, mimeType: img.mimeType }));
       try {
         await sendAgentCommand(sid, {
@@ -978,7 +979,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     messagesEndRef,
     scrollContainerRef,
     lastUserMsgRef,
-    pendingScrollToUserRef,
+    pendingScrollToBottomRef,
     userJustSentRef,
     handleSend,
     handleAbort,
