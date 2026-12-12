@@ -24,7 +24,11 @@ export interface ShellRegionSpec {
 
 export interface ShellLayoutSizes {
   sidebarRatio: number;
+  sidebarMinWidth: number;
+  sidebarMaxWidth: number;
   rightPanelRatio: number;
+  rightPanelMinWidth: number;
+  rightPanelMaxWidth: number;
   minChatHeight: number;
   minTerminalHeight: number;
   defaultTerminalHeight: number;
@@ -78,7 +82,11 @@ export function sidebarInitiallyOpen(openByDefault: boolean, narrow: boolean): b
 
 export const SHELL_LAYOUT_SIZES: ShellLayoutSizes = {
   sidebarRatio: 0.18,
+  sidebarMinWidth: 220,
+  sidebarMaxWidth: 300,
   rightPanelRatio: 0.32,
+  rightPanelMinWidth: 280,
+  rightPanelMaxWidth: 420,
   minChatHeight: 240,
   minTerminalHeight: 80,
   defaultTerminalHeight: 200,
@@ -122,12 +130,20 @@ function percent(ratio: number): string {
   return `${ratio * 100}%`;
 }
 
+function clampWidth(min: number, ratio: number, max: number): string {
+  return `clamp(${min}px, ${percent(ratio)}, ${max}px)`;
+}
+
 export function sidebarWidth(layout: ShellLayout, state: ShellLayoutState): string | number {
-  return state.sidebarOpen ? percent(layout.sizes.sidebarRatio) : 0;
+  if (!state.sidebarOpen) return 0;
+  const { sidebarMinWidth, sidebarRatio, sidebarMaxWidth } = layout.sizes;
+  return clampWidth(sidebarMinWidth, sidebarRatio, sidebarMaxWidth);
 }
 
 export function rightPanelWidth(layout: ShellLayout, state: ShellLayoutState): string | number {
-  return state.rightPanelMode === "closed" ? 0 : percent(layout.sizes.rightPanelRatio);
+  if (state.rightPanelMode === "closed") return 0;
+  const { rightPanelMinWidth, rightPanelRatio, rightPanelMaxWidth } = layout.sizes;
+  return clampWidth(rightPanelMinWidth, rightPanelRatio, rightPanelMaxWidth);
 }
 
 export function terminalMaxHeight(sizes: ShellLayoutSizes, viewportHeight: number): number {
