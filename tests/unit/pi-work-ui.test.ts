@@ -88,13 +88,12 @@ describe("pi_work_ui tool prompt block", () => {
 
   it("spells out the call order", () => {
     const list = block.indexOf('action: "list"');
-    const search = block.indexOf("`search`");
     const schema = block.indexOf("`get_schema`");
     const render = block.indexOf("`render`");
     expect(list).toBeGreaterThan(-1);
-    expect(search).toBeGreaterThan(list);
-    expect(schema).toBeGreaterThan(search);
+    expect(schema).toBeGreaterThan(list);
     expect(render).toBeGreaterThan(schema);
+    expect(block).not.toContain("`search`");
   });
 
   it("asks for one card instead of several and for self-repair on failure", () => {

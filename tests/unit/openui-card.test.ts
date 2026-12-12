@@ -19,6 +19,13 @@ class ResizeObserverStub {
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
 
 const PROGRAM = [
+  "root = Stack([summary])",
+  "summary = Card([header, note])",
+  'header = CardHeader("Deploy summary")',
+  'note = TextCallout("info", "All green", "No failed runs")',
+].join("\n");
+
+const HISTORY_PROGRAM = [
   "root = Stack([title, actions])",
   'title = TextContent("Deploy summary")',
   'actions = Buttons([Button("Deploy to staging")])',
@@ -54,16 +61,17 @@ afterEach(() => {
   container.remove();
 });
 
-async function settle(): Promise<void> {
+async function settle(ready?: () => boolean): Promise<void> {
   for (let tick = 0; tick < 100; tick += 1) {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    if (
-      container.querySelector("[data-openui-card]") !== null &&
-      container.textContent.replace("</>", "").trim() !== ""
-    )
-      break;
+    const isReady =
+      ready ??
+      (() =>
+        container.querySelector("[data-openui-card]") !== null &&
+        container.textContent.replace("</>", "").trim() !== "");
+    if (isReady()) break;
   }
 }
 
@@ -73,6 +81,7 @@ interface MountOptions {
   resultError?: boolean;
   hideCards?: boolean;
   reply?: PiWorkUiReplyHandler;
+  until?: () => boolean;
 }
 
 async function render(block: ToolCallContent, options: MountOptions): Promise<void> {
@@ -100,7 +109,7 @@ async function render(block: ToolCallContent, options: MountOptions): Promise<vo
   await act(async () => {
     root.render(createElement(I18nProvider, null, tree));
   });
-  await settle();
+  await settle(options.until);
 }
 
 async function mount(block: ToolCallContent, options: MountOptions = {}): Promise<void> {
@@ -148,7 +157,7 @@ describe("the pi_work_ui render call", () => {
 
     expect(container.textContent).toContain("Visual reply");
     expect(container.textContent).toContain("Deploy summary");
-    expect(container.textContent).toContain("Deploy to staging");
+    expect(container.textContent).toContain("All green");
   });
 
   it("drops the interface when the cards are drawn outside the folded process", async () => {
@@ -235,6 +244,16 @@ describe("the interface card", () => {
     expect(container.querySelector('[data-openui-card-state="skeleton"]')).toBeNull();
   });
 
+  it("still draws a card a past session made from a retired component", async () => {
+    await mount(uiCall({ action: "render", ui: HISTORY_PROGRAM }), {
+      settled: true,
+      until: () => container.textContent.includes("Deploy to staging"),
+    });
+
+    expect(container.textContent).toContain("Deploy summary");
+    expect(container.textContent).toContain("Deploy to staging");
+  });
+
   it("keeps a streaming program on the skeleton instead of the failure line", async () => {
     await mount(uiCall({ action: "render", ui: "root = Nope([1])" }), { isStreaming: true });
 
@@ -248,9 +267,9 @@ describe("the interface card", () => {
     expect(container.querySelector("[data-openui-card]")?.hasAttribute("inert")).toBe(true);
   });
 
-  it("fills the composer with the button label without sending it", async () => {
+  it("fills the composer with the label of a button a past session drew", async () => {
     const { filled, reply } = recordingReply();
-    await mount(uiCall({ action: "render", ui: PROGRAM }), { settled: true, reply });
+    await mount(uiCall({ action: "render", ui: HISTORY_PROGRAM }), { settled: true, reply });
 
     expect(container.querySelector("[data-openui-card]")?.hasAttribute("inert")).toBe(false);
     clickButton("Deploy to staging");
@@ -284,7 +303,7 @@ describe("the interface card source", () => {
     openSource();
 
     expect(trigger?.getAttribute("aria-expanded")).toBe("true");
-    expect(container.textContent).toContain("root = Stack([title, actions])");
+    expect(container.textContent).toContain("root = Stack([summary])");
 
     openSource();
 

@@ -1,7 +1,5 @@
 import { PI_WORK_UI_CATALOG_COMPONENTS, PI_WORK_UI_CATALOG_GROUPS, PI_WORK_UI_CATALOG_ROOT } from "./catalog.generated";
-import { PI_WORK_UI_COMPONENT_TERMS, PI_WORK_UI_GROUP_TERMS } from "./chinese-terms";
 import { describeUnknownPiWorkUiComponent } from "./similar";
-import type { PiWorkUiCatalogComponent } from "./types";
 
 export {
   PI_WORK_UI_CATALOG_COMPONENTS,
@@ -9,6 +7,7 @@ export {
   PI_WORK_UI_CATALOG_REGENERATE_COMMAND,
   PI_WORK_UI_CATALOG_ROOT,
   PI_WORK_UI_CATALOG_SOURCE,
+  PI_WORK_UI_RETIRED_COMPONENTS,
 } from "./catalog.generated";
 export type { PiWorkUiCatalogComponent, PiWorkUiCatalogGroup, PiWorkUiCatalogParam } from "./types";
 
@@ -23,50 +22,7 @@ export function listPiWorkUiComponents(): string {
   for (const group of PI_WORK_UI_CATALOG_GROUPS) {
     lines.push(`${group.name} (${group.components.length}): ${group.components.join(", ")}`);
   }
-  lines.push("Use search for a keyword, get_schema for full signatures.");
-  return lines.join("\n");
-}
-
-export const PI_WORK_UI_SEARCH_LIMIT = 20;
-
-function briefSignature(component: PiWorkUiCatalogComponent): string {
-  const params = component.params.map((param) => (param.required ? param.name : `${param.name}?`));
-  return `${component.name}(${params.join(", ")})`;
-}
-
-function searchableText(component: PiWorkUiCatalogComponent): string {
-  return [
-    component.name,
-    component.group,
-    component.description,
-    PI_WORK_UI_GROUP_TERMS[component.group] ?? "",
-    PI_WORK_UI_COMPONENT_TERMS[component.name] ?? "",
-  ]
-    .join(" ")
-    .toLowerCase();
-}
-
-export function searchPiWorkUiComponents(query: string): string {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") {
-    return 'Missing query. Pass a short keyword such as "chart", "table", "form" or "图表".';
-  }
-
-  const matches = PI_WORK_UI_CATALOG_COMPONENTS.filter((component) => searchableText(component).includes(needle));
-
-  if (matches.length === 0) {
-    return `No components match "${needle}". Call list to see all ${PI_WORK_UI_COMPONENT_COUNT} component names.`;
-  }
-
-  const shown = matches.slice(0, PI_WORK_UI_SEARCH_LIMIT);
-
-  const lines = [`${matches.length} component${matches.length === 1 ? "" : "s"} match "${needle}":`];
-  for (const component of shown) {
-    lines.push(`${component.name} (${component.group}): ${briefSignature(component)} — ${component.description}`);
-  }
-  if (matches.length > shown.length) {
-    lines.push(`… ${matches.length - shown.length} more; refine the query.`);
-  }
+  lines.push("Use get_schema for full signatures.");
   return lines.join("\n");
 }
 
@@ -80,7 +36,7 @@ export function getPiWorkUiComponentSchemas(names: readonly string[]): string {
   }
 
   if (requested.length === 0) {
-    return 'No component names given. Pass names: ["BarChart", "Table"], or run list / search first.';
+    return 'No component names given. Pass names: ["BarChart", "Card"], or run list first.';
   }
 
   const byName = new Map(PI_WORK_UI_CATALOG_COMPONENTS.map((component) => [component.name, component]));

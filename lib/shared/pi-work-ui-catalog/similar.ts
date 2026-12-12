@@ -57,7 +57,7 @@ export function describeUnknownPiWorkUiComponent(name: string): UnknownPiWorkUiC
   const advice =
     suggestions.length > 0
       ? `Did you mean ${suggestions.join(" or ")}? Call get_schema on one of them before retrying.`
-      : "Call search or list to find the right name, then retry.";
+      : "Call list to find the right name, then retry.";
   return {
     name,
     suggestions,

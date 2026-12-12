@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PI_WORK_UI_COMPONENT_TERMS, PI_WORK_UI_GROUP_TERMS } from "@/lib/shared/pi-work-ui-catalog/chinese-terms";
 import {
   PI_WORK_UI_CATALOG_COMPONENTS,
   PI_WORK_UI_CATALOG_GROUPS,
@@ -7,10 +6,9 @@ import {
   PI_WORK_UI_CATALOG_SOURCE,
   PI_WORK_UI_COMPONENT_COUNT,
   PI_WORK_UI_GROUP_NAMES,
-  PI_WORK_UI_SEARCH_LIMIT,
+  PI_WORK_UI_RETIRED_COMPONENTS,
   getPiWorkUiComponentSchemas,
   listPiWorkUiComponents,
-  searchPiWorkUiComponents,
 } from "@/lib/shared/pi-work-ui-catalog";
 
 describe("pi-work ui catalog list", () => {
@@ -22,8 +20,8 @@ describe("pi-work ui catalog list", () => {
     expect(first).toContain("Layout");
     expect(first).toContain("Stack");
     expect(first).toContain("BarChart");
-    expect(first).toContain("EditableTable");
-    expect(first).toContain("OptionCards");
+    expect(first).toContain("LineChart");
+    expect(first).toContain("Card");
     expect(first).toContain("MetricIndicatorInline");
 
     const positions = PI_WORK_UI_GROUP_NAMES.map((name) => first.indexOf(`${name} (`));
@@ -36,61 +34,21 @@ describe("pi-work ui catalog list", () => {
   });
 });
 
-describe("pi-work ui catalog search", () => {
-  it("matches chinese purposes", () => {
-    expect(searchPiWorkUiComponents("表格")).toContain("EditableTable (Tables)");
-    expect(searchPiWorkUiComponents("表单")).toContain("Form (Forms)");
-    expect(searchPiWorkUiComponents("图表")).toContain("BarChart (Charts (2D))");
-    expect(searchPiWorkUiComponents("饼图")).toContain("PieChart (Charts (1D))");
-    expect(searchPiWorkUiComponents("按钮")).toContain("Button (Buttons)");
-  });
-
-  it("matches english names and descriptions regardless of case", () => {
-    expect(searchPiWorkUiComponents("bar")).toContain("BarChart (Charts (2D))");
-    expect(searchPiWorkUiComponents("BAR")).toBe(searchPiWorkUiComponents("bar"));
-    expect(searchPiWorkUiComponents("vertical bars")).toContain("BarChart");
-  });
-
-  it("returns name, group, brief signature and one-line purpose per hit", () => {
-    const result = searchPiWorkUiComponents("BarChart");
-    const line = result.split("\n").find((entry) => entry.startsWith("BarChart ("));
-    expect(line).toBeTruthy();
-    expect(line).toContain("BarChart(labels, series");
-    expect(line).toContain("Vertical bars");
-    expect(result).toContain("BarChart (Charts (2D))");
-    expect(result.split("\n")[0]).toBe('3 components match "barchart":');
-    expect(searchPiWorkUiComponents("EditableTable").split("\n")[0]).toBe('1 component match "editabletable":');
-  });
-
-  it("caps long result lists and says how many were left out", () => {
-    const result = searchPiWorkUiComponents("a");
-    const hits = result.split("\n").filter((entry) => entry.includes(" ("));
-    expect(hits.length).toBeLessThanOrEqual(PI_WORK_UI_SEARCH_LIMIT);
-    expect(result).toMatch(/\d+ more/);
-  });
-
-  it("has a definite answer for empty and unmatched queries", () => {
-    expect(searchPiWorkUiComponents("   ")).toContain("Missing query");
-    expect(searchPiWorkUiComponents("zzzzzz")).toContain('No components match "zzzzzz"');
-    expect(searchPiWorkUiComponents("zzzzzz")).toContain("list");
-  });
-});
-
 describe("pi-work ui catalog get_schema", () => {
   it("returns every requested signature in the asked order", () => {
-    const result = getPiWorkUiComponentSchemas(["Table", "BarChart"]);
-    const table = result.indexOf("### Table");
+    const result = getPiWorkUiComponentSchemas(["Card", "BarChart"]);
+    const card = result.indexOf("### Card");
     const bar = result.indexOf("### BarChart");
-    expect(table).toBeGreaterThanOrEqual(0);
-    expect(bar).toBeGreaterThan(table);
-    expect(result).toContain("Table(columns: Col[])");
+    expect(card).toBeGreaterThanOrEqual(0);
+    expect(bar).toBeGreaterThan(card);
+    expect(result).toContain("Card(children: (CardHeader | Callout");
     expect(result).toContain("BarChart(labels: string[], series: Series[]");
     expect(result).toContain("Vertical bars");
   });
 
   it("deduplicates repeated names", () => {
-    const result = getPiWorkUiComponentSchemas(["Tag", "Tag", "Tag"]);
-    expect(result.split("### Tag\n")).toHaveLength(2);
+    const result = getPiWorkUiComponentSchemas(["Text", "Text", "Text"]);
+    expect(result.split("### Text\n")).toHaveLength(2);
     expect(result).toContain("1 component");
   });
 
@@ -113,25 +71,33 @@ describe("pi-work ui catalog get_schema", () => {
   });
 
   it("still answers known names when some are unknown", () => {
-    const result = getPiWorkUiComponentSchemas(["Table", "Nope"]);
-    expect(result).toContain("### Table");
+    const result = getPiWorkUiComponentSchemas(["Card", "Nope"]);
+    expect(result).toContain("### Card");
     expect(result).toContain('Unknown component "Nope"');
   });
 });
 
 describe("pi-work ui catalog data", () => {
-  it("covers the whole openui library exactly once", () => {
-    expect(PI_WORK_UI_COMPONENT_COUNT).toBe(82);
-    expect(Object.keys(PI_WORK_UI_COMPONENT_TERMS).sort()).toEqual(
-      PI_WORK_UI_CATALOG_COMPONENTS.map((component) => component.name).sort(),
-    );
+  it("covers the whole exposed library exactly once", () => {
+    expect(PI_WORK_UI_COMPONENT_COUNT).toBe(41);
 
     const grouped = PI_WORK_UI_CATALOG_GROUPS.flatMap((group) => group.components);
     expect(grouped).toHaveLength(PI_WORK_UI_COMPONENT_COUNT);
     expect(new Set(grouped).size).toBe(PI_WORK_UI_COMPONENT_COUNT);
-    for (const group of PI_WORK_UI_CATALOG_GROUPS) {
-      expect(PI_WORK_UI_GROUP_TERMS[group.name]).toBeTruthy();
-    }
+    expect(grouped.sort()).toEqual(PI_WORK_UI_CATALOG_COMPONENTS.map((component) => component.name).sort());
+  });
+
+  it("keeps the retired components out of the exposed set", () => {
+    expect(PI_WORK_UI_RETIRED_COMPONENTS).toContain("Modal");
+    expect(PI_WORK_UI_RETIRED_COMPONENTS).toContain("Table");
+    expect(PI_WORK_UI_RETIRED_COMPONENTS).toContain("Button");
+    expect(PI_WORK_UI_RETIRED_COMPONENTS).toContain("IconText");
+
+    const exposed = new Set(PI_WORK_UI_CATALOG_COMPONENTS.map((component) => component.name));
+    expect(PI_WORK_UI_RETIRED_COMPONENTS.filter((name) => exposed.has(name))).toEqual([]);
+    expect(listPiWorkUiComponents()).not.toContain("Table");
+    expect(listPiWorkUiComponents()).not.toContain("Forms");
+    expect(getPiWorkUiComponentSchemas(["Modal"])).toContain('Unknown component "Modal"');
   });
 
   it("points back at the script that generates it", () => {

@@ -8,8 +8,63 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { openuiLibrary } = require("@openuidev/react-ui/genui-lib");
 
-const spec = openuiLibrary.toSpec();
-const schema = openuiLibrary.toJSONSchema();
+const RETIRED_COMPONENTS = [
+  "Modal",
+  "TextContent",
+  "MarkDownRenderer",
+  "CodeBlock",
+  "InlineHeader",
+  "Table",
+  "Col",
+  "EditableTable",
+  "Form",
+  "FormControl",
+  "Label",
+  "Input",
+  "TextArea",
+  "Select",
+  "SelectItem",
+  "DatePicker",
+  "Slider",
+  "CheckBoxGroup",
+  "CheckBoxItem",
+  "RadioGroup",
+  "RadioItem",
+  "SwitchGroup",
+  "SwitchItem",
+  "Chips",
+  "ChipItem",
+  "OptionCards",
+  "OptionCard",
+  "Button",
+  "Buttons",
+  "IconButton",
+  "TagBlock",
+  "Tag",
+  "Icon",
+  "EntityList",
+  "ListBlock",
+  "ListItem",
+];
+
+const BLOCKED_REMOVAL = /Cannot remove "([^"]+)": it is the only type allowed in (\w+)\./;
+
+function withoutRetiredComponents(library) {
+  const retired = [...RETIRED_COMPONENTS];
+  for (;;) {
+    try {
+      return { library: library.extend({ components: { remove: retired } }), retired };
+    } catch (error) {
+      const blocked = BLOCKED_REMOVAL.exec(error instanceof Error ? error.message : String(error));
+      if (blocked === null) throw error;
+      retired.push(blocked[2]);
+    }
+  }
+}
+
+const { library, retired } = withoutRetiredComponents(openuiLibrary);
+const spec = library.toSpec();
+const schema = library.toJSONSchema();
 
 function paramsOf(name) {
   const def = schema.$defs[name];
@@ -56,10 +111,12 @@ function buildCatalog() {
 
 function renderModule(catalog) {
   const provenance = [
-    'export const PI_WORK_UI_CATALOG_SOURCE = "@openuidev/react-ui openuiLibrary.toSpec()";',
+    'export const PI_WORK_UI_CATALOG_SOURCE = "@openuidev/react-ui openuiLibrary.extend().toSpec()";',
     'export const PI_WORK_UI_CATALOG_REGENERATE_COMMAND = "node scripts/generate-pi-work-ui-catalog.mjs";',
     `export const PI_WORK_UI_CATALOG_ROOT = ${JSON.stringify(catalog.root)};`,
   ].join("\n");
+
+  const retiredNames = `export const PI_WORK_UI_RETIRED_COMPONENTS: string[] = ${JSON.stringify(retired, null, 2)};`;
 
   const groups = `export const PI_WORK_UI_CATALOG_GROUPS: PiWorkUiCatalogGroup[] = ${JSON.stringify(catalog.groups, null, 2)};`;
 
@@ -69,6 +126,8 @@ function renderModule(catalog) {
     'import type { PiWorkUiCatalogComponent, PiWorkUiCatalogGroup } from "./types";',
     "",
     provenance,
+    "",
+    retiredNames,
     "",
     groups,
     "",
@@ -81,5 +140,5 @@ const catalog = buildCatalog();
 const target = join(root, "lib/shared/pi-work-ui-catalog/catalog.generated.ts");
 writeFileSync(target, renderModule(catalog));
 console.log(
-  `Generated catalog.generated.ts with ${catalog.components.length} components in ${catalog.groups.length} groups.`,
+  `Generated catalog.generated.ts with ${catalog.components.length} components in ${catalog.groups.length} groups (${retired.length} retired).`,
 );

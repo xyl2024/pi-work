@@ -4,8 +4,9 @@ import { formatPiWorkUiRenderErrors, validatePiWorkUiProgram } from "@/lib/share
 describe("pi-work ui render validation", () => {
   it("accepts a program that parses, uses known components and defines root", () => {
     const program = [
-      'rows = Table(columns = ["Name", "Score"], rows = [["Ada", 99]])',
-      'root = Stack([TextContent("Leaderboard", size = "large"), rows])',
+      'header = CardHeader("Leaderboard", "Top scores")',
+      'trend = LineChart(["Ada", "Bo"], [Series("Score", [99, 87])])',
+      "root = Stack([header, trend])",
     ].join("\n");
 
     const result = validatePiWorkUiProgram(program);
@@ -46,8 +47,8 @@ describe("pi-work ui render validation", () => {
   });
 
   it("finds near misses that differ by a suffix or a dropped letter", () => {
-    const missingLetter = validatePiWorkUiProgram(`root = Stack([Tabel(columns = [])])`);
-    expect(missingLetter.errors[0].suggestions).toContain("Table");
+    const missingLetter = validatePiWorkUiProgram(`root = Stack([BarChat(labels = [])])`);
+    expect(missingLetter.errors[0].suggestions).toContain("BarChart");
 
     const truncated = validatePiWorkUiProgram(`root = Stack([MetricIndicatorInl(value = 3)])`);
     expect(truncated.errors[0].suggestions).toContain("MetricIndicatorInline");
@@ -74,7 +75,7 @@ describe("pi-work ui render validation", () => {
   });
 
   it("asks for a root statement when the program renders nothing", () => {
-    const result = validatePiWorkUiProgram('header = TextContent("hi")');
+    const result = validatePiWorkUiProgram('header = CardHeader("hi")');
 
     expect(result.ok).toBe(false);
     expect(result.errors).toHaveLength(1);
@@ -141,12 +142,12 @@ describe("pi-work ui render validation", () => {
   it("accepts blank lines and statements spread over several lines", () => {
     const program = [
       "",
-      "rows = Table(",
-      '  columns = ["Name"],',
-      '  rows = [["Ada"]]',
+      "trend = LineChart(",
+      '  ["Ada", "Bo"],',
+      '  [Series("Score", [99, 87])]',
       ")",
       "",
-      'root = Stack([TextContent("hi"), rows])',
+      'root = Stack([CardHeader("hi"), trend])',
       "",
     ].join("\n");
 
@@ -164,12 +165,12 @@ describe("pi-work ui render validation", () => {
   });
 
   it("formats the errors as one paragraph per problem for the model to read", () => {
-    const result = validatePiWorkUiProgram('root = Stack([PieChat("a"), Tabel(columns = [])])');
+    const result = validatePiWorkUiProgram('root = Stack([PieChat("a"), Tabel()])');
     const text = formatPiWorkUiRenderErrors(result.errors);
 
     expect(text.split("\n")).toHaveLength(2);
     expect(text).toContain("PieChat");
-    expect(text).toContain("Table");
+    expect(text).toContain("Tabel");
     expect(text).not.toContain("    at ");
     expect(formatPiWorkUiRenderErrors([])).toBe("");
   });

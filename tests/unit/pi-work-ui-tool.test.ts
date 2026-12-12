@@ -9,13 +9,13 @@ import {
   PI_WORK_UI_GET_SCHEMA_ACTION,
   PI_WORK_UI_LIST_ACTION,
   PI_WORK_UI_RENDER_ACTION,
-  PI_WORK_UI_SEARCH_ACTION,
   PI_WORK_UI_TOOL_NAME,
 } from "@/lib/shared/pi-work-ui-tool-types";
 
 const validProgram = [
-  'rows = Table(columns = ["Name", "Score"], rows = [["Ada", 99]])',
-  'root = Stack([TextContent("Leaderboard", size = "large"), rows])',
+  'header = CardHeader("Leaderboard", "Top scores")',
+  'trend = LineChart(["Ada", "Bo"], [Series("Score", [99, 87])])',
+  "root = Stack([header, trend])",
 ].join("\n");
 
 type Params = Parameters<typeof piWorkUiTool.execute>[1];
@@ -31,14 +31,14 @@ describe("pi_work_ui identity", () => {
     expect(PI_WORK_UI_TOOL_NAME).toBe("pi_work_ui");
   });
 
-  it("declares the four actions and their arguments in the parameter schema", () => {
+  it("declares the three actions and their arguments in the parameter schema", () => {
     const schema = piWorkUiTool.parameters as {
       properties: Record<string, { anyOf?: Array<{ const?: string }> }>;
     };
     const actions = (schema.properties.action.anyOf ?? []).map((entry) => entry.const);
 
-    expect(actions).toEqual(["list", "search", "get_schema", "render"]);
-    expect(Object.keys(schema.properties).sort()).toEqual(["action", "names", "query", "ui"]);
+    expect(actions).toEqual(["list", "get_schema", "render"]);
+    expect(Object.keys(schema.properties).sort()).toEqual(["action", "names", "ui"]);
   });
 });
 
@@ -48,35 +48,19 @@ describe("pi_work_ui list", () => {
 
     expect(text).toContain(`${PI_WORK_UI_COMPONENT_COUNT} components`);
     expect(text).toContain("BarChart");
-    expect(text).toContain("Table");
+    expect(text).toContain("LineChart");
+    expect(text).not.toContain("Table");
+    expect(text).not.toContain("Forms");
     expect(text).not.toContain("###");
     expect(text.length).toBeLessThan(4000);
   });
 });
 
-describe("pi_work_ui search", () => {
-  it("finds components by an English keyword and by a Chinese one", async () => {
-    const english = textOf(await run({ action: PI_WORK_UI_SEARCH_ACTION, query: "chart" }));
-    const chinese = textOf(await run({ action: PI_WORK_UI_SEARCH_ACTION, query: "图表" }));
-
-    expect(english).toMatch(/BarChart|LineChart/);
-    expect(chinese).toMatch(/Chart/);
-    expect(chinese).not.toMatch(/No components match/);
-  });
-
-  it("asks for a keyword when the query is missing", async () => {
-    const text = textOf(await run({ action: PI_WORK_UI_SEARCH_ACTION }));
-
-    expect(text).toMatch(/query/i);
-    expect(text).toMatch(/keyword/i);
-  });
-});
-
 describe("pi_work_ui get_schema", () => {
   it("returns the requested signatures in one call", async () => {
-    const text = textOf(await run({ action: PI_WORK_UI_GET_SCHEMA_ACTION, names: ["Table", "BarChart"] }));
+    const text = textOf(await run({ action: PI_WORK_UI_GET_SCHEMA_ACTION, names: ["Card", "BarChart"] }));
 
-    expect(text).toContain("### Table");
+    expect(text).toContain("### Card");
     expect(text).toContain("### BarChart");
   });
 
@@ -114,8 +98,20 @@ describe("pi_work_ui render", () => {
     expect(text).toMatch(/PieChart/);
   });
 
+  it("returns a retired component as a tool error naming what to try instead", async () => {
+    const result = await run({ action: PI_WORK_UI_RENDER_ACTION, ui: 'root = Stack([TextContent("total")])' });
+    const text = textOf(result);
+
+    expect(result.isError).toBe(true);
+    expect(text).toContain("TextContent");
+    expect(text).toMatch(/Text|LineChart/);
+  });
+
   it("returns a missing root as a tool error", async () => {
-    const result = await run({ action: PI_WORK_UI_RENDER_ACTION, ui: 'rows = Table(columns = ["a"], rows = [["b"]])' });
+    const result = await run({
+      action: PI_WORK_UI_RENDER_ACTION,
+      ui: 'trend = LineChart(["a"], [Series("b", [1])])',
+    });
     const text = textOf(result);
 
     expect(result.isError).toBe(true);
@@ -126,7 +122,7 @@ describe("pi_work_ui render", () => {
     const padding = "a".repeat(17 * 1024);
     const result = await run({
       action: PI_WORK_UI_RENDER_ACTION,
-      ui: `root = Stack([TextContent("${padding}")])`,
+      ui: `root = Stack([CardHeader("${padding}")])`,
     });
     const text = textOf(result);
 

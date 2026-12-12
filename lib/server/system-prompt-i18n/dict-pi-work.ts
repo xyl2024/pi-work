@@ -78,12 +78,12 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "向用户提出结构化的选择题；这一轮会停在问题上。",
   },
   {
-    en: "Draw a card, chart, table or form in the conversation: list the components, read the schema you need, then render an OpenUI Lang program.",
-    zh: "在对话里画卡片、图表、表格或表单：先列出组件，读你需要的 schema，再渲染一段 OpenUI Lang 程序。",
+    en: "Draw a card or a chart in the conversation: list the components, read the schema you need, then render an OpenUI Lang program.",
+    zh: "在对话里画卡片或图表：先列出组件，读你需要的 schema，再渲染一段 OpenUI Lang 程序。",
   },
   {
-    en: "Call pi_work_ui list once at the start of the session before the first card; after that, search + get_schema are enough.",
-    zh: "会话开始、画第一张卡片之前先调一次 pi_work_ui 的 list；之后用 search + get_schema 就够了。",
+    en: "Call pi_work_ui list once at the start of the session before the first card; after that, get_schema is usually enough.",
+    zh: "会话开始、画第一张卡片之前先调一次 pi_work_ui 的 list；之后一般用 get_schema 就够了。",
   },
   {
     en: "If render returns validation errors, fix the program and call render again instead of describing the failure in your reply.",
@@ -206,7 +206,7 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "通过 DeepSeek Search / Fetch API 搜索网页和抓取页面全文。当需要联网获取最新信息、核实事实、查阅文档时使用。",
   },
   {
-    en: '## Visual replies (pi_work_ui)\n\n- When a real answer fits a chart, table, form or card, call the `pi_work_ui` tool instead of writing markup into the reply; plain conversation stays plain text.\n- Before the first card of a session, call `pi_work_ui` once with `action: "list"` to see every component by group. Then work card by card: `search` for a keyword, `get_schema` for the signatures of the names you picked, `render` to submit.\n- `render` takes OpenUI Lang, not JSON: `root = Stack([TextContent("headline"), table])`, one statement per component, with `root` as a `Stack`.\n- Prefer one card that says it whole over several small cards, and do not repeat in prose what the card already shows.\n- If `render` returns an error, read it, fix the program and call `render` again in the same turn. Never stop to ask the user about it.\n- A successful `render` returns one line of confirmation. Do not paste the program back into the reply.',
-    zh: '## 可视化回复（pi_work_ui）\n\n- 当真正的答案适合用图表、表格、表单或卡片表达时，调用 `pi_work_ui` 工具，而不是把标记写进回复里；普通对话保持纯文本。\n- 会话里画第一张卡片之前，先用 `action: "list"` 调一次 `pi_work_ui`，看按分组列出的全部组件。然后一张卡一张卡地走：`search` 找关键词，`get_schema` 读你挑中组件的签名，`render` 提交。\n- `render` 接受的是 OpenUI Lang，不是 JSON：`root = Stack([TextContent("headline"), table])`，一个组件一条语句，`root` 必须是 `Stack`。\n- 优先一张把话说全的卡片，而不是好几张小卡片；卡片已经展示的内容不要在正文里重复。\n- `render` 返回错误时，读错误、改程序，在同一轮里再次调用 `render`。绝不要停下来问用户。\n- `render` 成功只返回一行确认。不要把程序贴回回复里。',
+    en: '## Visual replies (pi_work_ui)\n\n- When a real answer fits a chart, a table of numbers or a card, call the `pi_work_ui` tool instead of writing markup into the reply; plain conversation stays plain text.\n- Before the first card of a session, call `pi_work_ui` once with `action: "list"` to see every component by group. Then pick what you need: `get_schema` for the signatures of those names, `render` to submit.\n- `render` takes OpenUI Lang, not JSON: `root = Stack([header, trend])`, one statement per component, with `root` as a `Stack`.\n- Prefer one card that says it whole over several small cards, and do not repeat in prose what the card already shows.\n- If `render` returns an error, read it, fix the program and call `render` again in the same turn. Never stop to ask the user about it.\n- A successful `render` returns one line of confirmation. Do not paste the program back into the reply.',
+    zh: '## 可视化回复（pi_work_ui）\n\n- 当真正的答案适合用图表、一组数字或卡片表达时，调用 `pi_work_ui` 工具，而不是把标记写进回复里；普通对话保持纯文本。\n- 会话里画第一张卡片之前，先用 `action: "list"` 调一次 `pi_work_ui`，看按分组列出的全部组件。然后挑出你要用的组件：`get_schema` 读它们的签名，`render` 提交。\n- `render` 接受的是 OpenUI Lang，不是 JSON：`root = Stack([header, trend])`，一个组件一条语句，`root` 必须是 `Stack`。\n- 优先一张把话说全的卡片，而不是好几张小卡片；卡片已经展示的内容不要在正文里重复。\n- `render` 返回错误时，读错误、改程序，在同一轮里再次调用 `render`。绝不要停下来问用户。\n- `render` 成功只返回一行确认。不要把程序贴回回复里。',
   },
 ];
