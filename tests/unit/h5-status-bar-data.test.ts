@@ -28,7 +28,7 @@ describe("h5 status bar data", () => {
       shell: "bash",
       channels: 0,
       git: GIT_SUMMARY,
-      today: { tokens: 0, cost: 0 },
+      today: null,
       session: USAGE,
     });
   });

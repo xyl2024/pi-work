@@ -47,6 +47,7 @@ export const EN_TRANSLATIONS = {
   "Preview in new window": "Preview in new window",
   "Reset link": "Reset link",
   "Active sessions": "Active sessions",
+  "Today: {tokens} tokens · {cost}": "Today: {tokens} tokens · {cost}",
   "Session menu": "Session menu",
   "Show panel": "Show panel",
   "Hide panel": "Hide panel",
