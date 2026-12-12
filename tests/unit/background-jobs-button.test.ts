@@ -69,6 +69,21 @@ describe("background jobs button", () => {
     expect(markup).not.toContain("data-attention-pulse");
   });
 
+  it("carries the count in its accessible name", () => {
+    cwdStatus = statusWithJobs({ "session-1": [job(), job({ jobId: "job-2" })] });
+
+    expect(render("session-1")).toContain("Background jobs (2)");
+  });
+
+  it("draws no count while the session has no job", () => {
+    cwdStatus = statusWithJobs({});
+
+    const markup = render("session-1");
+
+    expect(markup).toContain("Background jobs (0)");
+    expect(markup).not.toContain("data-attention-pulse");
+  });
+
   it("never asks the server for the list itself", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     cwdStatus = statusWithJobs({ "session-1": [job()] });
