@@ -663,6 +663,17 @@ describe("ShellStatusBar", () => {
     expect(text).toContain("Cache 25%");
   });
 
+  it("paints the bar and every reading in the faint text tier", () => {
+    renderStatusBar();
+    const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
+    const dim = [...(bar?.querySelectorAll<HTMLElement>("[style]") ?? [])]
+      .map((element) => element.getAttribute("style") ?? "")
+      .filter((style) => style.includes("--text-dim"));
+
+    expect(bar?.getAttribute("style")).toContain("color: var(--text-faint)");
+    expect(dim).toEqual([]);
+  });
+
   it("sizes the bar from the layout", () => {
     renderStatusBar();
     const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');

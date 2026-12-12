@@ -342,6 +342,7 @@
   --text: #0f1115;
   --text-muted: #5c6169;
   --text-dim: #8d9199;
+  --text-faint: #686f76;
   --accent: #4176e6;
   --accent-hover: #3563d4;
   --accent-soft: rgba(65, 118, 230, 0.1);
@@ -407,6 +408,7 @@
   --text: #ededed;
   --text-muted: #a9adb4;
   --text-dim: #7f838a;
+  --text-faint: #8b8f96;
   --accent: #7aaaff;
   --accent-hover: #a3c4ff;
   --accent-soft: rgba(122, 170, 255, 0.14);

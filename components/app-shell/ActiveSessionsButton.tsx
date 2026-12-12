@@ -45,7 +45,7 @@ export function ActiveSessionsButton({ sessions, onOpenSession }: ActiveSessions
           padding: "3px 6px",
           border: "none",
           background: open ? "var(--bg-hover)" : "transparent",
-          color: "var(--text-dim)",
+          color: "var(--text-faint)",
           font: "inherit",
           lineHeight: 1,
           whiteSpace: "nowrap",
