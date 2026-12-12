@@ -63,6 +63,7 @@ export const common = {
   "Previous month": "上个月",
   "Next month": "下个月",
   Today: "今天",
+  "Today: {tokens} tokens · {cost}": "今天 {tokens} tokens · {cost}",
   Yesterday: "昨天",
   "{n} minutes ago": "{n} 分钟前",
   "{n} hours ago": "{n} 小时前",

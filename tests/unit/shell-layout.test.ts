@@ -540,7 +540,7 @@ describe("ShellStatusBar", () => {
     shell: "zsh",
     channels: 2,
     git: { branch: "main", changedFiles: 2, additions: 3, deletions: 1 },
-    today: { tokens: 12345, cost: 0.05 },
+    today: { tokens: 97_475_055, cost: 1.1981 },
     session: {
       inputTokens: 1000,
       inputTokensWithCache: 1500,
@@ -611,8 +611,39 @@ describe("ShellStatusBar", () => {
     expect(text).toContain("-1");
     expect(text).toContain("Active sessions: 2");
     expect(text).toContain("WeChat connections: 2");
-    expect(text).toContain("Today: 1,2345 tokens $0.0500");
+    expect(text).toContain("Today: 97,475,055 tokens · $1.1981");
     expect(text.indexOf("Active sessions: 2")).toBeLessThan(text.indexOf("WeChat connections: 2"));
+  });
+
+  it("spends the same currency on today's cost as on the session cost", () => {
+    renderStatusBar();
+    const text = container.textContent ?? "";
+    const sessionCost = /Cost\s+(\D)/u.exec(text)?.[1];
+    const todayCost = /tokens · (\D)/u.exec(text)?.[1];
+    expect(sessionCost).toBeDefined();
+    expect(todayCost).toBe(sessionCost);
+  });
+
+  it("shows an em dash instead of a fake zero when today has no data", () => {
+    renderStatusBar({ ...data, today: null });
+    const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
+    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("—");
+  });
+
+  it("keeps today's reading when the day really is zero", () => {
+    renderStatusBar({ ...data, today: { tokens: 0, cost: 0 } });
+    const bar = container.querySelector<HTMLElement>('[data-shell-region="statusBar"]');
+    expect([...(bar?.children ?? [])].at(-1)?.textContent).toBe("Today: 0 tokens · $0");
+  });
+
+  it("translates today's sentence", () => {
+    localStorage.setItem("pi-locale", "zh");
+    try {
+      renderStatusBar();
+      expect(container.textContent).toContain("今天 97,475,055 tokens");
+    } finally {
+      localStorage.removeItem("pi-locale");
+    }
   });
 
   it("lists the running sessions only after the active counter is clicked", () => {
@@ -694,7 +725,7 @@ describe("NarrowTopBar", () => {
     shell: "zsh",
     channels: 2,
     git: { branch: "main", changedFiles: 2, additions: 3, deletions: 1 },
-    today: { tokens: 12345, cost: 0.05 },
+    today: { tokens: 97_475_055, cost: 1.1981 },
     session: {
       inputTokens: 1000,
       inputTokensWithCache: 1500,
@@ -795,7 +826,7 @@ describe("NarrowTopBar", () => {
     expect(text).toContain("-1");
     expect(text).toContain("Active sessions: 2");
     expect(text).toContain("WeChat connections: 2");
-    expect(text).toContain("Today: 1,2345 tokens $0.0500");
+    expect(text).toContain("Today: 97,475,055 tokens · $1.1981");
     expect(text).toContain("In 1.5k");
     expect(text).toContain("Out 420");
     expect(text).toContain("Total 1.9k");
