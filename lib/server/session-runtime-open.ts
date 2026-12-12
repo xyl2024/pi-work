@@ -116,11 +116,13 @@ export async function openSessionForRuntime(
   const live = getRpcSession(sessionId);
   if (live?.isAlive()) return live;
 
-  const { openSubagentChildSession } = await import("./subagent-tasks");
-  const child = await openSubagentChildSession(sessionId);
-  if (child) {
-    log.info("reopened subagent session", { sessionId });
-    return child;
+  if (resolveAgentRuntimeMode() === "in-process") {
+    const { openSubagentChildSession } = await import("./subagent-tasks");
+    const child = await openSubagentChildSession(sessionId);
+    if (child) {
+      log.info("reopened subagent session", { sessionId });
+      return child;
+    }
   }
 
   const filePath = await resolveSessionPath(sessionId);

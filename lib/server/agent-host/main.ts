@@ -1,20 +1,15 @@
 import { hostProtocolOut } from "./install-stdout-guard";
-import {
-  createAgentHost,
-  resolveAgentHostIdleExitMs,
-  type AgentHostOpenedSession,
-  type AgentHostStopReason,
-} from "./host";
+import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostStopReason } from "./host";
 import { getAgentHostActivityRegistry, registerDefaultAgentHostActivitySources } from "./activity";
 import { createAgentHostLink, type AgentHostDuplex } from "./link";
 import { bindMotherLink } from "./action-client";
 import { prepareAgentHostAuditDatabases } from "./audit-databases";
 import { declineSchemaOwnership } from "../schema-ownership";
 import { delegateSessionIdleToHost } from "../session-idle-ownership";
-import { startRpcSession, type StartRpcSessionOptions } from "../rpc-manager";
+import { startRpcSession } from "../rpc-manager";
 import { listDeclarableTools } from "../tool-catalog";
 import { createLogger } from "../logger";
-import type { AgentHostOpenSessionRequest } from "../../shared/agent-host-protocol";
+import { createHostSessionOpener } from "./session-open";
 
 const log = createLogger("agent-host-main");
 
@@ -58,17 +53,12 @@ const link = createAgentHostLink(duplex);
 
 bindMotherLink(link);
 
-function openSession(request: AgentHostOpenSessionRequest): Promise<AgentHostOpenedSession> {
-  ensureAuditDatabases();
-  return startRpcSession(
-    request.sessionId,
-    request.sessionFile ?? "",
-    request.cwd,
-    request.toolNames,
-    request.source ?? "user",
-    (request.options ?? {}) as StartRpcSessionOptions,
-  ).then((started) => ({ runtime: started.session, realSessionId: started.realSessionId }));
-}
+const openSession = createHostSessionOpener({
+  ensureAuditDatabases,
+  openSubagentChildSession: async (sessionId) =>
+    (await import("../subagent-tasks")).openSubagentChildSession(sessionId),
+  startRpcSession,
+});
 
 const releaseActivitySources = registerDefaultAgentHostActivitySources(getAgentHostActivityRegistry());
 

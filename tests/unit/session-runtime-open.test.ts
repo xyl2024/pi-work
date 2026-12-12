@@ -341,6 +341,19 @@ describe("opening a session for runtime in the agent host", () => {
     ]);
   });
 
+  it("asks the host for a subagent child session instead of reopening it here", async () => {
+    const wired = wireHostLink();
+    mocks.supervisor.link.mockReturnValue(wired.link);
+    mocks.openSubagentChildSession.mockResolvedValue({ isAlive: () => true, source: "subagent" });
+
+    const runtime = await openSessionForRuntime("child");
+
+    expect(mocks.openSubagentChildSession).not.toHaveBeenCalled();
+    expect(mocks.startRpcSession).not.toHaveBeenCalled();
+    expect(wired.opened).toEqual(["child"]);
+    expect(runtime?.sessionId).toBe("child");
+  });
+
   it("clears the registry entry when the runtime is destroyed", async () => {
     const wired = wireHostLink();
     mocks.supervisor.link.mockReturnValue(wired.link);

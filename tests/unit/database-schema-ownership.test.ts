@@ -197,7 +197,7 @@ describe("every sqlite handle is opened through the ownership policy", () => {
     const declineAt = source.indexOf("declineSchemaOwnership();");
     expect(declineAt).toBeGreaterThan(0);
     expect(declineAt).toBeLessThan(source.indexOf("createAgentHost("));
-    expect(declineAt).toBeLessThan(source.indexOf("openSession("));
+    expect(declineAt).toBeLessThan(source.indexOf("createHostSessionOpener("));
   });
 
   it("has the mother process claim at startup", () => {
