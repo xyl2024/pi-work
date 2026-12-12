@@ -2,15 +2,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import { api, expectOk, uniqueId, type Json } from "./helpers";
+import { acquireLock, api, expectOk, uniqueId, type Json } from "./helpers";
 
 const MCP_FILE = join(homedir(), ".pi-work-dev", "mcp.json");
+const MCP_LOCK = join(tmpdir(), "pi-work-mcp-api-test.lock");
+let releaseMcpLock: (() => void) | null = null;
 const FIXTURE_SCRIPT = fileURLToPath(new URL("./helpers/stdio-mcp-fixture.mjs", import.meta.url));
 
 interface ConnectionBody {
@@ -112,6 +114,7 @@ let fixture: Server;
 let fixtureUrl: string;
 
 beforeAll(async () => {
+  releaseMcpLock = await acquireLock(MCP_LOCK);
   fixture = await mcpFixture();
   fixtureUrl = `http://127.0.0.1:${(fixture.address() as AddressInfo).port}/mcp`;
 });
@@ -126,6 +129,8 @@ beforeEach(() => {
 
 afterAll(() => {
   if (existsSync(MCP_FILE)) unlinkSync(MCP_FILE);
+  releaseMcpLock?.();
+  releaseMcpLock = null;
 });
 
 interface CallOutcome {

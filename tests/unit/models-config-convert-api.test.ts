@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { readFileSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { api } from "./helpers";
 
@@ -11,9 +11,18 @@ const KEEP_MODEL = "deepseek-flash";
 let modelsBackup: string | null = null;
 let authBackup: string | null = null;
 
+function restore(path: string, backup: string): void {
+  if (backup === "") rmSync(path, { force: true });
+  else writeFileSync(path, backup, "utf8");
+}
+
+function readBackup(path: string): string {
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
 afterAll(() => {
-  if (modelsBackup !== null) writeFileSync(MODELS_JSON, modelsBackup, "utf8");
-  if (authBackup !== null) writeFileSync(join(AGENT_DIR, "auth.json"), authBackup, "utf8");
+  if (modelsBackup !== null) restore(MODELS_JSON, modelsBackup);
+  if (authBackup !== null) restore(join(AGENT_DIR, "auth.json"), authBackup);
 });
 
 interface CatalogBody {
@@ -29,8 +38,8 @@ async function fetchCatalog(): Promise<CatalogBody> {
 
 describe("provider conversion to custom models", () => {
   it("converts a subset of models into an independent provider, so deleted models stop being selectable", async () => {
-    modelsBackup = readFileSync(MODELS_JSON, "utf8");
-    authBackup = readFileSync(join(AGENT_DIR, "auth.json"), "utf8");
+    modelsBackup = readBackup(MODELS_JSON);
+    authBackup = readBackup(join(AGENT_DIR, "auth.json"));
     const keyResponse = await api(`/api/auth/api-key/${SOURCE_PROVIDER}`, {
       method: "POST",
       body: JSON.stringify({ apiKey: "sk-test-not-real" }),

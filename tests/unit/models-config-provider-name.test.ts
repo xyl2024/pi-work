@@ -22,6 +22,13 @@ import {
 describe("provider name waits for explicit Save", () => {
   beforeEach(() => {
     modelsConfigPanel.release();
+    modelsConfigPanel.patch({
+      config: { providers: {} },
+      baseline: { providers: {} },
+      providerNames: {},
+      rawEdit: null,
+      providerRawEdit: null,
+    });
     vi.mocked(putModelsConfig).mockClear();
     vi.mocked(putModelsConfig).mockResolvedValue({ ok: true });
     updateModelsConfigProvider("original", { api: "openai-completions" });

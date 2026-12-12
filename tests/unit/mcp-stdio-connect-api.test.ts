@@ -3,9 +3,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from "node:
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { api, expectOk, uniqueId, type Json } from "./helpers";
+import { acquireLock, api, expectOk, uniqueId, type Json } from "./helpers";
 
 const MCP_FILE = join(homedir(), ".pi-work-dev", "mcp.json");
+const MCP_LOCK = join(tmpdir(), "pi-work-mcp-api-test.lock");
+let releaseMcpLock: (() => void) | null = null;
 const FIXTURE_SCRIPT = fileURLToPath(new URL("./helpers/stdio-mcp-fixture.mjs", import.meta.url));
 
 interface ConnectionBody {
@@ -88,6 +90,7 @@ function fixtureInput(extraEnv: Record<string, string> = {}): LocalServerInput {
 }
 
 beforeAll(async () => {
+  releaseMcpLock = await acquireLock(MCP_LOCK);
   await api("/api/mcp/servers/mcp-stdio-warmup/tools");
 });
 
@@ -97,6 +100,8 @@ beforeEach(() => {
 
 afterAll(() => {
   if (existsSync(MCP_FILE)) unlinkSync(MCP_FILE);
+  releaseMcpLock?.();
+  releaseMcpLock = null;
 });
 
 describe("mcp stdio connect api", () => {

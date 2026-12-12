@@ -1,10 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { api, expectOk, uniqueId, type Json } from "./helpers";
+import { acquireLock, api, expectOk, uniqueId, type Json } from "./helpers";
 
 const MCP_FILE = join(homedir(), ".pi-work-dev", "mcp.json");
+const MCP_LOCK = join(tmpdir(), "pi-work-mcp-api-test.lock");
+let releaseMcpLock: (() => void) | null = null;
 
 interface ServerBody {
   id?: string;
@@ -44,12 +46,18 @@ async function withFileRaceRetry(fn: () => Promise<void>): Promise<void> {
   }
 }
 
+beforeAll(async () => {
+  releaseMcpLock = await acquireLock(MCP_LOCK);
+});
+
 beforeEach(() => {
   if (existsSync(MCP_FILE)) unlinkSync(MCP_FILE);
 });
 
 afterAll(() => {
   if (existsSync(MCP_FILE)) unlinkSync(MCP_FILE);
+  releaseMcpLock?.();
+  releaseMcpLock = null;
 });
 
 describe("mcp servers api", () => {

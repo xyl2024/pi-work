@@ -597,8 +597,10 @@ describe("cancel kills the whole process tree through the job table", () => {
     await jobs.cancel(job);
 
     expect(job.status).toBe("cancelled");
-    expect(isAlive(shellPid)).toBe(false);
-    expect(isAlive(grandchildPid)).toBe(false);
+    await vi.waitFor(() => {
+      expect(isAlive(shellPid)).toBe(false);
+      expect(isAlive(grandchildPid)).toBe(false);
+    });
     expect(job.exitCode).toBe(143);
   });
 

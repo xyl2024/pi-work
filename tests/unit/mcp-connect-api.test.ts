@@ -2,14 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import { api, expectOk, uniqueId, type Json } from "./helpers";
+import { acquireLock, api, expectOk, uniqueId, type Json } from "./helpers";
 
 const MCP_FILE = join(homedir(), ".pi-work-dev", "mcp.json");
+const MCP_LOCK = join(tmpdir(), "pi-work-mcp-api-test.lock");
+let releaseMcpLock: (() => void) | null = null;
 
 interface ConnectionBody {
   id?: string;
@@ -109,6 +111,7 @@ let fixture: Server;
 let fixtureUrl: string;
 
 beforeAll(async () => {
+  releaseMcpLock = await acquireLock(MCP_LOCK);
   fixture = await mcpFixture();
   const addr = fixture.address() as AddressInfo;
   fixtureUrl = `http://127.0.0.1:${addr.port}/mcp`;
@@ -124,6 +127,8 @@ beforeEach(() => {
 
 afterAll(() => {
   if (existsSync(MCP_FILE)) unlinkSync(MCP_FILE);
+  releaseMcpLock?.();
+  releaseMcpLock = null;
 });
 
 describe("mcp connect api", () => {

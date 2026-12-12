@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,6 +16,14 @@ let dir: string;
 let savedDb: string | undefined;
 let savedTokenDb: string | undefined;
 let savedChannelsDb: string | undefined;
+let savedAgentDir: string | undefined;
+
+function clearSessionIndexGlobals(): void {
+  const globals = globalThis as Record<string, unknown>;
+  for (const key of Object.keys(globals)) {
+    if (key.startsWith("__piSession")) delete globals[key];
+  }
+}
 
 function resetSchedulerGlobals(): void {
   const globals = globalThis as { __piSchedulerDb?: { close: () => void }; __piSchedulerMigrated?: boolean };
@@ -40,7 +48,12 @@ beforeEach(() => {
   savedDb = process.env.PI_WORK_SCHEDULER_DB;
   savedTokenDb = process.env.PI_WORK_TOKEN_AUDIT_DB;
   savedChannelsDb = process.env.PI_WORK_CHANNELS_DB;
+  savedAgentDir = process.env.PI_CODING_AGENT_DIR;
   dir = mkdtempSync(join(tmpdir(), "status-stream-sources-"));
+  const agentDir = join(dir, "agent");
+  mkdirSync(agentDir, { recursive: true });
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  clearSessionIndexGlobals();
   resetSchedulerGlobals();
   resetTokenAuditGlobals();
   resetChannelsGlobals();
@@ -61,6 +74,9 @@ afterEach(() => {
   else process.env.PI_WORK_SCHEDULER_DB = savedDb;
   if (savedTokenDb === undefined) delete process.env.PI_WORK_TOKEN_AUDIT_DB;
   else process.env.PI_WORK_TOKEN_AUDIT_DB = savedTokenDb;
+  if (savedAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+  else process.env.PI_CODING_AGENT_DIR = savedAgentDir;
+  clearSessionIndexGlobals();
   rmSync(dir, { recursive: true, force: true });
   vi.useRealTimers();
 });
@@ -198,11 +214,11 @@ describe("status sources", () => {
       if (frame.type === "session") frames.push(frame.status);
     });
 
-    await vi.waitFor(() => expect(frames).toEqual([{ sessions: [], active: [] }]));
+    await vi.waitFor(() => expect(frames).toEqual([{ sessions: [], active: [] }]), { timeout: 10_000 });
 
     registerSessionRuntime("alpha", fakeRuntime(true));
 
-    await vi.waitFor(() => expect(frames).toHaveLength(2));
+    await vi.waitFor(() => expect(frames).toHaveLength(2), { timeout: 10_000 });
     expect(frames[1].active).toEqual([{ id: "alpha", title: "alpha", cwd: "" }]);
 
     stop();

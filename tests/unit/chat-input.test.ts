@@ -474,9 +474,25 @@ describe("ChatInput voice input", () => {
   }
 
   it("inserts the transcript at the cursor without sending or touching the rest", async () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let frameSeq = 0;
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-      return setTimeout(() => callback(0), 0);
+      frameSeq += 1;
+      frames.set(frameSeq, callback);
+      return frameSeq;
     });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frames.delete(id);
+    });
+    async function flushFrames(): Promise<void> {
+      for (let round = 0; round < 20 && frames.size > 0; round += 1) {
+        const pending = [...frames.values()];
+        frames.clear();
+        await act(async () => {
+          for (const callback of pending) callback(0);
+        });
+      }
+    }
     const fetchMock = vi.fn<typeof fetch>(
       async () =>
         new Response(JSON.stringify({ text: "voice text" }), {
@@ -512,6 +528,7 @@ describe("ChatInput voice input", () => {
     const [requestedUrl] = fetchMock.mock.calls[0];
     expect(String(requestedUrl)).toBe("/api/voice/transcribe");
     expect(textarea.value).toBe("Hello voice text world");
+    await flushFrames();
     expect(textarea.selectionStart).toBe(6 + "voice text".length);
     expect(onSend).not.toHaveBeenCalled();
   });

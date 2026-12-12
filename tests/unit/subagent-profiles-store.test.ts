@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 
 let dir: string;
 let dbPath: string;
+let dbCount = 0;
 
 function resetStoreGlobals(): void {
   delete (globalThis as { __piSubagentsDb?: unknown }).__piSubagentsDb;
@@ -51,8 +52,13 @@ function writeProfilesDb(
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "pi-work-subagents-"));
-  dbPath = join(dir, "subagents.db");
+});
+
+beforeEach(() => {
+  dbCount += 1;
+  dbPath = join(dir, `subagents-${dbCount}.db`);
   process.env.PI_WORK_SUBAGENTS_DB = dbPath;
+  resetStoreGlobals();
 });
 
 afterAll(() => {

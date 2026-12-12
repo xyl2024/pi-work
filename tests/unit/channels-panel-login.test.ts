@@ -38,6 +38,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   channelsPanel.release();
   vi.clearAllMocks();
+  io.fetchWechatLoginStatus.mockResolvedValue({ kind: "phase", phase: "waiting" });
   await openStore();
 });
 

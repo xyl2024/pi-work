@@ -14,11 +14,15 @@ describe("browser-panel-store", () => {
   });
 
   it("loads a url, clearing any error", () => {
+    submitBrowserPanelDraft("::::", BASE);
+    expect(getBrowserPanelMemory().errorKey).not.toBeNull();
+    const before = getBrowserPanelMemory().loadSeq;
+
     loadBrowserUrl("https://example.com/docs");
     const memory = getBrowserPanelMemory();
     expect(memory.loadedUrl).toBe("https://example.com/docs");
     expect(memory.errorKey).toBeNull();
-    expect(memory.loadSeq).toBe(1);
+    expect(memory.loadSeq).toBe(before + 1);
   });
 
   it("reloading bumps loadSeq so the iframe remounts", () => {

@@ -83,10 +83,30 @@ async function back(): Promise<void> {
   await settle();
 }
 
-beforeEach(() => {
+async function seekToLatestEntry(): Promise<void> {
+  for (;;) {
+    const moved = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        window.removeEventListener("popstate", onPop);
+        resolve(false);
+      }, 50);
+      function onPop() {
+        clearTimeout(timer);
+        window.removeEventListener("popstate", onPop);
+        resolve(true);
+      }
+      window.addEventListener("popstate", onPop);
+      window.history.forward();
+    });
+    if (!moved) return;
+  }
+}
+
+beforeEach(async () => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  await seekToLatestEntry();
   window.history.replaceState(null, "");
   baseline = window.history.length;
 });

@@ -36,9 +36,19 @@ async function settle(): Promise<void> {
 }
 
 async function back(): Promise<void> {
+  let fired = false;
+  const onPop = () => {
+    fired = true;
+  };
+  window.addEventListener("popstate", onPop, { once: true });
   act(() => {
     window.history.back();
   });
+  try {
+    await vi.waitFor(() => expect(fired).toBe(true), { timeout: 5_000 });
+  } finally {
+    window.removeEventListener("popstate", onPop);
+  }
   await settle();
 }
 

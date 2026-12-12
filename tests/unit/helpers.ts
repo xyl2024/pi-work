@@ -1,3 +1,4 @@
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { TEST_BASE_URL } from "../config";
 
 export type Json = Record<string, unknown>;
@@ -53,5 +54,35 @@ export function uniqueId(prefix: string): string {
 export function expectOk(status: number, body: Json): void {
   if (status !== 200) {
     throw new Error(`expected 200, got ${status}: ${JSON.stringify(body).slice(0, 300)}`);
+  }
+}
+
+function holderAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function acquireLock(lockPath: string, timeoutMs = 600_000): Promise<() => void> {
+  const started = Date.now();
+  for (;;) {
+    try {
+      writeFileSync(lockPath, String(process.pid), { flag: "wx" });
+      return () => rmSync(lockPath, { force: true });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "EEXIST") throw error;
+      const holder = Number.parseInt(readFileSync(lockPath, "utf8").trim(), 10);
+      if (!Number.isInteger(holder) || !holderAlive(holder)) {
+        rmSync(lockPath, { force: true });
+        continue;
+      }
+      if (Date.now() - started > timeoutMs) {
+        throw new Error(`timed out waiting for lock ${lockPath} held by pid ${holder}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
   }
 }
