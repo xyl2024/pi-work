@@ -18,7 +18,7 @@ import { useEnsureSettings } from "../settingsStore";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
 import { setSessionSandboxPolicy } from "../sandboxPolicyStore";
 import { clearAskUserQuestionPending, syncSessionAskUserQuestions } from "../askUserQuestionsPendingStore";
-import { unansweredToolCallIds } from "@/lib/shared/ask-user-questions-pending";
+import { pendingQuestionToolCallIds } from "@/lib/shared/ask-user-questions-pending";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
 import { sessionExecutionOwnership } from "@/lib/shared/session-execution-ownership";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
@@ -228,13 +228,13 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const disposedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(session?.id ?? null);
   const setAskUserQuestions = useCallback(
-    (sid: string, cards: AskUserQuestionsCardState[]) => {
+    (sid: string, cards: AskUserQuestionsCardState[], latestUserMessageAt: number | null) => {
       patchRuntime("askUserQuestions", () => {
         const next = new Map<string, AskUserQuestionsCardState>();
         for (const card of cards) next.set(card.toolCallId, card);
         return next;
       });
-      syncSessionAskUserQuestions(sid, unansweredToolCallIds(cards));
+      syncSessionAskUserQuestions(sid, pendingQuestionToolCallIds(cards, latestUserMessageAt));
     },
     [patchRuntime],
   );

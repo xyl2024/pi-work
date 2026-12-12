@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   NO_PENDING_ASK_USER_QUESTIONS,
   pendingAskUserQuestionSessionIds,
-  unansweredToolCallIds,
+  pendingQuestionToolCallIds,
   withPendingAskUserQuestion,
   withSessionPendingAskUserQuestions,
   withoutPendingAskUserQuestion,
+  withoutSessionPendingAskUserQuestions,
   type PendingAskUserQuestions,
 } from "@/lib/shared/ask-user-questions-pending";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
@@ -14,11 +15,11 @@ function pending(entries: [string, string][]): PendingAskUserQuestions {
   return new Map(entries);
 }
 
-function card(toolCallId: string, answered: boolean): AskUserQuestionsCardState {
+function card(toolCallId: string, answered: boolean, askedAt = 1): AskUserQuestionsCardState {
   return {
     toolCallId,
     questions: [],
-    timestamp: 1,
+    timestamp: askedAt,
     answer: answered ? [{ questionIndex: 0, selectedLabels: ["src"], otherText: null }] : null,
   };
 }
@@ -82,8 +83,22 @@ describe("待答集合只记工具调用与所属会话", () => {
     expect(withSessionPendingAskUserQuestions(before, "s1", ["call-1"])).toBe(before);
   });
 
-  it("只有未答的卡进待答集合", () => {
-    expect(unansweredToolCallIds([card("call-1", false), card("call-2", true)])).toEqual(["call-1"]);
+  it("只有未答且还是会话尾巴的卡片进待答集合", () => {
+    expect(pendingQuestionToolCallIds([card("call-1", false, 200)], 100)).toEqual(["call-1"]);
+    expect(pendingQuestionToolCallIds([card("call-1", false, 100)], 200)).toEqual([]);
+    expect(pendingQuestionToolCallIds([card("call-1", false, 100)], null)).toEqual(["call-1"]);
+    expect(pendingQuestionToolCallIds([card("call-1", true, 200)], 100)).toEqual([]);
+  });
+
+  it("新用户消息进来后本会话的待答全消", () => {
+    const before = pending([
+      ["call-1", "s1"],
+      ["call-2", "s1"],
+      ["call-9", "s2"],
+    ]);
+
+    expect([...withoutSessionPendingAskUserQuestions(before, "s1")]).toEqual([["call-9", "s2"]]);
+    expect(withoutSessionPendingAskUserQuestions(before, "s3")).toBe(before);
   });
 
   it("待答会话去重后给侧栏用", () => {

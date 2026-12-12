@@ -44,10 +44,31 @@ export function withSessionPendingAskUserQuestions(
   return sameEntries(next, pending) ? pending : next;
 }
 
-export function unansweredToolCallIds(cards: Iterable<AskUserQuestionsCardState>): string[] {
+export function withoutSessionPendingAskUserQuestions(
+  pending: PendingAskUserQuestions,
+  sessionId: string,
+): PendingAskUserQuestions {
+  let dropped = false;
+  const next = new Map<string, string>();
+  for (const [toolCallId, owner] of pending) {
+    if (owner === sessionId) {
+      dropped = true;
+      continue;
+    }
+    next.set(toolCallId, owner);
+  }
+  return dropped ? next : pending;
+}
+
+export function pendingQuestionToolCallIds(
+  cards: Iterable<AskUserQuestionsCardState>,
+  latestUserMessageAt: number | null,
+): string[] {
   const ids: string[] = [];
   for (const card of cards) {
-    if (card.answer === null) ids.push(card.toolCallId);
+    if (card.answer !== null) continue;
+    if (latestUserMessageAt !== null && latestUserMessageAt > card.timestamp) continue;
+    ids.push(card.toolCallId);
   }
   return ids;
 }

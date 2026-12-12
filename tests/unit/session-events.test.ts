@@ -683,7 +683,10 @@ describe("session event reducer: messages and the conversation tree", () => {
     const reduction = reduceSessionEvent(createSessionRuntimeState(), messageEnd({ role: "user", content: "hi" }));
 
     expect(reduction.state.messages).toEqual([]);
-    expect(reduction.effects).toEqual([{ kind: "settle_stream", message: null, keepForError: false }]);
+    expect(reduction.effects).toEqual([
+      { kind: "clear_session_pending_ask_user_questions" },
+      { kind: "settle_stream", message: null, keepForError: false },
+    ]);
   });
 
   it("fires the first-assistant callback exactly once", () => {

@@ -5,7 +5,11 @@ import type { SessionRuntimeState, StateUpdater } from "@/lib/shared/session-run
 import { playUiSoundEvent } from "@/lib/client/ui-sounds";
 import { setGrokbotConfig } from "@/lib/client/grokbot-store";
 import { triggerCelebration } from "@/lib/client/celebrate-store";
-import { clearAskUserQuestionPending, markAskUserQuestionPending } from "../askUserQuestionsPendingStore";
+import {
+  clearAskUserQuestionPending,
+  clearSessionAskUserQuestions,
+  markAskUserQuestionPending,
+} from "../askUserQuestionsPendingStore";
 import {
   scheduleStreamingUpdate,
   flushStreamingUpdateSync,
@@ -124,6 +128,10 @@ function performEffect(
       return;
     case "clear_pending_ask_user_questions":
       clearAskUserQuestionPending(effect.toolCallId);
+      return;
+    case "clear_session_pending_ask_user_questions":
+      if (!sid) return;
+      clearSessionAskUserQuestions(sid);
       return;
     case "play_ui_sound":
       playUiSoundEvent(effect.sound);

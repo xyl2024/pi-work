@@ -28,7 +28,11 @@ type UseAgentSessionDataOptions = {
   setEntryTimestamps: StateSetter<(number | undefined)[]>;
   setCompactionPoints: StateSetter<CompactionPoint[]>;
   setChangeMarkers: StateSetter<ChangeMarker[]>;
-  setAskUserQuestions: (sessionId: string, cards: AskUserQuestionsCardState[]) => void;
+  setAskUserQuestions: (
+    sessionId: string,
+    cards: AskUserQuestionsCardState[],
+    latestUserMessageAt: number | null,
+  ) => void;
   setCurrentModelOverride: StateSetter<{ provider: string; modelId: string } | null>;
   setThinkingLevel: StateSetter<ThinkingLevelOption>;
   applyRuntimeInput: (input: SessionRuntimeInput) => void;
@@ -44,6 +48,17 @@ type UseAgentSessionDataOptions = {
   refreshAgentRuntimeStateRef: RuntimeStateRef;
   assistantSession?: boolean;
 };
+
+function latestUserMessageTimestamp(
+  messages: readonly AgentMessage[],
+  timestamps: readonly (number | undefined)[],
+): number | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role !== "user") continue;
+    return timestamps[i] ?? null;
+  }
+  return null;
+}
 
 export function useAgentSessionData(options: UseAgentSessionDataOptions) {
   const {
@@ -100,7 +115,11 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setEntryTimestamps(d.context.entryTimestamps ?? []);
         setCompactionPoints(d.context.compactionPoints ?? []);
         setChangeMarkers(d.context.changeMarkers ?? []);
-        setAskUserQuestions(d.sessionId, d.context.askUserQuestions ?? []);
+        setAskUserQuestions(
+          d.sessionId,
+          d.context.askUserQuestions ?? [],
+          latestUserMessageTimestamp(d.context.messages, d.context.entryTimestamps ?? []),
+        );
         setCurrentModelOverride(null);
         setError(null);
         const migrateLegacyAuto = (raw: string | undefined): ThinkingLevelOption | null => {
@@ -172,7 +191,11 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setEntryTimestamps(d.context.entryTimestamps ?? []);
         setCompactionPoints(d.context.compactionPoints ?? []);
         setChangeMarkers(d.context.changeMarkers ?? []);
-        setAskUserQuestions(sid, d.context.askUserQuestions ?? []);
+        setAskUserQuestions(
+          sid,
+          d.context.askUserQuestions ?? [],
+          latestUserMessageTimestamp(d.context.messages, d.context.entryTimestamps ?? []),
+        );
       } catch (e) {
         console.error("Failed to load context:", e);
       }

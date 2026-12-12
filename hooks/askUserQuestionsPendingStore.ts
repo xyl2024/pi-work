@@ -7,6 +7,7 @@ import {
   withPendingAskUserQuestion,
   withSessionPendingAskUserQuestions,
   withoutPendingAskUserQuestion,
+  withoutSessionPendingAskUserQuestions,
   type PendingAskUserQuestions,
 } from "@/lib/shared/ask-user-questions-pending";
 
@@ -51,6 +52,10 @@ export function markAskUserQuestionPending(sessionId: string, toolCallId: string
 
 export function clearAskUserQuestionPending(toolCallId: string): void {
   publish(withoutPendingAskUserQuestion(snapshot.pending, toolCallId));
+}
+
+export function clearSessionAskUserQuestions(sessionId: string): void {
+  publish(withoutSessionPendingAskUserQuestions(snapshot.pending, sessionId));
 }
 
 export function syncSessionAskUserQuestions(sessionId: string, pendingToolCallIds: Iterable<string>): void {

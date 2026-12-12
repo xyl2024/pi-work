@@ -305,6 +305,7 @@ export type SessionEventEffect =
     }
   | { kind: "pending_ask_user_questions"; toolCallId: string }
   | { kind: "clear_pending_ask_user_questions"; toolCallId: string }
+  | { kind: "clear_session_pending_ask_user_questions" }
   | { kind: "play_ui_sound"; sound: UiSoundEventId }
   | { kind: "celebrate"; details: CelebrateDetails | undefined }
   | { kind: "refresh_subagent_panel"; toolCallId: string }
@@ -674,6 +675,7 @@ function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSes
         );
       }
       if (completed?.role === "user") {
+        effects.push({ kind: "clear_session_pending_ask_user_questions" });
         const completedText = extractMessageText(completed);
         const skillBlocks = parseSkillBlocks(completedText);
         const origin = event.origin;
