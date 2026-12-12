@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { SquareTerminal } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
-import { hasRunningBackgroundJob } from "@/lib/shared/background-jobs";
+import { runningBackgroundJobCount } from "@/lib/shared/background-jobs";
 import { useCwdStatus } from "@/lib/client/status-stream-hooks";
 import { PopoverPortal, useDismissableLayer } from "@/components/ui/popover";
 import { BackgroundJobsPopover } from "./background-jobs/BackgroundJobsPopover";
@@ -36,15 +36,15 @@ export function BackgroundJobsButton({ sessionId, cwd }: Props) {
   });
 
   const disabled = !sessionId;
-  const running = hasRunningBackgroundJob(jobs) && !disabled;
+  const running = runningBackgroundJobCount(jobs);
 
   return (
     <div ref={rootRef} className="pointer-events-auto relative">
       <ChatCornerControl
         ref={triggerRef}
-        label={t("Background jobs ({count})", { count: jobs.length })}
-        count={jobs.length}
-        attention={running}
+        label={t("Background jobs ({count})", { count: running })}
+        count={running}
+        attention={running > 0}
         expanded={open}
         onClick={() => setOpen((value) => !value)}
       >

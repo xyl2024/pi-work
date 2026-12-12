@@ -60,12 +60,24 @@ describe("background jobs button", () => {
     expect(markup).not.toContain("data-attention-pulse");
   });
 
-  it("counts a session's jobs even while none of them is running", () => {
-    cwdStatus = statusWithJobs({ "session-1": [job({ status: "exited", exitCode: 0, endedAt: 2_000 })] });
+  it("counts the running jobs the way the button decides to show itself", () => {
+    cwdStatus = statusWithJobs({
+      "session-1": [job(), job({ jobId: "job-2", status: "exited", exitCode: 0, endedAt: 2_000 })],
+    });
 
     const markup = render("session-1");
 
     expect(markup).toContain(">1<");
+    expect(markup).toContain("Background jobs (1)");
+    expect(markup).toContain("data-attention-pulse");
+  });
+
+  it("counts no job once every job of the session has ended", () => {
+    cwdStatus = statusWithJobs({ "session-1": [job({ status: "exited", exitCode: 0, endedAt: 2_000 })] });
+
+    const markup = render("session-1");
+
+    expect(markup).toContain("Background jobs (0)");
     expect(markup).not.toContain("data-attention-pulse");
   });
 

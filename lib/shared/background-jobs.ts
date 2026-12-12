@@ -19,10 +19,6 @@ export function runningBackgroundJobCount(jobs: readonly { status: BackgroundCom
   return jobs.filter((job) => job.status === "running").length;
 }
 
-export function hasRunningBackgroundJob(jobs: readonly { status: BackgroundCommandStatus }[]): boolean {
-  return runningBackgroundJobCount(jobs) > 0;
-}
-
 export function resolveBackgroundJobDuration(
   job: Pick<BackgroundJobView, "startedAt" | "endedAt">,
   now: number,
