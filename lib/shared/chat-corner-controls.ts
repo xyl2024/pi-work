@@ -1,4 +1,4 @@
-export type ChatCornerControlId = "jobs" | "subagents" | "collapseAll" | "scroll";
+export type ChatCornerControlId = "jobs" | "subagents" | "collapseAll" | "scrollToTop" | "scrollToBottom";
 
 export const CHAT_CORNER_CONTROL_METRICS = {
   sizePx: 28,
@@ -10,28 +10,42 @@ export const CHAT_CORNER_CONTROL_METRICS = {
   badgeMaxCount: 99,
 } as const;
 
-export type ChatCornerScrollHint = "toBottom" | "toTop" | "none";
+export interface ChatCornerScrollTargets {
+  toTop: boolean;
+  toBottom: boolean;
+}
 
 export interface ChatCornerControlInput {
   runningJobCount: number;
   subagentCount: number;
   collapseAllEnabled: boolean;
-  scrollHint: ChatCornerScrollHint;
+  scrollTargets: ChatCornerScrollTargets;
 }
 
-const CONTROL_ORDER: readonly ChatCornerControlId[] = ["jobs", "subagents", "collapseAll", "scroll"];
+const CONTROL_ORDER: readonly ChatCornerControlId[] = [
+  "jobs",
+  "subagents",
+  "collapseAll",
+  "scrollToTop",
+  "scrollToBottom",
+];
 
 export function visibleChatCornerControls(input: ChatCornerControlInput): ChatCornerControlId[] {
   const visible: Record<ChatCornerControlId, boolean> = {
     jobs: input.runningJobCount > 0,
     subagents: input.subagentCount > 0,
     collapseAll: input.collapseAllEnabled,
-    scroll: input.scrollHint !== "none",
+    scrollToTop: input.scrollTargets.toTop,
+    scrollToBottom: input.scrollTargets.toBottom,
   };
   return CONTROL_ORDER.filter((id) => visible[id]);
 }
 
-export function resolveChatCornerScrollHint(state: { atTop: boolean; showToBottom: boolean }): ChatCornerScrollHint {
-  if (state.atTop) return "none";
-  return state.showToBottom ? "toBottom" : "toTop";
+export function resolveChatCornerScrollTargets(state: {
+  atTop: boolean;
+  showToBottom: boolean;
+  canScroll: boolean;
+}): ChatCornerScrollTargets {
+  if (!state.canScroll) return { toTop: false, toBottom: false };
+  return { toTop: !state.atTop, toBottom: state.atTop || state.showToBottom };
 }

@@ -46,7 +46,7 @@ import { SubagentSessionsButton } from "./SubagentSessionsButton";
 import { ChatCornerControl } from "./ChatCornerControl";
 import { useSubagentSessions } from "./subagent-sessions/useSubagentSessions";
 import {
-  resolveChatCornerScrollHint,
+  resolveChatCornerScrollTargets,
   visibleChatCornerControls,
   type ChatCornerControlId,
 } from "@/lib/shared/chat-corner-controls";
@@ -678,16 +678,15 @@ function ChatWindowContent({
   const cornerCwd = session?.cwd ?? cwd ?? null;
   const cwdStatus = useCwdStatus(cornerCwd);
   const subagentSessions = useSubagentSessions(cornerSessionId, subagentRefreshKey);
-  const cornerScrollHint = resolveChatCornerScrollHint(scrollFollow);
+  const cornerScrollTargets = resolveChatCornerScrollTargets(scrollFollow);
   const cornerControls = visibleChatCornerControls({
     runningJobCount: runningBackgroundJobCount(
       cornerSessionId === null ? [] : (cwdStatus?.jobs[cornerSessionId] ?? []),
     ),
     subagentCount: subagentSessions.tasks.length,
     collapseAllEnabled,
-    scrollHint: cornerScrollHint,
+    scrollTargets: cornerScrollTargets,
   });
-  const scrollControlLabel = cornerScrollHint === "toTop" ? t("Scroll to top") : t("Scroll to bottom");
   const cornerControlNodes: Record<ChatCornerControlId, ReactNode> = {
     jobs: <BackgroundJobsButton sessionId={cornerSessionId} cwd={cornerCwd} />,
     subagents: (
@@ -710,17 +709,17 @@ function ChatWindowContent({
         </ChatCornerControl>
       </Tooltip>
     ),
-    scroll: (
-      <Tooltip content={scrollControlLabel}>
-        <ChatCornerControl
-          label={scrollControlLabel}
-          onClick={cornerScrollHint === "toBottom" ? handleToBottom : scrollFollow.handleToTop}
-        >
-          {cornerScrollHint === "toBottom" ? (
-            <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-          ) : (
-            <ChevronUp size={14} strokeWidth={1.8} aria-hidden="true" />
-          )}
+    scrollToTop: (
+      <Tooltip content={t("Scroll to top")}>
+        <ChatCornerControl label={t("Scroll to top")} onClick={scrollFollow.handleToTop}>
+          <ChevronUp size={14} strokeWidth={1.8} aria-hidden="true" />
+        </ChatCornerControl>
+      </Tooltip>
+    ),
+    scrollToBottom: (
+      <Tooltip content={t("Scroll to bottom")}>
+        <ChatCornerControl label={t("Scroll to bottom")} onClick={handleToBottom}>
+          <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
         </ChatCornerControl>
       </Tooltip>
     ),

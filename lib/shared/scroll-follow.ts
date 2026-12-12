@@ -30,6 +30,10 @@ export function isAtTop(metrics: ScrollMetrics): boolean {
   return metrics.scrollTop <= SCROLL_TOP_THRESHOLD_PX;
 }
 
+export function hasScrollableOverflow(metrics: ScrollMetrics): boolean {
+  return metrics.scrollHeight - metrics.clientHeight > SCROLL_TOP_THRESHOLD_PX;
+}
+
 export type ScrollCommand = "none" | "toBottomSmooth" | "toBottomInstant" | "toTopSmooth" | "toMessagesEnd";
 
 export interface ScrollFollowDecision {

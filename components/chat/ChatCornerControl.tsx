@@ -27,7 +27,7 @@ export function ChatCornerControl({ label, count, attention, expanded, ref, onCl
       style={{
         width: METRICS.sizePx,
         height: METRICS.sizePx,
-        borderRadius: "var(--radius-xs)",
+        borderRadius: "var(--radius-pill)",
         background: "var(--bg-panel)",
         borderColor: attention ? "color-mix(in srgb, var(--accent) 55%, var(--border))" : "var(--border)",
         color: "var(--text-muted)",

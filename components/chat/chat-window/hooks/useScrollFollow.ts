@@ -11,6 +11,7 @@ import {
   decideScrollFollowOnTouchMove,
   decideScrollFollowOnViewportResize,
   decideScrollFollowOnWheel,
+  hasScrollableOverflow,
   isAtTop,
   resolveScrollFollow,
   resolveScrollFollowPaused,
@@ -37,6 +38,7 @@ export interface UseScrollFollowOptions {
 export interface UseScrollFollowResult {
   showToBottom: boolean;
   atTop: boolean;
+  canScroll: boolean;
   handleScroll: () => void;
   handleWheel: (event: WheelEvent<HTMLDivElement>) => void;
   handleTouchStart: (event: TouchEvent<HTMLDivElement>) => void;
@@ -101,6 +103,7 @@ export function useScrollFollow({
 }: UseScrollFollowOptions): UseScrollFollowResult {
   const [showToBottom, setShowToBottom] = useState(INITIAL_SCROLL_FOLLOW_STATE.showToBottom);
   const [atTop, setAtTop] = useState(INITIAL_SCROLL_FOLLOW_STATE.atTop);
+  const [canScroll, setCanScroll] = useState(false);
   const touchStartYRef = useRef<number | null>(null);
   const viewportResizingRef = useRef(false);
 
@@ -112,9 +115,11 @@ export function useScrollFollow({
     [scrollContainerRef, messagesEndRef],
   );
 
-  const syncAtTop = useCallback(() => {
+  const syncLayout = useCallback(() => {
     const metrics = readScrollMetrics(scrollContainerRef.current);
-    if (metrics) setAtTop(isAtTop(metrics));
+    if (!metrics) return;
+    setAtTop(isAtTop(metrics));
+    setCanScroll(hasScrollableOverflow(metrics));
   }, [scrollContainerRef]);
 
   const apply = useCallback(
@@ -123,9 +128,9 @@ export function useScrollFollow({
       setShowToBottom((prev) => decision.follow.showToBottom ?? prev);
       setAtTop((prev) => decision.follow.atTop ?? prev);
       SCROLL_COMMANDS[decision.command](readTargets());
-      syncAtTop();
+      syncLayout();
     },
-    [pausedRef, readTargets, syncAtTop],
+    [pausedRef, readTargets, syncLayout],
   );
 
   const handleScroll = useCallback(() => {
@@ -233,8 +238,8 @@ export function useScrollFollow({
     pausedRef.current = decision.follow.paused ?? pausedRef.current;
     setShowToBottom((prev) => decision.follow.showToBottom ?? prev);
     SCROLL_COMMANDS[decision.command](readTargets());
-    syncAtTop();
-  }, [messageCount, pendingScrollToBottomRef, initialScrollDoneRef, pausedRef, readTargets, syncAtTop]);
+    syncLayout();
+  }, [messageCount, pendingScrollToBottomRef, initialScrollDoneRef, pausedRef, readTargets, syncLayout]);
 
   const handleEntryNavigated = useCallback(() => {
     window.setTimeout(() => {
@@ -246,6 +251,7 @@ export function useScrollFollow({
   return {
     showToBottom,
     atTop,
+    canScroll,
     handleScroll,
     handleWheel,
     handleTouchStart,

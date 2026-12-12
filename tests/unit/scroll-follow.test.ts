@@ -14,6 +14,7 @@ import {
   decideScrollFollowOnViewportResize,
   decideScrollFollowOnWheel,
   distanceFromBottom,
+  hasScrollableOverflow,
   isAtTop,
   isUpwardTouchScroll,
   resolveScrollFollow,
@@ -37,6 +38,18 @@ describe("distanceFromBottom", () => {
   it("is zero at the very bottom and positive above it", () => {
     expect(distanceFromBottom(metrics(4400))).toBe(0);
     expect(distanceFromBottom(metrics(4390))).toBe(10);
+  });
+});
+
+describe("hasScrollableOverflow", () => {
+  it("is false while the transcript fits the viewport", () => {
+    expect(hasScrollableOverflow(metrics(0, 500, 600))).toBe(false);
+    expect(hasScrollableOverflow(metrics(0, 600, 600))).toBe(false);
+  });
+
+  it("is true once the transcript runs past the viewport", () => {
+    expect(hasScrollableOverflow(metrics(0, 600 + SCROLL_TOP_THRESHOLD_PX, 600))).toBe(false);
+    expect(hasScrollableOverflow(metrics(0, 601 + SCROLL_TOP_THRESHOLD_PX, 600))).toBe(true);
   });
 });
 
