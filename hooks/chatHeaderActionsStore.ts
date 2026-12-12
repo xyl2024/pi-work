@@ -16,9 +16,6 @@ export interface ChatHeaderActions {
   compactVisible: boolean;
   isCompacting: boolean;
   compactDisabled: boolean;
-  onSetNotifyChannel: (channelId: string | null) => void;
-  notifyVisible: boolean;
-  currentNotifyChannelId: string | null;
 }
 
 let state: ChatHeaderActions | null = null;

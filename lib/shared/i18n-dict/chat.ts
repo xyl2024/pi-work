@@ -364,6 +364,8 @@ export const chat = {
   "Visual reply": "可视化回复",
   "List background jobs": "查询后台作业",
   "Background jobs": "后台作业",
+  "Background jobs ({count})": "后台作业（{count}）",
+  "SubAgent ({count})": "子代理（{count}）",
   "Failed to load background jobs": "加载后台作业失败",
   "No output yet": "暂无输出",
   "Showing only the last {size}": "仅显示最后 {size}",

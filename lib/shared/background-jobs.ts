@@ -15,8 +15,12 @@ export interface BackgroundJobView {
   outputTruncated: boolean;
 }
 
+export function runningBackgroundJobCount(jobs: readonly { status: BackgroundCommandStatus }[]): number {
+  return jobs.filter((job) => job.status === "running").length;
+}
+
 export function hasRunningBackgroundJob(jobs: readonly { status: BackgroundCommandStatus }[]): boolean {
-  return jobs.some((job) => job.status === "running");
+  return runningBackgroundJobCount(jobs) > 0;
 }
 
 export function resolveBackgroundJobDuration(
