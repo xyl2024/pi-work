@@ -196,10 +196,16 @@ zsh 不由基础镜像提供：根目录 `Dockerfile` 的 runtime 阶段自行�
 | oh-my-zsh（含 `mgutz` 主题） | `/opt/oh-my-zsh` |
 | `zsh-autosuggestions` / `zsh-syntax-highlighting` | `/opt/oh-my-zsh/custom/plugins/` |
 | 默认配置（`ZSH_THEME="mgutz"` + plugins） | `/etc/pi-work-zshrc` |
+| ASCII 图案 | `/etc/pi-work-banner`（交互式终端首次登录时由 zshrc `cat`） |
+| 欢迎语（按时段问候 + CPU/内存/磁盘） | `/etc/pi-work-welcome.zsh`（来自 `scripts/docker-zsh-welcome.zsh`） |
 | 触发点 | `/etc/zsh/zshrc`（无 `/etc/zsh` 时为 `/etc/zshrc`）末尾 source 上一行 |
 
 放 `/opt` 而不是 `/root/.oh-my-zsh` 的原因同 dws skills：运行容器把宿主机目录挂到 `/root`，镜像里
 `/root` 下的东西会被挂载点盖掉。用户 `$HOME` 里自带 `.zshrc` 时照常叠加，自定义主题仍然生效。
+
+`/etc/pi-work-banner` 与 `/etc/pi-work-welcome.zsh` 只在 `[ -t 1 ]` 且本进程没设过 `PI_WORK_BANNER` 时
+输出（非交互和嵌套 shell 都不重复打印），而 `/etc/pi-work-zshrc` 本身无限定条件，照常加载主题和插件。
+改欢迎语只改 `scripts/docker-zsh-welcome.zsh`，不必动 Dockerfile。
 
 可调参数：`--build-arg OMZ_REF=<分支或 tag>`（默认 `master`）、`--build-arg OMZ_MIRROR=<镜像站>`（默认
 `https://github.com`）。想在这种基础镜像里也直接手敲带主题的 zsh，需要自己在 `node24-dev/Dockerfile`

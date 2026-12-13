@@ -110,6 +110,8 @@ ENV NODE_ENV=production \
 # Installed before the build artifacts are copied so source changes don't
 # invalidate this layer. Detection instead of a fixed package manager keeps
 # base images on any distro family working.
+COPY scripts/docker-zsh-welcome.zsh /etc/pi-work-welcome.zsh
+
 ARG OMZ_REF=master
 ARG OMZ_MIRROR=https://github.com
 RUN set -eux; \
@@ -150,7 +152,11 @@ RUN set -eux; \
         'ZSH_THEME="mgutz"' \
         'plugins=(git zsh-autosuggestions zsh-syntax-highlighting)' \
         'source "$ZSH/oh-my-zsh.sh"' \
-        'if [ -t 1 ] && [ -z "$PI_WORK_BANNER" ]; then export PI_WORK_BANNER=1; cat /etc/pi-work-banner; fi' \
+        'if [ -t 1 ] && [ -z "$PI_WORK_BANNER" ]; then' \
+        '    export PI_WORK_BANNER=1' \
+        '    cat /etc/pi-work-banner' \
+        '    [ -r /etc/pi-work-welcome.zsh ] && source /etc/pi-work-welcome.zsh && pi_work_welcome' \
+        'fi' \
         > /etc/pi-work-zshrc; \
     printf '%b\n' \
         '\n\033[38;2;122;162;247m░█▀█░▀█▀░░░█░█░█▀█░█▀▄░█░█\033[0m' \
@@ -163,6 +169,7 @@ RUN set -eux; \
     touch "$global_rc"; \
     printf '\n[ -r /etc/pi-work-zshrc ] && source /etc/pi-work-zshrc\n' >> "$global_rc"; \
     /bin/zsh --version; \
+    /bin/zsh -n /etc/pi-work-welcome.zsh; \
     mkdir -p /tmp/zsh-verify; \
     HOME=/tmp/zsh-verify /bin/zsh -ic 'echo "theme=$ZSH_THEME plugins=$plugins"' </dev/null; \
     rm -rf /tmp/zsh-verify
