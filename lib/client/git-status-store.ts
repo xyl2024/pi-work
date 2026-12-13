@@ -101,11 +101,15 @@ const desktopLoader: GitStatusLoader = async (cwd, force) => {
 
 let loader: GitStatusLoader = desktopLoader;
 
+export function pickGitSummary(snapshot: CwdStatus | undefined): string | null {
+  return snapshot === undefined ? null : gitSummaryKey(snapshot.git);
+}
+
 function trackPushedSummary(cwd: string): void {
   const stop = trackDerivedStatusValue<CwdStatus, string | null>(
     statusStream,
     cwdTopic(cwd),
-    (snapshot) => (snapshot === undefined ? null : gitSummaryKey(snapshot.git)),
+    pickGitSummary,
     (summary) => {
       if (summary === null || state.currentCwd !== cwd) return;
       void fetchAndStore(cwd);
