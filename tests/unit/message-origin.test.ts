@@ -175,7 +175,7 @@ describe("messageOriginDisplay (origin → 图标/名称/悬停文案)", () => {
       (key) => ZH_TRANSLATIONS[key as keyof typeof ZH_TRANSLATIONS] ?? key,
     );
     expect(d.icon).toBe("ListChecks");
-    expect(d.label).toBe("提问答案");
+    expect(d.label).toBe("回复 Agent 提问");
     expect(d.hover).toEqual({
       key: "Answer submitted from a question card",
       params: {},

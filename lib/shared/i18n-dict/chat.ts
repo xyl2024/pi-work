@@ -383,7 +383,7 @@ export const chat = {
   "Message from scheduled task {task}": "来自定时任务 {task}",
   "Message from session {session}": "来自会话 {session}",
   "Message from open API {project}": "来自开放接口 {project}",
-  "Question answer": "提问答案",
+  "Question answer": "回复 Agent 提问",
   "Answer submitted from a question card": "从提问卡片提交的答案",
 
   "Select {name}": "选择 {name}",
