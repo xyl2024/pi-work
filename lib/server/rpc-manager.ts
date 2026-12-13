@@ -49,7 +49,12 @@ import path from "node:path";
 
 import { recordCall } from "./token-audit-store";
 import { announceTokenUsage } from "./agent-host/global-signal";
-import { getAuditModelRuntime, installLlmFetchAudit, runWithLlmAuditContext } from "./llm-audit";
+import {
+  getAuditModelRuntime,
+  getModelWithModelsRefresh,
+  installLlmFetchAudit,
+  runWithLlmAuditContext,
+} from "./llm-audit";
 import type { LlmAuditSource } from "../shared/llm-audit-types";
 import type { ModelCallCommandOptions } from "../shared/token-audit-types";
 import { writeSessionName, deleteSessionName } from "./session-names";
@@ -820,7 +825,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       case "set_model": {
         const { provider, modelId } = command as { provider: string; modelId: string };
         const runtime = this.inner.modelRuntime;
-        const model = runtime.getModel(provider, modelId);
+        const model = await getModelWithModelsRefresh(runtime, provider, modelId);
         if (!model) throw new Error(`Model not found: ${provider}/${modelId}`);
         await this.inner.setModel(model);
         return { id: model.id, provider: model.provider };
@@ -1077,7 +1082,7 @@ export async function startRpcSession(
       }),
     );
     const requestedModel = options.model
-      ? modelRuntime.getModel(options.model.provider, options.model.modelId)
+      ? await getModelWithModelsRefresh(modelRuntime, options.model.provider, options.model.modelId)
       : undefined;
     if (options.model && !requestedModel) {
       throw new Error(`Model not found: ${options.model.provider}/${options.model.modelId}`);

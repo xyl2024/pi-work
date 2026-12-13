@@ -240,6 +240,23 @@ export async function refreshAuditModelRuntime(options: { providers?: string[] }
   return true;
 }
 
+export async function getModelWithModelsRefresh(
+  runtime: Pick<ModelRuntime, "getModel">,
+  provider: string,
+  modelId: string,
+): Promise<ReturnType<ModelRuntime["getModel"]>> {
+  const model = runtime.getModel(provider, modelId);
+  if (model) return model;
+  try {
+    const refreshed = await refreshAuditModelRuntime();
+    if (!refreshed) return model;
+  } catch (error) {
+    log.warn("model runtime refresh failed", { error: String(error) });
+    return model;
+  }
+  return runtime.getModel(provider, modelId);
+}
+
 function observeEmptySseTerminal(
   response: Response,
   meta: {

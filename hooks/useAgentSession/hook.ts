@@ -463,7 +463,14 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
               ...(assistantSession ? { assistant: true } : {}),
             }),
           });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) {
+            let serverError: string | null = null;
+            try {
+              const body = (await res.json()) as { error?: unknown };
+              if (typeof body.error === "string" && body.error.trim()) serverError = body.error.trim();
+            } catch {}
+            throw new Error(serverError ?? `HTTP ${res.status}`);
+          }
           const result = (await res.json()) as { sessionId: string };
           const realId = result.sessionId;
           sessionIdRef.current = realId;
