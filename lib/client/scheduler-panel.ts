@@ -88,6 +88,7 @@ let pollInFlight = false;
 let polling = false;
 let pollWriter: PanelViewWriter<SchedulerViewState, SchedulerPage> | null = null;
 let unsubscribeFrames: (() => void) | null = null;
+let lastPolledRevision: number | null = null;
 let writeGeneration = 0;
 let writesInFlight = 0;
 
@@ -317,7 +318,12 @@ const schedulerAdapter: PanelViewAdapter<SchedulerViewState, SchedulerPage, void
     pollWriter = writer;
     polling = true;
     if (unsubscribeFrames === null) {
-      unsubscribeFrames = statusStream.subscribe("global", () => void poll());
+      unsubscribeFrames = statusStream.subscribe("global", () => {
+        const revision = statusStream.getRevision("global");
+        if (revision === lastPolledRevision) return;
+        lastPolledRevision = revision;
+        void poll();
+      });
     }
   },
   stop() {

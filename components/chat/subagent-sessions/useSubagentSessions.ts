@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasUnfinishedSubagentTask } from "@/lib/shared/subagent-task-duration";
-import { useSessionStatus } from "@/lib/client/status-stream-hooks";
-import type { SessionStatus } from "@/lib/shared/status-stream-types";
+import { useStatusTopicRevision } from "@/lib/client/status-stream-hooks";
 import type { SubagentSessionStatsView, SubagentTaskSummary } from "@/lib/shared/types";
 
 export interface SubagentSessionsState {
@@ -67,15 +66,15 @@ export function useSubagentSessions(parentSessionId: string | null, refreshKey: 
   }, [parentSessionId, refreshKey, reload]);
 
   const hasUnfinishedTask = hasUnfinishedSubagentTask(tasks);
-  const sessionStatus = useSessionStatus();
-  const sessionFramesRef = useRef<SessionStatus | undefined>(undefined);
+  const sessionRevision = useStatusTopicRevision("session");
+  const sessionRevisionRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (sessionStatus === undefined || sessionFramesRef.current === sessionStatus) return;
-    sessionFramesRef.current = sessionStatus;
+    if (sessionRevisionRef.current === sessionRevision) return;
+    sessionRevisionRef.current = sessionRevision;
     if (!parentSessionId || !hasUnfinishedTask) return;
     void reload();
-  }, [hasUnfinishedTask, parentSessionId, reload, sessionStatus]);
+  }, [hasUnfinishedTask, parentSessionId, reload, sessionRevision]);
 
   return { tasks, sessions, loading, error, reload };
 }

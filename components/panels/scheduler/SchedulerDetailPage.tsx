@@ -15,7 +15,7 @@ import { formatRelative } from "@/components/scheduler/utils";
 import { isOnceTaskDone } from "@/lib/shared/cron-human";
 import { useNow } from "@/components/scheduler/useNow";
 import { fetchTaskRuns, fetchWechatChannels } from "@/lib/client/scheduler-io";
-import { useGlobalStatus } from "@/lib/client/status-stream-hooks";
+import { useStatusTopicRevision } from "@/lib/client/status-stream-hooks";
 import { resolveSchedulerRunSelection } from "@/lib/shared/scheduler-runs";
 import {
   openSchedulerForm,
@@ -67,7 +67,7 @@ export function SchedulerDetailPage({
   const [runFilter, setRunFilter] = useState<RunFilter>("all");
   const [channelMeta, setChannelMeta] = useState<ChannelMeta | null>(null);
 
-  const pushedGlobalStatus = useGlobalStatus();
+  const pushedGlobalRevision = useStatusTopicRevision("global");
 
   const loadRuns = useCallback(async () => {
     setRunsLoading(true);
@@ -91,7 +91,7 @@ export function SchedulerDetailPage({
 
   useEffect(() => {
     void loadRuns();
-  }, [taskId, loadRuns, pushedGlobalStatus]);
+  }, [taskId, loadRuns, pushedGlobalRevision]);
 
   useEffect(() => {
     let alive = true;

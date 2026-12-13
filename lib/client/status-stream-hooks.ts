@@ -19,6 +19,16 @@ export function useStatusTopicOf<T>(store: StatusStreamStore, topic: StatusTopic
   return useStatusTopic<T>(store, topic);
 }
 
+export function useStatusTopicRevision(topic: StatusTopic | null): number | null {
+  const subscribe = useCallback(
+    (listener: () => void) => (topic === null ? () => {} : statusStream.subscribe(topic, listener)),
+    [topic],
+  );
+  const getSnapshot = useCallback(() => (topic === null ? null : statusStream.getRevision(topic)), [topic]);
+  const getServerSnapshot = useCallback((): number | null => null, []);
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
 export function useGlobalStatus(): GlobalStatus | undefined {
   return useStatusTopic<GlobalStatus>(statusStream, "global");
 }
