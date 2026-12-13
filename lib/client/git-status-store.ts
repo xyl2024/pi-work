@@ -7,6 +7,7 @@ import { gitSummaryKey } from "@/lib/shared/git-summary";
 import { cwdTopic } from "@/lib/shared/status-stream";
 import type { CwdStatus } from "@/lib/shared/status-stream-types";
 import { statusStream } from "./status-stream";
+import { trackDerivedStatusValue } from "./status-stream-derived";
 
 export type GitRepoStatusEntry = GitStatusResponse;
 
@@ -72,6 +73,10 @@ export function useGitStatusStore(): GitStatusStoreState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
+export function gitStatusState(): GitStatusStoreState {
+  return state;
+}
+
 export type GitStatusLoader = (cwd: string, force: boolean) => Promise<GitStatusResponse | null>;
 
 const desktopLoader: GitStatusLoader = async (cwd, force) => {
@@ -96,25 +101,17 @@ const desktopLoader: GitStatusLoader = async (cwd, force) => {
 
 let loader: GitStatusLoader = desktopLoader;
 
-function pushedSummary(cwd: string): string {
-  return gitSummaryKey(statusStream.getSnapshot<CwdStatus>(cwdTopic(cwd))?.git);
-}
-
 function trackPushedSummary(cwd: string): void {
-  const topic = cwdTopic(cwd);
-  let summary: string | null = statusStream.getSnapshot<CwdStatus>(topic) === undefined ? null : pushedSummary(cwd);
-  const unsubscribe = statusStream.subscribe(topic, () => {
-    const next = pushedSummary(cwd);
-    if (summary === null) {
-      summary = next;
-      return;
-    }
-    if (next === summary) return;
-    summary = next;
-    if (state.currentCwd !== cwd) return;
-    void fetchAndStore(cwd);
-  });
-  tracker = { cwd, unsubscribe };
+  const stop = trackDerivedStatusValue<CwdStatus, string | null>(
+    statusStream,
+    cwdTopic(cwd),
+    (snapshot) => (snapshot === undefined ? null : gitSummaryKey(snapshot.git)),
+    (summary) => {
+      if (summary === null || state.currentCwd !== cwd) return;
+      void fetchAndStore(cwd);
+    },
+  );
+  tracker = { cwd, unsubscribe: stop };
 }
 
 function untrack(): void {

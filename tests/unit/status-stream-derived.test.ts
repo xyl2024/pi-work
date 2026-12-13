@@ -5,6 +5,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { trackDerivedStatusValue } from "@/lib/client/status-stream-derived";
+import { gitSummaryKey, type GitWorkingSummary } from "@/lib/shared/git-summary";
+import type { BackgroundJobView } from "@/lib/shared/background-jobs";
+import type { CwdStatus } from "@/lib/shared/status-stream-types";
 import { useDerivedStatusValue } from "@/lib/client/status-stream-hooks";
 import {
   createStatusStreamStore,
@@ -13,7 +16,7 @@ import {
   type StatusStreamTransport,
 } from "@/lib/client/status-stream";
 import type { GlobalStatus } from "@/lib/shared/status-stream-types";
-import type { StatusFrame, StatusTopic } from "@/lib/shared/status-stream";
+import { cwdTopic, type StatusFrame, type StatusTopic } from "@/lib/shared/status-stream";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -24,6 +27,27 @@ interface FakeConnection {
 
 function globalStatus(running: number): GlobalStatus {
   return { scheduler: { running, finished: [] }, today: { tokens: 0, cost: 0 }, channels: { connected: 0, live: [] } };
+}
+
+const SUMMARY_A: GitWorkingSummary = { branch: "main", changedFiles: 1, additions: 2, deletions: 0 };
+const SUMMARY_B: GitWorkingSummary = { branch: "main", changedFiles: 2, additions: 2, deletions: 0 };
+
+function backgroundJob(jobId: string): BackgroundJobView {
+  return {
+    jobId,
+    command: "sleep 1",
+    cwd: "/repo",
+    status: "running",
+    exitCode: null,
+    startedAt: 0,
+    endedAt: null,
+    output: "",
+    outputTruncated: false,
+  };
+}
+
+function cwdStatus(git: GitWorkingSummary, runningJobs: number): CwdStatus {
+  return { git, jobs: { default: Array.from({ length: runningJobs }, (_, i) => backgroundJob(`job-${i}`)) } };
 }
 
 function fakeTransport() {
@@ -196,6 +220,29 @@ describe("derived status value tracker", () => {
 
     fake.frame({ type: "global", revision: 2, status: globalStatus(2) });
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores background-job changes inside a cwd frame and only fires for the git summary", () => {
+    const { fake, store } = storeWithTransport();
+    const onChange = vi.fn();
+    const stop = trackDerivedStatusValue<CwdStatus, string>(
+      store,
+      cwdTopic("/repo"),
+      (snapshot) => gitSummaryKey(snapshot?.git),
+      onChange,
+    );
+
+    fake.frame({ type: "cwd", topic: cwdTopic("/repo"), revision: 1, status: cwdStatus(SUMMARY_A, 1) });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(gitSummaryKey(SUMMARY_A));
+
+    fake.frame({ type: "cwd", topic: cwdTopic("/repo"), revision: 2, status: cwdStatus(SUMMARY_A, 2) });
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    fake.frame({ type: "cwd", topic: cwdTopic("/repo"), revision: 3, status: cwdStatus(SUMMARY_B, 2) });
+    expect(onChange).toHaveBeenCalledTimes(2);
+
+    stop();
   });
 });
 
