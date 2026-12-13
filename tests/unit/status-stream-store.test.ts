@@ -165,6 +165,56 @@ describe("status stream store frames", () => {
     stop();
   });
 
+  it("reads the revision of the latest frame held per topic", () => {
+    const fake = fakeTransport();
+    const store = createStatusStreamStore(fake.transport);
+    const stopGlobal = store.subscribe("global", () => {});
+    const stopSession = store.subscribe("session", () => {});
+
+    expect(store.getRevision("global")).toBeNull();
+    fake.frame({ type: "global", revision: 7, status: globalStatus(1) });
+
+    expect(store.getRevision("global")).toBe(7);
+    expect(store.getRevision("session")).toBeNull();
+
+    stopGlobal();
+    stopSession();
+  });
+
+  it("does not move the revision when a same-or-older frame is dropped", () => {
+    const fake = fakeTransport();
+    const store = createStatusStreamStore(fake.transport);
+    const stop = store.subscribe("global", () => {});
+
+    fake.frame({ type: "global", revision: 4, status: globalStatus(4) });
+    fake.frame({ type: "global", revision: 4, status: globalStatus(9) });
+    fake.frame({ type: "global", revision: 3, status: globalStatus(9) });
+
+    expect(store.getRevision("global")).toBe(4);
+
+    stop();
+  });
+
+  it("clears the revision on reconnect so consumers treat it as changed", () => {
+    const fake = fakeTransport();
+    const store = createStatusStreamStore(fake.transport);
+    const stop = store.subscribe("global", () => {});
+
+    fake.frame({ type: "global", revision: 8, status: globalStatus(8) });
+    expect(store.getRevision("global")).toBe(8);
+
+    fake.fail();
+    vi.advanceTimersByTime(1_000);
+
+    expect(store.getRevision("global")).toBeNull();
+    expect(store.getSnapshot<GlobalStatus>("global")).toEqual(globalStatus(8));
+
+    fake.frame({ type: "global", revision: 1, status: globalStatus(2) });
+    expect(store.getRevision("global")).toBe(1);
+
+    stop();
+  });
+
   it("takes the revision baseline from the first frame of a new connection", () => {
     const fake = fakeTransport();
     const store = createStatusStreamStore(fake.transport);

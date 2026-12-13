@@ -19,6 +19,7 @@ export interface StatusStreamStore {
   subscribe(topic: StatusTopic, listener: () => void): () => void;
   subscribeConnection(listener: () => void): () => void;
   getSnapshot<T>(topic: StatusTopic): T | undefined;
+  getRevision(topic: StatusTopic): number | null;
   getConnection(): StatusStreamConnectionState;
 }
 
@@ -189,11 +190,15 @@ export function createStatusStreamStore(transport: StatusStreamTransport): Statu
     return snapshots.get(topic) as T | undefined;
   }
 
+  function getRevision(topic: StatusTopic): number | null {
+    return revisions.get(topic) ?? null;
+  }
+
   function getConnection(): StatusStreamConnectionState {
     return state;
   }
 
-  return { subscribe, subscribeConnection, getSnapshot, getConnection };
+  return { subscribe, subscribeConnection, getSnapshot, getRevision, getConnection };
 }
 
 function parseFrameData(data: string): StatusFrame | null {
