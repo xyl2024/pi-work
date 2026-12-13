@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
@@ -97,8 +97,6 @@ export function ModelPickerModal({
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    const id = requestAnimationFrame(() => inputRef.current?.focus());
-    return () => cancelAnimationFrame(id);
   }, [open]);
 
   const navKeyRef = useRef<string | null>(null);
@@ -168,6 +166,11 @@ export function ModelPickerModal({
   useEffect(() => {
     setPortalEl(document.body);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!isVisible || !portalEl) return;
+    inputRef.current?.focus();
+  }, [isVisible, portalEl]);
 
   if (!isVisible || !portalEl) return null;
 
