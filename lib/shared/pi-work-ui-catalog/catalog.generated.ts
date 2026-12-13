@@ -417,7 +417,7 @@ export const PI_WORK_UI_CATALOG_COMPONENTS: PiWorkUiCatalogComponent[] = [
     "name": "Image",
     "group": "Content",
     "signature": "Image(alt: string, src?: string)",
-    "description": "Image with alt text and optional URL",
+    "description": "Image with alt text and an http(s) or data URL, or a local file path such as shots/build.png",
     "params": [
       {
         "name": "alt",
@@ -433,7 +433,7 @@ export const PI_WORK_UI_CATALOG_COMPONENTS: PiWorkUiCatalogComponent[] = [
     "name": "ImageBlock",
     "group": "Content",
     "signature": "ImageBlock(src: string, alt?: string)",
-    "description": "Image block with loading state",
+    "description": "Image block with loading state, from an http(s) or data URL, or a local file path such as shots/build.png",
     "params": [
       {
         "name": "src",
@@ -449,7 +449,7 @@ export const PI_WORK_UI_CATALOG_COMPONENTS: PiWorkUiCatalogComponent[] = [
     "name": "ImageGallery",
     "group": "Content",
     "signature": "ImageGallery(images: {src: string, alt?: string, details?: string}[])",
-    "description": "Gallery grid of images with modal preview",
+    "description": "Gallery grid of images with modal preview; each src is an http(s) or data URL, or a local file path such as shots/build.png",
     "params": [
       {
         "name": "images",

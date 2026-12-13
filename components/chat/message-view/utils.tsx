@@ -11,7 +11,7 @@ import { PiWorkUiLegacyBlock } from "@/components/renderers/legacy/PiWorkUiLegac
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { FileKindIcon } from "@/components/files/FileKindIcon";
-import { resolveFileLink, resolveMarkdownImageSrc } from "@/lib/shared/file-link";
+import { resolveFileLink, resolveImageSrc } from "@/lib/shared/file-link";
 import { fileKindOf } from "@/lib/shared/file-kind";
 import { resolveExternalHref } from "@/lib/shared/external-link";
 import { browserPanelAvailable, openInBrowserPanel } from "@/lib/client/browser-panel-opener";
@@ -155,12 +155,7 @@ function MarkdownTable({ children }: { children?: React.ReactNode }) {
 function MarkdownInlineImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   const { onImageClick, baseDir } = useMarkdownRuntime();
   return (
-    <MarkdownImage
-      src={src}
-      alt={alt}
-      resolveSrc={(s) => resolveMarkdownImageSrc(s, baseDir)}
-      onImageClick={onImageClick}
-    />
+    <MarkdownImage src={src} alt={alt} resolveSrc={(s) => resolveImageSrc(s, baseDir)} onImageClick={onImageClick} />
   );
 }
 

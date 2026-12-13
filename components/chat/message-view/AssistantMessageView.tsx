@@ -4,7 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useTransientFlag } from "@/hooks/useTransientFlag";
 import { useImageLightbox } from "@/hooks/useImageLightbox";
-import { resolveMarkdownImageSrc } from "@/lib/shared/file-link";
+import { resolveImageSrc } from "@/lib/shared/file-link";
 import { useToast } from "../../ui/Toast";
 import { exportMessageAsPng, MESSAGE_ACTION_ROW_CLASS } from "@/lib/client/export-message-card";
 import { copyText } from "@/lib/client/clipboard";
@@ -84,7 +84,7 @@ function AssistantMessageViewInner({
       }
       if (block.type === "text" || block.type === "thinking") {
         const markdown = block.type === "text" ? block.text : block.thinking;
-        for (const item of extractImageGallery(markdown, (raw) => resolveMarkdownImageSrc(raw, cwd))) {
+        for (const item of extractImageGallery(markdown, (raw) => resolveImageSrc(raw, cwd))) {
           if (!out.some((entry) => entry.src === item.src)) out.push(item);
         }
       }

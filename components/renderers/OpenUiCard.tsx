@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { OpenUIError, ParseResult, RendererProps } from "@openuidev/react-lang";
 import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { PiWorkUiImageBaseProvider } from "@/lib/shared/pi-work-ui-catalog/custom/image-base";
 
 type OpenUiRenderer = typeof import("@openuidev/react-lang").Renderer;
 type OpenUiLibrary = typeof import("@/lib/shared/pi-work-ui-catalog/library").piWorkUiRenderLibrary;
@@ -17,6 +18,7 @@ export type OpenUiActionEvent = Parameters<NonNullable<RendererProps["onAction"]
 
 export interface OpenUiCardProps {
   program: string;
+  cwd?: string | null;
   isStreaming?: boolean;
   disabled?: boolean;
   initialState?: Record<string, unknown>;
@@ -76,6 +78,7 @@ function useOpenUiRuntime(): OpenUiRuntimeState {
 function OpenUiCardView({
   runtime,
   program,
+  cwd,
   isStreaming,
   disabled,
   initialState,
@@ -123,16 +126,18 @@ function OpenUiCardView({
         </Tooltip>
       </div>
       <div hidden={!drawn}>
-        <Renderer
-          response={program}
-          library={library}
-          isStreaming={isStreaming}
-          initialState={initialState}
-          onAction={onAction}
-          onStateUpdate={onStateUpdate}
-          onError={reportErrors}
-          onParseResult={trackParse}
-        />
+        <PiWorkUiImageBaseProvider value={cwd ?? null}>
+          <Renderer
+            response={program}
+            library={library}
+            isStreaming={isStreaming}
+            initialState={initialState}
+            onAction={onAction}
+            onStateUpdate={onStateUpdate}
+            onError={reportErrors}
+            onParseResult={trackParse}
+          />
+        </PiWorkUiImageBaseProvider>
       </div>
       {drawn ? null : failed ? (
         <p className="pi-work-card__failure">{t("This card could not be displayed")}</p>

@@ -104,7 +104,7 @@ function MessageViewInner({
         <FileLinkProvider value={fileLinkHandler}>
           <PiWorkUiReplyProvider value={onSendPrompt ?? null}>
             {cardsOnly ? (
-              <PiWorkUiCards content={message.content ?? []} toolResults={toolResults} />
+              <PiWorkUiCards content={message.content ?? []} toolResults={toolResults} cwd={cwd} />
             ) : (
               <AssistantMessageView
                 message={message}

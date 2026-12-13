@@ -68,8 +68,15 @@ export function resolveFileLink(href: string | null | undefined, cwd?: string | 
   return { path, name: getFileName(path), line: decoded.line };
 }
 
-export function resolveMarkdownImageSrc(src: string | null | undefined, baseDir?: string | null): string {
-  const raw = src?.trim() ?? "";
+const FILE_URL_RE = /^file:\/\//i;
+
+function pathFromFileUrl(raw: string): string {
+  const rest = raw.replace(FILE_URL_RE, "").replace(/^localhost(?=[\\/])/i, "");
+  return rest.replace(/^\/([a-zA-Z]:[\\/])/, "$1");
+}
+
+export function resolveImageSrc(src: string | null | undefined, baseDir?: string | null): string {
+  const raw = pathFromFileUrl(src?.trim() ?? "");
   if (!raw) return "";
   if (raw.startsWith("/api/files/")) return raw;
   const isWindowsAbsolute = WINDOWS_ABSOLUTE_RE.test(raw);

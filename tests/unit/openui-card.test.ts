@@ -43,6 +43,13 @@ const TIMELINE_PROGRAM = [
   'events = Timeline([TimelineItem("09:12", "Deploy started"), TimelineItem("09:14", "Image built", "Took 2m", "success"), TimelineItem("09:20", "Traffic switched", "", "error")])',
 ].join("\n");
 
+const IMAGE_PROGRAM = [
+  "root = Stack([shot, wide, gallery])",
+  'shot = Image("build screenshot", "shots/build.png")',
+  'wide = ImageBlock("file:///home/me/proj/out/wide shot.png", "wide")',
+  'gallery = ImageGallery([{src: "/home/me/proj/a.png", alt: "a", details: "first"}])',
+].join("\n");
+
 function uiCall(input: Record<string, unknown>): ToolCallContent {
   return {
     type: "toolCall",
@@ -85,6 +92,7 @@ interface MountOptions {
   settled?: boolean;
   resultError?: boolean;
   hideCards?: boolean;
+  cwd?: string | null;
   reply?: PiWorkUiReplyHandler;
   until?: () => boolean;
 }
@@ -108,6 +116,7 @@ async function render(block: ToolCallContent, options: MountOptions): Promise<vo
     block,
     isStreaming: options.isStreaming,
     hideCards: options.hideCards,
+    cwd: options.cwd,
     toolResults,
   });
   const tree = options.reply ? createElement(PiWorkUiReplyProvider, { value: options.reply }, view) : view;
@@ -182,6 +191,15 @@ describe("the pi_work_ui render call", () => {
     expect(rows[0].querySelector(".pi-work-timeline__time")?.textContent).toBe("09:12");
     expect(container.textContent).toContain("Deploy started");
     expect(container.textContent).toContain("Took 2m");
+  });
+
+  it("loads image sources from the file api, resolving local paths against the cwd", async () => {
+    await mount(uiCall({ action: "render", ui: IMAGE_PROGRAM }), { cwd: "/home/me/proj" });
+
+    const sources = [...container.querySelectorAll(".pi-work-card img")].map((img) => img.getAttribute("src"));
+    expect(sources).toContain("/api/files/home/me/proj/shots/build.png?type=read");
+    expect(sources).toContain("/api/files/home/me/proj/out/wide%20shot.png?type=read");
+    expect(sources).toContain("/api/files/home/me/proj/a.png?type=read");
   });
 
   it("keeps a plain tool row for the other actions", async () => {

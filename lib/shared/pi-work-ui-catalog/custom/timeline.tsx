@@ -65,9 +65,9 @@ export const Timeline = defineComponent({
   ),
 });
 
-export const PI_WORK_UI_CUSTOM_COMPONENTS = [TimelineItem, Timeline];
+export const PI_WORK_UI_TIMELINE_COMPONENTS = [TimelineItem, Timeline];
 
-export const PI_WORK_UI_CUSTOM_GROUPS: Record<string, string> = {
+export const PI_WORK_UI_TIMELINE_GROUPS: Record<string, string> = {
   Timeline: "Layout",
   TimelineItem: "Layout",
 };

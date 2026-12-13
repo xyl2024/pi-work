@@ -312,7 +312,9 @@ function ToolCallBlock({
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <GenericToolCallBlock block={block} result={result} cwd={cwd} />
-        {!hideCards && <PiWorkUiCardBlock program={program} isStreaming={result === undefined} reply={reply} />}
+        {!hideCards && (
+          <PiWorkUiCardBlock program={program} cwd={cwd} isStreaming={result === undefined} reply={reply} />
+        )}
       </div>
     );
   }
@@ -324,10 +326,12 @@ function ToolCallBlock({
 
 function PiWorkUiCardBlock({
   program,
+  cwd,
   isStreaming,
   reply,
 }: {
   program: string;
+  cwd?: string | null;
   isStreaming: boolean;
   reply: PiWorkUiReplyHandler | null;
 }) {
@@ -350,6 +354,7 @@ function PiWorkUiCardBlock({
   return (
     <OpenUiCard
       program={program}
+      cwd={cwd}
       isStreaming={isStreaming}
       disabled={!reply}
       onAction={reply ? handleAction : undefined}
@@ -361,9 +366,11 @@ function PiWorkUiCardBlock({
 export function PiWorkUiCards({
   content,
   toolResults,
+  cwd,
 }: {
   content: AssistantContentBlock[];
   toolResults?: Map<string, ToolResultMessage>;
+  cwd?: string | null;
 }) {
   const reply = usePiWorkUiReply();
   const cards = content.flatMap((block, index) => {
@@ -373,7 +380,9 @@ export function PiWorkUiCards({
     if (program === null) return [];
     const result = toolResults?.get(tc.toolCallId);
     if (result?.isError === true) return [];
-    return [<PiWorkUiCardBlock key={index} program={program} isStreaming={result === undefined} reply={reply} />];
+    return [
+      <PiWorkUiCardBlock key={index} program={program} cwd={cwd} isStreaming={result === undefined} reply={reply} />,
+    ];
   });
   if (cards.length === 0) return null;
   return <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{cards}</div>;
