@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cwdTopic, type StatusTopic } from "@/lib/shared/status-stream";
 import type { CwdStatus, GlobalStatus, SessionStatus } from "@/lib/shared/status-stream-types";
 import { statusStream, type StatusStreamConnectionState, type StatusStreamStore } from "./status-stream";
+import { trackDerivedStatusValue, type StatusValuePicker } from "./status-stream-derived";
 
 function useStatusTopic<T>(store: StatusStreamStore, topic: StatusTopic | null): T | undefined {
   const subscribe = useCallback(
@@ -29,6 +30,21 @@ export function useSessionStatus(): SessionStatus | undefined {
 
 export function useCwdStatus(cwd: string | null): CwdStatus | undefined {
   return useStatusTopic<CwdStatus>(statusStream, cwd === null ? null : cwdTopic(cwd));
+}
+
+export function useDerivedStatusValue<T, D>(
+  store: StatusStreamStore,
+  topic: StatusTopic | null,
+  derive: StatusValuePicker<T, D>,
+): D {
+  const [value, setValue] = useState<D>(() => derive(undefined));
+  const deriveRef = useRef(derive);
+  deriveRef.current = derive;
+  useEffect(() => {
+    if (topic === null) return;
+    return trackDerivedStatusValue<T, D>(store, topic, (snapshot) => deriveRef.current(snapshot), setValue);
+  }, [store, topic]);
+  return value;
 }
 
 export function useStatusStreamConnection(): StatusStreamConnectionState {
