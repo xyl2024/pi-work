@@ -133,6 +133,39 @@ describe("pi-work ui render validation", () => {
     expect(result.errors[0].message).toContain("root");
   });
 
+  it("rejects props passed by name and shows the positional call to write instead", () => {
+    const program = [
+      "root = Stack([header])",
+      'header = CardHeader(title = "Leaderboard", subtitle = "Top scores")',
+    ].join("\n");
+    const result = validatePiWorkUiProgram(program);
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    const [error] = result.errors;
+    expect(error.kind).toBe("named-arguments");
+    expect(error.component).toBe("CardHeader");
+    expect(error.line).toBe(2);
+    expect(error.message).toContain("CardHeader(title, subtitle)");
+    expect(error.message).toContain("position");
+  });
+
+  it("rejects named props nested inside a component or an array", () => {
+    const program = ["root = Stack([overview])", 'overview = OverviewCardBlock(items = [Text(value = "32")])'].join(
+      "\n",
+    );
+    const result = validatePiWorkUiProgram(program);
+
+    expect(result.errors.map((error) => error.component)).toEqual(["OverviewCardBlock", "Text"]);
+    expect(result.errors.every((error) => error.kind === "named-arguments")).toBe(true);
+  });
+
+  it("keeps accepting a bare reference as a positional argument", () => {
+    const program = ['header = CardHeader("hi")', "root = Stack([header])"].join("\n");
+
+    expect(validatePiWorkUiProgram(program).errors).toEqual([]);
+  });
+
   it("reports syntax errors alone so the fix list stays short", () => {
     const result = validatePiWorkUiProgram('root = Stack([PieChat("x")');
 

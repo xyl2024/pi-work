@@ -43,7 +43,10 @@ export function getPiWorkUiComponentSchemas(names: readonly string[]): string {
   const known = requested.filter((name) => byName.has(name)).slice(0, PI_WORK_UI_SCHEMA_NAME_LIMIT);
   const unknown = requested.filter((name) => !byName.has(name));
 
-  const lines = [`Schema for ${known.length} component${known.length === 1 ? "" : "s"}.`];
+  const lines = [
+    `Schema for ${known.length} component${known.length === 1 ? "" : "s"}.`,
+    "Arguments are positional: pass values in the order the signature lists them and keep `name = value` out of the call.",
+  ];
   for (const name of known) {
     const component = byName.get(name)!;
     lines.push("", `### ${name}`, component.signature, component.description);

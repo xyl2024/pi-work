@@ -47,6 +47,14 @@ describe("pi-work ui catalog get_schema", () => {
     expect(result).toContain("Vertical bars");
   });
 
+  it("says arguments go by position, so the model does not write name = value", () => {
+    const result = getPiWorkUiComponentSchemas(["CardHeader"]);
+
+    expect(result).toContain("Schema for 1 component");
+    expect(result).toContain("positional");
+    expect(result).toContain("name = value");
+  });
+
   it("deduplicates repeated names", () => {
     const result = getPiWorkUiComponentSchemas(["Text", "Text", "Text"]);
     expect(result.split("### Text\n")).toHaveLength(2);

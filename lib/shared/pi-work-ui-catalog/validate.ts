@@ -5,7 +5,8 @@ import { describeUnknownPiWorkUiComponent } from "./similar";
 
 export const PI_WORK_UI_RENDER_MAX_BYTES = 16 * 1024;
 
-export type PiWorkUiRenderErrorKind = "payload-too-large" | "syntax" | "unknown-component" | "missing-root";
+export type PiWorkUiRenderErrorKind =
+  "payload-too-large" | "syntax" | "named-arguments" | "unknown-component" | "missing-root";
 
 export interface PiWorkUiRenderError {
   kind: PiWorkUiRenderErrorKind;
@@ -119,6 +120,44 @@ function malformedStatementErrors(statements: ParsedStatement[], program: string
     });
 }
 
+function positionalCall(name: string): string {
+  const component = PI_WORK_UI_CATALOG_COMPONENTS.find((entry) => entry.name === name);
+  const params = component?.params.map((param) => param.name) ?? [];
+  return `${name}(${params.join(", ")})`;
+}
+
+function swallowsAssignment(node: ASTNode): boolean {
+  return node.k === "Null" || (node.k === "Index" && node.obj.k === "Null");
+}
+
+function hasNamedArgument(node: Extract<ASTNode, { k: "Comp" }>): boolean {
+  return node.args.some((arg, index) => {
+    const next = node.args[index + 1];
+    return arg.k === "Ref" && next !== undefined && swallowsAssignment(next);
+  });
+}
+
+function namedArgumentErrors(statements: ParsedStatement[], program: string): PiWorkUiRenderError[] {
+  const errors: PiWorkUiRenderError[] = [];
+  const reported = new Set<string>();
+  for (const statement of statements) {
+    if (statement.ast === null) continue;
+    const line = lineAt(program, statement.start);
+    walkAST(statement.ast, (node) => {
+      if (node.k !== "Comp" || reported.has(node.name) || !COMPONENT_NAMES.has(node.name)) return;
+      if (!hasNamedArgument(node)) return;
+      reported.add(node.name);
+      errors.push({
+        kind: "named-arguments",
+        component: node.name,
+        line,
+        message: `Line ${line}: \`${node.name}\` got named arguments. OpenUI Lang passes arguments by position, so write \`${positionalCall(node.name)}\` in that order and keep \`name = value\` out of the call.`,
+      });
+    });
+  }
+  return errors;
+}
+
 function syntaxErrors(program: string, statements: ParsedStatement[]): PiWorkUiRenderError[] {
   if (autoClose(program).wasIncomplete) return [unclosedSyntaxError(program, statements)];
 
@@ -149,7 +188,7 @@ export function validatePiWorkUiProgram(program: string): PiWorkUiRenderValidati
   const syntax = syntaxErrors(program, statements);
   if (syntax.length > 0) return { ok: false, bytes, errors: syntax };
 
-  const errors: PiWorkUiRenderError[] = [];
+  const errors: PiWorkUiRenderError[] = namedArgumentErrors(statements, program);
   const reported = new Set<string>();
   for (const statement of statements) {
     if (statement.ast === null) continue;
