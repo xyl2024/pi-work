@@ -34,6 +34,7 @@ import { LlmAuditPanel } from "../panels/LlmAuditPanel";
 import { GitPanel } from "../panels/GitPanel";
 import { Tooltip } from "../ui/Tooltip";
 import { SettingsModal } from "../settings/SettingsModal";
+import { WallpaperLayer } from "../wallpaper/WallpaperLayer";
 import { CwdSettingsPanel } from "../cwd-settings/CwdSettingsPanel";
 import { closeCwdSettingsPanel, useCwdSettingsPanelTarget } from "@/lib/client/cwd-settings-panel-opener";
 
@@ -1775,6 +1776,7 @@ export function AppShell() {
           ),
         }}
       />
+      <WallpaperLayer />
       {settingsConfigOpen && (
         <SettingsModal
           onClose={() => setSettingsConfigOpen(false)}

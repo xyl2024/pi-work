@@ -1,5 +1,12 @@
 export const settings = {
   Settings: "设置",
+  Wallpaper: "背景图",
+  "Background image": "背景图片",
+  "Add image": "添加图片",
+  "Remove image": "移除图片",
+  "Frost intensity": "磨砂强度",
+  "Failed to set wallpaper": "背景图设置失败",
+  "Failed to remove wallpaper": "移除背景图失败",
   "Settings sections": "设置项导航",
   Personal: "个人",
   "Interface & appearance": "界面与外观",

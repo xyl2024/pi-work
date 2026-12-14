@@ -422,6 +422,11 @@
   --font-display: var(--font-display-stack);
 }
 
+:root {
+  --surface-workspace: var(--bg);
+  --surface-rail: var(--bg-panel);
+}
+
 .theme-light {
   --bg: #ffffff;
   --bg-app: #f2f3f5;
@@ -590,6 +595,11 @@
 ::-moz-selection {
   background: color-mix(in srgb, var(--accent) 26%, transparent);
   color: inherit;
+}
+
+html[data-wallpaper],
+html[data-wallpaper] body {
+  background: transparent;
 }
 
 html,
@@ -2279,7 +2289,7 @@ span.linenumber {
   bottom: -2px;
   z-index: 5;
   pointer-events: none;
-  background: var(--bg);
+  background: var(--surface-workspace);
   -webkit-mask-image: var(--chat-frost-mask-gradient);
   mask-image: var(--chat-frost-mask-gradient);
   -webkit-backdrop-filter: blur(var(--chat-frost-mask-blur-radius));

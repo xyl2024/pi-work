@@ -27,6 +27,12 @@ export interface AssistantConfig {
   sidebar_entry: boolean;
 }
 
+export interface WallpaperConfig {
+  images: string[];
+  active: string | null;
+  intensity: number;
+}
+
 export interface ExperimentalConfig {
   open_management: boolean;
   mcp_services: boolean;
@@ -73,7 +79,24 @@ export interface PiWorkConfig {
   experimental: ExperimentalConfig;
   new_session_sandbox: SandboxPolicy;
   tips: string[] | null;
+  wallpaper: WallpaperConfig;
 }
+
+export const WALLPAPER_INTENSITY = { min: 0, max: 100, default: 70 } as const;
+
+export const WALLPAPER_DIR = "wallpapers";
+
+export const WALLPAPER_MAX_IMAGES = 12;
+
+export const WALLPAPER_ID_PATTERN = /^[a-z0-9-]{8,64}\.webp$/;
+
+export function isWallpaperId(value: unknown): value is string {
+  return typeof value === "string" && WALLPAPER_ID_PATTERN.test(value);
+}
+
+export const WALLPAPER_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+
+export const WALLPAPER_UPLOAD_ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 export const UI_SOUND_EVENT_IDS = [
   "toast_success",

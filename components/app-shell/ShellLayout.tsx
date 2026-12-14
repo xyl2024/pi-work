@@ -74,7 +74,7 @@ export function ShellLayout({
         overflow: "hidden",
         borderRadius: "var(--panel-radius)",
         border: "1px solid var(--panel-border)",
-        background: "var(--bg)",
+        background: "var(--surface-workspace)",
       }}
     >
       {content}
@@ -115,7 +115,7 @@ export function ShellLayout({
           overflow: "hidden",
           border: state.terminalOpen ? "1px solid var(--panel-border)" : "none",
           borderRadius: state.terminalOpen ? "var(--panel-radius)" : 0,
-          background: "var(--bg)",
+          background: "var(--surface-workspace)",
           display: "flex",
           flexDirection: "column",
           transition: "flex-basis 0.2s ease, flex-grow 0.2s ease",
@@ -188,14 +188,14 @@ export function ShellLayout({
               display: "flex",
               flexDirection: "column",
               width: "var(--narrow-drawer-width)",
-              background: "var(--bg-panel)",
+              background: "var(--surface-rail)",
               border: "1px solid var(--panel-border)",
               transform: drawerOpen ? "translateX(0)" : "translateX(-100%)",
               boxShadow: drawerOpen ? "var(--elevation-prominent)" : "none",
               transition: "transform 0.25s ease, box-shadow 0.25s ease",
             }
           : {
-              background: "var(--bg-panel)",
+              background: "var(--surface-rail)",
               border: "1px solid var(--panel-border)",
               display: "flex",
               flexDirection: "column",
@@ -225,14 +225,14 @@ export function ShellLayout({
               zIndex: 210,
               width: "100%",
               minWidth: 0,
-              background: "var(--bg)",
+              background: "var(--surface-workspace)",
             }
           : rightPanelOverlaid
             ? {
                 display: "flex",
                 flexDirection: "column",
                 border: "1px solid var(--panel-border)",
-                background: "var(--bg)",
+                background: "var(--surface-workspace)",
                 position: "fixed",
                 top: 0,
                 right: 0,
@@ -245,7 +245,7 @@ export function ShellLayout({
                 display: "flex",
                 flexDirection: "column",
                 border: "1px solid var(--panel-border)",
-                background: "var(--bg)",
+                background: "var(--surface-workspace)",
                 width: rightPanelWidth(layout, state),
                 minWidth: rightPanelWidth(layout, state),
               }

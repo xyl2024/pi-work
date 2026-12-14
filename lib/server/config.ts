@@ -16,6 +16,9 @@ import {
   type SuggestedPromptConfig,
   type UiSoundEventId,
   type UiSoundsConfig,
+  WALLPAPER_INTENSITY,
+  isWallpaperId,
+  type WallpaperConfig,
 } from "../shared/config-types";
 import { DEFAULT_UI_SOUND_EVENTS } from "../shared/ui-sounds-defaults";
 import {
@@ -127,6 +130,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
   experimental: { ...DEFAULT_EXPERIMENTAL },
   new_session_sandbox: { ...DEFAULT_SANDBOX_POLICY },
   tips: null,
+  wallpaper: { images: [], active: null, intensity: WALLPAPER_INTENSITY.default },
 };
 
 const RESERVED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set(["order", "session_bound_alignment"]);
@@ -193,6 +197,20 @@ function parseMemory(raw: unknown): MemoryConfig {
 function parseAgentLanguage(raw: unknown): AgentLanguageConfig {
   const language = (raw as Record<string, unknown> | null)?.language;
   return { language: language === "zh" ? "zh" : "en" };
+}
+
+function parseWallpaper(raw: unknown): WallpaperConfig {
+  const fallback: WallpaperConfig = { images: [], active: null, intensity: WALLPAPER_INTENSITY.default };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
+  const obj = raw as Record<string, unknown>;
+  const intensityRaw = obj.intensity;
+  const intensity =
+    typeof intensityRaw === "number" && Number.isFinite(intensityRaw)
+      ? Math.max(WALLPAPER_INTENSITY.min, Math.min(WALLPAPER_INTENSITY.max, Math.round(intensityRaw)))
+      : fallback.intensity;
+  const images = Array.isArray(obj.images) ? [...new Set(obj.images.filter(isWallpaperId))] : [];
+  const active = isWallpaperId(obj.active) && images.includes(obj.active) ? obj.active : (images[0] ?? null);
+  return { images, active, intensity };
 }
 
 function parseVisualReplies(raw: unknown): VisualRepliesConfig {
@@ -377,6 +395,7 @@ export function readConfig(): PiWorkConfig {
         experimental: parseExperimental(cfg.experimental),
         new_session_sandbox: parseSandboxPolicy(cfg.new_session_sandbox),
         tips: parseTips(cfg.tips),
+        wallpaper: parseWallpaper(cfg.wallpaper),
       },
       statConfig(),
     );

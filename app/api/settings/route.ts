@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { mergeRightSideBar, readConfig, writeConfig } from "@/lib/server/config";
 import { applyNetworkProxy, checkProxyUrl } from "@/lib/server/network-proxy";
 import { FILE_VIEWER_LIMITS, FILE_VIEWER_KINDS } from "@/lib/shared/file-viewer-limits";
-import { UI_SOUND_EVENT_IDS } from "@/lib/shared/config-types";
+import {
+  UI_SOUND_EVENT_IDS,
+  WALLPAPER_INTENSITY,
+  WALLPAPER_MAX_IMAGES,
+  isWallpaperId,
+} from "@/lib/shared/config-types";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { isSettingsOwnedKey } from "@/lib/shared/settings-keys";
 import { SANDBOX_POLICY_FIELD_SHAPE, isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
@@ -161,6 +166,39 @@ function validateNewSessionSandbox(raw: unknown): { ok: true } | { ok: false; er
   if (raw === undefined) return { ok: true };
   if (!isSandboxPolicy(raw)) {
     return { ok: false, error: `new_session_sandbox must be ${SANDBOX_POLICY_FIELD_SHAPE}` };
+  }
+  return { ok: true };
+}
+
+function validateWallpaper(raw: unknown): { ok: true } | { ok: false; error: string } {
+  if (raw === undefined) return { ok: true };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "wallpaper must be an object" };
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.images !== undefined) {
+    if (!Array.isArray(obj.images) || obj.images.some((id) => !isWallpaperId(id))) {
+      return { ok: false, error: "wallpaper.images must be an array of wallpaper ids" };
+    }
+    if (obj.images.length > WALLPAPER_MAX_IMAGES) {
+      return { ok: false, error: `wallpaper.images accepts at most ${WALLPAPER_MAX_IMAGES} images` };
+    }
+  }
+  if (obj.active !== undefined && obj.active !== null && !isWallpaperId(obj.active)) {
+    return { ok: false, error: "wallpaper.active must be a wallpaper id or null" };
+  }
+  if (obj.intensity !== undefined) {
+    if (
+      typeof obj.intensity !== "number" ||
+      !Number.isFinite(obj.intensity) ||
+      obj.intensity < WALLPAPER_INTENSITY.min ||
+      obj.intensity > WALLPAPER_INTENSITY.max
+    ) {
+      return {
+        ok: false,
+        error: `wallpaper.intensity must be a number in [${WALLPAPER_INTENSITY.min}, ${WALLPAPER_INTENSITY.max}]`,
+      };
+    }
   }
   return { ok: true };
 }
@@ -350,6 +388,17 @@ export async function PUT(req: Request) {
       }
     }
 
+    if (body.wallpaper !== undefined) {
+      const wallpaperCheck = validateWallpaper(body.wallpaper);
+      if (!wallpaperCheck.ok) {
+        log.warn("settings rejected: invalid wallpaper", {
+          error: wallpaperCheck.error,
+          durationMs: elapsedMs(startedAt),
+        });
+        return NextResponse.json({ error: wallpaperCheck.error }, { status: 400 });
+      }
+    }
+
     if (body.experimental !== undefined) {
       const experimentalCheck = validateExperimental(body.experimental);
       if (!experimentalCheck.ok) {
@@ -405,6 +454,9 @@ export async function PUT(req: Request) {
       ...(isObject(body.assistant) ? { assistant: body.assistant as unknown as PiWorkConfig["assistant"] } : {}),
       ...(isObject(body.experimental)
         ? { experimental: body.experimental as unknown as PiWorkConfig["experimental"] }
+        : {}),
+      ...(isObject(body.wallpaper)
+        ? { wallpaper: { ...onDisk.wallpaper, ...(body.wallpaper as Partial<PiWorkConfig["wallpaper"]>) } }
         : {}),
       ...(isObject(body.new_session_sandbox)
         ? { new_session_sandbox: body.new_session_sandbox as unknown as SandboxPolicy }

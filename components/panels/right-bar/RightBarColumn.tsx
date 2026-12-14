@@ -70,7 +70,7 @@ export function RightBarColumn({ cfg, ctx }: RightBarColumnProps) {
         width: 40,
         minHeight: 0,
         padding: "4px 0",
-        background: "var(--bg-panel)",
+        background: "var(--surface-rail)",
         border: "1px solid var(--panel-border)",
         borderRadius: "var(--panel-radius)",
         overflow: "hidden",

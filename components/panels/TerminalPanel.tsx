@@ -100,7 +100,7 @@ function readTheme() {
   const cs = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
   return {
-    background: v("--bg", "#0d1117"),
+    background: v("--surface-workspace", "#0d1117"),
     foreground: v("--text", "#e6edf3"),
     cursor: v("--accent", "#4f9cf9"),
     selectionBackground: v("--bg-selected", "#264f78"),
@@ -620,7 +620,7 @@ export function TerminalPanel({ defaultCwd, open, onClosePanel, fullscreen, onTo
   }, []);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--bg)" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--surface-workspace)" }}>
       <div
         style={{
           display: "flex",

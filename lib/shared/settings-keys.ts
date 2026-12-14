@@ -10,6 +10,7 @@ import type {
   SuggestedPromptConfig,
   TextSelectionToolbarConfig,
   UiSoundsConfig,
+  WallpaperConfig,
 } from "./config-types";
 import type { FileViewerConfig } from "./file-viewer-limits";
 import type { RightSideBarConfig } from "./right-bar";
@@ -51,6 +52,7 @@ export type SettingsPatch = Partial<{
   experimental: ExperimentalConfig;
   new_session_sandbox: SandboxPolicy;
   tips: string[] | null;
+  wallpaper: WallpaperConfig;
 }>;
 
 const OWNED_KEY_SET: ReadonlySet<string> = new Set(SETTINGS_OWNED_KEYS);
