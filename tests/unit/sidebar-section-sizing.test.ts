@@ -6,6 +6,7 @@ import { SidebarSection } from "@/components/ui/SidebarSection";
 import {
   EXPLORER_CONTENT_HEIGHT_PX,
   SIDEBAR_SECTION_SIZING,
+  explorerSizing,
   type SidebarSectionSizing,
 } from "@/lib/shared/sidebar-section";
 
@@ -87,6 +88,19 @@ describe("SessionSidebar section sizing", () => {
 
   it("keeps the explorer at its own fixed height", () => {
     renderSection(SIDEBAR_SECTION_SIZING.explorer);
+    expect(body().style.height).toBe(`${EXPLORER_CONTENT_HEIGHT_PX}px`);
+    expect(section().style.flexGrow).toBe("0");
+  });
+
+  it("gives the explorer the remaining height once sessions take no space", () => {
+    renderSection(explorerSizing(false));
+    expect(body().style.height).toBe("");
+    expect(body().style.flexGrow).toBe("1");
+    expect(section().style.flexGrow).toBe("1");
+  });
+
+  it("leaves the explorer fixed while sessions take space", () => {
+    renderSection(explorerSizing(true));
     expect(body().style.height).toBe(`${EXPLORER_CONTENT_HEIGHT_PX}px`);
     expect(section().style.flexGrow).toBe("0");
   });
