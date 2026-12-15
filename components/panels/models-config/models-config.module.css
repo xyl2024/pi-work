@@ -369,6 +369,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.convertLocal {
+  color: var(--text-dim);
+  font-size: 12px;
+  flex: none;
+}
 
 .convertAll {
   border-bottom: 1px solid var(--border-soft);

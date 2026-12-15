@@ -59,6 +59,7 @@ function seedDraft() {
     providerNames: {},
     rawEdit: null,
     providerRawEdit: null,
+    defaultModel: null,
   });
 }
 
@@ -131,6 +132,47 @@ describe("ModelsConfigDiscoverPage", () => {
     expect(rows().map((row) => row.getAttribute("data-model-id"))).toEqual(["fresh", "kept", "local"]);
     expect(rows().map((row) => checkbox(row.getAttribute("data-model-id")!).checked)).toEqual([false, true, true]);
     expect(rows().map((row) => row.getAttribute("data-configured"))).toEqual([null, "true", "true"]);
+  });
+
+  it("marks entries the endpoint did not list as local config and names them from the draft", async () => {
+    vi.mocked(discoverModels).mockResolvedValue({
+      ok: true,
+      models: [{ id: "fresh", name: "Fresh" }],
+    });
+
+    await renderPage();
+
+    const local = rows().find((row) => row.getAttribute("data-model-id") === "local")!;
+    expect(local.getAttribute("data-local")).toBe("true");
+    expect(local.textContent).toContain("Local");
+    expect(local.textContent).toContain("From local config");
+    const remote = rows().find((row) => row.getAttribute("data-model-id") === "fresh")!;
+    expect(remote.getAttribute("data-local")).toBeNull();
+    expect(remote.textContent).not.toContain("From local config");
+  });
+
+  it("locks the default model row so it stays checked and cannot be removed", async () => {
+    modelsConfigPanel.patch({ defaultModel: { provider: PROVIDER, modelId: "local" } });
+    vi.mocked(discoverModels).mockResolvedValue({
+      ok: true,
+      models: [
+        { id: "fresh", name: "Fresh" },
+        { id: "kept", name: "Kept" },
+      ],
+    });
+
+    await renderPage();
+
+    const lockedRow = rows().find((row) => row.getAttribute("data-model-id") === "local")!;
+    expect(lockedRow.getAttribute("data-locked")).toBe("true");
+    expect(checkbox("local").checked).toBe(true);
+    expect(checkbox("local").disabled).toBe(true);
+
+    click(checkbox("local"));
+    click(checkbox("kept"));
+    click(buttonStartingWith("Use "));
+
+    expect(modelsConfigPanel.get().config.providers?.[PROVIDER]?.models).toEqual([{ id: "local", name: "Local" }]);
   });
 
   it("filters the candidates from the search box", async () => {
