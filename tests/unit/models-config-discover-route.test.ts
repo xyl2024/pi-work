@@ -18,7 +18,7 @@ describe("config value resolution", () => {
   it("names the missing environment variable", () => {
     const result = resolveConfigValue("$MISSING_KEY", {});
     expect(result.ok).toBe(false);
-    expect(result.ok ? "" : result.error).toContain("MISSING_KEY");
+    expect(result.ok ? null : result.problem).toEqual({ code: "missingEnvVar", params: { name: "MISSING_KEY" } });
   });
 
   it("reads the key from a shell command", () => {
@@ -28,7 +28,7 @@ describe("config value resolution", () => {
   it("reports a failing shell command instead of returning a value", () => {
     const result = resolveConfigValue("!exit 3");
     expect(result.ok).toBe(false);
-    expect(result.ok ? "" : result.error).toContain("command");
+    expect(result.ok ? null : result.problem.code).toBe("commandFailed");
   });
 });
 
@@ -93,14 +93,23 @@ describe("POST /api/models-config/discover", () => {
 
   it("rejects malformed bodies before calling upstream", async () => {
     const calls = stubFetch(() => new Response("{}", { status: 200 }));
-    for (const body of [{}, { api: "openai-completions" }, { baseUrl: "https://x" }, { ...validBody, api: "azure" }]) {
+    for (const [body, code] of [
+      [{}, "missingEndpoint"],
+      [{ api: "openai-completions" }, "missingEndpoint"],
+      [{ baseUrl: "https://x" }, "missingEndpoint"],
+      [{ ...validBody, api: "azure" }, "unsupportedApi"],
+    ] as const) {
       const response = await postDiscover(body);
       expect(response.status).toBe(400);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(((await response.json()) as { code: string }).code).toBe(code);
     }
     const invalid = await POST(
       new Request("http://localhost/api/models-config/discover", { method: "POST", body: "not json" }),
     );
     expect(invalid.status).toBe(400);
+    expect(invalid.headers.get("Cache-Control")).toBe("no-store");
+    expect(((await invalid.json()) as { code: string }).code).toBe("invalidJson");
     expect(calls).toHaveLength(0);
   });
 
@@ -108,9 +117,15 @@ describe("POST /api/models-config/discover", () => {
     const calls = stubFetch(() => new Response("{}", { status: 200 }));
     const empty = await postDiscover({ ...validBody, apiKey: "  " });
     expect(empty.status).toBe(400);
+    expect(empty.headers.get("Cache-Control")).toBe("no-store");
+    expect(((await empty.json()) as { code: string }).code).toBe("emptyApiKey");
     const unresolved = await postDiscover({ ...validBody, apiKey: "$PI_WORK_DISCOVER_MISSING_KEY" });
     expect(unresolved.status).toBe(400);
-    expect(JSON.stringify(await unresolved.json())).toContain("PI_WORK_DISCOVER_MISSING_KEY");
+    expect(unresolved.headers.get("Cache-Control")).toBe("no-store");
+    const unresolvedBody = (await unresolved.json()) as { error: string; code: string; params: { name: string } };
+    expect(unresolvedBody.code).toBe("missingEnvVar");
+    expect(unresolvedBody.params).toEqual({ name: "PI_WORK_DISCOVER_MISSING_KEY" });
+    expect(JSON.stringify(unresolvedBody)).toContain("PI_WORK_DISCOVER_MISSING_KEY");
     expect(calls).toHaveLength(0);
   });
 
@@ -118,7 +133,10 @@ describe("POST /api/models-config/discover", () => {
     const calls = stubFetch(() => new Response("{}", { status: 200 }));
     const response = await postDiscover({ ...validBody, apiKey: "!exit 3" });
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toMatch(/command/i);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body = (await response.json()) as { error: string; code: string };
+    expect(body.code).toBe("commandFailed");
+    expect(body.error).toMatch(/command/i);
     expect(calls).toHaveLength(0);
   });
 
@@ -127,7 +145,10 @@ describe("POST /api/models-config/discover", () => {
       stubFetch(() => new Response(`invalid key ${SECRET}`, { status }));
       const response = await postDiscover(validBody);
       expect(response.status).toBe(502);
-      const body = (await response.json()) as { error: string };
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      const body = (await response.json()) as { error: string; code: string; params: { status: string } };
+      expect(body.code).toBe("keyRejected");
+      expect(body.params).toEqual({ status: String(status) });
       expect(body.error).toMatch(/API Key/i);
       expect(body.error).not.toContain(SECRET);
       vi.unstubAllGlobals();
@@ -147,13 +168,14 @@ describe("POST /api/models-config/discover", () => {
     stubFetch(() => new Response("<html>nope</html>", { status: 200 }));
     const notJson = await postDiscover(validBody);
     expect(notJson.status).toBe(502);
+    expect(notJson.headers.get("Cache-Control")).toBe("no-store");
     expect(JSON.stringify(await notJson.json())).toMatch(/manually/i);
     vi.unstubAllGlobals();
 
     stubFetch(() => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const unknownShape = await postDiscover(validBody);
     expect(unknownShape.status).toBe(502);
-    expect(JSON.stringify(await unknownShape.json())).toMatch(/manually/i);
+    expect(((await unknownShape.json()) as { code: string }).code).toBe("noModels");
   });
 
   it("fails when the response body exceeds 4 MiB", async () => {

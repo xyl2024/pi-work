@@ -22,17 +22,62 @@ export function isModelApiFormat(value: unknown): value is ModelApiFormat {
 
 export type DiscoverPreflightIssue = "missingEndpoint" | "unsupportedApi" | "emptyApiKey";
 
-export const DISCOVER_PREFLIGHT_TEXT: Record<DiscoverPreflightIssue, string> = {
+export type DiscoverProblemCode =
+  | DiscoverPreflightIssue
+  | "invalidJson"
+  | "missingEnvVar"
+  | "commandFailed"
+  | "commandEmpty"
+  | "unreachable"
+  | "responseReadFailed"
+  | "responseTooLarge"
+  | "keyRejected"
+  | "upstreamError"
+  | "notJson"
+  | "noModels"
+  | "requestFailed";
+
+export interface DiscoverProblem {
+  code: DiscoverProblemCode;
+  params?: Record<string, string>;
+}
+
+export const DISCOVER_PROBLEM_TEXT: Record<DiscoverProblemCode, string> = {
   missingEndpoint: "Base URL and API format are required",
   unsupportedApi: "Unsupported API format: {api}",
   emptyApiKey: "API key is empty",
+  invalidJson: "Invalid JSON",
+  missingEnvVar: "Environment variable {name} is not set",
+  commandFailed: "Shell command for the API key failed: {reason}",
+  commandEmpty: "Shell command for the API key produced no output",
+  unreachable: "Could not reach the endpoint: {reason}",
+  responseReadFailed: "Could not read the endpoint response: {reason}",
+  responseTooLarge: "The endpoint response exceeded the 4 MiB limit.",
+  keyRejected: "The endpoint rejected the API key (HTTP {status}). Check the API Key.",
+  upstreamError: "The endpoint returned an error ({status}){summary}",
+  notJson: "The endpoint did not return JSON. Enter model IDs manually instead.",
+  noModels: "The endpoint did not list any models. Enter model IDs manually instead.",
+  requestFailed: "Discovery request failed (HTTP {status})",
 };
 
-export type DiscoverPreflightFailure = {
-  ok: false;
-  issue: DiscoverPreflightIssue;
-  params: Record<string, string>;
-};
+export function isDiscoverProblemCode(value: unknown): value is DiscoverProblemCode {
+  return typeof value === "string" && (DISCOVER_PROBLEM_TEXT as Record<string, string>)[value] !== undefined;
+}
+
+export function discoverProblemMessage(problem: DiscoverProblem): string {
+  const template = DISCOVER_PROBLEM_TEXT[problem.code];
+  const params = problem.params;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? params[name] : match));
+}
+
+export interface DiscoverModelsInput {
+  api: string;
+  baseUrl: string;
+  apiKey: string;
+}
+
+export type DiscoverPreflightFailure = { ok: false } & DiscoverProblem;
 
 export type DiscoverPreflightResult =
   { ok: true; api: ModelApiFormat; baseUrl: string; apiKey: string } | DiscoverPreflightFailure;
@@ -48,17 +93,11 @@ export function discoverPreflight(input: {
 }): DiscoverPreflightResult {
   const api = trimmedString(input.api);
   const baseUrl = trimmedString(input.baseUrl);
-  if (!api || !baseUrl) return { ok: false, issue: "missingEndpoint", params: {} };
-  if (!isModelApiFormat(api)) return { ok: false, issue: "unsupportedApi", params: { api } };
+  if (!api || !baseUrl) return { ok: false, code: "missingEndpoint" };
+  if (!isModelApiFormat(api)) return { ok: false, code: "unsupportedApi", params: { api } };
   const apiKey = typeof input.apiKey === "string" ? input.apiKey : "";
-  if (!apiKey.trim()) return { ok: false, issue: "emptyApiKey", params: {} };
+  if (!apiKey.trim()) return { ok: false, code: "emptyApiKey" };
   return { ok: true, api, baseUrl, apiKey };
-}
-
-export function discoverPreflightMessage(failure: DiscoverPreflightFailure): string {
-  return DISCOVER_PREFLIGHT_TEXT[failure.issue].replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in failure.params ? failure.params[name] : match,
-  );
 }
 
 function trimBaseUrl(baseUrl: string): string {

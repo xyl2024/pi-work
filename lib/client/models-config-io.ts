@@ -1,6 +1,11 @@
 "use client";
 
-import type { DiscoveredModel } from "@/lib/shared/models-discover";
+import {
+  isDiscoverProblemCode,
+  type DiscoveredModel,
+  type DiscoverModelsInput,
+  type DiscoverProblem,
+} from "@/lib/shared/models-discover";
 import type { ApiKeyProvider, ModelsJson, OAuthProvider } from "@/lib/shared/models-config";
 
 const savedListeners = new Set<() => void>();
@@ -73,23 +78,30 @@ export async function fetchApiKeyProviders(): Promise<ApiKeyProvider[]> {
   return body.providers ?? [];
 }
 
-export interface DiscoverModelsInput {
-  api: string;
-  baseUrl: string;
-  apiKey: string;
-}
-
-export type DiscoverModelsOutcome = { ok: true; models: DiscoveredModel[] } | { ok: false; error: string };
+export type DiscoverModelsOutcome = { ok: true; models: DiscoveredModel[] } | { ok: false; problem: DiscoverProblem };
 
 export async function discoverModels(input: DiscoverModelsInput): Promise<DiscoverModelsOutcome> {
-  const res = await fetch("/api/models-config/discover", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  const body = (await res.json().catch(() => ({}))) as { models?: DiscoveredModel[]; error?: string };
+  let res: Response;
+  try {
+    res = await fetch("/api/models-config/discover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      problem: { code: "unreachable", params: { reason: error instanceof Error ? error.message : String(error) } },
+    };
+  }
+  const body = (await res.json().catch(() => ({}))) as {
+    models?: DiscoveredModel[];
+    code?: unknown;
+    params?: Record<string, string>;
+  };
   if (!res.ok || !Array.isArray(body.models)) {
-    return { ok: false, error: body.error ?? `HTTP ${res.status}` };
+    if (isDiscoverProblemCode(body.code)) return { ok: false, problem: { code: body.code, params: body.params } };
+    return { ok: false, problem: { code: "requestFailed", params: { status: String(res.status) } } };
   }
   return { ok: true, models: body.models };
 }

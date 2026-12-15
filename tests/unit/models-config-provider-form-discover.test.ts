@@ -133,10 +133,31 @@ describe("provider form page discovery entry", () => {
     expect(container.textContent).toContain("API key is empty");
   });
 
+  it("names an unsupported api format without sending a request", async () => {
+    await renderForm({ api: "azure", baseUrl: "https://gw.example.test/v1", apiKey: "sk-typed" });
+
+    await click(buttonWithText("Fetch available models")!);
+
+    expect(vi.mocked(discoverModels)).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Unsupported API format: azure");
+  });
+
+  it("shows the preflight reason in chinese", async () => {
+    localStorage.setItem("pi-locale", "zh");
+    await renderForm({ api: "openai-completions", apiKey: "sk-typed" });
+    await act(async () => {});
+
+    await click(buttonWithText("获取可用模型")!);
+
+    expect(vi.mocked(discoverModels)).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("请先填写基础 URL 和 API 格式");
+    localStorage.removeItem("pi-locale");
+  });
+
   it("returns to the form with every draft value intact after a failed probe", async () => {
     vi.mocked(discoverModels).mockResolvedValue({
       ok: false,
-      error: "The endpoint rejected the API key (HTTP 401). Check the API Key.",
+      problem: { code: "keyRejected", params: { status: "401" } },
     });
     await renderForm();
 

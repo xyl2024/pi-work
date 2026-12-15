@@ -336,11 +336,11 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
     void fetchApiKeyProviders()
       .then((apiKeyProviders) => patch({ apiKeyProviders }))
       .catch(() => {});
-    void fetchAgentDefaultModel()
-      .then((defaultModel) => patch({ defaultModel }))
-      .catch(() => {});
     try {
-      const raw = await fetchModelsConfigPayload();
+      const [raw, defaultModel] = await Promise.all([
+        fetchModelsConfigPayload(),
+        fetchAgentDefaultModel().catch(() => null),
+      ]);
       if (signal.aborted) return;
       const draft = modelsConfigDraftFrom(raw);
       patch({
@@ -348,6 +348,7 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
         loaded: true,
         config: draft.config,
         baseline: draft.baseline,
+        defaultModel,
       });
     } catch (e) {
       if (signal.aborted) return;
