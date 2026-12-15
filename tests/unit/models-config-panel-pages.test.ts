@@ -16,6 +16,7 @@ vi.mock("@/lib/client/oauth-login-store", () => ({
 
 import {
   addModelsConfigCustomProvider,
+  applyModelsConfigDiscoveredModels,
   clearModelsConfigProvider,
   fillModelsConfigModelFromCatalog,
   modelsConfigPanel,
@@ -23,12 +24,15 @@ import {
   openModelsConfigAddProvider,
   openModelsConfigApiKey,
   openModelsConfigCatalog,
+  openModelsConfigDiscover,
   openModelsConfigFillModel,
   openModelsConfigModel,
   openModelsConfigOAuth,
   selectModelsConfigProvider,
   setModelsConfigProviderFilter,
+  updateModelsConfigProvider,
 } from "@/lib/client/models-config-panel";
+import { modelsConfigPageTitleKey } from "@/lib/shared/models-config";
 
 const root = { kind: "root" } as const;
 
@@ -143,5 +147,57 @@ describe("models config browse state", () => {
     expect(modelsConfigPanel.get()).toMatchObject({
       selected: { name: "anthropic", kind: "apiKey" },
     });
+  });
+});
+
+describe("discovering available models", () => {
+  it("stacks the candidate page and titles it", () => {
+    openModelsConfigDiscover("new-provider");
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "discover", providerName: "new-provider" }]);
+    expect(modelsConfigPageTitleKey({ kind: "discover", providerName: "new-provider" })).toBe("Fetch available models");
+  });
+
+  it("merges the checked candidates into the draft and returns to the browse page", () => {
+    addModelsConfigCustomProvider();
+    updateModelsConfigProvider("new-provider", {
+      api: "openai-completions",
+      baseUrl: "https://gw.example.test/v1",
+      models: [{ id: "mine", name: "Mine", reasoning: true }],
+    });
+    openModelsConfigDiscover("new-provider");
+
+    applyModelsConfigDiscoveredModels(
+      "new-provider",
+      [
+        { id: "fresh", name: "Fresh", contextWindow: 1000, maxTokens: 100 },
+        { id: "skipped", name: "Skipped" },
+      ],
+      ["mine", "fresh"],
+    );
+
+    expect(modelsConfigPanel.pages()).toEqual([root]);
+    expect(modelsConfigPanel.get().config.providers?.["new-provider"]).toEqual({
+      api: "openai-completions",
+      baseUrl: "https://gw.example.test/v1",
+      models: [
+        { id: "mine", name: "Mine", reasoning: true },
+        { id: "fresh", name: "Fresh", contextWindow: 1000, maxTokens: 100 },
+      ],
+    });
+  });
+
+  it("leaves the draft alone when the candidate page is dismissed", () => {
+    addModelsConfigCustomProvider();
+    updateModelsConfigProvider("new-provider", {
+      api: "openai-completions",
+      models: [{ id: "mine", name: "Mine" }],
+    });
+    openModelsConfigDiscover("new-provider");
+
+    modelsConfigPanel.back();
+
+    expect(modelsConfigPanel.pages()).toEqual([root]);
+    expect(modelsConfigPanel.get().config.providers?.["new-provider"]?.models).toEqual([{ id: "mine", name: "Mine" }]);
   });
 });

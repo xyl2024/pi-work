@@ -42,6 +42,7 @@ import {
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 import type { MainViewSaveState } from "@/lib/shared/main-view-save-phase";
 import { errorMessage } from "@/lib/shared/error-message";
+import { withDiscoveredSelection, type DiscoveredModel } from "@/lib/shared/models-discover";
 import type { ModelsConfigProviderKind } from "@/lib/shared/models-config-filter";
 import type {
   ApiKeyProvider,
@@ -272,6 +273,7 @@ function pageProviderName(page: ModelsConfigPage): string | null {
     case "model":
     case "addModelName":
     case "fillModel":
+    case "discover":
       return page.providerName;
     default:
       return null;
@@ -296,6 +298,7 @@ function renameProviderPage(pages: readonly ModelsConfigPage[], oldName: string,
     if (page.kind === "model" && page.providerName === oldName) return { ...page, providerName: newName };
     if (page.kind === "addModelName" && page.providerName === oldName) return { ...page, providerName: newName };
     if (page.kind === "fillModel" && page.providerName === oldName) return { ...page, providerName: newName };
+    if (page.kind === "discover" && page.providerName === oldName) return { ...page, providerName: newName };
     return page;
   });
 }
@@ -581,6 +584,28 @@ export function openModelsConfigAddModelName(providerName: string): void {
 export function openModelsConfigFillModel(providerName: string, index: number): void {
   openPanelPage({ kind: "fillModel", providerName, index });
   modelsConfigPanel.patch({ rawEdit: null });
+}
+
+export function openModelsConfigDiscover(providerName: string): void {
+  openPanelPage({ kind: "discover", providerName });
+  modelsConfigPanel.patch({ rawEdit: null });
+}
+
+export function applyModelsConfigDiscoveredModels(
+  providerName: string,
+  discovered: readonly DiscoveredModel[],
+  checkedModelIds: readonly string[],
+): void {
+  const state = modelsConfigPanel.get();
+  const provider = state.config.providers?.[providerName];
+  if (!provider) return;
+  const models = withDiscoveredSelection(provider.models ?? [], discovered, checkedModelIds);
+  modelsConfigPanel.patch(
+    draftEdit({
+      config: withProvider(state.config, providerName, { ...provider, models: models.length ? models : undefined }),
+    }),
+  );
+  modelsConfigPanel.back();
 }
 
 export function addModelsConfigCustomProvider(): void {
