@@ -63,10 +63,13 @@ function seedDraft() {
   });
 }
 
-async function renderPage(): Promise<void> {
+async function renderPage(locale?: "zh"): Promise<void> {
+  if (locale) localStorage.setItem("pi-locale", locale);
+  else localStorage.removeItem("pi-locale");
   await act(async () => {
     root.render(createElement(I18nProvider, null, createElement(ModelsConfigDiscoverPage, { providerName: PROVIDER })));
   });
+  if (locale) await act(async () => {});
 }
 
 function rows(): HTMLElement[] {
@@ -219,7 +222,7 @@ describe("ModelsConfigDiscoverPage", () => {
   it("shows the failure message and lets the user retry", async () => {
     vi.mocked(discoverModels).mockResolvedValue({
       ok: false,
-      error: "The endpoint rejected the API key (HTTP 401). Check the API Key.",
+      problem: { code: "keyRejected", params: { status: "401" } },
     });
 
     await renderPage();
@@ -227,13 +230,91 @@ describe("ModelsConfigDiscoverPage", () => {
     expect(container.querySelector("[data-discover-phase]")?.getAttribute("data-discover-phase")).toBe("error");
     expect(container.textContent).toContain("Check the API Key");
     expect(buttonStartingWith("Back")).toBeDefined();
+    expect(rows()).toEqual([]);
 
     vi.mocked(discoverModels).mockResolvedValue({ ok: true, models: [{ id: "fresh", name: "Fresh" }] });
     click(buttonStartingWith("Retry"));
     await act(async () => {});
 
-    expect(vi.mocked(discoverModels)).toHaveBeenCalledTimes(2);
+    expect(container.querySelector("[data-discover-phase]")?.getAttribute("data-discover-phase")).toBe("ready");
     expect(rows().map((row) => row.getAttribute("data-model-id"))).toContain("fresh");
+  });
+
+  it("shows the failure message in chinese and still points at manual entry", async () => {
+    vi.mocked(discoverModels).mockResolvedValue({ ok: false, problem: { code: "notJson" } });
+
+    await renderPage("zh");
+
+    expect(container.textContent).toContain("端点返回的不是 JSON，请手动填写模型 ID。");
+    expect(container.textContent).toContain("重试");
+  });
+
+  it("lets the user clear the search when nothing matches", async () => {
+    vi.mocked(discoverModels).mockResolvedValue({
+      ok: true,
+      models: [
+        { id: "fresh", name: "Fresh" },
+        { id: "kept", name: "Kept" },
+      ],
+    });
+    await renderPage();
+
+    const search = container.querySelector("input[type='search']") as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(search, "nothing-matches");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(rows()).toEqual([]);
+    expect(container.textContent).toContain("No matching models");
+    click(buttonStartingWith("Clear search"));
+
+    expect(rows().map((row) => row.getAttribute("data-model-id"))).toEqual(["fresh", "kept", "local"]);
+  });
+
+  it("separates an empty endpoint list from a filtered-out search", async () => {
+    modelsConfigPanel.patch({
+      config: {
+        providers: {
+          [PROVIDER]: { api: "openai-completions", baseUrl: "https://gw.example.test/v1", apiKey: "sk-test" },
+        },
+      },
+    });
+    vi.mocked(discoverModels).mockResolvedValue({ ok: true, models: [] });
+    await renderPage();
+
+    expect(container.textContent).toContain("No available models");
+    expect([...container.querySelectorAll("button")].some((item) => item.textContent === "Clear search")).toBe(false);
+  });
+
+  it("keeps confirm disabled until the selection differs from the draft", async () => {
+    vi.mocked(discoverModels).mockResolvedValue({
+      ok: true,
+      models: [
+        { id: "fresh", name: "Fresh" },
+        { id: "kept", name: "Kept" },
+      ],
+    });
+    await renderPage();
+
+    expect(buttonStartingWith("Use ").disabled).toBe(true);
+    click(checkbox("fresh"));
+    expect(buttonStartingWith("Use ").disabled).toBe(false);
+  });
+
+  it("allows confirming when every configured model is unchecked", async () => {
+    vi.mocked(discoverModels).mockResolvedValue({ ok: true, models: [] });
+    await renderPage();
+
+    click(checkbox("kept"));
+    click(checkbox("local"));
+    expect(buttonStartingWith("Use 0 models").disabled).toBe(false);
+
+    click(buttonStartingWith("Use 0 models"));
+
+    expect(modelsConfigPanel.pages()).toEqual([ROOT]);
+    expect(modelsConfigPanel.get().config.providers?.[PROVIDER]?.models).toBeUndefined();
   });
 
   it("sends the draft endpoint values and stays put until confirmed", async () => {

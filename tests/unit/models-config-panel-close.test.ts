@@ -31,6 +31,7 @@ vi.mock("@/lib/client/models-config-io", () => ({
   fetchApiKeyProviders: vi.fn(async () => []),
   fetchOAuthProviders: vi.fn(async () => []),
   fetchModelsConfigPayload: vi.fn(async () => ({ providers: {} })),
+  fetchAgentDefaultModel: vi.fn(async () => null),
   putModelsConfig: vi.fn(async () => ({ ok: true })),
 }));
 

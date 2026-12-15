@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
-import { discoverCandidates, type DiscoveredModel } from "@/lib/shared/models-discover";
+import { discoverCandidates, type DiscoveredModel, type DiscoverProblem } from "@/lib/shared/models-discover";
 import { discoverModels } from "@/lib/client/models-config-io";
+import { discoverProblemText } from "@/lib/client/models-config-problem-text";
 import {
   applyModelsConfigDiscoveredModels,
   modelsConfigPanel,
@@ -13,7 +14,7 @@ import {
 import styles from "./models-config.module.css";
 
 type DiscoverPhase =
-  { phase: "loading" } | { phase: "error"; message: string } | { phase: "ready"; models: DiscoveredModel[] };
+  { phase: "loading" } | { phase: "error"; problem: DiscoverProblem } | { phase: "ready"; models: DiscoveredModel[] };
 
 export function ModelsConfigDiscoverPage({ providerName }: { providerName: string }) {
   const { t } = useI18n();
@@ -37,7 +38,7 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
     void discoverModels({ api, baseUrl, apiKey }).then((result) => {
       if (!active) return;
       if (!result.ok) {
-        setPhase({ phase: "error", message: result.error });
+        setPhase({ phase: "error", problem: result.problem });
         return;
       }
       setPhase({ phase: "ready", models: result.models });
@@ -56,6 +57,16 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
   const visible = candidates.filter(
     (candidate) => !needle || `${candidate.name} ${candidate.id}`.toLowerCase().includes(needle),
   );
+  const checkedIds = useMemo(() => {
+    const ids = new Set(selected);
+    if (lockedId) ids.add(lockedId);
+    return ids;
+  }, [selected, lockedId]);
+  const changed = useMemo(() => {
+    const configuredIds = new Set(configuredModels.map((model) => model.id));
+    if (checkedIds.size !== configuredIds.size) return true;
+    return [...checkedIds].some((id) => !configuredIds.has(id));
+  }, [checkedIds, configuredModels]);
   const checkedCount = candidates.filter((candidate) => isChecked(candidate.id)).length;
   const toggle = (id: string) => {
     if (isLocked(id)) return;
@@ -66,8 +77,8 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
   };
   const apply = useCallback(() => {
     if (phase.phase !== "ready") return;
-    applyModelsConfigDiscoveredModels(providerName, phase.models, [...selected]);
-  }, [phase, providerName, selected]);
+    applyModelsConfigDiscoveredModels(providerName, phase.models, [...checkedIds]);
+  }, [phase, providerName, checkedIds]);
 
   return (
     <div className={styles.authPage} data-discover-phase={phase.phase}>
@@ -93,7 +104,7 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
               type="button"
               className={`${styles.button} ${styles.primary}`}
               onClick={apply}
-              disabled={phase.phase !== "ready" || checkedCount === 0}
+              disabled={phase.phase !== "ready" || !changed}
             >
               {t("Use {n} models", { n: checkedCount })}
             </button>
@@ -102,14 +113,21 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
         {phase.phase === "loading" ? (
           <ListSkeleton rows={4} label={t("Fetching models...")} />
         ) : phase.phase === "error" ? (
-          <div className={styles.discoverError} role="alert">
-            <span className={styles.muted}>{phase.message}</span>
+          <div className={styles.discoverRow} role="alert">
+            <span className={styles.formError}>{discoverProblemText(phase.problem, t)}</span>
             <button type="button" className={styles.button} onClick={() => setAttempt(attempt + 1)}>
               {t("Retry")}
             </button>
           </div>
+        ) : candidates.length === 0 ? (
+          <p className={styles.muted}>{t("No available models")}</p>
         ) : visible.length === 0 ? (
-          <p className={styles.muted}>{t(candidates.length === 0 ? "No available models" : "No matching models")}</p>
+          <div className={styles.discoverRow}>
+            <span className={styles.muted}>{t("No matching models")}</span>
+            <button type="button" className={styles.button} onClick={() => setQuery("")}>
+              {t("Clear search")}
+            </button>
+          </div>
         ) : (
           <div className={styles.convertList} role="group" aria-label={t("Available models")}>
             {visible.map((candidate) => (

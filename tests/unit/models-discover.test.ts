@@ -3,7 +3,7 @@ import {
   discoverCandidates,
   discoverEndpoint,
   discoverPreflight,
-  discoverPreflightMessage,
+  discoverProblemMessage,
   isModelApiFormat,
   parseDiscoveredModels,
   withDiscoveredSelection,
@@ -73,22 +73,23 @@ describe("discover preflight", () => {
     ]) {
       const result = discoverPreflight(input);
       expect(result.ok).toBe(false);
-      expect(result.ok ? null : result.issue).toBe("missingEndpoint");
-      expect(result.ok ? "" : discoverPreflightMessage(result)).toBe("Base URL and API format are required");
+      expect(result.ok ? null : result.code).toBe("missingEndpoint");
+      expect(result.ok ? "" : discoverProblemMessage(result)).toBe("Base URL and API format are required");
     }
   });
 
   it("names the unsupported api format", () => {
     const result = discoverPreflight({ api: "azure", baseUrl: "https://gw.example.com/v1", apiKey: "sk-1" });
-    expect(result.ok ? null : result.issue).toBe("unsupportedApi");
-    expect(result.ok ? "" : discoverPreflightMessage(result)).toBe("Unsupported API format: azure");
+    expect(result.ok ? null : result.code).toBe("unsupportedApi");
+    expect(result.ok ? null : result.params).toEqual({ api: "azure" });
+    expect(result.ok ? "" : discoverProblemMessage(result)).toBe("Unsupported API format: azure");
   });
 
   it("rejects a blank or missing api key", () => {
     for (const apiKey of [undefined, "", "   "]) {
       const result = discoverPreflight({ api: "openai-completions", baseUrl: "https://gw.example.com/v1", apiKey });
-      expect(result.ok ? null : result.issue).toBe("emptyApiKey");
-      expect(result.ok ? "" : discoverPreflightMessage(result)).toBe("API key is empty");
+      expect(result.ok ? null : result.code).toBe("emptyApiKey");
+      expect(result.ok ? "" : discoverProblemMessage(result)).toBe("API key is empty");
     }
   });
 });

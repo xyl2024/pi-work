@@ -16,9 +16,9 @@ import {
   updateModelsConfigProviderRawEdit,
   useModelsConfigPanel,
 } from "@/lib/client/models-config-panel";
-import { modelsConfigProblemText } from "@/lib/client/models-config-problem-text";
+import { discoverProblemText, modelsConfigProblemText } from "@/lib/client/models-config-problem-text";
 import { modelsConfigProblem } from "@/lib/shared/models-config-draft";
-import { DISCOVER_PREFLIGHT_TEXT, discoverPreflight } from "@/lib/shared/models-discover";
+import { discoverPreflight, type DiscoverProblem } from "@/lib/shared/models-discover";
 import type { ProviderEntry } from "@/lib/shared/models-config";
 import styles from "./models-config.module.css";
 
@@ -29,7 +29,7 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
   const { view: state } = useModelsConfigPanel();
   const { config, providerNames } = state;
   const provider = config.providers?.[name];
-  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [discoverError, setDiscoverError] = useState<DiscoverProblem | null>(null);
   const endpointKey = `${provider?.api ?? ""}\n${provider?.baseUrl ?? ""}\n${provider?.apiKey ?? ""}`;
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
       apiKey: provider.apiKey,
     });
     if (!preflight.ok) {
-      setDiscoverError(t(DISCOVER_PREFLIGHT_TEXT[preflight.issue], preflight.params));
+      setDiscoverError(preflight);
       return;
     }
     openModelsConfigDiscover(name);
@@ -77,13 +77,13 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
           onRename={(nextName) => renameModelsConfigProvider(name, nextName)}
           nameError={nameError}
         />
-        <div className={styles.discoverError}>
+        <div className={styles.discoverRow}>
           <button type="button" className={styles.button} onClick={fetchAvailableModels}>
             {t("Fetch available models")}
           </button>
           {discoverError && (
             <span role="alert" className={styles.formError}>
-              {discoverError}
+              {discoverProblemText(discoverError, t)}
             </span>
           )}
         </div>

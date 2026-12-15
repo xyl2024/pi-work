@@ -2,6 +2,9 @@ import {
   discoverEndpoint,
   parseDiscoveredModels,
   type DiscoveredModel,
+  type DiscoverModelsInput,
+  type DiscoverProblem,
+  type DiscoverProblemCode,
   type ModelApiFormat,
 } from "@/lib/shared/models-discover";
 
@@ -9,13 +12,9 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 const ERROR_BODY_MAX_CHARS = 300;
 
-export type DiscoverModelsResult = { ok: true; models: DiscoveredModel[] } | { ok: false; error: string };
+export type DiscoverModelsResult = { ok: true; models: DiscoveredModel[] } | { ok: false; problem: DiscoverProblem };
 
-export interface DiscoverModelsInput {
-  api: ModelApiFormat;
-  baseUrl: string;
-  apiKey: string;
-}
+export type DiscoverModelsUpstreamInput = DiscoverModelsInput & { api: ModelApiFormat };
 
 function scrub(text: string, secrets: readonly string[]): string {
   let output = text;
@@ -23,6 +22,13 @@ function scrub(text: string, secrets: readonly string[]): string {
     if (secret) output = output.split(secret).join("[REDACTED]");
   }
   return output.replace(/Bearer\s+[^\s"',;]+/gi, "Bearer [REDACTED]");
+}
+
+function scrubbedProblem(problem: DiscoverProblem, secrets: readonly string[]): DiscoverProblem {
+  if (!problem.params) return { code: problem.code };
+  const params: Record<string, string> = {};
+  for (const [name, value] of Object.entries(problem.params)) params[name] = scrub(value, secrets);
+  return { code: problem.code, params };
 }
 
 function errorBodySummary(text: string): string {
@@ -37,13 +43,16 @@ async function readBoundedText(response: Response): Promise<string | null> {
 }
 
 export async function discoverModelsUpstream(
-  input: DiscoverModelsInput,
+  input: DiscoverModelsUpstreamInput,
   callerSignal: AbortSignal,
 ): Promise<DiscoverModelsResult> {
   const secrets = [input.apiKey];
   const endpoint = discoverEndpoint(input.api, input.baseUrl, input.apiKey);
   const signal = AbortSignal.any([callerSignal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
-  const fail = (error: string): DiscoverModelsResult => ({ ok: false, error: scrub(error, secrets) });
+  const fail = (code: DiscoverProblemCode, params?: Record<string, string>): DiscoverModelsResult => ({
+    ok: false,
+    problem: scrubbedProblem({ code, params }, secrets),
+  });
 
   let response: Response;
   try {
@@ -55,7 +64,7 @@ export async function discoverModelsUpstream(
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return fail(`Could not reach the endpoint: ${reason}`);
+    return fail("unreachable", { reason });
   }
 
   let text: string | null;
@@ -63,26 +72,26 @@ export async function discoverModelsUpstream(
     text = await readBoundedText(response);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return fail(`Could not read the endpoint response: ${reason}`);
+    return fail("responseReadFailed", { reason });
   }
-  if (text === null) return fail("The endpoint response exceeded the 4 MiB limit.");
+  if (text === null) return fail("responseTooLarge");
 
   if (response.status === 401 || response.status === 403) {
-    return fail(`The endpoint rejected the API key (HTTP ${response.status}). Check the API Key.`);
+    return fail("keyRejected", { status: String(response.status) });
   }
   if (!response.ok) {
     const summary = errorBodySummary(text);
     const status = `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;
-    return fail(`The endpoint returned an error (${status})${summary ? `: ${summary}` : ""}`);
+    return fail("upstreamError", { status, summary: summary ? `: ${summary}` : "" });
   }
 
   let payload: unknown;
   try {
     payload = JSON.parse(text);
   } catch {
-    return fail("The endpoint did not return JSON. Enter model IDs manually instead.");
+    return fail("notJson");
   }
   const models = parseDiscoveredModels(input.api, payload);
-  if (models === null) return fail("The endpoint did not list any models. Enter model IDs manually instead.");
+  if (models === null) return fail("noModels");
   return { ok: true, models };
 }

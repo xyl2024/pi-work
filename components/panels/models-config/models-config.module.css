@@ -380,7 +380,7 @@
   font-weight: 600;
 }
 
-.discoverError {
+.discoverRow {
   display: flex;
   align-items: center;
   gap: 10px;
