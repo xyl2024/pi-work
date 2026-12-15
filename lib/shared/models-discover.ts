@@ -131,6 +131,7 @@ export function parseDiscoveredModels(api: ModelApiFormat, payload: unknown): Di
 
 export interface DiscoverCandidate extends DiscoveredModel {
   configured: boolean;
+  local: boolean;
 }
 
 export function discoverCandidates(
@@ -139,10 +140,10 @@ export function discoverCandidates(
 ): DiscoverCandidate[] {
   const configuredIds = new Set(current.map((model) => model.id));
   const discoveredIds = new Set(discovered.map((model) => model.id));
-  const listed = discovered.map((model) => ({ ...model, configured: configuredIds.has(model.id) }));
+  const listed = discovered.map((model) => ({ ...model, configured: configuredIds.has(model.id), local: false }));
   const extra = current
     .filter((model) => !discoveredIds.has(model.id))
-    .map((model) => ({ id: model.id, name: model.name?.trim() || model.id, configured: true }));
+    .map((model) => ({ id: model.id, name: model.name?.trim() || model.id, configured: true, local: true }));
   return [...listed, ...extra];
 }
 
@@ -150,8 +151,9 @@ export function withDiscoveredSelection(
   current: readonly ModelEntry[],
   discovered: readonly DiscoveredModel[],
   checkedIds: Iterable<string>,
+  lockedIds: Iterable<string> = [],
 ): ModelEntry[] {
-  const checked = new Set(checkedIds);
+  const checked = new Set([...checkedIds, ...lockedIds]);
   const kept = current.filter((model) => checked.has(model.id));
   const configuredIds = new Set(current.map((model) => model.id));
   const added = discovered

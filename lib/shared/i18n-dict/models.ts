@@ -34,6 +34,7 @@ export const models = {
   "At runtime, pi-coding-agent loads the bundled static catalog. An optional refresh can fetch newer entries from pi.dev and cache them in ~/.pi/agent/models-store.json.":
     "运行时，pi-coding-agent 会加载随 SDK 发布的静态目录；可选的刷新操作会从 pi.dev 获取更新条目，并缓存到 ~/.pi/agent/models-store.json。",
   "Available models": "可用模型",
+  "From local config": "来自本地配置",
   "Takes effect immediately — no save needed": "此项立即生效，无需点击保存",
   "Code copied": "已复制代码",
   "All model data": "所有模型数据",

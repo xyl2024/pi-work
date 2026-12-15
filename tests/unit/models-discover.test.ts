@@ -162,12 +162,27 @@ describe("discover selection", () => {
     { id: "bare", name: "bare" },
   ];
 
-  it("lists discovered models first and appends configured ones the endpoint forgot", () => {
-    expect(discoverCandidates(current, discovered).map((item) => `${item.id}:${item.configured}`)).toEqual([
-      "kept:true",
-      "fresh:false",
-      "bare:false",
-      "mine:true",
+  it("lists discovered models first and appends configured ones the endpoint forgot as local", () => {
+    expect(
+      discoverCandidates(current, discovered).map((item) => `${item.id}:${item.configured}:${item.local}`),
+    ).toEqual(["kept:true:false", "fresh:false:false", "bare:false:false", "mine:true:true"]);
+  });
+
+  it("names local entries from the draft and falls back to the id", () => {
+    const local = discoverCandidates([{ id: "named", name: "Draft Name" }, { id: "anonymous" }], []);
+    expect(local.map((item) => `${item.id}:${item.name}`)).toEqual(["named:Draft Name", "anonymous:anonymous"]);
+  });
+
+  it("keeps locked entries even when their checkbox was not reported as checked", () => {
+    expect(withDiscoveredSelection(current, discovered, ["kept"], ["mine"]).map((model) => model.id)).toEqual([
+      "mine",
+      "kept",
+    ]);
+  });
+
+  it("adds a locked discovered model that is not configured yet", () => {
+    expect(withDiscoveredSelection([], discovered, [], ["fresh", "unknown"]).map((model) => model.id)).toEqual([
+      "fresh",
     ]);
   });
 

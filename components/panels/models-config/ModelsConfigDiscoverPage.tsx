@@ -27,6 +27,9 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
   const [phase, setPhase] = useState<DiscoverPhase>({ phase: "loading" });
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const lockedId = view.defaultModel?.provider === providerName ? view.defaultModel.modelId : null;
+  const isLocked = (id: string) => lockedId === id;
+  const isChecked = (id: string) => isLocked(id) || selected.has(id);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +56,9 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
   const visible = candidates.filter(
     (candidate) => !needle || `${candidate.name} ${candidate.id}`.toLowerCase().includes(needle),
   );
+  const checkedCount = candidates.filter((candidate) => isChecked(candidate.id)).length;
   const toggle = (id: string) => {
+    if (isLocked(id)) return;
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -88,9 +93,9 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
               type="button"
               className={`${styles.button} ${styles.primary}`}
               onClick={apply}
-              disabled={phase.phase !== "ready" || selected.size === 0}
+              disabled={phase.phase !== "ready" || checkedCount === 0}
             >
-              {t("Use {n} models", { n: selected.size })}
+              {t("Use {n} models", { n: checkedCount })}
             </button>
           </div>
         </div>
@@ -113,10 +118,18 @@ export function ModelsConfigDiscoverPage({ providerName }: { providerName: strin
                 className={styles.convertRow}
                 data-model-id={candidate.id}
                 data-configured={candidate.configured ? "true" : undefined}
+                data-local={candidate.local ? "true" : undefined}
+                data-locked={isLocked(candidate.id) ? "true" : undefined}
               >
-                <input type="checkbox" checked={selected.has(candidate.id)} onChange={() => toggle(candidate.id)} />
+                <input
+                  type="checkbox"
+                  checked={isChecked(candidate.id)}
+                  disabled={isLocked(candidate.id)}
+                  onChange={() => toggle(candidate.id)}
+                />
                 <span className={styles.convertName}>{candidate.name}</span>
                 <span className={styles.convertId}>{candidate.id}</span>
+                {candidate.local && <span className={styles.convertLocal}>{t("From local config")}</span>}
               </label>
             ))}
           </div>

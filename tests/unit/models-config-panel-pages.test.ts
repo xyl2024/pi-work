@@ -187,6 +187,26 @@ describe("discovering available models", () => {
     });
   });
 
+  it("keeps the default model entry even when it was not checked", () => {
+    addModelsConfigCustomProvider();
+    updateModelsConfigProvider("new-provider", {
+      api: "openai-completions",
+      models: [
+        { id: "default-one", name: "Default One" },
+        { id: "other", name: "Other" },
+      ],
+    });
+    modelsConfigPanel.patch({ defaultModel: { provider: "new-provider", modelId: "default-one" } });
+    openModelsConfigDiscover("new-provider");
+
+    applyModelsConfigDiscoveredModels("new-provider", [{ id: "fresh", name: "Fresh" }], ["other"]);
+
+    expect(modelsConfigPanel.get().config.providers?.["new-provider"]?.models?.map((model) => model.id)).toEqual([
+      "default-one",
+      "other",
+    ]);
+  });
+
   it("leaves the draft alone when the candidate page is dismissed", () => {
     addModelsConfigCustomProvider();
     updateModelsConfigProvider("new-provider", {

@@ -599,7 +599,8 @@ export function applyModelsConfigDiscoveredModels(
   const state = modelsConfigPanel.get();
   const provider = state.config.providers?.[providerName];
   if (!provider) return;
-  const models = withDiscoveredSelection(provider.models ?? [], discovered, checkedModelIds);
+  const lockedIds = state.defaultModel?.provider === providerName ? [state.defaultModel.modelId] : [];
+  const models = withDiscoveredSelection(provider.models ?? [], discovered, checkedModelIds, lockedIds);
   modelsConfigPanel.patch(
     draftEdit({
       config: withProvider(state.config, providerName, { ...provider, models: models.length ? models : undefined }),
