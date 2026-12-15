@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   discoverCandidates,
   discoverEndpoint,
+  discoverPreflight,
+  discoverPreflightMessage,
   isModelApiFormat,
   parseDiscoveredModels,
   withDiscoveredSelection,
@@ -51,6 +53,43 @@ describe("discover endpoint mapping", () => {
     expect(isModelApiFormat("google-generative-ai")).toBe(true);
     expect(isModelApiFormat("azure-openai")).toBe(false);
     expect(isModelApiFormat(undefined)).toBe(false);
+  });
+});
+
+describe("discover preflight", () => {
+  it("accepts a complete draft endpoint and returns the trimmed values", () => {
+    expect(
+      discoverPreflight({ api: "openai-completions", baseUrl: " https://gw.example.com/v1 ", apiKey: "sk-1" }),
+    ).toEqual({ ok: true, api: "openai-completions", baseUrl: "https://gw.example.com/v1", apiKey: "sk-1" });
+  });
+
+  it("asks for the base url and api format when either is missing", () => {
+    for (const input of [
+      {},
+      { api: "openai-completions" },
+      { baseUrl: "https://gw.example.com/v1" },
+      { api: "  ", baseUrl: "https://gw.example.com/v1" },
+      { api: "openai-completions", baseUrl: "  " },
+    ]) {
+      const result = discoverPreflight(input);
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.issue).toBe("missingEndpoint");
+      expect(result.ok ? "" : discoverPreflightMessage(result)).toBe("Base URL and API format are required");
+    }
+  });
+
+  it("names the unsupported api format", () => {
+    const result = discoverPreflight({ api: "azure", baseUrl: "https://gw.example.com/v1", apiKey: "sk-1" });
+    expect(result.ok ? null : result.issue).toBe("unsupportedApi");
+    expect(result.ok ? "" : discoverPreflightMessage(result)).toBe("Unsupported API format: azure");
+  });
+
+  it("rejects a blank or missing api key", () => {
+    for (const apiKey of [undefined, "", "   "]) {
+      const result = discoverPreflight({ api: "openai-completions", baseUrl: "https://gw.example.com/v1", apiKey });
+      expect(result.ok ? null : result.issue).toBe("emptyApiKey");
+      expect(result.ok ? "" : discoverPreflightMessage(result)).toBe("API key is empty");
+    }
   });
 });
 

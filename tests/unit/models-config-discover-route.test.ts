@@ -114,6 +114,14 @@ describe("POST /api/models-config/discover", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("rejects a failing shell command key before calling upstream", async () => {
+    const calls = stubFetch(() => new Response("{}", { status: 200 }));
+    const response = await postDiscover({ ...validBody, apiKey: "!exit 3" });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toMatch(/command/i);
+    expect(calls).toHaveLength(0);
+  });
+
   it("asks the user to check the API key on 401 and 403", async () => {
     for (const status of [401, 403]) {
       stubFetch(() => new Response(`invalid key ${SECRET}`, { status }));

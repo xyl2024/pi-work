@@ -587,8 +587,17 @@ export function openModelsConfigFillModel(providerName: string, index: number): 
 }
 
 export function openModelsConfigDiscover(providerName: string): void {
-  openPanelPage({ kind: "discover", providerName });
-  modelsConfigPanel.patch({ rawEdit: null });
+  const top = modelsConfigPanel.currentPage();
+  const pages: ModelsConfigPage[] = [MODELS_CONFIG_ROOT_PAGE];
+  if (top.kind === "provider") pages.push(top);
+  pages.push({ kind: "discover", providerName });
+  const current = modelsConfigPanel.get().selected;
+  modelsConfigPanel.patch({
+    selected: { name: providerName, kind: current?.kind ?? "custom" },
+    rawEdit: null,
+    providerRawEdit: null,
+  });
+  replacePages(pages);
 }
 
 export function applyModelsConfigDiscoveredModels(

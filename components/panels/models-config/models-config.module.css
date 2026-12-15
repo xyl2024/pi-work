@@ -380,3 +380,8 @@
   align-items: center;
   gap: 10px;
 }
+.formError {
+  color: var(--error);
+  font-size: 11px;
+  line-height: 1.45;
+}

@@ -20,6 +20,47 @@ export function isModelApiFormat(value: unknown): value is ModelApiFormat {
   return typeof value === "string" && (MODEL_API_FORMATS as readonly string[]).includes(value);
 }
 
+export type DiscoverPreflightIssue = "missingEndpoint" | "unsupportedApi" | "emptyApiKey";
+
+export const DISCOVER_PREFLIGHT_TEXT: Record<DiscoverPreflightIssue, string> = {
+  missingEndpoint: "Base URL and API format are required",
+  unsupportedApi: "Unsupported API format: {api}",
+  emptyApiKey: "API key is empty",
+};
+
+export type DiscoverPreflightFailure = {
+  ok: false;
+  issue: DiscoverPreflightIssue;
+  params: Record<string, string>;
+};
+
+export type DiscoverPreflightResult =
+  { ok: true; api: ModelApiFormat; baseUrl: string; apiKey: string } | DiscoverPreflightFailure;
+
+function trimmedString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function discoverPreflight(input: {
+  api?: unknown;
+  baseUrl?: unknown;
+  apiKey?: unknown;
+}): DiscoverPreflightResult {
+  const api = trimmedString(input.api);
+  const baseUrl = trimmedString(input.baseUrl);
+  if (!api || !baseUrl) return { ok: false, issue: "missingEndpoint", params: {} };
+  if (!isModelApiFormat(api)) return { ok: false, issue: "unsupportedApi", params: { api } };
+  const apiKey = typeof input.apiKey === "string" ? input.apiKey : "";
+  if (!apiKey.trim()) return { ok: false, issue: "emptyApiKey", params: {} };
+  return { ok: true, api, baseUrl, apiKey };
+}
+
+export function discoverPreflightMessage(failure: DiscoverPreflightFailure): string {
+  return DISCOVER_PREFLIGHT_TEXT[failure.issue].replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in failure.params ? failure.params[name] : match,
+  );
+}
+
 function trimBaseUrl(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, "");
 }
