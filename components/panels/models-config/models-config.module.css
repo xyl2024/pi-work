@@ -369,8 +369,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.convertLocal {
+  color: var(--text-dim);
+  font-size: 12px;
+  flex: none;
+}
 
 .convertAll {
   border-bottom: 1px solid var(--border-soft);
   font-weight: 600;
+}
+
+.discoverRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.formError {
+  color: var(--error);
+  font-size: 11px;
+  line-height: 1.45;
 }

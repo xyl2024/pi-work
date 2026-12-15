@@ -16,6 +16,7 @@ vi.mock("@/lib/client/oauth-login-store", () => ({
 
 import {
   addModelsConfigCustomProvider,
+  applyModelsConfigDiscoveredModels,
   clearModelsConfigProvider,
   fillModelsConfigModelFromCatalog,
   modelsConfigPanel,
@@ -23,12 +24,16 @@ import {
   openModelsConfigAddProvider,
   openModelsConfigApiKey,
   openModelsConfigCatalog,
+  openModelsConfigDiscover,
   openModelsConfigFillModel,
   openModelsConfigModel,
   openModelsConfigOAuth,
+  openModelsConfigProviderForm,
   selectModelsConfigProvider,
   setModelsConfigProviderFilter,
+  updateModelsConfigProvider,
 } from "@/lib/client/models-config-panel";
+import { modelsConfigPageTitleKey } from "@/lib/shared/models-config";
 
 const root = { kind: "root" } as const;
 
@@ -143,5 +148,92 @@ describe("models config browse state", () => {
     expect(modelsConfigPanel.get()).toMatchObject({
       selected: { name: "anthropic", kind: "apiKey" },
     });
+  });
+});
+
+describe("discovering available models", () => {
+  it("stacks the candidate page and titles it", () => {
+    openModelsConfigDiscover("new-provider");
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "discover", providerName: "new-provider" }]);
+    expect(modelsConfigPageTitleKey({ kind: "discover", providerName: "new-provider" })).toBe("Fetch available models");
+  });
+
+  it("stacks the candidate page on top of the form that opened it and returns there", () => {
+    openModelsConfigProviderForm("new-provider");
+    openModelsConfigDiscover("new-provider");
+
+    expect(modelsConfigPanel.pages()).toEqual([
+      root,
+      { kind: "provider", name: "new-provider" },
+      { kind: "discover", providerName: "new-provider" },
+    ]);
+
+    modelsConfigPanel.back();
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "provider", name: "new-provider" }]);
+  });
+
+  it("merges the checked candidates into the draft and returns to the form it was opened from", () => {
+    openModelsConfigProviderForm("new-provider");
+    updateModelsConfigProvider("new-provider", {
+      api: "openai-completions",
+      baseUrl: "https://gw.example.test/v1",
+      models: [{ id: "mine", name: "Mine", reasoning: true }],
+    });
+    openModelsConfigDiscover("new-provider");
+
+    applyModelsConfigDiscoveredModels(
+      "new-provider",
+      [
+        { id: "fresh", name: "Fresh", contextWindow: 1000, maxTokens: 100 },
+        { id: "skipped", name: "Skipped" },
+      ],
+      ["mine", "fresh"],
+    );
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "provider", name: "new-provider" }]);
+    expect(modelsConfigPanel.get().config.providers?.["new-provider"]).toEqual({
+      api: "openai-completions",
+      baseUrl: "https://gw.example.test/v1",
+      models: [
+        { id: "mine", name: "Mine", reasoning: true },
+        { id: "fresh", name: "Fresh", contextWindow: 1000, maxTokens: 100 },
+      ],
+    });
+  });
+
+  it("keeps the default model entry even when it was not checked", () => {
+    addModelsConfigCustomProvider();
+    updateModelsConfigProvider("new-provider", {
+      api: "openai-completions",
+      models: [
+        { id: "default-one", name: "Default One" },
+        { id: "other", name: "Other" },
+      ],
+    });
+    modelsConfigPanel.patch({ defaultModel: { provider: "new-provider", modelId: "default-one" } });
+    openModelsConfigDiscover("new-provider");
+
+    applyModelsConfigDiscoveredModels("new-provider", [{ id: "fresh", name: "Fresh" }], ["other"]);
+
+    expect(modelsConfigPanel.get().config.providers?.["new-provider"]?.models?.map((model) => model.id)).toEqual([
+      "default-one",
+      "other",
+    ]);
+  });
+
+  it("leaves the draft alone when the candidate page is dismissed", () => {
+    openModelsConfigProviderForm("new-provider");
+    updateModelsConfigProvider("new-provider", {
+      api: "openai-completions",
+      models: [{ id: "mine", name: "Mine" }],
+    });
+    openModelsConfigDiscover("new-provider");
+
+    modelsConfigPanel.back();
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "provider", name: "new-provider" }]);
+    expect(modelsConfigPanel.get().config.providers?.["new-provider"]?.models).toEqual([{ id: "mine", name: "Mine" }]);
   });
 });

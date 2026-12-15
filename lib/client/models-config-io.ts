@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  isDiscoverProblemCode,
+  type DiscoveredModel,
+  type DiscoverModelsInput,
+  type DiscoverProblem,
+} from "@/lib/shared/models-discover";
 import type { ApiKeyProvider, ModelsJson, OAuthProvider } from "@/lib/shared/models-config";
 
 const savedListeners = new Set<() => void>();
@@ -70,4 +76,32 @@ export async function fetchApiKeyProviders(): Promise<ApiKeyProvider[]> {
   const res = await fetch("/api/auth/all-providers");
   const body = (await res.json()) as { providers?: ApiKeyProvider[] };
   return body.providers ?? [];
+}
+
+export type DiscoverModelsOutcome = { ok: true; models: DiscoveredModel[] } | { ok: false; problem: DiscoverProblem };
+
+export async function discoverModels(input: DiscoverModelsInput): Promise<DiscoverModelsOutcome> {
+  let res: Response;
+  try {
+    res = await fetch("/api/models-config/discover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      problem: { code: "unreachable", params: { reason: error instanceof Error ? error.message : String(error) } },
+    };
+  }
+  const body = (await res.json().catch(() => ({}))) as {
+    models?: DiscoveredModel[];
+    code?: unknown;
+    params?: Record<string, string>;
+  };
+  if (!res.ok || !Array.isArray(body.models)) {
+    if (isDiscoverProblemCode(body.code)) return { ok: false, problem: { code: body.code, params: body.params } };
+    return { ok: false, problem: { code: "requestFailed", params: { status: String(res.status) } } };
+  }
+  return { ok: true, models: body.models };
 }

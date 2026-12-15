@@ -8,7 +8,8 @@ export type ModelsConfigPage =
   | { kind: "catalog" }
   | { kind: "addProvider" }
   | { kind: "addModelName"; providerName: string }
-  | { kind: "fillModel"; providerName: string; index: number };
+  | { kind: "fillModel"; providerName: string; index: number }
+  | { kind: "discover"; providerName: string };
 
 export type ModelsConfigFormPage = Exclude<ModelsConfigPage, { kind: "root" }>;
 
@@ -36,6 +37,8 @@ export function modelsConfigPageTitleKey(page: ModelsConfigFormPage): string {
       return "Add model";
     case "fillModel":
       return "Fill from model catalog";
+    case "discover":
+      return "Fetch available models";
   }
 }
 

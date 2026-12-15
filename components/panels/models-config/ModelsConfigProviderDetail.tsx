@@ -14,6 +14,7 @@ import {
   openModelsConfigAddModelName,
   openModelsConfigAddProvider,
   openModelsConfigApiKey,
+  openModelsConfigDiscover,
   openModelsConfigModel,
   openModelsConfigOAuth,
   openModelsConfigProviderForm,
@@ -177,6 +178,13 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                   className={styles.search}
                 />
               )}
+              <button
+                type="button"
+                className={styles.button}
+                onClick={() => openModelsConfigDiscover(selectedProvider)}
+              >
+                {t("Fetch available models")}
+              </button>
               <button
                 type="button"
                 className={`${styles.button} ${styles.primary}`}

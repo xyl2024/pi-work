@@ -42,6 +42,7 @@ import {
 import { registerMainViewLeaveGuard } from "./main-view-leave";
 import type { MainViewSaveState } from "@/lib/shared/main-view-save-phase";
 import { errorMessage } from "@/lib/shared/error-message";
+import { withDiscoveredSelection, type DiscoveredModel } from "@/lib/shared/models-discover";
 import type { ModelsConfigProviderKind } from "@/lib/shared/models-config-filter";
 import type {
   ApiKeyProvider,
@@ -272,6 +273,7 @@ function pageProviderName(page: ModelsConfigPage): string | null {
     case "model":
     case "addModelName":
     case "fillModel":
+    case "discover":
       return page.providerName;
     default:
       return null;
@@ -296,6 +298,7 @@ function renameProviderPage(pages: readonly ModelsConfigPage[], oldName: string,
     if (page.kind === "model" && page.providerName === oldName) return { ...page, providerName: newName };
     if (page.kind === "addModelName" && page.providerName === oldName) return { ...page, providerName: newName };
     if (page.kind === "fillModel" && page.providerName === oldName) return { ...page, providerName: newName };
+    if (page.kind === "discover" && page.providerName === oldName) return { ...page, providerName: newName };
     return page;
   });
 }
@@ -333,11 +336,11 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
     void fetchApiKeyProviders()
       .then((apiKeyProviders) => patch({ apiKeyProviders }))
       .catch(() => {});
-    void fetchAgentDefaultModel()
-      .then((defaultModel) => patch({ defaultModel }))
-      .catch(() => {});
     try {
-      const raw = await fetchModelsConfigPayload();
+      const [raw, defaultModel] = await Promise.all([
+        fetchModelsConfigPayload(),
+        fetchAgentDefaultModel().catch(() => null),
+      ]);
       if (signal.aborted) return;
       const draft = modelsConfigDraftFrom(raw);
       patch({
@@ -345,6 +348,7 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
         loaded: true,
         config: draft.config,
         baseline: draft.baseline,
+        defaultModel,
       });
     } catch (e) {
       if (signal.aborted) return;
@@ -581,6 +585,38 @@ export function openModelsConfigAddModelName(providerName: string): void {
 export function openModelsConfigFillModel(providerName: string, index: number): void {
   openPanelPage({ kind: "fillModel", providerName, index });
   modelsConfigPanel.patch({ rawEdit: null });
+}
+
+export function openModelsConfigDiscover(providerName: string): void {
+  const top = modelsConfigPanel.currentPage();
+  const pages: ModelsConfigPage[] = [MODELS_CONFIG_ROOT_PAGE];
+  if (top.kind === "provider") pages.push(top);
+  pages.push({ kind: "discover", providerName });
+  const current = modelsConfigPanel.get().selected;
+  modelsConfigPanel.patch({
+    selected: { name: providerName, kind: current?.kind ?? "custom" },
+    rawEdit: null,
+    providerRawEdit: null,
+  });
+  replacePages(pages);
+}
+
+export function applyModelsConfigDiscoveredModels(
+  providerName: string,
+  discovered: readonly DiscoveredModel[],
+  checkedModelIds: readonly string[],
+): void {
+  const state = modelsConfigPanel.get();
+  const provider = state.config.providers?.[providerName];
+  if (!provider) return;
+  const lockedIds = state.defaultModel?.provider === providerName ? [state.defaultModel.modelId] : [];
+  const models = withDiscoveredSelection(provider.models ?? [], discovered, checkedModelIds, lockedIds);
+  modelsConfigPanel.patch(
+    draftEdit({
+      config: withProvider(state.config, providerName, { ...provider, models: models.length ? models : undefined }),
+    }),
+  );
+  modelsConfigPanel.back();
 }
 
 export function addModelsConfigCustomProvider(): void {
