@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ProviderFields } from "@/components/settings/models-config/ProviderFields";
 import { AdvancedSettings } from "@/components/settings/models-config/AdvancedSettings";
@@ -8,6 +9,7 @@ import {
   applyModelsConfigProviderRawEdit,
   beginModelsConfigProviderRawEdit,
   cancelModelsConfigProviderRawEdit,
+  openModelsConfigDiscover,
   renameModelsConfigProvider,
   selectModelsConfigProblem,
   updateModelsConfigProvider,
@@ -16,6 +18,7 @@ import {
 } from "@/lib/client/models-config-panel";
 import { modelsConfigProblemText } from "@/lib/client/models-config-problem-text";
 import { modelsConfigProblem } from "@/lib/shared/models-config-draft";
+import { DISCOVER_PREFLIGHT_TEXT, discoverPreflight } from "@/lib/shared/models-discover";
 import type { ProviderEntry } from "@/lib/shared/models-config";
 import styles from "./models-config.module.css";
 
@@ -26,6 +29,13 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
   const { view: state } = useModelsConfigPanel();
   const { config, providerNames } = state;
   const provider = config.providers?.[name];
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const endpointKey = `${provider?.api ?? ""}\n${provider?.baseUrl ?? ""}\n${provider?.apiKey ?? ""}`;
+
+  useEffect(() => {
+    setDiscoverError(null);
+  }, [endpointKey]);
+
   if (!provider) return null;
 
   const providerRawEdit = state.providerRawEdit?.providerName === name ? state.providerRawEdit : null;
@@ -44,6 +54,19 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
     updateModelsConfigProvider(name, { ...provider, [field]: next } as ProviderEntry);
   };
 
+  const fetchAvailableModels = () => {
+    const preflight = discoverPreflight({
+      api: provider.api,
+      baseUrl: provider.baseUrl,
+      apiKey: provider.apiKey,
+    });
+    if (!preflight.ok) {
+      setDiscoverError(t(DISCOVER_PREFLIGHT_TEXT[preflight.issue], preflight.params));
+      return;
+    }
+    openModelsConfigDiscover(name);
+  };
+
   return (
     <div className={styles.formPage}>
       <section className={styles.formSection}>
@@ -54,6 +77,16 @@ export function ModelsConfigProviderFormPage({ name }: { name: string }) {
           onRename={(nextName) => renameModelsConfigProvider(name, nextName)}
           nameError={nameError}
         />
+        <div className={styles.discoverError}>
+          <button type="button" className={styles.button} onClick={fetchAvailableModels}>
+            {t("Fetch available models")}
+          </button>
+          {discoverError && (
+            <span role="alert" className={styles.formError}>
+              {discoverError}
+            </span>
+          )}
+        </div>
       </section>
 
       <details className={styles.formSection} open>

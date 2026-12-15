@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveConfigValue } from "@/lib/server/config-value";
 import { discoverModelsUpstream } from "@/lib/server/models-discover";
-import { isModelApiFormat } from "@/lib/shared/models-discover";
+import { discoverPreflight, discoverPreflightMessage } from "@/lib/shared/models-discover";
 
 export const dynamic = "force-dynamic";
 
@@ -17,16 +17,17 @@ export async function POST(request: Request) {
     return reject("Invalid JSON");
   }
   const { api, baseUrl, apiKey } = (body ?? {}) as Record<string, unknown>;
-  if (typeof baseUrl !== "string" || !baseUrl.trim()) return reject("api and baseUrl are required");
-  if (typeof api !== "string" || !api.trim()) return reject("api and baseUrl are required");
-  if (!isModelApiFormat(api)) return reject(`Unsupported API format: ${api}`);
-  if (typeof apiKey !== "string" || !apiKey.trim()) return reject("API key is empty");
+  const preflight = discoverPreflight({ api, baseUrl, apiKey });
+  if (!preflight.ok) return reject(discoverPreflightMessage(preflight));
 
-  const resolved = resolveConfigValue(apiKey);
+  const resolved = resolveConfigValue(preflight.apiKey);
   if (!resolved.ok) return reject(resolved.error);
-  if (!resolved.value.trim()) return reject("API key is empty");
+  if (!resolved.value.trim()) return reject(discoverPreflightMessage({ ok: false, issue: "emptyApiKey", params: {} }));
 
-  const result = await discoverModelsUpstream({ api, baseUrl, apiKey: resolved.value.trim() }, request.signal);
+  const result = await discoverModelsUpstream(
+    { api: preflight.api, baseUrl: preflight.baseUrl, apiKey: resolved.value.trim() },
+    request.signal,
+  );
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }

@@ -28,6 +28,7 @@ import {
   openModelsConfigFillModel,
   openModelsConfigModel,
   openModelsConfigOAuth,
+  openModelsConfigProviderForm,
   selectModelsConfigProvider,
   setModelsConfigProviderFilter,
   updateModelsConfigProvider,
@@ -158,8 +159,23 @@ describe("discovering available models", () => {
     expect(modelsConfigPageTitleKey({ kind: "discover", providerName: "new-provider" })).toBe("Fetch available models");
   });
 
-  it("merges the checked candidates into the draft and returns to the browse page", () => {
-    addModelsConfigCustomProvider();
+  it("stacks the candidate page on top of the form that opened it and returns there", () => {
+    openModelsConfigProviderForm("new-provider");
+    openModelsConfigDiscover("new-provider");
+
+    expect(modelsConfigPanel.pages()).toEqual([
+      root,
+      { kind: "provider", name: "new-provider" },
+      { kind: "discover", providerName: "new-provider" },
+    ]);
+
+    modelsConfigPanel.back();
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "provider", name: "new-provider" }]);
+  });
+
+  it("merges the checked candidates into the draft and returns to the form it was opened from", () => {
+    openModelsConfigProviderForm("new-provider");
     updateModelsConfigProvider("new-provider", {
       api: "openai-completions",
       baseUrl: "https://gw.example.test/v1",
@@ -176,7 +192,7 @@ describe("discovering available models", () => {
       ["mine", "fresh"],
     );
 
-    expect(modelsConfigPanel.pages()).toEqual([root]);
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "provider", name: "new-provider" }]);
     expect(modelsConfigPanel.get().config.providers?.["new-provider"]).toEqual({
       api: "openai-completions",
       baseUrl: "https://gw.example.test/v1",
@@ -188,7 +204,7 @@ describe("discovering available models", () => {
   });
 
   it("leaves the draft alone when the candidate page is dismissed", () => {
-    addModelsConfigCustomProvider();
+    openModelsConfigProviderForm("new-provider");
     updateModelsConfigProvider("new-provider", {
       api: "openai-completions",
       models: [{ id: "mine", name: "Mine" }],
@@ -197,7 +213,7 @@ describe("discovering available models", () => {
 
     modelsConfigPanel.back();
 
-    expect(modelsConfigPanel.pages()).toEqual([root]);
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "provider", name: "new-provider" }]);
     expect(modelsConfigPanel.get().config.providers?.["new-provider"]?.models).toEqual([{ id: "mine", name: "Mine" }]);
   });
 });
