@@ -25,6 +25,7 @@ import { ModelsConfigConvertPage } from "./models-config/ModelsConfigConvertPage
 import { ModelsConfigAddProviderPage } from "./models-config/ModelsConfigAddProviderPage";
 import { ModelsConfigAddModelNamePage } from "./models-config/ModelsConfigAddModelNamePage";
 import { ModelsConfigFillModelPage } from "./models-config/ModelsConfigFillModelPage";
+import { ModelsConfigDiscoverPage } from "./models-config/ModelsConfigDiscoverPage";
 import { ModelsConfigCatalogPage } from "./models-config/ModelsConfigCatalogPage";
 import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
 import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
@@ -134,5 +135,7 @@ function renderForm(page: ModelsConfigFormPage) {
           index={page.index}
         />
       );
+    case "discover":
+      return <ModelsConfigDiscoverPage key={page.providerName} providerName={page.providerName} />;
   }
 }

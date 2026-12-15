@@ -374,3 +374,9 @@
   border-bottom: 1px solid var(--border-soft);
   font-weight: 600;
 }
+
+.discoverError {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

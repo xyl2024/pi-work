@@ -1,5 +1,6 @@
 "use client";
 
+import type { DiscoveredModel } from "@/lib/shared/models-discover";
 import type { ApiKeyProvider, ModelsJson, OAuthProvider } from "@/lib/shared/models-config";
 
 const savedListeners = new Set<() => void>();
@@ -70,4 +71,25 @@ export async function fetchApiKeyProviders(): Promise<ApiKeyProvider[]> {
   const res = await fetch("/api/auth/all-providers");
   const body = (await res.json()) as { providers?: ApiKeyProvider[] };
   return body.providers ?? [];
+}
+
+export interface DiscoverModelsInput {
+  api: string;
+  baseUrl: string;
+  apiKey: string;
+}
+
+export type DiscoverModelsOutcome = { ok: true; models: DiscoveredModel[] } | { ok: false; error: string };
+
+export async function discoverModels(input: DiscoverModelsInput): Promise<DiscoverModelsOutcome> {
+  const res = await fetch("/api/models-config/discover", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = (await res.json().catch(() => ({}))) as { models?: DiscoveredModel[]; error?: string };
+  if (!res.ok || !Array.isArray(body.models)) {
+    return { ok: false, error: body.error ?? `HTTP ${res.status}` };
+  }
+  return { ok: true, models: body.models };
 }
