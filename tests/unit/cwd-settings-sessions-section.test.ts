@@ -43,8 +43,14 @@ function row(id: string, name: string, extra: Partial<SessionSearchPagedResult> 
   };
 }
 
-function pageBody(sessions: SessionSearchPagedResult[], nextCursor: string | null = null): string {
+function pageBody(sessions: unknown[], nextCursor: string | null = null): string {
   return JSON.stringify({ sessions, nextCursor });
+}
+
+function rowWithoutSnippet(id: string, name: string): Record<string, unknown> {
+  const data: Record<string, unknown> = { ...row(id, name) };
+  delete data.snippet;
+  return data;
 }
 
 let container: HTMLDivElement;
@@ -65,7 +71,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function stubFetch(handler: (url: string) => Response): void {
+function stubFetch(handler: (url: string) => Response | Promise<Response>): void {
   vi.stubGlobal("fetch", async (url: string) => {
     requested.push(url);
     return handler(url);
@@ -182,5 +188,30 @@ describe("cwd settings sessions section", () => {
     });
 
     expect(requested.at(-1)).toContain("q=needle");
+  });
+
+  it("keeps rendering while the first search request is still pending", async () => {
+    stubFetch((url) => {
+      if (url.includes("q=")) return new Promise<Response>(() => {});
+      return new Response(pageBody([rowWithoutSnippet("s1", "First session")]), { status: 200 });
+    });
+
+    await renderSection();
+    expect(text()).toContain("First session");
+
+    const input = container.querySelector("input");
+    if (!input) throw new Error("no search input");
+
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(input, "needle");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 260));
+    });
+
+    expect(text()).toContain("Loading sessions...");
   });
 });

@@ -50,7 +50,8 @@ function relativeTime(modified: string, t: Translate): string {
   return t("{n} days ago", { n: Math.floor(elapsed / 86_400_000) });
 }
 
-function snippetParts(snippet: string): { text: string; match: boolean }[] {
+function snippetParts(snippet: string | undefined): { text: string; match: boolean }[] {
+  if (!snippet) return [];
   const parts: { text: string; match: boolean }[] = [];
   let rest = snippet;
   while (rest.length > 0) {
