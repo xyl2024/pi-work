@@ -52,13 +52,12 @@ describe("modelCapabilities", () => {
     expect(modelCapabilities({ id: "m", reasoning: true, input: ["text", "image"], api: "openai-responses" })).toEqual([
       "Reasoning",
       "Image input",
-      "API override",
     ]);
   });
 
   it("is empty for a model with no declared capability", () => {
     expect(modelCapabilities({ id: "m" })).toEqual([]);
-    expect(modelCapabilities({ id: "m", input: ["text"], api: "   " })).toEqual([]);
+    expect(modelCapabilities({ id: "m", input: ["text"], api: "openai-responses" })).toEqual([]);
   });
 });
 
@@ -112,8 +111,7 @@ describe("modelTableRow", () => {
       subtitle: "claude-3-5-sonnet",
       capabilities: [],
       context: "—",
-      inputPrice: "—",
-      outputPrice: "—",
+      price: "—",
     });
   });
 
@@ -135,13 +133,18 @@ describe("modelTableRow", () => {
     });
   });
 
-  it("carries context and input / output prices into the row", () => {
+  it("carries context and the input / output price into the row", () => {
     expect(
       modelTableRow({
         id: "gpt-4o",
         contextWindow: 128_000,
         cost: { input: 2.5, output: 10, cacheRead: 1, cacheWrite: 0 },
       }),
-    ).toMatchObject({ context: "125K", inputPrice: "$2.5", outputPrice: "$10" });
+    ).toMatchObject({ context: "125K", price: "$2.5 / $10" });
+  });
+
+  it("keeps a missing half of the price visible", () => {
+    expect(modelTableRow({ id: "gpt-4o", cost: { input: 2.5 } })).toMatchObject({ price: "$2.5 / —" });
+    expect(modelTableRow({ id: "gpt-4o", cost: { output: 10 } })).toMatchObject({ price: "— / $10" });
   });
 });

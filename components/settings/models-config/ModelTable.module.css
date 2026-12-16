@@ -111,6 +111,7 @@
 .removeButton,
 .testButton,
 .defaultButton,
+.editButton,
 .defaultMark {
   display: inline-flex;
   align-items: center;
@@ -123,11 +124,13 @@
   background: none;
   cursor: pointer;
 }
-.defaultButton {
+.defaultButton,
+.editButton {
   color: var(--text-muted);
   margin-right: 4px;
 }
-.defaultButton:hover {
+.defaultButton:hover,
+.editButton:hover {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -149,7 +152,8 @@
 }
 .removeButton:focus-visible,
 .testButton:focus-visible,
-.defaultButton:focus-visible {
+.defaultButton:focus-visible,
+.editButton:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 1px;
 }

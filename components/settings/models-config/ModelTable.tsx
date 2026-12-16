@@ -10,6 +10,7 @@ export interface ModelTableItem {
   key: string;
   model: ModelTableModel;
   onOpen?: () => void;
+  onEdit?: () => void;
   onTest?: () => void;
   onRemove?: () => void;
   onSetDefault?: () => void;
@@ -24,6 +25,7 @@ function unknownClass(value: string): string {
 export function ModelTableRow({
   model,
   onOpen,
+  onEdit,
   onTest,
   onRemove,
   onSetDefault,
@@ -35,6 +37,7 @@ export function ModelTableRow({
 }: {
   model: ModelTableModel;
   onOpen?: () => void;
+  onEdit?: () => void;
   onTest?: () => void;
   onRemove?: () => void;
   onSetDefault?: () => void;
@@ -81,9 +84,37 @@ export function ModelTableRow({
         )}
       </td>
       <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.context)}`}>{row.context}</td>
-      <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.inputPrice)}`}>{row.inputPrice}</td>
-      <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.outputPrice)}`}>{row.outputPrice}</td>
+      <td className={`${styles.cell} ${styles.numeric}${unknownClass(row.price)}`}>{row.price}</td>
       <td className={`${styles.cell} ${styles.actionCell}`}>
+        {onEdit && (
+          <Tooltip content={t("Edit")}>
+            <button
+              type="button"
+              className={styles.editButton}
+              aria-label={t("Edit")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onEdit();
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+          </Tooltip>
+        )}
         {onSetDefault &&
           (isDefault ? (
             <Tooltip content={t("Default model")}>
@@ -219,11 +250,7 @@ export function ModelTable({
               {t("Context")}
             </th>
             <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
-              {t("Input")}
-              <span className={styles.unit}>$/M</span>
-            </th>
-            <th scope="col" className={`${styles.headCell} ${styles.numeric}`}>
-              {t("Output")}
+              {t("Input / Output")}
               <span className={styles.unit}>$/M</span>
             </th>
             <th scope="col" className={`${styles.headCell} ${styles.actionHead}`}>
@@ -243,6 +270,7 @@ export function ModelTable({
                 else rowRefs.current.delete(item.key);
               }}
               onHover={onHoverItem ? () => onHoverItem(item) : undefined}
+              onEdit={item.onEdit}
               onTest={item.onTest}
               onRemove={item.onRemove}
               onSetDefault={item.onSetDefault}

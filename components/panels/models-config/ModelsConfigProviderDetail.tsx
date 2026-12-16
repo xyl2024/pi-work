@@ -216,7 +216,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                 items={visible.map(({ model, index }) => ({
                   key: `${selectedProvider}:${index}:${model.id}`,
                   model,
-                  onOpen: () => openModelsConfigModel(selectedProvider, index),
+                  onEdit: () => openModelsConfigModel(selectedProvider, index),
                   isDefault:
                     state.defaultModel?.provider === selectedProvider && state.defaultModel.modelId === model.id,
                   onSetDefault: model.id

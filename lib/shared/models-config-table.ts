@@ -22,8 +22,7 @@ export interface ModelTableRowView {
   subtitle: string | null;
   capabilities: string[];
   context: string;
-  inputPrice: string;
-  outputPrice: string;
+  price: string;
 }
 
 export const UNKNOWN_MODEL_VALUE = "—";
@@ -31,7 +30,6 @@ export const UNKNOWN_MODEL_VALUE = "—";
 export const MODEL_CAPABILITY_LABELS = {
   reasoning: "Reasoning",
   imageInput: "Image input",
-  apiOverride: "API override",
 } as const;
 
 function decimal(value: number): string {
@@ -54,7 +52,6 @@ export function modelCapabilities(model: ModelTableModel): string[] {
   const capabilities: string[] = [];
   if (model.reasoning) capabilities.push(MODEL_CAPABILITY_LABELS.reasoning);
   if (model.input?.includes("image")) capabilities.push(MODEL_CAPABILITY_LABELS.imageInput);
-  if (model.api?.trim()) capabilities.push(MODEL_CAPABILITY_LABELS.apiOverride);
   return capabilities;
 }
 
@@ -67,6 +64,13 @@ export function runtimeModelTableItems(
     .map((model, index) => ({ key: `${providerId}:${index}:${model.id}`, model }));
 }
 
+function formatModelPricePair(input: number | null | undefined, output: number | null | undefined): string {
+  const inputPrice = formatModelPrice(input);
+  const outputPrice = formatModelPrice(output);
+  if (inputPrice === UNKNOWN_MODEL_VALUE && outputPrice === UNKNOWN_MODEL_VALUE) return UNKNOWN_MODEL_VALUE;
+  return `${inputPrice} / ${outputPrice}`;
+}
+
 export function modelTableRow(model: ModelTableModel): ModelTableRowView {
   const name = model.name?.trim() ?? "";
   const id = model.id.trim();
@@ -76,7 +80,6 @@ export function modelTableRow(model: ModelTableModel): ModelTableRowView {
     subtitle: name && id && name !== id ? id : null,
     capabilities: modelCapabilities(model),
     context: formatContextWindow(model.contextWindow),
-    inputPrice: formatModelPrice(model.cost?.input),
-    outputPrice: formatModelPrice(model.cost?.output),
+    price: formatModelPricePair(model.cost?.input, model.cost?.output),
   };
 }

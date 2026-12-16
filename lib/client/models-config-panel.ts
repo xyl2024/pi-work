@@ -42,7 +42,7 @@ import { registerMainViewLeaveGuard } from "./main-view-leave";
 import type { MainViewSaveState } from "@/lib/shared/main-view-save-phase";
 import { errorMessage } from "@/lib/shared/error-message";
 import { withDiscoveredSelection, type DiscoveredModel } from "@/lib/shared/models-discover";
-import type { ModelsConfigProviderKind } from "@/lib/shared/models-config-filter";
+import { modelsConfigProviderSections, type ModelsConfigProviderKind } from "@/lib/shared/models-config-filter";
 import type {
   ApiKeyProvider,
   ModelEntry,
@@ -148,6 +148,19 @@ export function selectModelsConfigChangedProviderNames(state: ModelsConfigViewSt
 
 export function selectModelsConfigChangeCount(state: ModelsConfigViewState): number {
   return selectModelsConfigChangedProviderNames(state).length;
+}
+
+function firstModelsConfigProviderSelection(input: {
+  oauthProviders: readonly OAuthProvider[];
+  apiKeyProviders: readonly ApiKeyProvider[];
+  providers: NonNullable<ModelsJson["providers"]>;
+  providerNames: Record<string, string>;
+}): ModelsConfigProviderSelection | null {
+  for (const section of modelsConfigProviderSections(input)) {
+    const row = section.rows[0];
+    if (row) return { name: row.id, kind: row.kind };
+  }
+  return null;
 }
 
 const AUTOSAVE_DELAY_MS = 800;
@@ -356,28 +369,36 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
     unsubscribeOAuth?.();
     unsubscribeOAuth = null;
   },
-  async load(_key, { patch, signal }) {
+  async load(_key, { get, patch, signal }) {
     cancelModelsConfigAutosave();
+    const current = get();
     patch({ loading: true, loadError: null });
-    void fetchOAuthProviders()
-      .then((oauthProviders) => patch({ oauthProviders }))
-      .catch(() => {});
-    void fetchApiKeyProviders()
-      .then((apiKeyProviders) => patch({ apiKeyProviders }))
-      .catch(() => {});
     try {
-      const [raw, defaultModel] = await Promise.all([
+      const [raw, defaultModel, oauthProviders, apiKeyProviders] = await Promise.all([
         fetchModelsConfigPayload(),
         fetchAgentDefaultModel().catch(() => null),
+        fetchOAuthProviders().catch(() => current.oauthProviders),
+        fetchApiKeyProviders().catch(() => current.apiKeyProviders),
       ]);
       if (signal.aborted) return;
       const draft = modelsConfigDraftFrom(raw);
+      const selected =
+        current.selected ??
+        firstModelsConfigProviderSelection({
+          oauthProviders,
+          apiKeyProviders,
+          providers: draft.config.providers ?? {},
+          providerNames: current.providerNames,
+        });
       patch({
         loading: false,
         loaded: true,
         config: draft.config,
         baseline: draft.baseline,
         defaultModel,
+        oauthProviders,
+        apiKeyProviders,
+        selected,
       });
     } catch (e) {
       if (signal.aborted) return;
