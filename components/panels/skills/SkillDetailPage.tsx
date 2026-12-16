@@ -8,10 +8,13 @@ import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
 import { MarkdownRuntimeProvider } from "@/components/chat/message-view/context";
 import { getParentDirPath } from "@/lib/shared/file-paths";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
+import { IconButton } from "@/components/ui/IconButton";
+import { DownloadIcon } from "@/components/ui/icons";
 import { shortenPath } from "@/lib/client/paths";
+import { errorMessage } from "@/lib/shared/error-message";
 import { groupSkillFiles, stripFrontmatter } from "@/lib/shared/skill-files";
 import { skillGroup, type SkillDetailData } from "@/lib/shared/skills";
-import { fetchSkillDetail } from "@/lib/client/skills-io";
+import { downloadSkillZip, fetchSkillDetail } from "@/lib/client/skills-io";
 import { toggleSkillInvocation, useSkillsPanel } from "@/lib/client/skills-panel";
 import { SkillFileRow } from "./SkillFileRow";
 import { ManualCallBadge } from "./ManualCallBadge";
@@ -21,7 +24,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack?: () => void }) {
   const { t } = useI18n();
   const { view } = useSkillsPanel();
-  const { skills, toggleBusy } = view;
+  const { cwd, skills, toggleBusy } = view;
   const skill = skills.find((candidate) => candidate.filePath === filePath) ?? null;
 
   const [detail, setDetail] = useState<SkillDetailData | null>(null);
@@ -29,6 +32,8 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
   const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +42,7 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
     setLoadError(null);
     setExpandedFiles(new Set());
     setToggleError(null);
+    setExportError(null);
     fetchSkillDetail(filePath)
       .then((data) => {
         if (!cancelled) setDetail(data);
@@ -76,6 +82,19 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
     [filePath],
   );
 
+  const handleExport = useCallback(async () => {
+    if (cwd === null || exportBusy) return;
+    setExportError(null);
+    setExportBusy(true);
+    try {
+      await downloadSkillZip(cwd, filePath);
+    } catch (e) {
+      setExportError(errorMessage(e));
+    } finally {
+      setExportBusy(false);
+    }
+  }, [cwd, exportBusy, filePath]);
+
   const toggleNode = skill ? (
     <ToggleSwitch
       on={!skill.disableModelInvocation}
@@ -84,6 +103,20 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
       label={skill.disableModelInvocation ? t("Enable") : t("Disable")}
     />
   ) : null;
+
+  const actionsNode =
+    skill === null ? null : (
+      <>
+        {toggleNode}
+        <IconButton
+          label={t("Export skill")}
+          size="xs"
+          icon={<DownloadIcon width={14} height={14} aria-hidden="true" />}
+          disabled={cwd === null || exportBusy}
+          onClick={() => void handleExport()}
+        />
+      </>
+    );
 
   const description = detail?.meta.description ?? skill?.description ?? null;
 
@@ -94,7 +127,7 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
         mono
         onBack={onBack ?? null}
         badge={skill?.disableModelInvocation === true ? <ManualCallBadge /> : null}
-        actions={toggleNode}
+        actions={actionsNode}
         meta={
           skill !== null ? (
             <>
@@ -131,6 +164,12 @@ export function SkillDetailPage({ filePath, onBack }: { filePath: string; onBack
         {toggleError && (
           <div style={{ marginBottom: 12, fontSize: 12, color: "var(--error)", wordBreak: "break-word" }}>
             {toggleError}
+          </div>
+        )}
+
+        {exportError && (
+          <div style={{ marginBottom: 12, fontSize: 12, color: "var(--error)", wordBreak: "break-word" }}>
+            {exportError}
           </div>
         )}
 

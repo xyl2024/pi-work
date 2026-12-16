@@ -1,5 +1,7 @@
 "use client";
 
+import { saveBlob } from "./blob-download";
+
 export type RequestBodyDownloadResult = "ok" | "not-recorded" | "failed";
 
 export function parseAttachmentFileName(header: string | null): string | null {
@@ -16,17 +18,6 @@ export function parseAttachmentFileName(header: string | null): string | null {
   }
   const segment = name.split(/[\\/]/).pop()?.trim();
   return segment || null;
-}
-
-function saveBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export async function downloadMessageRequestBody(params: {

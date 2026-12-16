@@ -1,34 +1,18 @@
 import { readFileSync, writeFileSync } from "fs";
 import { NextResponse } from "next/server";
-import { DefaultResourceLoader, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { readConfig, writeConfig } from "@/lib/server/config";
-import { loadPiWorkSkills } from "@/lib/server/pi-work-skills";
+import { loadCwdSkills } from "@/lib/server/skills-loader";
 import { setFrontmatterEntry } from "@/lib/shared/skill-frontmatter";
 import type { Skill, SkillListResponse, SkillToggleRequest, SkillToggleResponse } from "@/lib/shared/skills";
 
 export const dynamic = "force-dynamic";
-
-async function loadSkills(cwd: string) {
-  const loader = new DefaultResourceLoader({
-    cwd,
-    agentDir: getAgentDir(),
-    noExtensions: true,
-    noPromptTemplates: true,
-    noThemes: true,
-    noContextFiles: true,
-  });
-  await loader.reload();
-  return loader.getSkills();
-}
 
 export async function GET(req: Request) {
   const cwd = new URL(req.url).searchParams.get("cwd");
   if (!cwd) return NextResponse.json({ error: "cwd required" }, { status: 400 });
 
   try {
-    const { skills, diagnostics } = await loadSkills(cwd);
-    const piWorkSkills = loadPiWorkSkills().skills;
-    const allSkills = [...skills, ...piWorkSkills];
+    const { skills: allSkills, diagnostics } = await loadCwdSkills(cwd);
     const disabled = new Set(readConfig().disabled_skills[cwd] ?? []);
     const mapped: Skill[] = allSkills.map((skill) => ({
       ...skill,
@@ -49,9 +33,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "cwd, filePath and disableModelInvocation are required" }, { status: 400 });
     }
 
-    const { skills } = await loadSkills(cwd);
-    const piWorkSkills = loadPiWorkSkills().skills;
-    const candidateSkills = [...skills, ...piWorkSkills];
+    const { skills: candidateSkills } = await loadCwdSkills(cwd);
     const loaderSkill = candidateSkills.find((skill) => skill.filePath === filePath);
     if (!loaderSkill) {
       return NextResponse.json({ error: "skill is not loaded for this cwd" }, { status: 404 });

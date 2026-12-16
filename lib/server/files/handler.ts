@@ -174,12 +174,12 @@ export function jsonOk(data: Record<string, unknown>, status = 200): NextRespons
 const DOWNLOAD_ZIP_MAX_BYTES = 100 * 1024 * 1024;
 const DOWNLOAD_ZIP_MAX_FILES = 10000;
 
-function contentDisposition(filename: string): string {
+export function contentDisposition(filename: string): string {
   const fallback = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
-async function buildDirectoryZip(dirPath: string): Promise<ArrayBuffer> {
+export async function buildDirectoryZip(dirPath: string): Promise<ArrayBuffer> {
   const zip = new JSZip();
   let totalBytes = 0;
   let fileCount = 0;

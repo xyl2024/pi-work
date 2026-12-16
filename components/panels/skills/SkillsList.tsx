@@ -2,26 +2,20 @@
 
 import { useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { MainViewHeader } from "@/components/main-view/MainViewHeader";
 import { MainViewList, type MainViewListGroup } from "@/components/main-view/MainViewList";
 import { MainViewListRow } from "@/components/main-view/MainViewListRow";
 import { MainViewContainer } from "@/components/main-view/MainViewContainer";
 import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import { filterSkills, groupSkills } from "@/lib/shared/skills";
-import {
-  reloadSkills,
-  selectSkill,
-  setSkillsQuery,
-  toggleSkillInvocation,
-  useSkillsPanel,
-} from "@/lib/client/skills-panel";
+import { reloadSkills, selectSkill, setSkillsQuery, useSkillsPanel } from "@/lib/client/skills-panel";
 import { ManualCallBadge } from "./ManualCallBadge";
+import { SkillIcon } from "./SkillIcon";
 
 export function SkillsList() {
   const { t } = useI18n();
   const { view } = useSkillsPanel();
-  const { cwd, skills, loaded, loadError, query, selectedFilePath, toggleBusy } = view;
+  const { cwd, skills, loaded, loadError, query, selectedFilePath } = view;
 
   const groups = useMemo(() => groupSkills(filterSkills(skills, query)), [skills, query]);
   const visibleCount = useMemo(() => groups.reduce((total, group) => total + group.skills.length, 0), [groups]);
@@ -37,20 +31,9 @@ export function SkillsList() {
         id={skill.filePath}
         name={skill.name}
         mono
+        leading={<SkillIcon name={skill.name} />}
         tooltip={skill.description || skill.name}
-        trailing={
-          skill.disableModelInvocation ? (
-            <ManualCallBadge />
-          ) : (
-            <ToggleSwitch
-              size="sm"
-              on
-              disabled={toggleBusy.includes(skill.filePath)}
-              label={t("Disable")}
-              onChange={() => void toggleSkillInvocation(skill.filePath, true)}
-            />
-          )
-        }
+        trailing={skill.disableModelInvocation ? <ManualCallBadge /> : null}
       />
     )),
   }));

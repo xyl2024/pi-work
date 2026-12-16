@@ -79,9 +79,9 @@ export function MainViewMasterDetail({
       >
         {stage === "full" ? (
           <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, padding: "12px 16px 0" }}>
-              <MainViewBackButton />
-              {titleKey !== null && (
+            {titleKey !== null && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, padding: "12px 16px 0" }}>
+                <MainViewBackButton />
                 <span
                   style={{
                     fontSize: 14,
@@ -95,8 +95,8 @@ export function MainViewMasterDetail({
                 >
                   {t(titleKey)}
                 </span>
-              )}
-            </div>
+              </div>
+            )}
             <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>{full}</div>
           </div>
         ) : stage === "split" ? (

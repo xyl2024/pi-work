@@ -179,6 +179,7 @@ export const models = {
   "{n} skills": "{n} 个技能",
   "Search skills...": "搜索技能...",
   "Select a skill": "选择一个技能",
+  "Export skill": "导出技能",
 
   "Manual call": "手动调用",
   "This skill sets disable-model-invocation: true in its frontmatter, so pi never lists it in the system prompt. It can still be invoked explicitly via /skill:name.":

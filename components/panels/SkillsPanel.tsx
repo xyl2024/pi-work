@@ -5,7 +5,7 @@ import { clearSkillSelection, skillsPanel, useSkillsPanel } from "@/lib/client/s
 import { MainViewMasterDetail } from "./MainViewMasterDetail";
 import { SkillsList } from "./skills/SkillsList";
 import { SkillDetailPage } from "./skills/SkillDetailPage";
-import { SkillSelectHint } from "./skills/SkillsEmptyStates";
+import { SkillsOverview } from "./skills/SkillsOverview";
 
 export function SkillsPanel({
   cwd,
@@ -25,25 +25,36 @@ export function SkillsPanel({
 
   const { selectedFilePath } = view;
 
-  const renderDetail = (onBack?: () => void) =>
-    selectedFilePath === null ? (
-      <SkillSelectHint />
-    ) : (
-      <SkillDetailPage key={selectedFilePath} filePath={selectedFilePath} onBack={onBack} />
+  if (selectedFilePath === null) {
+    return (
+      <MainViewMasterDetail
+        containerRef={containerRef}
+        titleKey={null}
+        onBack={onExit ?? null}
+        full={<SkillsOverview />}
+        list={null}
+        detail={() => null}
+        hasDetail={false}
+        onClearDetail={clearSkillSelection}
+        onExit={onExit}
+        visible={visible}
+        focusKey=""
+      />
     );
+  }
 
   return (
     <MainViewMasterDetail
       containerRef={containerRef}
       titleKey={null}
-      onBack={null}
+      onBack={clearSkillSelection}
       list={<SkillsList />}
-      detail={renderDetail}
-      hasDetail={selectedFilePath !== null}
+      detail={(onBack) => <SkillDetailPage key={selectedFilePath} filePath={selectedFilePath} onBack={onBack} />}
+      hasDetail
       onClearDetail={clearSkillSelection}
       onExit={onExit}
       visible={visible}
-      focusKey={selectedFilePath ?? ""}
+      focusKey={selectedFilePath}
     />
   );
 }
