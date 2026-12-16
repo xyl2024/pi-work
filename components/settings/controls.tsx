@@ -83,6 +83,7 @@ export function SecretTextInput({
   placeholder,
   mono,
   onKeyDown,
+  onBlur,
   autoComplete = "new-password",
   spellCheck = false,
   style,
@@ -92,6 +93,7 @@ export function SecretTextInput({
   placeholder?: string;
   mono?: boolean;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+  onBlur?: React.FocusEventHandler<HTMLInputElement>;
   autoComplete?: string;
   spellCheck?: boolean;
   style?: CSSProperties;
@@ -112,7 +114,10 @@ export function SecretTextInput({
         name={`api-token-${inputId}`}
         readOnly={!editing}
         onFocus={() => setEditing(true)}
-        onBlur={() => setEditing(false)}
+        onBlur={(e) => {
+          setEditing(false);
+          onBlur?.(e);
+        }}
         data-1p-ignore
         data-lpignore="true"
         autoCapitalize="none"

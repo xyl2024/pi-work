@@ -54,6 +54,7 @@ function seed(): void {
 }
 
 beforeEach(() => {
+  modelsConfigPanel.release();
   vi.mocked(putModelsConfig).mockClear();
   seed();
 });
@@ -74,9 +75,7 @@ describe("deleting a provider waits for confirmation", () => {
     requestModelsConfigProviderDelete("alpha");
     const prompt = selectModelsConfigDeleteConfirm(modelsConfigPanel.get());
     expect(prompt?.titleKey).toBe("Delete provider");
-    expect(prompt?.descriptionKey).toBe(
-      'Delete "{name}" and its {n} model definitions? This takes effect after saving.',
-    );
+    expect(prompt?.descriptionKey).toBe('Delete "{name}" and its {n} model definitions?');
     expect(prompt?.params).toEqual({ name: "alpha", n: 3 });
     expect(prompt?.affectedModelCount).toBe(3);
   });
@@ -105,18 +104,21 @@ describe("deleting a provider waits for confirmation", () => {
     expect(modelsConfigPanel.currentPage()).toEqual({ kind: "provider", name: "alpha" });
   });
 
-  it("deletes the provider from the draft only once confirmed", () => {
+  it("saves the provider deletion right away", async () => {
     openModelsConfigProviderForm("alpha");
     requestModelsConfigProviderDelete("alpha");
     confirmModelsConfigDelete();
+    await vi.waitFor(() => expect(putModelsConfig).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(putModelsConfig).mock.calls[0]![0] as ModelsJson;
+    expect(payload.providers).not.toHaveProperty("alpha");
+    expect(payload.providers).toHaveProperty("beta");
+    await vi.waitFor(() => expect(selectModelsConfigDirty(modelsConfigPanel.get())).toBe(false));
     const state = modelsConfigPanel.get();
     expect(state.pendingDelete).toBeNull();
     expect(state.config.providers).not.toHaveProperty("alpha");
-    expect(state.config.providers).toHaveProperty("beta");
     expect(state.selected).toBeNull();
-    expect(selectModelsConfigChangeCount(state)).toBe(1);
+    expect(selectModelsConfigChangeCount(state)).toBe(0);
     expect(modelsConfigPanel.currentPage().kind).toBe("root");
-    expect(putModelsConfig).not.toHaveBeenCalled();
   });
 });
 
@@ -133,7 +135,7 @@ describe("deleting a model waits for confirmation", () => {
     requestModelsConfigModelDelete("alpha", 0);
     const prompt = selectModelsConfigDeleteConfirm(modelsConfigPanel.get());
     expect(prompt?.titleKey).toBe("Delete model");
-    expect(prompt?.descriptionKey).toBe('Delete model "{name}"? This takes effect after saving.');
+    expect(prompt?.descriptionKey).toBe('Delete model "{name}"?');
     expect(prompt?.params).toEqual({ name: "Alpha One" });
     expect(prompt?.affectedModelCount).toBe(1);
   });
@@ -160,16 +162,30 @@ describe("deleting a model waits for confirmation", () => {
     expect(modelsConfigPanel.pageDepth()).toBe(2);
   });
 
-  it("removes only the confirmed model and updates the change count", () => {
+  it("saves the confirmed deletion right away", async () => {
     openModelsConfigModel("alpha", 1);
     requestModelsConfigModelDelete("alpha", 1);
     confirmModelsConfigDelete();
+    await vi.waitFor(() => expect(putModelsConfig).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(putModelsConfig).mock.calls[0]![0] as ModelsJson;
+    expect(payload.providers?.alpha?.models?.map((model) => model.id)).toEqual(["a-1", "a-3"]);
+    expect(payload.providers?.beta?.models?.map((model) => model.id)).toEqual(["b-1"]);
+    await vi.waitFor(() => expect(selectModelsConfigDirty(modelsConfigPanel.get())).toBe(false));
     const state = modelsConfigPanel.get();
     expect(state.pendingDelete).toBeNull();
     expect(state.config.providers?.alpha?.models?.map((model) => model.id)).toEqual(["a-1", "a-3"]);
-    expect(selectModelsConfigChangeCount(state)).toBe(1);
+    expect(selectModelsConfigChangeCount(state)).toBe(0);
     expect(modelsConfigPanel.currentPage().kind).toBe("root");
-    expect(putModelsConfig).not.toHaveBeenCalled();
+  });
+
+  it("keeps the deletion in the draft when the save fails", async () => {
+    vi.mocked(putModelsConfig).mockResolvedValueOnce({ ok: false, error: "network down" });
+    requestModelsConfigModelDelete("alpha", 1);
+    confirmModelsConfigDelete();
+    await vi.waitFor(() => expect(modelsConfigPanel.get().saveError).toBe("network down"));
+    const state = modelsConfigPanel.get();
+    expect(state.config.providers?.alpha?.models?.map((model) => model.id)).toEqual(["a-1", "a-3"]);
+    expect(selectModelsConfigDirty(state)).toBe(true);
   });
 });
 

@@ -88,7 +88,6 @@ export interface ModelsConfigViewState {
   rawEdit: ModelsConfigRawEdit | null;
   providerRawEdit: ModelsConfigProviderRawEdit | null;
   saving: boolean;
-  savedOk: boolean;
   saveError: string | null;
   oauthProviders: OAuthProvider[];
   apiKeyProviders: ApiKeyProvider[];
@@ -113,7 +112,6 @@ const INITIAL: ModelsConfigViewState = {
   rawEdit: null,
   providerRawEdit: null,
   saving: false,
-  savedOk: false,
   saveError: null,
   oauthProviders: [],
   apiKeyProviders: [],
@@ -152,12 +150,45 @@ export function selectModelsConfigChangeCount(state: ModelsConfigViewState): num
   return selectModelsConfigChangedProviderNames(state).length;
 }
 
-function draftEdit(patch: Partial<ModelsConfigViewState>): Partial<ModelsConfigViewState> {
-  return { ...patch, savedOk: false, saveError: null };
+const AUTOSAVE_DELAY_MS = 800;
+
+let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function cancelModelsConfigAutosave(): void {
+  if (autosaveTimer === null) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
 }
 
-const PROVIDER_DELETE_DESCRIPTION = 'Delete "{name}" and its {n} model definitions? This takes effect after saving.';
-const MODEL_DELETE_DESCRIPTION = 'Delete model "{name}"? This takes effect after saving.';
+function scheduleModelsConfigAutosave(): void {
+  cancelModelsConfigAutosave();
+  autosaveTimer = setTimeout(() => {
+    autosaveTimer = null;
+    const state = modelsConfigPanel.get();
+    if (state.saving) {
+      scheduleModelsConfigAutosave();
+      return;
+    }
+    if (
+      state.saveError !== null ||
+      state.rawEdit !== null ||
+      state.providerRawEdit !== null ||
+      selectModelsConfigProblem(state) !== null ||
+      !selectModelsConfigDirty(state)
+    ) {
+      return;
+    }
+    void saveModelsConfig();
+  }, AUTOSAVE_DELAY_MS);
+}
+
+function draftEdit(patch: Partial<ModelsConfigViewState>): Partial<ModelsConfigViewState> {
+  scheduleModelsConfigAutosave();
+  return { ...patch, saveError: null };
+}
+
+const PROVIDER_DELETE_DESCRIPTION = 'Delete "{name}" and its {n} model definitions?';
+const MODEL_DELETE_DESCRIPTION = 'Delete model "{name}"?';
 
 export function selectModelsConfigDeleteConfirm(state: ModelsConfigViewState): ModelsConfigDeleteConfirm | null {
   const pending = state.pendingDelete;
@@ -242,13 +273,13 @@ export function focusModelsConfigProblem(problem: ModelsConfigProblem): void {
 }
 
 export function revertModelsConfigDraft(): void {
+  cancelModelsConfigAutosave();
   const state = modelsConfigPanel.get();
   modelsConfigPanel.patch({
     config: state.baseline,
     providerNames: {},
     rawEdit: null,
     providerRawEdit: null,
-    savedOk: false,
     saveError: null,
     pendingDelete: null,
   });
@@ -326,6 +357,7 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
     unsubscribeOAuth = null;
   },
   async load(_key, { patch, signal }) {
+    cancelModelsConfigAutosave();
     patch({ loading: true, loadError: null });
     void fetchOAuthProviders()
       .then((oauthProviders) => patch({ oauthProviders }))
@@ -353,6 +385,7 @@ const modelsConfigAdapter: PanelViewAdapter<ModelsConfigViewState, ModelsConfigP
     }
   },
   release() {
+    cancelModelsConfigAutosave();
     cancelActiveOAuthLogins();
   },
   afterBack({ writer }) {
@@ -367,6 +400,7 @@ export const modelsConfigPanel: PanelViewStore<ModelsConfigViewState, ModelsConf
   createPanelViewStore(modelsConfigAdapter);
 
 export function discardModelsConfigDraft(): void {
+  cancelModelsConfigAutosave();
   const state = modelsConfigPanel.get();
   cancelActiveOAuthLogins();
   modelsConfigPanel.patch({
@@ -375,7 +409,6 @@ export function discardModelsConfigDraft(): void {
     rawEdit: null,
     providerRawEdit: null,
     saving: false,
-    savedOk: false,
     saveError: null,
     pendingDelete: null,
   });
@@ -410,6 +443,7 @@ export function reloadModelsConfigApiKeyProviders(): void {
 }
 
 export async function saveModelsConfig(): Promise<{ ok: boolean; error?: string }> {
+  cancelModelsConfigAutosave();
   const scope = modelsConfigPanel.scope();
   const state = scope.get();
   const problem = selectModelsConfigProblem(state);
@@ -422,7 +456,7 @@ export async function saveModelsConfig(): Promise<{ ok: boolean; error?: string 
   for (const [name, nextName] of renames) {
     payload = withRenamedProvider(payload, name, nextName);
   }
-  scope.patch({ saving: true, savedOk: false, saveError: null });
+  scope.patch({ saving: true, saveError: null });
   try {
     const result = await putModelsConfig(payload);
     if (!result.ok) {
@@ -469,12 +503,10 @@ export async function saveModelsConfig(): Promise<{ ok: boolean; error?: string 
       providerNames,
       selected,
       saving: false,
-      savedOk: true,
       saveError: null,
       baseline: payload,
     });
     replacePages(pages);
-    setTimeout(() => modelsConfigPanel.patch({ savedOk: false }), 2000);
     return { ok: true };
   } catch (e) {
     const error = String(e);
@@ -527,8 +559,7 @@ export async function requestModelsConfigSetDefault(providerName: string, modelI
   const scope = modelsConfigPanel.scope();
   const result = await putAgentDefaultModel({ provider: providerName, modelId });
   if (result.ok) {
-    scope.patch({ defaultModel: { provider: providerName, modelId }, savedOk: true, saveError: null });
-    setTimeout(() => modelsConfigPanel.patch({ savedOk: false }), 2000);
+    scope.patch({ defaultModel: { provider: providerName, modelId }, saveError: null });
   } else {
     scope.patch({ saveError: result.error ?? "unknown" });
   }
@@ -659,6 +690,7 @@ function deleteModelsConfigProvider(name: string): void {
     }),
   );
   modelsConfigPanel.resetPages();
+  void saveModelsConfig();
 }
 
 export function updateModelsConfigModel(providerName: string, index: number, model: ModelEntry): void {
@@ -687,6 +719,7 @@ function removeModelsConfigModel(providerName: string, index: number): void {
   const state = modelsConfigPanel.get();
   modelsConfigPanel.patch(draftEdit({ config: withoutModel(state.config, providerName, index), rawEdit: null }));
   modelsConfigPanel.resetPages();
+  void saveModelsConfig();
 }
 
 export function beginModelsConfigRawEdit(providerName: string, index: number, text: string): void {

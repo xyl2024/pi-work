@@ -6,9 +6,8 @@ export const models = {
   Features: "特性",
   Actions: "操作",
   "Delete model": "删除模型",
-  'Delete "{name}" and its {n} model definitions? This takes effect after saving.':
-    '删除 "{name}" 及其 {n} 个模型定义？此操作在保存后生效。',
-  'Delete model "{name}"? This takes effect after saving.': '删除模型 "{name}"？此操作在保存后生效。',
+  'Delete "{name}" and its {n} model definitions?': '删除 "{name}" 及其 {n} 个模型定义？',
+  'Delete model "{name}"?': '删除模型 "{name}"？',
   "Untitled model": "未命名模型",
   "Clear search": "清除搜索",
   "Connect your first provider": "连接你的第一个提供商",
@@ -114,7 +113,6 @@ export const models = {
   "Raw metadata hint":
     "高级区只展示已设置的字段；新增字段可点击\u201c以 JSON 编辑\u201d直接添加，或手动编辑 ~/.pi/agent/models.json。",
   "{n} unsaved changes": "{n} 处未保存更改",
-  "Discard all": "撤销全部",
   "Model ID is required": "模型 ID 不能为空",
   'Provider "{name}" has an empty name': '提供商 "{name}" 的名称为空',
   'Another provider already uses the name "{name}"': '已有其他提供商使用了名称 "{name}"',

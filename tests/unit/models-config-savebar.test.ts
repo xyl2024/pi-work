@@ -54,7 +54,6 @@ beforeEach(() => {
   vi.mocked(putModelsConfig).mockResolvedValue({ ok: true });
   modelsConfigPanel.patch({
     saving: false,
-    savedOk: false,
     saveError: null,
     selected: null,
   });

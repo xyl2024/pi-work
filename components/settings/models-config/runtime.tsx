@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FocusEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useToast } from "../../ui/Toast";
 import { SectionTitle, SecretTextInput, Field } from "./form-fields";
@@ -14,19 +14,16 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedOk, setSavedOk] = useState(false);
 
   useEffect(() => {
     setApiKey("");
     setError(null);
-    setSavedOk(false);
   }, [provider.id]);
 
   const handleSave = useCallback(async () => {
-    if (!apiKey.trim()) return;
+    if (!apiKey.trim() || saving) return;
     setSaving(true);
     setError(null);
-    setSavedOk(false);
     try {
       const res = await fetch(`/api/auth/api-key/${encodeURIComponent(provider.id)}`, {
         method: "POST",
@@ -39,8 +36,6 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
         toast.show({ kind: "error", message: d.error ?? `HTTP ${res.status}` });
       } else {
         setApiKey("");
-        setSavedOk(true);
-        setTimeout(() => setSavedOk(false), 2000);
         onRefresh();
         toast.show({ kind: "success", message: t("API key saved") });
       }
@@ -50,7 +45,7 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
     } finally {
       setSaving(false);
     }
-  }, [apiKey, provider.id, onRefresh, t, toast]);
+  }, [apiKey, provider.id, onRefresh, saving, t, toast]);
 
   const handleRemove = useCallback(async () => {
     setRemoving(true);
@@ -73,7 +68,11 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
     }
   }, [provider.id, onRefresh, t, toast]);
 
-  const ready = !saving && apiKey.trim() !== "" && !savedOk;
+  const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.parentElement?.contains(next)) return;
+    void handleSave();
+  };
 
   return (
     <div className={styles.detail}>
@@ -95,45 +94,18 @@ export function ApiKeyDetail({ provider, onRefresh }: { provider: ApiKeyProvider
       </p>
 
       <Field label={t("API Key")}>
-        <div className={styles.fieldRow}>
-          <div className={styles.keyField}>
-            <SecretTextInput
-              value={apiKey}
-              onChange={setApiKey}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && apiKey.trim()) handleSave();
-              }}
-              placeholder={provider.configured ? t("Enter new key to replace...") : "sk-..."}
-              autoComplete="new-password"
-              spellCheck={false}
-              mono
-            />
-          </div>
-          <button
-            type="button"
-            className={styles.saveButton}
-            onClick={handleSave}
-            disabled={!ready}
-            data-ready={ready ? "true" : undefined}
-            data-saved={savedOk ? "true" : undefined}
-          >
-            {savedOk && (
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            )}
-            {savedOk ? t("Saved") : saving ? t("Saving...") : t("Save")}
-          </button>
-        </div>
+        <SecretTextInput
+          value={apiKey}
+          onChange={setApiKey}
+          onBlur={handleBlur}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void handleSave();
+          }}
+          placeholder={provider.configured ? t("Enter new key to replace...") : "sk-..."}
+          autoComplete="new-password"
+          spellCheck={false}
+          mono
+        />
       </Field>
 
       {error && <p className={styles.error}>{error}</p>}
