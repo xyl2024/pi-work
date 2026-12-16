@@ -26,13 +26,11 @@ import { ModelsConfigAddProviderPage } from "./models-config/ModelsConfigAddProv
 import { ModelsConfigFillModelPage } from "./models-config/ModelsConfigFillModelPage";
 import { ModelsConfigDiscoverPage } from "./models-config/ModelsConfigDiscoverPage";
 import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
-import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
 import styles from "./models-config/models-config.module.css";
 
 export function ModelsConfigPanel({ onExit, visible = true }: { onExit?: () => void; visible?: boolean }) {
   const { t } = useI18n();
   const { view, pages } = useModelsConfigPanel();
-  useModelsConfigAutosave();
   const { selected } = view;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
