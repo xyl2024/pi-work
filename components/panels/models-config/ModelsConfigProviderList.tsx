@@ -11,7 +11,6 @@ import { mainViewListSettled } from "@/lib/shared/main-view-list-state";
 import {
   modelsConfigPanel,
   openModelsConfigAddProvider,
-  openModelsConfigCatalog,
   selectModelsConfigChangedProviderNames,
   selectModelsConfigProvider,
   setModelsConfigProviderFilter,
@@ -110,11 +109,6 @@ export function ModelsConfigProviderList() {
       <MainViewHeader
         title={t("Providers")}
         count={t("{n} providers", { n: total })}
-        actions={
-          <button type="button" className={styles.button} onClick={openModelsConfigCatalog}>
-            {t("Model catalog")}
-          </button>
-        }
         onNew={openModelsConfigAddProvider}
         newLabel={t("Add provider")}
         search={{

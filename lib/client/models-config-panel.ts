@@ -26,7 +26,6 @@ import {
   parseModelEntryJson,
   parseProviderEntryJson,
   withAddedModel,
-  withAddedModelFromCatalog,
   withCustomProvider,
   withModel,
   withModelFromCatalog,
@@ -271,7 +270,6 @@ function pageProviderName(page: ModelsConfigPage): string | null {
     case "provider":
       return page.name;
     case "model":
-    case "addModelName":
     case "fillModel":
     case "discover":
       return page.providerName;
@@ -296,7 +294,6 @@ function renameProviderPage(pages: readonly ModelsConfigPage[], oldName: string,
   return pages.map((page) => {
     if (page.kind === "provider" && page.name === oldName) return { kind: "provider", name: newName };
     if (page.kind === "model" && page.providerName === oldName) return { ...page, providerName: newName };
-    if (page.kind === "addModelName" && page.providerName === oldName) return { ...page, providerName: newName };
     if (page.kind === "fillModel" && page.providerName === oldName) return { ...page, providerName: newName };
     if (page.kind === "discover" && page.providerName === oldName) return { ...page, providerName: newName };
     return page;
@@ -520,11 +517,6 @@ export function openModelsConfigOAuth(providerId: string): void {
   modelsConfigPanel.patch({ rawEdit: null });
 }
 
-export function openModelsConfigCatalog(): void {
-  openPanelPage({ kind: "catalog" });
-  modelsConfigPanel.patch({ rawEdit: null });
-}
-
 export function openModelsConfigApiKey(providerId: string): void {
   modelsConfigPanel.patch({ selected: { name: providerId, kind: "apiKey" } });
   openPanelPage({ kind: "apikey", providerId });
@@ -574,11 +566,6 @@ export async function convertModelsConfigProvider(
 
 export function openModelsConfigAddProvider(): void {
   openPanelPage({ kind: "addProvider" });
-  modelsConfigPanel.patch({ rawEdit: null });
-}
-
-export function openModelsConfigAddModelName(providerName: string): void {
-  openPanelPage({ kind: "addModelName", providerName });
   modelsConfigPanel.patch({ rawEdit: null });
 }
 
@@ -681,13 +668,6 @@ export function updateModelsConfigModel(providerName: string, index: number, mod
 
 export function addModelsConfigModel(providerName: string): void {
   const { config, index } = withAddedModel(modelsConfigPanel.get().config, providerName);
-  modelsConfigPanel.patch(draftEdit({ config }));
-  openPanelPage({ kind: "model", providerName, index });
-  modelsConfigPanel.patch({ rawEdit: null });
-}
-
-export function addModelsConfigModelFromCatalog(providerName: string, source: RuntimeModelInfo): void {
-  const { config, index } = withAddedModelFromCatalog(modelsConfigPanel.get().config, providerName, source);
   modelsConfigPanel.patch(draftEdit({ config }));
   openPanelPage({ kind: "model", providerName, index });
   modelsConfigPanel.patch({ rawEdit: null });

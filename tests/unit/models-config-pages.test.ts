@@ -10,9 +10,7 @@ const FORM_PAGES: ModelsConfigFormPage[] = [
   { kind: "model", providerName: "openai", index: 0 },
   { kind: "oauth", providerId: "openai" },
   { kind: "apikey", providerId: "openai" },
-  { kind: "catalog" },
   { kind: "addProvider" },
-  { kind: "addModelName", providerName: "openai" },
   { kind: "fillModel", providerName: "openai", index: 0 },
 ];
 

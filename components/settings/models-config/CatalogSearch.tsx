@@ -15,12 +15,11 @@ export interface CatalogSearchProps {
   error: string | null;
   onSelect: (model: RuntimeModelInfo) => void;
   onExit: () => void;
-  onSkip?: () => void;
 }
 
 const SKELETON_ROWS = 8;
 
-export function CatalogSearch({ entries, loading, error, onSelect, onExit, onSkip }: CatalogSearchProps) {
+export function CatalogSearch({ entries, loading, error, onSelect, onExit }: CatalogSearchProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -113,11 +112,6 @@ export function CatalogSearch({ entries, loading, error, onSelect, onExit, onSki
 
       <div className={styles.footer}>
         <span>{t("↑↓ to navigate · Enter to select · Esc to cancel")}</span>
-        {onSkip && (
-          <button type="button" className={styles.skip} onClick={onSkip}>
-            {t("Skip and fill in manually")}
-          </button>
-        )}
       </div>
     </div>
   );

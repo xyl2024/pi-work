@@ -16,14 +16,13 @@ vi.mock("@/lib/client/oauth-login-store", () => ({
 
 import {
   addModelsConfigCustomProvider,
+  addModelsConfigModel,
   applyModelsConfigDiscoveredModels,
   clearModelsConfigProvider,
   fillModelsConfigModelFromCatalog,
   modelsConfigPanel,
-  openModelsConfigAddModelName,
   openModelsConfigAddProvider,
   openModelsConfigApiKey,
-  openModelsConfigCatalog,
   openModelsConfigDiscover,
   openModelsConfigFillModel,
   openModelsConfigModel,
@@ -46,9 +45,6 @@ describe("models config page stacks", () => {
     openModelsConfigModel("openai", 2);
     expect(modelsConfigPanel.pages()).toEqual([root, { kind: "model", providerName: "openai", index: 2 }]);
 
-    openModelsConfigAddModelName("anthropic");
-    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "addModelName", providerName: "anthropic" }]);
-
     openModelsConfigFillModel("openai", 1);
     expect(modelsConfigPanel.pages()).toEqual([root, { kind: "fillModel", providerName: "openai", index: 1 }]);
   });
@@ -62,9 +58,17 @@ describe("models config page stacks", () => {
 
     openModelsConfigApiKey("openai");
     expect(modelsConfigPanel.pages()).toEqual([root, { kind: "apikey", providerId: "openai" }]);
+  });
 
-    openModelsConfigCatalog();
-    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "catalog" }]);
+  it("opens the new model form directly instead of a catalog search step", () => {
+    modelsConfigPanel.patch({
+      config: { providers: { anthropic: { api: "anthropic" } } },
+      baseline: { providers: { anthropic: { api: "anthropic" } } },
+    });
+
+    addModelsConfigModel("anthropic");
+
+    expect(modelsConfigPanel.pages()).toEqual([root, { kind: "model", providerName: "anthropic", index: 0 }]);
   });
 
   it("returns from a catalog fill to the model form instead of stacking a third level", () => {

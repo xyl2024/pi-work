@@ -11,7 +11,7 @@ import { useModelsConfigDeleteConfirm } from "./useModelsConfigDeleteConfirm";
 import { ConnectionTestDialog, type ConnectionTestTarget } from "./ConnectionTestDialog";
 import { modelsConfigProviderKindLabel } from "@/lib/shared/models-config-filter";
 import {
-  openModelsConfigAddModelName,
+  addModelsConfigModel,
   openModelsConfigAddProvider,
   openModelsConfigApiKey,
   openModelsConfigDiscover,
@@ -188,7 +188,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
               <button
                 type="button"
                 className={`${styles.button} ${styles.primary}`}
-                onClick={() => openModelsConfigAddModelName(selectedProvider)}
+                onClick={() => addModelsConfigModel(selectedProvider)}
               >
                 + {t("Add model")}
               </button>
@@ -202,7 +202,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
                 className={styles.button}
                 onClick={() =>
                   models.length === 0
-                    ? openModelsConfigAddModelName(selectedProvider)
+                    ? addModelsConfigModel(selectedProvider)
                     : setSearch({ key: searchKey, query: "" })
                 }
               >

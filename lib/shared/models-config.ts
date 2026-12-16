@@ -5,9 +5,7 @@ export type ModelsConfigPage =
   | { kind: "oauth"; providerId: string }
   | { kind: "apikey"; providerId: string }
   | { kind: "convert"; providerId: string }
-  | { kind: "catalog" }
   | { kind: "addProvider" }
-  | { kind: "addModelName"; providerName: string }
   | { kind: "fillModel"; providerName: string; index: number }
   | { kind: "discover"; providerName: string };
 
@@ -29,12 +27,8 @@ export function modelsConfigPageTitleKey(page: ModelsConfigFormPage): string {
       return "API Key";
     case "convert":
       return "Convert to custom models";
-    case "catalog":
-      return "All model data";
     case "addProvider":
       return "Add provider";
-    case "addModelName":
-      return "Add model";
     case "fillModel":
       return "Fill from model catalog";
     case "discover":

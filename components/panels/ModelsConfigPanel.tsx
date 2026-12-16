@@ -23,10 +23,8 @@ import { ModelsConfigOAuthPage } from "./models-config/ModelsConfigOAuthPage";
 import { ModelsConfigApiKeyPage } from "./models-config/ModelsConfigApiKeyPage";
 import { ModelsConfigConvertPage } from "./models-config/ModelsConfigConvertPage";
 import { ModelsConfigAddProviderPage } from "./models-config/ModelsConfigAddProviderPage";
-import { ModelsConfigAddModelNamePage } from "./models-config/ModelsConfigAddModelNamePage";
 import { ModelsConfigFillModelPage } from "./models-config/ModelsConfigFillModelPage";
 import { ModelsConfigDiscoverPage } from "./models-config/ModelsConfigDiscoverPage";
-import { ModelsConfigCatalogPage } from "./models-config/ModelsConfigCatalogPage";
 import { ModelsConfigSaveBar } from "./models-config/ModelsConfigSaveBar";
 import { useModelsConfigAutosave } from "./models-config/useModelsConfigAutosave";
 import styles from "./models-config/models-config.module.css";
@@ -123,10 +121,6 @@ function renderForm(page: ModelsConfigFormPage) {
       return <ModelsConfigConvertPage key={page.providerId} providerId={page.providerId} />;
     case "addProvider":
       return <ModelsConfigAddProviderPage />;
-    case "catalog":
-      return <ModelsConfigCatalogPage />;
-    case "addModelName":
-      return <ModelsConfigAddModelNamePage providerName={page.providerName} />;
     case "fillModel":
       return (
         <ModelsConfigFillModelPage

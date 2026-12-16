@@ -8,7 +8,6 @@ import {
   normalizeModelsJson,
   parseModelEntryJson,
   withAddedModel,
-  withAddedModelFromCatalog,
   withCustomProvider,
   withModelFromCatalog,
   withConvertedProvider,
@@ -242,24 +241,6 @@ describe("withModelFromCatalog", () => {
   it("does not mutate the original config", () => {
     withModelFromCatalog(config, "my-endpoint", 0, CATALOG_SOURCE);
     expect(config.providers?.["my-endpoint"]?.models?.[0]).toEqual({ id: "old-model", name: "Old" });
-  });
-});
-
-describe("withAddedModelFromCatalog", () => {
-  it("appends the catalog model and keeps provider settings", () => {
-    const config: ModelsJson = {
-      providers: {
-        "my-endpoint": { api: "openai-completions", baseUrl: "https://example.test", models: [{ id: "one" }] },
-      },
-    };
-    const { config: after, index } = withAddedModelFromCatalog(config, "my-endpoint", CATALOG_SOURCE);
-    expect(index).toBe(1);
-    expect(after.providers?.["my-endpoint"]).toMatchObject({
-      api: "openai-completions",
-      baseUrl: "https://example.test",
-    });
-    expect(after.providers?.["my-endpoint"]?.models?.[1]?.id).toBe("gpt-4o");
-    expect(after.providers?.["my-endpoint"]?.models?.[0]).toEqual({ id: "one" });
   });
 });
 
