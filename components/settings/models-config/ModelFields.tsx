@@ -128,6 +128,16 @@ export function ModelFields({ model, onChange }: { model: ModelEntry; onChange: 
               placeholder="16384"
               width={120}
             />
+            <div className={styles.presets}>
+              {CONTEXT_WINDOW_PRESETS.map((preset) => (
+                <MainViewChip
+                  key={preset.value}
+                  label={preset.label}
+                  active={model.maxTokens === preset.value}
+                  onClick={() => set("maxTokens", preset.value)}
+                />
+              ))}
+            </div>
           </Field>
         </div>
       </FormSection>
