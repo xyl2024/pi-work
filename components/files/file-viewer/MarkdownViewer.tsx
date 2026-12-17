@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "@/hooks/useI18n";
 import { getFileName, getParentDirPath } from "@/lib/shared/file-paths";
+import { resolveImageSrc } from "@/lib/shared/file-link";
 import { useFileAccess } from "@/components/files/FileAccessProvider";
+import { extractImageGallery, type ImageItem } from "@/components/renderers/ImageLightbox";
+import { useImageLightbox } from "@/hooks/useImageLightbox";
 import { MARKDOWN_COMPONENTS } from "@/components/chat/message-view/utils";
 import { MarkdownRuntimeProvider } from "@/components/chat/message-view/context";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -35,6 +38,13 @@ export function MarkdownViewer({ filePath, rightPanelState = "normal", line, rev
   const [mode, setMode] = useState<ViewerMode>("preview");
 
   const editorRef = useRef<MonacoViewerHandle | null>(null);
+  const baseDir = getParentDirPath(filePath);
+  const gallery = useMemo<ImageItem[]>(
+    () => extractImageGallery(content ?? "", (raw) => resolveImageSrc(raw, baseDir)),
+    [content, baseDir],
+  );
+  const lightbox = useImageLightbox(gallery);
+  const markdownRuntime = useMemo(() => ({ baseDir, onImageClick: lightbox.openAt }), [baseDir, lightbox.openAt]);
 
   useEffect(() => {
     setLoading(true);
@@ -182,7 +192,7 @@ export function MarkdownViewer({ filePath, rightPanelState = "normal", line, rev
               margin: "0 auto",
             }}
           >
-            <MarkdownRuntimeProvider value={{ baseDir: getParentDirPath(filePath) }}>
+            <MarkdownRuntimeProvider value={markdownRuntime}>
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
                 {content ?? ""}
               </ReactMarkdown>
@@ -202,6 +212,7 @@ export function MarkdownViewer({ filePath, rightPanelState = "normal", line, rev
           />
         </div>
       )}
+      {lightbox.lightbox}
     </div>
   );
 }
