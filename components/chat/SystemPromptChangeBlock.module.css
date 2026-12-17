@@ -1,5 +1,9 @@
+.note {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
 .segments {
-  margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;

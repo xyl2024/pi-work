@@ -335,7 +335,7 @@ export const chat = {
   "Segment added": "新增",
   "Segment updated": "已更新",
   "Segment removed": "已移除",
-  "View segments": "查看段落",
+  "All {n} segments": "全部 {n} 段",
   "Model changed to {model}": "模型变更为 {model}",
   "Thinking level changed to {level}": "推理强度变为 {level}",
   "View summary": "查看摘要",
