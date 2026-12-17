@@ -4,9 +4,11 @@ import type {
   AssistantMessage,
   ChangeMarker,
   CompactionPoint,
+  SystemPromptChange,
   ToolResultMessage,
   UserMessage,
 } from "@/lib/shared/types";
+import type { SystemPromptChangeEntryData } from "@/lib/shared/system-prompt-change";
 import {
   buildChatTimeline,
   buildTimelineDividers,
@@ -516,5 +518,118 @@ describe("buildTimelineDividers change marker suppression and folding", () => {
     });
     const markers = dividers.beforeVisible.get(2) ?? [];
     expect(markers.map((d) => (d.kind === "change" ? d.marker.entryId : d.kind))).toEqual(["compaction", "mc2"]);
+  });
+});
+
+describe("buildTimelineDividers system prompt changes", () => {
+  const messages: AgentMessage[] = [user("one"), assistant([toolCall("call-a")]), toolResult("call-a"), user("two")];
+  const entryIds = ["e0", "e1", "e2", "e3"];
+  const timeline = timelineOf(messages, entryIds);
+  const initialData: SystemPromptChangeEntryData = {
+    version: 1,
+    initial: true,
+    channel: "default",
+    segments: [
+      { id: "role", labelKey: "Role", mono: false, status: "added" },
+      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      { id: "agents:/repo/AGENTS.md", labelKey: "/repo/AGENTS.md", mono: true, status: "added" },
+    ],
+  };
+  const diffData: SystemPromptChangeEntryData = {
+    version: 1,
+    initial: false,
+    channel: "default",
+    segments: [
+      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" },
+      { id: "memory", labelKey: "Memory", mono: false, status: "added" },
+      { id: "skills", labelKey: "Skills", mono: false, status: "removed" },
+    ],
+  };
+  const overrideData: SystemPromptChangeEntryData = {
+    version: 1,
+    initial: true,
+    channel: "override",
+    segments: [
+      { id: "override", labelKey: "Override content", mono: false, status: "added" },
+      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+    ],
+  };
+  const change = (
+    entryId: string,
+    data: SystemPromptChangeEntryData,
+    beforeMessageEntryId?: string,
+  ): SystemPromptChange => ({
+    entryId,
+    data,
+    beforeMessageEntryId,
+    timestamp: "2026-01-02T03:00:03.000Z",
+  });
+
+  it("places the initial divider before its anchored visible message with every segment name", () => {
+    const divider = change("spc1", initialData, "e3");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
+    expect(dividers.beforeVisible.get(2)).toEqual([{ kind: "system_prompt", change: divider }]);
+    const placed = dividers.beforeVisible.get(2)?.[0];
+    expect(placed?.kind === "system_prompt" ? placed.change.data.segments.map((segment) => segment.id) : []).toEqual([
+      "role",
+      "sandbox",
+      "agents:/repo/AGENTS.md",
+    ]);
+  });
+
+  it("keeps the diff segments and their statuses for a mid-session change", () => {
+    const divider = change("spc2", diffData, "e3");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
+    const placed = dividers.beforeVisible.get(2)?.[0];
+    expect(placed?.kind === "system_prompt" ? placed.change.data : null).toEqual(diffData);
+  });
+
+  it("keeps the override channel on the divider", () => {
+    const divider = change("spc3", overrideData, "e3");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
+    const placed = dividers.beforeVisible.get(2)?.[0];
+    expect(placed?.kind === "system_prompt" ? placed.change.data.channel : null).toBe("override");
+  });
+
+  it("orders compaction, change, then system prompt at the same visible index", () => {
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds,
+      compactionPoints: [{ entryId: "c1", tokensBefore: 1000, summary: "summary", beforeMessageEntryId: "e3" }],
+      changeMarkers: [{ entryId: "mc1", kind: "model", provider: "p", modelId: "m", beforeMessageEntryId: "e3" }],
+      systemPromptChanges: [change("spc1", initialData, "e3")],
+    });
+    expect(dividers.beforeVisible.get(2)?.map((d) => d.kind)).toEqual(["compaction", "change", "system_prompt"]);
+  });
+
+  it("anchors after an invisible entry to the next visible message", () => {
+    const divider = change("spc1", initialData, "e2");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
+    expect(dividers.beforeVisible.get(2)).toEqual([{ kind: "system_prompt", change: divider }]);
+    expect(dividers.beforeEntryId.get("e3")).toBe(dividers.beforeVisible.get(2));
+  });
+
+  it("keeps unanchored changes as trailing dividers", () => {
+    const divider = change("spc1", initialData);
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
+    expect(dividers.trailingSystemPromptChanges).toEqual([divider]);
+    expect(dividers.beforeVisible.size).toBe(0);
+  });
+
+  it("drops changes anchored to entries cropped out of the rendered slice", () => {
+    const divider = change("spc1", initialData, "e3");
+    const cropped = buildTimelineDividers({ timeline, entryIds: ["e0", "e1"], systemPromptChanges: [divider] });
+    expect(cropped.beforeVisible.size).toBe(0);
+    expect(cropped.trailingSystemPromptChanges).toEqual([]);
+  });
+
+  it("projects the same dividers when replaying persisted entries", () => {
+    const persisted = [change("spc1", initialData, "e1"), change("spc2", diffData, "e3")];
+    const first = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: persisted });
+    const replayed = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: persisted });
+    expect(replayed.beforeVisible).toEqual(first.beforeVisible);
+    expect(replayed.trailingSystemPromptChanges).toEqual(first.trailingSystemPromptChanges);
+    expect(first.beforeVisible.get(1)?.map((d) => d.kind)).toEqual(["system_prompt"]);
+    expect(first.beforeVisible.get(2)?.map((d) => d.kind)).toEqual(["system_prompt"]);
   });
 });

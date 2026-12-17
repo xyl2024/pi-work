@@ -14,6 +14,7 @@ import type {
   SessionContext,
   SessionEntry,
   SessionInfo,
+  SystemPromptChange,
 } from "@/lib/shared/types";
 import type { SessionEntry as PiSessionEntry } from "@earendil-works/pi-coding-agent";
 import { isMessageOriginEntryData, MESSAGE_ORIGIN_ENTRY_TYPE } from "@/lib/shared/message-origin";
@@ -23,6 +24,7 @@ import {
   reduceAskUserQuestions,
 } from "@/lib/shared/ask-user-questions-session";
 import { normalizeToolCalls } from "@/lib/shared/normalize";
+import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, isSystemPromptChangeEntryData } from "@/lib/shared/system-prompt-change";
 import { cleanFirstMessage } from "@/lib/shared/session-title";
 import { SUBAGENT_ACTIVITY_DEFAULT_LIMIT, SUBAGENT_ACTIVITY_MAX_LIMIT } from "@/lib/shared/subagent";
 import { extractMessageText, readSessionHeader, type SessionHeaderScan } from "./header";
@@ -98,6 +100,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       model: piCtx.model,
       compactionPoints: [],
       changeMarkers: [],
+      systemPromptChanges: [],
       askUserQuestions: [],
     };
   }
@@ -112,6 +115,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       model: piCtx.model,
       compactionPoints: [],
       changeMarkers: [],
+      systemPromptChanges: [],
       askUserQuestions: [],
     };
   }
@@ -240,6 +244,32 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     changeMarkers.push(marker);
   }
 
+  const systemPromptChanges: SystemPromptChange[] = [];
+  for (let i = 0; i < path.length; i++) {
+    const e = path[i] as unknown as {
+      type?: string;
+      id: string;
+      customType?: string;
+      data?: unknown;
+      timestamp?: string;
+    };
+    if (e.type !== "custom" || e.customType !== SYSTEM_PROMPT_CHANGE_ENTRY_TYPE) continue;
+    if (!isSystemPromptChangeEntryData(e.data)) continue;
+    let afterId: string | undefined;
+    for (let j = i + 1; j < path.length; j++) {
+      if (visibleEntryIds.has(path[j].id)) {
+        afterId = path[j].id;
+        break;
+      }
+    }
+    systemPromptChanges.push({
+      entryId: e.id,
+      data: e.data,
+      beforeMessageEntryId: afterId,
+      timestamp: e.timestamp,
+    });
+  }
+
   return {
     messages,
     entryIds,
@@ -248,6 +278,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     model: piCtx.model,
     compactionPoints,
     changeMarkers,
+    systemPromptChanges,
     askUserQuestions: [...askUserQuestions.values()],
   };
 }

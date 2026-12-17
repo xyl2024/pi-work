@@ -65,6 +65,7 @@ import { useOptionalConfirm } from "../ui/ConfirmDialog";
 import { PermissionDialog } from "./PermissionDialog";
 import { CompactionDivider } from "./CompactionDivider";
 import { ChangeDivider } from "./ChangeDivider";
+import { SystemPromptChangeDivider } from "./SystemPromptChangeDivider";
 import { setChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import { deliverPendingUsageSend } from "@/lib/client/usage-command";
@@ -189,6 +190,7 @@ function ChatWindowContent({
     entryTimestamps,
     compactionPoints,
     changeMarkers,
+    systemPromptChanges,
     inFlightToolResults,
     activeLeafId,
     isRunning: agentRunning,
@@ -630,14 +632,16 @@ function ChatWindowContent({
     return map;
   }, [messages, inFlightToolResults]);
 
-  const { beforeVisible, trailingCompactionPoints, trailingChangeMarkers } = useMemo(() => {
-    return buildTimelineDividers({
-      timeline,
-      entryIds: entryIds,
-      compactionPoints,
-      changeMarkers,
-    });
-  }, [timeline, entryIds, compactionPoints, changeMarkers]);
+  const { beforeVisible, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges } =
+    useMemo(() => {
+      return buildTimelineDividers({
+        timeline,
+        entryIds: entryIds,
+        compactionPoints,
+        changeMarkers,
+        systemPromptChanges,
+      });
+    }, [timeline, entryIds, compactionPoints, changeMarkers, systemPromptChanges]);
 
   const trailingChangeNodes = trailingChangeMarkers.map((marker) =>
     marker.kind === "model" ? (
@@ -661,7 +665,10 @@ function ChatWindowContent({
     optimisticCompactionMessageIdx === -1
       ? trailingCompactionPoints.map((point) => <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />)
       : [];
-  const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes];
+  const trailingSystemPromptNodes = trailingSystemPromptChanges.map((change) => (
+    <SystemPromptChangeDivider key={`system-prompt-tail-${change.entryId}`} change={change} />
+  ));
+  const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
 
   const hasCollapsible = useMemo(
     () =>
@@ -1279,7 +1286,7 @@ function ChatWindowContent({
                               nodes.push(
                                 <CompactionDivider key={`comp-${divider.point.entryId}`} point={divider.point} />,
                               );
-                            } else {
+                            } else if (divider.kind === "change") {
                               const marker = divider.marker;
                               nodes.push(
                                 marker.kind === "model" ? (
@@ -1291,6 +1298,13 @@ function ChatWindowContent({
                                 ) : (
                                   <ChangeDivider key={`change-${marker.entryId}`} {...marker} />
                                 ),
+                              );
+                            } else {
+                              nodes.push(
+                                <SystemPromptChangeDivider
+                                  key={`system-prompt-${divider.change.entryId}`}
+                                  change={divider.change}
+                                />,
                               );
                             }
                           }

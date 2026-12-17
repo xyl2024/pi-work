@@ -9,6 +9,7 @@ import {
   resolveParentSessionId,
   resolveSessionPath,
 } from "@/lib/server/sessions/reader";
+import { buildChatTimeline, buildTimelineDividers } from "@/lib/shared/chat-timeline";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
@@ -324,5 +325,127 @@ describe("session change markers", () => {
 
     const details = await readSessionDetails("legacy-1");
     expect(details?.context.changeMarkers).toEqual([]);
+  });
+});
+
+describe("session system prompt changes", () => {
+  function messageLine(
+    id: string,
+    parentId: string | null,
+    role: "user" | "assistant",
+    text: string,
+    timestamp: string,
+  ): string {
+    return (
+      JSON.stringify({
+        type: "message",
+        id,
+        parentId,
+        timestamp,
+        message: {
+          role,
+          ...(role === "assistant" ? { model: "test-model", provider: "test-provider" } : {}),
+          timestamp: 1,
+          content: [{ type: "text", text }],
+        },
+      }) + "\n"
+    );
+  }
+
+  function changeLine(id: string, parentId: string | null, timestamp: string, data: unknown): string {
+    return (
+      JSON.stringify({
+        type: "custom",
+        id,
+        parentId,
+        timestamp,
+        customType: "system_prompt_change",
+        data,
+      }) + "\n"
+    );
+  }
+
+  const initialData = {
+    version: 1,
+    initial: true,
+    channel: "default",
+    segments: [
+      { id: "role", labelKey: "Role", mono: false, status: "added" },
+      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+    ],
+  };
+
+  const diffData = {
+    version: 1,
+    initial: false,
+    channel: "override",
+    segments: [{ id: "override", labelKey: "Override content", mono: false, status: "updated" }],
+  };
+
+  it("reads valid entries in tree order anchored to the next visible message without touching messages", async () => {
+    const { agentDir } = sandbox();
+    const user1 = messageLine("u1", null, "user", "one", "2026-01-02T03:04:06.000Z");
+    const change1 = changeLine("spc1", "u1", "2026-01-02T03:04:07.000Z", initialData);
+    const assistant1 = messageLine("a1", "spc1", "assistant", "two", "2026-01-02T03:04:08.000Z");
+    const change2 = changeLine("spc2", "a1", "2026-01-02T03:04:09.000Z", diffData);
+    const assistant2 = messageLine("a2", "spc2", "assistant", "three", "2026-01-02T03:04:10.000Z");
+    writeSession(agentDir, "prompt.jsonl", headerLine("prompt-1"), user1, change1, assistant1, change2, assistant2);
+    clearCaches();
+
+    const details = await readSessionDetails("prompt-1");
+    expect(details?.context.messages.map((message) => message.role)).toEqual(["user", "assistant", "assistant"]);
+    expect(details?.context.systemPromptChanges).toEqual([
+      {
+        entryId: "spc1",
+        data: initialData,
+        beforeMessageEntryId: "a1",
+        timestamp: "2026-01-02T03:04:07.000Z",
+      },
+      {
+        entryId: "spc2",
+        data: diffData,
+        beforeMessageEntryId: "a2",
+        timestamp: "2026-01-02T03:04:09.000Z",
+      },
+    ]);
+  });
+
+  it("skips malformed change entries and keeps the valid ones", async () => {
+    const { agentDir } = sandbox();
+    const user1 = messageLine("u1", null, "user", "one", "2026-01-02T03:04:06.000Z");
+    const bad = changeLine("bad", "u1", "2026-01-02T03:04:07.000Z", { version: 2, segments: [] });
+    const good = changeLine("spc1", "bad", "2026-01-02T03:04:08.000Z", initialData);
+    const assistant1 = messageLine("a1", "spc1", "assistant", "two", "2026-01-02T03:04:09.000Z");
+    writeSession(agentDir, "bad.jsonl", headerLine("bad-1"), user1, bad, good, assistant1);
+    clearCaches();
+
+    const details = await readSessionDetails("bad-1");
+    expect(details?.context.systemPromptChanges?.map((change) => change.entryId)).toEqual(["spc1"]);
+    expect(details?.context.systemPromptChanges?.[0].beforeMessageEntryId).toBe("a1");
+  });
+
+  it("replays the same divider anchors on reload as the live projection", async () => {
+    const { agentDir } = sandbox();
+    const user1 = messageLine("u1", null, "user", "one", "2026-01-02T03:04:06.000Z");
+    const change1 = changeLine("spc1", "u1", "2026-01-02T03:04:07.000Z", initialData);
+    const assistant1 = messageLine("a1", "spc1", "assistant", "two", "2026-01-02T03:04:08.000Z");
+    writeSession(agentDir, "replay.jsonl", headerLine("replay-1"), user1, change1, assistant1);
+    clearCaches();
+
+    const details = await readSessionDetails("replay-1");
+    const context = details!.context;
+    const timeline = buildChatTimeline({
+      messages: context.messages,
+      entryIds: context.entryIds,
+      entryTimestamps: context.entryTimestamps ?? [],
+    });
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds: context.entryIds,
+      systemPromptChanges: context.systemPromptChanges,
+    });
+    expect(dividers.beforeVisible.get(1)).toEqual([
+      { kind: "system_prompt", change: context.systemPromptChanges?.[0] },
+    ]);
   });
 });

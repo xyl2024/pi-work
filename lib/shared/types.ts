@@ -2,6 +2,7 @@ import type { SandboxPolicy } from "./sandbox-policy";
 import type { MessageOrigin } from "./message-origin";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { SessionSourceKind } from "./session-source-marker";
+import type { SystemPromptChangeEntryData } from "./system-prompt-change";
 
 interface SessionEntryBase {
   type: string;
@@ -281,6 +282,7 @@ export interface SessionContext {
   model: { provider: string; modelId: string } | null;
   compactionPoints?: CompactionPoint[];
   changeMarkers?: ChangeMarker[];
+  systemPromptChanges?: SystemPromptChange[];
   askUserQuestions?: AskUserQuestionsCardState[];
 }
 
@@ -310,6 +312,13 @@ export type ThinkingLevelChangeMarker = {
 };
 
 export type ChangeMarker = ModelChangeMarker | ThinkingLevelChangeMarker;
+
+export interface SystemPromptChange {
+  entryId: string;
+  data: SystemPromptChangeEntryData;
+  beforeMessageEntryId?: string;
+  timestamp?: string;
+}
 
 export interface SessionSearchResult {
   id: string;

@@ -3,6 +3,7 @@ import type {
   ChangeMarker,
   CompactionPoint,
   SessionInfo,
+  SystemPromptChange,
   ToolInfo,
   ToolResultMessage,
   ToolSelection,
@@ -59,6 +60,7 @@ export interface SessionSourceState {
   entryTimestamps: (number | undefined)[];
   compactionPoints: CompactionPoint[];
   changeMarkers: ChangeMarker[];
+  systemPromptChanges: SystemPromptChange[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   activeLeafId: string | null;
   isStreaming: boolean;

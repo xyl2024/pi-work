@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { sendAgentCommand, listToolsForCwd, type ToolWithActive } from "@/lib/client/agent-client";
-import type { AgentMessage, ChangeMarker, CompactionPoint, ToolInfo } from "@/lib/shared/types";
+import type { AgentMessage, ChangeMarker, CompactionPoint, SystemPromptChange, ToolInfo } from "@/lib/shared/types";
 import { adoptDiskTranscript } from "@/lib/shared/session-runtime-state";
 import {
   pickClosestAvailableThinkingLevel,
@@ -28,6 +28,7 @@ type UseAgentSessionDataOptions = {
   setEntryTimestamps: StateSetter<(number | undefined)[]>;
   setCompactionPoints: StateSetter<CompactionPoint[]>;
   setChangeMarkers: StateSetter<ChangeMarker[]>;
+  setSystemPromptChanges: StateSetter<SystemPromptChange[]>;
   setAskUserQuestions: (
     sessionId: string,
     cards: AskUserQuestionsCardState[],
@@ -71,6 +72,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     setEntryTimestamps,
     setCompactionPoints,
     setChangeMarkers,
+    setSystemPromptChanges,
     setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
@@ -115,6 +117,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setEntryTimestamps(d.context.entryTimestamps ?? []);
         setCompactionPoints(d.context.compactionPoints ?? []);
         setChangeMarkers(d.context.changeMarkers ?? []);
+        setSystemPromptChanges(d.context.systemPromptChanges ?? []);
         setAskUserQuestions(
           d.sessionId,
           d.context.askUserQuestions ?? [],
@@ -155,6 +158,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setAskUserQuestions,
       setChangeMarkers,
       setCompactionPoints,
+      setSystemPromptChanges,
       setCurrentModelOverride,
       setData,
       setEntryIds,
@@ -181,6 +185,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
             entryTimestamps?: (number | undefined)[];
             compactionPoints?: CompactionPoint[];
             changeMarkers?: ChangeMarker[];
+            systemPromptChanges?: SystemPromptChange[];
             askUserQuestions?: AskUserQuestionsCardState[];
           };
         };
@@ -191,6 +196,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setEntryTimestamps(d.context.entryTimestamps ?? []);
         setCompactionPoints(d.context.compactionPoints ?? []);
         setChangeMarkers(d.context.changeMarkers ?? []);
+        setSystemPromptChanges(d.context.systemPromptChanges ?? []);
         setAskUserQuestions(
           sid,
           d.context.askUserQuestions ?? [],
@@ -200,7 +206,15 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         console.error("Failed to load context:", e);
       }
     },
-    [setAskUserQuestions, setChangeMarkers, setCompactionPoints, setEntryIds, setEntryTimestamps, setMessages],
+    [
+      setAskUserQuestions,
+      setChangeMarkers,
+      setCompactionPoints,
+      setSystemPromptChanges,
+      setEntryIds,
+      setEntryTimestamps,
+      setMessages,
+    ],
   );
 
   const ensureAvailableTools = useCallback(

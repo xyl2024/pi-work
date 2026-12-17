@@ -8,6 +8,7 @@ import type {
   ToolInfo,
   ToolSelection,
   CompactionPoint,
+  SystemPromptChange,
 } from "@/lib/shared/types";
 import { sendAgentCommand } from "@/lib/client/agent-client";
 import { readLastUsedModel, writeLastUsedModel } from "@/lib/client/last-used-model";
@@ -157,6 +158,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [entryTimestamps, setEntryTimestamps] = useState<(number | undefined)[]>([]);
   const [compactionPoints, setCompactionPoints] = useState<CompactionPoint[]>([]);
   const [changeMarkers, setChangeMarkers] = useState<ChangeMarker[]>([]);
+  const [systemPromptChanges, setSystemPromptChanges] = useState<SystemPromptChange[]>([]);
   const [streamState, dispatch] = useReducer(streamReducer, { isStreaming: false, streamingMessage: null });
   const subagentRefreshTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const scheduledSubagentRefreshIdsRef = useRef<Set<string>>(new Set());
@@ -313,6 +315,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     setEntryTimestamps,
     setCompactionPoints,
     setChangeMarkers,
+    setSystemPromptChanges,
     setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
@@ -950,6 +953,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     entryTimestamps,
     compactionPoints,
     changeMarkers,
+    systemPromptChanges,
     inFlightToolResults,
     streamState,
     runtimeError: runtimeState.runtimeError,

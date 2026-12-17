@@ -79,3 +79,23 @@ export function contextBucketRows(bucket: ContextCompositionBucket): ContextComp
   if (bucket.id === "system-prompt") return systemPromptRows(bucket.leaves);
   return bucket.leaves.map((leaf) => makeRow(leaf.id, [leaf]));
 }
+
+const PROMPT_SECTION_IDS = ["available-tools", "guidelines", "pi-docs", "append", "memory", "cwd", "skills", "base"];
+
+const PI_WORK_APPEND_SEGMENT_IDS = [
+  "append-system",
+  "role",
+  "sandbox",
+  "session-tools",
+  "web-guidance",
+  "visual-replies",
+];
+
+export function contextPromptFocusTarget(segmentId: string): string | null {
+  if (segmentId.startsWith("agents:")) return segmentId;
+  if (segmentId.startsWith("base:") || segmentId === "prompt" || segmentId === "override") return "base";
+  if (segmentId === "memory-guidance" || segmentId === "memory-digest") return "memory";
+  if (PI_WORK_APPEND_SEGMENT_IDS.includes(segmentId)) return "append";
+  if (PROMPT_SECTION_IDS.includes(segmentId)) return segmentId;
+  return null;
+}

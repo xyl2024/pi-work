@@ -4,7 +4,11 @@ import {
   type ContextBucketId,
   type ContextComposition,
 } from "@/lib/shared/context-composition";
-import { contextBucketRows, type ContextCompositionRow } from "@/lib/shared/context-composition-rows";
+import {
+  contextBucketRows,
+  contextPromptFocusTarget,
+  type ContextCompositionRow,
+} from "@/lib/shared/context-composition-rows";
 
 const chars4 = (text: string) => Math.floor(text.length / 4);
 
@@ -206,5 +210,29 @@ describe("contextBucketRows", () => {
     const messages = contextBucketRows(bucket(result, "messages"));
     expect(messages).toHaveLength(7);
     expect(messages.every((row) => row.localTokens === 0 && row.tokens === null)).toBe(true);
+  });
+});
+
+describe("contextPromptFocusTarget", () => {
+  it("maps pi-work prompt segments to the panel rows that hold their text", () => {
+    for (const id of ["role", "sandbox", "session-tools", "web-guidance", "visual-replies", "append-system"]) {
+      expect(contextPromptFocusTarget(id)).toBe("append");
+    }
+    expect(contextPromptFocusTarget("override")).toBe("base");
+    expect(contextPromptFocusTarget("prompt")).toBe("base");
+  });
+
+  it("maps memory parts to the memory row and keeps exact panel row ids", () => {
+    expect(contextPromptFocusTarget("memory-guidance")).toBe("memory");
+    expect(contextPromptFocusTarget("memory-digest")).toBe("memory");
+    expect(contextPromptFocusTarget("memory")).toBe("memory");
+    for (const id of ["available-tools", "guidelines", "pi-docs", "append", "cwd", "skills", "base"]) {
+      expect(contextPromptFocusTarget(id)).toBe(id);
+    }
+    expect(contextPromptFocusTarget("agents:/repo/AGENTS.md")).toBe("agents:/repo/AGENTS.md");
+  });
+
+  it("answers null for unknown segment ids so the panel opens without a target row", () => {
+    expect(contextPromptFocusTarget("mystery")).toBeNull();
   });
 });
