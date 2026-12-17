@@ -31,6 +31,7 @@ import { MARKDOWN_COMPONENTS, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
 import { ToolCallSummary } from "./ToolCallSummary";
+import { CollapsibleRow } from "./CollapsibleRow";
 import {
   MarkdownRuntimeProvider,
   useCollapseNonce,
@@ -214,14 +215,6 @@ function ThinkingBlock({
   };
   const thinkingPreview = useMemo(() => block.thinking.replace(/\s+/g, " ").trim(), [block.thinking]);
   const runtime = useMarkdownRuntimeValue(isStreaming, onImageClick, cwd);
-  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement;
-    if (target.closest("button, a, input, textarea, select, [contenteditable='true']")) return;
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) return;
-    toggle();
-  };
-  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
   const text = highlightTextAsHtml(block.thinking, keywords, isSearchMatch);
   const source = isStreaming ? closeOpenFence(text) : text;
 
@@ -233,64 +226,28 @@ function ThinkingBlock({
   }, [block.thinking]);
 
   return (
-    <div
-      style={{
-        height: contentHeight ?? "auto",
-        overflow: "hidden",
-        transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
-      }}
+    <CollapsibleRow
+      expanded={expanded}
+      onToggle={toggle}
+      rowClassName="thinking-header"
+      panel={
+        <MarkdownRuntimeProvider value={runtime}>
+          <div className="thinking-expanded markdown-body">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+              {source}
+            </ReactMarkdown>
+          </div>
+        </MarkdownRuntimeProvider>
+      }
     >
-      <div ref={contentRef} style={{ overflow: "hidden" }}>
-        <div
-          role="button"
-          tabIndex={0}
-          aria-expanded={expanded}
-          className="tool-row thinking-header"
-          onClick={handleClick}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              toggle();
-            }
-          }}
-          style={TOOL_ROW_STYLE}
-        >
-          <Brain size={13} aria-hidden style={{ flexShrink: 0, color: "var(--text-dim)" }} />
-          <span style={{ flexShrink: 0, fontWeight: 500 }}>{t("Thinking")}</span>
-          {!expanded && (
-            <span className="thinking-collapsed" data-follow-end={flowing || undefined}>
-              <span className="thinking-collapsed-inner">{flowing ? streamingLine : thinkingPreview}</span>
-            </span>
-          )}
-          <svg
-            width="10"
-            height="10"
-            viewBox="0 0 10 10"
-            fill="none"
-            stroke="var(--text-dim)"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{
-              flexShrink: 0,
-              transform: expanded ? "rotate(180deg)" : "none",
-              transition: "transform var(--dur-base)",
-            }}
-          >
-            <polyline points="2 3.5 5 6.5 8 3.5" />
-          </svg>
-        </div>
-        {expanded && (
-          <MarkdownRuntimeProvider value={runtime}>
-            <div className="thinking-expanded markdown-body">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-                {source}
-              </ReactMarkdown>
-            </div>
-          </MarkdownRuntimeProvider>
-        )}
-      </div>
-    </div>
+      <Brain size={13} aria-hidden style={{ flexShrink: 0, color: "var(--text-dim)" }} />
+      <span style={{ flexShrink: 0, fontWeight: 500 }}>{t("Thinking")}</span>
+      {!expanded && (
+        <span className="thinking-collapsed" data-follow-end={flowing || undefined}>
+          <span className="thinking-collapsed-inner">{flowing ? streamingLine : thinkingPreview}</span>
+        </span>
+      )}
+    </CollapsibleRow>
   );
 }
 
@@ -401,7 +358,6 @@ function GenericToolCallBlock({
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
   const [expanded, setExpanded] = useState(() => view.expandedByDefault);
   const collapseNonce = useCollapseNonce();
-  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
 
   const resultImages = extractToolResultContent(result).images;
   const imageCount = resultImages.length;
@@ -423,76 +379,31 @@ function GenericToolCallBlock({
   }, [imageCount]);
 
   const toggle = () => setExpanded((value) => !value);
-  const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    if (target.closest("button, a, input, textarea, select, [contenteditable='true']")) return;
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) return;
-    toggle();
-  };
 
   return (
-    <div style={{ padding: "1px 0" }}>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={expanded}
-        className="tool-row"
-        onClick={handleRowClick}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            toggle();
-          }
-        }}
-        style={TOOL_ROW_STYLE}
-      >
-        <ToolRowIcon icon={view.icon} status={view.status} />
-        <span style={{ flexShrink: 0, fontWeight: 500, color: view.status === "error" ? "var(--error)" : "inherit" }}>
-          {view.label}
+    <CollapsibleRow
+      expanded={expanded}
+      onToggle={toggle}
+      style={{ padding: "1px 0" }}
+      panel={<ToolCallPanelContent view={view} images={resultImages} />}
+    >
+      <ToolRowIcon icon={view.icon} status={view.status} />
+      <span style={{ flexShrink: 0, fontWeight: 500, color: view.status === "error" ? "var(--error)" : "inherit" }}>
+        {view.label}
+      </span>
+      <ToolCallSummary text={view.summary} overflow={view.summaryOverflow} title={view.summaryTitle ?? undefined} />
+      {view.diffStats && (
+        <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
+          <span>+{view.diffStats.additions}</span>
+          {view.diffStats.deletions > 0 && <span style={{ marginLeft: 3 }}>-{view.diffStats.deletions}</span>}
         </span>
-        <ToolCallSummary text={view.summary} overflow={view.summaryOverflow} title={view.summaryTitle ?? undefined} />
-        {view.diffStats && (
-          <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
-            <span>+{view.diffStats.additions}</span>
-            {view.diffStats.deletions > 0 && <span style={{ marginLeft: 3 }}>-{view.diffStats.deletions}</span>}
-          </span>
-        )}
-        {view.duration && (
-          <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
-            {view.duration}
-          </span>
-        )}
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 10 10"
-          fill="none"
-          stroke="var(--text-dim)"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{
-            flexShrink: 0,
-            transform: expanded ? "rotate(180deg)" : "none",
-            transition: "transform var(--dur-base)",
-          }}
-        >
-          <polyline points="2 3.5 5 6.5 8 3.5" />
-        </svg>
-      </div>
-      <div
-        style={{
-          height: contentHeight ?? "auto",
-          overflow: "hidden",
-          transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
-        }}
-      >
-        <div ref={contentRef} style={{ overflow: "hidden" }}>
-          {expanded && <ToolCallPanelContent view={view} images={resultImages} />}
-        </div>
-      </div>
-    </div>
+      )}
+      {view.duration && (
+        <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
+          {view.duration}
+        </span>
+      )}
+    </CollapsibleRow>
   );
 }
 
@@ -547,18 +458,6 @@ function ToolRowIcon({ icon, status }: { icon: ToolIconName | null; status: Tool
     />
   );
 }
-
-const TOOL_ROW_STYLE: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 7,
-  padding: "4px 8px",
-  cursor: "pointer",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  color: "var(--text-muted)",
-  minWidth: 0,
-};
 
 type DiffPanel = Extract<ToolPanel, { kind: "diff" }>;
 

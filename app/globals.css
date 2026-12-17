@@ -1003,7 +1003,8 @@ code {
   font-family: inherit;
   color: var(--text-muted);
 }
-.thinking-expanded {
+.thinking-expanded,
+.collapsible-row-panel {
   font-size: 12px;
   line-height: 1.55;
   color: var(--text-muted);

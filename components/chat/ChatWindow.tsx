@@ -65,7 +65,7 @@ import { useOptionalConfirm } from "../ui/ConfirmDialog";
 import { PermissionDialog } from "./PermissionDialog";
 import { CompactionDivider } from "./CompactionDivider";
 import { ChangeDivider } from "./ChangeDivider";
-import { SystemPromptChangeDivider } from "./SystemPromptChangeDivider";
+import { SystemPromptChangeBlock } from "./SystemPromptChangeBlock";
 import { setChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import { deliverPendingUsageSend } from "@/lib/client/usage-command";
@@ -666,7 +666,7 @@ function ChatWindowContent({
       ? trailingCompactionPoints.map((point) => <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />)
       : [];
   const trailingSystemPromptNodes = trailingSystemPromptChanges.map((change) => (
-    <SystemPromptChangeDivider key={`system-prompt-tail-${change.entryId}`} change={change} />
+    <SystemPromptChangeBlock key={`system-prompt-tail-${change.entryId}`} change={change} />
   ));
   const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
 
@@ -1301,7 +1301,7 @@ function ChatWindowContent({
                               );
                             } else {
                               nodes.push(
-                                <SystemPromptChangeDivider
+                                <SystemPromptChangeBlock
                                   key={`system-prompt-${divider.change.entryId}`}
                                   change={divider.change}
                                 />,
