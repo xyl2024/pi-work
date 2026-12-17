@@ -5,6 +5,7 @@ import {
   type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
 import {
+  activePathHasSystemPromptChangeEntry,
   cacheSessionPath,
   invalidateSessionListCache,
   stripSessionInfoNodes,
@@ -27,6 +28,7 @@ import {
   type MessageOrigin,
 } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
+import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE } from "../shared/system-prompt-change";
 import {
   SESSION_SOURCE_ENTRY_TYPE,
   buildSessionSourceMarkerData,
@@ -38,11 +40,10 @@ import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
 import { declarableToolNames, expandToolSelection, isDeclarableTool } from "../shared/tool-selection";
-import { stripDefaultSystemPromptSections, stripPiDocumentationSection } from "../shared/system-prompt-segments";
+import { stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
-import { loadPiWorkSkillsSafety } from "./pi-work-skills";
 import { expandMessageSkillCommands } from "./expand-message-skill-commands";
 import type { SkillSource } from "@/lib/shared/expand-skill-commands";
 import path from "node:path";
@@ -61,7 +62,7 @@ import { writeSessionName, deleteSessionName } from "./session-names";
 import { ensureSuggestionForCurrentLeaf } from "./suggested-prompt-background";
 import { readSessionToolSelection, writeSessionToolSelection } from "./session-tools-config";
 import { resolveCwdToolSelection } from "./cwd-tools-config";
-import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
+import { buildAskUserQuestionsTool } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
 import { piWorkUiTool } from "./pi-work-ui-tool";
@@ -71,19 +72,20 @@ import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { subagentWebTools } from "./web-tools";
 import {
-  composeAppendSystemPrompt,
-  composeOverrideSystemPrompt,
-  visualRepliesPromptBlock,
-  webToolGuidanceBlocks,
-  type SystemPromptAppendMode,
-} from "./web-tool-guidance";
-import { composeAppendSandboxSegment, LiveAppendSystemPrompt } from "./sandbox/prompt-segment";
-import { SandboxAwareResourceLoader, type ResourceLoaderOptions } from "./sandbox/append-prompt-loader";
+  assembleSystemPromptSegments,
+  renderOverrideSystemPrompt,
+  type RenderedSystemPromptSegment,
+  type SystemPromptChannel,
+  type SystemPromptSessionContext,
+} from "./system-prompt/segments";
+import { runSystemPromptPipeline } from "./system-prompt/pipeline";
+import { forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
+import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
+import { applyPiWorkSkillsPolicy, resolvePiWorkSkillsPolicy } from "./system-prompt/skills";
 import { piWorkCallTool } from "./self-tools/pi-work-call";
-import { subagentTool, buildSubagentSystemPromptBlock } from "./subagent-tool";
+import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
 import { beginSteerAbort } from "./steer-abort";
-import { SUBAGENT_TOOL_NAME, LEGACY_SPAWN_SUBAGENT_TOOL_NAME } from "../shared/subagent";
 import {
   formatAnswersSummary,
   hasUnansweredRequired,
@@ -943,6 +945,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     this._alive = false;
     this._running = false;
     forgetWorktreeSignals(this.sessionId);
+    forgetSystemPromptChangeBaseline(this.sessionId);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.unsubscribe?.();
     for (const cb of this.destroyCallbacks) {
@@ -1134,7 +1137,7 @@ export async function startRpcSession(
         appendSystemPromptLoaderOption = [];
       }
     } catch {}
-    const promptAppendMode: SystemPromptAppendMode = systemPromptOverride
+    const promptChannel: SystemPromptChannel = systemPromptOverride
       ? "override"
       : options.systemPromptPrefix
         ? "prefix"
@@ -1145,108 +1148,79 @@ export async function startRpcSession(
         effectiveToolNames.some(
           (entry) => entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
         ));
-    const visualRepliesUiBlock = visualRepliesPromptBlock(visualRepliesEnabled, sessionHasTool);
-    const webPromptBlocks = source === "subagent" ? webToolGuidanceBlocks(sessionHasTool) : [];
-    const sessionPromptBlocks = (): string[] => {
-      const sessionBlocks: string[] = [];
-      if (promptAppendMode === "default") {
-        if (sessionHasTool("ask_user_questions")) sessionBlocks.push(ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK);
-        if (sessionHasTool(SUBAGENT_TOOL_NAME) || sessionHasTool(LEGACY_SPAWN_SUBAGENT_TOOL_NAME)) {
-          sessionBlocks.push(buildSubagentSystemPromptBlock());
-        }
+    const promptContext = (): SystemPromptSessionContext => ({
+      channel: promptChannel,
+      sandboxPolicy: fencedPolicy(),
+      sessionHasTool,
+      webGuidance: source === "subagent",
+      memoryBlock: memoryPromptBlock,
+      visualReplies: visualRepliesEnabled,
+      overrideText: systemPromptOverride ?? null,
+    });
+    const currentAgentLanguage = (): "en" | "zh" => {
+      try {
+        return readConfig().agent_language.language;
+      } catch {
+        return agentLanguage;
       }
-      return sessionBlocks;
     };
-    const appendPrompt = new LiveAppendSystemPrompt(fencedPolicy, (baseAppend, sandboxBlock) =>
-      composeAppendSystemPrompt({
-        mode: promptAppendMode,
-        baseAppend,
-        sandboxBlock,
-        sessionBlocks: sessionPromptBlocks(),
-        webBlocks: webPromptBlocks,
-        memoryBlock: memoryPromptBlock,
-        uiBlock: visualRepliesUiBlock,
-      }),
-    );
+    const currentPromptSegments = (): RenderedSystemPromptSegment[] =>
+      promptChannel === "override"
+        ? assembleSystemPromptSegments({ ...promptContext(), baseAppend: [], force: true })
+        : resourceLoader.getRenderedSegments();
+    const skillsPolicy = resolvePiWorkSkillsPolicy({
+      systemPromptPrefix: options.systemPromptPrefix,
+      systemPromptOverride,
+      disabledSkillPaths,
+    });
+    const sessionHasSystemPromptChangeEntry = (wrapper: AgentSessionWrapper): boolean =>
+      activePathHasSystemPromptChangeEntry(wrapper.inner.sessionManager);
     const loaderOptions: ResourceLoaderOptions = {
       cwd,
       agentDir,
       ...(appendSystemPromptLoaderOption !== undefined ? { appendSystemPrompt: appendSystemPromptLoaderOption } : {}),
-      noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
-      skillsOverride: (base) => ({
-        ...base,
-        skills:
-          options.systemPromptPrefix || systemPromptOverride
-            ? []
-            : [
-                ...base.skills.filter((skill) => !disabledSkillPaths.has(skill.filePath)),
-                ...loadPiWorkSkillsSafety(),
-              ].filter((skill) => !disabledSkillPaths.has(skill.filePath)),
-      }),
+      noSkills: !skillsPolicy.enabled,
+      skillsOverride: (base) => applyPiWorkSkillsPolicy(base, skillsPolicy),
       extensionFactories: [
-        ...(options.systemPromptPrefix
-          ? [
-              (pi: {
-                on: (
-                  event: "before_agent_start",
-                  handler: (event: { systemPrompt: string }) => { systemPrompt: string },
-                ) => void;
-              }) => {
-                pi.on("before_agent_start", (event) => {
-                  const generatedPrompt = options.stripDefaultSystemPromptSections
-                    ? stripDefaultSystemPromptSections(event.systemPrompt)
-                    : event.systemPrompt;
-                  return {
-                    systemPrompt: `${options.systemPromptPrefix}\n\n${generatedPrompt}`,
-                  };
-                });
-              },
-            ]
-          : []),
-        ...(systemPromptOverride
-          ? [
-              (pi: {
-                on: (
-                  event: "before_agent_start",
-                  handler: (event: { systemPrompt: string }) => { systemPrompt: string },
-                ) => void;
-              }) => {
-                pi.on("before_agent_start", () => ({
-                  systemPrompt: composeOverrideSystemPrompt(
-                    systemPromptOverride!,
-                    webPromptBlocks,
-                    memoryPromptBlock,
-                    visualRepliesUiBlock,
-                    composeAppendSandboxSegment(fencedPolicy()),
-                  ),
-                }));
-              },
-            ]
-          : []),
-        ...(piDocsManaged
-          ? [
-              (pi: {
-                on: (
-                  event: "before_agent_start",
-                  handler: (event: { systemPrompt: string }) => { systemPrompt: string } | undefined,
-                ) => void;
-              }) => {
-                pi.on("before_agent_start", (event) => {
-                  if (piDocsEnabled()) return undefined;
-                  return { systemPrompt: stripPiDocumentationSection(event.systemPrompt) };
-                });
-              },
-            ]
-          : []),
         (pi: {
           on: (
             event: "before_agent_start",
             handler: (event: { systemPrompt: string }) => { systemPrompt: string },
           ) => void;
         }) => {
-          pi.on("before_agent_start", (event) => ({
-            systemPrompt: translateSystemPrompt(event.systemPrompt, agentLanguage),
-          }));
+          pi.on("before_agent_start", (event) => {
+            const wrapper = wrapperRef.current;
+            return {
+              systemPrompt: runSystemPromptPipeline({
+                systemPrompt: event.systemPrompt,
+                channel: promptChannel,
+                prefix: options.systemPromptPrefix ?? null,
+                override: systemPromptOverride ? () => renderOverrideSystemPrompt(promptContext()) : null,
+                stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
+                piDocsManaged,
+                piDocsEnabled,
+                language: currentAgentLanguage(),
+                changeDetection:
+                  wrapper !== null
+                    ? {
+                        sessionId: wrapper.sessionId,
+                        structuredSegments: currentPromptSegments(),
+                        hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
+                        appendEntry: (data) => {
+                          try {
+                            wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, data);
+                          } catch (error) {
+                            log.warn("failed to append system prompt change entry", {
+                              sessionId: wrapper.sessionId,
+                              error: String(error),
+                            });
+                          }
+                        },
+                      }
+                    : undefined,
+              }),
+            };
+          });
         },
         (pi) => {
           pi.on("tool_call", async (event) => {
@@ -1360,7 +1334,7 @@ export async function startRpcSession(
         },
       ],
     };
-    const resourceLoader = new SandboxAwareResourceLoader(loaderOptions, appendPrompt);
+    const resourceLoader = new LiveAppendResourceLoader(loaderOptions, promptContext);
     await resourceLoader.reload();
 
     const { session: inner } = await createAgentSession({

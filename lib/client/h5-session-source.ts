@@ -177,6 +177,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       entryTimestamps: transcript.map((message) => ("timestamp" in message ? message.timestamp : undefined)),
       compactionPoints: [],
       changeMarkers: [],
+      systemPromptChanges: [],
       inFlightToolResults: inFlightToolResultsOf(runtime.inFlightTools),
       activeLeafId: runtime.activeLeafId,
       isStreaming: runtime.agentRunning,

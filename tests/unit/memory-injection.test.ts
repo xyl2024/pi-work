@@ -2,12 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
-import {
-  composeAppendSystemPrompt,
-  composeOverrideSystemPrompt,
-  PI_WORK_ROLE_PROMPT_BLOCK,
-} from "@/lib/server/web-tool-guidance";
+import { renderAppendSystemPrompt, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
+import { WEB_SEARCH_SYSTEM_PROMPT_BLOCK, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
+import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
 import {
@@ -67,57 +66,67 @@ function expectedGuidance(sandbox: Sandbox): string {
   return renderMemoryNoteGuidance(notesDir(sandbox));
 }
 
+function memoryContext(overrides: Parameters<typeof promptContext>[0] = {}) {
+  return promptContext({
+    sessionHasTool: hasTools([WEB_SEARCH_TOOL_NAME]),
+    webGuidance: true,
+    ...overrides,
+  });
+}
+
 describe("memory injection: prompt placement", () => {
   it("appends the memory block after user content in default mode", () => {
-    const result = composeAppendSystemPrompt({
-      mode: "default",
-      baseAppend: ["APPEND_SYSTEM user content"],
-      sessionBlocks: ["SESSION block"],
-      webBlocks: ["WEB block"],
-      memoryBlock: "MEMORY block",
-    });
+    const result = renderAppendSystemPrompt(
+      memoryContext({
+        sessionHasTool: hasTools([WEB_SEARCH_TOOL_NAME]),
+        memoryBlock: "MEMORY block",
+      }),
+      ["APPEND_SYSTEM user content"],
+    );
 
     expect(result).toEqual([
       PI_WORK_ROLE_PROMPT_BLOCK,
       "APPEND_SYSTEM user content",
-      "SESSION block",
-      "WEB block",
+      READ_ONLY_SANDBOX,
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
       "MEMORY block",
     ]);
   });
 
   it("appends the memory block in prefix mode even though session blocks are dropped", () => {
-    const result = composeAppendSystemPrompt({
-      mode: "prefix",
-      baseAppend: [],
-      sessionBlocks: ["SESSION block"],
-      webBlocks: ["WEB block"],
-      memoryBlock: "MEMORY block",
-    });
+    const result = renderAppendSystemPrompt(memoryContext({ channel: "prefix", memoryBlock: "MEMORY block" }), []);
 
-    expect(result).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "WEB block", "MEMORY block"]);
+    expect(result).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      READ_ONLY_SANDBOX,
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+      "MEMORY block",
+    ]);
   });
 
   it("appends the memory block after the user override text in override mode", () => {
-    expect(composeOverrideSystemPrompt("USER OVERRIDE", ["WEB block"], "MEMORY block")).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\nWEB block\n\nMEMORY block`,
+    expect(
+      renderOverrideSystemPrompt(
+        memoryContext({ channel: "override", overrideText: "USER OVERRIDE", memoryBlock: "MEMORY block" }),
+      ),
+    ).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\n${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\nMEMORY block`,
     );
-    expect(composeOverrideSystemPrompt("USER OVERRIDE", [], "MEMORY block")).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\nMEMORY block`,
+    expect(renderOverrideSystemPrompt(memoryContext({ channel: "override", overrideText: "USER OVERRIDE" }))).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\n${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}`,
     );
   });
 
   it("leaves composed prompts untouched when there is no memory block", () => {
-    expect(
-      composeAppendSystemPrompt({
-        mode: "default",
-        baseAppend: ["APPEND"],
-        sessionBlocks: [],
-        webBlocks: ["WEB"],
-        memoryBlock: null,
-      }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "APPEND", "WEB"]);
-    expect(composeOverrideSystemPrompt("USER OVERRIDE", [])).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE`);
+    expect(renderAppendSystemPrompt(memoryContext(), ["APPEND"])).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "APPEND",
+      READ_ONLY_SANDBOX,
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+    ]);
+    expect(renderOverrideSystemPrompt(promptContext({ channel: "override", overrideText: "USER OVERRIDE" }))).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,
+    );
   });
 });
 
@@ -193,13 +202,7 @@ describe("memory injection: digest contents", () => {
 
     const captured = loadMemoryPromptBlock(true, "/work/plain")!;
     seedNote(sandbox, "bottleneck.md", { title: "新标题" });
-    const composed = composeAppendSystemPrompt({
-      mode: "default",
-      baseAppend: [],
-      sessionBlocks: [],
-      webBlocks: [],
-      memoryBlock: captured,
-    });
+    const composed = renderAppendSystemPrompt(promptContext({ memoryBlock: captured }), []);
 
     expect(loadMemoryPromptBlock(true, "/work/plain")).toContain("新标题");
     expect(composed.join("\n")).toContain("旧标题");
@@ -323,13 +326,7 @@ describe("memory injection: cwd switch decides at session start", () => {
     writeMemoryCwdEnabled("/work/chosen", true);
 
     const existing = resolveMemoryInjectionForSession("/work/chosen", true);
-    const composed = composeAppendSystemPrompt({
-      mode: "default",
-      baseAppend: [],
-      sessionBlocks: [],
-      webBlocks: [],
-      memoryBlock: existing.block,
-    });
+    const composed = renderAppendSystemPrompt(promptContext({ memoryBlock: existing.block }), []);
 
     writeMemoryCwdEnabled("/work/chosen", false);
 

@@ -3,6 +3,7 @@ import type {
   AssistantMessage,
   ChangeMarker,
   CompactionPoint,
+  SystemPromptChange,
   ToolCallContent,
   ToolResultMessage,
 } from "./types";
@@ -86,13 +87,16 @@ export function branchAnchorEntryId(
 }
 
 export type ChatTimelineDivider =
-  { kind: "compaction"; point: CompactionPoint } | { kind: "change"; marker: ChangeMarker };
+  | { kind: "compaction"; point: CompactionPoint }
+  | { kind: "change"; marker: ChangeMarker }
+  | { kind: "system_prompt"; change: SystemPromptChange };
 
 export interface TimelineDividerInput {
   timeline: ChatTimeline;
   entryIds: readonly string[];
   compactionPoints?: readonly CompactionPoint[];
   changeMarkers?: readonly ChangeMarker[];
+  systemPromptChanges?: readonly SystemPromptChange[];
 }
 
 export interface TimelineDividers {
@@ -100,6 +104,7 @@ export interface TimelineDividers {
   beforeEntryId: ReadonlyMap<string, readonly ChatTimelineDivider[]>;
   trailingCompactionPoints: readonly CompactionPoint[];
   trailingChangeMarkers: readonly ChangeMarker[];
+  trailingSystemPromptChanges: readonly SystemPromptChange[];
 }
 
 type DividerPlacement = "unanchored" | "unrendered" | "placed";
@@ -113,6 +118,7 @@ function changeAnchorKey(markerKind: ChangeMarker["kind"], anchor: ChangeAnchor)
 const DIVIDER_ORDER: Record<ChatTimelineDivider["kind"], number> = {
   compaction: 0,
   change: 1,
+  system_prompt: 2,
 };
 
 export function buildTimelineDividers(input: TimelineDividerInput): TimelineDividers {
@@ -121,6 +127,7 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
   const beforeEntryId = new Map<string, ChatTimelineDivider[]>();
   const trailingCompactionPoints: CompactionPoint[] = [];
   const trailingChangeMarkers: ChangeMarker[] = [];
+  const trailingSystemPromptChanges: SystemPromptChange[] = [];
 
   const entryIdAtVisibleIndex = (visibleIndex: number): string | null => {
     const sessionIndex = input.timeline.sessionIndexOfVisible(visibleIndex);
@@ -194,11 +201,17 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
     }
   }
 
+  for (const change of input.systemPromptChanges ?? []) {
+    if (place(change.beforeMessageEntryId, { kind: "system_prompt", change }) === "unanchored") {
+      trailingSystemPromptChanges.push(change);
+    }
+  }
+
   for (const dividers of beforeVisible.values()) {
     dividers.sort((a, b) => DIVIDER_ORDER[a.kind] - DIVIDER_ORDER[b.kind]);
   }
 
-  return { beforeVisible, beforeEntryId, trailingCompactionPoints, trailingChangeMarkers };
+  return { beforeVisible, beforeEntryId, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges };
 }
 
 export type SearchJumpDecision = { kind: "skip" } | { kind: "jump"; entryId: string; visibleIndex: number };

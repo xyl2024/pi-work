@@ -5,12 +5,21 @@ import { join } from "node:path";
 
 import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
-import {
-  composeAppendSystemPrompt,
-  composeOverrideSystemPrompt,
-  PI_WORK_ROLE_PROMPT_BLOCK,
-} from "@/lib/server/web-tool-guidance";
+import { renderAppendSystemPrompt, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
+import {
+  ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
+  ASK_USER_QUESTIONS_TOOL_NAME,
+} from "@/lib/shared/ask-user-questions-tool-types";
+import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import {
+  WEB_FETCH_SYSTEM_PROMPT_BLOCK,
+  WEB_FETCH_TOOL_NAME,
+  WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+  WEB_SEARCH_TOOL_NAME,
+} from "@/lib/shared/web-tools";
+import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
 
 const created: string[] = [];
 
@@ -78,49 +87,60 @@ describe("sandbox prompt segment", () => {
     }
   });
 
+  const everySegmentContext = (overrides: Parameters<typeof promptContext>[0] = {}) =>
+    promptContext({
+      sessionHasTool: hasTools([ASK_USER_QUESTIONS_TOOL_NAME, WEB_SEARCH_TOOL_NAME, PI_WORK_UI_TOOL_NAME]),
+      webGuidance: true,
+      memoryBlock: "memory",
+      visualReplies: true,
+      ...overrides,
+    });
+
   it("keeps its own slot between the base append and the session blocks", () => {
-    expect(
-      composeAppendSystemPrompt({
-        mode: "default",
-        baseAppend: ["base"],
-        sandboxBlock: "SANDBOX",
-        sessionBlocks: ["session"],
-        webBlocks: ["web"],
-        memoryBlock: "memory",
-        uiBlock: "ui",
-      }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "SANDBOX", "session", "web", "memory", "ui"]);
+    expect(renderAppendSystemPrompt(everySegmentContext(), ["base"])).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "base",
+      READ_ONLY_SANDBOX,
+      ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+      "memory",
+      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    ]);
   });
 
   it("keeps its slot in prefix mode", () => {
-    expect(
-      composeAppendSystemPrompt({
-        mode: "prefix",
-        baseAppend: ["base"],
-        sandboxBlock: "SANDBOX",
-        sessionBlocks: ["session"],
-        webBlocks: ["web"],
-        memoryBlock: "memory",
-        uiBlock: "ui",
-      }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "SANDBOX", "web", "memory", "ui"]);
+    expect(renderAppendSystemPrompt(everySegmentContext({ channel: "prefix" }), ["base"])).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "base",
+      READ_ONLY_SANDBOX,
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+      "memory",
+      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    ]);
   });
 
   it("keeps its slot in override mode, where those sessions still run fenced tools", () => {
-    expect(
-      composeAppendSystemPrompt({
-        mode: "override",
-        baseAppend: ["base"],
-        sandboxBlock: "SANDBOX",
-        sessionBlocks: ["session"],
-        webBlocks: ["web"],
-      }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "SANDBOX"]);
+    expect(renderAppendSystemPrompt(everySegmentContext({ channel: "override" }), ["base"])).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      "base",
+      READ_ONLY_SANDBOX,
+      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    ]);
   });
 
   it("reaches a session whose prompt is replaced wholesale", () => {
-    expect(composeOverrideSystemPrompt("profile prompt", ["WEB"], "MEMORY", null, "SANDBOX")).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\nSANDBOX\n\nWEB\n\nMEMORY`,
+    expect(
+      renderOverrideSystemPrompt(
+        everySegmentContext({
+          channel: "override",
+          overrideText: "profile prompt",
+          sessionHasTool: hasTools([WEB_FETCH_TOOL_NAME]),
+          visualReplies: false,
+          memoryBlock: "MEMORY",
+        }),
+      ),
+    ).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}\n\nMEMORY`,
     );
   });
 });

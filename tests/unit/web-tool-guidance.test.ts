@@ -1,21 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { renderAppendSystemPrompt, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { webToolGuidanceBlocks, PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import {
-  composeAppendSystemPrompt,
-  composeOverrideSystemPrompt,
-  webToolGuidanceBlocks,
-  PI_WORK_ROLE_PROMPT_BLOCK,
-} from "@/lib/server/web-tool-guidance";
+  ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
+  ASK_USER_QUESTIONS_TOOL_NAME,
+} from "@/lib/shared/ask-user-questions-tool-types";
 import {
   WEB_FETCH_SYSTEM_PROMPT_BLOCK,
   WEB_FETCH_TOOL_NAME,
   WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
   WEB_SEARCH_TOOL_NAME,
 } from "@/lib/shared/web-tools";
-
-function hasTools(names: string[]) {
-  const present = new Set(names);
-  return (name: string) => present.has(name);
-}
+import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
 
 describe("web tool prompt guidance", () => {
   it("only includes the guidance block for a tool the session actually has", () => {
@@ -25,52 +21,59 @@ describe("web tool prompt guidance", () => {
   });
 
   it("appends guidance blocks to the default append prompt", () => {
-    const blocks = webToolGuidanceBlocks(hasTools([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]));
+    const context = promptContext({
+      sessionHasTool: hasTools([ASK_USER_QUESTIONS_TOOL_NAME, WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]),
+      webGuidance: true,
+    });
 
-    expect(
-      composeAppendSystemPrompt({
-        mode: "default",
-        baseAppend: ["base"],
-        sessionBlocks: ["session"],
-        webBlocks: blocks,
-      }),
-    ).toEqual([
+    expect(renderAppendSystemPrompt(context, ["base"])).toEqual([
       PI_WORK_ROLE_PROMPT_BLOCK,
       "base",
-      "session",
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
-      WEB_FETCH_SYSTEM_PROMPT_BLOCK,
+      READ_ONLY_SANDBOX,
+      ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
+      `${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
     ]);
   });
 
   it("appends only the web guidance in prefix mode, leaving the existing blocks untouched", () => {
-    const blocks = webToolGuidanceBlocks(hasTools([WEB_SEARCH_TOOL_NAME]));
+    const context = promptContext({
+      channel: "prefix",
+      sessionHasTool: hasTools([ASK_USER_QUESTIONS_TOOL_NAME, WEB_SEARCH_TOOL_NAME]),
+      webGuidance: true,
+    });
 
-    expect(
-      composeAppendSystemPrompt({
-        mode: "prefix",
-        baseAppend: [],
-        sessionBlocks: ["session"],
-        webBlocks: blocks,
-      }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, WEB_SEARCH_SYSTEM_PROMPT_BLOCK]);
+    expect(renderAppendSystemPrompt(context, [])).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      READ_ONLY_SANDBOX,
+      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
+    ]);
   });
 
   it("does not change the append prompt in override mode", () => {
-    expect(
-      composeAppendSystemPrompt({
-        mode: "override",
-        baseAppend: ["base"],
-        sessionBlocks: ["session"],
-        webBlocks: [WEB_SEARCH_SYSTEM_PROMPT_BLOCK],
-      }),
-    ).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base"]);
+    const context = promptContext({
+      channel: "override",
+      sessionHasTool: hasTools([WEB_SEARCH_TOOL_NAME]),
+      webGuidance: true,
+    });
+
+    expect(renderAppendSystemPrompt(context, ["base"])).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", READ_ONLY_SANDBOX]);
   });
 
   it("appends the web guidance to the full override prompt", () => {
-    expect(composeOverrideSystemPrompt("profile prompt", [WEB_FETCH_SYSTEM_PROMPT_BLOCK])).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
+    expect(
+      renderOverrideSystemPrompt(
+        promptContext({
+          channel: "override",
+          overrideText: "profile prompt",
+          sessionHasTool: hasTools([WEB_FETCH_TOOL_NAME]),
+          webGuidance: true,
+        }),
+      ),
+    ).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
     );
-    expect(composeOverrideSystemPrompt("profile prompt", [])).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt`);
+    expect(renderOverrideSystemPrompt(promptContext({ channel: "override", overrideText: "profile prompt" }))).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}`,
+    );
   });
 });

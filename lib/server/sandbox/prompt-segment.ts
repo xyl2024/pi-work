@@ -13,21 +13,3 @@ export function composeAppendSandboxSegment(policy: ResolvedSandboxPolicy): stri
     ...writableRoots.roots.map((root) => `- ${root}`),
   ].join("\n");
 }
-
-export class LiveAppendSystemPrompt {
-  private baseAppend: string[] = [];
-
-  constructor(
-    private readonly sandboxPolicy: () => ResolvedSandboxPolicy,
-    private readonly compose: (baseAppend: string[], sandboxBlock: string) => string[],
-  ) {}
-
-  withBaseAppend(baseAppend: string[]): string[] {
-    this.baseAppend = baseAppend;
-    return this.render();
-  }
-
-  render(): string[] {
-    return this.compose(this.baseAppend, composeAppendSandboxSegment(this.sandboxPolicy()));
-  }
-}

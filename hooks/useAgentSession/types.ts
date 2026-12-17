@@ -5,6 +5,7 @@ import type {
   CompactionPoint,
   SessionInfo,
   SessionTreeNode,
+  SystemPromptChange,
   ToolInfo,
   ToolResultMessage,
   ToolSelection,
@@ -39,6 +40,7 @@ export interface SessionData {
     model: { provider: string; modelId: string } | null;
     compactionPoints?: CompactionPoint[];
     changeMarkers?: ChangeMarker[];
+    systemPromptChanges?: SystemPromptChange[];
     askUserQuestions?: AskUserQuestionsCardState[];
   };
 }
@@ -143,6 +145,7 @@ export interface UseAgentSessionResult {
   entryTimestamps: (number | undefined)[];
   compactionPoints: CompactionPoint[];
   changeMarkers: ChangeMarker[];
+  systemPromptChanges: SystemPromptChange[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   streamState: StreamingState;
   runtimeError: string | null;

@@ -1,0 +1,54 @@
+import type { SystemPromptSegmentChange, SystemPromptSegmentChangeStatus } from "./system-prompt-segments";
+
+export const SYSTEM_PROMPT_CHANGE_ENTRY_TYPE = "system_prompt_change";
+
+export type SystemPromptChangeChannel = "default" | "prefix" | "override";
+
+export interface SystemPromptChangeEntryData {
+  version: 1;
+  initial: boolean;
+  channel: SystemPromptChangeChannel;
+  segments: SystemPromptSegmentChange[];
+}
+
+const CHANGE_STATUSES: readonly SystemPromptSegmentChangeStatus[] = ["added", "updated", "removed"];
+
+export function isSystemPromptChangeChannel(value: unknown): value is SystemPromptChangeChannel {
+  return value === "default" || value === "prefix" || value === "override";
+}
+
+function isSystemPromptSegmentChange(value: unknown): value is SystemPromptSegmentChange {
+  if (typeof value !== "object" || value === null) return false;
+  const segment = value as Record<string, unknown>;
+  return (
+    typeof segment.id === "string" &&
+    typeof segment.labelKey === "string" &&
+    typeof segment.mono === "boolean" &&
+    CHANGE_STATUSES.includes(segment.status as SystemPromptSegmentChangeStatus)
+  );
+}
+
+export function isSystemPromptChangeEntryData(value: unknown): value is SystemPromptChangeEntryData {
+  if (typeof value !== "object" || value === null) return false;
+  const data = value as Record<string, unknown>;
+  return (
+    data.version === 1 &&
+    typeof data.initial === "boolean" &&
+    isSystemPromptChangeChannel(data.channel) &&
+    Array.isArray(data.segments) &&
+    data.segments.every(isSystemPromptSegmentChange)
+  );
+}
+
+export function buildSystemPromptChangeEntryData(
+  channel: SystemPromptChangeChannel,
+  initial: boolean,
+  segments: readonly SystemPromptSegmentChange[],
+): SystemPromptChangeEntryData {
+  return {
+    version: 1,
+    initial,
+    channel,
+    segments: segments.map((segment) => ({ ...segment })),
+  };
+}

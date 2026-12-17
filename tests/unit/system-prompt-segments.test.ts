@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { contextRowLabel } from "@/components/chat/context-composition-label";
 import {
+  buildSystemPromptSnapshot,
+  diffSystemPromptSnapshotSegments,
+  diffSystemPromptSnapshots,
   dropSystemPromptSection,
+  listSystemPromptSegments,
   splitBaseBlocks,
   splitSystemPrompt,
   splitSystemPromptLeaves,
@@ -256,6 +261,257 @@ describe("splitSystemPromptLeaves", () => {
     expect(agents.text).toContain("Current working directory: /nope");
     const cwd = leaves.find((leaf) => leaf.id === "cwd")!;
     expect(cwd.text).toBe("/repo");
+  });
+});
+
+describe("listSystemPromptSegments", () => {
+  it("names every segment of a prompt in document order", () => {
+    expect(listSystemPromptSegments(FULL).map((segment) => segment.id)).toEqual([
+      "base",
+      "available-tools",
+      "guidelines",
+      "pi-docs",
+      "append",
+      "agents:/repo/AGENTS.md",
+      "agents:/repo/packages/app/AGENTS.md",
+      "skills",
+      "cwd",
+    ]);
+  });
+
+  it("names each segment the way the context panel does", () => {
+    const identity = (key: string) => key;
+
+    for (const segment of listSystemPromptSegments(FULL)) {
+      expect(segment.labelKey).toBe(contextRowLabel(segment.id, identity).text);
+      expect(segment.mono).toBe(contextRowLabel(segment.id, identity).mono);
+    }
+  });
+
+  it("labels a project instructions segment by its file path", () => {
+    expect(listSystemPromptSegments(FULL).find((segment) => segment.id === "agents:/repo/AGENTS.md")).toEqual({
+      id: "agents:/repo/AGENTS.md",
+      labelKey: "/repo/AGENTS.md",
+      mono: true,
+    });
+  });
+
+  it("names nothing for an empty prompt", () => {
+    expect(listSystemPromptSegments("")).toEqual([]);
+  });
+});
+
+describe("diffSystemPromptSnapshots", () => {
+  const overridden = (body: string, addendum: string) => [body, `<addendum>\n${addendum}\n</addendum>`].join("\n\n");
+
+  it("reports nothing when the prompt is unchanged", () => {
+    expect(diffSystemPromptSnapshots(FULL, FULL)).toEqual([]);
+  });
+
+  it("reports only the segment that changed", () => {
+    const moved = FULL.replace("<cwd>\n/repo\n</cwd>", "<cwd>\n/elsewhere\n</cwd>");
+
+    expect(diffSystemPromptSnapshots(FULL, moved)).toEqual([
+      { id: "cwd", labelKey: "Current working directory", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("reports a changed tools section without blaming its neighbours", () => {
+    const fewerTools = FULL.replace("- bash: Execute a bash command\n", "");
+
+    expect(diffSystemPromptSnapshots(FULL, fewerTools)).toEqual([
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("marks a project instructions file that appeared", () => {
+    const withExtraAgents = FULL.replace(
+      "</project_context>",
+      `<project_instructions path="/repo/packages/web/AGENTS.md">
+# Web rules
+</project_instructions>
+</project_context>`,
+    );
+
+    expect(diffSystemPromptSnapshots(FULL, withExtraAgents)).toEqual([
+      {
+        id: "agents:/repo/packages/web/AGENTS.md",
+        labelKey: "/repo/packages/web/AGENTS.md",
+        mono: true,
+        status: "added",
+      },
+    ]);
+  });
+
+  it("marks a project instructions file that was replaced", () => {
+    const renamed = FULL.replace('path="/repo/packages/app/AGENTS.md"', 'path="/repo/packages/web/AGENTS.md"');
+
+    expect(diffSystemPromptSnapshots(FULL, renamed)).toEqual([
+      {
+        id: "agents:/repo/packages/web/AGENTS.md",
+        labelKey: "/repo/packages/web/AGENTS.md",
+        mono: true,
+        status: "added",
+      },
+      {
+        id: "agents:/repo/packages/app/AGENTS.md",
+        labelKey: "/repo/packages/app/AGENTS.md",
+        mono: true,
+        status: "removed",
+      },
+    ]);
+  });
+
+  it("stays silent when only blank lines between sections move around", () => {
+    const respaced = FULL.replace("</rules>\n\n<docs>", "</rules>\n\n\n\n<docs>");
+
+    expect(diffSystemPromptSnapshots(FULL, respaced)).toEqual([]);
+  });
+
+  it("lists every segment as added when there is no previous snapshot", () => {
+    expect(diffSystemPromptSnapshots("", FULL).map((change) => [change.id, change.status])).toEqual([
+      ["base", "added"],
+      ["available-tools", "added"],
+      ["guidelines", "added"],
+      ["pi-docs", "added"],
+      ["append", "added"],
+      ["agents:/repo/AGENTS.md", "added"],
+      ["agents:/repo/packages/app/AGENTS.md", "added"],
+      ["skills", "added"],
+      ["cwd", "added"],
+    ]);
+  });
+
+  it("reports an overridden prompt as one whole segment instead of inventing pi sections", () => {
+    const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
+
+    expect(listSystemPromptSegments(override).map((segment) => segment.id)).toEqual(["prompt", "append"]);
+    expect(diffSystemPromptSnapshots(override, overridden("You are someone else.", "APPENDED SYSTEM PROMPT"))).toEqual([
+      { id: "prompt", labelKey: "System prompt", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("still reports the pi-work segments appended after an override on their own", () => {
+    const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
+    const next = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT\nSandbox mode: read-only.");
+
+    expect(diffSystemPromptSnapshots(override, next)).toEqual([
+      { id: "append", labelKey: "Append", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("reports the base prompt as removed and the whole override as added when the mode flips", () => {
+    const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
+
+    expect(diffSystemPromptSnapshots(FULL, override)).toEqual([
+      { id: "prompt", labelKey: "System prompt", mono: false, status: "added" },
+      { id: "base", labelKey: "Pi base prompt", mono: false, status: "removed" },
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "removed" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "removed" },
+      { id: "pi-docs", labelKey: "Pi documentation", mono: false, status: "removed" },
+      { id: "agents:/repo/AGENTS.md", labelKey: "/repo/AGENTS.md", mono: true, status: "removed" },
+      {
+        id: "agents:/repo/packages/app/AGENTS.md",
+        labelKey: "/repo/packages/app/AGENTS.md",
+        mono: true,
+        status: "removed",
+      },
+      { id: "skills", labelKey: "Skills", mono: false, status: "removed" },
+      { id: "cwd", labelKey: "Current working directory", mono: false, status: "removed" },
+    ]);
+  });
+});
+
+describe("segment snapshots with structured pi-work segments", () => {
+  const ROLE = "Role:\n- Your name is Pi.";
+  const SANDBOX_READ_ONLY = "Sandbox mode: read-only. You can read files but cannot write.";
+  const SANDBOX_FULL = "Sandbox mode: full-access. You can write to any directory.";
+  const MEMORY = "<memory>\nMEMORY DIGEST\n</memory>";
+
+  function promptWithAddendum(addendumBody: string): string {
+    return [PREAMBLE, TOOLS, RULES, DOCS, `<addendum>\n${addendumBody}\n</addendum>`, CWD].join("\n\n");
+  }
+
+  it("carves pi-work segments out of the addendum next to the pi preset segments", () => {
+    const prompt = promptWithAddendum([ROLE, SANDBOX_READ_ONLY, MEMORY].join("\n\n"));
+
+    expect(
+      listSystemPromptSegments(prompt, [
+        { id: "role", text: ROLE },
+        { id: "sandbox", text: SANDBOX_READ_ONLY },
+        { id: "memory", text: MEMORY },
+      ]).map((segment) => segment.id),
+    ).toEqual(["base", "available-tools", "guidelines", "pi-docs", "role", "sandbox", "memory", "cwd"]);
+  });
+
+  it("reports only the sandbox segment when the sandbox policy changes", () => {
+    const before = promptWithAddendum([ROLE, SANDBOX_READ_ONLY].join("\n\n"));
+    const after = promptWithAddendum([ROLE, SANDBOX_FULL].join("\n\n"));
+
+    expect(
+      diffSystemPromptSnapshotSegments(
+        buildSystemPromptSnapshot(before, [
+          { id: "role", text: ROLE },
+          { id: "sandbox", text: SANDBOX_READ_ONLY },
+        ]),
+        buildSystemPromptSnapshot(after, [
+          { id: "role", text: ROLE },
+          { id: "sandbox", text: SANDBOX_FULL },
+        ]),
+      ),
+    ).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
+  });
+
+  it("carves a translated pi-work segment by its translated text", () => {
+    const translatedRole = "角色：\n- 你的名字是 Pi。";
+    const translatedSandbox = "沙箱模式：只读。你可以读取文件，但不能写入。";
+    const prompt = promptWithAddendum([translatedRole, translatedSandbox].join("\n\n"));
+
+    expect(
+      listSystemPromptSegments(prompt, [
+        { id: "role", text: translatedRole },
+        { id: "sandbox", text: translatedSandbox },
+      ]).map((segment) => segment.id),
+    ).toContain("sandbox");
+    expect(listSystemPromptSegments(prompt, [{ id: "role", text: translatedRole }]).map((s) => s.id)).toContain("role");
+  });
+
+  it("reports the override body as the override segment instead of inventing pi sections", () => {
+    const overridePrompt = [ROLE, "USER OVERRIDE BODY", SANDBOX_READ_ONLY].join("\n\n");
+    const structured = [
+      { id: "role", text: ROLE },
+      { id: "override", text: "USER OVERRIDE BODY" },
+      { id: "sandbox", text: SANDBOX_READ_ONLY },
+    ];
+
+    expect(listSystemPromptSegments(overridePrompt, structured).map((segment) => segment.id)).toEqual([
+      "role",
+      "override",
+      "sandbox",
+    ]);
+
+    const nextPrompt = [ROLE, "ANOTHER OVERRIDE BODY", SANDBOX_READ_ONLY].join("\n\n");
+    expect(
+      diffSystemPromptSnapshotSegments(
+        buildSystemPromptSnapshot(overridePrompt, structured),
+        buildSystemPromptSnapshot(nextPrompt, [
+          { id: "role", text: ROLE },
+          { id: "override", text: "ANOTHER OVERRIDE BODY" },
+          { id: "sandbox", text: SANDBOX_READ_ONLY },
+        ]),
+      ),
+    ).toEqual([{ id: "override", labelKey: "Override content", mono: false, status: "updated" }]);
+  });
+
+  it("ignores structured segments that are not in the final prompt", () => {
+    const prompt = promptWithAddendum(ROLE);
+    const ids = listSystemPromptSegments(prompt, [
+      { id: "role", text: ROLE },
+      { id: "sandbox", text: SANDBOX_READ_ONLY },
+    ]).map((segment) => segment.id);
+
+    expect(ids).toContain("role");
+    expect(ids).not.toContain("sandbox");
   });
 });
 

@@ -14,6 +14,7 @@ import type {
   SessionContext,
   SessionEntry,
   SessionInfo,
+  SystemPromptChange,
 } from "@/lib/shared/types";
 import type { SessionEntry as PiSessionEntry } from "@earendil-works/pi-coding-agent";
 import { isMessageOriginEntryData, MESSAGE_ORIGIN_ENTRY_TYPE } from "@/lib/shared/message-origin";
@@ -23,6 +24,11 @@ import {
   reduceAskUserQuestions,
 } from "@/lib/shared/ask-user-questions-session";
 import { normalizeToolCalls } from "@/lib/shared/normalize";
+import {
+  SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
+  isSystemPromptChangeEntryData,
+  type SystemPromptChangeEntryData,
+} from "@/lib/shared/system-prompt-change";
 import { cleanFirstMessage } from "@/lib/shared/session-title";
 import { SUBAGENT_ACTIVITY_DEFAULT_LIMIT, SUBAGENT_ACTIVITY_MAX_LIMIT } from "@/lib/shared/subagent";
 import { extractMessageText, readSessionHeader, type SessionHeaderScan } from "./header";
@@ -50,6 +56,19 @@ export function stripSessionInfoNodes<T extends { entry: { type?: string; parent
     }
   }
   return out;
+}
+
+function isSystemPromptChangeEntry(entry: unknown): entry is { data: SystemPromptChangeEntryData } {
+  const value = entry as { type?: string; customType?: string; data?: unknown };
+  return (
+    value.type === "custom" &&
+    value.customType === SYSTEM_PROMPT_CHANGE_ENTRY_TYPE &&
+    isSystemPromptChangeEntryData(value.data)
+  );
+}
+
+export function activePathHasSystemPromptChangeEntry(sm: { getBranch(): readonly unknown[] }): boolean {
+  return sm.getBranch().some(isSystemPromptChangeEntry);
 }
 
 export function fallbackSessionLeafId(sm: { getEntry(id: string): unknown }, leafId: string | null): string | null {
@@ -98,6 +117,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       model: piCtx.model,
       compactionPoints: [],
       changeMarkers: [],
+      systemPromptChanges: [],
       askUserQuestions: [],
     };
   }
@@ -112,6 +132,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       model: piCtx.model,
       compactionPoints: [],
       changeMarkers: [],
+      systemPromptChanges: [],
       askUserQuestions: [],
     };
   }
@@ -240,6 +261,24 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     changeMarkers.push(marker);
   }
 
+  const systemPromptChanges: SystemPromptChange[] = [];
+  for (let i = 0; i < path.length; i++) {
+    const e = path[i] as unknown as { id: string; data?: unknown };
+    if (!isSystemPromptChangeEntry(e)) continue;
+    let afterId: string | undefined;
+    for (let j = i + 1; j < path.length; j++) {
+      if (visibleEntryIds.has(path[j].id)) {
+        afterId = path[j].id;
+        break;
+      }
+    }
+    systemPromptChanges.push({
+      entryId: e.id,
+      data: e.data,
+      beforeMessageEntryId: afterId,
+    });
+  }
+
   return {
     messages,
     entryIds,
@@ -248,6 +287,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     model: piCtx.model,
     compactionPoints,
     changeMarkers,
+    systemPromptChanges,
     askUserQuestions: [...askUserQuestions.values()],
   };
 }

@@ -1,4 +1,5 @@
 import type { ContextCompositionBucket, ContextCompositionLeafCount } from "./context-composition";
+import type { SystemPromptSegmentId } from "./system-prompt-segments";
 
 export interface ContextCompositionRow {
   id: string;
@@ -78,4 +79,31 @@ function systemPromptRows(leaves: ContextCompositionLeafCount[]): ContextComposi
 export function contextBucketRows(bucket: ContextCompositionBucket): ContextCompositionRow[] {
   if (bucket.id === "system-prompt") return systemPromptRows(bucket.leaves);
   return bucket.leaves.map((leaf) => makeRow(leaf.id, [leaf]));
+}
+
+const PROMPT_FOCUS_TARGETS: Record<SystemPromptSegmentId, string> = {
+  prompt: "base",
+  base: "base",
+  "available-tools": "available-tools",
+  guidelines: "guidelines",
+  "pi-docs": "pi-docs",
+  append: "append",
+  memory: "memory",
+  "memory-guidance": "memory",
+  "memory-digest": "memory",
+  cwd: "cwd",
+  skills: "skills",
+  role: "append",
+  override: "base",
+  "append-system": "append",
+  sandbox: "append",
+  "session-tools": "append",
+  "web-guidance": "append",
+  "visual-replies": "append",
+};
+
+export function contextPromptFocusTarget(segmentId: string): string | null {
+  if (segmentId.startsWith("agents:")) return segmentId;
+  if (segmentId.startsWith("base:")) return "base";
+  return PROMPT_FOCUS_TARGETS[segmentId as SystemPromptSegmentId] ?? null;
 }

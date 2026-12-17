@@ -1,26 +1,43 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from "@/lib/server/sandbox/policy";
-import { SandboxAwareResourceLoader } from "@/lib/server/sandbox/append-prompt-loader";
-import { LiveAppendSystemPrompt } from "@/lib/server/sandbox/prompt-segment";
+import { LiveAppendResourceLoader } from "@/lib/server/system-prompt/append-prompt-loader";
+import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import type { SandboxMode } from "@/lib/shared/sandbox-policy";
+import { promptContext, READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 
-const CWD = "/work/project";
+const FULL_ACCESS_SANDBOX = "Sandbox mode: full-access. You can write to any directory.";
 
-function policy(mode: SandboxMode): ResolvedSandboxPolicy {
-  return resolveSandboxPolicy({ mode, approval: "ask" }, CWD);
+const created: string[] = [];
+
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  created.push(dir);
+  return dir;
 }
 
-function appendPromptOf(initial: SandboxMode) {
+afterEach(() => {
+  while (created.length > 0) rmSync(created.pop()!, { recursive: true, force: true });
+});
+
+function liveLoader(initial: SandboxMode) {
   let current = initial;
-  const append = new LiveAppendSystemPrompt(
-    () => policy(current),
-    (baseAppend, sandboxBlock) => [sandboxBlock, ...baseAppend],
+  const agentDir = tempDir("pi-work-loader-agent-");
+  const loader = new LiveAppendResourceLoader(
+    {
+      cwd: tempDir("pi-work-loader-cwd-"),
+      agentDir,
+      noExtensions: true,
+      noSkills: true,
+      noContextFiles: true,
+      noPromptTemplates: true,
+    },
+    () => promptContext({ sandboxPolicy: sandboxPolicyIn(current) }),
   );
   return {
-    append,
+    loader,
+    agentDir,
     switchTo(mode: SandboxMode) {
       current = mode;
     },
@@ -29,63 +46,51 @@ function appendPromptOf(initial: SandboxMode) {
 
 describe("the append prompt follows the sandbox policy it is given", () => {
   it("states the session's own mode on the first render, not the default one", () => {
-    const { append } = appendPromptOf("read-only");
+    const { loader } = liveLoader("read-only");
 
-    expect(append.render()[0]).toContain("read-only");
-    expect(append.render().join("\n")).not.toContain("workspace-write");
+    expect(loader.getAppendSystemPrompt()).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, READ_ONLY_SANDBOX]);
   });
 
   it("renders the new mode as soon as the policy changes", () => {
-    const { append, switchTo } = appendPromptOf("read-only");
-    const before = append.render()[0];
+    const { loader, switchTo } = liveLoader("read-only");
 
     switchTo("full-access");
 
-    expect(append.render()[0]).not.toBe(before);
-    expect(append.render()[0]).toContain("full-access");
-  });
-
-  it("keeps the append lines it was loaded with across policy changes", () => {
-    const { append, switchTo } = appendPromptOf("workspace-write");
-
-    expect(append.withBaseAppend(["base one", "base two"])).toEqual([
-      expect.stringContaining("workspace-write"),
-      "base one",
-      "base two",
-    ]);
-
-    switchTo("read-only");
-
-    expect(append.render().slice(1)).toEqual(["base one", "base two"]);
-    expect(append.render()[0]).toContain("read-only");
+    expect(loader.getAppendSystemPrompt()).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, FULL_ACCESS_SANDBOX]);
   });
 });
 
 describe("the loader pi-work hands to the agent session", () => {
-  const created: string[] = [];
+  it("renders the fence from the session policy on every read, not once at load time", async () => {
+    const { loader, switchTo } = liveLoader("read-only");
 
-  afterEach(() => {
-    while (created.length > 0) rmSync(created.pop()!, { recursive: true, force: true });
+    await loader.reload();
+
+    expect(loader.getAppendSystemPrompt()).toContain(READ_ONLY_SANDBOX);
+
+    switchTo("full-access");
+
+    expect(loader.getAppendSystemPrompt()).toContain(FULL_ACCESS_SANDBOX);
   });
 
-  it("renders the fence from the session policy on every read, not once at load time", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "pi-work-loader-cwd-"));
-    const agentDir = mkdtempSync(join(tmpdir(), "pi-work-loader-agent-"));
-    created.push(cwd, agentDir);
-    let current: SandboxMode = "read-only";
-    const append = new LiveAppendSystemPrompt(
-      () => policy(current),
-      (baseAppend, sandboxBlock) => [sandboxBlock, ...baseAppend],
-    );
-    const loader = new SandboxAwareResourceLoader(
-      { cwd, agentDir, noExtensions: true, noSkills: true, noContextFiles: true, noPromptTemplates: true },
-      append,
-    );
+  it("keeps the append system lines it was loaded with across policy changes", async () => {
+    const { loader, agentDir, switchTo } = liveLoader("workspace-write");
 
-    expect(loader.getAppendSystemPrompt()[0]).toContain("read-only");
+    writeFileSync(join(agentDir, "APPEND_SYSTEM.md"), "base one\n", "utf8");
+    await loader.reload();
 
-    current = "full-access";
+    expect(loader.getAppendSystemPrompt()).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      expect.stringContaining("base one"),
+      expect.stringContaining("workspace-write"),
+    ]);
 
-    expect(loader.getAppendSystemPrompt()[0]).toContain("full-access");
+    switchTo("read-only");
+
+    expect(loader.getAppendSystemPrompt()).toEqual([
+      PI_WORK_ROLE_PROMPT_BLOCK,
+      expect.stringContaining("base one"),
+      READ_ONLY_SANDBOX,
+    ]);
   });
 });

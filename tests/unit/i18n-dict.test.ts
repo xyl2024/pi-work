@@ -21,3 +21,12 @@ describe("open management dictionary", () => {
     expect(ZH_TRANSLATIONS["Failed to save config"]).toBe("保存配置失败");
   });
 });
+
+describe("system prompt segment dictionary", () => {
+  it("keeps its status keys distinct from the git panel's added label", () => {
+    expect(ZH_TRANSLATIONS["Segment added"]).toBe("新增");
+    expect(ZH_TRANSLATIONS["Segment updated"]).toBe("已更新");
+    expect(ZH_TRANSLATIONS["Segment removed"]).toBe("已移除");
+    expect(ZH_TRANSLATIONS["Added"]).toBe("已新增");
+  });
+});

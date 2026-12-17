@@ -7,6 +7,8 @@ import { splitBaseBlocks, splitSystemPrompt } from "@/lib/shared/system-prompt-s
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { useToolCallScroll } from "@/hooks/toolCallScrollStore";
+import { useContextSegmentFocusRequest } from "@/hooks/contextSegmentFocusStore";
+import { contextPromptFocusTarget } from "@/lib/shared/context-composition-rows";
 import { ChevronDownIcon, ChevronRightIcon } from "../ui/icons/primitives";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ContextCompositionView } from "./ContextCompositionView";
@@ -18,6 +20,7 @@ interface ContextInsightData {
 
 interface PromptItem {
   id: string;
+  rowId: string;
   label: string;
   color: string | null;
   text: string;
@@ -63,6 +66,8 @@ function CollapsibleRow({
   expanded,
   onToggle,
   monoLabel,
+  highlighted,
+  rowRef,
   children,
 }: {
   label: string;
@@ -70,10 +75,19 @@ function CollapsibleRow({
   expanded: boolean;
   onToggle: () => void;
   monoLabel: boolean;
+  highlighted?: boolean;
+  rowRef?: (element: HTMLDivElement | null) => void;
   children: React.ReactNode;
 }) {
   return (
-    <div style={{ borderBottom: "1px solid color-mix(in srgb, var(--border) 55%, transparent)" }}>
+    <div
+      ref={rowRef}
+      style={{
+        borderBottom: "1px solid color-mix(in srgb, var(--border) 55%, transparent)",
+        background: highlighted ? "var(--bg-selected)" : undefined,
+        borderRadius: highlighted ? "var(--radius-xs)" : undefined,
+      }}
+    >
       <button
         type="button"
         aria-expanded={expanded}
@@ -122,11 +136,15 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
   const { t } = useI18n();
   const { contextComposition, contextUsage } = useSessionUiState();
   const jumpToToolCall = useToolCallScroll();
+  const focusRequest = useContextSegmentFocusRequest();
   const cacheRef = useRef<Map<string, ContextInsightData>>(new Map());
+  const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const appliedFocusTokenRef = useRef(0);
   const requestSeqRef = useRef(0);
   const [entry, setEntry] = useState<{ sessionId: string; data: ContextInsightData } | null>(null);
   const [loadingSession, setLoadingSession] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
 
   const data =
     entry?.sessionId === sessionId ? entry.data : sessionId ? (cacheRef.current.get(sessionId) ?? null) : null;
@@ -153,6 +171,7 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
 
   useEffect(() => {
     setExpanded(new Set());
+    setFocusedItemId(null);
   }, [sessionId]);
 
   useEffect(() => {
@@ -204,6 +223,7 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
       if (seg.kind === "agents") {
         items.push({
           id: `prompt-${items.length}`,
+          rowId: `agents:${seg.path}`,
           label: seg.path,
           color: pathColor.get(seg.path) ?? null,
           text: seg.text,
@@ -214,6 +234,7 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
         if (!block.text.trim()) continue;
         items.push({
           id: `prompt-${items.length}`,
+          rowId: block.anchor ?? "base",
           label: t(baseBlockLabelKey(block.anchor)),
           color: null,
           text: block.text,
@@ -224,6 +245,26 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
   }, [segments, pathColor, t]);
 
   const tools = useMemo(() => [...(data?.tools ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [data?.tools]);
+
+  useEffect(() => {
+    if (!visible || !focusRequest) return;
+    if (appliedFocusTokenRef.current === focusRequest.token) return;
+    const target = contextPromptFocusTarget(focusRequest.segmentId);
+    if (!target) {
+      appliedFocusTokenRef.current = focusRequest.token;
+      return;
+    }
+    const item = promptItems.find((candidate) => candidate.rowId === target);
+    if (!item) {
+      if (promptItems.length > 0) appliedFocusTokenRef.current = focusRequest.token;
+      return;
+    }
+    appliedFocusTokenRef.current = focusRequest.token;
+    setExpanded((previous) => new Set(previous).add(item.id));
+    setFocusedItemId(item.id);
+    const frame = requestAnimationFrame(() => itemRefs.current.get(item.id)?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [visible, focusRequest, promptItems]);
 
   if (!sessionId) {
     return (
@@ -273,6 +314,11 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
               label={item.label}
               color={item.color}
               monoLabel={item.color !== null}
+              highlighted={focusedItemId === item.id}
+              rowRef={(element) => {
+                if (element) itemRefs.current.set(item.id, element);
+                else itemRefs.current.delete(item.id);
+              }}
               expanded={expanded.has(item.id)}
               onToggle={() => toggle(item.id)}
             >

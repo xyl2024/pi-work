@@ -6,6 +6,7 @@ import type {
   ChangeMarker,
   CompactionPoint,
   SessionInfo,
+  SystemPromptChange,
   ToolInfo,
   ToolResultMessage,
   ToolSelection,
@@ -49,6 +50,7 @@ export interface DesktopSessionSnapshot {
   entryTimestamps: (number | undefined)[];
   compactionPoints: CompactionPoint[];
   changeMarkers: ChangeMarker[];
+  systemPromptChanges: SystemPromptChange[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   activeLeafId: string | null;
   running: boolean;
@@ -97,6 +99,7 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     entryTimestamps: input.entryTimestamps,
     compactionPoints: input.compactionPoints,
     changeMarkers: input.changeMarkers,
+    systemPromptChanges: input.systemPromptChanges,
     inFlightToolResults: input.inFlightToolResults,
     activeLeafId: input.activeLeafId,
     isStreaming: input.streaming,
@@ -258,6 +261,7 @@ function desktopSessionSnapshot(
     entryTimestamps: agent.entryTimestamps,
     compactionPoints: agent.compactionPoints,
     changeMarkers: agent.changeMarkers,
+    systemPromptChanges: agent.systemPromptChanges,
     inFlightToolResults: agent.inFlightToolResults,
     activeLeafId: agent.activeLeafId,
     running: agent.agentRunning,
