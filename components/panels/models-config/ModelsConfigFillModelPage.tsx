@@ -5,11 +5,12 @@ import { useRuntimeCatalogEntries } from "@/components/settings/models-config/us
 import { fillModelsConfigModelFromCatalog, modelsConfigPanel } from "@/lib/client/models-config-panel";
 
 export function ModelsConfigFillModelPage({ providerName, index }: { providerName: string; index: number }) {
-  const { entries, loading, error } = useRuntimeCatalogEntries();
+  const { entries, modelIcons, loading, error } = useRuntimeCatalogEntries();
 
   return (
     <CatalogSearch
       entries={entries}
+      modelIcons={modelIcons}
       loading={loading}
       error={error}
       onExit={() => modelsConfigPanel.back()}

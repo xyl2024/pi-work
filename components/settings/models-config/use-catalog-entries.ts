@@ -120,6 +120,7 @@ export function useModelsApi(
 
 export interface RuntimeCatalogEntries {
   entries: CatalogModelEntry[];
+  modelIcons: Record<string, string>;
   loading: boolean;
   error: string | null;
 }
@@ -130,6 +131,7 @@ export function useRuntimeCatalogEntries(): RuntimeCatalogEntries {
     entries: data.catalog.providers.flatMap((provider) =>
       provider.models.map((model) => ({ model, providerName: provider.name })),
     ),
+    modelIcons: data.modelIcons,
     loading,
     error,
   };

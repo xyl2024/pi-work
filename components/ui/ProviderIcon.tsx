@@ -119,15 +119,14 @@ export function resolveProviderIcon(
   model: string | null | undefined,
   modelIcons?: Record<string, string>,
 ): string | undefined {
+  if (!provider) return undefined;
   if (model) {
-    const explicit = (provider ? modelIcons?.[`${provider}:${model}`] : undefined) ?? modelIcons?.[model];
+    const explicit = modelIcons?.[`${provider}:${model}`];
     if (explicit && hasProviderIcon(explicit)) return explicit;
   }
-  if (provider) {
-    const providerIcon = modelIcons?.[provider];
-    if (providerIcon && hasProviderIcon(providerIcon)) return providerIcon;
-    if (hasProviderIcon(provider)) return provider;
-  }
+  const providerIcon = modelIcons?.[provider];
+  if (providerIcon && hasProviderIcon(providerIcon)) return providerIcon;
+  if (hasProviderIcon(provider)) return provider;
   return undefined;
 }
 

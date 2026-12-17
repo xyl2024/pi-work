@@ -11,6 +11,7 @@ import styles from "./CatalogSearch.module.css";
 
 export interface CatalogSearchProps {
   entries: readonly CatalogModelEntry[];
+  modelIcons?: Record<string, string>;
   loading: boolean;
   error: string | null;
   onSelect: (model: RuntimeModelInfo) => void;
@@ -19,7 +20,7 @@ export interface CatalogSearchProps {
 
 const SKELETON_ROWS = 8;
 
-export function CatalogSearch({ entries, loading, error, onSelect, onExit }: CatalogSearchProps) {
+export function CatalogSearch({ entries, modelIcons, loading, error, onSelect, onExit }: CatalogSearchProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -38,6 +39,7 @@ export function CatalogSearch({ entries, loading, error, onSelect, onExit }: Cat
     () =>
       results.map(({ model, providerName }) => ({
         key: `${providerName}:${model.provider}:${model.id}`,
+        provider: model.provider,
         model,
         onOpen: () => onSelect(model),
       })),
@@ -101,6 +103,7 @@ export function CatalogSearch({ entries, loading, error, onSelect, onExit }: Cat
         ) : (
           <ModelTable
             items={items}
+            modelIcons={modelIcons}
             activeKey={activeKey}
             onHoverItem={(item) => {
               const index = items.findIndex((candidate) => candidate.key === item.key);

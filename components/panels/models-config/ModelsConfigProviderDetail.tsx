@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ProviderGearIcon, ProviderIcon, hasProviderIcon } from "@/components/ui/ProviderIcon";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -10,6 +10,7 @@ import { ModelTable } from "@/components/settings/models-config/ModelTable";
 import { useModelsConfigDeleteConfirm } from "./useModelsConfigDeleteConfirm";
 import { ConnectionTestDialog, type ConnectionTestTarget } from "./ConnectionTestDialog";
 import { modelsConfigProviderKindLabel } from "@/lib/shared/models-config-filter";
+import { modelIconsFromModelsJson } from "@/lib/shared/models-config";
 import {
   addModelsConfigModel,
   openModelsConfigAddProvider,
@@ -33,6 +34,7 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
   const [testTarget, setTestTarget] = useState<ConnectionTestTarget | null>(null);
   const { config, providerNames, selected, oauthProviders, apiKeyProviders } = state;
   const [search, setSearch] = useState({ key: "", query: "" });
+  const modelIcons = useMemo(() => modelIconsFromModelsJson(config), [config]);
 
   const selectedProvider = selected?.name ?? null;
   const kind = selected?.kind ?? "custom";
@@ -213,8 +215,10 @@ export function ModelsConfigProviderDetail({ onBack }: { onBack?: () => void }) 
             <div className={styles.modelTable}>
               <ModelTable
                 label={t("Models")}
+                modelIcons={modelIcons}
                 items={visible.map(({ model, index }) => ({
                   key: `${selectedProvider}:${index}:${model.id}`,
+                  provider: selectedProvider,
                   model,
                   onEdit: () => openModelsConfigModel(selectedProvider, index),
                   isDefault:

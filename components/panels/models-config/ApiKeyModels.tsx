@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/hooks/useI18n";
-import { ModelTable } from "@/components/settings/models-config/ModelTable";
+import { ModelTable, type ModelTableItem } from "@/components/settings/models-config/ModelTable";
 import { ListSkeleton } from "@/components/settings/models-config/ListSkeleton";
 import { useModelsApi } from "@/components/settings/models-config/use-catalog-entries";
 import { runtimeModelTableItems } from "@/lib/shared/models-config-table";
@@ -20,8 +20,9 @@ export function ApiKeyModels({ providerId }: { providerId: string }) {
   });
   const { view } = useModelsConfigPanel();
   const defaultModel = view.defaultModel;
-  const items = runtimeModelTableItems(data.modelList, providerId).map((item) => {
-    const modelId = item.model.id;
+  const items = runtimeModelTableItems(data.modelList, providerId).map((entry) => {
+    const item: ModelTableItem = { ...entry, provider: providerId };
+    const modelId = entry.model.id;
     if (!modelId) return item;
     return {
       ...item,
@@ -64,7 +65,7 @@ export function ApiKeyModels({ providerId }: { providerId: string }) {
         <p className={styles.muted}>{t("No available models")}</p>
       ) : (
         <div className={styles.modelTable}>
-          <ModelTable label={t("Available models")} items={items} />
+          <ModelTable label={t("Available models")} items={items} modelIcons={data.modelIcons} />
         </div>
       )}
     </section>

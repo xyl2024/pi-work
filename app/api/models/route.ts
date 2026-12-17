@@ -4,6 +4,7 @@ import { createLogger, elapsedMs } from "@/lib/server/logger";
 import { refreshAuditModelRuntime } from "@/lib/server/llm-audit";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { modelIconsFromModelsJson } from "@/lib/shared/models-config";
 
 export const dynamic = "force-dynamic";
 
@@ -58,32 +59,12 @@ function serializeModel(model: {
 }
 
 async function readModelIcons(): Promise<Record<string, string>> {
-  const icons: Record<string, string> = {};
   try {
-    const raw = JSON.parse(await readFile(join(getAgentDir(), "models.json"), "utf-8"));
-    const providers = (raw as { providers?: Record<string, unknown> } | null)?.providers;
-    if (!providers) return icons;
-    for (const [providerName, p] of Object.entries(providers)) {
-      const pIcon =
-        typeof (p as { icon?: unknown } | null)?.icon === "string" ? (p as { icon: string }).icon.trim() : "";
-      if (pIcon && !icons[providerName]) icons[providerName] = pIcon;
-      const models = (p as { models?: unknown } | null)?.models;
-      if (!Array.isArray(models)) continue;
-      for (const m of models) {
-        const id = (m as { id?: unknown } | null)?.id;
-        if (typeof id !== "string" || !id) continue;
-        const mIcon =
-          typeof (m as { icon?: unknown } | null)?.icon === "string" ? (m as { icon: string }).icon.trim() : "";
-        if (!mIcon) continue;
-        const qualified = `${providerName}:${id}`;
-        if (!icons[qualified]) icons[qualified] = mIcon;
-        if (!icons[id]) icons[id] = mIcon;
-      }
-    }
+    return modelIconsFromModelsJson(JSON.parse(await readFile(join(getAgentDir(), "models.json"), "utf-8")));
   } catch (error) {
     log.warn("failed to read models.json for icons", { error });
+    return {};
   }
-  return icons;
 }
 
 export async function GET(req: Request) {

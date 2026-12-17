@@ -3,11 +3,13 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { ProviderGearIcon, ProviderIcon, resolveProviderIcon } from "@/components/ui/ProviderIcon";
 import { UNKNOWN_MODEL_VALUE, modelTableRow, type ModelTableModel } from "@/lib/shared/models-config-table";
 import styles from "./ModelTable.module.css";
 
 export interface ModelTableItem {
   key: string;
+  provider?: string;
   model: ModelTableModel;
   onOpen?: () => void;
   onEdit?: () => void;
@@ -23,7 +25,9 @@ function unknownClass(value: string): string {
 }
 
 export function ModelTableRow({
+  provider,
   model,
+  modelIcons,
   onOpen,
   onEdit,
   onTest,
@@ -35,7 +39,9 @@ export function ModelTableRow({
   onHover,
   rowRef,
 }: {
+  provider?: string;
   model: ModelTableModel;
+  modelIcons?: Record<string, string>;
   onOpen?: () => void;
   onEdit?: () => void;
   onTest?: () => void;
@@ -49,6 +55,7 @@ export function ModelTableRow({
 }) {
   const { t } = useI18n();
   const row = modelTableRow(model);
+  const iconId = resolveProviderIcon(provider, model.id, modelIcons);
 
   return (
     <tr
@@ -67,6 +74,9 @@ export function ModelTableRow({
     >
       <td className={styles.cell}>
         <span className={styles.titleRow}>
+          <span className={styles.modelIcon} aria-hidden="true">
+            <ProviderIcon id={iconId ?? ""} size={14} fallback={<ProviderGearIcon size={13} />} />
+          </span>
           <span className={styles.name}>{row.title || t("new model")}</span>
           {badge && <span className={styles.badge}>{t(badge)}</span>}
         </span>
@@ -219,12 +229,14 @@ export function ModelTable({
   items,
   onSelect,
   label,
+  modelIcons,
   activeKey = null,
   onHoverItem,
 }: {
   items: readonly ModelTableItem[];
   onSelect?: (item: ModelTableItem) => void;
   label?: string;
+  modelIcons?: Record<string, string>;
   activeKey?: string | null;
   onHoverItem?: (item: ModelTableItem) => void;
 }) {
@@ -262,7 +274,9 @@ export function ModelTable({
           {items.map((item) => (
             <ModelTableRow
               key={item.key}
+              provider={item.provider}
               model={item.model}
+              modelIcons={modelIcons}
               badge={item.badge}
               active={item.key === activeKey}
               rowRef={(element) => {

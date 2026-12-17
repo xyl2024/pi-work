@@ -9,7 +9,7 @@
 - 删除自动匹配：`lib/shared/model-icon-match.ts`、`lib/shared/model-icon-list.ts` 及其单测。
 - 删除图标偏好：`app/api/model-icon-preferences/route.ts`、`lib/server/model-icon-preferences.ts`、`lib/client/model-icon-preferences.ts`、`lib/client/useModelIconPreferencesSync.ts`、`tests/unit/model-icon-preferences.test.ts`。
 - 删除「模型配置」详情页的模型图标设置区：`components/panels/models-config/ProviderModelIconsSection.tsx` 及其样式，OAuth / API Key 详情页不再渲染它。
-- 图标解析收敛为一条规则：`models.json` 里显式写的模型级 `icon` > 显式写的 provider 级 `icon` > provider id 自带的内置图标 > 默认齿轮图标。`resolveProviderIcon` 不再接受偏好参数。
+- 图标解析收敛为一条规则：`models.json` 里显式写的模型级 `icon` > 显式写的 provider 级 `icon` > provider id 自带的内置图标 > 默认齿轮图标。`resolveProviderIcon` 不再接受偏好参数。模型级 `icon` 只按 `<provider>:<modelId>` 命中，不写也不读裸 model id：同名的模型不会跨 provider 借图标，没配 `icon` 的模型老老实实继承自己 provider 的图标。
 - 摘掉随 `modelIconPreferences` 扩散的出处：`/api/models` 的响应字段、会话 hook 的状态、聊天 / 翻译 / 子代理 / 定时任务各组件的 prop、模型配置与定时任务的面板状态，以及只服务这套 UI 的中英文词条。
 
 **不动用户数据**：已存在的 `model-icon-preferences.json` 原样留在磁盘上。Pi Work 不再读取或写入它，但也不会替用户删除。

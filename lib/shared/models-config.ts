@@ -138,3 +138,28 @@ export interface RuntimeCatalog {
   providers: RuntimeCatalogProvider[];
   modelCount: number;
 }
+
+function stringField(value: unknown, key: string): string {
+  const field = (value as Record<string, unknown> | null | undefined)?.[key];
+  return typeof field === "string" ? field.trim() : "";
+}
+
+export function modelIconsFromModelsJson(raw: unknown): Record<string, string> {
+  const icons: Record<string, string> = {};
+  const providers = (raw as { providers?: Record<string, unknown> } | null | undefined)?.providers;
+  if (!providers || typeof providers !== "object") return icons;
+  for (const [providerName, provider] of Object.entries(providers)) {
+    const providerIcon = stringField(provider, "icon");
+    if (providerIcon && !icons[providerName]) icons[providerName] = providerIcon;
+    const models = (provider as { models?: unknown } | null | undefined)?.models;
+    if (!Array.isArray(models)) continue;
+    for (const model of models) {
+      const id = stringField(model, "id");
+      const modelIcon = stringField(model, "icon");
+      if (!id || !modelIcon) continue;
+      const qualified = `${providerName}:${id}`;
+      if (!icons[qualified]) icons[qualified] = modelIcon;
+    }
+  }
+  return icons;
+}
