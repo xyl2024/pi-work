@@ -1,4 +1,5 @@
 import type { ContextBucketId, MessageCompositionLeafId } from "@/lib/shared/context-composition";
+import { SYSTEM_PROMPT_SEGMENT_LABEL_KEYS } from "@/lib/shared/system-prompt-segments";
 
 export const CONTEXT_BUCKET_LABELS: Record<ContextBucketId, string> = {
   "system-prompt": "System prompt",
@@ -25,16 +26,7 @@ export const MESSAGE_ROW_LABELS: Record<MessageCompositionLeafId, string> = {
 };
 
 const ROW_LABELS: Record<string, string> = {
-  base: "Pi base prompt",
-  "available-tools": "Available tools",
-  guidelines: "Guidelines",
-  "pi-docs": "Pi documentation",
-  append: "Append",
-  memory: "Memory",
-  "memory-guidance": "Memory guidance",
-  "memory-digest": "Memory digest",
-  cwd: "Current working directory",
-  skills: "Skills",
+  ...SYSTEM_PROMPT_SEGMENT_LABEL_KEYS,
   ...MESSAGE_ROW_LABELS,
 };
 

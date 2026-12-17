@@ -175,6 +175,77 @@ export function splitSystemPromptLeaves(systemPrompt: string): SystemPromptLeaf[
   return leaves;
 }
 
+export type SystemPromptSegmentChangeStatus = "added" | "updated" | "removed";
+
+export interface SystemPromptSegmentRef {
+  id: string;
+  labelKey: string;
+  mono: boolean;
+}
+
+export interface SystemPromptSegmentChange extends SystemPromptSegmentRef {
+  status: SystemPromptSegmentChangeStatus;
+}
+
+export const WHOLE_PROMPT_SEGMENT_ID = "prompt";
+
+export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS: Record<string, string> = {
+  [WHOLE_PROMPT_SEGMENT_ID]: "System prompt",
+  base: "Pi base prompt",
+  "available-tools": "Available tools",
+  guidelines: "Guidelines",
+  "pi-docs": "Pi documentation",
+  append: "Append",
+  memory: "Memory",
+  "memory-guidance": "Memory guidance",
+  "memory-digest": "Memory digest",
+  cwd: "Current working directory",
+  skills: "Skills",
+};
+
+const PI_BASE_SECTION_IDS = ["available-tools", "guidelines", "pi-docs"];
+
+function segmentRef(id: string): SystemPromptSegmentRef {
+  if (id.startsWith("agents:")) return { id, labelKey: id.slice("agents:".length), mono: true };
+  return { id, labelKey: SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id] ?? id, mono: false };
+}
+
+function foldSegments(systemPrompt: string): Map<string, string> {
+  const leaves = splitSystemPromptLeaves(systemPrompt);
+  const wholePrompt = !leaves.some((leaf) => PI_BASE_SECTION_IDS.includes(leaf.id));
+  const folded = new Map<string, string>();
+  for (const leaf of leaves) {
+    const id = leaf.id.startsWith("base:") ? (wholePrompt ? WHOLE_PROMPT_SEGMENT_ID : "base") : leaf.id;
+    const existing = folded.get(id);
+    folded.set(id, existing === undefined ? leaf.text : `${existing}\n${leaf.text}`);
+  }
+  const segments = new Map<string, string>();
+  for (const [id, text] of folded) {
+    const normalized = text.replace(/\s+/g, " ").trim();
+    if (normalized) segments.set(id, normalized);
+  }
+  return segments;
+}
+
+export function listSystemPromptSegments(systemPrompt: string): SystemPromptSegmentRef[] {
+  return [...foldSegments(systemPrompt).keys()].map(segmentRef);
+}
+
+export function diffSystemPromptSnapshots(before: string, after: string): SystemPromptSegmentChange[] {
+  const beforeSegments = foldSegments(before);
+  const afterSegments = foldSegments(after);
+  const changes: SystemPromptSegmentChange[] = [];
+  for (const [id, text] of afterSegments) {
+    const previous = beforeSegments.get(id);
+    if (previous === undefined) changes.push({ ...segmentRef(id), status: "added" });
+    else if (previous !== text) changes.push({ ...segmentRef(id), status: "updated" });
+  }
+  for (const id of beforeSegments.keys()) {
+    if (!afterSegments.has(id)) changes.push({ ...segmentRef(id), status: "removed" });
+  }
+  return changes;
+}
+
 function sectionRe(name: string): RegExp {
   return new RegExp(`\\n*<${name}>\\n([\\s\\S]*?)\\n</${name}>`, "g");
 }

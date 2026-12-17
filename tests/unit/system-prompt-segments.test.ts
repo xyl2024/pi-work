@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { contextRowLabel } from "@/components/chat/context-composition-label";
 import {
+  diffSystemPromptSnapshots,
   dropSystemPromptSection,
+  listSystemPromptSegments,
   splitBaseBlocks,
   splitSystemPrompt,
   splitSystemPromptLeaves,
@@ -256,6 +259,164 @@ describe("splitSystemPromptLeaves", () => {
     expect(agents.text).toContain("Current working directory: /nope");
     const cwd = leaves.find((leaf) => leaf.id === "cwd")!;
     expect(cwd.text).toBe("/repo");
+  });
+});
+
+describe("listSystemPromptSegments", () => {
+  it("names every segment of a prompt in document order", () => {
+    expect(listSystemPromptSegments(FULL).map((segment) => segment.id)).toEqual([
+      "base",
+      "available-tools",
+      "guidelines",
+      "pi-docs",
+      "append",
+      "agents:/repo/AGENTS.md",
+      "agents:/repo/packages/app/AGENTS.md",
+      "skills",
+      "cwd",
+    ]);
+  });
+
+  it("names each segment the way the context panel does", () => {
+    const identity = (key: string) => key;
+
+    for (const segment of listSystemPromptSegments(FULL)) {
+      expect(segment.labelKey).toBe(contextRowLabel(segment.id, identity).text);
+      expect(segment.mono).toBe(contextRowLabel(segment.id, identity).mono);
+    }
+  });
+
+  it("labels a project instructions segment by its file path", () => {
+    expect(listSystemPromptSegments(FULL).find((segment) => segment.id === "agents:/repo/AGENTS.md")).toEqual({
+      id: "agents:/repo/AGENTS.md",
+      labelKey: "/repo/AGENTS.md",
+      mono: true,
+    });
+  });
+
+  it("names nothing for an empty prompt", () => {
+    expect(listSystemPromptSegments("")).toEqual([]);
+  });
+});
+
+describe("diffSystemPromptSnapshots", () => {
+  const overridden = (body: string, addendum: string) => [body, `<addendum>\n${addendum}\n</addendum>`].join("\n\n");
+
+  it("reports nothing when the prompt is unchanged", () => {
+    expect(diffSystemPromptSnapshots(FULL, FULL)).toEqual([]);
+  });
+
+  it("reports only the segment that changed", () => {
+    const moved = FULL.replace("<cwd>\n/repo\n</cwd>", "<cwd>\n/elsewhere\n</cwd>");
+
+    expect(diffSystemPromptSnapshots(FULL, moved)).toEqual([
+      { id: "cwd", labelKey: "Current working directory", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("reports a changed tools section without blaming its neighbours", () => {
+    const fewerTools = FULL.replace("- bash: Execute a bash command\n", "");
+
+    expect(diffSystemPromptSnapshots(FULL, fewerTools)).toEqual([
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("marks a project instructions file that appeared", () => {
+    const withExtraAgents = FULL.replace(
+      "</project_context>",
+      `<project_instructions path="/repo/packages/web/AGENTS.md">
+# Web rules
+</project_instructions>
+</project_context>`,
+    );
+
+    expect(diffSystemPromptSnapshots(FULL, withExtraAgents)).toEqual([
+      {
+        id: "agents:/repo/packages/web/AGENTS.md",
+        labelKey: "/repo/packages/web/AGENTS.md",
+        mono: true,
+        status: "added",
+      },
+    ]);
+  });
+
+  it("marks a project instructions file that was replaced", () => {
+    const renamed = FULL.replace('path="/repo/packages/app/AGENTS.md"', 'path="/repo/packages/web/AGENTS.md"');
+
+    expect(diffSystemPromptSnapshots(FULL, renamed)).toEqual([
+      {
+        id: "agents:/repo/packages/web/AGENTS.md",
+        labelKey: "/repo/packages/web/AGENTS.md",
+        mono: true,
+        status: "added",
+      },
+      {
+        id: "agents:/repo/packages/app/AGENTS.md",
+        labelKey: "/repo/packages/app/AGENTS.md",
+        mono: true,
+        status: "removed",
+      },
+    ]);
+  });
+
+  it("stays silent when only blank lines between sections move around", () => {
+    const respaced = FULL.replace("</rules>\n\n<docs>", "</rules>\n\n\n\n<docs>");
+
+    expect(diffSystemPromptSnapshots(FULL, respaced)).toEqual([]);
+  });
+
+  it("lists every segment as added when there is no previous snapshot", () => {
+    expect(diffSystemPromptSnapshots("", FULL).map((change) => [change.id, change.status])).toEqual([
+      ["base", "added"],
+      ["available-tools", "added"],
+      ["guidelines", "added"],
+      ["pi-docs", "added"],
+      ["append", "added"],
+      ["agents:/repo/AGENTS.md", "added"],
+      ["agents:/repo/packages/app/AGENTS.md", "added"],
+      ["skills", "added"],
+      ["cwd", "added"],
+    ]);
+  });
+
+  it("reports an overridden prompt as one whole segment instead of inventing pi sections", () => {
+    const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
+
+    expect(listSystemPromptSegments(override).map((segment) => segment.id)).toEqual(["prompt", "append"]);
+    expect(diffSystemPromptSnapshots(override, overridden("You are someone else.", "APPENDED SYSTEM PROMPT"))).toEqual([
+      { id: "prompt", labelKey: "System prompt", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("still reports the pi-work segments appended after an override on their own", () => {
+    const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
+    const next = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT\nSandbox mode: read-only.");
+
+    expect(diffSystemPromptSnapshots(override, next)).toEqual([
+      { id: "append", labelKey: "Append", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("reports the base prompt as removed and the whole override as added when the mode flips", () => {
+    const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
+
+    expect(diffSystemPromptSnapshots(FULL, override)).toEqual([
+      { id: "prompt", labelKey: "System prompt", mono: false, status: "added" },
+      { id: "base", labelKey: "Pi base prompt", mono: false, status: "removed" },
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "removed" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "removed" },
+      { id: "pi-docs", labelKey: "Pi documentation", mono: false, status: "removed" },
+      { id: "agents:/repo/AGENTS.md", labelKey: "/repo/AGENTS.md", mono: true, status: "removed" },
+      {
+        id: "agents:/repo/packages/app/AGENTS.md",
+        labelKey: "/repo/packages/app/AGENTS.md",
+        mono: true,
+        status: "removed",
+      },
+      { id: "skills", labelKey: "Skills", mono: false, status: "removed" },
+      { id: "cwd", labelKey: "Current working directory", mono: false, status: "removed" },
+    ]);
   });
 });
 
