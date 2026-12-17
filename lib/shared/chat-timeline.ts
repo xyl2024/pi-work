@@ -214,6 +214,50 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
   return { beforeVisible, beforeEntryId, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges };
 }
 
+export type ChatTimelineStructuralDivider = Exclude<ChatTimelineDivider, { kind: "system_prompt" }>;
+
+export function partitionTimelineDividers(dividers: readonly ChatTimelineDivider[] | undefined): {
+  structural: readonly ChatTimelineStructuralDivider[];
+  records: readonly SystemPromptChange[];
+} {
+  const structural: ChatTimelineStructuralDivider[] = [];
+  const records: SystemPromptChange[] = [];
+  for (const divider of dividers ?? []) {
+    if (divider.kind === "system_prompt") records.push(divider.change);
+    else structural.push(divider);
+  }
+  return { structural, records };
+}
+
+export function systemPromptRecordsByVisible(
+  dividers: TimelineDividers,
+): ReadonlyMap<number, readonly SystemPromptChange[]> {
+  const map = new Map<number, readonly SystemPromptChange[]>();
+  for (const [visibleIndex, items] of dividers.beforeVisible) {
+    const { records } = partitionTimelineDividers(items);
+    if (records.length > 0) map.set(visibleIndex, records);
+  }
+  return map;
+}
+
+export function systemPromptRecordsInSessionRange(
+  messages: readonly AgentMessage[],
+  timeline: ChatTimeline,
+  recordsByVisible: ReadonlyMap<number, readonly SystemPromptChange[]>,
+  startSessionIndex: number,
+  endSessionIndex: number,
+): readonly SystemPromptChange[] {
+  const records: SystemPromptChange[] = [];
+  for (let index = Math.max(0, startSessionIndex); index < endSessionIndex; index++) {
+    const message = messages[index];
+    if (!message || !isVisibleChatMessage(message)) continue;
+    const visibleIndex = timeline.visibleIndexOfSession(index);
+    const matched = recordsByVisible.get(visibleIndex);
+    if (matched) records.push(...matched);
+  }
+  return records;
+}
+
 export type SearchJumpDecision = { kind: "skip" } | { kind: "jump"; entryId: string; visibleIndex: number };
 
 export function decideSearchJump(timeline: ChatTimeline, pendingEntryId: string | null): SearchJumpDecision {

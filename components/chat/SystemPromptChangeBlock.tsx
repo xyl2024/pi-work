@@ -12,6 +12,7 @@ import styles from "./SystemPromptChangeBlock.module.css";
 
 interface Props {
   change: SystemPromptChange;
+  spacing?: number;
 }
 
 const STATUS_LABEL_KEYS: Record<SystemPromptSegmentChange["status"], string> = {
@@ -26,7 +27,7 @@ const STATUS_CLASSES: Record<SystemPromptSegmentChange["status"], string> = {
   removed: styles.removed,
 };
 
-export function SystemPromptChangeBlock({ change }: Props) {
+export function SystemPromptChangeBlock({ change, spacing = 16 }: Props) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const { initial, channel, segments } = change.data;
@@ -42,7 +43,7 @@ export function SystemPromptChangeBlock({ change }: Props) {
     <CollapsibleRow
       expanded={expanded}
       onToggle={() => setExpanded((value) => !value)}
-      style={{ marginBottom: 8 }}
+      style={{ marginBottom: spacing }}
       panel={
         <div className="collapsible-row-panel">
           <div className={styles.segments}>

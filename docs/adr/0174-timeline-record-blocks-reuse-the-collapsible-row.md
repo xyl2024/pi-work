@@ -22,8 +22,11 @@ Accepted。相关：`components/chat/message-view/CollapsibleRow.tsx`、`compone
 
 **折叠态摘要必须自证。** 首条列段数（「全部 N 段」），变更条列变更段名（过长交给既有省略做法）。摘要不依赖悬停才读得出——悬停只是补充全文。
 
+**记录进消息流，但不是 assistant 消息。** 系统提示词更新块占消息序列里的一个位置：同列宽、同左边界、同 8/16 间距节奏，流式轮里进 `streamingRendered` 并带 `streaming-message-item` 包装。轮内记录按锚点落在该轮过程项的位置上，但不进 `ProcessDetailsGroup`——过程折叠只收过程消息，记录始终可见。它仍只是记录块：不引入 provider/model meta 行、动作行、turn summary 或搜索高亮。锚点分流由 `lib/shared/chat-timeline.ts` 的纯函数给出：`partitionTimelineDividers`（同锚点结构性分隔条在前、记录在后）、`systemPromptRecordsByVisible`（锚点可见索引 → 记录）与 `systemPromptRecordsInSessionRange`（把轮内记录从过程消息区间取出）。
+
 ## 后果
 
 - 新增一种时间线记录块时不该再写一份行样式，也不该回头用 `DividerShell`：那是分组线，入口在 `components/chat/DividerShell.tsx`，只需 `icon` / `title` / `note` / 展开内容。
-- `CollapsibleRow` 的 `style` 只留外层容器的外边距（工具行用 `1px 0`，时间线记录块用 `marginBottom: 8`），行本身的几何不接受逐块覆盖。
+- `CollapsibleRow` 的 `style` 只留外层容器的外边距（工具行用 `1px 0`，时间线记录块用 `spacing` 传来的 8 或 16），行本身的几何不接受逐块覆盖。
+- 记录块与消息项同层但不等同于消息项：不要给它补消息的 meta、动作、摘要或搜索高亮，也不要把轮内记录塞回过程折叠里。
 - 已经有一个 `DividerShell` 之外的风格相近物（`ChangeDivider` 自己画虚线）：它仍归分组线，不动。
