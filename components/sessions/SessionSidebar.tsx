@@ -184,7 +184,7 @@ function PiAgentTitle() {
 }
 
 function SidebarDivider() {
-  return <div style={{ height: 1, flexShrink: 0, background: "var(--border)", margin: "0 10px" }} />;
+  return <div style={{ height: 1, flexShrink: 0, background: "var(--border)", margin: "0 10px", marginTop: "auto" }} />;
 }
 
 function SidebarNavButton({

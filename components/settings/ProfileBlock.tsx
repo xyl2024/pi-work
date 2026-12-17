@@ -139,7 +139,6 @@ export function ProfileBlock({ onOpenSettings, refreshKey, onLogout }: Props) {
         alignItems: "center",
         gap: 8,
         background: "var(--bg-panel)",
-        marginTop: "auto",
       }}
     >
       <button
