@@ -1,0 +1,63 @@
+.divider {
+  margin: 14px 0;
+  border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel));
+  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  user-select: none;
+}
+
+.dividerExpanded {
+  padding: 10px 14px 14px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.header:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform var(--dur-base);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.content {
+  overflow: hidden;
+}

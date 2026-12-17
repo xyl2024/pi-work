@@ -15,6 +15,7 @@ import {
 } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import { SUBAGENT_TOOL_NAME } from "@/lib/shared/subagent";
+import { SYSTEM_PROMPT_SEGMENT_LABEL_KEYS } from "@/lib/shared/system-prompt-segments";
 import {
   WEB_FETCH_SYSTEM_PROMPT_BLOCK,
   WEB_FETCH_TOOL_NAME,
@@ -64,22 +65,13 @@ describe("system prompt segments: one ordered registry", () => {
       "memory",
       "visual-replies",
     ]);
-    expect(SYSTEM_PROMPT_SEGMENTS.map((segment) => segment.name)).toEqual([
-      "角色",
-      "用户覆盖内容",
-      "追加系统提示词",
-      "沙箱",
-      "会话工具",
-      "联网引导",
-      "记忆提要",
-      "界面卡片",
-    ]);
+    expect(SYSTEM_PROMPT_SEGMENTS.every((segment) => segment.id in SYSTEM_PROMPT_SEGMENT_LABEL_KEYS)).toBe(true);
   });
 
   it("renders only the providers that have something to say", () => {
     expect(assembleSystemPromptSegments({ ...promptContext(), baseAppend: [], force: false })).toEqual([
-      { id: "role", name: "角色", text: PI_WORK_ROLE_PROMPT_BLOCK },
-      { id: "sandbox", name: "沙箱", text: READ_ONLY },
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "sandbox", text: READ_ONLY },
     ]);
   });
 });

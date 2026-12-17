@@ -317,7 +317,6 @@ export interface SystemPromptChange {
   entryId: string;
   data: SystemPromptChangeEntryData;
   beforeMessageEntryId?: string;
-  timestamp?: string;
 }
 
 export interface SessionSearchResult {

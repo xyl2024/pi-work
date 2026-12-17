@@ -198,7 +198,7 @@ export interface SystemPromptSnapshotSegment extends SystemPromptSegmentRef {
 
 export const WHOLE_PROMPT_SEGMENT_ID = "prompt";
 
-export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS: Record<string, string> = {
+export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS = {
   [WHOLE_PROMPT_SEGMENT_ID]: "System prompt",
   base: "Pi base prompt",
   "available-tools": "Available tools",
@@ -217,7 +217,9 @@ export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS: Record<string, string> = {
   "session-tools": "Session tools",
   "web-guidance": "Web guidance",
   "visual-replies": "Interface cards",
-};
+} as const;
+
+export type SystemPromptSegmentId = keyof typeof SYSTEM_PROMPT_SEGMENT_LABEL_KEYS;
 
 const PI_BASE_SECTION_IDS = ["available-tools", "guidelines", "pi-docs"];
 
@@ -231,7 +233,8 @@ interface PromptSpan {
 
 function segmentRef(id: string): SystemPromptSegmentRef {
   if (id.startsWith("agents:")) return { id, labelKey: id.slice("agents:".length), mono: true };
-  return { id, labelKey: SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id] ?? id, mono: false };
+  const labelKey = SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id as SystemPromptSegmentId] ?? id;
+  return { id, labelKey, mono: false };
 }
 
 function normalizePromptText(text: string): string {

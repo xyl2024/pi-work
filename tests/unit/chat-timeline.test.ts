@@ -562,7 +562,6 @@ describe("buildTimelineDividers system prompt changes", () => {
     entryId,
     data,
     beforeMessageEntryId,
-    timestamp: "2026-01-02T03:00:03.000Z",
   });
 
   it("places the initial divider before its anchored visible message with every segment name", () => {

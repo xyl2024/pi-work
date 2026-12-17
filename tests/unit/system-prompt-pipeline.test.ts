@@ -114,7 +114,7 @@ describe("system prompt pipeline: behavior in declared order", () => {
 
 describe("system prompt pipeline: change detection at the end", () => {
   const PROMPT_WITH_ROLE = [SAMPLE_PROMPT, `<addendum>\n${PI_WORK_ROLE_PROMPT_BLOCK}\n</addendum>`].join("\n\n");
-  const STRUCTURED = [{ id: "role" as const, name: "角色", text: PI_WORK_ROLE_PROMPT_BLOCK }];
+  const STRUCTURED = [{ id: "role" as const, text: PI_WORK_ROLE_PROMPT_BLOCK }];
 
   function detector(sessionId: string, entries: SystemPromptChangeEntryData[]) {
     return {

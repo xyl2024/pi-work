@@ -1,4 +1,5 @@
 import type { ContextCompositionBucket, ContextCompositionLeafCount } from "./context-composition";
+import type { SystemPromptSegmentId } from "./system-prompt-segments";
 
 export interface ContextCompositionRow {
   id: string;
@@ -80,22 +81,29 @@ export function contextBucketRows(bucket: ContextCompositionBucket): ContextComp
   return bucket.leaves.map((leaf) => makeRow(leaf.id, [leaf]));
 }
 
-const PROMPT_SECTION_IDS = ["available-tools", "guidelines", "pi-docs", "append", "memory", "cwd", "skills", "base"];
-
-const PI_WORK_APPEND_SEGMENT_IDS = [
-  "append-system",
-  "role",
-  "sandbox",
-  "session-tools",
-  "web-guidance",
-  "visual-replies",
-];
+const PROMPT_FOCUS_TARGETS: Record<SystemPromptSegmentId, string> = {
+  prompt: "base",
+  base: "base",
+  "available-tools": "available-tools",
+  guidelines: "guidelines",
+  "pi-docs": "pi-docs",
+  append: "append",
+  memory: "memory",
+  "memory-guidance": "memory",
+  "memory-digest": "memory",
+  cwd: "cwd",
+  skills: "skills",
+  role: "append",
+  override: "base",
+  "append-system": "append",
+  sandbox: "append",
+  "session-tools": "append",
+  "web-guidance": "append",
+  "visual-replies": "append",
+};
 
 export function contextPromptFocusTarget(segmentId: string): string | null {
   if (segmentId.startsWith("agents:")) return segmentId;
-  if (segmentId.startsWith("base:") || segmentId === "prompt" || segmentId === "override") return "base";
-  if (segmentId === "memory-guidance" || segmentId === "memory-digest") return "memory";
-  if (PI_WORK_APPEND_SEGMENT_IDS.includes(segmentId)) return "append";
-  if (PROMPT_SECTION_IDS.includes(segmentId)) return segmentId;
-  return null;
+  if (segmentId.startsWith("base:")) return "base";
+  return PROMPT_FOCUS_TARGETS[segmentId as SystemPromptSegmentId] ?? null;
 }

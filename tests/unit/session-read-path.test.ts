@@ -399,13 +399,11 @@ describe("session system prompt changes", () => {
         entryId: "spc1",
         data: initialData,
         beforeMessageEntryId: "a1",
-        timestamp: "2026-01-02T03:04:07.000Z",
       },
       {
         entryId: "spc2",
         data: diffData,
         beforeMessageEntryId: "a2",
-        timestamp: "2026-01-02T03:04:09.000Z",
       },
     ]);
   });

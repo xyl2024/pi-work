@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -6,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { runSystemPromptPipeline } from "@/lib/server/system-prompt/pipeline";
 import { forgetSystemPromptChangeBaseline } from "@/lib/server/system-prompt/change-detection";
+import { activePathHasSystemPromptChangeEntry } from "@/lib/server/sessions/reader";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import {
   SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
@@ -66,7 +68,7 @@ describe("system_prompt_change entry on disk", () => {
     const sessionId = sm.getSessionId();
     const entries: SystemPromptChangeEntryData[] = [];
     const prompt = `<tools>\n- read: Read\n</tools>\n\n<addendum>\n${PI_WORK_ROLE_PROMPT_BLOCK}\n</addendum>`;
-    const structured = [{ id: "role" as const, name: "角色", text: PI_WORK_ROLE_PROMPT_BLOCK }];
+    const structured = [{ id: "role" as const, text: PI_WORK_ROLE_PROMPT_BLOCK }];
 
     const run = (systemPrompt: string) =>
       runSystemPromptPipeline({
@@ -110,5 +112,50 @@ describe("system_prompt_change entry on disk", () => {
     expect(stored[1]).toMatchObject({ initial: false, channel: "default" });
 
     forgetSystemPromptChangeBaseline(sessionId);
+  });
+
+  it("only counts change entries on the active leaf path when deciding the reload baseline", () => {
+    const sm = SessionManager.create(tempDir(), tempDir());
+    const user = sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1700000000000 });
+    const oldChange = sm.appendCustomEntry(
+      SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
+      buildSystemPromptChangeEntryData("default", true, [
+        { id: "role", labelKey: "Role", mono: false, status: "added" },
+      ]),
+    );
+
+    sm.branch(user);
+    sm.appendMessage({ role: "user", content: [{ type: "text", text: "branch message" }], timestamp: 1700000000001 });
+    expect(activePathHasSystemPromptChangeEntry(sm)).toBe(false);
+
+    const collect = (sessionId: string) => {
+      const entries: SystemPromptChangeEntryData[] = [];
+      runSystemPromptPipeline({
+        systemPrompt: `<tools>\n- read: Read\n</tools>`,
+        channel: "default",
+        prefix: null,
+        override: null,
+        stripDefaultSections: false,
+        piDocsManaged: false,
+        piDocsEnabled: () => true,
+        language: "en",
+        changeDetection: {
+          sessionId,
+          structuredSegments: [],
+          hasExistingEntry: () => activePathHasSystemPromptChangeEntry(sm),
+          appendEntry: (data) => entries.push(data),
+        },
+      });
+      forgetSystemPromptChangeBaseline(sessionId);
+      return entries;
+    };
+
+    const onNewBranch = collect(randomUUID());
+    expect(onNewBranch).toHaveLength(1);
+    expect(onNewBranch[0].initial).toBe(true);
+
+    sm.branch(oldChange);
+    expect(activePathHasSystemPromptChangeEntry(sm)).toBe(true);
+    expect(collect(randomUUID())).toEqual([]);
   });
 });

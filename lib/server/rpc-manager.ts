@@ -5,6 +5,7 @@ import {
   type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
 import {
+  activePathHasSystemPromptChangeEntry,
   cacheSessionPath,
   invalidateSessionListCache,
   stripSessionInfoNodes,
@@ -43,7 +44,6 @@ import { stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
-import { loadPiWorkSkillsSafety } from "./pi-work-skills";
 import { expandMessageSkillCommands } from "./expand-message-skill-commands";
 import type { SkillSource } from "@/lib/shared/expand-skill-commands";
 import path from "node:path";
@@ -81,6 +81,7 @@ import {
 import { runSystemPromptPipeline } from "./system-prompt/pipeline";
 import { forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
 import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
+import { applyPiWorkSkillsPolicy, resolvePiWorkSkillsPolicy } from "./system-prompt/skills";
 import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
@@ -1167,29 +1168,19 @@ export async function startRpcSession(
       promptChannel === "override"
         ? assembleSystemPromptSegments({ ...promptContext(), baseAppend: [], force: true })
         : resourceLoader.getRenderedSegments();
+    const skillsPolicy = resolvePiWorkSkillsPolicy({
+      systemPromptPrefix: options.systemPromptPrefix,
+      systemPromptOverride,
+      disabledSkillPaths,
+    });
     const sessionHasSystemPromptChangeEntry = (wrapper: AgentSessionWrapper): boolean =>
-      wrapper.inner.sessionManager
-        .getEntries()
-        .some(
-          (entry) =>
-            (entry as { type?: string }).type === "custom" &&
-            (entry as { customType?: string }).customType === SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
-        );
+      activePathHasSystemPromptChangeEntry(wrapper.inner.sessionManager);
     const loaderOptions: ResourceLoaderOptions = {
       cwd,
       agentDir,
       ...(appendSystemPromptLoaderOption !== undefined ? { appendSystemPrompt: appendSystemPromptLoaderOption } : {}),
-      noSkills: Boolean(options.systemPromptPrefix || systemPromptOverride),
-      skillsOverride: (base) => ({
-        ...base,
-        skills:
-          options.systemPromptPrefix || systemPromptOverride
-            ? []
-            : [
-                ...base.skills.filter((skill) => !disabledSkillPaths.has(skill.filePath)),
-                ...loadPiWorkSkillsSafety(),
-              ].filter((skill) => !disabledSkillPaths.has(skill.filePath)),
-      }),
+      noSkills: !skillsPolicy.enabled,
+      skillsOverride: (base) => applyPiWorkSkillsPolicy(base, skillsPolicy),
       extensionFactories: [
         (pi: {
           on: (

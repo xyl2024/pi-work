@@ -5,6 +5,7 @@ import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "../ask-user-questions-to
 import { buildSubagentSystemPromptBlock } from "../subagent-tool";
 import { ASK_USER_QUESTIONS_TOOL_NAME } from "../../shared/ask-user-questions-tool-types";
 import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "../../shared/subagent";
+import type { SystemPromptSegmentId } from "../../shared/system-prompt-segments";
 
 export type SystemPromptChannel = "default" | "prefix" | "override";
 
@@ -23,18 +24,13 @@ export type SystemPromptSegmentContext = SystemPromptSessionContext & {
   force: boolean;
 };
 
-export type SystemPromptSegmentId =
-  "role" | "override" | "append-system" | "sandbox" | "session-tools" | "web-guidance" | "memory" | "visual-replies";
-
 export type SystemPromptSegment = {
   id: SystemPromptSegmentId;
-  name: string;
   render(context: SystemPromptSegmentContext): string | null;
 };
 
 export type RenderedSystemPromptSegment = {
   id: SystemPromptSegmentId;
-  name: string;
   text: string;
 };
 
@@ -46,27 +42,22 @@ function joinBlocks(blocks: readonly (string | null)[]): string | null {
 export const SYSTEM_PROMPT_SEGMENTS: readonly SystemPromptSegment[] = [
   {
     id: "role",
-    name: "角色",
     render: () => PI_WORK_ROLE_PROMPT_BLOCK,
   },
   {
     id: "override",
-    name: "用户覆盖内容",
     render: (context) => (context.force ? context.overrideText : null),
   },
   {
     id: "append-system",
-    name: "追加系统提示词",
     render: (context) => (context.force ? null : joinBlocks(context.baseAppend)),
   },
   {
     id: "sandbox",
-    name: "沙箱",
     render: (context) => composeAppendSandboxSegment(context.sandboxPolicy),
   },
   {
     id: "session-tools",
-    name: "会话工具",
     render: (context) => {
       if (context.force || context.channel !== "default") return null;
       return joinBlocks([
@@ -79,7 +70,6 @@ export const SYSTEM_PROMPT_SEGMENTS: readonly SystemPromptSegment[] = [
   },
   {
     id: "web-guidance",
-    name: "联网引导",
     render: (context) => {
       if (!context.webGuidance) return null;
       if (!context.force && context.channel === "override") return null;
@@ -88,7 +78,6 @@ export const SYSTEM_PROMPT_SEGMENTS: readonly SystemPromptSegment[] = [
   },
   {
     id: "memory",
-    name: "记忆提要",
     render: (context) => {
       if (!context.force && context.channel === "override") return null;
       return context.memoryBlock;
@@ -96,7 +85,6 @@ export const SYSTEM_PROMPT_SEGMENTS: readonly SystemPromptSegment[] = [
   },
   {
     id: "visual-replies",
-    name: "界面卡片",
     render: (context) => visualRepliesPromptBlock(context.visualReplies, context.sessionHasTool),
   },
 ];
@@ -104,7 +92,7 @@ export const SYSTEM_PROMPT_SEGMENTS: readonly SystemPromptSegment[] = [
 export function assembleSystemPromptSegments(context: SystemPromptSegmentContext): RenderedSystemPromptSegment[] {
   return SYSTEM_PROMPT_SEGMENTS.flatMap((segment) => {
     const text = segment.render(context);
-    return text ? [{ id: segment.id, name: segment.name, text }] : [];
+    return text ? [{ id: segment.id, text }] : [];
   });
 }
 

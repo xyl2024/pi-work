@@ -9,6 +9,7 @@ import {
   contextPromptFocusTarget,
   type ContextCompositionRow,
 } from "@/lib/shared/context-composition-rows";
+import { SYSTEM_PROMPT_SEGMENT_LABEL_KEYS } from "@/lib/shared/system-prompt-segments";
 
 const chars4 = (text: string) => Math.floor(text.length / 4);
 
@@ -234,5 +235,11 @@ describe("contextPromptFocusTarget", () => {
 
   it("answers null for unknown segment ids so the panel opens without a target row", () => {
     expect(contextPromptFocusTarget("mystery")).toBeNull();
+  });
+
+  it("gives every known prompt segment a panel row", () => {
+    for (const id of Object.keys(SYSTEM_PROMPT_SEGMENT_LABEL_KEYS)) {
+      expect(contextPromptFocusTarget(id)).not.toBeNull();
+    }
   });
 });
