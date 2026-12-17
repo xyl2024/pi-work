@@ -290,15 +290,11 @@ function CwdGroup({
       sessionRow(s, key)
     );
 
-  const [rowHovered, setRowHovered] = useState(false);
-  const [triggerHovered, setTriggerHovered] = useState(false);
   const [loadMenuOpen, setLoadMenuOpen] = useState(false);
   const [loadMenuPos, setLoadMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [loadMenuVisible, setLoadMenuVisible] = useState(false);
   const loadMenuRef = useRef<HTMLDivElement | null>(null);
   const loadMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const showLoadMoreTrigger = rowHovered || triggerHovered || loadMenuOpen;
-
   const openLoadMenu = useCallback(() => {
     if (!loadMenuTriggerRef.current) return;
     const rect = loadMenuTriggerRef.current.getBoundingClientRect();
@@ -358,8 +354,6 @@ function CwdGroup({
       <div
         ref={headerRef}
         onClick={onToggleExpand}
-        onMouseEnter={() => setRowHovered(true)}
-        onMouseLeave={() => setRowHovered(false)}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
@@ -448,7 +442,7 @@ function CwdGroup({
           </span>
         </span>
 
-        {onNewSession && rowHovered && (
+        {onNewSession && (
           <Tooltip content={t("New session in this project")}>
             <button
               aria-label={t("New session in this project")}
@@ -496,62 +490,58 @@ function CwdGroup({
           </Tooltip>
         )}
 
-        {showLoadMoreTrigger && (
-          <button
-            ref={loadMenuTriggerRef}
-            aria-label={t("More actions")}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (loadMenuOpen) {
-                setLoadMenuOpen(false);
-              } else {
-                openLoadMenu();
-              }
-            }}
-            onMouseEnter={() => setTriggerHovered(true)}
-            onMouseLeave={() => setTriggerHovered(false)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 22,
-              height: 22,
-              padding: 0,
-              background: loadMenuOpen ? "var(--bg-selected)" : "transparent",
-              border: loadMenuOpen
-                ? "1px solid color-mix(in srgb, var(--accent) 35%, transparent)"
-                : "1px solid transparent",
-              borderRadius: "var(--radius-sm)",
-              color: loadMenuOpen ? "var(--accent)" : "var(--text-muted)",
-              cursor: "pointer",
-              flexShrink: 0,
-              transition: "background var(--dur-base), color var(--dur-base), border-color var(--dur-base)",
-            }}
-            onMouseOver={(e) => {
-              if (loadMenuOpen) return;
-              e.currentTarget.style.background = "var(--bg-hover)";
-              e.currentTarget.style.color = "var(--text)";
-            }}
-            onMouseOut={(e) => {
-              if (loadMenuOpen) return;
-              e.currentTarget.style.background = "transparent";
-              e.currentTarget.style.color = "var(--text-muted)";
-            }}
+        <button
+          ref={loadMenuTriggerRef}
+          aria-label={t("More actions")}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (loadMenuOpen) {
+              setLoadMenuOpen(false);
+            } else {
+              openLoadMenu();
+            }
+          }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 22,
+            height: 22,
+            padding: 0,
+            background: loadMenuOpen ? "var(--bg-selected)" : "transparent",
+            border: loadMenuOpen
+              ? "1px solid color-mix(in srgb, var(--accent) 35%, transparent)"
+              : "1px solid transparent",
+            borderRadius: "var(--radius-sm)",
+            color: loadMenuOpen ? "var(--accent)" : "var(--text-muted)",
+            cursor: "pointer",
+            flexShrink: 0,
+            transition: "background var(--dur-base), color var(--dur-base), border-color var(--dur-base)",
+          }}
+          onMouseOver={(e) => {
+            if (loadMenuOpen) return;
+            e.currentTarget.style.background = "var(--bg-hover)";
+            e.currentTarget.style.color = "var(--text)";
+          }}
+          onMouseOut={(e) => {
+            if (loadMenuOpen) return;
+            e.currentTarget.style.background = "transparent";
+            e.currentTarget.style.color = "var(--text-muted)";
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="none"
+            style={{ opacity: loadMenuOpen ? 1 : 0.85 }}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              stroke="none"
-              style={{ opacity: loadMenuOpen ? 1 : 0.85 }}
-            >
-              <circle cx="5" cy="12" r="2" />
-              <circle cx="12" cy="12" r="2" />
-              <circle cx="19" cy="12" r="2" />
-            </svg>
-          </button>
-        )}
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </button>
 
         {loadMenuOpen &&
           loadMenuPos &&
