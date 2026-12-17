@@ -38,7 +38,7 @@ import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
 import { declarableToolNames, expandToolSelection, isDeclarableTool } from "../shared/tool-selection";
-import { stripDefaultSystemPromptSections, stripPiDocumentationSection } from "../shared/system-prompt-segments";
+import { stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
@@ -75,6 +75,7 @@ import {
   type SystemPromptChannel,
   type SystemPromptSessionContext,
 } from "./system-prompt/segments";
+import { runSystemPromptPipeline } from "./system-prompt/pipeline";
 import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
 import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool } from "./subagent-tool";
@@ -1166,54 +1167,6 @@ export async function startRpcSession(
               ].filter((skill) => !disabledSkillPaths.has(skill.filePath)),
       }),
       extensionFactories: [
-        ...(options.systemPromptPrefix
-          ? [
-              (pi: {
-                on: (
-                  event: "before_agent_start",
-                  handler: (event: { systemPrompt: string }) => { systemPrompt: string },
-                ) => void;
-              }) => {
-                pi.on("before_agent_start", (event) => {
-                  const generatedPrompt = options.stripDefaultSystemPromptSections
-                    ? stripDefaultSystemPromptSections(event.systemPrompt)
-                    : event.systemPrompt;
-                  return {
-                    systemPrompt: `${options.systemPromptPrefix}\n\n${generatedPrompt}`,
-                  };
-                });
-              },
-            ]
-          : []),
-        ...(systemPromptOverride
-          ? [
-              (pi: {
-                on: (
-                  event: "before_agent_start",
-                  handler: (event: { systemPrompt: string }) => { systemPrompt: string },
-                ) => void;
-              }) => {
-                pi.on("before_agent_start", () => ({
-                  systemPrompt: renderOverrideSystemPrompt(promptContext()),
-                }));
-              },
-            ]
-          : []),
-        ...(piDocsManaged
-          ? [
-              (pi: {
-                on: (
-                  event: "before_agent_start",
-                  handler: (event: { systemPrompt: string }) => { systemPrompt: string } | undefined,
-                ) => void;
-              }) => {
-                pi.on("before_agent_start", (event) => {
-                  if (piDocsEnabled()) return undefined;
-                  return { systemPrompt: stripPiDocumentationSection(event.systemPrompt) };
-                });
-              },
-            ]
-          : []),
         (pi: {
           on: (
             event: "before_agent_start",
@@ -1221,7 +1174,16 @@ export async function startRpcSession(
           ) => void;
         }) => {
           pi.on("before_agent_start", (event) => ({
-            systemPrompt: translateSystemPrompt(event.systemPrompt, agentLanguage),
+            systemPrompt: runSystemPromptPipeline({
+              systemPrompt: event.systemPrompt,
+              channel: promptChannel,
+              prefix: options.systemPromptPrefix ?? null,
+              override: systemPromptOverride ? () => renderOverrideSystemPrompt(promptContext()) : null,
+              stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
+              piDocsManaged,
+              piDocsEnabled,
+              language: agentLanguage,
+            }),
           }));
         },
         (pi) => {
