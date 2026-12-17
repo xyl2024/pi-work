@@ -61,7 +61,7 @@ import { writeSessionName, deleteSessionName } from "./session-names";
 import { ensureSuggestionForCurrentLeaf } from "./suggested-prompt-background";
 import { readSessionToolSelection, writeSessionToolSelection } from "./session-tools-config";
 import { resolveCwdToolSelection } from "./cwd-tools-config";
-import { buildAskUserQuestionsTool, ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "./ask-user-questions-tool";
+import { buildAskUserQuestionsTool } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
 import { piWorkUiTool } from "./pi-work-ui-tool";
@@ -71,19 +71,15 @@ import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { subagentWebTools } from "./web-tools";
 import {
-  composeAppendSystemPrompt,
-  composeOverrideSystemPrompt,
-  visualRepliesPromptBlock,
-  webToolGuidanceBlocks,
-  type SystemPromptAppendMode,
-} from "./web-tool-guidance";
-import { composeAppendSandboxSegment, LiveAppendSystemPrompt } from "./sandbox/prompt-segment";
-import { SandboxAwareResourceLoader, type ResourceLoaderOptions } from "./sandbox/append-prompt-loader";
+  renderOverrideSystemPrompt,
+  type SystemPromptChannel,
+  type SystemPromptSessionContext,
+} from "./system-prompt/segments";
+import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
 import { piWorkCallTool } from "./self-tools/pi-work-call";
-import { subagentTool, buildSubagentSystemPromptBlock } from "./subagent-tool";
+import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
 import { beginSteerAbort } from "./steer-abort";
-import { SUBAGENT_TOOL_NAME, LEGACY_SPAWN_SUBAGENT_TOOL_NAME } from "../shared/subagent";
 import {
   formatAnswersSummary,
   hasUnansweredRequired,
@@ -1134,7 +1130,7 @@ export async function startRpcSession(
         appendSystemPromptLoaderOption = [];
       }
     } catch {}
-    const promptAppendMode: SystemPromptAppendMode = systemPromptOverride
+    const promptChannel: SystemPromptChannel = systemPromptOverride
       ? "override"
       : options.systemPromptPrefix
         ? "prefix"
@@ -1145,29 +1141,15 @@ export async function startRpcSession(
         effectiveToolNames.some(
           (entry) => entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
         ));
-    const visualRepliesUiBlock = visualRepliesPromptBlock(visualRepliesEnabled, sessionHasTool);
-    const webPromptBlocks = source === "subagent" ? webToolGuidanceBlocks(sessionHasTool) : [];
-    const sessionPromptBlocks = (): string[] => {
-      const sessionBlocks: string[] = [];
-      if (promptAppendMode === "default") {
-        if (sessionHasTool("ask_user_questions")) sessionBlocks.push(ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK);
-        if (sessionHasTool(SUBAGENT_TOOL_NAME) || sessionHasTool(LEGACY_SPAWN_SUBAGENT_TOOL_NAME)) {
-          sessionBlocks.push(buildSubagentSystemPromptBlock());
-        }
-      }
-      return sessionBlocks;
-    };
-    const appendPrompt = new LiveAppendSystemPrompt(fencedPolicy, (baseAppend, sandboxBlock) =>
-      composeAppendSystemPrompt({
-        mode: promptAppendMode,
-        baseAppend,
-        sandboxBlock,
-        sessionBlocks: sessionPromptBlocks(),
-        webBlocks: webPromptBlocks,
-        memoryBlock: memoryPromptBlock,
-        uiBlock: visualRepliesUiBlock,
-      }),
-    );
+    const promptContext = (): SystemPromptSessionContext => ({
+      channel: promptChannel,
+      sandboxPolicy: fencedPolicy(),
+      sessionHasTool,
+      webGuidance: source === "subagent",
+      memoryBlock: memoryPromptBlock,
+      visualReplies: visualRepliesEnabled,
+      overrideText: systemPromptOverride ?? null,
+    });
     const loaderOptions: ResourceLoaderOptions = {
       cwd,
       agentDir,
@@ -1212,13 +1194,7 @@ export async function startRpcSession(
                 ) => void;
               }) => {
                 pi.on("before_agent_start", () => ({
-                  systemPrompt: composeOverrideSystemPrompt(
-                    systemPromptOverride!,
-                    webPromptBlocks,
-                    memoryPromptBlock,
-                    visualRepliesUiBlock,
-                    composeAppendSandboxSegment(fencedPolicy()),
-                  ),
+                  systemPrompt: renderOverrideSystemPrompt(promptContext()),
                 }));
               },
             ]
@@ -1360,7 +1336,7 @@ export async function startRpcSession(
         },
       ],
     };
-    const resourceLoader = new SandboxAwareResourceLoader(loaderOptions, appendPrompt);
+    const resourceLoader = new LiveAppendResourceLoader(loaderOptions, promptContext);
     await resourceLoader.reload();
 
     const { session: inner } = await createAgentSession({

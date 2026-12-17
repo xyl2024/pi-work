@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { piWorkUiReplyChoice, piWorkUiReplyConfirm, PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
-import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
-import {
-  composeAppendSystemPrompt,
-  PI_WORK_ROLE_PROMPT_BLOCK,
-  visualRepliesPromptBlock,
-} from "@/lib/server/web-tool-guidance";
+import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import { renderAppendSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock } from "@/lib/server/web-tool-guidance";
+import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
 
 describe("pi-work-ui replies", () => {
   it("builds a choice reply", () => {
@@ -38,34 +36,33 @@ describe("pi-work-ui replies", () => {
 
 describe("visual replies prompt injection", () => {
   it("appends the ui block last for default sessions", () => {
-    const out = composeAppendSystemPrompt({
-      mode: "default",
-      baseAppend: ["base"],
-      sessionBlocks: ["session"],
-      webBlocks: ["web"],
-      memoryBlock: "memory",
-      uiBlock: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
-    });
+    const out = renderAppendSystemPrompt(
+      promptContext({
+        sessionHasTool: hasTools([PI_WORK_UI_TOOL_NAME]),
+        visualReplies: true,
+        memoryBlock: "memory",
+      }),
+      ["base"],
+    );
     expect(out).toEqual([
       PI_WORK_ROLE_PROMPT_BLOCK,
       "base",
-      "session",
-      "web",
+      READ_ONLY_SANDBOX,
       "memory",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
   });
 
   it("omits the ui block when disabled", () => {
-    const out = composeAppendSystemPrompt({
-      mode: "default",
-      baseAppend: ["base"],
-      sessionBlocks: [],
-      webBlocks: [],
-      memoryBlock: "memory",
-      uiBlock: visualRepliesPromptBlock(false, () => true),
-    });
-    expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", "memory"]);
+    const out = renderAppendSystemPrompt(
+      promptContext({
+        sessionHasTool: hasTools([PI_WORK_UI_TOOL_NAME]),
+        visualReplies: false,
+        memoryBlock: "memory",
+      }),
+      ["base"],
+    );
+    expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", READ_ONLY_SANDBOX, "memory"]);
   });
 
   it("omits the ui block when the tool is not in the session", () => {
