@@ -11,6 +11,7 @@ import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import type { SessionAttention } from "@/lib/shared/session-attention";
 import { useToast } from "../ui/Toast";
 import { Tooltip } from "../ui/Tooltip";
+import { MarqueeText } from "../ui/MarqueeText";
 import { isTouchCompatMouseEvent } from "@/lib/client/touch-compat";
 
 export interface SessionMenuActions {
@@ -444,14 +445,14 @@ export function SessionItem({
                   fontSize: 13,
                   fontWeight: 400,
                   lineHeight: 1.4,
+                  minWidth: 0,
                   overflow: "hidden",
-                  textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
                   color: session.running ? "var(--accent)" : "var(--text)",
                   animation: session.running ? "pi-running-title-breathe 2.8s ease-in-out infinite" : undefined,
                 }}
               >
-                {title}
+                <MarqueeText text={title} active={hovered && !confirmDelete && !renaming} />
               </div>
             </Tooltip>
             {openInTab && narrow && (

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useI18n } from "@/hooks/useI18n";
 import { getSessionTabTitle, type SessionTab, type SessionTabStatus } from "@/hooks/sessionWorkspaceStore";
 import { Tooltip } from "../ui/Tooltip";
+import { MarqueeText } from "../ui/MarqueeText";
 import { useContextMenu } from "../ui/ContextMenu";
 import { useOptionalConfirm } from "../ui/ConfirmDialog";
 import { InlineLoader } from "generative-loaders";
@@ -81,6 +82,7 @@ export function SessionTabBar({
   const [closeArmedId, setCloseArmedId] = useState<string | null>(null);
   const autoscrollRef = useRef<ReturnType<typeof createEdgeAutoscroll> | null>(null);
   const [indicatorX, setIndicatorX] = useState<number | null>(null);
+  const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
   const getAutoscroll = useCallback(() => {
     if (!autoscrollRef.current) autoscrollRef.current = createEdgeAutoscroll();
     return autoscrollRef.current;
@@ -306,6 +308,8 @@ export function SessionTabBar({
                 dragEndedAtRef.current = Date.now();
                 resetDrag();
               }}
+              onMouseEnter={() => setHoveredTabId(tab.tabId)}
+              onMouseLeave={() => setHoveredTabId((current) => (current === tab.tabId ? null : current))}
               onClick={() => {
                 if (Date.now() - dragEndedAtRef.current < DRAG_END_SUPPRESS_MS) return;
                 onSelectTab(tab.tabId);
@@ -363,12 +367,11 @@ export function SessionTabBar({
                     minWidth: 0,
                     flex: 1,
                     overflow: "hidden",
-                    textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                     fontWeight: active ? 500 : 400,
                   }}
                 >
-                  {title}
+                  <MarqueeText text={title} active={hoveredTabId === tab.tabId} />
                 </span>
               </Tooltip>
               <Tooltip content={t("Close tab")}>

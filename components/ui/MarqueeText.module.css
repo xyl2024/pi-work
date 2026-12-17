@@ -1,0 +1,47 @@
+.viewport {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.track {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--marquee-gap);
+  white-space: nowrap;
+}
+
+.label {
+  display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.viewport:not([data-overflow="true"]) .clone {
+  display: none;
+}
+
+.viewport[data-overflow="true"]:not([data-active="true"]) {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 18px), transparent);
+}
+
+.viewport[data-active="true"] .track {
+  animation: marquee-scroll var(--marquee-duration) linear infinite;
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-1 * var(--marquee-distance)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewport[data-active="true"] .track {
+    animation: none;
+  }
+}
