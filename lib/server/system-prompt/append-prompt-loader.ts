@@ -1,5 +1,9 @@
 import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
-import { renderAppendSystemPrompt, type SystemPromptSessionContext } from "./segments";
+import {
+  assembleSystemPromptSegments,
+  type RenderedSystemPromptSegment,
+  type SystemPromptSessionContext,
+} from "./segments";
 
 export type ResourceLoaderOptions = ConstructorParameters<typeof DefaultResourceLoader>[0];
 
@@ -16,8 +20,12 @@ export class LiveAppendResourceLoader extends DefaultResourceLoader {
     });
   }
 
+  getRenderedSegments(): RenderedSystemPromptSegment[] {
+    return assembleSystemPromptSegments({ ...this.session(), baseAppend: this.baseAppend, force: false });
+  }
+
   override getAppendSystemPrompt(): string[] {
-    return renderAppendSystemPrompt(this.session(), this.baseAppend);
+    return this.getRenderedSegments().map((segment) => segment.text);
   }
 
   private renderWithBaseAppend(baseAppend: string[]): string[] {

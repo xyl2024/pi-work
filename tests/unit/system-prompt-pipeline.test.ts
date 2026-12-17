@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -5,6 +6,8 @@ import {
   SYSTEM_PROMPT_PIPELINE_STEPS,
   type SystemPromptPipelineInput,
 } from "@/lib/server/system-prompt/pipeline";
+import { forgetSystemPromptChangeBaseline } from "@/lib/server/system-prompt/change-detection";
+import type { SystemPromptChangeEntryData } from "@/lib/shared/system-prompt-change";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 
 const SAMPLE_PROMPT = [
@@ -42,6 +45,7 @@ describe("system prompt pipeline: declared step order", () => {
       "strip-preset-docs",
       "rewrite-prefix-override",
       "translate",
+      "detect-changes",
     ]);
   });
 });
@@ -105,5 +109,77 @@ describe("system prompt pipeline: behavior in declared order", () => {
     const translated = runSystemPromptPipeline(pipelineInput({ language: "zh" }));
     expect(translated).toContain("回复保持简洁");
     expect(translated).not.toContain("Be concise in your responses");
+  });
+});
+
+describe("system prompt pipeline: change detection at the end", () => {
+  const PROMPT_WITH_ROLE = [SAMPLE_PROMPT, `<addendum>\n${PI_WORK_ROLE_PROMPT_BLOCK}\n</addendum>`].join("\n\n");
+  const STRUCTURED = [{ id: "role" as const, name: "角色", text: PI_WORK_ROLE_PROMPT_BLOCK }];
+
+  function detector(sessionId: string, entries: SystemPromptChangeEntryData[]) {
+    return {
+      sessionId,
+      structuredSegments: STRUCTURED,
+      hasExistingEntry: () => false,
+      appendEntry: (data: SystemPromptChangeEntryData) => entries.push(data),
+    };
+  }
+
+  it("emits one initial entry on first injection and stays silent while the prompt is unchanged", () => {
+    const sessionId = randomUUID();
+    const entries: SystemPromptChangeEntryData[] = [];
+
+    runSystemPromptPipeline(
+      pipelineInput({ systemPrompt: PROMPT_WITH_ROLE, changeDetection: detector(sessionId, entries) }),
+    );
+    runSystemPromptPipeline(
+      pipelineInput({ systemPrompt: PROMPT_WITH_ROLE, changeDetection: detector(sessionId, entries) }),
+    );
+    forgetSystemPromptChangeBaseline(sessionId);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].initial).toBe(true);
+    expect(entries[0].channel).toBe("default");
+    expect(entries[0].segments.map((segment) => segment.id)).toContain("role");
+    expect(entries[0].segments.map((segment) => segment.id)).toContain("available-tools");
+  });
+
+  it("emits only the changed segment after the prompt changes", () => {
+    const sessionId = randomUUID();
+    const entries: SystemPromptChangeEntryData[] = [];
+
+    runSystemPromptPipeline(
+      pipelineInput({ systemPrompt: PROMPT_WITH_ROLE, changeDetection: detector(sessionId, entries) }),
+    );
+    runSystemPromptPipeline(
+      pipelineInput({
+        systemPrompt: PROMPT_WITH_ROLE.replace("/work/project", "/elsewhere"),
+        changeDetection: detector(sessionId, entries),
+      }),
+    );
+    forgetSystemPromptChangeBaseline(sessionId);
+
+    expect(entries).toHaveLength(2);
+    expect(entries[1].initial).toBe(false);
+    expect(entries[1].segments).toEqual([
+      { id: "cwd", labelKey: "Current working directory", mono: false, status: "updated" },
+    ]);
+  });
+
+  it("detects a language switch as a change to the translated prompt", () => {
+    const sessionId = randomUUID();
+    const entries: SystemPromptChangeEntryData[] = [];
+
+    runSystemPromptPipeline(
+      pipelineInput({ systemPrompt: PROMPT_WITH_ROLE, language: "en", changeDetection: detector(sessionId, entries) }),
+    );
+    runSystemPromptPipeline(
+      pipelineInput({ systemPrompt: PROMPT_WITH_ROLE, language: "zh", changeDetection: detector(sessionId, entries) }),
+    );
+    forgetSystemPromptChangeBaseline(sessionId);
+
+    expect(entries).toHaveLength(2);
+    expect(entries[1].initial).toBe(false);
+    expect(entries[1].segments.map((segment) => segment.id)).toContain("role");
   });
 });

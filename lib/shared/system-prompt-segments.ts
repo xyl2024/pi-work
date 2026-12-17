@@ -187,6 +187,15 @@ export interface SystemPromptSegmentChange extends SystemPromptSegmentRef {
   status: SystemPromptSegmentChangeStatus;
 }
 
+export interface StructuredSystemPromptSegment {
+  id: string;
+  text: string;
+}
+
+export interface SystemPromptSnapshotSegment extends SystemPromptSegmentRef {
+  text: string;
+}
+
 export const WHOLE_PROMPT_SEGMENT_ID = "prompt";
 
 export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS: Record<string, string> = {
@@ -201,49 +210,146 @@ export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS: Record<string, string> = {
   "memory-digest": "Memory digest",
   cwd: "Current working directory",
   skills: "Skills",
+  role: "Role",
+  override: "Override content",
+  "append-system": "Append system prompt",
+  sandbox: "Sandbox",
+  "session-tools": "Session tools",
+  "web-guidance": "Web guidance",
+  "visual-replies": "Interface cards",
 };
 
 const PI_BASE_SECTION_IDS = ["available-tools", "guidelines", "pi-docs"];
+
+const SECTION_WRAPPER_RE =
+  /<\/?(?:tools|rules|docs|addendum|memory|skills|cwd|project_context|project_instructions)(?:\s[^>]*)?>/g;
+
+interface PromptSpan {
+  start: number;
+  end: number;
+}
 
 function segmentRef(id: string): SystemPromptSegmentRef {
   if (id.startsWith("agents:")) return { id, labelKey: id.slice("agents:".length), mono: true };
   return { id, labelKey: SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id] ?? id, mono: false };
 }
 
-function foldSegments(systemPrompt: string): Map<string, string> {
-  const leaves = splitSystemPromptLeaves(systemPrompt);
-  const wholePrompt = !leaves.some((leaf) => PI_BASE_SECTION_IDS.includes(leaf.id));
-  const folded = new Map<string, string>();
-  for (const leaf of leaves) {
-    const id = leaf.id.startsWith("base:") ? (wholePrompt ? WHOLE_PROMPT_SEGMENT_ID : "base") : leaf.id;
-    const existing = folded.get(id);
-    folded.set(id, existing === undefined ? leaf.text : `${existing}\n${leaf.text}`);
-  }
-  const segments = new Map<string, string>();
-  for (const [id, text] of folded) {
-    const normalized = text.replace(/\s+/g, " ").trim();
-    if (normalized) segments.set(id, normalized);
-  }
-  return segments;
+function normalizePromptText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
 }
 
-export function listSystemPromptSegments(systemPrompt: string): SystemPromptSegmentRef[] {
-  return [...foldSegments(systemPrompt).keys()].map(segmentRef);
+function spanOverlaps(a: PromptSpan, b: PromptSpan): boolean {
+  return a.start < b.end && a.end > b.start;
+}
+
+function subtractSpans(span: PromptSpan, covered: readonly PromptSpan[]): PromptSpan[] {
+  const overlapping = covered.filter((item) => spanOverlaps(item, span)).sort((a, b) => a.start - b.start);
+  const result: PromptSpan[] = [];
+  let cursor = span.start;
+  for (const item of overlapping) {
+    if (item.start > cursor) result.push({ start: cursor, end: Math.min(item.start, span.end) });
+    cursor = Math.max(cursor, item.end);
+    if (cursor >= span.end) break;
+  }
+  if (cursor < span.end) result.push({ start: cursor, end: span.end });
+  return result;
+}
+
+function locateStructuredSegment(systemPrompt: string, text: string, used: readonly PromptSpan[]): PromptSpan | null {
+  let from = 0;
+  while (from <= systemPrompt.length - text.length) {
+    const index = systemPrompt.indexOf(text, from);
+    if (index === -1) return null;
+    const span = { start: index, end: index + text.length };
+    if (!used.some((item) => spanOverlaps(item, span))) return span;
+    from = index + 1;
+  }
+  return null;
+}
+
+export function buildSystemPromptSnapshot(
+  systemPrompt: string,
+  structured: readonly StructuredSystemPromptSegment[] = [],
+): SystemPromptSnapshotSegment[] {
+  const used: PromptSpan[] = [];
+  const entries: { start: number; segment: SystemPromptSnapshotSegment }[] = [];
+  const structuredIds = new Set<string>();
+
+  for (const item of structured) {
+    if (!item.text) continue;
+    const normalized = normalizePromptText(item.text);
+    if (!normalized) continue;
+    const span = locateStructuredSegment(systemPrompt, item.text, used);
+    if (!span) continue;
+    used.push(span);
+    structuredIds.add(item.id);
+    entries.push({ start: span.start, segment: { ...segmentRef(item.id), text: normalized } });
+  }
+
+  const leaves = splitSystemPromptLeaves(systemPrompt);
+  const wholePrompt = !leaves.some((leaf) => PI_BASE_SECTION_IDS.includes(leaf.id));
+  const folded = new Map<string, { start: number; text: string; ref: SystemPromptSegmentRef }>();
+
+  for (const leaf of leaves) {
+    const id = leaf.id.startsWith("base:") ? (wholePrompt ? WHOLE_PROMPT_SEGMENT_ID : "base") : leaf.id;
+    if (structuredIds.has(id)) continue;
+    const leafSpan = { start: leaf.start, end: leaf.end };
+    const overlaps = used.some((item) => spanOverlaps(item, leafSpan));
+    const spans = overlaps ? subtractSpans(leafSpan, used) : [leafSpan];
+    const rawText = overlaps
+      ? spans
+          .map((span) => systemPrompt.slice(span.start, span.end))
+          .join(" ")
+          .replace(SECTION_WRAPPER_RE, " ")
+      : leaf.text;
+    const text = normalizePromptText(rawText);
+    if (!text) continue;
+    const start = spans[0]?.start ?? leaf.start;
+    const existing = folded.get(id);
+    if (existing) {
+      existing.text = `${existing.text} ${text}`;
+      existing.start = Math.min(existing.start, start);
+    } else {
+      folded.set(id, { start, text, ref: segmentRef(id) });
+    }
+  }
+
+  for (const value of folded.values()) {
+    entries.push({ start: value.start, segment: { ...value.ref, text: value.text } });
+  }
+
+  return entries.sort((a, b) => a.start - b.start).map((entry) => entry.segment);
+}
+
+export function diffSystemPromptSnapshotSegments(
+  before: readonly SystemPromptSnapshotSegment[],
+  after: readonly SystemPromptSnapshotSegment[],
+): SystemPromptSegmentChange[] {
+  const beforeById = new Map(before.map((segment) => [segment.id, segment.text]));
+  const afterIds = new Set(after.map((segment) => segment.id));
+  const changes: SystemPromptSegmentChange[] = [];
+  for (const segment of after) {
+    const previous = beforeById.get(segment.id);
+    const ref = { id: segment.id, labelKey: segment.labelKey, mono: segment.mono };
+    if (previous === undefined) changes.push({ ...ref, status: "added" });
+    else if (previous !== segment.text) changes.push({ ...ref, status: "updated" });
+  }
+  for (const segment of before) {
+    if (afterIds.has(segment.id)) continue;
+    changes.push({ id: segment.id, labelKey: segment.labelKey, mono: segment.mono, status: "removed" });
+  }
+  return changes;
+}
+
+export function listSystemPromptSegments(
+  systemPrompt: string,
+  structured: readonly StructuredSystemPromptSegment[] = [],
+): SystemPromptSegmentRef[] {
+  return buildSystemPromptSnapshot(systemPrompt, structured).map(({ id, labelKey, mono }) => ({ id, labelKey, mono }));
 }
 
 export function diffSystemPromptSnapshots(before: string, after: string): SystemPromptSegmentChange[] {
-  const beforeSegments = foldSegments(before);
-  const afterSegments = foldSegments(after);
-  const changes: SystemPromptSegmentChange[] = [];
-  for (const [id, text] of afterSegments) {
-    const previous = beforeSegments.get(id);
-    if (previous === undefined) changes.push({ ...segmentRef(id), status: "added" });
-    else if (previous !== text) changes.push({ ...segmentRef(id), status: "updated" });
-  }
-  for (const id of beforeSegments.keys()) {
-    if (!afterSegments.has(id)) changes.push({ ...segmentRef(id), status: "removed" });
-  }
-  return changes;
+  return diffSystemPromptSnapshotSegments(buildSystemPromptSnapshot(before), buildSystemPromptSnapshot(after));
 }
 
 function sectionRe(name: string): RegExp {

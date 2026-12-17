@@ -27,6 +27,7 @@ import {
   type MessageOrigin,
 } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
+import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE } from "../shared/system-prompt-change";
 import {
   SESSION_SOURCE_ENTRY_TYPE,
   buildSessionSourceMarkerData,
@@ -71,11 +72,14 @@ import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { subagentWebTools } from "./web-tools";
 import {
+  assembleSystemPromptSegments,
   renderOverrideSystemPrompt,
+  type RenderedSystemPromptSegment,
   type SystemPromptChannel,
   type SystemPromptSessionContext,
 } from "./system-prompt/segments";
 import { runSystemPromptPipeline } from "./system-prompt/pipeline";
+import { forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
 import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
 import { piWorkCallTool } from "./self-tools/pi-work-call";
 import { subagentTool } from "./subagent-tool";
@@ -940,6 +944,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     this._alive = false;
     this._running = false;
     forgetWorktreeSignals(this.sessionId);
+    forgetSystemPromptChangeBaseline(this.sessionId);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.unsubscribe?.();
     for (const cb of this.destroyCallbacks) {
@@ -1151,6 +1156,25 @@ export async function startRpcSession(
       visualReplies: visualRepliesEnabled,
       overrideText: systemPromptOverride ?? null,
     });
+    const currentAgentLanguage = (): "en" | "zh" => {
+      try {
+        return readConfig().agent_language.language;
+      } catch {
+        return agentLanguage;
+      }
+    };
+    const currentPromptSegments = (): RenderedSystemPromptSegment[] =>
+      promptChannel === "override"
+        ? assembleSystemPromptSegments({ ...promptContext(), baseAppend: [], force: true })
+        : resourceLoader.getRenderedSegments();
+    const sessionHasSystemPromptChangeEntry = (wrapper: AgentSessionWrapper): boolean =>
+      wrapper.inner.sessionManager
+        .getEntries()
+        .some(
+          (entry) =>
+            (entry as { type?: string }).type === "custom" &&
+            (entry as { customType?: string }).customType === SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
+        );
     const loaderOptions: ResourceLoaderOptions = {
       cwd,
       agentDir,
@@ -1173,18 +1197,39 @@ export async function startRpcSession(
             handler: (event: { systemPrompt: string }) => { systemPrompt: string },
           ) => void;
         }) => {
-          pi.on("before_agent_start", (event) => ({
-            systemPrompt: runSystemPromptPipeline({
-              systemPrompt: event.systemPrompt,
-              channel: promptChannel,
-              prefix: options.systemPromptPrefix ?? null,
-              override: systemPromptOverride ? () => renderOverrideSystemPrompt(promptContext()) : null,
-              stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
-              piDocsManaged,
-              piDocsEnabled,
-              language: agentLanguage,
-            }),
-          }));
+          pi.on("before_agent_start", (event) => {
+            const wrapper = wrapperRef.current;
+            return {
+              systemPrompt: runSystemPromptPipeline({
+                systemPrompt: event.systemPrompt,
+                channel: promptChannel,
+                prefix: options.systemPromptPrefix ?? null,
+                override: systemPromptOverride ? () => renderOverrideSystemPrompt(promptContext()) : null,
+                stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
+                piDocsManaged,
+                piDocsEnabled,
+                language: currentAgentLanguage(),
+                changeDetection:
+                  wrapper !== null
+                    ? {
+                        sessionId: wrapper.sessionId,
+                        structuredSegments: currentPromptSegments(),
+                        hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
+                        appendEntry: (data) => {
+                          try {
+                            wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, data);
+                          } catch (error) {
+                            log.warn("failed to append system prompt change entry", {
+                              sessionId: wrapper.sessionId,
+                              error: String(error),
+                            });
+                          }
+                        },
+                      }
+                    : undefined,
+              }),
+            };
+          });
         },
         (pi) => {
           pi.on("tool_call", async (event) => {

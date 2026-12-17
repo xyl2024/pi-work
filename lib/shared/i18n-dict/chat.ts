@@ -304,6 +304,13 @@ export const chat = {
   Memory: "记忆",
   "Memory guidance": "记忆指引",
   "Memory digest": "记忆提要",
+  Role: "角色",
+  Sandbox: "沙箱",
+  "Session tools": "会话工具",
+  "Web guidance": "联网引导",
+  "Interface cards": "界面卡片",
+  "Override content": "用户覆盖内容",
+  "Append system prompt": "追加系统提示词",
 
   "Auto-name": "自动命名",
   "Auto-name session": "自动命名会话",
