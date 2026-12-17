@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { Fragment, useEffect, useState, useCallback, useRef, useMemo } from "react";
 import type { SessionInfo, Workspace } from "@/lib/shared/types";
 import { FileExplorer } from "../files/FileExplorer";
 import { refreshGitStatus } from "@/lib/client/git-status-store";
@@ -297,11 +297,10 @@ export function SessionSidebar({
     availableRows: MAIN_VIEW_NAV_ROWS,
   });
 
-  const renderMainViewButton = (kind: MainViewKind, afterOpen?: () => void) => {
+  const renderMainViewButton = (kind: MainViewKind, afterOpen?: () => void, menuIndex?: number) => {
     const spec = MAIN_VIEW_SPEC_BY_KIND[kind];
-    return (
+    const button = (
       <SidebarNavButton
-        key={spec.kind}
         onClick={() => {
           onOpenMainView?.(spec.kind);
           afterOpen?.();
@@ -314,6 +313,19 @@ export function SessionSidebar({
         </span>
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t(spec.labelKey)}</span>
       </SidebarNavButton>
+    );
+    if (menuIndex === undefined) return <Fragment key={spec.kind}>{button}</Fragment>;
+    return (
+      <span
+        key={spec.kind}
+        style={{
+          display: "block",
+          animation: "pi-menu-row-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both",
+          animationDelay: `${40 + menuIndex * 28}ms`,
+        }}
+      >
+        {button}
+      </span>
     );
   };
   const [today, setToday] = useState(() => localSessionDay(new Date()));
@@ -1031,9 +1043,11 @@ export function SessionSidebar({
                 border: "1px solid var(--border)",
                 borderRadius: "var(--radius-sm)",
                 boxShadow: "var(--elevation-prominent)",
+                transformOrigin: "left top",
+                animation: "pi-menu-pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both",
               }}
             >
-              {navLayout.overflow.map((kind) => renderMainViewButton(kind, closeMore))}
+              {navLayout.overflow.map((kind, index) => renderMainViewButton(kind, closeMore, index))}
             </PopoverPortal>
           </>
         )}
