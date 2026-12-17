@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronUp } from "lucide-react";
-import type { AgentMessage, SessionInfo, ToolSelection } from "@/lib/shared/types";
+import type { AgentMessage, SessionInfo, SystemPromptChange, ToolSelection } from "@/lib/shared/types";
 import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import {
@@ -19,6 +19,9 @@ import {
   buildTimelineDividers,
   indexToolResults,
   isVisibleChatMessage,
+  partitionTimelineDividers,
+  systemPromptRecordsByVisible,
+  systemPromptRecordsInSessionRange,
 } from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
@@ -632,16 +635,17 @@ function ChatWindowContent({
     return map;
   }, [messages, inFlightToolResults]);
 
+  const timelineDividers = useMemo(() => {
+    return buildTimelineDividers({
+      timeline,
+      entryIds: entryIds,
+      compactionPoints,
+      changeMarkers,
+      systemPromptChanges,
+    });
+  }, [timeline, entryIds, compactionPoints, changeMarkers, systemPromptChanges]);
   const { beforeVisible, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges } =
-    useMemo(() => {
-      return buildTimelineDividers({
-        timeline,
-        entryIds: entryIds,
-        compactionPoints,
-        changeMarkers,
-        systemPromptChanges,
-      });
-    }, [timeline, entryIds, compactionPoints, changeMarkers, systemPromptChanges]);
+    timelineDividers;
 
   const trailingChangeNodes = trailingChangeMarkers.map((marker) =>
     marker.kind === "model" ? (
@@ -661,14 +665,7 @@ function ChatWindowContent({
     return messages[idx] ? idx : -1;
   }, [entryIds, messages, trailingCompactionPoints]);
 
-  const trailingCompactionNodes =
-    optimisticCompactionMessageIdx === -1
-      ? trailingCompactionPoints.map((point) => <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />)
-      : [];
-  const trailingSystemPromptNodes = trailingSystemPromptChanges.map((change) => (
-    <SystemPromptChangeBlock key={`system-prompt-tail-${change.entryId}`} change={change} />
-  ));
-  const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
+  const systemPromptRecords = useMemo(() => systemPromptRecordsByVisible(timelineDividers), [timelineDividers]);
 
   const hasCollapsible = useMemo(
     () =>
@@ -740,6 +737,17 @@ function ChatWindowContent({
     }
   }
   const liveTurnActive = agentRunning && agentPhase?.kind !== "compacting" && lastUserIdx !== -1;
+
+  const trailingCompactionNodes =
+    optimisticCompactionMessageIdx === -1
+      ? trailingCompactionPoints.map((point) => <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />)
+      : [];
+  const trailingSystemPromptNodes = trailingSystemPromptChanges.map((change) => (
+    <div key={`system-prompt-tail-${change.entryId}`} className={liveTurnActive ? "streaming-message-item" : undefined}>
+      <SystemPromptChangeBlock change={change} spacing={liveTurnActive ? 8 : 16} />
+    </div>
+  ));
+  const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
 
   const streamingViewportHeight = useStreamingViewportHeight({
     active: liveTurnActive,
@@ -1275,18 +1283,39 @@ function ChatWindowContent({
 
                         const rendered: React.ReactNode[] = [];
                         const streamingRendered: React.ReactNode[] = [];
+                        const systemPromptRecordsAt = (idx: number): readonly SystemPromptChange[] => {
+                          if (!isVisibleChatMessage(messages[idx])) return [];
+                          return systemPromptRecords.get(timeline.visibleIndexOfSession(idx)) ?? [];
+                        };
+                        const pushSystemPromptRecords = (
+                          target: React.ReactNode[],
+                          changes: readonly SystemPromptChange[],
+                          spacing: number,
+                          inStreamingViewport = false,
+                        ) => {
+                          for (const change of changes) {
+                            target.push(
+                              <div
+                                key={`system-prompt-${change.entryId}`}
+                                className={inStreamingViewport ? "streaming-message-item" : undefined}
+                              >
+                                <SystemPromptChangeBlock change={change} spacing={spacing} />
+                              </div>,
+                            );
+                          }
+                        };
                         const maybeDivider = (idx: number): React.ReactNode => {
                           const nodes: React.ReactNode[] = [];
                           const visibleIndex = timeline.visibleIndexOfSession(idx);
-                          const dividers = isVisibleChatMessage(messages[idx])
-                            ? beforeVisible.get(visibleIndex)
-                            : undefined;
-                          for (const divider of dividers ?? []) {
+                          const { structural } = partitionTimelineDividers(
+                            isVisibleChatMessage(messages[idx]) ? beforeVisible.get(visibleIndex) : undefined,
+                          );
+                          for (const divider of structural) {
                             if (divider.kind === "compaction") {
                               nodes.push(
                                 <CompactionDivider key={`comp-${divider.point.entryId}`} point={divider.point} />,
                               );
-                            } else if (divider.kind === "change") {
+                            } else {
                               const marker = divider.marker;
                               nodes.push(
                                 marker.kind === "model" ? (
@@ -1298,13 +1327,6 @@ function ChatWindowContent({
                                 ) : (
                                   <ChangeDivider key={`change-${marker.entryId}`} {...marker} />
                                 ),
-                              );
-                            } else {
-                              nodes.push(
-                                <SystemPromptChangeBlock
-                                  key={`system-prompt-${divider.change.entryId}`}
-                                  change={divider.change}
-                                />,
                               );
                             }
                           }
@@ -1325,14 +1347,21 @@ function ChatWindowContent({
                           if (div) rendered.push(div);
                           const msg = messages[idx];
                           if (!isGroupAnchor(msg)) {
-                            (liveTurnActive && idx > lastUserIdx ? streamingRendered : rendered).push(
-                              renderOne(idx, { inStreamingViewport: liveTurnActive && idx > lastUserIdx }),
+                            const inStreamingViewport = liveTurnActive && idx > lastUserIdx;
+                            const target = inStreamingViewport ? streamingRendered : rendered;
+                            pushSystemPromptRecords(
+                              target,
+                              systemPromptRecordsAt(idx),
+                              inStreamingViewport ? 8 : 16,
+                              inStreamingViewport,
                             );
+                            target.push(renderOne(idx, { inStreamingViewport }));
                             idx += 1;
                             continue;
                           }
 
                           const userIdx = idx;
+                          pushSystemPromptRecords(rendered, systemPromptRecordsAt(userIdx), 16);
                           let endIdx = userIdx + 1;
                           while (endIdx < messages.length && !isGroupAnchor(messages[endIdx])) {
                             endIdx += 1;
@@ -1343,11 +1372,18 @@ function ChatWindowContent({
                             for (let i = userIdx; i < endIdx; i++) {
                               const d = i === userIdx ? null : maybeDivider(i);
                               if (d) rendered.push(d);
-                              (liveTurnActive && i > lastUserIdx ? streamingRendered : rendered).push(
-                                renderOne(i, {
-                                  inStreamingViewport: liveTurnActive && i > lastUserIdx,
-                                  spacing: liveTurnActive && i > lastUserIdx ? 8 : i === endIdx - 1 ? 16 : 8,
-                                }),
+                              const inStreamingViewport = liveTurnActive && i > lastUserIdx;
+                              const spacing = inStreamingViewport ? 8 : i === endIdx - 1 ? 16 : 8;
+                              if (i !== userIdx) {
+                                pushSystemPromptRecords(
+                                  inStreamingViewport ? streamingRendered : rendered,
+                                  systemPromptRecordsAt(i),
+                                  spacing,
+                                  inStreamingViewport,
+                                );
+                              }
+                              (inStreamingViewport ? streamingRendered : rendered).push(
+                                renderOne(i, { inStreamingViewport, spacing }),
                               );
                             }
                             idx = endIdx;
@@ -1365,6 +1401,13 @@ function ChatWindowContent({
                           const processCount = visibleProcessIndices.length;
                           const cardProcessIndices = visibleProcessIndices.filter((i) =>
                             carriesPiWorkUiCard(messages[i]),
+                          );
+                          const processRecords = systemPromptRecordsInSessionRange(
+                            messages,
+                            timeline,
+                            systemPromptRecords,
+                            userIdx + 1,
+                            finalAssistantIdx,
                           );
 
                           const isCurrentTurnInProgress =
@@ -1388,6 +1431,7 @@ function ChatWindowContent({
 
                           if (processCount > 0) {
                             if (isCurrentTurnInProgress) {
+                              pushSystemPromptRecords(streamingRendered, processRecords, 8, true);
                               streamingRendered.push(
                                 <Fragment key={`process-${userIdx}`}>
                                   {visibleProcessIndices.map((i) => (
@@ -1396,6 +1440,7 @@ function ChatWindowContent({
                                 </Fragment>,
                               );
                             } else {
+                              pushSystemPromptRecords(rendered, processRecords, 8);
                               rendered.push(
                                 <ProcessDetailsGroup
                                   key={`process-${userIdx}`}
@@ -1417,11 +1462,25 @@ function ChatWindowContent({
                                 );
                               }
                             }
+                          } else if (processRecords.length > 0) {
+                            pushSystemPromptRecords(
+                              isCurrentTurnInProgress ? streamingRendered : rendered,
+                              processRecords,
+                              8,
+                              isCurrentTurnInProgress,
+                            );
                           }
 
+                          const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
                           const finalDiv = maybeDivider(finalAssistantIdx);
-                          if (finalDiv) (isCurrentTurnInProgress ? streamingRendered : rendered).push(finalDiv);
-                          (isCurrentTurnInProgress ? streamingRendered : rendered).push(
+                          if (finalDiv) finalTarget.push(finalDiv);
+                          pushSystemPromptRecords(
+                            finalTarget,
+                            systemPromptRecordsAt(finalAssistantIdx),
+                            isCurrentTurnInProgress ? 8 : 16,
+                            isCurrentTurnInProgress,
+                          );
+                          finalTarget.push(
                             renderOne(finalAssistantIdx, {
                               keySuffix: "answer",
                               variant: isCurrentTurnInProgress ? "process" : "answer",

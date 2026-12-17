@@ -15,6 +15,9 @@ import {
   decideSearchJump,
   indexToolResults,
   isVisibleChatMessage,
+  partitionTimelineDividers,
+  systemPromptRecordsByVisible,
+  systemPromptRecordsInSessionRange,
 } from "@/lib/shared/chat-timeline";
 
 const user = (text: string): UserMessage => ({ role: "user", content: text });
@@ -630,5 +633,86 @@ describe("buildTimelineDividers system prompt changes", () => {
     expect(replayed.trailingSystemPromptChanges).toEqual(first.trailingSystemPromptChanges);
     expect(first.beforeVisible.get(1)?.map((d) => d.kind)).toEqual(["system_prompt"]);
     expect(first.beforeVisible.get(2)?.map((d) => d.kind)).toEqual(["system_prompt"]);
+  });
+});
+
+describe("system prompt record placement", () => {
+  const data: SystemPromptChangeEntryData = {
+    version: 1,
+    initial: false,
+    channel: "default",
+    segments: [{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }],
+  };
+  const change = (entryId: string, beforeMessageEntryId?: string): SystemPromptChange => ({
+    entryId,
+    data,
+    beforeMessageEntryId,
+  });
+
+  it("lands an intra-turn record at its process message anchor and hoists it out of the process range", () => {
+    const messages: AgentMessage[] = [
+      user("one"),
+      assistant([toolCall("call-a")]),
+      toolResult("call-a"),
+      assistant([{ type: "text", text: "done" }]),
+    ];
+    const entryIds = ["e0", "e1", "e2", "e3"];
+    const timeline = timelineOf(messages, entryIds);
+    const record = change("spc1", "e1");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [record] });
+    const records = systemPromptRecordsByVisible(dividers);
+    expect(records.get(1)).toEqual([record]);
+    expect(systemPromptRecordsInSessionRange(messages, timeline, records, 1, 3)).toEqual([record]);
+  });
+
+  it("keeps a cross-turn record before the next turn's user message and out of the process range", () => {
+    const messages: AgentMessage[] = [
+      user("one"),
+      assistant([{ type: "text", text: "answer" }]),
+      user("two"),
+      assistant([{ type: "text", text: "done" }]),
+    ];
+    const entryIds = ["e0", "e1", "e2", "e3"];
+    const timeline = timelineOf(messages, entryIds);
+    const record = change("spc1", "e2");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [record] });
+    const records = systemPromptRecordsByVisible(dividers);
+    expect(records.get(2)).toEqual([record]);
+    expect(systemPromptRecordsInSessionRange(messages, timeline, records, 1, 2)).toEqual([]);
+  });
+
+  it("keeps structural dividers ahead of records at the same anchor", () => {
+    const messages: AgentMessage[] = [user("one"), assistant([{ type: "text", text: "done" }])];
+    const entryIds = ["e0", "e1"];
+    const timeline = timelineOf(messages, entryIds);
+    const record = change("spc1", "e1");
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds,
+      compactionPoints: [{ entryId: "c1", tokensBefore: 1000, summary: "summary", beforeMessageEntryId: "e1" }],
+      changeMarkers: [{ entryId: "mc1", kind: "model", provider: "p", modelId: "m", beforeMessageEntryId: "e1" }],
+      systemPromptChanges: [record],
+    });
+    const bucket = dividers.beforeVisible.get(1) ?? [];
+    expect(bucket.map((d) => d.kind)).toEqual(["compaction", "change", "system_prompt"]);
+    const { structural, records } = partitionTimelineDividers(bucket);
+    expect(structural.map((d) => d.kind)).toEqual(["compaction", "change"]);
+    expect(records).toEqual([record]);
+  });
+
+  it("leaves unanchored records out of visible buckets as trailing", () => {
+    const messages: AgentMessage[] = [user("one"), assistant([{ type: "text", text: "done" }])];
+    const entryIds = ["e0", "e1"];
+    const timeline = timelineOf(messages, entryIds);
+    const record = change("spc1");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [record] });
+    const records = systemPromptRecordsByVisible(dividers);
+    expect(records.size).toBe(0);
+    expect(dividers.trailingSystemPromptChanges).toEqual([record]);
+    expect(systemPromptRecordsInSessionRange(messages, timeline, records, 0, 2)).toEqual([]);
+  });
+
+  it("partitions an absent bucket into nothing", () => {
+    expect(partitionTimelineDividers(undefined)).toEqual({ structural: [], records: [] });
   });
 });
