@@ -3,10 +3,10 @@ import {
   buildToolChecklistRows,
   declarableToolNames,
   expandToolPatterns,
-  expandToolSelection,
   isDeclarableTool,
+  isRetainableTool,
+  mergeActiveToolNames,
   summarizeToolSelection,
-  toggleSelectionEntry,
 } from "@/lib/shared/tool-selection";
 import type { ToolExposure } from "@/lib/shared/types";
 
@@ -48,28 +48,47 @@ describe("tool-selection: declarable tools", () => {
 
     expect(expandToolPatterns(["mcp__*"], all).filter((name) => declarable.has(name))).toEqual(["mcp__gh__get"]);
   });
+});
 
-  it("keeps codemode declarable and expands it through all, wildcards and checklist toggles", () => {
-    const all = ["read", "codemode"];
-    const tools = [
-      { name: "read", exposure: "model-only" as const },
-      { name: "codemode", exposure: "model-only" as const },
-    ];
+describe("tool-selection: active tool merge", () => {
+  const tools = [
+    { name: "bash", exposure: "model-only" as const },
+    { name: "read", exposure: "direct" as const },
+    { name: "secret", exposure: "hidden" as const },
+    { name: "lazy_worker", exposure: "codemode" as const },
+    { name: "mcp__notes__create", exposure: "deferred" as const },
+  ];
 
-    expect(declarableToolNames(tools)).toEqual(all);
-    expect(expandToolPatterns(["code*"], all)).toEqual(["codemode"]);
-    expect(expandToolSelection("all", all)).toBe("all");
-    expect(expandToolSelection(["codemode"], all)).toEqual(["codemode"]);
-    expect(toggleSelectionEntry(["read"], "codemode", true, all)).toEqual(["read", "codemode"]);
-    expect(toggleSelectionEntry(["read", "codemode"], "codemode", false, all)).toEqual(["read"]);
+  it("keeps only the codemode and deferred exposures as retainable", () => {
+    expect(isRetainableTool({})).toBe(false);
+    expect(isRetainableTool({ exposure: "direct" })).toBe(false);
+    expect(isRetainableTool({ exposure: "model-only" })).toBe(false);
+    expect(isRetainableTool({ exposure: "hidden" })).toBe(false);
+    expect(isRetainableTool({ exposure: "deferred" })).toBe(true);
+    expect(isRetainableTool({ exposure: "codemode" })).toBe(true);
   });
 
-  it("expands tool_search through all, wildcards and checklist toggles", () => {
-    const all = ["read", "tool_search"];
-    expect(expandToolPatterns(["tool_*"], all)).toEqual(["tool_search"]);
-    expect(expandToolSelection(["tool_search"], all)).toEqual(["tool_search"]);
-    expect(toggleSelectionEntry(["read"], "tool_search", true, all)).toEqual(["read", "tool_search"]);
-    expect(toggleSelectionEntry(["read", "tool_search"], "tool_search", false, all)).toEqual(["read"]);
+  it("recalculates the selected declarable tools and keeps active on-demand tools", () => {
+    expect(mergeActiveToolNames(["read"], tools, ["bash", "secret", "mcp__notes__create", "lazy_worker"])).toEqual([
+      "read",
+      "mcp__notes__create",
+      "lazy_worker",
+    ]);
+  });
+
+  it("keeps the old result when no on-demand tool is active", () => {
+    expect(mergeActiveToolNames("all", tools, ["bash"])).toEqual(["bash", "read"]);
+    expect(mergeActiveToolNames(["read"], tools, ["bash"])).toEqual(["read"]);
+    expect(mergeActiveToolNames([], tools, ["bash"])).toEqual([]);
+    expect(mergeActiveToolNames(["read", "b*"], tools, [])).toEqual(["read", "bash"]);
+  });
+
+  it("does not retain hidden or non-active on-demand tools", () => {
+    expect(mergeActiveToolNames("all", tools, ["secret", "mcp__notes__create"])).toEqual([
+      "bash",
+      "read",
+      "mcp__notes__create",
+    ]);
   });
 });
 

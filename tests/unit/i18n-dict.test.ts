@@ -21,3 +21,16 @@ describe("open management dictionary", () => {
     expect(ZH_TRANSLATIONS["Failed to save config"]).toBe("保存配置失败");
   });
 });
+
+describe("codemode and tool search dictionary", () => {
+  it("translates the new labels in both languages without overriding duplicates", () => {
+    expect(ZH_TRANSLATIONS.Codemode).toBe("代码模式");
+    expect(ZH_TRANSLATIONS["Tool search"]).toBe("工具搜索");
+    expect(ZH_TRANSLATIONS["Loaded tools"]).toBe("已加载工具");
+    expect(ZH_TRANSLATIONS.Failed).toBe("失败");
+    expect(ZH_TRANSLATIONS.Cancelled).toBe("已取消");
+    expect(EN_TRANSLATIONS.Codemode).toBe("Codemode");
+    expect(EN_TRANSLATIONS["Tool search"]).toBe("Tool search");
+    expect(EN_TRANSLATIONS["Loaded tools"]).toBe("Loaded tools");
+  });
+});

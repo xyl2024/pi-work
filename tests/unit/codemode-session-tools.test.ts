@@ -100,6 +100,21 @@ describe("codemode session activation", () => {
     expect((await listed(wrapper)).find((tool) => tool.name === "tool_search")?.active).toBe(true);
   });
 
+  it("keeps pending on-demand tools that are not registered yet across recalculation", async () => {
+    const fake = createFakeAgentSession({
+      tools: TOOLS,
+      activeToolNames: ["bash", "read"],
+      restoredToolNames: ["bash", "read"],
+      pendingToolNames: ["mcp__late__tool"],
+    });
+    const wrapper = new AgentSessionWrapper(fake.inner, "user", null);
+
+    await wrapper.send({ type: "set_tools", toolNames: ["read"] });
+
+    expect(fake.activeToolNames()).toEqual(["read"]);
+    expect(fake.pendingToolNames()).toEqual(["mcp__late__tool"]);
+  });
+
   it("keeps deferred tools restored by the session while recalculating the selected tools", () => {
     const fake = createFakeAgentSession({
       tools: [

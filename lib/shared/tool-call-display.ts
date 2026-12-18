@@ -246,10 +246,9 @@ export interface CodemodeNestedCallView {
   name: string;
   args: string;
   status: "running" | "ok" | "error" | "cancelled";
-  durationMs: number | null;
   duration: string | null;
   error: string | null;
-  cost: number | null;
+  cost: string | null;
 }
 
 export type ToolPanel =
@@ -519,12 +518,12 @@ function waitCommandStateOf(raw: string): { state: BackgroundCommandStatus; exit
 }
 
 function waitCommandDetailsOf(result?: ToolResultMessage): WaitCommandDetails | null {
-  if (!result || !result.details || typeof result.details !== "object") return null;
-  const details = result.details as Partial<WaitCommandDetails>;
+  const details = toolResultDetailsOf(result);
+  if (!details) return null;
   if (typeof details.jobId !== "string" || typeof details.status !== "string") return null;
   return {
     jobId: details.jobId,
-    status: details.status,
+    status: details.status as WaitCommandDetails["status"],
     exitCode: typeof details.exitCode === "number" ? details.exitCode : null,
     elapsedMs: typeof details.elapsedMs === "number" ? details.elapsedMs : 0,
   };
@@ -593,13 +592,18 @@ function waitCommandPanel(
   return { ...empty, jobId, output: body, outputEmpty: resultBodyEmpty(result) };
 }
 
-function codemodeDetailsOf(result?: ToolResultMessage): Record<string, unknown> | null {
+function toolResultDetailsOf(result?: ToolResultMessage): Record<string, unknown> | null {
   if (!result || !result.details || typeof result.details !== "object" || Array.isArray(result.details)) return null;
   return result.details as Record<string, unknown>;
 }
 
+function formatToolCost(cost: number | null): string | null {
+  if (cost === null) return null;
+  return `$${String(Number(cost.toFixed(4)))}`;
+}
+
 function codemodeFullOutputPathOf(result?: ToolResultMessage): string | null {
-  const raw = codemodeDetailsOf(result)?.fullOutputPath;
+  const raw = toolResultDetailsOf(result)?.fullOutputPath;
   return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
 }
 
@@ -607,14 +611,21 @@ function codemodeArgsOf(raw: unknown): string {
   if (typeof raw === "string") return raw;
   if (raw === undefined || raw === null) return "";
   try {
-    return JSON.stringify(raw) ?? "";
+    return previewPart(JSON.stringify(raw) ?? "");
   } catch {
     return "";
   }
 }
 
+function codemodeNestedStatusOf(raw: unknown, result?: ToolResultMessage): CodemodeNestedCallView["status"] {
+  if (raw === "running" || raw === "ok" || raw === "error" || raw === "cancelled") return raw;
+  if (result?.isError) return "error";
+  if (!result || result.partial) return "running";
+  return "ok";
+}
+
 function codemodeNestedCallsOf(result?: ToolResultMessage): CodemodeNestedCallView[] {
-  const rawCalls = codemodeDetailsOf(result)?.calls;
+  const rawCalls = toolResultDetailsOf(result)?.calls;
   if (!Array.isArray(rawCalls)) return [];
   const calls: CodemodeNestedCallView[] = [];
   for (const entry of rawCalls) {
@@ -622,13 +633,6 @@ function codemodeNestedCallsOf(result?: ToolResultMessage): CodemodeNestedCallVi
     const record = entry as Record<string, unknown>;
     const name = typeof record.name === "string" ? record.name.trim() : "";
     if (name === "") continue;
-    const status =
-      record.status === "running" ||
-      record.status === "ok" ||
-      record.status === "error" ||
-      record.status === "cancelled"
-        ? record.status
-        : "running";
     const durationMs =
       typeof record.durationMs === "number" && Number.isFinite(record.durationMs) && record.durationMs >= 0
         ? record.durationMs
@@ -640,11 +644,10 @@ function codemodeNestedCallsOf(result?: ToolResultMessage): CodemodeNestedCallVi
       id: typeof record.id === "string" ? record.id : "",
       name,
       args: codemodeArgsOf(record.args),
-      status,
-      durationMs,
+      status: codemodeNestedStatusOf(record.status, result),
       duration: formatToolDuration(durationMs),
       error,
-      cost,
+      cost: formatToolCost(cost),
     });
   }
   return calls;
@@ -666,7 +669,7 @@ function codemodePanel(
 }
 
 function toolSearchLoadedOf(result?: ToolResultMessage): string[] {
-  const raw = codemodeDetailsOf(result)?.loaded;
+  const raw = toolResultDetailsOf(result)?.loaded;
   if (!Array.isArray(raw)) return [];
   const loaded: string[] = [];
   for (const entry of raw) {

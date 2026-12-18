@@ -48,6 +48,7 @@ ADR-0036 把 MCP 面板与 `codemode` 一起删掉，理由是 MCP 的镜像 loa
 - 每次重算激活集合时，先按会话工具选择算出**可声明**工具（`direct` / `model-only`，走既有 `expandToolSelection` 与顺序），再并上「当前已激活且曝光为 `codemode` / `deferred`」的工具（`hidden` 不算）。实现在 `lib/shared/tool-selection.ts` 的 `isRetainableTool` 与 `mergeActiveToolNames`。
 - 合并用于所有会重写激活集合的时机：会话启动激活、`set_tools`（会话工具选择变更）、沙箱模式刷新系统提示、`/tree` 导航之后。前两处与沙箱模式刷新都经 `rpc-manager` 的 `applyActiveTools()`，启动在 `startAgentSession` 末尾，`/tree` 由 pi 先恢复目标分支的 transcript 工具加载态、再并入 Pi Work 的直接工具选择。
 - 没有按需工具被激活时，合并结果与引入前的逐项重算完全一致——这一点由既有断言原样保留来保证。
+- pi 的 `_pendingToolNames`（transcript 已声明、尚未注册的按需工具）没有公开 getter，且 `setActiveToolsByName` 移除某个 restored 工具时会把它清空；Pi Work 在 `lib/server/session-tool-loadout.ts` 里集中做调用前快照、调用后恢复仍未知的 pending 名字，所有重算入口都走这一处。子代理的 allowlist 模式（`tools` 传给 `createAgentSession` 使 `usesDefaultTools=false`）在 `createAgentSession` 之后显式触发 pi 自己的 transcript 恢复入口再走同一合并规则，保留 allowlist 收窄，不绕过档案工具集。
 
 ### 展示
 

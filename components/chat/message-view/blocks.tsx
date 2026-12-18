@@ -31,6 +31,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { MARKDOWN_COMPONENTS, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
+import { CollapsibleToolOutput } from "./CollapsibleToolOutput";
 import { ToolCallSummary } from "./ToolCallSummary";
 import {
   MarkdownRuntimeProvider,
@@ -660,8 +661,6 @@ const STATUS_DOT_STYLE: React.CSSProperties = {
   flexShrink: 0,
 };
 
-const SHELL_OUTPUT_PREVIEW_HEIGHT = 300;
-
 const CODE_PANEL_BODY_STYLE: React.CSSProperties = {
   margin: 0,
   padding: "8px 10px",
@@ -694,15 +693,6 @@ function ShellToolCallContent({
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const [outputExpanded, setOutputExpanded] = useState(false);
-  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
-  const outputClipped = contentHeight !== null && contentHeight > SHELL_OUTPUT_PREVIEW_HEIGHT;
-  const outputHeight =
-    contentHeight === null
-      ? "auto"
-      : outputExpanded
-        ? contentHeight
-        : Math.min(contentHeight, SHELL_OUTPUT_PREVIEW_HEIGHT);
   const commandLines = useMemo(
     () => highlightLines(panel.command.split("\n"), panel.language),
     [panel.command, panel.language],
@@ -751,60 +741,29 @@ function ShellToolCallContent({
       }
     >
       {panel.output !== null && (
-        <div className="shell-output">
-          <div
-            className="shell-output__clip"
-            style={{
-              height: outputHeight,
-              transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
-            }}
-          >
-            <div ref={contentRef}>
-              {panel.outputEmpty ? (
-                <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
-                  {t("No output")}
-                </div>
-              ) : status === "error" ? (
-                <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
-                  {panel.output}
-                </div>
-              ) : (
-                <div data-scroll-inset style={{ overflowX: "auto" }}>
-                  <SyntaxHighlighter
-                    language={panel.language}
-                    style={codeTheme}
-                    PreTag="pre"
-                    customStyle={bodyStyle}
-                    codeTagProps={{ style: codeTagStyle }}
-                  >
-                    {panel.output}
-                  </SyntaxHighlighter>
-                </div>
-              )}
+        <CollapsibleToolOutput>
+          {panel.outputEmpty ? (
+            <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
+              {t("No output")}
             </div>
-          </div>
-          {outputClipped && !outputExpanded && (
-            <button
-              type="button"
-              className="shell-output__mask"
-              aria-label={t("Expand")}
-              onClick={() => setOutputExpanded(true)}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          ) : status === "error" ? (
+            <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
+              {panel.output}
+            </div>
+          ) : (
+            <div data-scroll-inset style={{ overflowX: "auto" }}>
+              <SyntaxHighlighter
+                language={panel.language}
+                style={codeTheme}
+                PreTag="pre"
+                customStyle={bodyStyle}
+                codeTagProps={{ style: codeTagStyle }}
               >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
+                {panel.output}
+              </SyntaxHighlighter>
+            </div>
           )}
-        </div>
+        </CollapsibleToolOutput>
       )}
       <ToolResultImages images={images} />
     </ToolCodePanel>
@@ -827,14 +786,10 @@ const CODEMODE_STATUS_LABEL_KEY: Record<CodemodeNestedCallView["status"], string
   cancelled: "Cancelled",
 };
 
-function formatCodemodeCost(cost: number): string {
-  return `$${String(Number(cost.toFixed(4)))}`;
-}
-
 function CodemodeNestedCallRow({ call }: { call: CodemodeNestedCallView }) {
   const { t } = useI18n();
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+    <div data-status={call.status} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
       <div
         style={{
           display: "flex",
@@ -847,16 +802,6 @@ function CodemodeNestedCallRow({ call }: { call: CodemodeNestedCallView }) {
           lineHeight: 1.5,
         }}
       >
-        <span
-          aria-hidden
-          style={{
-            width: 6,
-            height: 6,
-            flexShrink: 0,
-            borderRadius: "var(--radius-pill)",
-            background: CODEMODE_STATUS_COLOR[call.status],
-          }}
-        />
         <span style={{ color: "var(--text)", fontWeight: 500 }}>{call.name}</span>
         {call.args !== "" && (
           <span style={{ flex: "1 1 120px", minWidth: 0, color: "var(--text-dim)", overflowWrap: "anywhere" }}>
@@ -867,9 +812,7 @@ function CodemodeNestedCallRow({ call }: { call: CodemodeNestedCallView }) {
           {t(CODEMODE_STATUS_LABEL_KEY[call.status])}
         </span>
         {call.duration !== null && <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{call.duration}</span>}
-        {call.cost !== null && (
-          <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{formatCodemodeCost(call.cost)}</span>
-        )}
+        {call.cost !== null && <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{call.cost}</span>}
       </div>
       {call.error !== null && (
         <div
@@ -901,15 +844,6 @@ function CodemodeToolCallContent({
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const [outputExpanded, setOutputExpanded] = useState(false);
-  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
-  const outputClipped = contentHeight !== null && contentHeight > SHELL_OUTPUT_PREVIEW_HEIGHT;
-  const outputHeight =
-    contentHeight === null
-      ? "auto"
-      : outputExpanded
-        ? contentHeight
-        : Math.min(contentHeight, SHELL_OUTPUT_PREVIEW_HEIGHT);
   const scriptLines = useMemo(() => highlightLines(panel.script.split("\n"), "javascript"), [panel.script]);
 
   return (
@@ -919,6 +853,7 @@ function CodemodeToolCallContent({
         <>
           <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: SHELL_STATUS_COLOR[status] }} />
           <span
+            data-language="javascript"
             style={{
               flex: 1,
               minWidth: 0,
@@ -939,62 +874,31 @@ function CodemodeToolCallContent({
       }
     >
       {panel.result !== null && (
-        <div className="shell-output">
-          <div
-            className="shell-output__clip"
-            style={{
-              height: outputHeight,
-              transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
-            }}
-          >
-            <div ref={contentRef}>
-              {panel.resultEmpty ? (
-                <div
-                  style={{
-                    ...CODE_PANEL_BODY_STYLE,
-                    color: "var(--text-dim)",
-                    fontStyle: "italic",
-                    opacity: 0.6,
-                  }}
-                >
-                  {t("No output")}
-                </div>
-              ) : (
-                <div
-                  data-scroll-inset
-                  style={{
-                    ...CODE_PANEL_BODY_STYLE,
-                    overflowX: "auto",
-                    ...(status === "error" ? { color: "var(--error)" } : {}),
-                  }}
-                >
-                  {panel.result}
-                </div>
-              )}
-            </div>
-          </div>
-          {outputClipped && !outputExpanded && (
-            <button
-              type="button"
-              className="shell-output__mask"
-              aria-label={t("Expand")}
-              onClick={() => setOutputExpanded(true)}
+        <CollapsibleToolOutput>
+          {panel.resultEmpty ? (
+            <div
+              style={{
+                ...CODE_PANEL_BODY_STYLE,
+                color: "var(--text-dim)",
+                fontStyle: "italic",
+                opacity: 0.6,
+              }}
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
+              {t("No output")}
+            </div>
+          ) : (
+            <div
+              data-scroll-inset
+              style={{
+                ...CODE_PANEL_BODY_STYLE,
+                overflowX: "auto",
+                ...(status === "error" ? { color: "var(--error)" } : {}),
+              }}
+            >
+              {panel.result}
+            </div>
           )}
-        </div>
+        </CollapsibleToolOutput>
       )}
       {panel.fullOutputPath !== null && (
         <div

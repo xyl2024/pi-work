@@ -1047,17 +1047,15 @@ describe("describeToolCall for codemode", () => {
           name: "read",
           args: '{"path":"a.ts"}',
           status: "ok",
-          durationMs: 1200,
           duration: "1.2s",
           error: null,
-          cost: 0.0012,
+          cost: "$0.0012",
         },
         {
           id: "c1/1",
           name: "bash",
           args: '{"command":"pnpm test"}',
           status: "error",
-          durationMs: 340,
           duration: "340ms",
           error: "boom",
           cost: null,
@@ -1067,7 +1065,6 @@ describe("describeToolCall for codemode", () => {
           name: "write",
           args: "{}",
           status: "cancelled",
-          durationMs: null,
           duration: null,
           error: null,
           cost: null,
@@ -1077,7 +1074,6 @@ describe("describeToolCall for codemode", () => {
           name: "grep",
           args: "{}",
           status: "running",
-          durationMs: null,
           duration: null,
           error: null,
           cost: null,
@@ -1149,8 +1145,7 @@ describe("describeToolCall for codemode", () => {
           id: "",
           name: "read",
           args: '{"path":"a.ts"}',
-          status: "running",
-          durationMs: null,
+          status: "ok",
           duration: null,
           error: null,
           cost: null,
@@ -1160,7 +1155,6 @@ describe("describeToolCall for codemode", () => {
           name: "grep",
           args: '["a"]',
           status: "ok",
-          durationMs: 42,
           duration: "42ms",
           error: null,
           cost: null,
@@ -1174,6 +1168,31 @@ describe("describeToolCall for codemode", () => {
       { t: translate },
     );
     expect(missing.panel).toMatchObject({ kind: "codemode", fullOutputPath: null, calls: [] });
+  });
+
+  it("falls back to the outer result status for malformed nested statuses", () => {
+    const failed = describeToolCall(
+      { toolName: "codemode", input: { code: script } },
+      textResult("c1", "Script failed", {
+        isError: true,
+        details: { calls: [{ name: "read", args: "{}", status: "odd" }] },
+      }),
+      { t: translate },
+    );
+    expect(failed.panel).toMatchObject({ kind: "codemode", calls: [{ name: "read", status: "error" }] });
+  });
+
+  it("truncates object-form nested args to the preview length", () => {
+    const view = describeToolCall(
+      { toolName: "codemode", input: { code: script } },
+      textResult("c1", "Script completed", {
+        details: { calls: [{ name: "read", args: { path: "a".repeat(200) }, status: "ok" }] },
+      }),
+      { t: translate },
+    );
+    const longArgs = (view.panel as Extract<typeof view.panel, { kind: "codemode" }>).calls[0].args;
+    expect(longArgs).toBe(JSON.stringify({ path: "a".repeat(200) }).slice(0, 80));
+    expect(longArgs).toHaveLength(80);
   });
 
   it("previews the first non-empty line of the script", () => {

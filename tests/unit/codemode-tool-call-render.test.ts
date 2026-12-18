@@ -119,8 +119,13 @@ describe("the codemode tool call block", () => {
 
     await expandRow();
 
-    expect(container.innerHTML).toContain("var(--code-keyword)");
-    expect(text()).toContain('const data = await tools.read({ path: "a.ts" });');
+    const script = container.querySelector<HTMLElement>('[data-language="javascript"]');
+    expect(script?.textContent).toContain('const data = await tools.read({ path: "a.ts" });');
+    expect(
+      Array.from(script?.querySelectorAll<HTMLElement>('[data-token="keyword"]') ?? []).some(
+        (node) => node.textContent === "const",
+      ),
+    ).toBe(true);
     expect(text()).toContain("done: 41");
     expect(text()).toContain("read");
     expect(text()).toContain('{"path":"a.ts"}');
@@ -132,6 +137,7 @@ describe("the codemode tool call block", () => {
     expect(text()).toContain("340ms");
     expect(text()).toContain("boom");
     expect(text()).toContain("Full output: /tmp/pi-codemode/out.txt");
+    expect(container.querySelector('[data-status="error"]')?.textContent).toContain("boom");
   });
 
   it("shows no output for an empty script result", async () => {
@@ -176,7 +182,7 @@ describe("the codemode tool call block", () => {
       await expandRow();
 
       const clip = container.querySelector<HTMLElement>(".shell-output__clip");
-      expect(clip?.style.height).toBe("300px");
+      expect(clip?.dataset.collapsed).toBe("true");
       expect(container.querySelector(".shell-output__mask")).not.toBeNull();
 
       await act(async () => {
@@ -184,7 +190,7 @@ describe("the codemode tool call block", () => {
       });
 
       expect(container.querySelector(".shell-output__mask")).toBeNull();
-      expect(container.querySelector<HTMLElement>(".shell-output__clip")?.style.height).toBe("1200px");
+      expect(container.querySelector<HTMLElement>(".shell-output__clip")?.dataset.collapsed).toBe("false");
       expect(text()).toContain("line-119");
     } finally {
       HTMLElement.prototype.getClientRects = originalGetClientRects;

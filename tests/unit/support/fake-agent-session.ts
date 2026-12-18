@@ -25,6 +25,7 @@ export interface FakeAgentSession {
   failPrompts(message: string | undefined): void;
   actions(): string[];
   activeToolNames(): string[];
+  pendingToolNames(): string[];
   systemPromptRebuilds(): number;
   customEntries(): FakeCustomEntry[];
   beginTurn(): void;
@@ -37,6 +38,8 @@ export function createFakeAgentSession(
     rejectPrompts?: string;
     tools?: ToolInfo[];
     activeToolNames?: string[];
+    pendingToolNames?: string[];
+    restoredToolNames?: string[];
   } = {},
 ): FakeAgentSession {
   const listeners = new Set<(event: unknown) => void>();
@@ -45,6 +48,8 @@ export function createFakeAgentSession(
   const tools = options.tools ?? FAKE_TOOLS;
   let systemPromptRebuilds = 0;
   let activeTools: string[] = options.activeToolNames ?? tools.map((tool) => tool.name);
+  let pendingTools = new Set(options.pendingToolNames ?? []);
+  const restoredTools = new Set(options.restoredToolNames ?? []);
   let contextUsage = options.contextUsage;
   let model: { id: string; provider: string } = FAKE_MODELS[0];
   let promptFailure = options.rejectPrompts;
@@ -68,6 +73,12 @@ export function createFakeAgentSession(
   };
 
   const inner = {
+    get _pendingToolNames() {
+      return pendingTools;
+    },
+    set _pendingToolNames(next: Set<string>) {
+      pendingTools = next;
+    },
     sessionId: options.sessionId ?? "session-1",
     sessionFile: "/tmp/pi-work-contract/session-1.jsonl",
     get isStreaming() {
@@ -135,7 +146,13 @@ export function createFakeAgentSession(
     getAllTools: () => tools,
     getActiveToolNames: () => activeTools,
     setActiveToolsByName: (names: string[]) => {
+      const previous = activeTools;
       activeTools = names;
+      const next = new Set(names);
+      if (previous.some((name) => !next.has(name) && restoredTools.has(name))) pendingTools = new Set();
+      for (const tool of tools) {
+        if (next.has(tool.name)) pendingTools.delete(tool.name);
+      }
       systemPromptRebuilds += 1;
     },
     bindExtensions: async () => {},
@@ -162,6 +179,7 @@ export function createFakeAgentSession(
     },
     actions: () => [...actions],
     activeToolNames: () => [...activeTools],
+    pendingToolNames: () => [...pendingTools],
     systemPromptRebuilds: () => systemPromptRebuilds,
     customEntries: () => [...customEntries],
     beginTurn: () => {

@@ -37,7 +37,8 @@ import { extractMessageText } from "../shared/message-content";
 import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
-import { isDeclarableTool, mergeActiveToolNames } from "../shared/tool-selection";
+import { isDeclarableTool } from "../shared/tool-selection";
+import { applySessionToolSelection, restoreTranscriptToolLoadout } from "./session-tool-loadout";
 import { stripDefaultSystemPromptSections, stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { builtinExtensionFactories } from "./builtin-extensions";
@@ -154,6 +155,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   readonly executionOwnership: ExecutionOwnership;
   private readonly persistsSessionConfig: boolean;
   private readonly skillSources: readonly SkillSource[];
+  private readonly allowedToolNames: readonly string[] | undefined;
   private contextComposition: ContextComposition | null = null;
   private compositionRefreshId = 0;
   private pendingPromptOrigins: ReturnType<typeof buildMessageOriginEntryData>[] = [];
@@ -175,6 +177,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       background?: boolean;
       skillSources?: readonly SkillSource[];
       executionOwnership?: ExecutionOwnership;
+      allowedToolNames?: readonly string[];
     } = {},
   ) {
     this._sandboxPolicy = sandboxPolicy;
@@ -183,6 +186,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.executionOwnership = options.executionOwnership ?? "session";
     this.persistsSessionConfig = this.executionOwnership === "session";
     this.skillSources = options.skillSources ?? [];
+    this.allowedToolNames = options.allowedToolNames;
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       sandboxPolicy: () => this._sandboxPolicy,
@@ -261,9 +265,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   applyActiveTools(): void {
-    this.inner.setActiveToolsByName(
-      mergeActiveToolNames(this._toolSelection, this.inner.getAllTools(), this.inner.getActiveToolNames()),
-    );
+    applySessionToolSelection(this.inner, this._toolSelection, { allowedToolNames: this.allowedToolNames });
   }
 
   get sandboxPolicy(): SandboxPolicy {
@@ -1410,10 +1412,9 @@ export async function startRpcSession(
       invalidateSessionListCache();
     }
 
+    if (options.allowedToolNames) restoreTranscriptToolLoadout(inner);
     if (effectiveToolNames === "all" || Array.isArray(effectiveToolNames)) {
-      inner.setActiveToolsByName(
-        mergeActiveToolNames(effectiveToolNames, inner.getAllTools(), inner.getActiveToolNames()),
-      );
+      applySessionToolSelection(inner, effectiveToolNames, { allowedToolNames: options.allowedToolNames });
     }
 
     const background = isBackgroundSessionSource(source);
@@ -1427,6 +1428,7 @@ export async function startRpcSession(
       background,
       skillSources: resourceLoader.getSkills().skills,
       ...(callerOwned ? { executionOwnership: "caller" as const } : {}),
+      ...(options.allowedToolNames ? { allowedToolNames: options.allowedToolNames } : {}),
     });
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;
