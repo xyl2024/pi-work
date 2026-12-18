@@ -1176,7 +1176,13 @@ describe("describeToolCall for codemode", () => {
     expect(longArgs).toHaveLength(80);
   });
 
-  it("previews the first non-empty line of the script", () => {
+  it("previews the description and falls back to the first non-empty line of the script", () => {
+    expect(
+      getToolPreview({
+        toolName: "codemode",
+        input: { code: "return 1;", description: "Count the records" },
+      }),
+    ).toBe("Count the records");
     expect(getToolPreview({ toolName: "codemode", input: { code: "\n  const total = 1;  \nreturn total;" } })).toBe(
       "const total = 1;",
     );

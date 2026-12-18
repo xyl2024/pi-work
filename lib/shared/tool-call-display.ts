@@ -67,6 +67,15 @@ function firstLine(value: string): string {
   return value.split("\n")[0].trim();
 }
 
+function firstCodeLine(value: string): string {
+  return (
+    value
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.length > 0) ?? ""
+  );
+}
+
 type SubagentAction = "spawn" | "continue" | "wait" | "cancel" | "list" | "get";
 
 const SUBAGENT_ACTION_LABEL_KEYS: Record<SubagentAction, string> = {
@@ -182,13 +191,7 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       break;
     }
     case "codemode": {
-      const code = str(record.code);
-      parts = [
-        code
-          .split("\n")
-          .map((line) => line.trim())
-          .find((line) => line.length > 0) ?? "",
-      ];
+      parts = [str(record.description) || firstCodeLine(str(record.code))];
       break;
     }
     case "tool_search": {

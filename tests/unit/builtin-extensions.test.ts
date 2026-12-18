@@ -17,7 +17,15 @@ describe("builtin extension factories", () => {
       description: expect.stringContaining("Run JavaScript that calls other tools"),
       exposure: "model-only",
       defaultActive: false,
-      parameters: { type: "object", properties: { code: { type: "string" } } },
+      parameters: {
+        type: "object",
+        required: ["code", "description"],
+        properties: {
+          code: { type: "string" },
+          description: { type: "string", description: expect.stringContaining("active voice, 5-10 words") },
+        },
+      },
+      constrainedSampling: { type: "json_schema", strict: "prefer" },
     });
 
     expect(toolSearch).toBeDefined();

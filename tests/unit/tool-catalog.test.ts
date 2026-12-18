@@ -69,7 +69,11 @@ describe("declarable tool catalog", () => {
       expect(tool, source).toBeDefined();
       expect(tool).toMatchObject({ active: true, exposure: "model-only" });
       expect(tool?.description).toContain("Run JavaScript that calls other tools");
-      expect(tool?.parameters).toMatchObject({ type: "object", properties: { code: { type: "string" } } });
+      expect(tool?.parameters).toMatchObject({
+        type: "object",
+        required: ["code", "description"],
+        properties: { code: { type: "string" }, description: { type: "string" } },
+      });
     }
   });
 

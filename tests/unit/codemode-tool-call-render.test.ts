@@ -26,7 +26,7 @@ const CALL: ToolCallContent = {
   type: "toolCall",
   toolCallId: "call-1",
   toolName: "codemode",
-  input: { code: SCRIPT },
+  input: { code: SCRIPT, description: "Read data and count totals" },
 } as unknown as ToolCallContent;
 
 function result(text: string, details?: unknown, extra?: Partial<ToolResultMessage>): ToolResultMessage {
@@ -114,11 +114,12 @@ describe("the codemode tool call block", () => {
     );
 
     expect(text()).toContain("Codemode");
-    expect(text()).toContain('const data = await tools.read({ path: "a.ts" });');
+    expect(text()).toContain("Read data and count totals");
     expect(text()).not.toContain("done: 41");
 
     await expandRow();
 
+    expect(text()).toContain('const data = await tools.read({ path: "a.ts" });');
     const script = container.querySelector<HTMLElement>('[data-language="javascript"]');
     expect(script?.textContent).toContain('const data = await tools.read({ path: "a.ts" });');
     expect(

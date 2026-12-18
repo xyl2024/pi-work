@@ -17,7 +17,7 @@ function extractFileBasename(args: Record<string, unknown> | undefined): string 
   return null;
 }
 
-function describeShellCall(args: Record<string, unknown> | undefined): string | null {
+function describeToolCallAction(args: Record<string, unknown> | undefined): string | null {
   if (!args) return null;
   const description = typeof args.description === "string" ? args.description.trim() : "";
   return description ? description.slice(0, 60) : null;
@@ -28,8 +28,8 @@ function singleToolLabel(
   t: (key: string, params?: Record<string, string | number>) => string,
 ): string {
   const name = tool.name;
-  if (name === "bash" || name === "powershell") {
-    const description = describeShellCall(tool.args);
+  if (name === "bash" || name === "powershell" || name === "codemode") {
+    const description = describeToolCallAction(tool.args);
     if (description) return t("Running {description}", { description });
   }
   if (name === "bash") return t("Running bash command...");
