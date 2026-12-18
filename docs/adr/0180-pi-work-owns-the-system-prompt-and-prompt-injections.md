@@ -20,7 +20,7 @@ Accepted。部分取代 ADR-0174（pi 预置段不再只读、四步 `before_age
 
 不被接管的东西：模型请求里 system 消息的承载方式、工具声明本身（name / description / parameters schema）、上下文压缩、SDK 内部其它模型调用（压缩摘要、分支摘要、自动命名、建议问题、记忆整理）的提示词。
 
-**抄本版本锚定 pi 1.8.0。** 出处记在 `PI_TRANSCRIPT_SOURCE` 与本文，不进代码注释；升级 pi 是否跟随由人决定，改抄本就是一次可在 diff 里逐字审查的变更。文档段的路径仍从当前安装的 pi 包位置解析，文案是抄录内容。
+**抄本版本锚定 pi 1.8.0。** 出处记在 `PI_TRANSCRIPT_SOURCE` 与本文，不进代码注释；升级 pi 是否跟随由人决定，改抄本就是一次可在 diff 里逐字审查的变更。文档段全文、路径布局与阅读指引都是 Pi Work 自有抄本数据；运行时只按 Pi Work 应用根定位随包安装的 pi 1.8.0 文档目录，不再调用 pi 的路径辅助函数。
 
 ### 段序是 Pi Work 自己的决定
 
@@ -32,13 +32,13 @@ Accepted。部分取代 ADR-0174（pi 预置段不再只读、四步 `before_age
 
 每次 LLM 请求前，SDK 的 `context_with_system` 扩展钩子把 transcript 头部 system 消息的正文替换为 Pi Work 渲染的提示词，保留同一条 system 消息携带的工具声明头字段（`toolsAdded` / `toolsRemoved`）与时间戳，去掉旧的 `sections`，并保证系统消息仍在索引 0 且只有一条。投影是幂等的：同一份输入重放得到同一结果，压缩与重载后走同一路径。
 
-Pi Work 不再用「往 transcript 追加 system 消息」或 `before_agent_start` 整份改写做提示词注入，注入只在投影这一处完成。语言、配置、沙箱策略、工具集与活跃注入每轮实时读取。
+Pi Work 不再用「往 transcript 追加 system 消息」或 `before_agent_start` 整份改写做提示词注入，注入只在投影这一处完成。语言、配置、沙箱策略、工具集与活跃注入每轮实时读取。投影对同一输入的重放是纯的：同一个逻辑请求（含自动重试的同一份 transcript）复用同一投影结果，不重复消费 `request` 作用域注入，也不重复追加变更块；`request` 作用域过期与变更条目追加只在该逻辑请求首次投影后、首次请求发出前（`before_provider_request` 边界）做一次。真值面板与 `get_state` 取最近一次投影出的提示词，与模型请求保持一致。
 
 ### 注入动作有独立生命周期与作用域
 
 提示词注入是一条带 id、文本、来源、作用域与创建时间的条目，由会话级注入表持有；任何时刻登记后，下一次 LLM 请求即生效。作用域四档：`request`（下一次请求后清除）、`run`（本次 agent run 剩余，run 结束清除）、`session`（本会话剩余，进程内不落盘）、`persistent`（落会话记录，重载恢复）。动作有 register（同 id 覆盖并刷新作用域）、revoke（按 id 移除）、clear（按来源或作用域清空）与 list，全部幂等。
 
-每条注入渲染为独立段，段 id 就是注入 id，section 名用 `injected_<id>` 形式，默认不参与翻译。只有 `persistent` 注入写入自定义条目 `system_prompt_injection`（不进 LLM 上下文，不计入消息历史），重载时从当前 leaf path 读回；其它作用域不复活。服务端动作接口 `prompt_injection` 供工具、扩展、RPC/界面动作、外部触发与定时任务调用，工具结果与 turn 结束另有注册钩子；不通过向模型发 custom message 实现。
+每条注入渲染为独立段，段 id 就是注入 id，section 名用 `injected_<id>` 形式，显示标签是字面量 `source:id`（不经词典键，也不传给 `t()` 当未定义键），默认不参与翻译。只有 `persistent` 注入写入自定义条目 `system_prompt_injection`（不进 LLM 上下文，不计入消息历史），重载时从当前 leaf path 读回；其它作用域不复活。服务端动作接口 `prompt_injection` 供工具、扩展、RPC/界面动作、外部触发与定时任务调用，工具结果与 turn 结束另有注册钩子；不通过向模型发 custom message 实现。
 
 ### 旧三通路收编进统一段机制
 

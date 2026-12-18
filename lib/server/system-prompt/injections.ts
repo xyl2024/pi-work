@@ -1,20 +1,16 @@
 import {
   isPromptInjectionLogEntryData,
-  isPromptInjectionScope,
-  promptInjectionLabelKey,
+  promptInjectionLabel,
   SYSTEM_PROMPT_INJECTION_ENTRY_TYPE,
+  validatePromptInjectionRegistration,
+  type PromptInjectionDisplay,
   type PromptInjectionEntry,
   type PromptInjectionLogEntryData,
+  type PromptInjectionRegistration,
   type PromptInjectionScope,
 } from "../../shared/system-prompt-injections";
-import type { SystemPromptInjection } from "./renderer";
 
-export interface PromptInjectionRegistration {
-  id: string;
-  text: string;
-  scope: PromptInjectionScope;
-  source: string;
-}
+export type { PromptInjectionRegistration };
 
 export interface PromptInjectionClearFilter {
   source?: string;
@@ -31,25 +27,17 @@ export interface PromptInjectionState {
   restorePersistent(entries: readonly PromptInjectionEntry[]): void;
 }
 
+export type PromptInjectionActionTarget = Pick<PromptInjectionState, "register" | "revoke" | "clear" | "list">;
+
 export interface PromptInjectionStateOptions {
   now?: () => number;
   persist?: (entry: PromptInjectionLogEntryData) => void;
 }
 
-function validateRegistration(input: PromptInjectionRegistration): PromptInjectionRegistration {
-  if (typeof input.id !== "string" || input.id.trim().length === 0) {
-    throw new Error("Prompt injection requires a non-empty id");
-  }
-  if (typeof input.text !== "string" || input.text.trim().length === 0) {
-    throw new Error("Prompt injection requires non-empty text");
-  }
-  if (typeof input.source !== "string" || input.source.trim().length === 0) {
-    throw new Error("Prompt injection requires a non-empty source");
-  }
-  if (!isPromptInjectionScope(input.scope)) {
-    throw new Error(`Unknown prompt injection scope: ${String(input.scope)}`);
-  }
-  return input;
+function validatedRegistration(input: PromptInjectionRegistration): PromptInjectionRegistration {
+  const result = validatePromptInjectionRegistration(input);
+  if (!result.ok) throw new Error(result.message);
+  return result.registration;
 }
 
 function matchesFilter(entry: PromptInjectionEntry, filter: PromptInjectionClearFilter): boolean {
@@ -81,7 +69,7 @@ export function createPromptInjectionState(options: PromptInjectionStateOptions 
 
   return {
     register(input) {
-      const valid = validateRegistration(input);
+      const valid = validatedRegistration(input);
       const existing = entries.get(valid.id);
       const entry: PromptInjectionEntry = {
         id: valid.id,
@@ -152,10 +140,10 @@ export function persistentPromptInjectionsFromBranch(branch: readonly unknown[])
   return [...active.values()];
 }
 
-export function promptInjectionsToRender(entries: readonly PromptInjectionEntry[]): SystemPromptInjection[] {
+export function promptInjectionsToRender(entries: readonly PromptInjectionEntry[]): PromptInjectionDisplay[] {
   return entries.map((entry) => ({
     id: entry.id,
     text: entry.text,
-    labelKey: promptInjectionLabelKey(entry),
+    label: promptInjectionLabel(entry),
   }));
 }

@@ -1,9 +1,35 @@
-import { getDocsPath, getExamplesPath, getReadmePath } from "@earendil-works/pi-coding-agent";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { ADDITIONAL_TOOLS_NOTE, PI_PREAMBLE } from "../../shared/system-prompt-segments";
 import type { SystemPromptContextFile, SystemPromptSkill } from "./renderer";
 import { toolPromptContribution } from "./tool-contributions";
 
-export const PI_PREAMBLE =
-  "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.";
+export { PI_PREAMBLE };
+
+const PI_DOCS_LAYOUT = {
+  readme: "README.md",
+  docs: "docs",
+  examples: "examples",
+} as const;
+
+const docsRootCache = new Map<string, string>();
+
+function appRoot(): string {
+  return (process.env.PI_WORK_APP_ROOT ?? "").trim() || process.cwd();
+}
+
+function piDocsPackageRoot(): string {
+  const root = appRoot();
+  const cached = docsRootCache.get(root);
+  if (cached) return cached;
+  const candidate = join(root, "node_modules", "@earendil-works", "pi-coding-agent");
+  let resolved = candidate;
+  try {
+    resolved = realpathSync(candidate);
+  } catch {}
+  docsRootCache.set(root, resolved);
+  return resolved;
+}
 
 export function renderToolsSection(tools: readonly string[]): string {
   const visibleTools = tools.filter((name) => Boolean(toolPromptContribution(name)?.snippet));
@@ -11,7 +37,7 @@ export function renderToolsSection(tools: readonly string[]): string {
     visibleTools.length > 0
       ? visibleTools.map((name) => `- ${name}: ${toolPromptContribution(name)!.snippet}`).join("\n")
       : "(none)";
-  return `${list}\n\nAdditional tools may be available.`;
+  return `${list}\n\n${ADDITIONAL_TOOLS_NOTE}`;
 }
 
 export function renderRulesSection(tools: readonly string[], promptGuidelines: readonly string[] = []): string {
@@ -47,10 +73,14 @@ export function renderRulesSection(tools: readonly string[], promptGuidelines: r
 }
 
 export function renderDocsSection(): string {
+  const root = piDocsPackageRoot();
+  const readmePath = join(root, PI_DOCS_LAYOUT.readme);
+  const docsPath = join(root, PI_DOCS_LAYOUT.docs);
+  const examplesPath = join(root, PI_DOCS_LAYOUT.examples);
   return `Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: ${getReadmePath()}
-- Additional docs: ${getDocsPath()}
-- Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
+- Main documentation: ${readmePath}
+- Additional docs: ${docsPath}
+- Examples: ${examplesPath} (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
@@ -123,23 +153,4 @@ export function normalizeCwd(cwd: string): string {
 
 export function wrapPromptSection(name: string, body: string): string {
   return `<${name}>\n${body}\n</${name}>`;
-}
-
-export function normalizePromptSnippet(text: string | undefined): string | undefined {
-  if (!text) return undefined;
-  const oneLine = text
-    .replace(/[\r\n]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return oneLine.length > 0 ? oneLine : undefined;
-}
-
-export function normalizePromptGuidelines(guidelines: readonly string[] | undefined): string[] {
-  if (!guidelines || guidelines.length === 0) return [];
-  const unique = new Set<string>();
-  for (const guideline of guidelines) {
-    const normalized = guideline.trim();
-    if (normalized.length > 0) unique.add(normalized);
-  }
-  return [...unique];
 }

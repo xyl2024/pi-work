@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fitStartEllipsis } from "@/lib/client/summary-ellipsis";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -39,10 +39,12 @@ export function ToolCallSummary({
   text,
   overflow,
   title,
+  children,
 }: {
   text: string;
   overflow: "start" | "end";
   title?: string;
+  children?: ReactNode;
 }) {
   const selfRef = useRef<HTMLSpanElement>(null);
   const measureRef = useRef<HTMLSpanElement>(null);
@@ -75,7 +77,7 @@ export function ToolCallSummary({
     <Tooltip content={title}>
       <span ref={selfRef} style={SUMMARY_STYLE}>
         <span ref={measureRef} aria-hidden style={MEASURE_STYLE} />
-        {display}
+        {children ?? display}
       </span>
     </Tooltip>
   );

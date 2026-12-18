@@ -10,6 +10,10 @@ type ProjectableSystemMessage = {
   [key: string]: unknown;
 };
 
+export function declaredPromptToolNames<M extends { role: string }>(messages: readonly M[]): string[] {
+  return getCurrentTools(messages).map((tool) => tool.name);
+}
+
 export function projectSystemPromptMessages<M extends { role: string }>(
   messages: readonly M[],
   systemPrompt: string,
@@ -33,4 +37,27 @@ export function projectSystemPromptMessages<M extends { role: string }>(
   };
   const tail = messages.slice(head ? 1 : 0).filter((message) => message.role !== "system");
   return [nextHead as unknown as M, ...tail];
+}
+
+export class SystemPromptRequestProjection<M extends { role: string }, R extends { text: string }> {
+  private lastInput: string | null = null;
+  private lastProjection: { messages: M[]; rendered: R } | null = null;
+  private lastPrompt: string | null = null;
+
+  project(messages: readonly M[], render: () => R): { messages: M[]; rendered: R; fresh: boolean } {
+    const input = JSON.stringify(messages);
+    if (this.lastInput === input && this.lastProjection) {
+      return { ...this.lastProjection, fresh: false };
+    }
+    const rendered = render();
+    const projected = projectSystemPromptMessages(messages, rendered.text);
+    this.lastInput = input;
+    this.lastProjection = { messages: projected, rendered };
+    this.lastPrompt = rendered.text;
+    return { messages: projected, rendered, fresh: true };
+  }
+
+  lastProjectedPrompt(): string | null {
+    return this.lastPrompt;
+  }
 }

@@ -5,7 +5,7 @@ import { FileText } from "lucide-react";
 import { requestContextSegmentFocus } from "@/hooks/contextSegmentFocusStore";
 import { openPanelView } from "@/lib/client/panel-view-opener";
 import { useI18n } from "@/hooks/useI18n";
-import type { SystemPromptSegmentChange } from "@/lib/shared/system-prompt-segments";
+import { systemPromptSegmentLabel, type SystemPromptSegmentChange } from "@/lib/shared/system-prompt-segments";
 import type { SystemPromptChange } from "@/lib/shared/types";
 import { CollapsibleRow } from "./message-view/CollapsibleRow";
 import { ToolCallSummary } from "./message-view/ToolCallSummary";
@@ -50,7 +50,9 @@ export function SystemPromptChangeBlock({ change, spacing = 16, sessionId }: Pro
   const promptText = systemPrompt ?? fallbackPrompt;
   const summary = initial
     ? t("All {n} segments", { n: segments.length })
-    : segments.map((segment) => `${t(segment.labelKey)} ${t(STATUS_LABEL_KEYS[segment.status])}`).join(" · ");
+    : segments
+        .map((segment) => `${systemPromptSegmentLabel(segment, t)} ${t(STATUS_LABEL_KEYS[segment.status])}`)
+        .join(" · ");
   const jumpToSegment = (segmentId: string) => {
     requestContextSegmentFocus(segmentId);
     openPanelView("context");
@@ -81,25 +83,21 @@ export function SystemPromptChangeBlock({ change, spacing = 16, sessionId }: Pro
       <FileText size={13} aria-hidden style={{ flexShrink: 0, color: "var(--text-dim)" }} />
       <span style={{ flexShrink: 0, fontWeight: 500 }}>{t("System prompt updated")}</span>
       {channel === "override" && <span className={styles.note}>{t("Overridden")}</span>}
-      {!initial && segments.some((segment) => segment.injection) ? (
-        <span className={styles.summary}>
-          {segments.map((segment, index) => (
-            <Fragment key={segment.id}>
-              {index > 0 && " · "}
-              {segment.injection ? (
-                <button type="button" className={styles.segmentLink} onClick={() => jumpToSegment(segment.id)}>
-                  {t(segment.labelKey)}
-                </button>
-              ) : (
-                t(segment.labelKey)
-              )}{" "}
-              {t(STATUS_LABEL_KEYS[segment.status])}
-            </Fragment>
-          ))}
-        </span>
-      ) : (
-        summary !== "" && <ToolCallSummary text={summary} overflow="start" title={summary} />
-      )}
+      {initial
+        ? summary !== "" && <ToolCallSummary text={summary} overflow="end" title={summary} />
+        : summary !== "" && (
+            <ToolCallSummary text={summary} overflow="end" title={summary}>
+              {segments.map((segment, index) => (
+                <Fragment key={`${segment.id}:${segment.status}`}>
+                  {index > 0 && " · "}
+                  <button type="button" className={styles.segmentLink} onClick={() => jumpToSegment(segment.id)}>
+                    {systemPromptSegmentLabel(segment, t)}
+                  </button>{" "}
+                  {t(STATUS_LABEL_KEYS[segment.status])}
+                </Fragment>
+              ))}
+            </ToolCallSummary>
+          )}
     </CollapsibleRow>
   );
 }

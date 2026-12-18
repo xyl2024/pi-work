@@ -592,9 +592,9 @@ describe("buildTimelineDividers system prompt changes", () => {
       initial: false,
       channel: "default",
       segments: [
-        { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "added" },
+        { id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "added" },
         { id: "hint", labelKey: "ui:hint", mono: false, injection: true, status: "updated" },
-        { id: "stale", labelKey: "tool:stale", mono: false, injection: true, status: "removed" },
+        { id: "stale", label: "tool:stale", mono: false, injection: true, status: "removed" },
       ],
     };
     const divider = change("spc-injected", injectionData, "e3");

@@ -139,12 +139,12 @@ describe("prompt injection action over the RPC command channel", () => {
       });
 
       expect(outcome).toMatchObject({ ok: true, action: "register", id: "note", scope: "request" });
-      expect(nextRequest(wrapper.listPromptInjections()).system).toContain(
+      expect(nextRequest(wrapper.promptInjections.list()).system).toContain(
         "<injected_note>\nREMEMBER THIS\n</injected_note>",
       );
 
-      wrapper.endRequestPromptInjections();
-      expect(nextRequest(wrapper.listPromptInjections()).system).not.toContain("REMEMBER THIS");
+      wrapper.promptInjections.endRequest();
+      expect(nextRequest(wrapper.promptInjections.list()).system).not.toContain("REMEMBER THIS");
     } finally {
       wrapper.destroy();
     }
@@ -183,7 +183,7 @@ describe("prompt injection action over the RPC command channel", () => {
         ok: true,
         entries: [{ id: "b" }],
       });
-      expect(wrapper.listPromptInjections()).toEqual([]);
+      expect(wrapper.promptInjections.list()).toEqual([]);
     } finally {
       wrapper.destroy();
     }
@@ -205,12 +205,12 @@ describe("prompt injection from external triggers and unattended sessions", () =
       });
 
       expect(outcome).toMatchObject({ ok: true, action: "register", id: "external", scope: "request" });
-      expect(nextRequest(hosted.wrapper.listPromptInjections()).system).toContain(
+      expect(nextRequest(hosted.wrapper.promptInjections.list()).system).toContain(
         "<injected_external>\nEXTERNAL NOTE\n</injected_external>",
       );
 
-      hosted.wrapper.endRequestPromptInjections();
-      expect(nextRequest(hosted.wrapper.listPromptInjections()).system).not.toContain("EXTERNAL NOTE");
+      hosted.wrapper.promptInjections.endRequest();
+      expect(nextRequest(hosted.wrapper.promptInjections.list()).system).not.toContain("EXTERNAL NOTE");
       expect(await promptInjectionAction(sessionId, { action: "list" })).toMatchObject({ ok: true, entries: [] });
     } finally {
       disposeHosted(sessionId, hosted);
@@ -243,8 +243,8 @@ describe("prompt injection from external triggers and unattended sessions", () =
 
       expect(scheduledOutcome).toMatchObject({ ok: true, id: "reminder", scope: "run" });
       expect(foregroundOutcome).toMatchObject({ ok: true, id: "reminder", scope: "run" });
-      expect(nextRequest(scheduled.wrapper.listPromptInjections()).system).toContain("SCHEDULED REMINDER");
-      expect(nextRequest(foreground.wrapper.listPromptInjections()).system).toContain("FOREGROUND REMINDER");
+      expect(nextRequest(scheduled.wrapper.promptInjections.list()).system).toContain("SCHEDULED REMINDER");
+      expect(nextRequest(foreground.wrapper.promptInjections.list()).system).toContain("FOREGROUND REMINDER");
     } finally {
       unregisterSessionRuntime(foregroundId);
       foreground.wrapper.destroy();
@@ -269,8 +269,8 @@ describe("prompt injection from external triggers and unattended sessions", () =
         source: "tool",
       });
 
-      expect(nextRequest(first.wrapper.listPromptInjections()).system).toContain("FIRST SESSION ONLY");
-      expect(nextRequest(second.wrapper.listPromptInjections()).system).not.toContain("FIRST SESSION ONLY");
+      expect(nextRequest(first.wrapper.promptInjections.list()).system).toContain("FIRST SESSION ONLY");
+      expect(nextRequest(second.wrapper.promptInjections.list()).system).not.toContain("FIRST SESSION ONLY");
     } finally {
       unregisterSessionRuntime(firstId);
       unregisterSessionRuntime(secondId);
@@ -285,7 +285,7 @@ describe("prompt injection hooks inside the agent loop", () => {
     createSandbox("pi-work-injection-tool-hook-");
     const { wrapper } = plainWrapper("hook-session-1");
     try {
-      const harness = hookHarness(() => wrapper);
+      const harness = hookHarness(() => wrapper.promptInjections);
       harness.fire("tool_result", {
         toolName: "read",
         toolCallId: "call-1",
@@ -302,8 +302,8 @@ describe("prompt injection hooks inside the agent loop", () => {
       });
 
       expect(harness.errors).toEqual([]);
-      expect(wrapper.listPromptInjections().map((entry) => entry.id)).toEqual(["after-read"]);
-      expect(nextRequest(wrapper.listPromptInjections()).system).toContain(
+      expect(wrapper.promptInjections.list().map((entry) => entry.id)).toEqual(["after-read"]);
+      expect(nextRequest(wrapper.promptInjections.list()).system).toContain(
         "<injected_after-read>\nAFTER READ\n</injected_after-read>",
       );
     } finally {
@@ -315,7 +315,7 @@ describe("prompt injection hooks inside the agent loop", () => {
     createSandbox("pi-work-injection-turn-hook-");
     const { fake, wrapper } = plainWrapper("hook-session-2");
     try {
-      const harness = hookHarness(() => wrapper);
+      const harness = hookHarness(() => wrapper.promptInjections);
       harness.fire("turn_end", {
         turnIndex: 0,
         promptInjection: {
@@ -328,10 +328,10 @@ describe("prompt injection hooks inside the agent loop", () => {
       });
 
       expect(harness.errors).toEqual([]);
-      expect(nextRequest(wrapper.listPromptInjections()).system).toContain("AFTER TURN");
+      expect(nextRequest(wrapper.promptInjections.list()).system).toContain("AFTER TURN");
 
       fake.push({ type: "agent_end", messages: [], willRetry: false });
-      expect(nextRequest(wrapper.listPromptInjections()).system).not.toContain("AFTER TURN");
+      expect(nextRequest(wrapper.promptInjections.list()).system).not.toContain("AFTER TURN");
     } finally {
       wrapper.destroy();
     }
@@ -341,7 +341,7 @@ describe("prompt injection hooks inside the agent loop", () => {
     createSandbox("pi-work-injection-hook-errors-");
     const { wrapper } = plainWrapper("hook-session-3");
     try {
-      const harness = hookHarness(() => wrapper);
+      const harness = hookHarness(() => wrapper.promptInjections);
       expect(() =>
         harness.fire("tool_result", {
           toolName: "read",
@@ -350,15 +350,15 @@ describe("prompt injection hooks inside the agent loop", () => {
       ).not.toThrow();
       expect(harness.errors).toHaveLength(1);
       expect(harness.errors[0]?.hook).toBe("tool_result");
-      expect(wrapper.listPromptInjections()).toEqual([]);
+      expect(wrapper.promptInjections.list()).toEqual([]);
 
       const throwing = hookHarness(() => ({
-        registerPromptInjection: () => {
+        register: () => {
           throw new Error("storage exploded");
         },
-        revokePromptInjection: () => null,
-        clearPromptInjections: () => [],
-        listPromptInjections: () => [],
+        revoke: () => null,
+        clear: () => [],
+        list: () => [],
       }));
       expect(() =>
         throwing.fire("turn_end", {
@@ -383,7 +383,7 @@ describe("prompt injection hooks inside the agent loop", () => {
     createSandbox("pi-work-injection-hook-recovery-");
     const { wrapper } = plainWrapper("hook-session-4");
     try {
-      const harness = hookHarness(() => wrapper);
+      const harness = hookHarness(() => wrapper.promptInjections);
       harness.fire("tool_result", {
         details: { promptInjection: { action: "register", id: "bad", text: "", scope: "request", source: "tool" } },
       });
@@ -399,8 +399,8 @@ describe("prompt injection hooks inside the agent loop", () => {
         },
       });
 
-      expect(wrapper.listPromptInjections().map((entry) => entry.id)).toEqual(["good"]);
-      expect(nextRequest(wrapper.listPromptInjections()).system).toContain("GOOD NOTE");
+      expect(wrapper.promptInjections.list().map((entry) => entry.id)).toEqual(["good"]);
+      expect(nextRequest(wrapper.promptInjections.list()).system).toContain("GOOD NOTE");
     } finally {
       wrapper.destroy();
     }
@@ -433,7 +433,7 @@ describe("prompt injection invalid input and caller failures", () => {
       expect(emptyText).toMatchObject({ ok: false, code: "invalid_input" });
       expect(unknownScope).toMatchObject({ ok: false, code: "invalid_input" });
       expect(unknownAction).toMatchObject({ ok: false, code: "invalid_input" });
-      expect(wrapper.listPromptInjections()).toEqual([]);
+      expect(wrapper.promptInjections.list()).toEqual([]);
 
       const valid = await wrapper.send({
         type: "prompt_injection",
@@ -444,7 +444,7 @@ describe("prompt injection invalid input and caller failures", () => {
         source: "ui",
       });
       expect(valid).toMatchObject({ ok: true, id: "note", scope: "request" });
-      expect(nextRequest(wrapper.listPromptInjections()).system).toContain("STILL ALIVE");
+      expect(nextRequest(wrapper.promptInjections.list()).system).toContain("STILL ALIVE");
     } finally {
       wrapper.destroy();
     }
@@ -472,8 +472,8 @@ describe("prompt injection invalid input and caller failures", () => {
       });
 
       expect(overwritten).toMatchObject({ ok: true, id: "note", scope: "session" });
-      expect(wrapper.listPromptInjections()).toMatchObject([{ id: "note", text: "SECOND", scope: "session" }]);
-      const system = nextRequest(wrapper.listPromptInjections()).system;
+      expect(wrapper.promptInjections.list()).toMatchObject([{ id: "note", text: "SECOND", scope: "session" }]);
+      const system = nextRequest(wrapper.promptInjections.list()).system;
       expect(system).toContain("<injected_note>\nSECOND\n</injected_note>");
       expect(system).not.toContain("FIRST");
     } finally {
@@ -530,7 +530,7 @@ describe("prompt injection invalid input and caller failures", () => {
         ok: false,
         code: "invalid_input",
       });
-      expect(wrapper.listPromptInjections()).toEqual([]);
+      expect(wrapper.promptInjections.list()).toEqual([]);
     } finally {
       wrapper.destroy();
     }

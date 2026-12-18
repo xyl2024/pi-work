@@ -17,11 +17,7 @@ import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projecti
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { buildSessionContext } from "@/lib/server/sessions/reader";
-import {
-  SYSTEM_PROMPT_INJECTION_ENTRY_TYPE,
-  promptInjectionLabelKey,
-  promptInjectionSectionName,
-} from "@/lib/shared/system-prompt-injections";
+import { SYSTEM_PROMPT_INJECTION_ENTRY_TYPE, promptInjectionSectionName } from "@/lib/shared/system-prompt-injections";
 import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE } from "@/lib/shared/system-prompt-change";
 import { buildSystemPromptSnapshot, diffSystemPromptSnapshotSegments } from "@/lib/shared/system-prompt-segments";
 import { createFakeAgentSession } from "./support/fake-agent-session";
@@ -223,16 +219,14 @@ describe("prompt injection rendering, projection and change detection", () => {
     const rendered = render(state);
 
     expect(
-      rendered.segments
-        .slice(-2)
-        .map((segment) => ({ id: segment.id, labelKey: segment.labelKey, text: segment.text })),
+      rendered.segments.slice(-2).map((segment) => ({ id: segment.id, label: segment.label, text: segment.text })),
     ).toEqual([
       {
         id: "reminder",
-        labelKey: promptInjectionLabelKey({ id: "reminder", source: "tool" }),
+        label: "tool:reminder",
         text: "Be concise in your responses",
       },
-      { id: "note one", labelKey: promptInjectionLabelKey({ id: "note one", source: "ui" }), text: "SECOND" },
+      { id: "note one", label: "ui:note one", text: "SECOND" },
     ]);
     expect(rendered.segments.slice(0, -2).map((segment) => segment.id)).toContain("cwd");
     expect(rendered.text).toContain("回复保持简洁");
@@ -302,7 +296,7 @@ describe("prompt injection rendering, projection and change detection", () => {
     expect(initial.rendered.text).toContain("Be concise in your responses");
     expect(initial.entry!.segments.find((segment) => segment.id === "reminder")).toEqual({
       id: "reminder",
-      labelKey: "tool:reminder",
+      label: "tool:reminder",
       mono: false,
       injection: true,
       status: "added",
@@ -311,13 +305,13 @@ describe("prompt injection rendering, projection and change detection", () => {
     state.register({ id: "reminder", text: "SECOND", scope: "session", source: "tool" });
     const updated = run();
     expect(updated.entry!.segments).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "updated" },
+      { id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "updated" },
     ]);
 
     state.revoke("reminder");
     const removed = run();
     expect(removed.entry!.segments).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "removed" },
+      { id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "removed" },
     ]);
     forgetSystemPromptChangeBaseline(sessionId);
   });
@@ -343,14 +337,14 @@ describe("prompt injection rendering, projection and change detection", () => {
 
     const added = run();
     expect(added!.segments).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "added" },
+      { id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "added" },
     ]);
     expect(run()).toBeNull();
 
     state.endRequest();
     const removed = run();
     expect(removed!.segments).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "removed" },
+      { id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "removed" },
     ]);
     expect(run()).toBeNull();
     forgetSystemPromptChangeBaseline(sessionId);
@@ -369,7 +363,7 @@ describe("prompt injection snapshot diff", () => {
       { id: "base", labelKey: "Pi base prompt", mono: false, text: BASE },
       ...injections.map(({ id, text, source }) => ({
         id,
-        labelKey: promptInjectionLabelKey({ id, source }),
+        label: `${source}:${id}`,
         mono: false,
         injection: true,
         text,
@@ -388,12 +382,12 @@ describe("prompt injection snapshot diff", () => {
           { id: "hint", text: "SECOND", source: "ui" },
         ]),
       ),
-    ).toEqual([{ id: "hint", labelKey: "ui:hint", mono: false, injection: true, status: "added" }]);
+    ).toEqual([{ id: "hint", label: "ui:hint", mono: false, injection: true, status: "added" }]);
     expect(
       diffSystemPromptSnapshotSegments(initial, snapshot([{ id: "reminder", text: "CHANGED", source: "tool" }])),
-    ).toEqual([{ id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "updated" }]);
+    ).toEqual([{ id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "updated" }]);
     expect(diffSystemPromptSnapshotSegments(initial, snapshot([]))).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "removed" },
+      { id: "reminder", label: "tool:reminder", mono: false, injection: true, status: "removed" },
     ]);
   });
 
@@ -420,20 +414,20 @@ describe("session wrapper prompt injection lifecycle", () => {
     const fake = createFakeAgentSession({ sessionId: sm.getSessionId() });
     const wrapper = new AgentSessionWrapper({ ...fake.inner, sessionManager: sm }, "user", dir);
     wrapper.start();
-    expect(wrapper.listPromptInjections().map((entry) => entry.id)).toEqual(["durable"]);
+    expect(wrapper.promptInjections.list().map((entry) => entry.id)).toEqual(["durable"]);
 
-    wrapper.registerPromptInjection({ id: "turn", text: "turn", scope: "run", source: "tool" });
-    wrapper.registerPromptInjection({ id: "memory-only", text: "memory", scope: "session", source: "tool" });
-    expect(wrapper.listPromptInjections().map((entry) => entry.id)).toEqual(["durable", "turn", "memory-only"]);
+    wrapper.promptInjections.register({ id: "turn", text: "turn", scope: "run", source: "tool" });
+    wrapper.promptInjections.register({ id: "memory-only", text: "memory", scope: "session", source: "tool" });
+    expect(wrapper.promptInjections.list().map((entry) => entry.id)).toEqual(["durable", "turn", "memory-only"]);
 
     fake.push({ type: "agent_end", messages: [], willRetry: false });
-    expect(wrapper.listPromptInjections().map((entry) => entry.id)).toEqual(["durable", "memory-only"]);
+    expect(wrapper.promptInjections.list().map((entry) => entry.id)).toEqual(["durable", "memory-only"]);
     wrapper.destroy();
 
     const reopened = SessionManager.open(sm.getSessionFile()!);
     const fakeReopened = createFakeAgentSession({ sessionId: reopened.getSessionId() });
     const next = new AgentSessionWrapper({ ...fakeReopened.inner, sessionManager: reopened }, "user", dir);
-    expect(next.listPromptInjections().map((entry) => entry.id)).toEqual(["durable"]);
+    expect(next.promptInjections.list().map((entry) => entry.id)).toEqual(["durable"]);
   });
 
   it("keeps persistent injections in the reloaded prompt, panel metadata and block, while non-persistent ones disappear", () => {
@@ -489,14 +483,14 @@ describe("session wrapper prompt injection lifecycle", () => {
     const reopened = SessionManager.open(sm.getSessionFile()!);
     const restored = persistentPromptInjectionsFromBranch(reopened.getBranch());
     expect(restored.map((item) => item.id)).toEqual(["durable"]);
-    expect(promptInjectionsToRender(restored)).toEqual([{ id: "durable", text: "DURABLE", labelKey: "tool:durable" }]);
+    expect(promptInjectionsToRender(restored)).toEqual([{ id: "durable", text: "DURABLE", label: "tool:durable" }]);
 
     const reloaded = renderFrom(restored);
     expect(reloaded.text).toContain("DURABLE");
     expect(reloaded.text).not.toContain("TEMP");
     expect(reloaded.text).not.toContain("ONCE");
     expect(
-      reloaded.segments.filter((segment) => segment.injection).map((segment) => [segment.id, segment.labelKey]),
+      reloaded.segments.filter((segment) => segment.injection).map((segment) => [segment.id, segment.label]),
     ).toEqual([["durable", "tool:durable"]]);
 
     const blocks = reopened

@@ -28,7 +28,8 @@ function snapshotSystemPromptForChange(
     finalSystemPrompt,
     structured.map((segment) => ({
       id: segment.id,
-      labelKey: segment.labelKey,
+      ...(segment.labelKey !== undefined ? { labelKey: segment.labelKey } : {}),
+      ...(segment.label !== undefined ? { label: segment.label } : {}),
       mono: segment.mono,
       ...(segment.injection ? { injection: true } : {}),
       text: segment.translate === false ? segment.text : translateSystemPrompt(segment.text, language),
