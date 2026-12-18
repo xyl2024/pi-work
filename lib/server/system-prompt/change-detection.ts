@@ -25,7 +25,12 @@ export function snapshotSystemPromptForChange(
 ): SystemPromptSnapshotSegment[] {
   return buildSystemPromptSnapshot(
     finalSystemPrompt,
-    structured.map((segment) => ({ id: segment.id, text: translateSystemPrompt(segment.text, language) })),
+    structured.map((segment) => ({
+      id: segment.id,
+      labelKey: segment.labelKey,
+      mono: segment.mono,
+      text: segment.translate === false ? segment.text : translateSystemPrompt(segment.text, language),
+    })),
   );
 }
 

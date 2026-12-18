@@ -190,6 +190,8 @@ export interface SystemPromptSegmentChange extends SystemPromptSegmentRef {
 export interface StructuredSystemPromptSegment {
   id: string;
   text: string;
+  labelKey?: string;
+  mono?: boolean;
 }
 
 export interface SystemPromptSnapshotSegment extends SystemPromptSegmentRef {
@@ -286,7 +288,16 @@ export function buildSystemPromptSnapshot(
     if (!span) continue;
     used.push(span);
     structuredIds.add(item.id);
-    entries.push({ start: span.start, segment: { ...segmentRef(item.id), text: normalized } });
+    const ref = segmentRef(item.id);
+    entries.push({
+      start: span.start,
+      segment: {
+        ...ref,
+        labelKey: item.labelKey ?? ref.labelKey,
+        mono: item.mono ?? ref.mono,
+        text: normalized,
+      },
+    });
   }
 
   const leaves = splitSystemPromptLeaves(systemPrompt);
