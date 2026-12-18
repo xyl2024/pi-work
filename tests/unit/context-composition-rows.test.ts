@@ -237,6 +237,12 @@ describe("contextPromptFocusTarget", () => {
     expect(contextPromptFocusTarget("mystery")).toBeNull();
   });
 
+  it("maps active injection segment ids to their own panel rows", () => {
+    expect(contextPromptFocusTarget("reminder", ["reminder", "hint"])).toBe("reminder");
+    expect(contextPromptFocusTarget("hint", ["reminder"])).toBeNull();
+    expect(contextPromptFocusTarget("mystery", ["reminder"])).toBeNull();
+  });
+
   it("gives every known prompt segment a panel row", () => {
     for (const id of Object.keys(SYSTEM_PROMPT_SEGMENT_LABEL_KEYS)) {
       expect(contextPromptFocusTarget(id)).not.toBeNull();

@@ -1,6 +1,7 @@
 import {
   buildSystemPromptSnapshot,
   diffSystemPromptSnapshotSegments,
+  snapshotSegmentRef,
   type SystemPromptSegmentChange,
   type SystemPromptSnapshotSegment,
 } from "../../shared/system-prompt-segments";
@@ -29,6 +30,7 @@ export function snapshotSystemPromptForChange(
       id: segment.id,
       labelKey: segment.labelKey,
       mono: segment.mono,
+      ...(segment.injection ? { injection: true } : {}),
       text: segment.translate === false ? segment.text : translateSystemPrompt(segment.text, language),
     })),
   );
@@ -53,9 +55,7 @@ export function decideSystemPromptChange(input: {
       };
     }
     const segments: SystemPromptSegmentChange[] = current.map((segment) => ({
-      id: segment.id,
-      labelKey: segment.labelKey,
-      mono: segment.mono,
+      ...snapshotSegmentRef(segment),
       status: "added",
     }));
     return { entry: buildSystemPromptChangeEntryData(channel, true, segments, systemPrompt), baseline: [...current] };

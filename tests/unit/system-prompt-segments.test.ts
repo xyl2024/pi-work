@@ -204,6 +204,24 @@ describe("splitBaseBlocks", () => {
   it("returns no blocks for an empty prompt", () => {
     expect(splitBaseBlocks("")).toEqual([]);
   });
+
+  it("keeps each injection section out of the base filler with its own anchor", () => {
+    const prompt = `${FULL}\n\n<injected_reminder>\nINJECTED BODY\n</injected_reminder>`;
+    const blocks = splitBaseBlocks(prompt);
+
+    expectTiling(blocks, prompt.length);
+    const injected = blocks.find((block) => block.anchor === "injected_reminder");
+    expect(injected?.text).toBe("INJECTED BODY");
+    expect(
+      blocks
+        .filter((block) => block.anchor === null)
+        .map((block) => block.text)
+        .join(""),
+    ).not.toContain("INJECTED BODY");
+    expect(prompt.slice(injected!.start, injected!.end)).toBe(
+      "<injected_reminder>\nINJECTED BODY\n</injected_reminder>",
+    );
+  });
 });
 
 describe("splitSystemPromptLeaves", () => {
@@ -248,6 +266,16 @@ describe("splitSystemPromptLeaves", () => {
     expectTiling(leaves, prompt.length);
     expect(leaves.filter((leaf) => leaf.kind === "skills")).toHaveLength(1);
     expect(leaves[leaves.length - 1].id).toBe("cwd");
+  });
+
+  it("gives an injection section its own leaf so it never merges into base", () => {
+    const prompt = `${PREAMBLE}\n\n<injected_note_one>\nINJECTED BODY\n</injected_note_one>`;
+    const leaves = splitSystemPromptLeaves(prompt);
+
+    expectTiling(leaves, prompt.length);
+    const injected = leaves.find((leaf) => leaf.id === "injected_note_one");
+    expect(injected?.text).toBe("INJECTED BODY");
+    expect(leaves.every((leaf) => leaf.kind === "base")).toBe(true);
   });
 
   it("never mistakes an AGENTS.md tail for the working directory", () => {

@@ -844,6 +844,7 @@ export class AgentSessionWrapper implements SessionRuntime {
             : null,
           contextComposition: this.contextComposition,
           systemPrompt: this.displaySystemPrompt(),
+          promptInjections: promptInjectionsToRender(this.promptInjections.list()),
           thinkingLevel: this.inner.agent.state?.thinkingLevel ?? "off",
           sandboxPolicy: this.sandboxPolicy,
           background: this.isBackgroundSession,

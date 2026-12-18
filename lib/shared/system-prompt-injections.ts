@@ -47,3 +47,7 @@ export function isPromptInjectionLogEntryData(value: unknown): value is PromptIn
 export function promptInjectionLabelKey(entry: Pick<PromptInjectionEntry, "id" | "source">): string {
   return `${entry.source}:${entry.id}`;
 }
+
+export function promptInjectionSectionName(id: string): string {
+  return `injected_${id.toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+}

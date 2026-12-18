@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand, type ToolWithActive } from "@/lib/client/agent-client";
 import type { SessionEvent } from "@/lib/shared/session-events";
-import { splitBaseBlocks, splitSystemPrompt } from "@/lib/shared/system-prompt-segments";
+import { buildPromptPanelItems } from "@/lib/shared/system-prompt-panel";
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { useToolCallScroll } from "@/hooks/toolCallScrollStore";
@@ -13,8 +13,15 @@ import { ChevronDownIcon, ChevronRightIcon } from "../ui/icons/primitives";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ContextCompositionView } from "./ContextCompositionView";
 
+interface PromptInjectionView {
+  id: string;
+  labelKey?: string;
+  text: string;
+}
+
 interface ContextInsightData {
   systemPrompt: string | null;
+  promptInjections: PromptInjectionView[];
   tools: ToolWithActive[];
 }
 
@@ -27,15 +34,6 @@ interface PromptItem {
 }
 
 const AGENTS_SEGMENT_COLORS = ["#3b82f6", "#a855f7", "#ec4899", "#f59e0b", "#10b981", "#06b6d4"];
-
-const BASE_BLOCK_LABEL_KEYS: Record<string, string> = {
-  "available-tools": "Available tools",
-  guidelines: "Guidelines",
-  "pi-docs": "Pi documentation",
-  append: "Append",
-  skills: "Skills",
-  cwd: "Current working directory",
-};
 
 const SECTION_TITLE_STYLE = {
   fontSize: 10,
@@ -54,11 +52,6 @@ const ROW_TEXT_STYLE = {
   lineHeight: 1.55,
   color: "var(--text-muted)",
 };
-
-function baseBlockLabelKey(anchor: string | null): string {
-  if (!anchor) return "Pi base prompt";
-  return BASE_BLOCK_LABEL_KEYS[anchor] ?? anchor;
-}
 
 function CollapsibleRow({
   label,
@@ -155,13 +148,16 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
     setLoadingSession(id);
     const [state, tools] = await Promise.all([
       fetch(`/api/agent/${encodeURIComponent(id)}`)
-        .then((r) => r.json() as Promise<{ state?: { systemPrompt?: string } }>)
+        .then(
+          (r) => r.json() as Promise<{ state?: { systemPrompt?: string; promptInjections?: PromptInjectionView[] } }>,
+        )
         .catch(() => null),
       sendAgentCommand<ToolWithActive[]>(id, { type: "get_tools" }).catch(() => null),
     ]);
     if (requestSeqRef.current !== seq) return;
     const next: ContextInsightData = {
       systemPrompt: state?.state?.systemPrompt ?? null,
+      promptInjections: Array.isArray(state?.state?.promptInjections) ? state.state.promptInjections : [],
       tools: Array.isArray(tools) ? tools.filter((tool) => tool.active) : [],
     };
     cacheRef.current.set(id, next);
@@ -205,51 +201,33 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
     });
   }, []);
 
-  const segments = useMemo(() => splitSystemPrompt(data?.systemPrompt ?? ""), [data?.systemPrompt]);
+  const promptInjections = useMemo(() => data?.promptInjections ?? [], [data?.promptInjections]);
 
-  const pathColor = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const seg of segments) {
-      if (seg.kind === "agents" && !map.has(seg.path)) {
-        map.set(seg.path, AGENTS_SEGMENT_COLORS[map.size % AGENTS_SEGMENT_COLORS.length]);
+  const promptItems = useMemo<PromptItem[]>(() => {
+    const pathColor = new Map<string, string>();
+    return buildPromptPanelItems(data?.systemPrompt ?? "", promptInjections).map((item, index) => {
+      if (item.mono && item.rowId.startsWith("agents:") && !pathColor.has(item.rowId)) {
+        pathColor.set(item.rowId, AGENTS_SEGMENT_COLORS[pathColor.size % AGENTS_SEGMENT_COLORS.length]);
       }
-    }
-    return map;
-  }, [segments]);
-
-  const promptItems = useMemo(() => {
-    const items: PromptItem[] = [];
-    for (const seg of segments) {
-      if (seg.kind === "agents") {
-        items.push({
-          id: `prompt-${items.length}`,
-          rowId: `agents:${seg.path}`,
-          label: seg.path,
-          color: pathColor.get(seg.path) ?? null,
-          text: seg.text,
-        });
-        continue;
-      }
-      for (const block of splitBaseBlocks(seg.text)) {
-        if (!block.text.trim()) continue;
-        items.push({
-          id: `prompt-${items.length}`,
-          rowId: block.anchor ?? "base",
-          label: t(baseBlockLabelKey(block.anchor)),
-          color: null,
-          text: block.text,
-        });
-      }
-    }
-    return items;
-  }, [segments, pathColor, t]);
+      return {
+        id: `prompt-${index}`,
+        rowId: item.rowId,
+        label: t(item.labelKey),
+        color: item.mono ? (pathColor.get(item.rowId) ?? null) : null,
+        text: item.text,
+      };
+    });
+  }, [data?.systemPrompt, promptInjections, t]);
 
   const tools = useMemo(() => [...(data?.tools ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [data?.tools]);
 
   useEffect(() => {
     if (!visible || !focusRequest) return;
     if (appliedFocusTokenRef.current === focusRequest.token) return;
-    const target = contextPromptFocusTarget(focusRequest.segmentId);
+    const target = contextPromptFocusTarget(
+      focusRequest.segmentId,
+      promptInjections.map((injection) => injection.id),
+    );
     if (!target) {
       appliedFocusTokenRef.current = focusRequest.token;
       return;
@@ -264,7 +242,7 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
     setFocusedItemId(item.id);
     const frame = requestAnimationFrame(() => itemRefs.current.get(item.id)?.scrollIntoView({ block: "nearest" }));
     return () => cancelAnimationFrame(frame);
-  }, [visible, focusRequest, promptItems]);
+  }, [visible, focusRequest, promptItems, promptInjections]);
 
   if (!sessionId) {
     return (
