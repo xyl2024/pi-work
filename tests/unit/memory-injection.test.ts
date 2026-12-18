@@ -2,10 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
-import { renderAppendSystemPrompt, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
-import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
+import { READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
 import {
@@ -65,59 +65,77 @@ function expectedGuidance(sandbox: Sandbox): string {
   return renderMemoryNoteGuidance(notesDir(sandbox));
 }
 
-function memoryContext(overrides: Parameters<typeof promptContext>[0] = {}) {
-  return promptContext({
-    sessionHasTool: hasTools([]),
-    ...overrides,
-  });
+function memoryPrompt(
+  memoryBlock: string | null,
+  channel: "default" | "prefix" | "override" = "default",
+  options: { overrideText?: string; appendBase?: string[] } = {},
+) {
+  return renderRequestSystemPrompt(
+    {
+      channel,
+      overrideText: channel === "override" ? (options.overrideText ?? "USER OVERRIDE") : null,
+    },
+    {
+      cwd: "/work/project",
+      toolNames: [],
+      sandboxPolicy: sandboxPolicyIn("read-only"),
+      memoryBlock,
+      visualReplies: false,
+      language: "en",
+      piDocsEnabled: false,
+      appendBase: options.appendBase ?? [],
+    },
+  );
+}
+
+function addendum(result: ReturnType<typeof memoryPrompt>) {
+  return result.segments
+    .filter((segment) =>
+      ["role", "override", "append-system", "sandbox", "session-tools", "memory", "visual-replies"].includes(
+        segment.id,
+      ),
+    )
+    .map((segment) => ({ id: segment.id, text: segment.text }));
 }
 
 describe("memory injection: prompt placement", () => {
   it("appends the memory block after user content in default mode", () => {
-    const result = renderAppendSystemPrompt(
-      memoryContext({
-        memoryBlock: "MEMORY block",
-      }),
-      ["APPEND_SYSTEM user content"],
-    );
-
-    expect(result).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      "APPEND_SYSTEM user content",
-      READ_ONLY_SANDBOX,
-      "MEMORY block",
+    expect(addendum(memoryPrompt("MEMORY block", "default", { appendBase: ["APPEND_SYSTEM user content"] }))).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "append-system", text: "APPEND_SYSTEM user content" },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "memory", text: "MEMORY block" },
     ]);
   });
 
   it("appends the memory block in prefix mode even though session blocks are dropped", () => {
-    const result = renderAppendSystemPrompt(memoryContext({ channel: "prefix", memoryBlock: "MEMORY block" }), []);
-
-    expect(result).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, READ_ONLY_SANDBOX, "MEMORY block"]);
+    expect(addendum(memoryPrompt("MEMORY block", "prefix"))).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "memory", text: "MEMORY block" },
+    ]);
   });
 
   it("appends the memory block after the user override text in override mode", () => {
-    expect(
-      renderOverrideSystemPrompt(
-        memoryContext({ channel: "override", overrideText: "USER OVERRIDE", memoryBlock: "MEMORY block" }),
-      ),
-    ).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\nMEMORY block`);
-    expect(renderOverrideSystemPrompt(memoryContext({ channel: "override", overrideText: "USER OVERRIDE" }))).toBe(
+    expect(memoryPrompt("MEMORY block", "override").text).toBe(
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\nMEMORY block`,
+    );
+    expect(memoryPrompt(null, "override").text).toBe(
       `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,
     );
   });
 
   it("leaves composed prompts untouched when there is no memory block", () => {
-    expect(renderAppendSystemPrompt(memoryContext(), ["APPEND"])).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      "APPEND",
-      READ_ONLY_SANDBOX,
+    expect(addendum(memoryPrompt(null, "default", { appendBase: ["APPEND"] }))).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "append-system", text: "APPEND" },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
     ]);
-    expect(renderOverrideSystemPrompt(promptContext({ channel: "override", overrideText: "USER OVERRIDE" }))).toBe(
+    expect(memoryPrompt(null, "override").text).toBe(
       `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,
     );
   });
 });
-
 describe("memory injection: digest contents", () => {
   it("injects guidance plus one digest line per note", () => {
     const sandbox = createSandbox("pi-work-memory-injection-");
@@ -190,11 +208,11 @@ describe("memory injection: digest contents", () => {
 
     const captured = loadMemoryPromptBlock(true, "/work/plain")!;
     seedNote(sandbox, "bottleneck.md", { title: "新标题" });
-    const composed = renderAppendSystemPrompt(promptContext({ memoryBlock: captured }), []);
+    const composed = memoryPrompt(captured).text;
 
     expect(loadMemoryPromptBlock(true, "/work/plain")).toContain("新标题");
-    expect(composed.join("\n")).toContain("旧标题");
-    expect(composed.join("\n")).not.toContain("新标题");
+    expect(composed).toContain("旧标题");
+    expect(composed).not.toContain("新标题");
   });
 });
 
@@ -314,11 +332,11 @@ describe("memory injection: cwd switch decides at session start", () => {
     writeMemoryCwdEnabled("/work/chosen", true);
 
     const existing = resolveMemoryInjectionForSession("/work/chosen", true);
-    const composed = renderAppendSystemPrompt(promptContext({ memoryBlock: existing.block }), []);
+    const composed = memoryPrompt(existing.block).text;
 
     writeMemoryCwdEnabled("/work/chosen", false);
 
     expect(resolveMemoryInjectionForSession("/work/chosen", true)).toMatchObject({ enabled: false, block: null });
-    expect(composed.join("\n")).toContain("旧标题");
+    expect(composed).toContain("旧标题");
   });
 });

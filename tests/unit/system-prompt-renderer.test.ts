@@ -5,10 +5,7 @@ import {
   createLsToolDefinition,
   createReadToolDefinition,
   createWriteToolDefinition,
-  loadProjectContextFiles as piLoadProjectContextFiles,
-  type Skill,
 } from "@earendil-works/pi-coding-agent";
-import { buildSystemPrompt as buildPiSystemPrompt } from "../../node_modules/@earendil-works/pi-coding-agent/dist/core/system-prompt.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,16 +23,12 @@ import { piWorkUiTool } from "@/lib/server/pi-work-ui-tool";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
 import { loadProjectContextFiles } from "@/lib/server/system-prompt/project-context";
 import { renderSystemPrompt, type SystemPromptRenderInput } from "@/lib/server/system-prompt/renderer";
-import { assembleSystemPromptSegments, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
-import type { SystemPromptSessionContext } from "@/lib/server/system-prompt/segments";
 import {
   PI_WORK_TOOL_PROMPT_CONTRIBUTIONS,
   PI_TRANSCRIPT_SOURCE,
   toolPromptContribution,
 } from "@/lib/server/system-prompt/tool-contributions";
 import { normalizePromptGuidelines, normalizePromptSnippet } from "@/lib/server/system-prompt/transcript";
-import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
-import { runSystemPromptPipeline } from "@/lib/server/system-prompt/pipeline";
 import { piWorkTools } from "@/lib/server/self-tools/pi-work-tools";
 import { buildSubagentSystemPromptBlock, subagentTool } from "@/lib/server/subagent-tool";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
@@ -80,71 +73,6 @@ function actualTools() {
     ...piWorkTools,
     ...builtinExtensionToolDefinitions(),
   ];
-}
-
-function piToolPromptMaps() {
-  const snippets: Record<string, string> = {};
-  const guidelines: Record<string, string[]> = {};
-  for (const tool of actualTools()) {
-    const snippet = normalizePromptSnippet(tool.promptSnippet);
-    if (snippet) snippets[tool.name] = snippet;
-    const normalized = normalizePromptGuidelines(tool.promptGuidelines);
-    if (normalized.length > 0) guidelines[tool.name] = normalized;
-  }
-  return { snippets, guidelines };
-}
-
-function piSkills(skills: SystemPromptRenderInput["skills"]): Skill[] {
-  return (skills ?? []).map(
-    (skill) =>
-      ({
-        name: skill.name,
-        description: skill.description,
-        filePath: skill.filePath,
-        baseDir: skill.filePath,
-        sourceInfo: { source: "user", scope: "user" },
-        disableModelInvocation: skill.disableModelInvocation === true,
-      }) as Skill,
-  );
-}
-
-function currentProductionPrompt(input: SystemPromptRenderInput): string {
-  const language = input.language ?? "en";
-  const context: SystemPromptSessionContext = {
-    channel: input.channel,
-    sandboxPolicy: input.sandboxPolicy,
-    sessionHasTool: (name) => input.tools.includes(name),
-    memoryBlock: input.memoryBlock ?? null,
-    visualReplies: input.visualReplies,
-    overrideText: input.overrideText ?? null,
-  };
-  if (input.channel === "override") {
-    return translateSystemPrompt(renderOverrideSystemPrompt(context), language);
-  }
-  const baseAppend = input.channel === "default" ? (input.appendBase ?? []) : [];
-  const appendSegments = assembleSystemPromptSegments({ ...context, baseAppend: [...baseAppend], force: false });
-  const maps = piToolPromptMaps();
-  const prompt = buildPiSystemPrompt({
-    cwd: input.cwd,
-    selectedTools: [...input.tools],
-    hiddenTools: [...(input.hiddenTools ?? [])],
-    toolSnippets: maps.snippets,
-    toolGuidelines: maps.guidelines,
-    promptGuidelines: [...(input.promptGuidelines ?? [])],
-    appendSystemPrompt: appendSegments.map((segment) => segment.text).join("\n\n"),
-    contextFiles: [...(input.contextFiles ?? [])],
-    skills: input.channel === "default" ? piSkills(input.skills) : [],
-  });
-  return runSystemPromptPipeline({
-    systemPrompt: prompt,
-    channel: input.channel,
-    prefix: input.prefix ?? null,
-    override: null,
-    stripDefaultSections: Boolean(input.stripDefaultSections),
-    piDocsManaged: input.channel === "default",
-    piDocsEnabled: () => input.piDocsEnabled !== false,
-    language,
-  });
 }
 
 const BASIC_TOOLS = ["read", "bash", "edit", "write"];
@@ -203,7 +131,7 @@ function richInput(overrides: Partial<SystemPromptRenderInput> = {}): SystemProm
   };
 }
 
-describe("owned system prompt renderer: transcript parity with pi 1.8.0", () => {
+describe("owned system prompt renderer: fixed snapshots and transcript data", () => {
   it("records the pi transcript source version", () => {
     expect(PI_TRANSCRIPT_SOURCE).toEqual({
       package: "@earendil-works/pi-coding-agent",
@@ -230,16 +158,16 @@ describe("owned system prompt renderer: transcript parity with pi 1.8.0", () => 
     }
   });
 
-  it("renders the default channel byte-for-byte like the pi 1.8.0 builder pipeline", () => {
+  it("renders the default channel exactly", () => {
     const input = richInput();
     const renderer = renderSystemPrompt(input);
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
   });
 
-  it("renders the default channel in chinese byte-for-byte like the pi 1.8.0 builder pipeline", () => {
+  it("renders the default channel in chinese exactly", () => {
     const input = richInput({ language: "zh" });
     const renderer = renderSystemPrompt(input);
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
     expect(renderer.text).toContain("你是运行在 pi（一个 coding agent 框架）里的编码助手");
     expect(renderer.text).toContain("可能还有其他可用工具。");
     expect(renderer.text).toContain("沙箱模式：工作区可写");
@@ -282,7 +210,7 @@ describe("owned system prompt renderer: transcript parity with pi 1.8.0", () => 
       richInput({ tools: ["read", "mystery_tool"] }),
     ];
     for (const input of cases) {
-      expect(renderSystemPrompt(input).text).toBe(currentProductionPrompt(input));
+      expect(renderSystemPrompt(input).text).toMatchSnapshot();
     }
     expect(renderSystemPrompt(richInput({ tools: [] })).text).toContain(
       "<tools>\n(none)\n\nAdditional tools may be available.\n</tools>",
@@ -311,12 +239,10 @@ describe("owned system prompt renderer: transcript parity with pi 1.8.0", () => 
 
     const noReader = renderSystemPrompt(richInput({ tools: ["edit"] }));
     expect(noReader.text).not.toContain("<skills>");
-    expect(renderSystemPrompt(richInput({ tools: ["edit"] })).text).toBe(
-      currentProductionPrompt(richInput({ tools: ["edit"] })),
-    );
+    expect(renderSystemPrompt(richInput({ tools: ["edit"] })).text).toMatchSnapshot();
 
     const hiddenReader = richInput({ tools: ["read", "edit"], hiddenTools: ["read"] });
-    expect(renderSystemPrompt(hiddenReader).text).toBe(currentProductionPrompt(hiddenReader));
+    expect(renderSystemPrompt(hiddenReader).text).toMatchSnapshot();
     expect(renderSystemPrompt(hiddenReader).text).toContain(
       "Load a skill's file when the task matches its description.",
     );
@@ -327,14 +253,14 @@ describe("owned system prompt renderer: transcript parity with pi 1.8.0", () => 
 
   it("normalizes windows cwd separators", () => {
     const input = richInput({ cwd: "C:\\Users\\me\\project" });
-    expect(renderSystemPrompt(input).text).toBe(currentProductionPrompt(input));
+    expect(renderSystemPrompt(input).text).toMatchSnapshot();
     expect(renderSystemPrompt(input).text).toContain("<cwd>\nC:/Users/me/project\n</cwd>");
   });
 
   it("strips the pi docs section when pi docs are disabled", () => {
     const input = richInput({ piDocsEnabled: false });
     const renderer = renderSystemPrompt(input);
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
     expect(renderer.text).not.toContain("<docs>");
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("pi-docs");
   });
@@ -366,15 +292,15 @@ describe("owned system prompt renderer: transcript parity with pi 1.8.0", () => 
   });
 });
 
-describe("owned system prompt renderer: prefix channel parity", () => {
-  it("renders the prefix channel byte-for-byte like the current pipeline", () => {
+describe("owned system prompt renderer: prefix channel", () => {
+  it("renders the prefix channel exactly", () => {
     const input = richInput({
       channel: "prefix",
       prefix: "PREFIX LINE",
       language: "en",
     });
     const renderer = renderSystemPrompt(input);
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
     expect(renderer.text.startsWith("PREFIX LINE\n\n")).toBe(true);
     expect(renderer.text).not.toContain("<skills>");
     expect(renderer.text).not.toContain("<session-tools>");
@@ -391,7 +317,7 @@ describe("owned system prompt renderer: prefix channel parity", () => {
       { language: "zh" as const, stripDefaultSections: true },
     ]) {
       const input = richInput({ channel: "prefix", prefix: "PREFIX LINE", ...overrides });
-      expect(renderSystemPrompt(input).text).toBe(currentProductionPrompt(input));
+      expect(renderSystemPrompt(input).text).toMatchSnapshot();
     }
     const stripped = renderSystemPrompt(
       richInput({ channel: "prefix", prefix: "PREFIX LINE", stripDefaultSections: true }),
@@ -405,11 +331,11 @@ describe("owned system prompt renderer: prefix channel parity", () => {
     const renderer = renderSystemPrompt(input);
     expect(renderer.text).toContain("<memory>");
     expect(renderer.text).toContain("## Visual replies (pi_work_ui)");
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
   });
 });
 
-describe("owned system prompt renderer: override channel parity", () => {
+describe("owned system prompt renderer: override channel", () => {
   it("replaces the initial segments and keeps the pi-work blocks after the override text", () => {
     const input = richInput({
       channel: "override",
@@ -419,7 +345,7 @@ describe("owned system prompt renderer: override channel parity", () => {
       language: "en",
     });
     const renderer = renderSystemPrompt(input);
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
     expect(renderer.segments.map((segment) => segment.id)).toEqual([
       "role",
       "override",
@@ -442,10 +368,10 @@ describe("owned system prompt renderer: override channel parity", () => {
     expect(renderer.text).not.toContain("APPEND_SYSTEM user content");
   });
 
-  it("renders the override channel in chinese byte-for-byte like the current pipeline", () => {
+  it("renders the override channel in chinese exactly", () => {
     const input = richInput({ channel: "override", overrideText: "USER OVERRIDE BODY", language: "zh" });
     const renderer = renderSystemPrompt(input);
-    expect(renderer.text).toBe(currentProductionPrompt(input));
+    expect(renderer.text).toMatchSnapshot();
     expect(renderer.text).toContain("角色：");
     expect(renderer.text).toContain("USER OVERRIDE BODY");
     expect(renderer.text).toContain("沙箱模式：工作区可写");
@@ -462,7 +388,7 @@ describe("owned system prompt renderer: override channel parity", () => {
         memoryBlock: null,
       });
       const renderer = renderSystemPrompt(input);
-      expect(renderer.text).toBe(currentProductionPrompt(input));
+      expect(renderer.text).toMatchSnapshot();
     }
     expect(
       renderSystemPrompt(
@@ -506,7 +432,7 @@ describe("owned system prompt renderer: injections placeholder", () => {
   });
 });
 
-describe("owned system prompt renderer: project rules loading parity", () => {
+describe("owned system prompt renderer: project rules loading", () => {
   it("loads global and ancestor rules with the candidate precedence", () => {
     const root = tempDir("pi-work-context-");
     const agentDir = join(root, "agent");
@@ -521,9 +447,7 @@ describe("owned system prompt renderer: project rules loading parity", () => {
     writeFileSync(join(nested, "AGENTS.md"), "nested rules");
 
     const own = loadProjectContextFiles({ cwd: nested, agentDir });
-    const pi = piLoadProjectContextFiles({ cwd: nested, agentDir });
 
-    expect(own).toEqual(pi);
     expect(own.map((file) => file.content)).toEqual(["global rules", "repo rules", "nested override"]);
   });
 
@@ -544,9 +468,7 @@ describe("owned system prompt renderer: project rules loading parity", () => {
     mkdirSync(agentDir, { recursive: true });
 
     const own = loadProjectContextFiles({ cwd: nested, agentDir });
-    const pi = piLoadProjectContextFiles({ cwd: nested, agentDir });
 
-    expect(own).toEqual(pi);
     expect(own.map((file) => file.content)).toEqual(["worktree rules"]);
   });
 
@@ -565,9 +487,7 @@ describe("owned system prompt renderer: project rules loading parity", () => {
     mkdirSync(agentDir, { recursive: true });
 
     const own = loadProjectContextFiles({ cwd: worktree, agentDir });
-    const pi = piLoadProjectContextFiles({ cwd: worktree, agentDir });
 
-    expect(own).toEqual(pi);
     expect(own.map((file) => file.content)).toEqual(["worktree rules"]);
   });
 });

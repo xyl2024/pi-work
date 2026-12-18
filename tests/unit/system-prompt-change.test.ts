@@ -5,51 +5,61 @@ import {
   detectSystemPromptChange,
   forgetSystemPromptChangeBaseline,
 } from "@/lib/server/system-prompt/change-detection";
-import { assembleSystemPromptSegments, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
-import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
-import type { SystemPromptSessionContext } from "@/lib/server/system-prompt/segments";
+import { renderRequestSystemPrompt, type SystemPromptRequestSnapshot } from "@/lib/server/system-prompt/request";
 import type { SystemPromptChangeEntryData } from "@/lib/shared/system-prompt-change";
-import { hasTools, promptContext, sandboxPolicyIn } from "./system-prompt-context";
+import { sandboxPolicyIn } from "./system-prompt-context";
 
-const PREAMBLE =
-  "You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.";
-const TOOLS = `<tools>\n- read: Read file contents\n</tools>`;
-const RULES = `<rules>\n- Be concise in your responses\n</rules>`;
-const DOCS = `<docs>\nPi documentation body\n</docs>`;
-const CWD = `<cwd>\n/work/project\n</cwd>`;
-const MEMORY = `<memory>\nMEMORY DIGEST\n</memory>`;
+type PromptFixture = Partial<
+  Pick<SystemPromptRequestSnapshot, "toolNames" | "sandboxPolicy" | "memoryBlock" | "visualReplies" | "language">
+> & {
+  channel?: "default" | "prefix" | "override";
+  overrideText?: string;
+  prefix?: string;
+  appendBase?: string[];
+};
 
-function defaultPrompt(context: SystemPromptSessionContext, baseAppend: string[]): string {
-  const addendum = assembleSystemPromptSegments({ ...context, baseAppend, force: false })
-    .map((segment) => segment.text)
-    .join("\n\n");
-  return [PREAMBLE, TOOLS, RULES, DOCS, `<addendum>\n${addendum}\n</addendum>`, CWD].join("\n\n");
+function fixture(overrides: PromptFixture = {}): PromptFixture {
+  return {
+    channel: "default",
+    toolNames: [],
+    sandboxPolicy: sandboxPolicyIn("read-only"),
+    memoryBlock: null,
+    visualReplies: false,
+    language: "en",
+    ...overrides,
+  };
 }
 
 function runDetection(
   sessionId: string,
-  context: SystemPromptSessionContext,
-  options: { baseAppend?: string[]; prefix?: string; language?: "en" | "zh"; hasExistingEntry?: boolean } = {},
+  input: PromptFixture,
+  options: { hasExistingEntry?: boolean } = {},
 ): SystemPromptChangeEntryData | null {
-  const language = options.language ?? "en";
-  const baseAppend = options.baseAppend ?? [];
-  const raw =
-    context.channel === "override"
-      ? renderOverrideSystemPrompt(context)
-      : options.prefix
-        ? `${options.prefix}\n\n${defaultPrompt(context, baseAppend)}`
-        : defaultPrompt(context, baseAppend);
-  const structuredSegments = assembleSystemPromptSegments({
-    ...context,
-    baseAppend: context.channel === "override" ? [] : baseAppend,
-    force: context.channel === "override",
-  });
+  const rendered = renderRequestSystemPrompt(
+    {
+      channel: input.channel ?? "default",
+      prefix: input.prefix ?? null,
+      overrideText: input.overrideText ?? null,
+    },
+    {
+      cwd: "/work/project",
+      toolNames: input.toolNames ?? [],
+      skills: [],
+      contextFiles: [],
+      sandboxPolicy: input.sandboxPolicy ?? sandboxPolicyIn("read-only"),
+      memoryBlock: input.memoryBlock ?? null,
+      visualReplies: input.visualReplies ?? false,
+      language: input.language ?? "en",
+      piDocsEnabled: true,
+      appendBase: input.appendBase ?? [],
+    },
+  );
   return detectSystemPromptChange({
     sessionId,
-    channel: context.channel,
-    language,
-    finalSystemPrompt: translateSystemPrompt(raw, language),
-    structured: structuredSegments,
+    channel: input.channel ?? "default",
+    language: input.language ?? "en",
+    finalSystemPrompt: rendered.text,
+    structured: rendered.segments,
     hasExistingEntry: () => options.hasExistingEntry ?? false,
   });
 }
@@ -57,7 +67,7 @@ function runDetection(
 describe("system prompt change detection: first inject, silence and diff", () => {
   it("emits an initial entry listing every segment name and the channel", () => {
     const sessionId = randomUUID();
-    const context = promptContext();
+    const context = fixture();
 
     const entry = runDetection(sessionId, context);
 
@@ -78,7 +88,7 @@ describe("system prompt change detection: first inject, silence and diff", () =>
       labelKey: "Role",
       mono: false,
     });
-    expect(entry!.systemPrompt).toContain("You are an expert coding assistant");
+    expect(entry!.systemPrompt).toContain("You are a coding assistant running inside pi");
     expect(entry!.segments.find((segment) => segment.id === "sandbox")).toMatchObject({
       labelKey: "Sandbox",
       mono: false,
@@ -91,8 +101,8 @@ describe("system prompt change detection: first inject, silence and diff", () =>
   it("reports only the sandbox segment when the sandbox tier switches", () => {
     const sessionId = randomUUID();
 
-    runDetection(sessionId, promptContext());
-    const entry = runDetection(sessionId, promptContext({ sandboxPolicy: sandboxPolicyIn("full-access") }));
+    runDetection(sessionId, fixture());
+    const entry = runDetection(sessionId, fixture({ sandboxPolicy: sandboxPolicyIn("full-access") }));
 
     expect(entry).not.toBeNull();
     expect(entry!.initial).toBe(false);
@@ -102,24 +112,26 @@ describe("system prompt change detection: first inject, silence and diff", () =>
 
   it("reports the memory digest as its own segment when it appears and disappears", () => {
     const sessionId = randomUUID();
+    const MEMORY = "<memory>\nMEMORY DIGEST\n</memory>";
 
-    runDetection(sessionId, promptContext());
-    const appeared = runDetection(sessionId, promptContext({ memoryBlock: MEMORY }));
+    runDetection(sessionId, fixture());
+    const appeared = runDetection(sessionId, fixture({ memoryBlock: MEMORY }));
     expect(appeared!.segments).toEqual([{ id: "memory", labelKey: "Memory", mono: false, status: "added" }]);
 
-    const removed = runDetection(sessionId, promptContext({ memoryBlock: null }));
+    const removed = runDetection(sessionId, fixture({ memoryBlock: null }));
     expect(removed!.segments).toEqual([{ id: "memory", labelKey: "Memory", mono: false, status: "removed" }]);
     forgetSystemPromptChangeBaseline(sessionId);
   });
 
   it("reports a tool set change on the tools segment", () => {
     const sessionId = randomUUID();
-    const base = runDetection(sessionId, promptContext({ sessionHasTool: hasTools(["ask_user_questions"]) }));
+    const base = runDetection(sessionId, fixture({ toolNames: ["ask_user_questions"] }));
     expect(base?.segments.map((segment) => segment.id)).toContain("session-tools");
 
-    const next = runDetection(sessionId, promptContext({ sessionHasTool: hasTools([]) }));
+    const next = runDetection(sessionId, fixture({ toolNames: [] }));
 
     expect(next!.segments).toEqual([
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "updated" },
       { id: "session-tools", labelKey: "Session tools", mono: false, status: "removed" },
     ]);
     forgetSystemPromptChangeBaseline(sessionId);
@@ -127,10 +139,9 @@ describe("system prompt change detection: first inject, silence and diff", () =>
 
   it("detects a language switch as a change to the translated prompt", () => {
     const sessionId = randomUUID();
-    const context = promptContext();
 
-    runDetection(sessionId, context, { language: "en" });
-    const entry = runDetection(sessionId, context, { language: "zh" });
+    runDetection(sessionId, fixture({ language: "en" }));
+    const entry = runDetection(sessionId, fixture({ language: "zh" }));
 
     expect(entry).not.toBeNull();
     expect(entry!.initial).toBe(false);
@@ -138,7 +149,7 @@ describe("system prompt change detection: first inject, silence and diff", () =>
     expect(entry!.segments.map((segment) => segment.id)).toContain("sandbox");
 
     const firstZh = randomUUID();
-    const initialZh = runDetection(firstZh, context, { language: "zh" });
+    const initialZh = runDetection(firstZh, fixture({ language: "zh" }));
     expect(initialZh!.segments.map((segment) => segment.id)).toContain("role");
     expect(initialZh!.segments.map((segment) => segment.id)).toContain("sandbox");
     forgetSystemPromptChangeBaseline(sessionId);
@@ -149,11 +160,11 @@ describe("system prompt change detection: first inject, silence and diff", () =>
 describe("system prompt change detection: prefix and override channels", () => {
   it("lists segment names for the prefix channel with its channel information", () => {
     const sessionId = randomUUID();
-    const context = promptContext({ channel: "prefix" });
 
-    const entry = runDetection(sessionId, context, { prefix: "PREFIX LINE" });
+    const entry = runDetection(sessionId, fixture({ channel: "prefix", prefix: "PREFIX LINE" }));
 
     expect(entry!.channel).toBe("prefix");
+    expect(entry!.segments.map((segment) => segment.id)).toContain("prefix");
     expect(entry!.segments.map((segment) => segment.id)).toContain("role");
     expect(entry!.segments.map((segment) => segment.id)).toContain("sandbox");
     forgetSystemPromptChangeBaseline(sessionId);
@@ -161,9 +172,8 @@ describe("system prompt change detection: prefix and override channels", () => {
 
   it("reports override as its own segment plus the pi-work segments reassembled after it", () => {
     const sessionId = randomUUID();
-    const context = promptContext({ channel: "override", overrideText: "USER OVERRIDE BODY" });
 
-    const entry = runDetection(sessionId, context);
+    const entry = runDetection(sessionId, fixture({ channel: "override", overrideText: "USER OVERRIDE BODY" }));
 
     expect(entry!.channel).toBe("override");
     expect(entry!.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox"]);
@@ -172,10 +182,7 @@ describe("system prompt change detection: prefix and override channels", () => {
       mono: false,
     });
 
-    const changed = runDetection(
-      sessionId,
-      promptContext({ channel: "override", overrideText: "ANOTHER OVERRIDE BODY" }),
-    );
+    const changed = runDetection(sessionId, fixture({ channel: "override", overrideText: "ANOTHER OVERRIDE BODY" }));
     expect(changed!.initial).toBe(false);
     expect(changed!.segments).toEqual([
       { id: "override", labelKey: "Override content", mono: false, status: "updated" },
@@ -188,10 +195,10 @@ describe("system prompt change detection: reloading a session", () => {
   it("rebuilds the baseline silently when the session already has change entries", () => {
     const sessionId = randomUUID();
 
-    const first = runDetection(sessionId, promptContext(), { hasExistingEntry: true });
+    const first = runDetection(sessionId, fixture(), { hasExistingEntry: true });
     expect(first).toBeNull();
 
-    const entry = runDetection(sessionId, promptContext({ sandboxPolicy: sandboxPolicyIn("full-access") }));
+    const entry = runDetection(sessionId, fixture({ sandboxPolicy: sandboxPolicyIn("full-access") }));
 
     expect(entry).not.toBeNull();
     expect(entry!.initial).toBe(false);

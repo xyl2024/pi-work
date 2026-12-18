@@ -1,9 +1,11 @@
 import {
   createAgentSession,
+  DefaultResourceLoader,
   isToolCallEventType,
   ModelRuntime,
   type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
+import { getCurrentTools } from "@earendil-works/pi-ai";
 import {
   activePathHasSystemPromptChangeEntry,
   cacheSessionPath,
@@ -41,7 +43,6 @@ import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
 import { isDeclarableTool } from "../shared/tool-selection";
 import { applySessionToolSelection, restoreTranscriptToolLoadout } from "./session-tool-loadout";
-import { stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { builtinExtensionFactories } from "./builtin-extensions";
 import { readConfig } from "./config";
@@ -73,18 +74,13 @@ import { getRegistry, registerSessionRuntime, unregisterSessionRuntime } from ".
 import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { webTools } from "./web-tools";
-import {
-  assembleSystemPromptSegments,
-  renderOverrideSystemPrompt,
-  type RenderedSystemPromptSegment,
-  type SystemPromptChannel,
-  type SystemPromptSessionContext,
-} from "./system-prompt/segments";
-import { runSystemPromptPipeline } from "./system-prompt/pipeline";
 import { projectSystemPromptMessages } from "./system-prompt/projection";
-import { forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
-import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
-import { applyPiWorkSkillsPolicy, resolvePiWorkSkillsPolicy } from "./system-prompt/skills";
+import { detectSystemPromptChange, forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
+import { filterPiWorkSkills } from "./system-prompt/skills";
+import { loadAppendSystemPromptBase } from "./system-prompt/append-base";
+import { loadProjectContextFiles } from "./system-prompt/project-context";
+import { renderRequestSystemPrompt, type SystemPromptChannelOptions } from "./system-prompt/request";
+import type { SystemPromptChannel } from "./system-prompt/renderer";
 import { piWorkTools } from "./self-tools/pi-work-tools";
 import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
@@ -153,7 +149,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private lastAssistantText = "";
   private _toolSelection: ToolSelection = "all";
   private _sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY;
-  private readonly piDocsManaged: boolean;
+  private readonly systemPromptProvider?: () => string;
   private readonly background: boolean;
   readonly executionOwnership: ExecutionOwnership;
   private readonly persistsSessionConfig: boolean;
@@ -176,7 +172,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     public readonly cwd: string | null = null,
     sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY,
     options: {
-      piDocsManaged?: boolean;
+      systemPromptProvider?: () => string;
       background?: boolean;
       skillSources?: readonly SkillSource[];
       executionOwnership?: ExecutionOwnership;
@@ -184,7 +180,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     } = {},
   ) {
     this._sandboxPolicy = sandboxPolicy;
-    this.piDocsManaged = options.piDocsManaged ?? false;
+    this.systemPromptProvider = options.systemPromptProvider;
     this.background = options.background ?? false;
     this.executionOwnership = options.executionOwnership ?? "session";
     this.persistsSessionConfig = this.executionOwnership === "session";
@@ -475,9 +471,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   effectiveSystemPrompt(): string {
-    const prompt = this.inner.systemPrompt ?? "";
-    if (!this.piDocsManaged || !prompt || piDocsEnabled()) return prompt;
-    return stripPiDocumentationSection(prompt);
+    return this.systemPromptProvider ? this.systemPromptProvider() : (this.inner.systemPrompt ?? "");
   }
 
   displaySystemPrompt(): string {
@@ -1002,14 +996,6 @@ export { runTurnRpcSession, type RunTurnRpcSpec } from "./turn/rpc-factory";
 
 type RpcThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
-function piDocsEnabled(): boolean {
-  try {
-    return readConfig().load_pi_docs;
-  } catch {
-    return true;
-  }
-}
-
 export interface StartRpcSessionOptions {
   model?: { provider: string; modelId: string };
   thinkingLevel?: RpcThinkingLevel;
@@ -1099,7 +1085,6 @@ export async function startRpcSession(
     const isNewSession = !sessionFile;
     const assistantSession = options.assistant === true;
     const systemPromptOverride = assistantSession ? ASSISTANT_SYSTEM_PROMPT : options.systemPromptOverride;
-    const piDocsManaged = !options.systemPromptPrefix && !systemPromptOverride;
 
     let capturedSessionId: string | null = null;
     const capturedSource: WebToolSource = source;
@@ -1119,7 +1104,6 @@ export async function startRpcSession(
         ...(ask.signal ? { signal: ask.signal } : {}),
       });
     };
-    let appendSystemPromptLoaderOption: string[] | undefined;
     let memoryPromptBlock: string | null = null;
     let visualRepliesEnabled = false;
     let disabledSkillPaths = new Set<string>();
@@ -1131,91 +1115,95 @@ export async function startRpcSession(
       const memory = resolveMemoryInjectionForSession(cwd, cfg.memory.enabled === true);
       memoryPromptBlock = memory.block;
       visualRepliesEnabled = cfg.visual_replies.enabled === true;
-      if (options.systemPromptPrefix || systemPromptOverride || !cfg.append_system.enabled) {
-        appendSystemPromptLoaderOption = [];
-      }
     } catch {}
     const promptChannel: SystemPromptChannel = systemPromptOverride
       ? "override"
       : options.systemPromptPrefix
         ? "prefix"
         : "default";
-    const sessionHasTool = (name: string): boolean =>
-      (!options.allowedToolNames || options.allowedToolNames.includes(name)) &&
-      (effectiveToolNames === "all" ||
-        effectiveToolNames.some(
-          (entry) => entry === name || (entry.endsWith("*") && name.startsWith(entry.slice(0, -1))),
-        ));
-    const promptContext = (): SystemPromptSessionContext => ({
-      channel: promptChannel,
-      sandboxPolicy: fencedPolicy(),
-      sessionHasTool,
-      memoryBlock: memoryPromptBlock,
-      visualReplies: visualRepliesEnabled,
-      overrideText: systemPromptOverride ?? null,
-    });
-    const currentAgentLanguage = (): "en" | "zh" => {
-      try {
-        return readConfig().agent_language.language;
-      } catch {
-        return agentLanguage;
-      }
-    };
-    const currentPromptSegments = (): RenderedSystemPromptSegment[] =>
-      promptChannel === "override"
-        ? assembleSystemPromptSegments({ ...promptContext(), baseAppend: [], force: true })
-        : resourceLoader.getRenderedSegments();
-    const skillsPolicy = resolvePiWorkSkillsPolicy({
-      systemPromptPrefix: options.systemPromptPrefix,
-      systemPromptOverride,
-      disabledSkillPaths,
-    });
+    const contextFiles = loadProjectContextFiles({ cwd, agentDir });
+    let promptSkills: ReturnType<typeof filterPiWorkSkills> = [];
     const sessionHasSystemPromptChangeEntry = (wrapper: AgentSessionWrapper): boolean =>
       activePathHasSystemPromptChangeEntry(wrapper.inner.sessionManager);
-    const loaderOptions: ResourceLoaderOptions = {
+    const currentPromptConfig = (): {
+      language: "en" | "zh";
+      piDocsEnabled: boolean;
+      appendEnabled: boolean;
+    } => {
+      try {
+        const cfg = readConfig();
+        return {
+          language: cfg.agent_language.language,
+          piDocsEnabled: cfg.load_pi_docs,
+          appendEnabled: cfg.append_system.enabled,
+        };
+      } catch {
+        return { language: agentLanguage, piDocsEnabled: true, appendEnabled: true };
+      }
+    };
+    const channelOptions = (): SystemPromptChannelOptions => ({
+      channel: promptChannel,
+      prefix: options.systemPromptPrefix ?? null,
+      overrideText: systemPromptOverride ?? null,
+      stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
+    });
+    const renderCurrentPrompt = (toolNames: readonly string[]) => {
+      const cfg = currentPromptConfig();
+      const rendered = renderRequestSystemPrompt(channelOptions(), {
+        cwd,
+        toolNames,
+        skills: promptSkills,
+        contextFiles,
+        sandboxPolicy: fencedPolicy(),
+        memoryBlock: memoryPromptBlock,
+        visualReplies: visualRepliesEnabled,
+        language: cfg.language,
+        piDocsEnabled: cfg.piDocsEnabled,
+        appendBase:
+          promptChannel === "default" && cfg.appendEnabled ? loadAppendSystemPromptBase({ cwd, agentDir }) : [],
+        hidePromptWhenNoTools: effectiveToolNames !== "all",
+      });
+      return { ...rendered, language: cfg.language };
+    };
+    const loaderOptions: ConstructorParameters<typeof DefaultResourceLoader>[0] = {
       cwd,
       agentDir,
-      ...(appendSystemPromptLoaderOption !== undefined ? { appendSystemPrompt: appendSystemPromptLoaderOption } : {}),
-      noSkills: !skillsPolicy.enabled,
-      skillsOverride: (base) => applyPiWorkSkillsPolicy(base, skillsPolicy),
+      noSkills: promptChannel !== "default",
       extensionFactories: [
         ...builtinExtensionFactories(),
         (pi) => {
-          pi.on("context_with_system", (event, ctx) => ({
-            messages: projectSystemPromptMessages(event.messages, ctx.getSystemPrompt()),
-          }));
-          pi.on("before_agent_start", (event) => {
+          pi.on("context_with_system", (event) => {
+            const toolNames = getCurrentTools(event.messages).map((tool) => tool.name);
+            const rendered = renderCurrentPrompt(toolNames);
             const wrapper = wrapperRef.current;
-            return {
-              systemPrompt: runSystemPromptPipeline({
-                systemPrompt: event.systemPrompt,
-                channel: promptChannel,
-                prefix: options.systemPromptPrefix ?? null,
-                override: systemPromptOverride ? () => renderOverrideSystemPrompt(promptContext()) : null,
-                stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
-                piDocsManaged,
-                piDocsEnabled,
-                language: currentAgentLanguage(),
-                changeDetection:
-                  wrapper !== null
-                    ? {
-                        sessionId: wrapper.sessionId,
-                        structuredSegments: currentPromptSegments(),
-                        hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
-                        appendEntry: (data) => {
-                          try {
-                            wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, data);
-                          } catch (error) {
-                            log.warn("failed to append system prompt change entry", {
-                              sessionId: wrapper.sessionId,
-                              error: String(error),
-                            });
-                          }
-                        },
-                      }
-                    : undefined,
-              }),
-            };
+            if (wrapper) {
+              try {
+                const entry = detectSystemPromptChange({
+                  sessionId: wrapper.sessionId,
+                  channel: promptChannel,
+                  language: rendered.language,
+                  finalSystemPrompt: rendered.text,
+                  structured: rendered.segments,
+                  hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
+                });
+                if (entry) {
+                  try {
+                    wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
+                  } catch (error) {
+                    log.warn("failed to append system prompt change entry", {
+                      sessionId: wrapper.sessionId,
+                      error: String(error),
+                    });
+                  }
+                }
+              } catch (error) {
+                log.warn("failed to detect system prompt change", {
+                  sessionId: wrapper.sessionId,
+                  error: String(error),
+                });
+              }
+            }
+            return { messages: projectSystemPromptMessages(event.messages, rendered.text) };
           });
         },
         (pi) => {
@@ -1320,18 +1308,12 @@ export async function startRpcSession(
             }
           });
         },
-        (pi) => {
-          pi.on("before_agent_start", (event) => {
-            if (effectiveToolNames !== "all" && event.systemPromptOptions.selectedTools.length === 0) {
-              return { systemPrompt: "" };
-            }
-            return undefined;
-          });
-        },
       ],
     };
-    const resourceLoader = new LiveAppendResourceLoader(loaderOptions, promptContext);
+    const resourceLoader = new DefaultResourceLoader(loaderOptions);
     await resourceLoader.reload();
+    promptSkills =
+      promptChannel === "default" ? filterPiWorkSkills(resourceLoader.getSkills().skills, disabledSkillPaths) : [];
 
     const { session: inner } = await createAgentSession({
       cwd,
@@ -1396,9 +1378,10 @@ export async function startRpcSession(
       : (requestedPolicy ??
         (background || callerOwned ? { ...DEFAULT_SANDBOX_POLICY } : readSessionSandboxPolicy(inner.sessionId)));
     const wrapper = new AgentSessionWrapper(inner, source, cwd, sandboxPolicy, {
-      piDocsManaged,
+      systemPromptProvider: () =>
+        renderCurrentPrompt(wrapperRef.current ? wrapperRef.current.inner.getActiveToolNames() : []).text,
       background,
-      skillSources: resourceLoader.getSkills().skills,
+      skillSources: promptSkills,
       ...(callerOwned ? { executionOwnership: "caller" as const } : {}),
       ...(options.allowedToolNames ? { allowedToolNames: options.allowedToolNames } : {}),
     });

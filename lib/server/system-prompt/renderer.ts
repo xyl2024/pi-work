@@ -13,7 +13,6 @@ import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
 import { translateSystemPrompt, type PromptLanguage } from "../system-prompt-i18n";
 import { buildSubagentSystemPromptBlock } from "../subagent-tool";
 import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock } from "../web-tool-guidance";
-import type { SystemPromptChannel } from "./segments";
 import {
   formatSkillsSection,
   normalizeCwd,
@@ -24,6 +23,8 @@ import {
   renderToolsSection,
   wrapPromptSection,
 } from "./transcript";
+
+export type SystemPromptChannel = "default" | "prefix" | "override";
 
 export interface SystemPromptSkill {
   name: string;
@@ -111,7 +112,10 @@ function hasTool(tools: readonly string[], name: string): boolean {
   return tools.includes(name);
 }
 
-function renderSessionTools(tools: readonly string[], profiles: readonly SystemPromptSubagentProfile[]): string | null {
+function renderSessionTools(
+  tools: readonly string[],
+  profiles?: readonly SystemPromptSubagentProfile[],
+): string | null {
   return joinBlocks([
     hasTool(tools, ASK_USER_QUESTIONS_TOOL_NAME) ? ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK : null,
     hasTool(tools, SUBAGENT_TOOL_NAME) || hasTool(tools, LEGACY_SPAWN_SUBAGENT_TOOL_NAME)
@@ -131,7 +135,7 @@ function addendumSegments(input: SystemPromptRenderInput, declaredTools: readonl
   }
   blocks.push(rawSegment("sandbox", composeAppendSandboxSegment(input.sandboxPolicy)));
   if (!force && input.channel === "default") {
-    const sessionTools = renderSessionTools(declaredTools, input.subagentProfiles ?? []);
+    const sessionTools = renderSessionTools(declaredTools, input.subagentProfiles);
     if (sessionTools) blocks.push(rawSegment("session-tools", sessionTools));
   }
   if (force || input.channel !== "override") {

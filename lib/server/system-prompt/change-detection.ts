@@ -10,7 +10,7 @@ import {
   type SystemPromptChangeEntryData,
 } from "../../shared/system-prompt-change";
 import { translateSystemPrompt } from "../system-prompt-i18n";
-import type { RenderedSystemPromptSegment } from "./segments";
+import type { SystemPromptRenderedSegment } from "./renderer";
 
 const baselines = new Map<string, SystemPromptSnapshotSegment[]>();
 
@@ -20,7 +20,7 @@ export function forgetSystemPromptChangeBaseline(sessionId: string): void {
 
 export function snapshotSystemPromptForChange(
   finalSystemPrompt: string,
-  structured: readonly RenderedSystemPromptSegment[],
+  structured: readonly SystemPromptRenderedSegment[],
   language: "en" | "zh",
 ): SystemPromptSnapshotSegment[] {
   return buildSystemPromptSnapshot(
@@ -59,7 +59,7 @@ export function detectSystemPromptChange(input: {
   channel: SystemPromptChangeChannel;
   language: "en" | "zh";
   finalSystemPrompt: string;
-  structured: readonly RenderedSystemPromptSegment[];
+  structured: readonly SystemPromptRenderedSegment[];
   hasExistingEntry: () => boolean;
 }): SystemPromptChangeEntryData | null {
   const current = snapshotSystemPromptForChange(input.finalSystemPrompt, input.structured, input.language);

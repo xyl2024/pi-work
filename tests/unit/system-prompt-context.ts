@@ -1,5 +1,4 @@
 import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
-import type { SystemPromptSessionContext } from "@/lib/server/system-prompt/segments";
 import type { SandboxMode } from "@/lib/shared/sandbox-policy";
 
 export const READ_ONLY_SANDBOX =
@@ -7,18 +6,6 @@ export const READ_ONLY_SANDBOX =
 
 export function sandboxPolicyIn(mode: SandboxMode, cwd = "/work/project") {
   return resolveSandboxPolicy({ mode, approval: "ask" }, cwd);
-}
-
-export function promptContext(overrides: Partial<SystemPromptSessionContext> = {}): SystemPromptSessionContext {
-  return {
-    channel: "default",
-    sandboxPolicy: sandboxPolicyIn("read-only"),
-    sessionHasTool: () => false,
-    memoryBlock: null,
-    visualReplies: false,
-    overrideText: null,
-    ...overrides,
-  };
 }
 
 export function hasTools(names: readonly string[]) {

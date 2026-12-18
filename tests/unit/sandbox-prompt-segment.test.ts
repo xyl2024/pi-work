@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
-import { renderAppendSystemPrompt, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import {
@@ -13,7 +13,7 @@ import {
   ASK_USER_QUESTIONS_TOOL_NAME,
 } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
-import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
+import { READ_ONLY_SANDBOX } from "./system-prompt-context";
 
 const created: string[] = [];
 
@@ -81,56 +81,69 @@ describe("sandbox prompt segment", () => {
     }
   });
 
-  const everySegmentContext = (overrides: Parameters<typeof promptContext>[0] = {}) =>
-    promptContext({
-      sessionHasTool: hasTools([ASK_USER_QUESTIONS_TOOL_NAME, PI_WORK_UI_TOOL_NAME]),
+  const everyPrompt = (
+    overrides: Partial<Parameters<typeof renderRequestSystemPrompt>[1]> = {},
+    channel: { channel: "default" | "prefix" | "override"; prefix?: string; overrideText?: string } = {
+      channel: "default",
+    },
+  ) =>
+    renderRequestSystemPrompt(channel, {
+      cwd: "/work/project",
+      toolNames: [ASK_USER_QUESTIONS_TOOL_NAME, PI_WORK_UI_TOOL_NAME],
+      sandboxPolicy: resolveSandboxPolicy({ mode: "read-only", approval: "ask" }, "/work/project"),
       memoryBlock: "memory",
       visualReplies: true,
+      language: "en",
       ...overrides,
     });
 
+  const addendum = (result: ReturnType<typeof everyPrompt>) =>
+    result.segments
+      .filter((segment) =>
+        ["role", "override", "append-system", "sandbox", "session-tools", "memory", "visual-replies"].includes(
+          segment.id,
+        ),
+      )
+      .map((segment) => ({ id: segment.id, text: segment.text }));
+
   it("keeps its own slot between the base append and the session blocks", () => {
-    expect(renderAppendSystemPrompt(everySegmentContext(), ["base"])).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      "base",
-      READ_ONLY_SANDBOX,
-      ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-      "memory",
-      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    expect(addendum(everyPrompt({ appendBase: ["base"] }))).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "append-system", text: "base" },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "session-tools", text: ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK },
+      { id: "memory", text: "memory" },
+      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 
   it("keeps its slot in prefix mode", () => {
-    expect(renderAppendSystemPrompt(everySegmentContext({ channel: "prefix" }), ["base"])).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      "base",
-      READ_ONLY_SANDBOX,
-      "memory",
-      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    const result = everyPrompt({}, { channel: "prefix", prefix: "PREFIX" });
+    expect(result.text.startsWith("PREFIX\n\n")).toBe(true);
+    expect(addendum(result)).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "memory", text: "memory" },
+      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 
   it("keeps its slot in override mode, where those sessions still run fenced tools", () => {
-    expect(renderAppendSystemPrompt(everySegmentContext({ channel: "override" }), ["base"])).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      "base",
-      READ_ONLY_SANDBOX,
-      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+    expect(addendum(everyPrompt({}, { channel: "override", overrideText: "profile prompt" }))).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "override", text: "profile prompt" },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "memory", text: "memory" },
+      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 
   it("reaches a session whose prompt is replaced wholesale", () => {
-    expect(
-      renderOverrideSystemPrompt(
-        everySegmentContext({
-          channel: "override",
-          overrideText: "profile prompt",
-          sessionHasTool: hasTools([]),
-          visualReplies: false,
-          memoryBlock: "MEMORY",
-        }),
-      ),
-    ).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}\n\nMEMORY`);
+    const result = everyPrompt(
+      { toolNames: [], visualReplies: false, memoryBlock: "MEMORY" },
+      { channel: "override", overrideText: "profile prompt" },
+    );
+    expect(result.text).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}\n\nMEMORY`);
   });
 });
 
