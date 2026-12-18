@@ -1,6 +1,6 @@
 import type { ResolvedSandboxPolicy } from "../sandbox/policy";
 import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
-import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock, webToolGuidanceBlocks } from "../web-tool-guidance";
+import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock } from "../web-tool-guidance";
 import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "../ask-user-questions-tool";
 import { buildSubagentSystemPromptBlock } from "../subagent-tool";
 import { ASK_USER_QUESTIONS_TOOL_NAME } from "../../shared/ask-user-questions-tool-types";
@@ -13,7 +13,6 @@ export type SystemPromptSessionContext = {
   channel: SystemPromptChannel;
   sandboxPolicy: ResolvedSandboxPolicy;
   sessionHasTool: (name: string) => boolean;
-  webGuidance: boolean;
   memoryBlock: string | null;
   visualReplies: boolean;
   overrideText: string | null;
@@ -66,14 +65,6 @@ export const SYSTEM_PROMPT_SEGMENTS: readonly SystemPromptSegment[] = [
           ? buildSubagentSystemPromptBlock()
           : null,
       ]);
-    },
-  },
-  {
-    id: "web-guidance",
-    render: (context) => {
-      if (!context.webGuidance) return null;
-      if (!context.force && context.channel === "override") return null;
-      return joinBlocks(webToolGuidanceBlocks(context.sessionHasTool));
     },
   },
   {

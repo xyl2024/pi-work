@@ -4,7 +4,7 @@ import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { PI_CORE_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-core";
 import { PI_WORK_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-work";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
-import { PI_WORK_ROLE_PROMPT_BLOCK, webToolGuidanceBlocks } from "@/lib/server/web-tool-guidance";
+import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
 import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { buildSubagentSystemPromptBlock } from "@/lib/server/subagent-tool";
@@ -31,7 +31,6 @@ const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
       resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, "/home/alone/p/pi-work"),
     ),
   ],
-  ...webToolGuidanceBlocks(() => true).map((block, i): [string, string] => [`web[${i}]`, block]),
 ];
 
 const SAMPLE_PROMPT = [

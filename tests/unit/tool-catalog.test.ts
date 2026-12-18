@@ -35,12 +35,12 @@ describe("declarable tool catalog", () => {
     for (const removed of ["grep", "find", "ls"]) expect(tools).not.toContain(removed);
   });
 
-  it("adds the web tools only for the subagent source", () => {
-    const user = names(listDeclarableTools({ cwd: process.cwd(), source: "user" }));
-    const subagent = names(listDeclarableTools({ cwd: process.cwd(), source: "subagent" }));
-    expect(user).not.toContain("web_search");
-    expect(subagent).toContain("web_search");
-    expect(subagent).toContain("web_fetch");
+  it("keeps the deferred web tools out of the declarable catalog for every source", () => {
+    for (const source of ["user", "scheduled", "subagent"] as const) {
+      const tools = names(listDeclarableTools({ cwd: process.cwd(), source }));
+      expect(tools).not.toContain("web_search");
+      expect(tools).not.toContain("web_fetch");
+    }
   });
 
   it("offers the visual replies tool with its action schema when the switch is on", () => {

@@ -16,12 +16,6 @@ import {
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import { SUBAGENT_TOOL_NAME } from "@/lib/shared/subagent";
 import { SYSTEM_PROMPT_SEGMENT_LABEL_KEYS } from "@/lib/shared/system-prompt-segments";
-import {
-  WEB_FETCH_SYSTEM_PROMPT_BLOCK,
-  WEB_FETCH_TOOL_NAME,
-  WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
-  WEB_SEARCH_TOOL_NAME,
-} from "@/lib/shared/web-tools";
 import { hasTools, promptContext, READ_ONLY_SANDBOX as READ_ONLY } from "./system-prompt-context";
 
 let dataDir: string;
@@ -36,17 +30,11 @@ afterAll(() => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-const ALL_TOOLS = hasTools([
-  ASK_USER_QUESTIONS_TOOL_NAME,
-  PI_WORK_UI_TOOL_NAME,
-  WEB_SEARCH_TOOL_NAME,
-  WEB_FETCH_TOOL_NAME,
-]);
+const ALL_TOOLS = hasTools([ASK_USER_QUESTIONS_TOOL_NAME, PI_WORK_UI_TOOL_NAME]);
 
 function fullContext(overrides: Parameters<typeof promptContext>[0] = {}) {
   return promptContext({
     sessionHasTool: ALL_TOOLS,
-    webGuidance: true,
     memoryBlock: "MEMORY block",
     visualReplies: true,
     ...overrides,
@@ -61,7 +49,6 @@ describe("system prompt segments: one ordered registry", () => {
       "append-system",
       "sandbox",
       "session-tools",
-      "web-guidance",
       "memory",
       "visual-replies",
     ]);
@@ -77,7 +64,7 @@ describe("system prompt segments: one ordered registry", () => {
 });
 
 describe("system prompt assembly: the default channel", () => {
-  it("orders role, append system, sandbox, session tools, web guidance, memory and ui", () => {
+  it("orders role, append system, sandbox, session tools, memory and ui", () => {
     const context = fullContext();
     const segments = assembleSystemPromptSegments({
       ...context,
@@ -90,7 +77,6 @@ describe("system prompt assembly: the default channel", () => {
       "append-system",
       "sandbox",
       "session-tools",
-      "web-guidance",
       "memory",
       "visual-replies",
     ]);
@@ -99,7 +85,6 @@ describe("system prompt assembly: the default channel", () => {
       "APPEND_SYSTEM user content",
       READ_ONLY,
       ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-      `${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
       "MEMORY block",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
@@ -111,7 +96,6 @@ describe("system prompt assembly: the default channel", () => {
       "APPEND_SYSTEM user content",
       READ_ONLY,
       ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-      `${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
       "MEMORY block",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
@@ -137,7 +121,6 @@ describe("system prompt assembly: the prefix channel", () => {
       PI_WORK_ROLE_PROMPT_BLOCK,
       "base",
       READ_ONLY,
-      `${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
       "MEMORY block",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
@@ -145,7 +128,7 @@ describe("system prompt assembly: the prefix channel", () => {
 });
 
 describe("system prompt assembly: the override channel", () => {
-  it("keeps the addendum free of web guidance, memory and session tools", () => {
+  it("keeps the addendum free of memory and session tools", () => {
     expect(renderAppendSystemPrompt(fullContext({ channel: "override" }), ["base"])).toEqual([
       PI_WORK_ROLE_PROMPT_BLOCK,
       "base",
@@ -158,19 +141,11 @@ describe("system prompt assembly: the override channel", () => {
     const context = fullContext({ channel: "override", overrideText: "USER OVERRIDE" });
     const segments = assembleSystemPromptSegments({ ...context, baseAppend: [], force: true });
 
-    expect(segments.map((segment) => segment.id)).toEqual([
-      "role",
-      "override",
-      "sandbox",
-      "web-guidance",
-      "memory",
-      "visual-replies",
-    ]);
+    expect(segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox", "memory", "visual-replies"]);
     expect(segments.map((segment) => segment.text)).toEqual([
       PI_WORK_ROLE_PROMPT_BLOCK,
       "USER OVERRIDE",
       READ_ONLY,
-      `${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}`,
       "MEMORY block",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
@@ -180,14 +155,11 @@ describe("system prompt assembly: the override channel", () => {
     const context = fullContext({
       channel: "override",
       overrideText: "USER OVERRIDE",
-      sessionHasTool: hasTools([WEB_SEARCH_TOOL_NAME]),
       visualReplies: false,
     });
 
     expect(renderOverrideSystemPrompt(context)).toBe(
-      [PI_WORK_ROLE_PROMPT_BLOCK, "USER OVERRIDE", READ_ONLY, WEB_SEARCH_SYSTEM_PROMPT_BLOCK, "MEMORY block"].join(
-        "\n\n",
-      ),
+      [PI_WORK_ROLE_PROMPT_BLOCK, "USER OVERRIDE", READ_ONLY, "MEMORY block"].join("\n\n"),
     );
   });
 
@@ -209,14 +181,13 @@ describe("system prompt assembly: the subagent catalog", () => {
     const context = fullContext({
       channel: "override",
       overrideText: "inherited parent prompt",
-      webGuidance: true,
       visualReplies: false,
       memoryBlock: null,
-      sessionHasTool: hasTools([WEB_FETCH_TOOL_NAME]),
+      sessionHasTool: hasTools([]),
     });
 
     expect(renderOverrideSystemPrompt(context)).toBe(
-      [PI_WORK_ROLE_PROMPT_BLOCK, "inherited parent prompt", READ_ONLY, WEB_FETCH_SYSTEM_PROMPT_BLOCK].join("\n\n"),
+      [PI_WORK_ROLE_PROMPT_BLOCK, "inherited parent prompt", READ_ONLY].join("\n\n"),
     );
   });
 });

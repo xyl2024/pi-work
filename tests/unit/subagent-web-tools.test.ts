@@ -4,8 +4,12 @@ import type { AgentSessionLike } from "@/lib/server/pi-types";
 import { parseSubagentConfigSnapshot, subagentChildSessionStartOptions } from "@/lib/server/subagent-restore";
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
 
-function fakeSession(allTools: string[], source: "user" | "subagent") {
-  let active: string[] = [];
+function fakeSession(
+  allTools: Array<{ name: string; exposure?: string }>,
+  source: "user" | "subagent",
+  activeToolNames: string[] = [],
+) {
+  let active: string[] = [...activeToolNames];
   const inner = {
     sessionId: "web-tools-session",
     sessionFile: "",
@@ -16,13 +20,13 @@ function fakeSession(allTools: string[], source: "user" | "subagent") {
     agent: { state: { messages: [], tools: [] } },
     sessionManager: { getSessionName: () => null },
     getContextUsage: () => undefined,
-    getAllTools: () => allTools.map((name) => ({ name, description: name })),
+    getAllTools: () => allTools,
     getActiveToolNames: () => [...active],
     setActiveToolsByName: (names: string[]) => {
       active = [...names];
     },
     navigateTree: async () => {
-      active = [...allTools];
+      active = allTools.map((tool) => tool.name);
       return { cancelled: false };
     },
   } as unknown as AgentSessionLike;
@@ -32,29 +36,34 @@ function fakeSession(allTools: string[], source: "user" | "subagent") {
   };
 }
 
-describe("subagent-only web tools", () => {
-  it("does not activate web tool names that are not registered for a user session", async () => {
-    const { wrapper, active } = fakeSession(["read", "bash"], "user");
+const WEB_TOOLS = [
+  { name: WEB_SEARCH_TOOL_NAME, exposure: "deferred" },
+  { name: WEB_FETCH_TOOL_NAME, exposure: "deferred" },
+];
+
+describe("deferred web tools", () => {
+  it("does not activate web tools through the session selection", async () => {
+    const { wrapper, active } = fakeSession([{ name: "read" }, ...WEB_TOOLS], "user");
 
     wrapper.setToolSelection(["read", WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]);
-    await wrapper.send({ type: "navigate_tree", targetId: "entry-1" });
+    wrapper.applyActiveTools();
 
     expect(active()).toEqual(["read"]);
   });
 
-  it("activates web tools in a subagent session whose selection names them", async () => {
-    const { wrapper, active } = fakeSession(["read", WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME], "subagent");
+  it("keeps a web tool that was loaded by tool_search across selection recalculations", () => {
+    const { wrapper, active } = fakeSession([{ name: "read" }, ...WEB_TOOLS], "user", ["read", WEB_SEARCH_TOOL_NAME]);
 
-    wrapper.setToolSelection([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]);
-    await wrapper.send({ type: "navigate_tree", targetId: "entry-1" });
+    wrapper.setToolSelection(["read"]);
+    wrapper.applyActiveTools();
 
-    expect(active()).toEqual([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]);
+    expect(active()).toEqual(["read", WEB_SEARCH_TOOL_NAME]);
   });
 
   it("round-trips web tools through the subagent config snapshot into the child start options", () => {
     const snapshot = parseSubagentConfigSnapshot(
       JSON.stringify({
-        subagentName: "web_searcher",
+        subagentName: "implementer",
         cwd: "/tmp/project",
         model: { provider: "provider", modelId: "model" },
         thinkingLevel: "off",

@@ -13,12 +13,6 @@ import {
   ASK_USER_QUESTIONS_TOOL_NAME,
 } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
-import {
-  WEB_FETCH_SYSTEM_PROMPT_BLOCK,
-  WEB_FETCH_TOOL_NAME,
-  WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
-  WEB_SEARCH_TOOL_NAME,
-} from "@/lib/shared/web-tools";
 import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
 
 const created: string[] = [];
@@ -89,8 +83,7 @@ describe("sandbox prompt segment", () => {
 
   const everySegmentContext = (overrides: Parameters<typeof promptContext>[0] = {}) =>
     promptContext({
-      sessionHasTool: hasTools([ASK_USER_QUESTIONS_TOOL_NAME, WEB_SEARCH_TOOL_NAME, PI_WORK_UI_TOOL_NAME]),
-      webGuidance: true,
+      sessionHasTool: hasTools([ASK_USER_QUESTIONS_TOOL_NAME, PI_WORK_UI_TOOL_NAME]),
       memoryBlock: "memory",
       visualReplies: true,
       ...overrides,
@@ -102,7 +95,6 @@ describe("sandbox prompt segment", () => {
       "base",
       READ_ONLY_SANDBOX,
       ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
       "memory",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
@@ -113,7 +105,6 @@ describe("sandbox prompt segment", () => {
       PI_WORK_ROLE_PROMPT_BLOCK,
       "base",
       READ_ONLY_SANDBOX,
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
       "memory",
       PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
     ]);
@@ -134,14 +125,12 @@ describe("sandbox prompt segment", () => {
         everySegmentContext({
           channel: "override",
           overrideText: "profile prompt",
-          sessionHasTool: hasTools([WEB_FETCH_TOOL_NAME]),
+          sessionHasTool: hasTools([]),
           visualReplies: false,
           memoryBlock: "MEMORY",
         }),
       ),
-    ).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}\n\n${WEB_FETCH_SYSTEM_PROMPT_BLOCK}\n\nMEMORY`,
-    );
+    ).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nprofile prompt\n\n${READ_ONLY_SANDBOX}\n\nMEMORY`);
   });
 });
 

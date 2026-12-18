@@ -72,7 +72,7 @@ import { resolveMemoryInjectionForSession } from "./memory-injection";
 import { getRegistry, registerSessionRuntime, unregisterSessionRuntime } from "./session-registry";
 import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
-import { subagentWebTools } from "./web-tools";
+import { webTools } from "./web-tools";
 import {
   assembleSystemPromptSegments,
   renderOverrideSystemPrompt,
@@ -1149,7 +1149,6 @@ export async function startRpcSession(
       channel: promptChannel,
       sandboxPolicy: fencedPolicy(),
       sessionHasTool,
-      webGuidance: source === "subagent",
       memoryBlock: memoryPromptBlock,
       visualReplies: visualRepliesEnabled,
       overrideText: systemPromptOverride ?? null,
@@ -1351,7 +1350,7 @@ export async function startRpcSession(
         createPiWorkWriteTool(cwd, fencedPolicy, { escalation: askSandboxEscalation }),
         waitCommandTool,
         ...(capturedSource === "subagent" ? [] : [subagentTool]),
-        ...subagentWebTools(capturedSource),
+        ...webTools,
         ...buildAskUserQuestionsTool({
           postQuestions: (toolCallId, questions) => {
             const w = wrapperRef.current;

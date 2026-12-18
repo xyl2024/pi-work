@@ -98,7 +98,6 @@ const PROMPT_FOCUS_TARGETS: Record<SystemPromptSegmentId, string> = {
   "append-system": "append",
   sandbox: "append",
   "session-tools": "append",
-  "web-guidance": "append",
   "visual-replies": "append",
 };
 

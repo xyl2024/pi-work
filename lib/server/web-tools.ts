@@ -4,17 +4,18 @@ import {
   clampInteger,
   WEB_FETCH_DEFAULT_MAX_CHARS,
   WEB_FETCH_MAX_CHARS,
+  WEB_FETCH_PROMPT_GUIDELINES,
   WEB_FETCH_TOOL_NAME,
   WEB_SEARCH_DEFAULT_COUNT,
   WEB_SEARCH_MAX_COUNT,
   WEB_SEARCH_MAX_QUERY_CHARS,
   WEB_SEARCH_MIN_COUNT,
   WEB_SEARCH_OUTPUT_MAX_CHARS,
+  WEB_SEARCH_PROMPT_GUIDELINES,
   WEB_SEARCH_RESULT_TEXT_MAX_CHARS,
   WEB_SEARCH_TOOL_NAME,
   type WebFetchToolDetails,
   type WebSearchToolDetails,
-  type WebToolSource,
 } from "@/lib/shared/web-tools";
 import { createDeepSeekClient, type DeepSeekClientOptions, type DeepSeekSearchItem } from "./deepseek/client";
 
@@ -103,10 +104,12 @@ export function createWebSearchTool(options: DeepSeekClientOptions = {}) {
     name: WEB_SEARCH_TOOL_NAME,
     label: "Web search",
     description:
-      "Search the web through the DeepSeek Search API. Returns titles, URLs, snippets or summaries, and confidence fields (score, authority) for each result. Use web_fetch to read a page in full.",
+      "`web_search`: Search the web through the DeepSeek Search API. Returns titles, URLs, snippets or summaries, and confidence fields (score, authority) for each result. Use web_fetch to read a page in full. Search terms: web search, search the web, internet, online, sources, 搜索网页, 联网搜索, 查资料.",
     parameters: WebSearchParams,
+    exposure: "deferred",
     executionMode: "sequential",
     promptSnippet: "Search the web and return titled, sourced results with confidence fields.",
+    promptGuidelines: [...WEB_SEARCH_PROMPT_GUIDELINES],
     annotations: { readOnlyHint: true, openWorldHint: true },
     async execute(_toolCallId, params, signal) {
       const query = params.query.trim();
@@ -151,10 +154,12 @@ export function createWebFetchTool(options: DeepSeekClientOptions = {}) {
     name: WEB_FETCH_TOOL_NAME,
     label: "Web fetch",
     description:
-      "Fetch a web page through the DeepSeek Fetch API and return its title plus Markdown content. Use max_chars to cap how much content enters the context.",
+      "`web_fetch`: Fetch a web page through the DeepSeek Fetch API and return its title plus Markdown content. Use max_chars to cap how much content enters the context. Search terms: web fetch, fetch page, read url, open webpage, 抓取网页, 读取网页, 网页内容.",
     parameters: WebFetchParams,
+    exposure: "deferred",
     executionMode: "sequential",
     promptSnippet: "Fetch a web page as a title and Markdown content, with a length cap.",
+    promptGuidelines: [...WEB_FETCH_PROMPT_GUIDELINES],
     annotations: { readOnlyHint: true, openWorldHint: true },
     async execute(_toolCallId, params, signal) {
       const url = params.url.trim();
@@ -193,8 +198,4 @@ export const webSearchTool = createWebSearchTool();
 
 export const webFetchTool = createWebFetchTool();
 
-const SUBAGENT_WEB_TOOLS = [webSearchTool, webFetchTool];
-
-export function subagentWebTools(source: WebToolSource) {
-  return source === "subagent" ? SUBAGENT_WEB_TOOLS : [];
-}
+export const webTools = [webSearchTool, webFetchTool];

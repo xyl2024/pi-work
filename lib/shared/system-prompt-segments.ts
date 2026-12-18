@@ -215,7 +215,6 @@ export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS = {
   "append-system": "Append system prompt",
   sandbox: "Sandbox",
   "session-tools": "Session tools",
-  "web-guidance": "Web guidance",
   "visual-replies": "Interface cards",
 } as const;
 

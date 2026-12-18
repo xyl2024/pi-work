@@ -112,17 +112,15 @@ describe("agent tool catalog source probe (API)", () => {
     return namesOf((body.data as { available: Array<{ name: string }> }).available);
   };
 
-  it("lists the subagent-only web tools only for the subagent source", async () => {
+  it("keeps the deferred web tools out of the catalog for every source", async () => {
     const cwd = process.cwd();
-    const subagent = await catalogNames({ cwd, source: "subagent" });
-    expect(subagent).toContain("web_search");
-    expect(subagent).toContain("web_fetch");
-
-    for (const names of [
-      await catalogNames({ cwd }),
-      await catalogNames({ cwd, source: "user" }),
-      await catalogNames({ cwd, source: "scheduled" }),
+    for (const payload of [
+      { cwd },
+      { cwd, source: "user" },
+      { cwd, source: "scheduled" },
+      { cwd, source: "subagent" },
     ]) {
+      const names = await catalogNames(payload);
       expect(names).not.toContain("web_search");
       expect(names).not.toContain("web_fetch");
     }

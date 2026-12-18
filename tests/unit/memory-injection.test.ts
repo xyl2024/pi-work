@@ -5,7 +5,6 @@ import { createSandbox, type Sandbox } from "./sandbox";
 import { renderAppendSystemPrompt, renderOverrideSystemPrompt } from "@/lib/server/system-prompt/segments";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
-import { WEB_SEARCH_SYSTEM_PROMPT_BLOCK, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
 import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
@@ -68,8 +67,7 @@ function expectedGuidance(sandbox: Sandbox): string {
 
 function memoryContext(overrides: Parameters<typeof promptContext>[0] = {}) {
   return promptContext({
-    sessionHasTool: hasTools([WEB_SEARCH_TOOL_NAME]),
-    webGuidance: true,
+    sessionHasTool: hasTools([]),
     ...overrides,
   });
 }
@@ -78,7 +76,6 @@ describe("memory injection: prompt placement", () => {
   it("appends the memory block after user content in default mode", () => {
     const result = renderAppendSystemPrompt(
       memoryContext({
-        sessionHasTool: hasTools([WEB_SEARCH_TOOL_NAME]),
         memoryBlock: "MEMORY block",
       }),
       ["APPEND_SYSTEM user content"],
@@ -88,7 +85,6 @@ describe("memory injection: prompt placement", () => {
       PI_WORK_ROLE_PROMPT_BLOCK,
       "APPEND_SYSTEM user content",
       READ_ONLY_SANDBOX,
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
       "MEMORY block",
     ]);
   });
@@ -96,12 +92,7 @@ describe("memory injection: prompt placement", () => {
   it("appends the memory block in prefix mode even though session blocks are dropped", () => {
     const result = renderAppendSystemPrompt(memoryContext({ channel: "prefix", memoryBlock: "MEMORY block" }), []);
 
-    expect(result).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      READ_ONLY_SANDBOX,
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
-      "MEMORY block",
-    ]);
+    expect(result).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, READ_ONLY_SANDBOX, "MEMORY block"]);
   });
 
   it("appends the memory block after the user override text in override mode", () => {
@@ -109,11 +100,9 @@ describe("memory injection: prompt placement", () => {
       renderOverrideSystemPrompt(
         memoryContext({ channel: "override", overrideText: "USER OVERRIDE", memoryBlock: "MEMORY block" }),
       ),
-    ).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\n${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}\n\nMEMORY block`,
-    );
+    ).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\nMEMORY block`);
     expect(renderOverrideSystemPrompt(memoryContext({ channel: "override", overrideText: "USER OVERRIDE" }))).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\n${WEB_SEARCH_SYSTEM_PROMPT_BLOCK}`,
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,
     );
   });
 
@@ -122,7 +111,6 @@ describe("memory injection: prompt placement", () => {
       PI_WORK_ROLE_PROMPT_BLOCK,
       "APPEND",
       READ_ONLY_SANDBOX,
-      WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
     ]);
     expect(renderOverrideSystemPrompt(promptContext({ channel: "override", overrideText: "USER OVERRIDE" }))).toBe(
       `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,

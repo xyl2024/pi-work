@@ -1,10 +1,4 @@
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
-import {
-  WEB_FETCH_SYSTEM_PROMPT_BLOCK,
-  WEB_FETCH_TOOL_NAME,
-  WEB_SEARCH_SYSTEM_PROMPT_BLOCK,
-  WEB_SEARCH_TOOL_NAME,
-} from "@/lib/shared/web-tools";
 
 export const PI_WORK_ROLE_PROMPT_BLOCK = `Role:
 - Your name is Pi.
@@ -25,11 +19,4 @@ Response style:
 export function visualRepliesPromptBlock(enabled: boolean, sessionHasTool: (name: string) => boolean): string | null {
   if (!enabled) return null;
   return sessionHasTool(PI_WORK_UI_TOOL_NAME) ? PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK : null;
-}
-
-export function webToolGuidanceBlocks(sessionHasTool: (name: string) => boolean): string[] {
-  const blocks: string[] = [];
-  if (sessionHasTool(WEB_SEARCH_TOOL_NAME)) blocks.push(WEB_SEARCH_SYSTEM_PROMPT_BLOCK);
-  if (sessionHasTool(WEB_FETCH_TOOL_NAME)) blocks.push(WEB_FETCH_SYSTEM_PROMPT_BLOCK);
-  return blocks;
 }

@@ -216,7 +216,7 @@ describe("contextBucketRows", () => {
 
 describe("contextPromptFocusTarget", () => {
   it("maps pi-work prompt segments to the panel rows that hold their text", () => {
-    for (const id of ["role", "sandbox", "session-tools", "web-guidance", "visual-replies", "append-system"]) {
+    for (const id of ["role", "sandbox", "session-tools", "visual-replies", "append-system"]) {
       expect(contextPromptFocusTarget(id)).toBe("append");
     }
     expect(contextPromptFocusTarget("override")).toBe("base");

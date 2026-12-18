@@ -78,7 +78,6 @@ describe("subagent profile store", () => {
       "code_reviewer",
       "codebase_explorer",
       "implementer",
-      "web_searcher",
     ]);
     for (const profile of profiles) {
       expect(profile.builtin).toBe(true);
@@ -100,28 +99,6 @@ describe("subagent profile store", () => {
       thinkingLevel: "off",
       timeoutMs: 30 * 60 * 1000,
     });
-  });
-
-  it("seeds web_searcher with its own web tool set and a sourced reporting prompt", async () => {
-    const { BUILTIN_SUBAGENT_SEEDS } = await import("@/lib/server/subagent-profiles");
-    const { subagentTools } = await import("@/lib/server/subagent-tools");
-    const seed = BUILTIN_SUBAGENT_SEEDS.find((profile) => profile.name === "web_searcher");
-    expect(seed).toBeDefined();
-    expect(seed!.tools).toEqual(["web_search", "web_fetch", "bash", "read", "write", "edit"]);
-    expect(seed!.sandboxPolicy).toEqual(DEFAULT_POLICY);
-    expect(seed!.model).toBeNull();
-    expect(seed!.thinkingLevel).toBe("off");
-    expect(seed!.tools).not.toEqual(subagentTools(process.platform));
-    expect(subagentTools(process.platform)).not.toContain("write");
-    expect(subagentTools(process.platform)).not.toContain("edit");
-
-    const prompt = seed!.systemPrompt.toLowerCase();
-    expect(prompt).toContain("search");
-    expect(prompt).toContain("fetch");
-    expect(prompt).toContain("report");
-    expect(prompt).toContain("source link");
-    expect(prompt).toContain("fact");
-    expect(prompt).toContain("inference");
   });
 
   it("adds the implementer built-in when upgrading a pre-versioned database", async () => {
@@ -160,11 +137,7 @@ describe("subagent profile store", () => {
 
     const { getSubagentDb } = await import("@/lib/server/subagent-store");
     const upgraded = listSubagentProfiles();
-    expect(upgraded.map((profile) => profile.name).sort()).toEqual([
-      "codebase_explorer",
-      "implementer",
-      "web_searcher",
-    ]);
+    expect(upgraded.map((profile) => profile.name).sort()).toEqual(["codebase_explorer", "implementer"]);
     expect(upgraded.find((profile) => profile.name === "codebase_explorer")?.sandboxPolicy).toEqual(DEFAULT_POLICY);
     const implementer = upgraded.find((profile) => profile.name === "implementer");
     expect(implementer?.inheritSystemPrompt).toBe(true);
@@ -184,7 +157,7 @@ describe("subagent profile store", () => {
     resetStoreGlobals();
   });
 
-  it("adds only web_searcher when upgrading a version 1 database", async () => {
+  it("adds no new built-ins when upgrading a version 1 database", async () => {
     const upgradePath = join(dir, "v1-upgrade.db");
     writeProfilesDb(upgradePath, 1, [
       { name: "codebase_explorer" },
@@ -200,14 +173,14 @@ describe("subagent profile store", () => {
     const names = listSubagentProfiles()
       .map((profile) => profile.name)
       .sort();
-    expect(names).toEqual(["code_reviewer", "codebase_explorer", "implementer", "web_searcher"]);
-    expect(getSubagentDb().pragma("user_version", { simple: true })).toBe(2);
+    expect(names).toEqual(["code_reviewer", "codebase_explorer", "implementer"]);
+    expect(getSubagentDb().pragma("user_version", { simple: true })).toBe(3);
 
     process.env.PI_WORK_SUBAGENTS_DB = dbPath;
     resetStoreGlobals();
   });
 
-  it("keeps user-edited built-ins when upgrading to version 2", async () => {
+  it("keeps user-edited built-ins when upgrading to version 3", async () => {
     const upgradePath = join(dir, "v1-custom.db");
     writeProfilesDb(upgradePath, 1, [
       { name: "codebase_explorer", description: "mine" },
@@ -218,11 +191,7 @@ describe("subagent profile store", () => {
     resetStoreGlobals();
     const { listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
     const profiles = listSubagentProfiles();
-    expect(profiles.map((profile) => profile.name).sort()).toEqual([
-      "codebase_explorer",
-      "implementer",
-      "web_searcher",
-    ]);
+    expect(profiles.map((profile) => profile.name).sort()).toEqual(["codebase_explorer", "implementer"]);
     expect(profiles.find((profile) => profile.name === "codebase_explorer")?.description).toBe("mine");
     expect(profiles.find((profile) => profile.name === "implementer")?.description).toBe("my implementer");
 
@@ -230,23 +199,45 @@ describe("subagent profile store", () => {
     resetStoreGlobals();
   });
 
-  it("keeps a deleted web_searcher deleted after upgrading", async () => {
-    const upgradePath = join(dir, "v1-deleted.db");
-    writeProfilesDb(upgradePath, 1, [
+  it("removes the builtin web_searcher when upgrading a version 2 database", async () => {
+    const upgradePath = join(dir, "v2-remove-web-searcher.db");
+    writeProfilesDb(upgradePath, 2, [
       { name: "codebase_explorer" },
       { name: "code_reviewer" },
       { name: "implementer" },
+      { name: "web_searcher" },
     ]);
 
     process.env.PI_WORK_SUBAGENTS_DB = upgradePath;
     resetStoreGlobals();
-    const { deleteSubagentProfile, listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
-    expect(listSubagentProfiles().map((profile) => profile.name)).toContain("web_searcher");
-    expect(deleteSubagentProfile("web_searcher")).toBe(true);
+    const { listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
+    const { getSubagentDb } = await import("@/lib/server/subagent-store");
 
+    const names = listSubagentProfiles().map((profile) => profile.name);
+    expect(names).not.toContain("web_searcher");
+    expect(getSubagentDb().pragma("user_version", { simple: true })).toBe(3);
+
+    process.env.PI_WORK_SUBAGENTS_DB = dbPath;
     resetStoreGlobals();
-    const reloaded = listSubagentProfiles();
-    expect(reloaded.map((profile) => profile.name)).not.toContain("web_searcher");
+  });
+
+  it("keeps a custom profile named web_searcher when upgrading", async () => {
+    const upgradePath = join(dir, "v2-custom-web-searcher.db");
+    writeProfilesDb(upgradePath, 2, [{ name: "codebase_explorer" }]);
+    const db = new Database(upgradePath);
+    db.prepare(
+      `INSERT INTO subagent_profiles
+        (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
+         thinking_level, sandbox_policy, bot, timeout_ms, builtin, created_at, updated_at)
+       VALUES ('web_searcher', 'custom', 'p', 0, '["read"]', NULL, NULL, 'off', NULL, '{}', 30000, 0, 1, 1)`,
+    ).run();
+    db.close();
+
+    process.env.PI_WORK_SUBAGENTS_DB = upgradePath;
+    resetStoreGlobals();
+    const { listSubagentProfiles } = await import("@/lib/server/subagent-profiles");
+
+    expect(listSubagentProfiles().map((profile) => profile.name)).toContain("web_searcher");
 
     process.env.PI_WORK_SUBAGENTS_DB = dbPath;
     resetStoreGlobals();

@@ -330,7 +330,7 @@ _Avoid_: 把“是否需要你”的判断写进 `SessionItem`；把点当作「
 _Avoid_: 用「子 agent」指代它；把它当作会话标签页里的普通会话
 
 **子代理档案（Subagent profile）**：
-一条用户可编辑的子代理定义，存于 `subagents.db` 的 `subagent_profiles` 表：名称（`subagent` 工具 `spawn` 动作的 `subagent_name` 取值）、描述、系统提示词、工具集、模型与推理强度、危险命令的**无人值守档位**、Pi Bot 形象与运行超时。四个内置档案 `codebase_explorer`（只读探索与报告）、`code_reviewer`（审查代码或 diff）、`implementer`（小任务实现）与 `web_searcher`（网络检索与带来源的汇报）在首次初始化时写入表中，之后同样可改可删（`builtin` 只是 seed 标记，不是锁）；`implementer` 默认原样继承父会话的系统提示词，工具为 read/edit/write/bash；`web_searcher` 的工具为 web_search/web_fetch/bash/read/write/edit，种子版本升到 2 后为既有安装补插，已有档案不被覆盖。
+一条用户可编辑的子代理定义，存于 `subagents.db` 的 `subagent_profiles` 表：名称（`subagent` 工具 `spawn` 动作的 `subagent_name` 取值）、描述、系统提示词、工具集、模型与推理强度、危险命令的**无人值守档位**、Pi Bot 形象与运行超时。三个内置档案 `codebase_explorer`（只读探索与报告）、`code_reviewer`（审查代码或 diff）与 `implementer`（小任务实现）在首次初始化时写入表中，之后同样可改可删（`builtin` 只是 seed 标记，不是锁）；`implementer` 默认原样继承父会话的系统提示词，工具为 read/edit/write/bash。早期版本种下的内置 `web_searcher` 在种子版本 3 升级时删除，用户自建的同名档案保留（ADR-0177）。
 _Avoid_: 把「子代理档案」说成「子代理类型」；把它与某次调用（子代理任务）混为一谈
 
 **子代理任务（Subagent task）**：
@@ -464,16 +464,12 @@ _Avoid_: 把它与历史 `pi_work_call` 的 `search` / `call` 子动作混用；
 _Avoid_: 把它当成**沙箱模式**那种会话旋钮（它是工具的静态档位）；把 `model-only` 读成「只给模型看不给用户看」（它只是曝光档位，与能否被勾选无关）；用「deferred 模式」指代整个按需加载机制（那只是一个档位值）
 
 **按需工具（On-demand tool）**：
-曝光为 `codemode` 或 `deferred`、默认不直接声明给模型的工具。激活靠一次性动作：`tool_search` 命中后加入下一次模型请求的工具声明，或 `codemode` 脚本用 `searchTools()` / `ALL_TOOLS` 发现后调用。已激活的工具留在 pi 的 transcript 加载态里，跟着会话分支恢复；Pi Work 重算激活集合时只重算可声明工具，不抹掉它。所有 `pi_work_*` 平台能力工具都是 `deferred` 档的按需工具（ADR-0176）。
+曝光为 `codemode` 或 `deferred`、默认不直接声明给模型的工具。激活靠一次性动作：`tool_search` 命中后加入下一次模型请求的工具声明，或 `codemode` 脚本用 `searchTools()` / `ALL_TOOLS` 发现后调用。已激活的工具留在 pi 的 transcript 加载态里，跟着会话分支恢复；Pi Work 重算激活集合时只重算可声明工具，不抹掉它。所有 `pi_work_*` 平台能力工具与 `web_search` / `web_fetch` 都是 `deferred` 档的按需工具（ADR-0176、ADR-0177）。
 _Avoid_: 叫它「延迟工具」「deferred 工具」（那只是其中一档曝光）；把它说成未激活时会占系统提示（它恰恰是不占声明量的那侧）
 
 **自定义工具（Custom Tool）**：
 在 Pi Work 代码中实现、暴露给 pi agent 的工具。
 _Avoid_: 把它当成历史遗留命名
-
-**子代理专用工具（Subagent-only tool）**：
-仅子代理会话可选择和使用的工具，对所有子代理档案开放选择；普通会话与定时任务会话不可启用。
-_Avoid_: 把它当作某个子代理档案独占的工具；把普通会话界面隐藏当作使用范围限制
 
 **交互闸门（Interaction gate）**：
 agent 的一步停下来等用户做一个决定的那个状态，只有一个形态：批准一次升级。决定是一个闭集（允许一次 / 本会话都按该档 / 拒绝 / 取消 / 不可用），除前两者外一律当作拒绝：载荷不在词表里、没有审批者、审批者出错都落到「不可用」。闸门自己不留记忆，放宽留不留得住由决定的结算方式定——**一次性升级**只活这次调用，**会话级升级**写会话策略。被回答、超时或会话销毁都会让它作废。提问不在这条线上，它不等人，见**提问卡片**。

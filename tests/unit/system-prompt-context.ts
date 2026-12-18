@@ -14,7 +14,6 @@ export function promptContext(overrides: Partial<SystemPromptSessionContext> = {
     channel: "default",
     sandboxPolicy: sandboxPolicyIn("read-only"),
     sessionHasTool: () => false,
-    webGuidance: false,
     memoryBlock: null,
     visualReplies: false,
     overrideText: null,

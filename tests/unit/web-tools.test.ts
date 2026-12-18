@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createWebFetchTool, createWebSearchTool, subagentWebTools } from "@/lib/server/web-tools";
+import { createWebFetchTool, createWebSearchTool, webTools } from "@/lib/server/web-tools";
 import {
   WEB_FETCH_MAX_CHARS,
   WEB_FETCH_TOOL_NAME,
@@ -183,11 +183,10 @@ describe("web tools", () => {
     expect(textOf(result)).toBe("# Page\n\nshort");
   });
 
-  it("registers the web tools only for the subagent source", () => {
-    const names = (source: "user" | "scheduled" | "subagent") => subagentWebTools(source).map((tool) => tool.name);
-
-    expect(names("user")).toEqual([]);
-    expect(names("scheduled")).toEqual([]);
-    expect(names("subagent")).toEqual([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]);
+  it("registers both web tools as deferred tools for every session", () => {
+    expect(webTools.map((tool) => tool.name)).toEqual([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]);
+    for (const tool of webTools) {
+      expect(tool.exposure).toBe("deferred");
+    }
   });
 });
