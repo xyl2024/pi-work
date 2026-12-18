@@ -81,6 +81,7 @@ import {
   type SystemPromptSessionContext,
 } from "./system-prompt/segments";
 import { runSystemPromptPipeline } from "./system-prompt/pipeline";
+import { projectSystemPromptMessages } from "./system-prompt/projection";
 import { forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
 import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
 import { applyPiWorkSkillsPolicy, resolvePiWorkSkillsPolicy } from "./system-prompt/skills";
@@ -1179,12 +1180,10 @@ export async function startRpcSession(
       skillsOverride: (base) => applyPiWorkSkillsPolicy(base, skillsPolicy),
       extensionFactories: [
         ...builtinExtensionFactories(),
-        (pi: {
-          on: (
-            event: "before_agent_start",
-            handler: (event: { systemPrompt: string }) => { systemPrompt: string },
-          ) => void;
-        }) => {
+        (pi) => {
+          pi.on("context_with_system", (event, ctx) => ({
+            messages: projectSystemPromptMessages(event.messages, ctx.getSystemPrompt()),
+          }));
           pi.on("before_agent_start", (event) => {
             const wrapper = wrapperRef.current;
             return {
