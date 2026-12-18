@@ -386,7 +386,3 @@ export function stripDefaultSystemPromptSections(prompt: string): string {
   }
   return out.trim();
 }
-
-export function stripPiDocumentationSection(prompt: string): string {
-  return dropSystemPromptSection(prompt, "docs").trimStart();
-}

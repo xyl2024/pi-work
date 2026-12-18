@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoadSkillsResult, Skill } from "@earendil-works/pi-coding-agent";
+import type { Skill } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
-import { applyPiWorkSkillsPolicy, resolvePiWorkSkillsPolicy } from "@/lib/server/system-prompt/skills";
+import { filterPiWorkSkills } from "@/lib/server/system-prompt/skills";
 
 const created: string[] = [];
 
@@ -31,47 +31,29 @@ function writePiWorkSkill(dir: string, name: string): string {
   return filePath;
 }
 
-function baseResult(skills: Skill[]): LoadSkillsResult {
-  return { skills, diagnostics: [] };
-}
-
-describe("system prompt skills policy", () => {
-  it("disables skills on prefix and override channels and clears the base list", () => {
-    const disabled = resolvePiWorkSkillsPolicy({
-      systemPromptPrefix: "PREFIX",
-      systemPromptOverride: null,
-      disabledSkillPaths: new Set(),
-    });
-    const override = resolvePiWorkSkillsPolicy({
-      systemPromptPrefix: null,
-      systemPromptOverride: "OVERRIDE",
-      disabledSkillPaths: new Set(),
-    });
-
-    expect(disabled.enabled).toBe(false);
-    expect(override.enabled).toBe(false);
-    expect(applyPiWorkSkillsPolicy(baseResult([skill("base", "/base/SKILL.md")]), disabled).skills).toEqual([]);
-  });
-
-  it("merges pi-work skills and drops disabled paths on the default channel", () => {
+describe("system prompt skills filtering", () => {
+  it("merges pi-work skills and drops disabled paths", () => {
     const dir = mkdtempSync(join(tmpdir(), "pi-work-skills-policy-"));
     created.push(dir);
     process.env.PI_WORK_DATA_DIR = dir;
     const piWorkSkillPath = writePiWorkSkill(dir, "demo");
     const disabledPath = "/base/disabled/SKILL.md";
-    const policy = resolvePiWorkSkillsPolicy({
-      systemPromptPrefix: null,
-      systemPromptOverride: null,
-      disabledSkillPaths: new Set([disabledPath]),
-    });
 
-    expect(policy.enabled).toBe(true);
-    const result = applyPiWorkSkillsPolicy(
-      baseResult([skill("base", "/base/SKILL.md"), skill("disabled", disabledPath)]),
-      policy,
+    const skills = filterPiWorkSkills(
+      [skill("base", "/base/SKILL.md"), skill("disabled", disabledPath)],
+      new Set([disabledPath]),
     );
 
-    expect(result.skills.map((item) => item.name)).toEqual(["base", "demo"]);
-    expect(result.skills.find((item) => item.name === "demo")?.filePath).toBe(piWorkSkillPath);
+    expect(skills.map((item) => item.name)).toEqual(["base", "demo"]);
+    expect(skills.find((item) => item.name === "demo")?.filePath).toBe(piWorkSkillPath);
+  });
+
+  it("filters disabled pi-work skills too", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pi-work-skills-policy-"));
+    created.push(dir);
+    process.env.PI_WORK_DATA_DIR = dir;
+    const piWorkSkillPath = writePiWorkSkill(dir, "demo");
+
+    expect(filterPiWorkSkills([], new Set([piWorkSkillPath]))).toEqual([]);
   });
 });

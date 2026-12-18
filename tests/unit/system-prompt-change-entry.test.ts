@@ -5,8 +5,10 @@ import path from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { runSystemPromptPipeline } from "@/lib/server/system-prompt/pipeline";
-import { forgetSystemPromptChangeBaseline } from "@/lib/server/system-prompt/change-detection";
+import {
+  detectSystemPromptChange,
+  forgetSystemPromptChangeBaseline,
+} from "@/lib/server/system-prompt/change-detection";
 import { activePathHasSystemPromptChangeEntry } from "@/lib/server/sessions/reader";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import {
@@ -73,28 +75,21 @@ describe("system_prompt_change entry on disk", () => {
     const sessionId = sm.getSessionId();
     const entries: SystemPromptChangeEntryData[] = [];
     const prompt = `<tools>\n- read: Read\n</tools>\n\n<addendum>\n${PI_WORK_ROLE_PROMPT_BLOCK}\n</addendum>`;
-    const structured = [{ id: "role" as const, text: PI_WORK_ROLE_PROMPT_BLOCK }];
+    const structured = [{ id: "role" as const, labelKey: "Role", mono: false, text: PI_WORK_ROLE_PROMPT_BLOCK }];
 
-    const run = (systemPrompt: string) =>
-      runSystemPromptPipeline({
-        systemPrompt,
+    const run = (systemPrompt: string) => {
+      const entry = detectSystemPromptChange({
+        sessionId,
         channel: "default",
-        prefix: null,
-        override: null,
-        stripDefaultSections: false,
-        piDocsManaged: false,
-        piDocsEnabled: () => true,
         language: "en",
-        changeDetection: {
-          sessionId,
-          structuredSegments: structured,
-          hasExistingEntry: () => sm.getEntries().some(isChangeEntry),
-          appendEntry: (data) => {
-            entries.push(data);
-            sm.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, data);
-          },
-        },
+        finalSystemPrompt: systemPrompt,
+        structured,
+        hasExistingEntry: () => sm.getEntries().some(isChangeEntry),
       });
+      if (!entry) return;
+      entries.push(entry);
+      sm.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
+    };
 
     run(prompt);
     run(prompt);
@@ -138,22 +133,15 @@ describe("system_prompt_change entry on disk", () => {
 
     const collect = (sessionId: string) => {
       const entries: SystemPromptChangeEntryData[] = [];
-      runSystemPromptPipeline({
-        systemPrompt: `<tools>\n- read: Read\n</tools>`,
+      const entry = detectSystemPromptChange({
+        sessionId,
         channel: "default",
-        prefix: null,
-        override: null,
-        stripDefaultSections: false,
-        piDocsManaged: false,
-        piDocsEnabled: () => true,
         language: "en",
-        changeDetection: {
-          sessionId,
-          structuredSegments: [],
-          hasExistingEntry: () => activePathHasSystemPromptChangeEntry(sm),
-          appendEntry: (data) => entries.push(data),
-        },
+        finalSystemPrompt: `<tools>\n- read: Read\n</tools>`,
+        structured: [],
+        hasExistingEntry: () => activePathHasSystemPromptChangeEntry(sm),
       });
+      if (entry) entries.push(entry);
       forgetSystemPromptChangeBaseline(sessionId);
       return entries;
     };

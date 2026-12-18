@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { piWorkUiReplyChoice, piWorkUiReplyConfirm, PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
 import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
-import { renderAppendSystemPrompt } from "@/lib/server/system-prompt/segments";
+import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock } from "@/lib/server/web-tool-guidance";
-import { hasTools, promptContext, READ_ONLY_SANDBOX } from "./system-prompt-context";
+import { READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 
 describe("pi-work-ui replies", () => {
   it("builds a choice reply", () => {
@@ -35,34 +35,42 @@ describe("pi-work-ui replies", () => {
 });
 
 describe("visual replies prompt injection", () => {
-  it("appends the ui block last for default sessions", () => {
-    const out = renderAppendSystemPrompt(
-      promptContext({
-        sessionHasTool: hasTools([PI_WORK_UI_TOOL_NAME]),
-        visualReplies: true,
+  const prompt = (visualReplies: boolean) =>
+    renderRequestSystemPrompt(
+      { channel: "default" },
+      {
+        cwd: "/work/project",
+        toolNames: [PI_WORK_UI_TOOL_NAME],
+        sandboxPolicy: sandboxPolicyIn("read-only"),
         memoryBlock: "memory",
-      }),
-      ["base"],
-    );
-    expect(out).toEqual([
-      PI_WORK_ROLE_PROMPT_BLOCK,
-      "base",
-      READ_ONLY_SANDBOX,
-      "memory",
-      PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+        visualReplies,
+        language: "en",
+        piDocsEnabled: false,
+        appendBase: ["base"],
+      },
+    )
+      .segments.filter((segment) =>
+        ["role", "append-system", "sandbox", "memory", "visual-replies"].includes(segment.id),
+      )
+      .map((segment) => ({ id: segment.id, text: segment.text }));
+
+  it("appends the ui block last for default sessions", () => {
+    expect(prompt(true)).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "append-system", text: "base" },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "memory", text: "memory" },
+      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 
   it("omits the ui block when disabled", () => {
-    const out = renderAppendSystemPrompt(
-      promptContext({
-        sessionHasTool: hasTools([PI_WORK_UI_TOOL_NAME]),
-        visualReplies: false,
-        memoryBlock: "memory",
-      }),
-      ["base"],
-    );
-    expect(out).toEqual([PI_WORK_ROLE_PROMPT_BLOCK, "base", READ_ONLY_SANDBOX, "memory"]);
+    expect(prompt(false)).toEqual([
+      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
+      { id: "append-system", text: "base" },
+      { id: "sandbox", text: READ_ONLY_SANDBOX },
+      { id: "memory", text: "memory" },
+    ]);
   });
 
   it("omits the ui block when the tool is not in the session", () => {
@@ -79,7 +87,6 @@ describe("visual replies prompt injection", () => {
     expect(block).toContain("`pi_work_ui` tool");
   });
 });
-
 describe("pi_work_ui tool prompt block", () => {
   const block = PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK;
 
