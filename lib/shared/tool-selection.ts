@@ -159,6 +159,30 @@ export function declarableToolNames(tools: readonly { name: string; exposure?: s
   return tools.filter(isDeclarableTool).map((tool) => tool.name);
 }
 
+export function isRetainableTool(tool: { exposure?: string }): boolean {
+  return tool.exposure === "codemode" || tool.exposure === "deferred";
+}
+
+export function mergeActiveToolNames(
+  selection: ToolSelection,
+  tools: readonly { name: string; exposure?: string }[],
+  activeNames: readonly string[],
+): string[] {
+  const declarableSet = new Set(declarableToolNames(tools));
+  const selected =
+    selection === "all"
+      ? [...declarableSet]
+      : (
+          expandToolSelection(
+            selection,
+            tools.map((tool) => tool.name),
+          ) as string[]
+        ).filter((name) => declarableSet.has(name));
+  const retainable = new Set(tools.filter(isRetainableTool).map((tool) => tool.name));
+  const retained = activeNames.filter((name) => retainable.has(name));
+  return [...selected, ...retained];
+}
+
 export function expandToolSelection(selection: ToolSelection, allToolNames: readonly string[]): ToolSelection {
   if (selection === "all") return "all";
   return expandToolPatterns(selection, allToolNames);

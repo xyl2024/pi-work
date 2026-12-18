@@ -36,6 +36,7 @@ export function createFakeAgentSession(
     contextUsage?: ContextUsage;
     rejectPrompts?: string;
     tools?: ToolInfo[];
+    activeToolNames?: string[];
   } = {},
 ): FakeAgentSession {
   const listeners = new Set<(event: unknown) => void>();
@@ -43,7 +44,7 @@ export function createFakeAgentSession(
   const actions: string[] = [];
   const tools = options.tools ?? FAKE_TOOLS;
   let systemPromptRebuilds = 0;
-  let activeTools: string[] = tools.map((tool) => tool.name);
+  let activeTools: string[] = options.activeToolNames ?? tools.map((tool) => tool.name);
   let contextUsage = options.contextUsage;
   let model: { id: string; provider: string } = FAKE_MODELS[0];
   let promptFailure = options.rejectPrompts;

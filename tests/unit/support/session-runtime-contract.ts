@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ContextUsage } from "@/lib/shared/session-runtime-state";
 import type { SessionEvent, SessionEventMessage } from "@/lib/shared/session-events";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
+import type { ToolInfo } from "@/lib/shared/types";
 import type { GateOutcome, PermissionGateRequest } from "@/lib/server/interaction-gates";
 import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
@@ -11,16 +12,24 @@ import { readSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { createSubagentTaskManager, setSubagentTaskManagerForTests } from "@/lib/server/subagent-tasks";
 import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./subagent-runtime";
 
+export interface SessionRuntimeProbeOptions {
+  tools?: ToolInfo[];
+  activeToolNames?: string[];
+}
+
 export interface SessionRuntimeProbe {
   runtime: SessionRuntime;
   push(event: SessionEvent): void;
   setContextUsage(usage: ContextUsage | undefined): void;
   actions(): string[];
+  activeToolNames(): string[];
   openPermissionGate(request: PermissionGateRequest): Promise<GateOutcome>;
   askQuestion(toolCallId: string, questions: AskUserQuestion[]): void;
 }
 
-export type SessionRuntimeContractFactory = () => SessionRuntimeProbe | Promise<SessionRuntimeProbe>;
+export type SessionRuntimeContractFactory = (
+  options?: SessionRuntimeProbeOptions,
+) => SessionRuntimeProbe | Promise<SessionRuntimeProbe>;
 
 const USAGE_A: ContextUsage = { percent: 10, contextWindow: 1000, tokens: 100 };
 const USAGE_B: ContextUsage = { percent: 20, contextWindow: 1000, tokens: 200 };
@@ -112,7 +121,7 @@ function oneTurn(): SessionEvent[] {
 }
 
 export function runSessionRuntimeContractTests(name: string, factory: SessionRuntimeContractFactory): void {
-  const take = async (): Promise<SessionRuntimeProbe> => await factory();
+  const take = async (options?: SessionRuntimeProbeOptions): Promise<SessionRuntimeProbe> => await factory(options);
 
   describe(`${name} session runtime contract`, () => {
     it("reports itself alive until it is destroyed", async () => {
@@ -537,6 +546,87 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       const { runtime } = await take();
       await runtime.send({ type: "set_tools", toolNames: ["read"] });
       expect(readSessionToolSelection(runtime.sessionId)).toEqual(["read"]);
+    });
+
+    it("keeps an active deferred tool while recalculating the declarable tools", async () => {
+      const deferred: ToolInfo = {
+        name: "tool_search_loaded",
+        description: "loaded on demand",
+        parameters: {},
+        exposure: "deferred",
+      };
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
+          { name: "codemode", description: "run a script", parameters: {}, exposure: "model-only" },
+          deferred,
+        ],
+        activeToolNames: ["bash", "read", "codemode", "tool_search_loaded"],
+      });
+
+      await probe.runtime.send({ type: "set_tools", toolNames: ["bash"] });
+
+      expect(probe.activeToolNames()).toEqual(["bash", "tool_search_loaded"]);
+    });
+
+    it("keeps an active codemode-exposure tool across a sandbox mode change", async () => {
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "lazy_worker", description: "runs scripts", parameters: {}, exposure: "codemode" },
+        ],
+        activeToolNames: ["bash", "lazy_worker"],
+      });
+
+      await probe.runtime.send({ type: "set_sandbox_mode", mode: "full-access" });
+
+      expect(probe.activeToolNames()).toEqual(["bash", "lazy_worker"]);
+    });
+
+    it("keeps an active deferred tool across a tree jump", async () => {
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
+          { name: "tool_search_loaded", description: "loaded on demand", parameters: {}, exposure: "deferred" },
+        ],
+        activeToolNames: ["bash", "read", "tool_search_loaded"],
+      });
+      await probe.runtime.send({ type: "set_tools", toolNames: ["read"] });
+
+      await probe.runtime.send({ type: "navigate_tree", targetId: "entry-1" });
+
+      expect(probe.activeToolNames()).toEqual(["read", "tool_search_loaded"]);
+    });
+
+    it("leaves the active tools untouched by on-demand tools that were never loaded", async () => {
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
+          { name: "tool_search_loaded", description: "loaded on demand", parameters: {}, exposure: "deferred" },
+        ],
+        activeToolNames: ["bash", "read"],
+      });
+
+      await probe.runtime.send({ type: "set_tools", toolNames: ["bash"] });
+
+      expect(probe.activeToolNames()).toEqual(["bash"]);
+    });
+
+    it("drops an active tool whose exposure is hidden", async () => {
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "secret", description: "hidden", parameters: {}, exposure: "hidden" },
+        ],
+        activeToolNames: ["bash", "secret"],
+      });
+
+      await probe.runtime.send({ type: "set_tools", toolNames: "all" });
+
+      expect(probe.activeToolNames()).toEqual(["bash"]);
     });
 
     it("switches the sandbox mode, announces it and persists it", async () => {
