@@ -40,8 +40,9 @@ export const celebrateTool = defineTool<typeof CelebrateParams, CelebrateDetails
   name: CELEBRATE_TOOL_NAME,
   label: "Celebrate",
   description:
-    "Play a celebration animation in the Pi Work UI: confetti rain, party cannons, or both at once. Purely visual — call it and keep going; it does not block your work.",
+    "Play a celebration animation in the Pi Work UI: confetti rain, party cannons, or both at once. Purely visual — call it and keep going; it does not block your work. Search terms: celebrate, celebration, confetti, party, cannon, animation, 庆祝, 彩带, 礼花, 撒花.",
   parameters: CelebrateParams,
+  exposure: "deferred",
   executionMode: "sequential",
   promptSnippet: "Play a confetti/cannon celebration animation in the UI.",
   async execute(_toolCallId, params) {

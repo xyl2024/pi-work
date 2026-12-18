@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAgentHost } from "@/lib/server/agent-host/host";
 import { listDeclarableTools } from "@/lib/server/tool-catalog";
+import { celebrateTool } from "@/lib/server/celebrate-tool";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 
 const mocks = vi.hoisted(() => ({
@@ -40,6 +41,14 @@ describe("declarable tool catalog", () => {
       const tools = names(listDeclarableTools({ cwd: process.cwd(), source }));
       expect(tools).not.toContain("web_search");
       expect(tools).not.toContain("web_fetch");
+    }
+  });
+
+  it("keeps celebrate deferred so it only enters through tool_search", () => {
+    expect(celebrateTool.exposure).toBe("deferred");
+    expect(celebrateTool.description).toContain("Search terms:");
+    for (const source of ["user", "scheduled", "subagent"] as const) {
+      expect(names(listDeclarableTools({ cwd: process.cwd(), source }))).not.toContain("celebrate");
     }
   });
 
