@@ -236,6 +236,7 @@ export const AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS = [
   "set_tools",
   "set_sandbox_mode",
   "set_auto_retry",
+  "prompt_injection",
 ] as const;
 
 export const AGENT_HOST_LOCAL_SEND_COMMANDS = ["emit_tree_update"] as const;

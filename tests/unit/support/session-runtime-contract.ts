@@ -235,6 +235,25 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       ]);
     });
 
+    it("runs prompt injection actions through the same session command channel", async () => {
+      const { runtime } = await take();
+      expect(
+        await runtime.send({
+          type: "prompt_injection",
+          action: "register",
+          id: "note",
+          text: "note text",
+          scope: "request",
+          source: "ui",
+        }),
+      ).toMatchObject({ ok: true, action: "register", id: "note", scope: "request" });
+      expect(await runtime.send({ type: "prompt_injection", action: "list" })).toMatchObject({
+        ok: true,
+        action: "list",
+        entries: [{ id: "note", scope: "request" }],
+      });
+    });
+
     it("answers the session state after a state query", async () => {
       const { runtime } = await take();
       const state = (await runtime.send({ type: "get_state" })) as {
