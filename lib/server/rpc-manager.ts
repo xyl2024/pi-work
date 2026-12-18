@@ -81,6 +81,16 @@ import { loadAppendSystemPromptBase } from "./system-prompt/append-base";
 import { loadProjectContextFiles } from "./system-prompt/project-context";
 import { renderRequestSystemPrompt, type SystemPromptChannelOptions } from "./system-prompt/request";
 import type { SystemPromptChannel } from "./system-prompt/renderer";
+import {
+  createPromptInjectionState,
+  persistentPromptInjectionsFromBranch,
+  promptInjectionsToRender,
+  type PromptInjectionClearFilter,
+  type PromptInjectionRegistration,
+  type PromptInjectionState,
+} from "./system-prompt/injections";
+import type { PromptInjectionEntry } from "../shared/system-prompt-injections";
+import { SYSTEM_PROMPT_INJECTION_ENTRY_TYPE } from "../shared/system-prompt-injections";
 import { piWorkTools } from "./self-tools/pi-work-tools";
 import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
@@ -151,6 +161,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private _sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY;
   private readonly systemPromptProvider?: () => string;
   private readonly background: boolean;
+  private readonly promptInjections: PromptInjectionState;
   readonly executionOwnership: ExecutionOwnership;
   private readonly persistsSessionConfig: boolean;
   private readonly skillSources: readonly SkillSource[];
@@ -186,6 +197,19 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.persistsSessionConfig = this.executionOwnership === "session";
     this.skillSources = options.skillSources ?? [];
     this.allowedToolNames = options.allowedToolNames;
+    this.promptInjections = createPromptInjectionState({
+      persist: (entry) => {
+        try {
+          this.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_INJECTION_ENTRY_TYPE, entry);
+        } catch (error) {
+          log.warn("failed to persist prompt injection", { sessionId: this.sessionId, error: String(error) });
+        }
+      },
+    });
+    const branchSource = this.inner.sessionManager as { getBranch?: () => readonly unknown[] };
+    if (typeof branchSource.getBranch === "function") {
+      this.promptInjections.restorePersistent(persistentPromptInjectionsFromBranch(branchSource.getBranch()));
+    }
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       sandboxPolicy: () => this._sandboxPolicy,
@@ -308,6 +332,26 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.inner.sessionManager.appendCustomEntry(customType, data);
   }
 
+  registerPromptInjection(input: PromptInjectionRegistration): PromptInjectionEntry {
+    return this.promptInjections.register(input);
+  }
+
+  revokePromptInjection(id: string): PromptInjectionEntry | null {
+    return this.promptInjections.revoke(id);
+  }
+
+  clearPromptInjections(filter?: PromptInjectionClearFilter): PromptInjectionEntry[] {
+    return this.promptInjections.clear(filter);
+  }
+
+  listPromptInjections(): PromptInjectionEntry[] {
+    return this.promptInjections.list();
+  }
+
+  endRequestPromptInjections(): PromptInjectionEntry[] {
+    return this.promptInjections.endRequest();
+  }
+
   async rename(name: string): Promise<void> {
     this.appendSessionInfo(name);
   }
@@ -341,6 +385,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       this.updateRunningState(event);
       this.resetIdleTimer();
       if (event.type === "agent_end") {
+        this.promptInjections.endRun();
         this.logEmptyTerminalReply(event);
         this.scheduleContextCompositionRefresh();
       }
@@ -1161,6 +1206,7 @@ export async function startRpcSession(
         piDocsEnabled: cfg.piDocsEnabled,
         appendBase:
           promptChannel === "default" && cfg.appendEnabled ? loadAppendSystemPromptBase({ cwd, agentDir }) : [],
+        injections: promptInjectionsToRender(wrapperRef.current?.listPromptInjections() ?? []),
         hidePromptWhenNoTools: effectiveToolNames !== "all",
       });
       return { ...rendered, language: cfg.language };
@@ -1177,6 +1223,7 @@ export async function startRpcSession(
             const rendered = renderCurrentPrompt(toolNames);
             const wrapper = wrapperRef.current;
             if (wrapper) {
+              wrapper.endRequestPromptInjections();
               try {
                 const entry = detectSystemPromptChange({
                   sessionId: wrapper.sessionId,

@@ -75,6 +75,7 @@ export interface SystemPromptRenderedSegment {
   labelKey: string;
   mono: boolean;
   text: string;
+  translate?: boolean;
 }
 
 export interface SystemPromptRenderResult {
@@ -243,6 +244,7 @@ function finishPrompt(
       labelKey: segment.labelKey,
       mono: segment.mono,
       text: segment.text,
+      translate: false,
     });
   }
   const parts = [translatedPrompt, ...injectionParts].filter((part) => part.length > 0);
