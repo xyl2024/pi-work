@@ -8,6 +8,7 @@ import {
   SYSTEM_PROMPT_SEGMENT_LABEL_KEYS,
 } from "../../shared/system-prompt-segments";
 import type { SystemPromptSegmentId } from "../../shared/system-prompt-segments";
+import { promptInjectionSectionName } from "../../shared/system-prompt-injections";
 import type { ResolvedSandboxPolicy } from "../sandbox/policy";
 import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
 import { translateSystemPrompt, type PromptLanguage } from "../system-prompt-i18n";
@@ -76,6 +77,7 @@ export interface SystemPromptRenderedSegment {
   mono: boolean;
   text: string;
   translate?: boolean;
+  injection?: boolean;
 }
 
 export interface SystemPromptRenderResult {
@@ -148,8 +150,7 @@ function addendumSegments(input: SystemPromptRenderInput, declaredTools: readonl
 }
 
 function injectionName(id: string): string {
-  const normalized = id.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-  return `injected_${normalized}`;
+  return promptInjectionSectionName(id);
 }
 
 export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPromptRenderResult {
@@ -245,6 +246,7 @@ function finishPrompt(
       mono: segment.mono,
       text: segment.text,
       translate: false,
+      injection: true,
     });
   }
   const parts = [translatedPrompt, ...injectionParts].filter((part) => part.length > 0);

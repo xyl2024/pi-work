@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { FileText } from "lucide-react";
+import { requestContextSegmentFocus } from "@/hooks/contextSegmentFocusStore";
+import { openPanelView } from "@/lib/client/panel-view-opener";
 import { useI18n } from "@/hooks/useI18n";
 import type { SystemPromptSegmentChange } from "@/lib/shared/system-prompt-segments";
 import type { SystemPromptChange } from "@/lib/shared/types";
@@ -49,6 +51,10 @@ export function SystemPromptChangeBlock({ change, spacing = 16, sessionId }: Pro
   const summary = initial
     ? t("All {n} segments", { n: segments.length })
     : segments.map((segment) => `${t(segment.labelKey)} ${t(STATUS_LABEL_KEYS[segment.status])}`).join(" · ");
+  const jumpToSegment = (segmentId: string) => {
+    requestContextSegmentFocus(segmentId);
+    openPanelView("context");
+  };
 
   return (
     <CollapsibleRow
@@ -75,7 +81,25 @@ export function SystemPromptChangeBlock({ change, spacing = 16, sessionId }: Pro
       <FileText size={13} aria-hidden style={{ flexShrink: 0, color: "var(--text-dim)" }} />
       <span style={{ flexShrink: 0, fontWeight: 500 }}>{t("System prompt updated")}</span>
       {channel === "override" && <span className={styles.note}>{t("Overridden")}</span>}
-      {summary !== "" && <ToolCallSummary text={summary} overflow="start" title={summary} />}
+      {!initial && segments.some((segment) => segment.injection) ? (
+        <span className={styles.summary}>
+          {segments.map((segment, index) => (
+            <Fragment key={segment.id}>
+              {index > 0 && " · "}
+              {segment.injection ? (
+                <button type="button" className={styles.segmentLink} onClick={() => jumpToSegment(segment.id)}>
+                  {t(segment.labelKey)}
+                </button>
+              ) : (
+                t(segment.labelKey)
+              )}{" "}
+              {t(STATUS_LABEL_KEYS[segment.status])}
+            </Fragment>
+          ))}
+        </span>
+      ) : (
+        summary !== "" && <ToolCallSummary text={summary} overflow="start" title={summary} />
+      )}
     </CollapsibleRow>
   );
 }

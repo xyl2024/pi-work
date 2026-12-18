@@ -16,7 +16,14 @@ import {
 import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projection";
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
-import { SYSTEM_PROMPT_INJECTION_ENTRY_TYPE, promptInjectionLabelKey } from "@/lib/shared/system-prompt-injections";
+import { buildSessionContext } from "@/lib/server/sessions/reader";
+import {
+  SYSTEM_PROMPT_INJECTION_ENTRY_TYPE,
+  promptInjectionLabelKey,
+  promptInjectionSectionName,
+} from "@/lib/shared/system-prompt-injections";
+import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE } from "@/lib/shared/system-prompt-change";
+import { buildSystemPromptSnapshot, diffSystemPromptSnapshotSegments } from "@/lib/shared/system-prompt-segments";
 import { createFakeAgentSession } from "./support/fake-agent-session";
 import { sandboxPolicyIn } from "./system-prompt-context";
 
@@ -297,21 +304,103 @@ describe("prompt injection rendering, projection and change detection", () => {
       id: "reminder",
       labelKey: "tool:reminder",
       mono: false,
+      injection: true,
       status: "added",
     });
 
     state.register({ id: "reminder", text: "SECOND", scope: "session", source: "tool" });
     const updated = run();
     expect(updated.entry!.segments).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, status: "updated" },
+      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "updated" },
     ]);
 
     state.revoke("reminder");
     const removed = run();
     expect(removed.entry!.segments).toEqual([
-      { id: "reminder", labelKey: "tool:reminder", mono: false, status: "removed" },
+      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "removed" },
     ]);
     forgetSystemPromptChangeBaseline(sessionId);
+  });
+
+  it("reports removed when a request-scoped injection expires and stays silent when nothing changes", () => {
+    const sessionId = randomUUID();
+    const state = createPromptInjectionState({ now: () => 1 });
+
+    const run = () => {
+      const rendered = render(state);
+      return detectSystemPromptChange({
+        sessionId,
+        channel: "default",
+        language: "en",
+        finalSystemPrompt: rendered.text,
+        structured: rendered.segments,
+        hasExistingEntry: () => false,
+      });
+    };
+
+    expect(run()!.initial).toBe(true);
+    state.register({ id: "reminder", text: "ONCE", scope: "request", source: "tool" });
+
+    const added = run();
+    expect(added!.segments).toEqual([
+      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "added" },
+    ]);
+    expect(run()).toBeNull();
+
+    state.endRequest();
+    const removed = run();
+    expect(removed!.segments).toEqual([
+      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "removed" },
+    ]);
+    expect(run()).toBeNull();
+    forgetSystemPromptChangeBaseline(sessionId);
+  });
+});
+
+describe("prompt injection snapshot diff", () => {
+  const BASE = "Pi base prompt";
+
+  function snapshot(injections: ReadonlyArray<{ id: string; text: string; source: string }>) {
+    const wrapped = injections.map(
+      ({ id, text }) => `<${promptInjectionSectionName(id)}>\n${text}\n</${promptInjectionSectionName(id)}>`,
+    );
+    const systemPrompt = wrapped.length > 0 ? `${BASE}\n\n${wrapped.join("\n\n")}` : BASE;
+    return buildSystemPromptSnapshot(systemPrompt, [
+      { id: "base", labelKey: "Pi base prompt", mono: false, text: BASE },
+      ...injections.map(({ id, text, source }) => ({
+        id,
+        labelKey: promptInjectionLabelKey({ id, source }),
+        mono: false,
+        injection: true,
+        text,
+      })),
+    ]);
+  }
+
+  it("reports an added, updated and removed injection segment under the shared source:id vocabulary", () => {
+    const initial = snapshot([{ id: "reminder", text: "FIRST", source: "tool" }]);
+
+    expect(
+      diffSystemPromptSnapshotSegments(
+        initial,
+        snapshot([
+          { id: "reminder", text: "FIRST", source: "tool" },
+          { id: "hint", text: "SECOND", source: "ui" },
+        ]),
+      ),
+    ).toEqual([{ id: "hint", labelKey: "ui:hint", mono: false, injection: true, status: "added" }]);
+    expect(
+      diffSystemPromptSnapshotSegments(initial, snapshot([{ id: "reminder", text: "CHANGED", source: "tool" }])),
+    ).toEqual([{ id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "updated" }]);
+    expect(diffSystemPromptSnapshotSegments(initial, snapshot([]))).toEqual([
+      { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "removed" },
+    ]);
+  });
+
+  it("reports nothing when the injection snapshot is unchanged", () => {
+    const one = snapshot([{ id: "reminder", text: "FIRST", source: "tool" }]);
+    const two = snapshot([{ id: "reminder", text: "FIRST", source: "tool" }]);
+    expect(diffSystemPromptSnapshotSegments(one, two)).toEqual([]);
   });
 });
 
@@ -345,5 +434,92 @@ describe("session wrapper prompt injection lifecycle", () => {
     const fakeReopened = createFakeAgentSession({ sessionId: reopened.getSessionId() });
     const next = new AgentSessionWrapper({ ...fakeReopened.inner, sessionManager: reopened }, "user", dir);
     expect(next.listPromptInjections().map((entry) => entry.id)).toEqual(["durable"]);
+  });
+
+  it("keeps persistent injections in the reloaded prompt, panel metadata and block, while non-persistent ones disappear", () => {
+    const dir = tempDir();
+    const sm = SessionManager.create(dir, dir);
+    sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1 } as never);
+    const state = createPromptInjectionState({
+      now: () => 7,
+      persist: (entry) => {
+        sm.appendCustomEntry(SYSTEM_PROMPT_INJECTION_ENTRY_TYPE, entry);
+      },
+    });
+    state.register({ id: "durable", text: "DURABLE", scope: "persistent", source: "tool" });
+    state.register({ id: "temporary", text: "TEMP", scope: "session", source: "ui" });
+    state.register({ id: "once", text: "ONCE", scope: "request", source: "ui" });
+
+    const renderFrom = (entries: ReturnType<typeof state.list>) =>
+      renderRequestSystemPrompt(
+        { channel: "default" },
+        {
+          cwd: "/work/project",
+          toolNames: ["read"],
+          skills: [],
+          contextFiles: [],
+          sandboxPolicy: sandboxPolicyIn("read-only"),
+          memoryBlock: null,
+          visualReplies: false,
+          language: "en",
+          piDocsEnabled: true,
+          appendBase: [],
+          injections: promptInjectionsToRender(entries),
+        },
+      );
+
+    const sessionId = randomUUID();
+    const first = renderFrom(state.list());
+    const entry = detectSystemPromptChange({
+      sessionId,
+      channel: "default",
+      language: "en",
+      finalSystemPrompt: first.text,
+      structured: first.segments,
+      hasExistingEntry: () => false,
+    });
+    expect(entry!.segments.filter((segment) => segment.injection).map((segment) => segment.id)).toEqual([
+      "durable",
+      "temporary",
+      "once",
+    ]);
+    sm.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
+    forgetSystemPromptChangeBaseline(sessionId);
+
+    const reopened = SessionManager.open(sm.getSessionFile()!);
+    const restored = persistentPromptInjectionsFromBranch(reopened.getBranch());
+    expect(restored.map((item) => item.id)).toEqual(["durable"]);
+    expect(promptInjectionsToRender(restored)).toEqual([{ id: "durable", text: "DURABLE", labelKey: "tool:durable" }]);
+
+    const reloaded = renderFrom(restored);
+    expect(reloaded.text).toContain("DURABLE");
+    expect(reloaded.text).not.toContain("TEMP");
+    expect(reloaded.text).not.toContain("ONCE");
+    expect(
+      reloaded.segments.filter((segment) => segment.injection).map((segment) => [segment.id, segment.labelKey]),
+    ).toEqual([["durable", "tool:durable"]]);
+
+    const blocks = reopened
+      .getEntries()
+      .filter((item) => (item as { customType?: string }).customType === SYSTEM_PROMPT_CHANGE_ENTRY_TYPE);
+    expect(blocks).toHaveLength(1);
+    const context = buildSessionContext(reopened.getEntries() as never, reopened.getLeafId());
+    expect(
+      context.systemPromptChanges?.[0]?.data.segments
+        .filter((segment) => segment.injection)
+        .map((segment) => segment.id),
+    ).toEqual(["durable", "temporary", "once"]);
+    const reloadSessionId = randomUUID();
+    expect(
+      detectSystemPromptChange({
+        sessionId: reloadSessionId,
+        channel: "default",
+        language: "en",
+        finalSystemPrompt: reloaded.text,
+        structured: reloaded.segments,
+        hasExistingEntry: () => true,
+      }),
+    ).toBeNull();
+    forgetSystemPromptChangeBaseline(reloadSessionId);
   });
 });

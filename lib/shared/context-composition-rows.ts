@@ -102,8 +102,9 @@ const PROMPT_FOCUS_TARGETS: Record<SystemPromptSegmentId, string> = {
   "visual-replies": "append",
 };
 
-export function contextPromptFocusTarget(segmentId: string): string | null {
+export function contextPromptFocusTarget(segmentId: string, injectionIds?: Iterable<string>): string | null {
   if (segmentId.startsWith("agents:")) return segmentId;
   if (segmentId.startsWith("base:")) return "base";
+  if (injectionIds && [...injectionIds].includes(segmentId)) return segmentId;
   return PROMPT_FOCUS_TARGETS[segmentId as SystemPromptSegmentId] ?? null;
 }

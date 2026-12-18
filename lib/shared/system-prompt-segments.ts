@@ -30,7 +30,7 @@ const SECTION_ANCHORS: Record<string, string> = {
   cwd: "cwd",
 };
 
-const SECTION_RE = /<(tools|rules|docs|addendum|memory|skills|cwd)>\n([\s\S]*?)\n<\/\1>/g;
+const SECTION_RE = /<(tools|rules|docs|addendum|memory|skills|cwd|injected_[a-z0-9_-]+)>\n([\s\S]*?)\n<\/\1>/g;
 
 const NESTED_MEMORY_RE = /<memory>\n([\s\S]*?)\n<\/memory>/;
 
@@ -115,7 +115,7 @@ export function splitBaseBlocks(text: string, offset = 0): BasePromptBlock[] {
     const body = match[2];
     const memory = match[1] === "addendum" ? NESTED_MEMORY_RE.exec(body) : null;
     if (!memory) {
-      const anchor = SECTION_ANCHORS[match[1]] ?? null;
+      const anchor = SECTION_ANCHORS[match[1]] ?? match[1];
       pushBlock(anchor, start, start + match[0].length, body);
       cursor = start + match[0].length;
       continue;
@@ -181,6 +181,7 @@ export interface SystemPromptSegmentRef {
   id: string;
   labelKey: string;
   mono: boolean;
+  injection?: boolean;
 }
 
 export interface SystemPromptSegmentChange extends SystemPromptSegmentRef {
@@ -192,6 +193,7 @@ export interface StructuredSystemPromptSegment {
   text: string;
   labelKey?: string;
   mono?: boolean;
+  injection?: boolean;
 }
 
 export interface SystemPromptSnapshotSegment extends SystemPromptSegmentRef {
@@ -226,7 +228,7 @@ export type SystemPromptSegmentId = keyof typeof SYSTEM_PROMPT_SEGMENT_LABEL_KEY
 const PI_BASE_SECTION_IDS = ["available-tools", "guidelines", "pi-docs"];
 
 const SECTION_WRAPPER_RE =
-  /<\/?(?:tools|rules|docs|addendum|memory|skills|cwd|project_context|project_instructions)(?:\s[^>]*)?>/g;
+  /<\/?(?:tools|rules|docs|addendum|memory|skills|cwd|project_context|project_instructions|injected_[a-z0-9_-]+)(?:\s[^>]*)?>/g;
 
 interface PromptSpan {
   start: number;
@@ -295,6 +297,7 @@ export function buildSystemPromptSnapshot(
         ...ref,
         labelKey: item.labelKey ?? ref.labelKey,
         mono: item.mono ?? ref.mono,
+        ...(item.injection ? { injection: true } : {}),
         text: normalized,
       },
     });
@@ -344,15 +347,24 @@ export function diffSystemPromptSnapshotSegments(
   const changes: SystemPromptSegmentChange[] = [];
   for (const segment of after) {
     const previous = beforeById.get(segment.id);
-    const ref = { id: segment.id, labelKey: segment.labelKey, mono: segment.mono };
+    const ref = snapshotSegmentRef(segment);
     if (previous === undefined) changes.push({ ...ref, status: "added" });
     else if (previous !== segment.text) changes.push({ ...ref, status: "updated" });
   }
   for (const segment of before) {
     if (afterIds.has(segment.id)) continue;
-    changes.push({ id: segment.id, labelKey: segment.labelKey, mono: segment.mono, status: "removed" });
+    changes.push({ ...snapshotSegmentRef(segment), status: "removed" });
   }
   return changes;
+}
+
+export function snapshotSegmentRef(segment: SystemPromptSnapshotSegment): SystemPromptSegmentRef {
+  return {
+    id: segment.id,
+    labelKey: segment.labelKey,
+    mono: segment.mono,
+    ...(segment.injection ? { injection: true } : {}),
+  };
 }
 
 export function listSystemPromptSegments(

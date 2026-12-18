@@ -25,6 +25,7 @@ function isSystemPromptSegmentChange(value: unknown): value is SystemPromptSegme
     typeof segment.id === "string" &&
     typeof segment.labelKey === "string" &&
     typeof segment.mono === "boolean" &&
+    (segment.injection === undefined || typeof segment.injection === "boolean") &&
     CHANGE_STATUSES.includes(segment.status as SystemPromptSegmentChangeStatus)
   );
 }

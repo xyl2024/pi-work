@@ -586,6 +586,26 @@ describe("buildTimelineDividers system prompt changes", () => {
     expect(placed?.kind === "system_prompt" ? placed.change.data : null).toEqual(diffData);
   });
 
+  it("projects injection segment changes in the same label vocabulary as the panel", () => {
+    const injectionData: SystemPromptChangeEntryData = {
+      version: 1,
+      initial: false,
+      channel: "default",
+      segments: [
+        { id: "reminder", labelKey: "tool:reminder", mono: false, injection: true, status: "added" },
+        { id: "hint", labelKey: "ui:hint", mono: false, injection: true, status: "updated" },
+        { id: "stale", labelKey: "tool:stale", mono: false, injection: true, status: "removed" },
+      ],
+    };
+    const divider = change("spc-injected", injectionData, "e3");
+    const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
+
+    expect(dividers.beforeVisible.get(2)).toEqual([{ kind: "system_prompt", change: divider }]);
+    expect(dividers.beforeVisible.get(2)?.[0]).toMatchObject({
+      change: { data: { segments: injectionData.segments } },
+    });
+  });
+
   it("keeps the override channel on the divider", () => {
     const divider = change("spc3", overrideData, "e3");
     const dividers = buildTimelineDividers({ timeline, entryIds, systemPromptChanges: [divider] });
