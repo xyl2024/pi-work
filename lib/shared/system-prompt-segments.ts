@@ -200,6 +200,7 @@ export const WHOLE_PROMPT_SEGMENT_ID = "prompt";
 
 export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS = {
   [WHOLE_PROMPT_SEGMENT_ID]: "System prompt",
+  prefix: "System prompt prefix",
   base: "Pi base prompt",
   "available-tools": "Available tools",
   guidelines: "Guidelines",

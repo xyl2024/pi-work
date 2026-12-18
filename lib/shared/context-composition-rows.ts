@@ -83,6 +83,7 @@ export function contextBucketRows(bucket: ContextCompositionBucket): ContextComp
 
 const PROMPT_FOCUS_TARGETS: Record<SystemPromptSegmentId, string> = {
   prompt: "base",
+  prefix: "base",
   base: "base",
   "available-tools": "available-tools",
   guidelines: "guidelines",
