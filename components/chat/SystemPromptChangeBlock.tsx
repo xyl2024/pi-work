@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { requestContextSegmentFocus } from "@/hooks/contextSegmentFocusStore";
+import { useEffect, useState } from "react";
+import { FileText } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
-import { openPanelView } from "@/lib/client/panel-view-opener";
 import type { SystemPromptSegmentChange } from "@/lib/shared/system-prompt-segments";
 import type { SystemPromptChange } from "@/lib/shared/types";
 import { CollapsibleRow } from "./message-view/CollapsibleRow";
 import { ToolCallSummary } from "./message-view/ToolCallSummary";
+import { ToolCodePanel } from "./message-view/ToolCodePanel";
+import { TOOL_TEXT_BODY_STYLE } from "./message-view/ToolTextBody";
 import styles from "./SystemPromptChangeBlock.module.css";
 
 interface Props {
   change: SystemPromptChange;
   spacing?: number;
+  sessionId?: string | null;
 }
 
 const STATUS_LABEL_KEYS: Record<SystemPromptSegmentChange["status"], string> = {
@@ -21,23 +23,32 @@ const STATUS_LABEL_KEYS: Record<SystemPromptSegmentChange["status"], string> = {
   removed: "Segment removed",
 };
 
-const STATUS_CLASSES: Record<SystemPromptSegmentChange["status"], string> = {
-  added: styles.added,
-  updated: styles.updated,
-  removed: styles.removed,
-};
-
-export function SystemPromptChangeBlock({ change, spacing = 16 }: Props) {
+export function SystemPromptChangeBlock({ change, spacing = 16, sessionId }: Props) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
-  const { initial, channel, segments } = change.data;
+  const [fallbackPrompt, setFallbackPrompt] = useState<string | null>(null);
+  const { initial, channel, segments, systemPrompt } = change.data;
+
+  useEffect(() => {
+    if (!expanded || systemPrompt !== undefined || fallbackPrompt !== null || !sessionId) return;
+    let cancelled = false;
+    fetch(`/api/agent/${encodeURIComponent(sessionId)}`)
+      .then((response) => response.json() as Promise<{ state?: { systemPrompt?: string } }>)
+      .then((data) => {
+        if (!cancelled) setFallbackPrompt(data.state?.systemPrompt ?? "");
+      })
+      .catch(() => {
+        if (!cancelled) setFallbackPrompt("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, systemPrompt, fallbackPrompt, sessionId]);
+
+  const promptText = systemPrompt ?? fallbackPrompt;
   const summary = initial
     ? t("All {n} segments", { n: segments.length })
-    : segments.map((segment) => t(segment.labelKey)).join(" · ");
-  const jumpToSegment = (segmentId: string) => {
-    requestContextSegmentFocus(segmentId);
-    openPanelView("context");
-  };
+    : segments.map((segment) => `${t(segment.labelKey)} ${t(STATUS_LABEL_KEYS[segment.status])}`).join(" · ");
 
   return (
     <CollapsibleRow
@@ -46,43 +57,22 @@ export function SystemPromptChangeBlock({ change, spacing = 16 }: Props) {
       style={{ marginBottom: spacing }}
       panel={
         <div className="collapsible-row-panel">
-          <div className={styles.segments}>
-            {segments.map((segment) => (
-              <div key={segment.id} className={styles.segmentRow}>
-                <button
-                  type="button"
-                  onClick={() => jumpToSegment(segment.id)}
-                  className={segment.mono ? `${styles.segmentButton} ${styles.mono}` : styles.segmentButton}
-                >
-                  {t(segment.labelKey)}
-                </button>
-                {!initial && (
-                  <span className={`${styles.status} ${STATUS_CLASSES[segment.status]}`}>
-                    {t(STATUS_LABEL_KEYS[segment.status])}
-                  </span>
-                )}
+          {promptText ? (
+            <ToolCodePanel
+              header={<span className={styles.panelHeader}>{t("System prompt")}</span>}
+              copyText={promptText}
+            >
+              <div data-scroll-inset style={TOOL_TEXT_BODY_STYLE}>
+                {promptText}
               </div>
-            ))}
-          </div>
+            </ToolCodePanel>
+          ) : promptText === "" ? (
+            <div className={styles.empty}>{t("No output")}</div>
+          ) : null}
         </div>
       }
     >
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="var(--text-dim)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        style={{ flexShrink: 0 }}
-      >
-        <path d="M4 6h16" />
-        <path d="M4 12h11" />
-        <path d="M4 18h14" />
-      </svg>
+      <FileText size={13} aria-hidden style={{ flexShrink: 0, color: "var(--text-dim)" }} />
       <span style={{ flexShrink: 0, fontWeight: 500 }}>{t("System prompt updated")}</span>
       {channel === "override" && <span className={styles.note}>{t("Overridden")}</span>}
       {summary !== "" && <ToolCallSummary text={summary} overflow="start" title={summary} />}

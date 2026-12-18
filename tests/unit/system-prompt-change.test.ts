@@ -78,6 +78,7 @@ describe("system prompt change detection: first inject, silence and diff", () =>
       labelKey: "Role",
       mono: false,
     });
+    expect(entry!.systemPrompt).toContain("You are an expert coding assistant");
     expect(entry!.segments.find((segment) => segment.id === "sandbox")).toMatchObject({
       labelKey: "Sandbox",
       mono: false,

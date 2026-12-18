@@ -34,8 +34,9 @@ export function decideSystemPromptChange(input: {
   current: readonly SystemPromptSnapshotSegment[];
   channel: SystemPromptChangeChannel;
   hasExistingEntry: boolean;
+  systemPrompt: string;
 }): { entry: SystemPromptChangeEntryData | null; baseline: SystemPromptSnapshotSegment[] } {
-  const { previous, current, channel, hasExistingEntry } = input;
+  const { previous, current, channel, hasExistingEntry, systemPrompt } = input;
   if (previous === undefined) {
     if (hasExistingEntry) return { entry: null, baseline: [...current] };
     const segments: SystemPromptSegmentChange[] = current.map((segment) => ({
@@ -44,11 +45,11 @@ export function decideSystemPromptChange(input: {
       mono: segment.mono,
       status: "added",
     }));
-    return { entry: buildSystemPromptChangeEntryData(channel, true, segments), baseline: [...current] };
+    return { entry: buildSystemPromptChangeEntryData(channel, true, segments, systemPrompt), baseline: [...current] };
   }
   const changes = diffSystemPromptSnapshotSegments(previous, current);
   return {
-    entry: changes.length > 0 ? buildSystemPromptChangeEntryData(channel, false, changes) : null,
+    entry: changes.length > 0 ? buildSystemPromptChangeEntryData(channel, false, changes, systemPrompt) : null,
     baseline: [...current],
   };
 }
@@ -68,6 +69,7 @@ export function detectSystemPromptChange(input: {
     current,
     channel: input.channel,
     hasExistingEntry: previous === undefined ? input.hasExistingEntry() : false,
+    systemPrompt: input.finalSystemPrompt,
   });
   baselines.set(input.sessionId, baseline);
   return entry;

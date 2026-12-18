@@ -4,7 +4,7 @@ Date: 2026-12
 
 ## 状态
 
-Accepted。相关：`components/chat/message-view/CollapsibleRow.tsx`、`components/chat/DividerShell.tsx`。
+Accepted。位置与展开内容由 ADR-0179 修订（记录进回合过程项、展开看注入全文）。相关：`components/chat/message-view/CollapsibleRow.tsx`、`components/chat/DividerShell.tsx`。
 
 ## 背景
 

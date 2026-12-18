@@ -33,6 +33,7 @@ import { ToolCodePanel } from "./ToolCodePanel";
 import { CollapsibleToolOutput } from "./CollapsibleToolOutput";
 import { ToolCallSummary } from "./ToolCallSummary";
 import { CollapsibleRow } from "./CollapsibleRow";
+import { TOOL_TEXT_BODY_STYLE } from "./ToolTextBody";
 import {
   MarkdownRuntimeProvider,
   useCollapseNonce,
@@ -1010,22 +1011,10 @@ const PANEL_HEADER_TEXT_STYLE: React.CSSProperties = {
   textOverflow: "ellipsis",
 };
 
-const PANEL_BODY_STYLE: React.CSSProperties = {
-  margin: 0,
-  padding: "8px 10px",
-  color: "var(--text-muted)",
-  fontFamily: "var(--font-mono)",
-  fontSize: 12,
-  lineHeight: 1.5,
-  overflowX: "hidden",
-  overflowY: "auto",
-  maxHeight: 400,
-  whiteSpace: "pre-wrap",
-  wordBreak: "break-word",
-};
+const PANEL_BODY_STYLE: React.CSSProperties = TOOL_TEXT_BODY_STYLE;
 
 const PANEL_EMPTY_STYLE: React.CSSProperties = {
-  ...PANEL_BODY_STYLE,
+  ...TOOL_TEXT_BODY_STYLE,
   color: "var(--text-dim)",
   fontStyle: "italic",
   opacity: 0.6,

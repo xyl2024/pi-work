@@ -744,7 +744,11 @@ function ChatWindowContent({
       : [];
   const trailingSystemPromptNodes = trailingSystemPromptChanges.map((change) => (
     <div key={`system-prompt-tail-${change.entryId}`} className={liveTurnActive ? "streaming-message-item" : undefined}>
-      <SystemPromptChangeBlock change={change} spacing={liveTurnActive ? 8 : 16} />
+      <SystemPromptChangeBlock
+        change={change}
+        spacing={liveTurnActive ? 8 : 16}
+        sessionId={session?.id ?? currentSessionId}
+      />
     </div>
   ));
   const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
@@ -1299,7 +1303,11 @@ function ChatWindowContent({
                                 key={`system-prompt-${change.entryId}`}
                                 className={inStreamingViewport ? "streaming-message-item" : undefined}
                               >
-                                <SystemPromptChangeBlock change={change} spacing={spacing} />
+                                <SystemPromptChangeBlock
+                                  change={change}
+                                  spacing={spacing}
+                                  sessionId={session?.id ?? currentSessionId}
+                                />
                               </div>,
                             );
                           }
@@ -1361,7 +1369,7 @@ function ChatWindowContent({
                           }
 
                           const userIdx = idx;
-                          pushSystemPromptRecords(rendered, systemPromptRecordsAt(userIdx), 16);
+                          const userRecords = systemPromptRecordsAt(userIdx);
                           let endIdx = userIdx + 1;
                           while (endIdx < messages.length && !isGroupAnchor(messages[endIdx])) {
                             endIdx += 1;
@@ -1369,6 +1377,7 @@ function ChatWindowContent({
 
                           const finalAssistantIdx = findFinalAssistantIndex(messages, userIdx, endIdx);
                           if (finalAssistantIdx === -1) {
+                            pushSystemPromptRecords(rendered, userRecords, 16);
                             for (let i = userIdx; i < endIdx; i++) {
                               const d = i === userIdx ? null : maybeDivider(i);
                               if (d) rendered.push(d);
@@ -1390,26 +1399,17 @@ function ChatWindowContent({
                             continue;
                           }
 
-                          rendered.push(renderOne(userIdx));
-
                           const processIndices: number[] = [];
                           for (let i = userIdx + 1; i < finalAssistantIdx; i++) processIndices.push(i);
 
                           const visibleProcessIndices = processIndices.filter((i) =>
                             hasDisplayableProcessMessage(messages[i]),
                           );
+                          const visibleProcessIndexSet = new Set(visibleProcessIndices);
                           const processCount = visibleProcessIndices.length;
                           const cardProcessIndices = visibleProcessIndices.filter((i) =>
                             carriesPiWorkUiCard(messages[i]),
                           );
-                          const processRecords = systemPromptRecordsInSessionRange(
-                            messages,
-                            timeline,
-                            systemPromptRecords,
-                            userIdx + 1,
-                            finalAssistantIdx,
-                          );
-
                           const isCurrentTurnInProgress =
                             agentRunning &&
                             agentPhase?.kind !== "compacting" &&
@@ -1428,19 +1428,51 @@ function ChatWindowContent({
                               })}
                             </Fragment>
                           );
+                          const renderSystemPromptRecord = (
+                            change: SystemPromptChange,
+                            spacing: number,
+                            inStreamingViewport: boolean,
+                          ) => (
+                            <div
+                              key={`system-prompt-${change.entryId}`}
+                              className={inStreamingViewport ? "streaming-message-item" : undefined}
+                            >
+                              <SystemPromptChangeBlock
+                                change={change}
+                                spacing={spacing}
+                                sessionId={session?.id ?? currentSessionId}
+                              />
+                            </div>
+                          );
 
                           if (processCount > 0) {
+                            const processItems: { key: string; node: React.ReactNode }[] = [];
+                            for (let i = userIdx; i < finalAssistantIdx; i++) {
+                              if (i === userIdx || visibleProcessIndexSet.has(i)) {
+                                for (const change of systemPromptRecordsAt(i)) {
+                                  processItems.push({
+                                    key: `system-prompt-${change.entryId}`,
+                                    node: renderSystemPromptRecord(change, 8, isCurrentTurnInProgress),
+                                  });
+                                }
+                              }
+                              if (i !== userIdx && visibleProcessIndexSet.has(i)) {
+                                processItems.push({
+                                  key: `proc-${i}`,
+                                  node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
+                                });
+                              }
+                            }
+                            rendered.push(renderOne(userIdx));
                             if (isCurrentTurnInProgress) {
-                              pushSystemPromptRecords(streamingRendered, processRecords, 8, true);
                               streamingRendered.push(
                                 <Fragment key={`process-${userIdx}`}>
-                                  {visibleProcessIndices.map((i) => (
-                                    <Fragment key={`proc-${i}`}>{renderProcessNode(i)}</Fragment>
+                                  {processItems.map((item) => (
+                                    <Fragment key={item.key}>{item.node}</Fragment>
                                   ))}
                                 </Fragment>,
                               );
                             } else {
-                              pushSystemPromptRecords(rendered, processRecords, 8);
                               rendered.push(
                                 <ProcessDetailsGroup
                                   key={`process-${userIdx}`}
@@ -1448,10 +1480,7 @@ function ChatWindowContent({
                                     startMs: messages[userIdx].timestamp as number,
                                     endMs: entryTimestamps[finalAssistantIdx],
                                   }}
-                                  items={visibleProcessIndices.map((i) => ({
-                                    key: `proc-${i}`,
-                                    node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
-                                  }))}
+                                  items={processItems}
                                 />,
                               );
                               for (const i of cardProcessIndices) {
@@ -1462,13 +1491,24 @@ function ChatWindowContent({
                                 );
                               }
                             }
-                          } else if (processRecords.length > 0) {
-                            pushSystemPromptRecords(
-                              isCurrentTurnInProgress ? streamingRendered : rendered,
-                              processRecords,
-                              8,
-                              isCurrentTurnInProgress,
+                          } else {
+                            const processRecords = systemPromptRecordsInSessionRange(
+                              messages,
+                              timeline,
+                              systemPromptRecords,
+                              userIdx + 1,
+                              finalAssistantIdx,
                             );
+                            pushSystemPromptRecords(rendered, userRecords, 16);
+                            rendered.push(renderOne(userIdx));
+                            if (processRecords.length > 0) {
+                              pushSystemPromptRecords(
+                                isCurrentTurnInProgress ? streamingRendered : rendered,
+                                processRecords,
+                                8,
+                                isCurrentTurnInProgress,
+                              );
+                            }
                           }
 
                           const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;

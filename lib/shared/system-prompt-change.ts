@@ -9,6 +9,7 @@ export interface SystemPromptChangeEntryData {
   initial: boolean;
   channel: SystemPromptChangeChannel;
   segments: SystemPromptSegmentChange[];
+  systemPrompt?: string;
 }
 
 const CHANGE_STATUSES: readonly SystemPromptSegmentChangeStatus[] = ["added", "updated", "removed"];
@@ -35,6 +36,7 @@ export function isSystemPromptChangeEntryData(value: unknown): value is SystemPr
     data.version === 1 &&
     typeof data.initial === "boolean" &&
     isSystemPromptChangeChannel(data.channel) &&
+    (data.systemPrompt === undefined || typeof data.systemPrompt === "string") &&
     Array.isArray(data.segments) &&
     data.segments.every(isSystemPromptSegmentChange)
   );
@@ -44,11 +46,13 @@ export function buildSystemPromptChangeEntryData(
   channel: SystemPromptChangeChannel,
   initial: boolean,
   segments: readonly SystemPromptSegmentChange[],
+  systemPrompt: string,
 ): SystemPromptChangeEntryData {
   return {
     version: 1,
     initial,
     channel,
     segments: segments.map((segment) => ({ ...segment })),
+    systemPrompt,
   };
 }

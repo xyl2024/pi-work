@@ -38,10 +38,15 @@ describe("system_prompt_change entry on disk", () => {
     const sm = SessionManager.create(tempDir(), tempDir());
     sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1700000000000 });
     const messagesBefore = sm.buildSessionContext().messages.length;
-    const data = buildSystemPromptChangeEntryData("default", true, [
-      { id: "role", labelKey: "Role", mono: false, status: "added" },
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
-    ]);
+    const data = buildSystemPromptChangeEntryData(
+      "default",
+      true,
+      [
+        { id: "role", labelKey: "Role", mono: false, status: "added" },
+        { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      ],
+      "You are a helpful agent.",
+    );
 
     sm.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, data);
 
@@ -119,9 +124,12 @@ describe("system_prompt_change entry on disk", () => {
     const user = sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1700000000000 });
     const oldChange = sm.appendCustomEntry(
       SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
-      buildSystemPromptChangeEntryData("default", true, [
-        { id: "role", labelKey: "Role", mono: false, status: "added" },
-      ]),
+      buildSystemPromptChangeEntryData(
+        "default",
+        true,
+        [{ id: "role", labelKey: "Role", mono: false, status: "added" }],
+        "You are a helpful agent.",
+      ),
     );
 
     sm.branch(user);
