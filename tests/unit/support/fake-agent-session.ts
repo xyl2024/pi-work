@@ -31,13 +31,20 @@ export interface FakeAgentSession {
 }
 
 export function createFakeAgentSession(
-  options: { sessionId?: string; contextUsage?: ContextUsage; rejectPrompts?: string } = {},
+  options: {
+    sessionId?: string;
+    contextUsage?: ContextUsage;
+    rejectPrompts?: string;
+    tools?: ToolInfo[];
+    activeToolNames?: string[];
+  } = {},
 ): FakeAgentSession {
+  const tools = options.tools ?? FAKE_TOOLS;
   const listeners = new Set<(event: unknown) => void>();
   const prompts: string[] = [];
   const actions: string[] = [];
   let systemPromptRebuilds = 0;
-  let activeTools: string[] = FAKE_TOOLS.map((tool) => tool.name);
+  let activeTools: string[] = options.activeToolNames ?? tools.map((tool) => tool.name);
   let contextUsage = options.contextUsage;
   let model: { id: string; provider: string } = FAKE_MODELS[0];
   let promptFailure = options.rejectPrompts;
@@ -125,7 +132,7 @@ export function createFakeAgentSession(
       actions.push(`follow_up:${text}`);
       return "queued";
     },
-    getAllTools: () => FAKE_TOOLS,
+    getAllTools: () => tools,
     getActiveToolNames: () => activeTools,
     setActiveToolsByName: (names: string[]) => {
       activeTools = names;

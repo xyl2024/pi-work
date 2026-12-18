@@ -37,7 +37,7 @@ import { extractMessageText } from "../shared/message-content";
 import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
-import { declarableToolNames, expandToolSelection, isDeclarableTool } from "../shared/tool-selection";
+import { isDeclarableTool, mergeActiveToolNames } from "../shared/tool-selection";
 import { stripDefaultSystemPromptSections, stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
 import { readConfig } from "./config";
@@ -228,7 +228,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   private refreshSandboxPrompt(): void {
-    this.inner.setActiveToolsByName(this.inner.getActiveToolNames());
+    this.applyActiveTools();
   }
 
   private emit(event: SessionEvent): void {
@@ -260,14 +260,8 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   applyActiveTools(): void {
-    const allNames = this.inner.getAllTools().map((tool) => tool.name);
-    const declarableSet = new Set(declarableToolNames(this.inner.getAllTools()));
-    if (this._toolSelection === "all") {
-      this.inner.setActiveToolsByName([...declarableSet]);
-      return;
-    }
     this.inner.setActiveToolsByName(
-      (expandToolSelection(this._toolSelection, allNames) as string[]).filter((name) => declarableSet.has(name)),
+      mergeActiveToolNames(this._toolSelection, this.inner.getAllTools(), this.inner.getActiveToolNames()),
     );
   }
 
@@ -1414,19 +1408,10 @@ export async function startRpcSession(
       invalidateSessionListCache();
     }
 
-    const declarableNames = declarableToolNames(inner.getAllTools());
-
-    if (effectiveToolNames === "all") {
-      inner.setActiveToolsByName(declarableNames);
-    } else if (Array.isArray(effectiveToolNames)) {
-      const declarableSet = new Set(declarableNames);
-      const expanded = (
-        expandToolSelection(
-          effectiveToolNames,
-          inner.getAllTools().map((t: ToolInfo) => t.name),
-        ) as string[]
-      ).filter((name) => declarableSet.has(name));
-      inner.setActiveToolsByName(expanded);
+    if (effectiveToolNames === "all" || Array.isArray(effectiveToolNames)) {
+      inner.setActiveToolsByName(
+        mergeActiveToolNames(effectiveToolNames, inner.getAllTools(), inner.getActiveToolNames()),
+      );
     }
 
     const background = isBackgroundSessionSource(source);
