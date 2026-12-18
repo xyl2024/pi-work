@@ -10,6 +10,7 @@ import {
   activePathHasSystemPromptChangeEntry,
   cacheSessionPath,
   invalidateSessionListCache,
+  persistedSystemPrompt,
   stripSessionInfoNodes,
   fallbackSessionLeafId,
 } from "./session-reader";
@@ -1128,6 +1129,7 @@ export async function startRpcSession(
           options.parentSessionId ? { parentSession: options.parentSessionId } : undefined,
         );
     const isNewSession = !sessionFile;
+    const restoredPrompt = isNewSession ? "" : persistedSystemPrompt(sessionManager);
     const assistantSession = options.assistant === true;
     const systemPromptOverride = assistantSession ? ASSISTANT_SYSTEM_PROMPT : options.systemPromptOverride;
 
@@ -1232,6 +1234,7 @@ export async function startRpcSession(
                   finalSystemPrompt: rendered.text,
                   structured: rendered.segments,
                   hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
+                  historicalPrompt: () => restoredPrompt,
                 });
                 if (entry) {
                   try {

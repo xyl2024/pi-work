@@ -5,6 +5,7 @@ import {
   getAgentDir,
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
+import { getCurrentSystemPrompt } from "@earendil-works/pi-ai";
 import type {
   AgentMessage,
   AssistantMessage,
@@ -69,6 +70,15 @@ function isSystemPromptChangeEntry(entry: unknown): entry is { data: SystemPromp
 
 export function activePathHasSystemPromptChangeEntry(sm: { getBranch(): readonly unknown[] }): boolean {
   return sm.getBranch().some(isSystemPromptChangeEntry);
+}
+
+export function persistedSystemPrompt(sm: { buildSessionProjection(): { messages: readonly unknown[] } }): string {
+  const systemMessages = sm
+    .buildSessionProjection()
+    .messages.filter((message): message is Parameters<typeof getCurrentSystemPrompt>[0][number] => {
+      return (message as { role?: unknown }).role === "system";
+    });
+  return getCurrentSystemPrompt(systemMessages);
 }
 
 export function fallbackSessionLeafId(sm: { getEntry(id: string): unknown }, leafId: string | null): string | null {
