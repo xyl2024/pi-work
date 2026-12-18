@@ -113,10 +113,7 @@ git commit -m "主题" -m "正文可选" -m "Co-Authored-By: $PI_MODEL with Pi W
 
 提交完成后，向用户反馈。
 
-#### 1、使用工具 celebrate 庆祝一下。
-
-
-#### 2、写一段 Summary 给用户
+#### 1、写一段 Summary 给用户
 
 选择能让关键点清晰的最小视图。
 
