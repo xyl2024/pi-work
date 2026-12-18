@@ -283,6 +283,7 @@ export const chat = {
   "System prompt": "系统提示",
   "System tool definitions": "系统工具定义",
   Messages: "消息",
+  "System prompt prefix": "系统提示词前缀",
   "Pi base prompt": "Pi 基础提示",
   "Current working directory": "当前工作目录",
   "User-side text (incl. bash, custom)": "用户侧文本（含 bash、自定义消息）",

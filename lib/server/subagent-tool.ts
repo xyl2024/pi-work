@@ -888,7 +888,9 @@ function sessionDetailEnvelope(session: SubagentSessionDetail) {
   };
 }
 
-export function buildSubagentSystemPromptBlock(profiles: readonly SubagentProfile[] = listSubagentProfiles()): string {
+export function buildSubagentSystemPromptBlock(
+  profiles: readonly SubagentProfile[] | readonly { name: string; description: string }[] = listSubagentProfiles(),
+): string {
   const catalog =
     profiles.length > 0
       ? profiles.map((profile) => `  - \`${profile.name}\`: ${profile.description}`).join("\n")
