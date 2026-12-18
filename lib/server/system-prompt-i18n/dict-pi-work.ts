@@ -314,14 +314,6 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "当前工作目录：",
   },
   {
-    en: "You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.",
-    zh: "你是运行在 pi（一个 coding agent harness）里的专家级编程助手。你通过读文件、执行命令、编辑代码和写新文件来帮助用户。",
-  },
-  {
-    en: "In addition to the tools above, you may have access to other custom tools depending on the project.",
-    zh: "除了上述工具之外，根据项目不同，你还可能拥有其他自定义工具。",
-  },
-  {
     en: "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
     zh: "沙箱模式：只读。你可以读文件，但不能写、修改或删除任何东西。",
   },

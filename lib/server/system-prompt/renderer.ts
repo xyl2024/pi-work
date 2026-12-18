@@ -141,16 +141,10 @@ function addendumSegments(input: SystemPromptRenderInput, declaredTools: readonl
     const sessionTools = renderSessionTools(declaredTools, input.subagentProfiles);
     if (sessionTools) blocks.push(rawSegment("session-tools", sessionTools));
   }
-  if (force || input.channel !== "override") {
-    if (input.memoryBlock) blocks.push(rawSegment("memory", input.memoryBlock));
-  }
+  if (input.memoryBlock) blocks.push(rawSegment("memory", input.memoryBlock));
   const visual = visualRepliesPromptBlock(input.visualReplies, (name) => hasTool(declaredTools, name));
   if (visual) blocks.push(rawSegment("visual-replies", visual));
   return blocks;
-}
-
-function injectionName(id: string): string {
-  return promptInjectionSectionName(id);
 }
 
 export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPromptRenderResult {
@@ -238,7 +232,9 @@ function finishPrompt(
     mono: segment.mono,
     text: translateSystemPrompt(segment.text, language),
   }));
-  const injectionParts = injectionSegments.map((segment) => wrapPromptSection(injectionName(segment.id), segment.text));
+  const injectionParts = injectionSegments.map((segment) =>
+    wrapPromptSection(promptInjectionSectionName(segment.id), segment.text),
+  );
   for (const segment of injectionSegments) {
     renderedSegments.push({
       id: segment.id,

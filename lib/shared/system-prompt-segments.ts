@@ -386,20 +386,17 @@ export function dropSystemPromptSection(prompt: string, name: string): string {
   return prompt.replace(sectionRe(name), "");
 }
 
-export function rewriteSystemPromptSection(prompt: string, name: string, render: (body: string) => string): string {
+function rewriteSystemPromptSection(prompt: string, name: string, render: (body: string) => string): string {
   return prompt.replace(sectionRe(name), (_match, body: string) => `\n\n${render(body)}\n`);
 }
 
 export function stripDefaultSystemPromptSections(prompt: string): string {
   let out = prompt
     .replace(
-      /^You are an expert coding assistant operating inside pi, a coding agent harness\. You help users by reading files, executing commands, editing code, and writing new files\.\s*/,
+      /^You are a coding assistant running inside pi, a coding agent harness\. Help users inspect files, run commands, and modify code\.\s*/,
       "",
     )
-    .replace(
-      /\nIn addition to the tools above, you may have access to other custom tools depending on the project\./,
-      "",
-    );
+    .replace(/\nAdditional tools may be available\./, "");
   out = dropSystemPromptSection(out, "docs");
   out = rewriteSystemPromptSection(out, "tools", (body) => `Available tools:\n${body}`);
   out = rewriteSystemPromptSection(out, "rules", (body) => `Guidelines:\n${body}`);

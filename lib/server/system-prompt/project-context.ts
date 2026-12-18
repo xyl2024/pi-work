@@ -32,13 +32,13 @@ function normalizePath(input: string): string {
   return normalized;
 }
 
-export function resolveProjectPath(input: string, baseDir = process.cwd()): string {
+function resolveProjectPath(input: string, baseDir = process.cwd()): string {
   const normalized = normalizePath(input);
   const normalizedBase = normalizePath(baseDir);
   return isAbsolute(normalized) ? resolveNodePath(normalized) : resolveNodePath(normalizedBase, normalized);
 }
 
-export function canonicalizePath(path: string): string {
+function canonicalizePath(path: string): string {
   try {
     return realpathSync(path);
   } catch {
@@ -68,13 +68,13 @@ function stripBom(content: string): string {
   return content.startsWith("\uFEFF") ? content.slice(1) : content;
 }
 
-export interface GitPaths {
+interface GitPaths {
   repoDir: string;
   commonGitDir: string;
   headPath: string;
 }
 
-export function findGitPaths(cwd: string): GitPaths | null {
+function findGitPaths(cwd: string): GitPaths | null {
   let dir = cwd;
   for (;;) {
     const gitPath = join(dir, ".git");
@@ -108,7 +108,7 @@ export function findGitPaths(cwd: string): GitPaths | null {
   }
 }
 
-export function loadContextFileFromDir(dir: string): SystemPromptContextFile | null {
+function loadContextFileFromDir(dir: string): SystemPromptContextFile | null {
   for (const filename of CONTEXT_FILE_CANDIDATES) {
     const filePath = join(dir, filename);
     if (!existsSync(filePath)) continue;
@@ -122,7 +122,7 @@ export function loadContextFileFromDir(dir: string): SystemPromptContextFile | n
   return null;
 }
 
-export function findShadowedContextFile(cwd: string): string | undefined {
+function findShadowedContextFile(cwd: string): string | undefined {
   const gitPaths = findGitPaths(cwd);
   if (!gitPaths) return undefined;
   const commonGitDir = canonicalizePath(gitPaths.commonGitDir);
@@ -164,5 +164,3 @@ export function loadProjectContextFiles(options: { cwd: string; agentDir: string
   contextFiles.push(...ancestorContextFiles);
   return contextFiles;
 }
-
-export const PROJECT_CONTEXT_FILE_CANDIDATES: readonly string[] = CONTEXT_FILE_CANDIDATES;
