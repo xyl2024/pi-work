@@ -1797,8 +1797,6 @@ Be careful.
 exports[`owned system prompt renderer: prefix channel > renders the prefix channel in chinese and with stripped default sections 2`] = `
 "PREFIX LINE
 
-You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.
-
 Available tools:
 - read: Read file contents
 - bash: Execute bash commands (ls, grep, find, etc.)
@@ -1811,8 +1809,6 @@ Available tools:
 - celebrate: Play a confetti/cannon celebration animation in the UI.
 - pi_work_ui: Draw a card or a chart in the conversation: list the components, read the schema you need, then render an OpenUI Lang program.
 - pi_work_list_tools: tool names for one directory (\`cwd\`)
-
-Additional tools may be available.
 
 Guidelines:
 - Use bash for file operations like ls, rg, find
@@ -1888,8 +1884,6 @@ Current working directory: /work/project"
 exports[`owned system prompt renderer: prefix channel > renders the prefix channel in chinese and with stripped default sections 3`] = `
 "PREFIX LINE
 
-你是运行在 pi（一个 coding agent 框架）里的编码助手。帮助用户检查文件、运行命令和修改代码。
-
 可用工具：
 - read: 读取文件内容
 - bash: 执行 bash 命令（ls、grep、find 等）
@@ -1902,8 +1896,6 @@ exports[`owned system prompt renderer: prefix channel > renders the prefix chann
 - celebrate: 在界面中播放彩带/礼炮庆祝动画。
 - pi_work_ui: 在对话里画卡片或图表：先列出组件，读你需要的 schema，再渲染一段 OpenUI Lang 程序。
 - pi_work_list_tools: 单个目录可用的工具名（\`cwd\`）
-
-可能还有其他可用工具。
 
 准则：
 - 用 bash 做文件操作，比如 ls、rg、find

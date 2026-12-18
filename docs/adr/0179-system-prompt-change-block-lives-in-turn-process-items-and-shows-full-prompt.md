@@ -4,7 +4,7 @@ Date: 2026-12
 
 ## 状态
 
-Accepted。修订 ADR-0175 中「轮内记录不进 `ProcessDetailsGroup`、始终可见」与「展开只列段名、点段名跳真值面板」两条；相关条目形状由 ADR-0174 给出。
+Accepted。修订 ADR-0175 中「轮内记录不进 `ProcessDetailsGroup`、始终可见」与「展开只列段名、点段名跳真值面板」两条；相关条目形状由 ADR-0174 给出。**由 ADR-0180 修订背景与触发时机**：系统提示词改由 Pi Work 渲染并在每次 LLM 请求前经 `context_with_system` 投影，变更不再发生在 pi 的 `before_agent_start`；记录的位置、展开全文与条目形状不变，注入段触发的变更同样携带全文。
 
 ## 背景
 

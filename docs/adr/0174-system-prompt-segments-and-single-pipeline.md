@@ -1,10 +1,12 @@
 # ADR-0174: 系统提示词走显式段注册表加统一装配器，注入流程收成一条声明式 pipeline
 
+> 修订说明（ADR-0180）：pi 预置段不再是只读外部段，全部段由 Pi Work 渲染（抄本锚定 pi 1.8.0）；四个钩子合成的 `before_agent_start` pipeline 已下线，改由每次 LLM 请求前的 `context_with_system` 投影；技能清单改由 Pi Work 渲染；覆盖通路不再依赖 pi 的 force。下文保留 ADR-0174 的历史决策记录，段词汇与变更检测口径继续有效。
+
 Date: 2026-12
 
 ## 状态
 
-Accepted。收编 ADR-0120 的沙箱段（其「每次现算」语义不变）；相关术语见 `GLOSSARY.md`「系统提示词段」。
+Accepted。收编 ADR-0120 的沙箱段（其「每次现算」语义不变）；相关术语见 `GLOSSARY.md`「系统提示词段」。**部分结论被 ADR-0180 取代**：pi 预置段不再只读、四步 pipeline 下线、技能内容归 Pi Work 渲染、覆盖不再走 pi force。
 
 ## 背景
 

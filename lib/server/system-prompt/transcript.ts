@@ -74,9 +74,9 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export type SkillFileReadTool = "read" | "bash" | "indirect";
+type SkillFileReadTool = "read" | "bash" | "indirect";
 
-export function selectSkillFileReadTool(
+function selectSkillFileReadTool(
   declaredTools: readonly string[],
   selectedTools: readonly string[] = declaredTools,
 ): SkillFileReadTool | undefined {

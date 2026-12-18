@@ -7,8 +7,3 @@ export const READ_ONLY_SANDBOX =
 export function sandboxPolicyIn(mode: SandboxMode, cwd = "/work/project") {
   return resolveSandboxPolicy({ mode, approval: "ask" }, cwd);
 }
-
-export function hasTools(names: readonly string[]) {
-  const present = new Set(names);
-  return (name: string) => present.has(name);
-}

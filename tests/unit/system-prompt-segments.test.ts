@@ -13,13 +13,13 @@ import {
 } from "@/lib/shared/system-prompt-segments";
 
 const PREAMBLE =
-  "You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.";
+  "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.";
 
 const TOOLS = `<tools>
 - read: Read the contents of a file
 - bash: Execute a bash command
 
-In addition to the tools above, you may have access to other custom tools depending on the project.
+Additional tools may be available.
 </tools>`;
 
 const RULES = `<rules>
@@ -561,8 +561,8 @@ describe("prompt section rewriting", () => {
   it("flattens the prompt for a specialized subagent", () => {
     const flat = stripDefaultSystemPromptSections(FULL);
 
-    expect(flat).not.toContain("You are an expert coding assistant");
-    expect(flat).not.toContain("In addition to the tools above");
+    expect(flat).not.toContain("You are a coding assistant running inside pi");
+    expect(flat).not.toContain("Additional tools may be available.");
     expect(flat).not.toContain("Pi documentation");
     for (const name of ["tools", "rules", "docs", "addendum", "project_context", "skills", "cwd"]) {
       expect(flat).not.toContain(`<${name}>`);

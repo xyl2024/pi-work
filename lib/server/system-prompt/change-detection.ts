@@ -19,7 +19,7 @@ export function forgetSystemPromptChangeBaseline(sessionId: string): void {
   baselines.delete(sessionId);
 }
 
-export function snapshotSystemPromptForChange(
+function snapshotSystemPromptForChange(
   finalSystemPrompt: string,
   structured: readonly SystemPromptRenderedSegment[],
   language: "en" | "zh",
@@ -36,7 +36,7 @@ export function snapshotSystemPromptForChange(
   );
 }
 
-export function decideSystemPromptChange(input: {
+function decideSystemPromptChange(input: {
   previous: readonly SystemPromptSnapshotSegment[] | undefined;
   current: readonly SystemPromptSnapshotSegment[];
   channel: SystemPromptChangeChannel;
