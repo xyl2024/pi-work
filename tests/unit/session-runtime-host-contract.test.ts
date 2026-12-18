@@ -7,7 +7,11 @@ import { createAgentHost } from "@/lib/server/agent-host/host";
 import { createAgentHostRuntime } from "@/lib/server/agent-host/runtime";
 import { createFakeAgentSession } from "./support/fake-agent-session";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
-import { runSessionRuntimeContractTests, type SessionRuntimeProbe } from "./support/session-runtime-contract";
+import {
+  runSessionRuntimeContractTests,
+  type SessionRuntimeProbe,
+  type SessionRuntimeProbeOptions,
+} from "./support/session-runtime-contract";
 
 let dir: string;
 
@@ -21,8 +25,8 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-async function hostRuntimeProbe(): Promise<SessionRuntimeProbe> {
-  const fake = createFakeAgentSession();
+async function hostRuntimeProbe(options?: SessionRuntimeProbeOptions): Promise<SessionRuntimeProbe> {
+  const fake = createFakeAgentSession(options);
   const wrapper = new AgentSessionWrapper(fake.inner, "user", dir);
   wrapper.start();
 
@@ -52,6 +56,7 @@ async function hostRuntimeProbe(): Promise<SessionRuntimeProbe> {
     push: (event) => fake.push(event),
     setContextUsage: (usage) => fake.setContextUsage(usage),
     actions: () => fake.actions(),
+    activeToolNames: () => fake.activeToolNames(),
     openPermissionGate: (request) => wrapper.gates.runPermissionGate(request),
     askQuestion: (toolCallId, questions) => wrapper.postQuestions(toolCallId, questions),
   };

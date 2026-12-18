@@ -24,16 +24,20 @@ interface HastNode {
   children?: HastNode[];
 }
 
-function tokenStyleOf(node: HastNode): CSSProperties | undefined {
+function tokenInfoOf(node: HastNode): { token?: string; style?: CSSProperties } {
   const raw = node.properties?.className;
-  if (!Array.isArray(raw)) return undefined;
+  if (!Array.isArray(raw)) return {};
+  let token: string | undefined;
   let style: CSSProperties | undefined;
   for (const name of raw) {
     if (typeof name !== "string" || name === "token") continue;
     const tokenStyle = codeTokenStyle[name];
-    if (tokenStyle) style = { ...style, ...tokenStyle };
+    if (tokenStyle) {
+      token = name;
+      style = { ...style, ...tokenStyle };
+    }
   }
-  return style;
+  return { token, style };
 }
 
 function mergeStyle(base: CSSProperties | undefined, next: CSSProperties | undefined): CSSProperties | undefined {
@@ -56,7 +60,7 @@ export function highlightLines(lines: string[], language: string | null): ReactN
   let cursor = 0;
   let key = 0;
 
-  const emitText = (value: string, style: CSSProperties | undefined) => {
+  const emitText = (value: string, style: CSSProperties | undefined, token: string | undefined) => {
     const parts = value.split("\n");
     parts.forEach((part, index) => {
       if (index > 0) cursor += 1;
@@ -68,23 +72,25 @@ export function highlightLines(lines: string[], language: string | null): ReactN
       }
       key += 1;
       row.push(
-        <span key={key} style={style}>
+        <span key={key} style={style} data-token={token}>
           {part}
         </span>,
       );
     });
   };
 
-  const walk = (node: HastNode, inherited: CSSProperties | undefined) => {
+  const walk = (node: HastNode, inheritedStyle: CSSProperties | undefined, inheritedToken: string | undefined) => {
     if (node.type === "text") {
-      emitText(node.value ?? "", inherited);
+      emitText(node.value ?? "", inheritedStyle, inheritedToken);
       return;
     }
-    const style = node.type === "element" ? mergeStyle(inherited, tokenStyleOf(node)) : inherited;
-    for (const child of node.children ?? []) walk(child, style);
+    const info = node.type === "element" ? tokenInfoOf(node) : {};
+    const style = mergeStyle(inheritedStyle, info.style);
+    const token = info.token ?? inheritedToken;
+    for (const child of node.children ?? []) walk(child, style, token);
   };
 
-  walk(tree, undefined);
+  walk(tree, undefined, undefined);
   return rows;
 }
 

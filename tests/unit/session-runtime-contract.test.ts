@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { afterAll, beforeAll } from "vitest";
 import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import { createFakeAgentSession } from "./support/fake-agent-session";
-import { runSessionRuntimeContractTests, type SessionRuntimeProbe } from "./support/session-runtime-contract";
+import {
+  runSessionRuntimeContractTests,
+  type SessionRuntimeProbe,
+  type SessionRuntimeProbeOptions,
+} from "./support/session-runtime-contract";
 
 let dir: string;
 
@@ -18,8 +22,8 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function inProcessRuntime(): SessionRuntimeProbe {
-  const fake = createFakeAgentSession();
+function inProcessRuntime(options?: SessionRuntimeProbeOptions): SessionRuntimeProbe {
+  const fake = createFakeAgentSession(options);
   const wrapper = new AgentSessionWrapper(fake.inner, "user", dir);
   wrapper.start();
   return {
@@ -27,6 +31,7 @@ function inProcessRuntime(): SessionRuntimeProbe {
     push: (event) => fake.push(event),
     setContextUsage: (usage) => fake.setContextUsage(usage),
     actions: () => fake.actions(),
+    activeToolNames: () => fake.activeToolNames(),
     openPermissionGate: (request) => wrapper.gates.runPermissionGate(request),
     askQuestion: (toolCallId, questions) => wrapper.postQuestions(toolCallId, questions),
   };

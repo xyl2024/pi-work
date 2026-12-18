@@ -5,9 +5,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useI18n } from "@/hooks/useI18n";
-import { useCollapseHeight } from "@/hooks/useCollapseHeight";
 import { describeToolCall } from "@/lib/shared/tool-call-display";
 import type {
+  CodemodeNestedCallView,
   DiffLine,
   ToolCallStatus,
   ToolCallView,
@@ -30,6 +30,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { MARKDOWN_COMPONENTS, highlightTextAsHtml } from "./utils";
 import { TOOL_ICON_MAP } from "./tool-icons";
 import { ToolCodePanel } from "./ToolCodePanel";
+import { CollapsibleToolOutput } from "./CollapsibleToolOutput";
 import { ToolCallSummary } from "./ToolCallSummary";
 import { CollapsibleRow } from "./CollapsibleRow";
 import {
@@ -420,6 +421,10 @@ function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: Im
       return <SubagentToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "wait-command":
       return <WaitCommandToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "codemode":
+      return <CodemodeToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "tool-search":
+      return <ToolSearchToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "json":
       return (
         <JsonToolCallContent
@@ -554,7 +559,25 @@ const STATUS_DOT_STYLE: React.CSSProperties = {
   flexShrink: 0,
 };
 
-const SHELL_OUTPUT_PREVIEW_HEIGHT = 300;
+const CODE_PANEL_BODY_STYLE: React.CSSProperties = {
+  margin: 0,
+  padding: "8px 10px",
+  background: "var(--bg)",
+  fontSize: 12,
+  lineHeight: 1.5,
+  border: "none",
+  whiteSpace: "pre-wrap",
+  wordBreak: "break-word",
+  overflowX: "hidden",
+};
+
+const CODE_PANEL_CODE_TAG_STYLE: React.CSSProperties = {
+  background: "var(--bg)",
+  fontFamily: "inherit",
+  whiteSpace: "pre-wrap",
+  wordBreak: "break-word",
+  border: "none",
+};
 
 function ShellToolCallContent({
   panel,
@@ -568,37 +591,12 @@ function ShellToolCallContent({
   images: ImageContent[];
 }) {
   const { t } = useI18n();
-  const [outputExpanded, setOutputExpanded] = useState(false);
-  const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
-  const outputClipped = contentHeight !== null && contentHeight > SHELL_OUTPUT_PREVIEW_HEIGHT;
-  const outputHeight =
-    contentHeight === null
-      ? "auto"
-      : outputExpanded
-        ? contentHeight
-        : Math.min(contentHeight, SHELL_OUTPUT_PREVIEW_HEIGHT);
   const commandLines = useMemo(
     () => highlightLines(panel.command.split("\n"), panel.language),
     [panel.command, panel.language],
   );
-  const bodyStyle: React.CSSProperties = {
-    margin: 0,
-    padding: "8px 10px",
-    background: "var(--bg)",
-    fontSize: 12,
-    lineHeight: 1.5,
-    border: "none",
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
-    overflowX: "hidden",
-  };
-  const codeTagStyle: React.CSSProperties = {
-    background: "var(--bg)",
-    fontFamily: "inherit",
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
-    border: "none",
-  };
+  const bodyStyle = CODE_PANEL_BODY_STYLE;
+  const codeTagStyle = CODE_PANEL_CODE_TAG_STYLE;
   return (
     <ToolCodePanel
       copyText={copyText}
@@ -641,61 +639,251 @@ function ShellToolCallContent({
       }
     >
       {panel.output !== null && (
-        <div className="shell-output">
-          <div
-            className="shell-output__clip"
-            style={{
-              height: outputHeight,
-              transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
-            }}
-          >
-            <div ref={contentRef}>
-              {panel.outputEmpty ? (
-                <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
-                  {t("No output")}
-                </div>
-              ) : status === "error" ? (
-                <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
-                  {panel.output}
-                </div>
-              ) : (
-                <div data-scroll-inset style={{ overflowX: "auto" }}>
-                  <SyntaxHighlighter
-                    language={panel.language}
-                    style={codeTheme}
-                    PreTag="pre"
-                    customStyle={bodyStyle}
-                    codeTagProps={{ style: codeTagStyle }}
-                  >
-                    {panel.output}
-                  </SyntaxHighlighter>
-                </div>
-              )}
+        <CollapsibleToolOutput>
+          {panel.outputEmpty ? (
+            <div style={{ ...bodyStyle, color: "var(--text-dim)", fontStyle: "italic", opacity: 0.6 }}>
+              {t("No output")}
             </div>
-          </div>
-          {outputClipped && !outputExpanded && (
-            <button
-              type="button"
-              className="shell-output__mask"
-              aria-label={t("Expand")}
-              onClick={() => setOutputExpanded(true)}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          ) : status === "error" ? (
+            <div data-scroll-inset style={{ ...bodyStyle, color: "var(--error)", overflowX: "auto" }}>
+              {panel.output}
+            </div>
+          ) : (
+            <div data-scroll-inset style={{ overflowX: "auto" }}>
+              <SyntaxHighlighter
+                language={panel.language}
+                style={codeTheme}
+                PreTag="pre"
+                customStyle={bodyStyle}
+                codeTagProps={{ style: codeTagStyle }}
               >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
+                {panel.output}
+              </SyntaxHighlighter>
+            </div>
           )}
+        </CollapsibleToolOutput>
+      )}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type CodemodePanel = Extract<ToolPanel, { kind: "codemode" }>;
+
+const CODEMODE_STATUS_COLOR: Record<CodemodeNestedCallView["status"], string> = {
+  running: "var(--warning)",
+  ok: "var(--success)",
+  error: "var(--error)",
+  cancelled: "var(--text-dim)",
+};
+
+const CODEMODE_STATUS_LABEL_KEY: Record<CodemodeNestedCallView["status"], string> = {
+  running: "Running",
+  ok: "Completed",
+  error: "Failed",
+  cancelled: "Cancelled",
+};
+
+function CodemodeNestedCallRow({ call }: { call: CodemodeNestedCallView }) {
+  const { t } = useI18n();
+  return (
+    <div data-status={call.status} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          flexWrap: "wrap",
+          gap: 6,
+          minWidth: 0,
+          fontFamily: "var(--font-mono)",
+          fontSize: 11,
+          lineHeight: 1.5,
+        }}
+      >
+        <span style={{ color: "var(--text)", fontWeight: 500 }}>{call.name}</span>
+        {call.args !== "" && (
+          <span style={{ flex: "1 1 120px", minWidth: 0, color: "var(--text-dim)", overflowWrap: "anywhere" }}>
+            {call.args}
+          </span>
+        )}
+        <span style={{ flexShrink: 0, color: CODEMODE_STATUS_COLOR[call.status] }}>
+          {t(CODEMODE_STATUS_LABEL_KEY[call.status])}
+        </span>
+        {call.duration !== null && <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{call.duration}</span>}
+        {call.cost !== null && <span style={{ flexShrink: 0, color: "var(--text-dim)" }}>{call.cost}</span>}
+      </div>
+      {call.error !== null && (
+        <div
+          style={{
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
+            lineHeight: 1.5,
+            color: "var(--error)",
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+          }}
+        >
+          {call.error}
         </div>
       )}
+    </div>
+  );
+}
+
+function CodemodeToolCallContent({
+  panel,
+  copyText,
+  status,
+  images,
+}: {
+  panel: CodemodePanel;
+  copyText: string;
+  status: ToolCallStatus;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  const scriptLines = useMemo(() => highlightLines(panel.script.split("\n"), "javascript"), [panel.script]);
+
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={
+        <>
+          <span aria-hidden style={{ ...STATUS_DOT_STYLE, background: SHELL_STATUS_COLOR[status] }} />
+          <span
+            data-language="javascript"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontFamily: "var(--font-mono)",
+              fontSize: 12,
+              lineHeight: 1.5,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+            }}
+          >
+            {scriptLines.map((nodes, index) => (
+              <span key={index} style={{ display: "block" }}>
+                {nodes.length > 0 ? nodes : "\u00a0"}
+              </span>
+            ))}
+          </span>
+        </>
+      }
+    >
+      {panel.result !== null && (
+        <CollapsibleToolOutput>
+          {panel.resultEmpty ? (
+            <div
+              style={{
+                ...CODE_PANEL_BODY_STYLE,
+                color: "var(--text-dim)",
+                fontStyle: "italic",
+                opacity: 0.6,
+              }}
+            >
+              {t("No output")}
+            </div>
+          ) : (
+            <div
+              data-scroll-inset
+              style={{
+                ...CODE_PANEL_BODY_STYLE,
+                overflowX: "auto",
+                ...(status === "error" ? { color: "var(--error)" } : {}),
+              }}
+            >
+              {panel.result}
+            </div>
+          )}
+        </CollapsibleToolOutput>
+      )}
+      {panel.fullOutputPath !== null && (
+        <div
+          style={{
+            padding: "6px 10px",
+            borderTop: "1px solid var(--border)",
+            color: "var(--text-dim)",
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
+            lineHeight: 1.5,
+            wordBreak: "break-all",
+          }}
+        >
+          {t("Full output: {path}", { path: panel.fullOutputPath })}
+        </div>
+      )}
+      {panel.calls.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 5,
+            padding: "6px 10px",
+            borderTop: "1px solid var(--border)",
+          }}
+        >
+          {panel.calls.map((call, index) => (
+            <CodemodeNestedCallRow key={call.id || `call-${index}`} call={call} />
+          ))}
+        </div>
+      )}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type ToolSearchPanel = Extract<ToolPanel, { kind: "tool-search" }>;
+
+function ToolSearchToolCallContent({
+  panel,
+  copyText,
+  status,
+  images,
+}: {
+  panel: ToolSearchPanel;
+  copyText: string;
+  status: ToolCallStatus;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={<span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}>{panel.query}</span>}
+    >
+      {panel.loaded.length > 0 && (
+        <div
+          data-scroll-inset
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+            padding: "8px 10px",
+            borderBottom: "1px solid var(--border-soft)",
+          }}
+        >
+          <span style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("Loaded tools")}</span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {panel.loaded.map((name) => (
+              <span
+                key={name}
+                style={{
+                  padding: "1px 6px",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-sm)",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 11,
+                  color: "var(--text)",
+                }}
+              >
+                {name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <ToolPanelBody body={panel.result} bodyEmpty={panel.resultEmpty} status={status} />
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );

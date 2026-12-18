@@ -1,5 +1,7 @@
 # 平台能力按需加载：`pi_work_call` 只声明 search 与 call
 
+> 修订说明（ADR-0173）：`pi_work_call` 自身的形态（只声明 `search` / `call`、schema 随结果返回、不建会话状态）不变。被修订的是「放弃 `deferred` 档位与 `tool_search`」这一结论：`deferred` / `codemode` 曝光随 `tool_search` 与 `codemode` 两个可选工具回归，工具级的按需声明与平台能力检索并存，两者不混称。平台能力仍不拆成独立工具、不改成按需工具。
+
 `pi_work_call` 曾经是一个工具加一个 `action` 联合，十一个动作共用一份二十四个字段的扁平 schema，每个字段的描述都靠 `xxx only:` 前缀声明自己属于哪个动作。工具描述 4230 字符、`action` 联合说明 1494 字符、`promptGuidelines` 十二条 2073 字符——全部随每次模型请求发出。每加一个平台能力，这份声明就再长一截，而模型绝大多数回合一个都用不上。
 
 **我们决定**：

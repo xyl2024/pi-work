@@ -46,6 +46,7 @@ function fakeWrapper(
     agent: { state: { messages: [] } },
     sessionManager: { getSessionName: () => null },
     getContextUsage: () => undefined,
+    getAllTools: () => [{ name: "bash", description: "bash", parameters: {} }],
     getActiveToolNames: () => [...activeTools],
     setActiveToolsByName: (names: string[]) => {
       activeTools = names;

@@ -39,9 +39,11 @@ import { extractMessageText } from "../shared/message-content";
 import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import type { WebToolSource } from "../shared/web-tools";
-import { declarableToolNames, expandToolSelection, isDeclarableTool } from "../shared/tool-selection";
+import { isDeclarableTool } from "../shared/tool-selection";
+import { applySessionToolSelection, restoreTranscriptToolLoadout } from "./session-tool-loadout";
 import { stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
+import { builtinExtensionFactories } from "./builtin-extensions";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
 import { expandMessageSkillCommands } from "./expand-message-skill-commands";
@@ -155,6 +157,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   readonly executionOwnership: ExecutionOwnership;
   private readonly persistsSessionConfig: boolean;
   private readonly skillSources: readonly SkillSource[];
+  private readonly allowedToolNames: readonly string[] | undefined;
   private contextComposition: ContextComposition | null = null;
   private compositionRefreshId = 0;
   private pendingPromptOrigins: ReturnType<typeof buildMessageOriginEntryData>[] = [];
@@ -176,6 +179,7 @@ export class AgentSessionWrapper implements SessionRuntime {
       background?: boolean;
       skillSources?: readonly SkillSource[];
       executionOwnership?: ExecutionOwnership;
+      allowedToolNames?: readonly string[];
     } = {},
   ) {
     this._sandboxPolicy = sandboxPolicy;
@@ -184,6 +188,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     this.executionOwnership = options.executionOwnership ?? "session";
     this.persistsSessionConfig = this.executionOwnership === "session";
     this.skillSources = options.skillSources ?? [];
+    this.allowedToolNames = options.allowedToolNames;
     this.gates = new InteractionGates({
       emit: (event) => this.emit(event),
       sandboxPolicy: () => this._sandboxPolicy,
@@ -230,7 +235,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   private refreshSandboxPrompt(): void {
-    this.inner.setActiveToolsByName(this.inner.getActiveToolNames());
+    this.applyActiveTools();
   }
 
   private emit(event: SessionEvent): void {
@@ -262,15 +267,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   applyActiveTools(): void {
-    const allNames = this.inner.getAllTools().map((tool) => tool.name);
-    const declarableSet = new Set(declarableToolNames(this.inner.getAllTools()));
-    if (this._toolSelection === "all") {
-      this.inner.setActiveToolsByName([...declarableSet]);
-      return;
-    }
-    this.inner.setActiveToolsByName(
-      (expandToolSelection(this._toolSelection, allNames) as string[]).filter((name) => declarableSet.has(name)),
-    );
+    applySessionToolSelection(this.inner, this._toolSelection, { allowedToolNames: this.allowedToolNames });
   }
 
   get sandboxPolicy(): SandboxPolicy {
@@ -1182,6 +1179,7 @@ export async function startRpcSession(
       noSkills: !skillsPolicy.enabled,
       skillsOverride: (base) => applyPiWorkSkillsPolicy(base, skillsPolicy),
       extensionFactories: [
+        ...builtinExtensionFactories(),
         (pi: {
           on: (
             event: "before_agent_start",
@@ -1388,19 +1386,9 @@ export async function startRpcSession(
       invalidateSessionListCache();
     }
 
-    const declarableNames = declarableToolNames(inner.getAllTools());
-
-    if (effectiveToolNames === "all") {
-      inner.setActiveToolsByName(declarableNames);
-    } else if (Array.isArray(effectiveToolNames)) {
-      const declarableSet = new Set(declarableNames);
-      const expanded = (
-        expandToolSelection(
-          effectiveToolNames,
-          inner.getAllTools().map((t: ToolInfo) => t.name),
-        ) as string[]
-      ).filter((name) => declarableSet.has(name));
-      inner.setActiveToolsByName(expanded);
+    if (options.allowedToolNames) restoreTranscriptToolLoadout(inner);
+    if (effectiveToolNames === "all" || Array.isArray(effectiveToolNames)) {
+      applySessionToolSelection(inner, effectiveToolNames, { allowedToolNames: options.allowedToolNames });
     }
 
     const background = isBackgroundSessionSource(source);
@@ -1414,6 +1402,7 @@ export async function startRpcSession(
       background,
       skillSources: resourceLoader.getSkills().skills,
       ...(callerOwned ? { executionOwnership: "caller" as const } : {}),
+      ...(options.allowedToolNames ? { allowedToolNames: options.allowedToolNames } : {}),
     });
     wrapper.setToolSelection(effectiveToolNames);
     wrapperRef.current = wrapper;

@@ -1,5 +1,7 @@
 # 移除 MCP 面板与 codemode 工具
 
+> 修订说明（ADR-0173）：本决议关于 MCP 的部分全部有效——面板、`/api/mcp`、镜像 loader 与配置读写保持移除。关于 `codemode` 的部分被部分修订：`codemode` 作为默认关闭、可选启用的工具回归，进入工具目录与工具选择，但不进新 cwd 默认工具集，`ToolExposure` 的 `codemode` / `deferred` 档位随 `tool_search` 一并恢复。`codemode` 的专用渲染不再删除，改为代码块卡片。
+
 MCP 一度是 Pi Work 的一等面板视图：`components/panels/McpPanel.tsx` 与 `components/panels/mcp/` 提供列表页 / 条目页，`lib/server/mcp-config.ts` 镜像 pi 的 loader 与校验器，`lib/server/mcp-entries.ts` 做保留式读-改-写，`app/api/mcp/route.ts` 是唯一写口，客户端状态在 `lib/client/mcp-panel.ts` 与 `lib/shared/mcp-draft*.ts`，右栏按钮、命令面板与 `config.yaml` 的 `mcp` 键都挂在同一套注册表上。与此同时 `rpc-manager` 无条件注册 pi 的 `createCodemodeExtension()`，`codemode` 因此始终是一个可被模型调用的内置工具；聊天视图、工具分类、子代理档案与工具选择器都各自有一条针对它的分支。
 
 这两块都不再是产品要维护的界面与工具：MCP 的连接、配置语义与版本兼容全部由 pi 自身承担，Pi Work 再镜像一套 loader / 校验器 / 写盘路径，只会把上游的字段变化变成自己的回归；`codemode` 则把「写一段代码再执行」叠在 `bash` 之上，工具的上下文成本与执行面都比核心四件套更大。我们决定连同它们的入口、状态、配置与渲染一起删掉，而不是隐藏或默认关闭。
