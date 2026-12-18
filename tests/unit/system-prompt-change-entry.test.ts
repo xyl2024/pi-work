@@ -9,8 +9,16 @@ import {
   detectSystemPromptChange,
   forgetSystemPromptChangeBaseline,
 } from "@/lib/server/system-prompt/change-detection";
-import { activePathHasSystemPromptChangeEntry } from "@/lib/server/sessions/reader";
+import { getCurrentSystemPrompt, getCurrentTools, type Tool } from "@earendil-works/pi-ai";
+import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projection";
+import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
+import {
+  activePathHasSystemPromptChangeEntry,
+  buildSessionContext,
+  persistedSystemPrompt,
+} from "@/lib/server/sessions/reader";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
+import { sandboxPolicyIn } from "./system-prompt-context";
 import {
   SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
   buildSystemPromptChangeEntryData,
@@ -33,6 +41,76 @@ function tempDir(): string {
 function isChangeEntry(entry: unknown): boolean {
   const value = entry as { type?: string; customType?: string };
   return value.type === "custom" && value.customType === SYSTEM_PROMPT_CHANGE_ENTRY_TYPE;
+}
+
+const LEGACY_READ_TOOL: Tool = {
+  name: "read",
+  description: "Read a file",
+  parameters: { type: "object", properties: {}, required: [] },
+};
+
+function writeLegacySession(): string {
+  const dir = tempDir();
+  const sm = SessionManager.create(dir, dir);
+  sm.appendMessage({
+    role: "system",
+    content: "",
+    sections: {
+      preamble: "OLD PREAMBLE",
+      tools: "<tools>\n- read: Old read snippet\n</tools>",
+      addendum: "<addendum>\nOLD ADDENDUM\n</addendum>",
+      cwd: "<cwd>\n/old/place\n</cwd>",
+    },
+    toolsAdded: [LEGACY_READ_TOOL],
+    timestamp: 100,
+  } as never);
+  sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 200 } as never);
+  sm.appendMessage({
+    role: "assistant",
+    content: [{ type: "text", text: "hello" }],
+    api: "test-api",
+    provider: "test-provider",
+    model: "test-model",
+    stopReason: "stop",
+    timestamp: 300,
+  } as never);
+  return sm.getSessionFile()!;
+}
+
+function migratedPrompt() {
+  return renderRequestSystemPrompt(
+    { channel: "default" },
+    {
+      cwd: "/work/project",
+      toolNames: ["read"],
+      skills: [],
+      contextFiles: [],
+      sandboxPolicy: sandboxPolicyIn("read-only"),
+      memoryBlock: null,
+      visualReplies: false,
+      language: "en",
+      piDocsEnabled: true,
+      appendBase: [],
+      hidePromptWhenNoTools: true,
+    },
+  );
+}
+
+function reloadDetection(
+  sm: SessionManager,
+  rendered: ReturnType<typeof migratedPrompt>,
+  sessionId = sm.getSessionId(),
+): SystemPromptChangeEntryData | null {
+  const historical = persistedSystemPrompt(sm);
+  return detectSystemPromptChange({
+    sessionId,
+    channel: "default",
+    language: "en",
+    finalSystemPrompt: rendered.text,
+    structured: rendered.segments,
+    hasExistingEntry: () => activePathHasSystemPromptChangeEntry(sm),
+    historicalPrompt: () => historical,
+  });
 }
 
 describe("system_prompt_change entry on disk", () => {
@@ -112,6 +190,117 @@ describe("system_prompt_change entry on disk", () => {
     expect(stored[1]).toMatchObject({ initial: false, channel: "default" });
 
     forgetSystemPromptChangeBaseline(sessionId);
+  });
+
+  it("renders the new prompt and records a truthful diff block the first time an old session reloads", () => {
+    const file = writeLegacySession();
+    const rendered = migratedPrompt();
+    const reopened = SessionManager.open(file);
+
+    expect(persistedSystemPrompt(reopened)).toContain("OLD ADDENDUM");
+    expect(persistedSystemPrompt(reopened)).toContain("Old read snippet");
+
+    const entry = reloadDetection(reopened, rendered);
+
+    expect(entry).not.toBeNull();
+    expect(entry!.initial).toBe(false);
+    expect(entry!.segments.map((segment) => `${segment.id}:${segment.status}`)).toEqual([
+      "base:updated",
+      "available-tools:updated",
+      "guidelines:added",
+      "pi-docs:added",
+      "role:added",
+      "sandbox:added",
+      "cwd:updated",
+      "append:removed",
+    ]);
+
+    reopened.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
+
+    const migratedMessages = reopened.buildSessionProjection().messages;
+    expect(getCurrentSystemPrompt(migratedMessages)).toContain("OLD ADDENDUM");
+    const projected = projectSystemPromptMessages(migratedMessages, rendered.text);
+    expect(projected.filter((message) => message.role === "system")).toHaveLength(1);
+    expect(getCurrentSystemPrompt(projected)).toBe(rendered.text);
+    expect(getCurrentSystemPrompt(projected)).not.toContain("OLD ADDENDUM");
+    expect(getCurrentTools(projected).map((tool) => tool.name)).toEqual(["read"]);
+
+    const reloadedAgain = SessionManager.open(file);
+    forgetSystemPromptChangeBaseline(reopened.getSessionId());
+    expect(reloadDetection(reloadedAgain, rendered)).toBeNull();
+    expect(reloadedAgain.getEntries().filter(isChangeEntry)).toHaveLength(1);
+  });
+
+  it("keeps the historical block in place and replays it when the migrated session is compacted", () => {
+    const sm = SessionManager.create(tempDir(), tempDir());
+    const oldChange = buildSystemPromptChangeEntryData(
+      "default",
+      true,
+      [{ id: "role", labelKey: "Role", mono: false, status: "added" }],
+      "You are a helpful agent.",
+    );
+    sm.appendMessage({
+      role: "system",
+      content: "",
+      modules: undefined,
+      sections: { preamble: "OLD PREAMBLE", cwd: "<cwd>\n/old/place\n</cwd>" },
+      timestamp: 100,
+    } as never);
+    const first = sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 200 } as never);
+    sm.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, oldChange);
+    sm.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "hello" }],
+      api: "test-api",
+      provider: "test-provider",
+      model: "test-model",
+      stopReason: "stop",
+      timestamp: 300,
+    } as never);
+    sm.appendCompaction("summary", first, 10_000);
+    const file = sm.getSessionFile()!;
+
+    const reopened = SessionManager.open(file);
+    const rendered = migratedPrompt();
+    expect(persistedSystemPrompt(reopened)).toContain("OLD PREAMBLE");
+
+    const context = buildSessionContext(reopened.getEntries() as never, reopened.getLeafId());
+    expect(context.compactionPoints).toHaveLength(1);
+    expect(context.systemPromptChanges).toHaveLength(1);
+    const change = context.systemPromptChanges![0];
+    expect(change.entryId).toBe(oldChange && reopened.getEntries().find(isChangeEntry)!.id);
+    expect(change.data.initial).toBe(true);
+    expect(change.beforeMessageEntryId).toBe(context.entryIds[context.entryIds.length - 1]);
+
+    const projected = projectSystemPromptMessages(reopened.buildSessionProjection().messages, rendered.text);
+    expect(projected.filter((message) => message.role === "system")).toHaveLength(1);
+    expect(getCurrentSystemPrompt(projected)).toBe(rendered.text);
+
+    forgetSystemPromptChangeBaseline(sm.getSessionId());
+    expect(reloadDetection(reopened, rendered)).toBeNull();
+  });
+
+  it("ignores change entries that are not valid when deciding the reload baseline", () => {
+    const sm = SessionManager.create(tempDir(), tempDir());
+    sm.appendMessage({ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 200 } as never);
+    sm.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, { version: 1, initial: "yes" });
+
+    expect(activePathHasSystemPromptChangeEntry(sm)).toBe(false);
+
+    const entries: SystemPromptChangeEntryData[] = [];
+    const entry = detectSystemPromptChange({
+      sessionId: randomUUID(),
+      channel: "default",
+      language: "en",
+      finalSystemPrompt: "<tools>\n- read: Read\n</tools>",
+      structured: [],
+      hasExistingEntry: () => activePathHasSystemPromptChangeEntry(sm),
+    });
+    if (entry) entries.push(entry);
+    forgetSystemPromptChangeBaseline(entry ? "" : "");
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].initial).toBe(true);
   });
 
   it("only counts change entries on the active leaf path when deciding the reload baseline", () => {

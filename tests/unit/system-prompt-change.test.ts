@@ -33,7 +33,7 @@ function fixture(overrides: PromptFixture = {}): PromptFixture {
 function runDetection(
   sessionId: string,
   input: PromptFixture,
-  options: { hasExistingEntry?: boolean } = {},
+  options: { hasExistingEntry?: boolean; historicalPrompt?: string | null } = {},
 ): SystemPromptChangeEntryData | null {
   const rendered = renderRequestSystemPrompt(
     {
@@ -61,6 +61,7 @@ function runDetection(
     finalSystemPrompt: rendered.text,
     structured: rendered.segments,
     hasExistingEntry: () => options.hasExistingEntry ?? false,
+    historicalPrompt: () => options.historicalPrompt ?? null,
   });
 }
 
@@ -187,6 +188,57 @@ describe("system prompt change detection: prefix and override channels", () => {
     expect(changed!.segments).toEqual([
       { id: "override", labelKey: "Override content", mono: false, status: "updated" },
     ]);
+    forgetSystemPromptChangeBaseline(sessionId);
+  });
+});
+
+describe("system prompt change detection: old sessions from before the prompt takeover", () => {
+  const OLD_PROMPT = [
+    "<tools>\n- read: Old read snippet\n</tools>",
+    "<addendum>\nOLD ADDENDUM\n</addendum>",
+    "<cwd>\n/old/place\n</cwd>",
+  ].join("\n\n");
+
+  it("reports a truthful update block against the prompt the old session was running", () => {
+    const sessionId = randomUUID();
+
+    const entry = runDetection(sessionId, fixture({ toolNames: ["read"] }), { historicalPrompt: OLD_PROMPT });
+
+    expect(entry).not.toBeNull();
+    expect(entry!.initial).toBe(false);
+    expect(entry!.channel).toBe("default");
+    expect(entry!.segments).toEqual([
+      { id: "base", labelKey: "Pi base prompt", mono: false, status: "added" },
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "updated" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "added" },
+      { id: "pi-docs", labelKey: "Pi documentation", mono: false, status: "added" },
+      { id: "role", labelKey: "Role", mono: false, status: "added" },
+      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      { id: "cwd", labelKey: "Current working directory", mono: false, status: "updated" },
+      { id: "append", labelKey: "Append", mono: false, status: "removed" },
+    ]);
+    expect(entry!.systemPrompt).toContain("You are a coding assistant running inside pi");
+    expect(runDetection(sessionId, fixture({ toolNames: ["read"] }))).toBeNull();
+    forgetSystemPromptChangeBaseline(sessionId);
+  });
+
+  it("falls back to the initial block when a restored session has no historical prompt", () => {
+    const sessionId = randomUUID();
+
+    const entry = runDetection(sessionId, fixture(), { historicalPrompt: "" });
+
+    expect(entry!.initial).toBe(true);
+    forgetSystemPromptChangeBaseline(sessionId);
+  });
+
+  it("keeps the silent baseline rebuild when history already holds a block", () => {
+    const sessionId = randomUUID();
+
+    expect(runDetection(sessionId, fixture(), { hasExistingEntry: true, historicalPrompt: OLD_PROMPT })).toBeNull();
+
+    const next = runDetection(sessionId, fixture({ sandboxPolicy: sandboxPolicyIn("full-access") }));
+    expect(next!.initial).toBe(false);
+    expect(next!.segments).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
     forgetSystemPromptChangeBaseline(sessionId);
   });
 });
