@@ -512,6 +512,8 @@ function ToolCallPanelContent({ view, images }: { view: ToolCallView; images: Im
       return <WaitCommandToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "codemode":
       return <CodemodeToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
+    case "tool-search":
+      return <ToolSearchToolCallContent panel={panel} status={view.status} copyText={view.copyText} images={images} />;
     case "json":
       return (
         <JsonToolCallContent
@@ -1024,6 +1026,62 @@ function CodemodeToolCallContent({
           ))}
         </div>
       )}
+      <ToolResultImages images={images} />
+    </ToolCodePanel>
+  );
+}
+
+type ToolSearchPanel = Extract<ToolPanel, { kind: "tool-search" }>;
+
+function ToolSearchToolCallContent({
+  panel,
+  copyText,
+  status,
+  images,
+}: {
+  panel: ToolSearchPanel;
+  copyText: string;
+  status: ToolCallStatus;
+  images: ImageContent[];
+}) {
+  const { t } = useI18n();
+  return (
+    <ToolCodePanel
+      copyText={copyText}
+      header={<span style={{ ...PANEL_HEADER_TEXT_STYLE, flex: 1 }}>{panel.query}</span>}
+    >
+      {panel.loaded.length > 0 && (
+        <div
+          data-scroll-inset
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+            padding: "8px 10px",
+            borderBottom: "1px solid var(--border-soft)",
+          }}
+        >
+          <span style={{ fontSize: 11, color: "var(--text-dim)" }}>{t("Loaded tools")}</span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {panel.loaded.map((name) => (
+              <span
+                key={name}
+                style={{
+                  padding: "1px 6px",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-sm)",
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 11,
+                  color: "var(--text)",
+                }}
+              >
+                {name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <ToolPanelBody body={panel.result} bodyEmpty={panel.resultEmpty} status={status} />
       <ToolResultImages images={images} />
     </ToolCodePanel>
   );

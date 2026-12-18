@@ -81,6 +81,29 @@ describe("declarable tool catalog", () => {
       }
     }
   });
+
+  it("lists tool_search for both sources with its description, schema and model-only exposure", () => {
+    for (const source of ["user", "subagent"] as const) {
+      const tool = listDeclarableTools({ cwd: process.cwd(), source }).find((entry) => entry.name === "tool_search");
+      expect(tool, source).toBeDefined();
+      expect(tool).toMatchObject({ active: true, exposure: "model-only" });
+      expect(tool?.description).toContain("Searches over deferred tool metadata");
+      expect(tool?.parameters).toMatchObject({
+        type: "object",
+        required: ["query"],
+        properties: { query: { type: "string" }, limit: { type: "number" } },
+      });
+    }
+  });
+
+  it("lists tool_search whether or not visual replies are enabled", () => {
+    for (const visualRepliesEnabled of [true, false]) {
+      for (const source of ["user", "subagent"] as const) {
+        const listed = names(listDeclarableTools({ cwd: process.cwd(), source, visualRepliesEnabled }));
+        expect(listed, `${source}/${visualRepliesEnabled}`).toContain("tool_search");
+      }
+    }
+  });
 });
 
 describe("POST /api/agent/tools", () => {
@@ -118,6 +141,7 @@ describe("POST /api/agent/tools", () => {
       names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
     );
     expect(names(body.data?.available ?? [])).toContain("codemode");
+    expect(names(body.data?.available ?? [])).toContain("tool_search");
   });
 
   it("answers from this process without starting a host when none is running", async () => {
@@ -155,6 +179,7 @@ describe("POST /api/agent/tools", () => {
       names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
     );
     expect(names(body.data?.available ?? [])).toContain("codemode");
+    expect(names(body.data?.available ?? [])).toContain("tool_search");
     expect(mocks.supervisor.link).not.toHaveBeenCalled();
   });
 });

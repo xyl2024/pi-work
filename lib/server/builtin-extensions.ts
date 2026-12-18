@@ -1,5 +1,6 @@
 import {
   createCodemodeExtension,
+  createToolSearchExtension,
   type ExtensionAPI,
   type ExtensionFactory,
   type ToolDefinition,
@@ -8,7 +9,7 @@ import {
 export type RegisteredToolDefinition = ToolDefinition & { defaultActive?: boolean };
 
 export function builtinExtensionFactories(): ExtensionFactory[] {
-  return [createCodemodeExtension()];
+  return [createCodemodeExtension(), createToolSearchExtension()];
 }
 
 export function builtinExtensionToolDefinitions(): RegisteredToolDefinition[] {

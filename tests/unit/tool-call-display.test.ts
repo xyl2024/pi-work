@@ -1183,3 +1183,104 @@ describe("describeToolCall for codemode", () => {
     expect(getToolPreview({ toolName: "codemode", input: { code: "   " } })).toBe("");
   });
 });
+
+describe("describeToolCall for tool_search", () => {
+  const text = [
+    "Loaded 2 tools. They are available from your next call:",
+    "- mcp__notes__create: Create a note in the notes store",
+    "- lazy_docs: Look up documentation pages",
+  ].join("\n");
+
+  it("labels the call, previews the query and projects the loaded tools and result", () => {
+    const view = describeToolCall(
+      { toolName: "tool_search", input: { query: "note tools", limit: 2 } },
+      textResult("s1", text, { durationMs: 120, details: { loaded: ["mcp__notes__create", "lazy_docs"] } }),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "search",
+      label: "Tool search",
+      summary: "note tools",
+      status: "success",
+      duration: "120ms",
+      copyText: text,
+      expandedByDefault: false,
+    });
+    expect(view.panel).toEqual({
+      kind: "tool-search",
+      query: "note tools",
+      loaded: ["mcp__notes__create", "lazy_docs"],
+      result: text,
+      resultEmpty: false,
+    });
+  });
+
+  it("reports no matching tools without inventing a loaded list", () => {
+    const view = describeToolCall(
+      { toolName: "tool_search", input: { query: "zzzz-unrelated" } },
+      textResult("s1", "No matching tools found.", { details: { loaded: [] } }),
+      { t: translate },
+    );
+
+    expect(view.panel).toEqual({
+      kind: "tool-search",
+      query: "zzzz-unrelated",
+      loaded: [],
+      result: "No matching tools found.",
+      resultEmpty: false,
+    });
+  });
+
+  it("drops malformed loaded entries and keeps the result visible on errors", () => {
+    const errored = describeToolCall(
+      { toolName: "tool_search", input: { query: "notes" } },
+      textResult("s1", "boom", {
+        isError: true,
+        details: { loaded: ["notes_read", 3, "", null, "  ", "notes_write"] },
+      }),
+      { t: translate },
+    );
+    expect(errored).toMatchObject({ status: "error", copyText: "boom" });
+    expect(errored.panel).toMatchObject({
+      kind: "tool-search",
+      loaded: ["notes_read", "notes_write"],
+      result: "boom",
+      resultEmpty: false,
+    });
+
+    const malformed = describeToolCall(
+      { toolName: "tool_search", input: { query: "notes" } },
+      textResult("s1", "Loaded 1 tool.", { details: { loaded: "notes_read" } }),
+      { t: translate },
+    );
+    expect(malformed.panel).toMatchObject({ kind: "tool-search", loaded: [] });
+
+    const missing = describeToolCall(
+      { toolName: "tool_search", input: { query: "notes" } },
+      textResult("s1", "Loaded 1 tool."),
+      { t: translate },
+    );
+    expect(missing.panel).toMatchObject({ kind: "tool-search", loaded: [] });
+  });
+
+  it("reports a running search with no result yet", () => {
+    const running = describeToolCall({ toolName: "tool_search", input: { query: "notes" } }, undefined, {
+      t: translate,
+    });
+    expect(running).toMatchObject({ status: "running", duration: null, copyText: "" });
+    expect(running.panel).toMatchObject({
+      kind: "tool-search",
+      query: "notes",
+      loaded: [],
+      result: null,
+      resultEmpty: false,
+    });
+  });
+
+  it("previews the trimmed query", () => {
+    expect(getToolPreview({ toolName: "tool_search", input: { query: "  notes  ", limit: 2 } })).toBe("notes");
+    expect(getToolPreview({ toolName: "tool_search", input: { limit: 2 } })).toBe("");
+    expect(getToolPreview({ toolName: "tool_search", input: { query: 42 } })).toBe("");
+  });
+});

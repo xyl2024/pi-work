@@ -87,6 +87,8 @@ export const EN_TRANSLATIONS = {
   Completed: "Completed",
   Failed: "Failed",
   Codemode: "Codemode",
+  "Tool search": "Tool search",
+  "Loaded tools": "Loaded tools",
   Idle: "Idle",
   "Waiting for permission": "Waiting for permission",
   Compacting: "Compacting",

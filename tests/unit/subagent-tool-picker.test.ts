@@ -10,6 +10,7 @@ import { SubagentToolPicker } from "@/components/settings/subagent-config/Subage
 const CATALOG = [
   { name: "read", description: "Read a file" },
   { name: "codemode", description: "Run JavaScript that calls other tools" },
+  { name: "tool_search", description: "Search for tools that are not loaded yet" },
 ];
 
 let container: HTMLDivElement;
@@ -61,5 +62,26 @@ describe("subagent tool picker", () => {
     });
 
     expect(onChange).toHaveBeenCalledWith(["codemode"]);
+  });
+
+  it("lists tool_search from the dynamic catalog and toggles it on", async () => {
+    const onChange = vi.fn();
+    act(() => {
+      root.render(createElement(I18nProvider, null, createElement(SubagentToolPicker, { value: [], onChange })));
+    });
+    await flush();
+
+    expect(container.textContent).toContain("tool_search");
+    const row = Array.from(container.querySelectorAll("label")).find((label) =>
+      label.textContent?.includes("tool_search"),
+    );
+    const input = row?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    expect(input).toBeDefined();
+
+    await act(async () => {
+      input?.click();
+    });
+
+    expect(onChange).toHaveBeenCalledWith(["tool_search"]);
   });
 });

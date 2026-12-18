@@ -193,6 +193,10 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       ];
       break;
     }
+    case "tool_search": {
+      parts = [str(record.query).trim()];
+      break;
+    }
     default: {
       parts = fallbackPreviewParts(record, keys);
     }
@@ -296,6 +300,13 @@ export type ToolPanel =
       resultEmpty: boolean;
       fullOutputPath: string | null;
       calls: CodemodeNestedCallView[];
+    }
+  | {
+      kind: "tool-search";
+      query: string;
+      loaded: string[];
+      result: string | null;
+      resultEmpty: boolean;
     };
 
 export interface ToolCallView {
@@ -333,6 +344,7 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   [WAIT_COMMAND_TOOL_NAME]: WAIT_COMMAND_REGISTRY,
   pi_work_call: { icon: "blocks", label: "Call platform capability" },
   codemode: { icon: "puzzle", label: "Codemode" },
+  tool_search: { icon: "search", label: "Tool search" },
   [PI_WORK_UI_TOOL_NAME]: { icon: "layout-dashboard", label: "Visual reply" },
 };
 
@@ -478,6 +490,8 @@ function copyTextOfPanel(panel: ToolPanel): string {
       return panel.body;
     case "codemode":
       return panel.script;
+    case "tool-search":
+      return panel.result ?? "";
   }
 }
 
@@ -651,6 +665,32 @@ function codemodePanel(
   };
 }
 
+function toolSearchLoadedOf(result?: ToolResultMessage): string[] {
+  const raw = codemodeDetailsOf(result)?.loaded;
+  if (!Array.isArray(raw)) return [];
+  const loaded: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const name = entry.trim();
+    if (name !== "") loaded.push(name);
+  }
+  return loaded;
+}
+
+function toolSearchPanel(
+  input: Record<string, unknown>,
+  result: ToolResultMessage | undefined,
+  body: string | null,
+): ToolPanel {
+  return {
+    kind: "tool-search",
+    query: typeof input.query === "string" ? input.query : "",
+    loaded: toolSearchLoadedOf(result),
+    result: body,
+    resultEmpty: resultBodyEmpty(result),
+  };
+}
+
 function panelOf(
   block: Pick<ToolCallContent, "toolName" | "input">,
   result: ToolResultMessage | undefined,
@@ -690,6 +730,9 @@ function panelOf(
   }
   if (block.toolName === "codemode") {
     return codemodePanel((block.input ?? {}) as Record<string, unknown>, result, body);
+  }
+  if (block.toolName === "tool_search") {
+    return toolSearchPanel((block.input ?? {}) as Record<string, unknown>, result, body);
   }
   if (kind === "other") {
     return {

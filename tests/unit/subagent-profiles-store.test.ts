@@ -85,6 +85,7 @@ describe("subagent profile store", () => {
       if (!profile.inheritSystemPrompt) expect(profile.systemPrompt.length).toBeGreaterThan(0);
       expect(profile.tools).toContain("read");
       expect(profile.tools).not.toContain("codemode");
+      expect(profile.tools).not.toContain("tool_search");
       expect(profile.bot.shapeId).toBeTruthy();
       expect(profile.timeoutMs).toBeGreaterThanOrEqual(10_000);
       expect(profile.sandboxPolicy).toEqual(DEFAULT_POLICY);

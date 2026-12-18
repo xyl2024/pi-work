@@ -63,6 +63,14 @@ describe("tool-selection: declarable tools", () => {
     expect(toggleSelectionEntry(["read"], "codemode", true, all)).toEqual(["read", "codemode"]);
     expect(toggleSelectionEntry(["read", "codemode"], "codemode", false, all)).toEqual(["read"]);
   });
+
+  it("expands tool_search through all, wildcards and checklist toggles", () => {
+    const all = ["read", "tool_search"];
+    expect(expandToolPatterns(["tool_*"], all)).toEqual(["tool_search"]);
+    expect(expandToolSelection(["tool_search"], all)).toEqual(["tool_search"]);
+    expect(toggleSelectionEntry(["read"], "tool_search", true, all)).toEqual(["read", "tool_search"]);
+    expect(toggleSelectionEntry(["read", "tool_search"], "tool_search", false, all)).toEqual(["read"]);
+  });
 });
 
 describe("tool-selection: selection summary", () => {

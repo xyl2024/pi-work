@@ -27,6 +27,12 @@ const TOOLS: ToolInfo[] = [
     parameters: { type: "object", properties: { code: { type: "string" } } },
     exposure: "model-only",
   },
+  {
+    name: "tool_search",
+    description: "Search for tools that are not loaded yet",
+    parameters: { type: "object", properties: { query: { type: "string" } } },
+    exposure: "model-only",
+  },
 ];
 
 interface ListedTool {
@@ -75,6 +81,38 @@ describe("codemode session activation", () => {
     wrapper.setToolSelection("all");
     wrapper.applyActiveTools();
 
-    expect(fake.activeToolNames()).toEqual(["bash", "read", "codemode"]);
+    expect(fake.activeToolNames()).toEqual(["bash", "read", "codemode", "tool_search"]);
+  });
+
+  it("activates tool_search only when the session selection includes it", async () => {
+    const { fake, wrapper } = wrapperWithCodemode();
+
+    wrapper.setToolSelection(["read"]);
+    wrapper.applyActiveTools();
+    expect(fake.activeToolNames()).toEqual(["read"]);
+    expect((await listed(wrapper)).find((tool) => tool.name === "tool_search")).toMatchObject({
+      active: false,
+      exposure: "model-only",
+    });
+
+    await wrapper.send({ type: "set_tools", toolNames: ["read", "tool_search"] });
+    expect(fake.activeToolNames()).toEqual(["read", "tool_search"]);
+    expect((await listed(wrapper)).find((tool) => tool.name === "tool_search")?.active).toBe(true);
+  });
+
+  it("keeps deferred tools restored by the session while recalculating the selected tools", () => {
+    const fake = createFakeAgentSession({
+      tools: [
+        ...TOOLS,
+        { name: "mcp__notes__create", description: "Create a note", parameters: {}, exposure: "deferred" },
+      ],
+      activeToolNames: ["bash", "read", "tool_search", "mcp__notes__create"],
+    });
+    const wrapper = new AgentSessionWrapper(fake.inner, "user", null);
+
+    wrapper.setToolSelection(["read", "tool_search"]);
+    wrapper.applyActiveTools();
+
+    expect(fake.activeToolNames()).toEqual(["read", "tool_search", "mcp__notes__create"]);
   });
 });

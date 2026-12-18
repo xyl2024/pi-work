@@ -62,6 +62,21 @@ describe("navigate_tree tool selection", () => {
     expect(active()).toEqual([...SELECTED, "tool_search_loaded", "lazy_worker"]);
   });
 
+  it("keeps the on-demand tools loaded on the target branch alongside a selected tool_search", async () => {
+    const { wrapper, active } = fakeSession({
+      extraTools: [
+        { name: "tool_search", description: "search deferred tools", parameters: {}, exposure: "model-only" },
+        { name: "mcp__notes__create", description: "create a note", parameters: {}, exposure: "deferred" },
+      ],
+      restoredActive: [...SELECTED, "tool_search", "mcp__notes__create"],
+    });
+    wrapper.setToolSelection([...SELECTED, "tool_search"]);
+
+    await wrapper.send({ type: "navigate_tree", targetId: "entry-2" });
+
+    expect(active()).toEqual([...SELECTED, "tool_search", "mcp__notes__create"]);
+  });
+
   it("drops restored tools that are neither selected nor on-demand", async () => {
     const { wrapper, active } = fakeSession({
       extraTools: [{ name: "secret", description: "hidden", parameters: {}, exposure: "hidden" }],

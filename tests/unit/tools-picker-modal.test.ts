@@ -19,6 +19,7 @@ Element.prototype.scrollIntoView ??= () => {};
 const TOOLS = [
   { name: "read", description: "Read a file" },
   { name: "codemode", description: "Run JavaScript that calls other tools" },
+  { name: "tool_search", description: "Search for tools that are not loaded yet" },
 ];
 
 let container: HTMLDivElement;
@@ -70,5 +71,41 @@ describe("session tools picker", () => {
     });
 
     expect(onToggleTool).toHaveBeenCalledWith(["codemode"]);
+  });
+
+  it("lists tool_search from the dynamic catalog and toggles it on", async () => {
+    const onToggleTool = vi.fn();
+    act(() => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(ToolsPickerModal, {
+            open: true,
+            toolSelection: [],
+            availableTools: TOOLS,
+            toolsLoading: false,
+            toolsError: null,
+            onToggleTool,
+            onClose: () => undefined,
+          }),
+        ),
+      );
+    });
+
+    const row = Array.from(document.body.querySelectorAll("label")).find((label) =>
+      label.textContent?.includes("tool_search"),
+    );
+    const input = row?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    expect(input).toBeDefined();
+
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    await act(async () => {
+      input?.click();
+    });
+
+    expect(onToggleTool).toHaveBeenCalledWith(["tool_search"]);
   });
 });
