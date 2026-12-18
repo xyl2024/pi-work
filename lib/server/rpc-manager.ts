@@ -92,6 +92,8 @@ import {
 } from "./system-prompt/injections";
 import type { PromptInjectionEntry } from "../shared/system-prompt-injections";
 import { SYSTEM_PROMPT_INJECTION_ENTRY_TYPE } from "../shared/system-prompt-injections";
+import { PROMPT_INJECTION_COMMAND, runPromptInjectionAction } from "./system-prompt/injection-actions";
+import { registerAgentLoopPromptInjectionHooks } from "./system-prompt/injection-hooks";
 import { piWorkTools } from "./self-tools/pi-work-tools";
 import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
@@ -932,6 +934,9 @@ export class AgentSessionWrapper implements SessionRuntime {
         this.appendCustomEntry(command.customType as string, command.data);
         return null;
 
+      case PROMPT_INJECTION_COMMAND:
+        return runPromptInjectionAction(this, command);
+
       case "get_tools": {
         const all: ToolInfo[] = this.inner.getAllTools();
         const active = new Set<string>(this.inner.getActiveToolNames());
@@ -1271,6 +1276,23 @@ export async function startRpcSession(
               reason: `The command was blocked by self-protection: ${selfKill.reason}. Don't try it again and tell the user what you want to do.`,
             };
           });
+        },
+        (pi) => {
+          registerAgentLoopPromptInjectionHooks(
+            {
+              onToolResult: (handler) => pi.on("tool_result", handler),
+              onTurnEnd: (handler) => pi.on("turn_end", handler),
+            },
+            {
+              resolveTarget: () => wrapperRef.current,
+              onError: (hook, error) =>
+                log.warn("prompt injection hook failed", {
+                  sessionId: capturedSessionId ?? undefined,
+                  hook,
+                  error: String(error),
+                }),
+            },
+          );
         },
         (pi) => {
           pi.on("tool_result", (event) => {
