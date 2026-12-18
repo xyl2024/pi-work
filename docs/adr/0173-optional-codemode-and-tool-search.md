@@ -4,7 +4,7 @@ Date: 2026-12
 
 ## 状态
 
-Accepted。部分修订 ADR-0036（MCP 仍移除，`codemode` 回归）与 ADR-0093（`deferred` 档位与 `tool_search` 重新启用，与 `pi_work_call` 的 `search` / `call` 并存）。
+Accepted。部分修订 ADR-0036（MCP 仍移除，`codemode` 回归）与 ADR-0093（`deferred` 档位与 `tool_search` 重新启用，与 `pi_work_call` 的 `search` / `call` 并存）。后续由 ADR-0176 修订：平台能力已拆成 `pi_work_*` deferred 工具，`pi_work_call` 已删除。
 
 ## 背景
 

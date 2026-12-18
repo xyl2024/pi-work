@@ -7,8 +7,9 @@ import type {
 } from "@/lib/server/scheduler/options";
 import type { ScheduledTask, TaskRun } from "@/lib/server/scheduler/store";
 import type { GetScheduledTaskDetails } from "@/lib/server/self-tools/scheduled-task-actions";
-import { piWorkCallTool, runPiWorkCall, type PiWorkCallParamsInput } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkToolName, piWorkTools, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
+import type { PiWorkTurn } from "@/lib/server/self-tools/scheduled-task-changes";
 
 const MODEL_CATALOG: SchedulerModelCatalog = {
   available: [{ provider: "anthropic", id: "claude", name: "Claude" }],
@@ -71,11 +72,17 @@ function fakeCapability(overrides: Partial<SchedulerCapability> = {}): Scheduler
   } as unknown as SchedulerCapability;
 }
 
+type PiWorkCallParamsInput = { action: "call"; name: PlatformCapabilityName; arguments?: unknown };
+
+function runPiWorkCall(params: PiWorkCallParamsInput, scheduler: SchedulerCapability, turn?: PiWorkTurn) {
+  return runPiWorkTool(params.name, params.arguments, { scheduler, ...(turn ? { turn } : {}) });
+}
+
 function call(name: PlatformCapabilityName, args: Record<string, unknown> = {}): PiWorkCallParamsInput {
   return { action: "call", name, arguments: args };
 }
 
-describe("runPiWorkCall 的定时任务动作", () => {
+describe("平台能力工具的定时任务动作", () => {
   it("每个读动作都分派到对应形状的 details", async () => {
     const cap = fakeCapability({
       listTasks: () => [task],
@@ -161,12 +168,8 @@ describe("runPiWorkCall 的定时任务动作", () => {
     expect(result.content[0].text).toContain("Error: not_found:");
   });
 
-  it("能力清单改由 search 提供，工具描述与 prompt snippet 只指路", async () => {
-    expect(piWorkCallTool.description).toContain("search");
-    expect(piWorkCallTool.promptSnippet).toContain("search");
-    expect(piWorkCallTool.promptSnippet).toContain("call");
-    const result = await runPiWorkCall({ action: "search" });
-    for (const action of [
+  it("每个能力都有自己的 pi_work_ 工具", () => {
+    for (const name of [
       "list_scheduled_tasks",
       "get_scheduled_task",
       "list_task_runs",
@@ -174,8 +177,10 @@ describe("runPiWorkCall 的定时任务动作", () => {
       "list_workspaces",
       "list_tools",
       "change_scheduled_task",
-    ]) {
-      expect(result.content[0].text).toContain(action);
+    ] as PlatformCapabilityName[]) {
+      const tool = piWorkTools.find((candidate) => candidate.name === piWorkToolName(name));
+      expect(tool, name).toBeDefined();
+      expect(tool?.exposure, name).toBe("deferred");
     }
   });
 });

@@ -11,7 +11,7 @@ import {
   FIND_DINGTALK_TARGET_GUIDELINES,
   type DingtalkActionDeps,
 } from "@/lib/server/self-tools/dingtalk-actions";
-import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkTools, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import { DWS_AUTH_STATUS_ARGV, DWS_VERSION_ARGV } from "@/lib/server/dingtalk/status";
 import { PLATFORM_CAPABILITIES } from "@/lib/server/self-tools/platform-capabilities";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
@@ -306,24 +306,22 @@ describe("参数校验", () => {
 });
 
 describe("注册表里的 find_dingtalk_target", () => {
-  it("被 pi_work_call 分发到，并注入假调用器", async () => {
+  it("被 pi_work_find_dingtalk_target 分发到，并注入假调用器", async () => {
     const { deps: d } = deps((argv) => (isAuth(argv) ? SIGNED_IN : ok(PEOPLE)));
-    const result = await runPiWorkCall(
-      { action: "call", name: "find_dingtalk_target", arguments: { target: "person", query: "张三" } },
-      schedulerCapability,
-      { sessionId: "" },
-      channelActionDeps,
-      d,
+    const result = await runPiWorkTool(
+      "find_dingtalk_target",
+      { target: "person", query: "张三" },
+      { scheduler: schedulerCapability, turn: { sessionId: "" }, channels: channelActionDeps, dingtalk: d },
     );
 
     expect(result.details).toMatchObject({ capability: "find_dingtalk_target", target: "person" });
     expect(result.content[0].text).toContain("userId=u1");
   });
 
-  it("能被 search 按中文关键词检索到", async () => {
-    const result = await runPiWorkCall({ action: "search", query: "钉钉 找人" });
-    const matches = "matches" in result.details ? result.details.matches : [];
-    expect(matches.map((match) => match.name)).toContain("find_dingtalk_target");
+  it("工具描述带上供 tool_search 命中的中文关键词", () => {
+    const tool = piWorkTools.find((candidate) => candidate.name === "pi_work_find_dingtalk_target");
+    expect(tool?.exposure).toBe("deferred");
+    for (const keyword of ["钉钉", "找人", "找群"]) expect(tool?.description).toContain(keyword);
   });
 
   it("纪律覆盖：只用能力不用 bash、不支持的能力明说不支持、多候选问人、会话没开能力直说", () => {

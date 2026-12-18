@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runPiWorkCall, type PiWorkCallParamsInput } from "@/lib/server/self-tools/pi-work-call";
+import { runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
 
 const savedAgentDir = process.env.PI_CODING_AGENT_DIR;
@@ -55,8 +55,8 @@ function clearCaches(): void {
   }
 }
 
-function call(name: PlatformCapabilityName, args: Record<string, unknown> = {}): PiWorkCallParamsInput {
-  return { action: "call", name, arguments: args };
+function call(name: PlatformCapabilityName, args: Record<string, unknown> = {}) {
+  return runPiWorkTool(name, args);
 }
 
 afterEach(() => {
@@ -68,14 +68,14 @@ afterEach(() => {
   clearCaches();
 });
 
-describe("会话读面走 call 入口", () => {
+describe("会话读面走平台能力工具", () => {
   it("list_recent_sessions 把 limit 当能力参数收下，按最近修改排序", async () => {
     const { sessionsDir } = sandbox();
     writeSession(sessionsDir, "older.jsonl", "sess-older", "旧的对话", "2026-01-02T03:00:00.000Z");
     writeSession(sessionsDir, "newer.jsonl", "sess-newer", "新的对话", "2026-01-03T03:00:00.000Z");
     clearCaches();
 
-    const result = await runPiWorkCall(call("list_recent_sessions", { limit: 1 }));
+    const result = await call("list_recent_sessions", { limit: 1 });
 
     expect(result.details).toEqual(expect.objectContaining({ capability: "list_recent_sessions", limit: 1, count: 1 }));
     expect((result.details as { sessions: { id: string }[] }).sessions[0].id).toBe("sess-newer");
@@ -86,7 +86,7 @@ describe("会话读面走 call 入口", () => {
   it("list_active_sessions 接受空参数对象，并说清内存里没有会话", async () => {
     sandbox();
 
-    const result = await runPiWorkCall(call("list_active_sessions"));
+    const result = await call("list_active_sessions");
 
     expect(result.details).toEqual({
       capability: "list_active_sessions",
@@ -100,7 +100,7 @@ describe("会话读面走 call 入口", () => {
   it("get_session_info 把不存在的会话报成 not_found 而不是抛异常", async () => {
     sandbox();
 
-    const result = await runPiWorkCall(call("get_session_info", { sessionId: "ghost-session" }));
+    const result = await call("get_session_info", { sessionId: "ghost-session" });
 
     expect((result.details as { error?: string }).error).toBe("not_found");
     expect(result.content[0].text).toBe("Error: session not found: ghost-session");
@@ -109,7 +109,7 @@ describe("会话读面走 call 入口", () => {
   it("多传能力不认识的字段时在 schema 这一层就被拦下", async () => {
     sandbox();
 
-    const result = await runPiWorkCall(call("get_session_info", { sessionId: "x", limit: 5 }));
+    const result = await call("get_session_info", { sessionId: "x", limit: 5 });
 
     expect((result.details as { error?: string }).error).toBe("invalid_arguments");
     expect((result.details as { unknownFields?: string[] }).unknownFields).toEqual(["limit"]);

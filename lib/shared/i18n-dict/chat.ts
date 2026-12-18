@@ -376,7 +376,7 @@ export const chat = {
   "List subagents": "查询子代理",
   Celebrate: "庆祝",
   "Ask user questions": "询问用户问题",
-  "Call platform capability": "调用平台能力",
+  "Pi Work capability": "Pi Work 平台能力",
   "Visual reply": "可视化回复",
   "List background jobs": "查询后台作业",
   "Background jobs": "后台作业",

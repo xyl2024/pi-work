@@ -1,6 +1,5 @@
 import { Type, type TSchema } from "typebox";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
-import { PI_WORK_CALL_SEARCH_ACTION } from "@/lib/shared/pi-work-call-actions";
 import {
   listChannelSummaries,
   sendWechatMessage,
@@ -41,7 +40,7 @@ import { MAX_WECHAT_TEXT, WECHAT_USER_SUFFIX } from "./wechat-limits";
 import {
   changeScheduledTask,
   type ChangeScheduledTaskDetails,
-  type PiWorkCallTurn,
+  type PiWorkTurn,
   type ScheduledTaskChangeParams,
 } from "./scheduled-task-changes";
 import {
@@ -53,19 +52,7 @@ import {
   type ListRecentSessionsDetails,
 } from "./session-actions";
 
-export interface PlatformSearchMatch {
-  name: PlatformCapabilityName;
-  summary: string;
-}
-
-export interface PlatformSearchDetails {
-  action: typeof PI_WORK_CALL_SEARCH_ACTION;
-  query: string;
-  matches: PlatformSearchMatch[];
-}
-
-export type PiWorkCallDetails =
-  | PlatformSearchDetails
+export type PiWorkToolDetails =
   | ListRecentSessionsDetails
   | ListActiveSessionsDetails
   | GetSessionInfoDetails
@@ -81,19 +68,19 @@ export type PiWorkCallDetails =
   | DingtalkTargetDetails
   | DingtalkReadDetails
   | DingtalkSendDetails
-  | PiWorkCallErrorDetails;
+  | PiWorkToolErrorDetails;
 
-export interface PiWorkCallResult {
+export interface PiWorkToolResult {
   content: { type: "text"; text: string }[];
-  details: PiWorkCallDetails;
+  details: PiWorkToolDetails;
   isError?: boolean;
 }
 
-export type PiWorkCallErrorCode = "unknown_capability" | "invalid_arguments";
+export type PiWorkToolErrorCode = "unknown_capability" | "invalid_arguments";
 
-export interface PiWorkCallErrorDetails {
+export interface PiWorkToolErrorDetails {
   capability: string;
-  error: PiWorkCallErrorCode;
+  error: PiWorkToolErrorCode;
   candidates?: string[];
   failurePaths?: string[];
   unknownFields?: string[];
@@ -101,7 +88,7 @@ export interface PiWorkCallErrorDetails {
 
 export interface PlatformCapabilityContext {
   scheduler: SchedulerCapability;
-  turn: PiWorkCallTurn;
+  turn: PiWorkTurn;
   channels: ChannelActionDeps;
   dingtalk: DingtalkActionDeps;
 }
@@ -111,12 +98,12 @@ export interface PlatformCapability {
   keywords: readonly string[];
   parameters: TSchema;
   guidelines: readonly string[];
-  run: (args: unknown, context: PlatformCapabilityContext) => PiWorkCallResult | Promise<PiWorkCallResult>;
+  run: (args: unknown, context: PlatformCapabilityContext) => PiWorkToolResult | Promise<PiWorkToolResult>;
 }
 
 export function definePlatformCapability<Args extends object>(
   spec: Omit<PlatformCapability, "run"> & {
-    run: (args: Args, context: PlatformCapabilityContext) => PiWorkCallResult | Promise<PiWorkCallResult>;
+    run: (args: Args, context: PlatformCapabilityContext) => PiWorkToolResult | Promise<PiWorkToolResult>;
   },
 ): PlatformCapability {
   return spec as PlatformCapability;

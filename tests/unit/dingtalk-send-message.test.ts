@@ -8,7 +8,7 @@ import {
   SEND_DINGTALK_MESSAGE_GUIDELINES,
   type DingtalkActionDeps,
 } from "@/lib/server/self-tools/dingtalk-actions";
-import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkTools, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import { PLATFORM_CAPABILITIES } from "@/lib/server/self-tools/platform-capabilities";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 
@@ -363,28 +363,22 @@ describe("发送前的拦路情形", () => {
 });
 
 describe("注册表里的 send_dingtalk_message", () => {
-  it("被 pi_work_call 分发到，并注入假调用器", async () => {
+  it("被 pi_work_send_dingtalk_message 分发到，并注入假调用器", async () => {
     const { deps: d } = deps((argv) => (isAuth(argv) ? SIGNED_IN : isSend(argv) ? SENT : undefined));
-    const result = await runPiWorkCall(
-      {
-        action: "call",
-        name: "send_dingtalk_message",
-        arguments: { target: "group", recipient: "cidA", text: "开门" },
-      },
-      schedulerCapability,
-      { sessionId: "" },
-      channelActionDeps,
-      d,
+    const result = await runPiWorkTool(
+      "send_dingtalk_message",
+      { target: "group", recipient: "cidA", text: "开门" },
+      { scheduler: schedulerCapability, turn: { sessionId: "" }, channels: channelActionDeps, dingtalk: d },
     );
 
     expect(result.details).toMatchObject({ capability: "send_dingtalk_message", sent: true });
     expect(result.content[0].text).toContain("message id: om-1");
   });
 
-  it("能被 search 按中文关键词检索到", async () => {
-    const result = await runPiWorkCall({ action: "search", query: "钉钉 发消息" });
-    const matches = "matches" in result.details ? result.details.matches : [];
-    expect(matches.map((match) => match.name)).toContain("send_dingtalk_message");
+  it("工具描述带上供 tool_search 命中的中文关键词", () => {
+    const tool = piWorkTools.find((candidate) => candidate.name === "pi_work_send_dingtalk_message");
+    expect(tool?.exposure).toBe("deferred");
+    for (const keyword of ["钉钉", "发钉钉"]) expect(tool?.description).toContain(keyword);
   });
 
   it("摘要写明收不回，纪律覆盖复述、收不回、多候选问人、收件不存在与不支持的能力", () => {

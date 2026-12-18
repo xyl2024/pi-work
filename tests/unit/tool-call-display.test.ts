@@ -701,7 +701,7 @@ describe("describeToolCall text panels", () => {
 });
 
 describe("describeToolCall platform tools", () => {
-  it("gives celebrate, ask_user_questions and pi_work_call their own icon and label", () => {
+  it("gives celebrate, ask_user_questions and pi_work_* tools their own icon and label", () => {
     const cases = [
       { toolName: "celebrate", input: { style: "confetti" }, icon: "party-popper", label: "Celebrate" },
       {
@@ -711,10 +711,10 @@ describe("describeToolCall platform tools", () => {
         label: "Ask user questions",
       },
       {
-        toolName: "pi_work_call",
-        input: { action: "call", name: "list_recent_sessions", arguments: {} },
+        toolName: "pi_work_list_recent_sessions",
+        input: { limit: 5 },
         icon: "blocks",
-        label: "Call platform capability",
+        label: "Pi Work capability",
       },
     ];
     for (const { toolName, input, icon, label } of cases) {
@@ -942,59 +942,40 @@ describe("describeToolCall wait_command", () => {
   });
 });
 
-describe("getToolPreview for pi_work_call", () => {
-  const preview = (input: unknown) => getToolPreview({ toolName: "pi_work_call", input });
+describe("getToolPreview for pi_work_*", () => {
+  const preview = (toolName: string, input: unknown) => getToolPreview({ toolName, input });
 
-  it("previews a search with the query it ran", () => {
-    expect(preview({ action: "search", query: "notify" })).toBe("notify");
-    expect(preview({ action: "search", query: "  通知  " })).toBe("通知");
-    expect(preview({ action: "search", query: "scheduled task", limit: 3 })).toBe("scheduled task");
-  });
-
-  it("previews a call with the platform capability it ran", () => {
-    expect(preview({ action: "call", name: "list_recent_sessions", arguments: { limit: 5 } })).toBe(
-      "list_recent_sessions",
+  it("previews the key parameter of the capability", () => {
+    expect(preview("pi_work_send_wechat_message", { channelId: "c1", recipientId: "wxid_alice@im.wechat" })).toBe(
+      "wxid_alice@im.wechat",
     );
+    expect(preview("pi_work_get_scheduled_task", { taskId: "t1" })).toBe("t1");
+    expect(preview("pi_work_list_tools", { cwd: "/tmp" })).toBe("/tmp");
+    expect(preview("pi_work_find_dingtalk_target", { target: "person", query: "张三" })).toBe("张三");
   });
 
-  it("falls back to the action name when the field that action reads is missing or unreadable", () => {
-    expect(preview({ action: "search" })).toBe("search");
-    expect(preview({ action: "search", query: "   " })).toBe("search");
-    expect(preview({ action: "search", query: 42 })).toBe("search");
-    expect(preview({ action: "call" })).toBe("call");
-    expect(preview({ action: "call", name: "" })).toBe("call");
-    expect(preview({ action: "call", name: 42 })).toBe("call");
-    expect(preview({ action: "call", name: { nested: true } })).toBe("call");
-  });
-
-  it("previews an action it does not know by its action string", () => {
-    expect(preview({ action: "something_else", name: "reminder" })).toBe("something_else");
-    expect(preview({ action: "unrelated_action" })).toBe("unrelated_action");
+  it("falls back to the first parameter when no preferred field is readable", () => {
+    expect(preview("pi_work_list_recent_sessions", { limit: 5 })).toBe("5");
+    expect(preview("pi_work_send_wechat_message", { recipientId: 42 })).toBe("42");
   });
 
   it("does not throw on input it cannot read", () => {
-    expect(preview(undefined)).toBe("");
-    expect(preview(null)).toBe("");
-    expect(preview("search")).toBe("");
-    expect(preview({})).toBe("");
-    expect(preview({ action: 42 })).toBe("42");
-    expect(preview({ action: ["search"] })).toBe("search");
+    expect(preview("pi_work_list_recent_sessions", undefined)).toBe("");
+    expect(preview("pi_work_list_recent_sessions", null)).toBe("");
+    expect(preview("pi_work_list_recent_sessions", "limit")).toBe("");
+    expect(preview("pi_work_list_recent_sessions", {})).toBe("");
   });
 
   it("still expands into the generic parameter JSON panel", () => {
     const view = describeToolCall(
-      { toolName: "pi_work_call", input: { action: "call", name: "list_recent_sessions", arguments: { limit: 5 } } },
+      { toolName: "pi_work_list_recent_sessions", input: { limit: 5 } },
       textResult("c1", "3 sessions"),
       { t: translate },
     );
 
-    expect(view.summary).toBe("list_recent_sessions");
+    expect(view.summary).toBe("5");
     expect(view.panel).toMatchObject({ kind: "json", result: "3 sessions", resultEmpty: false });
-    expect(view.panel.kind === "json" && JSON.parse(view.panel.body)).toEqual({
-      action: "call",
-      name: "list_recent_sessions",
-      arguments: { limit: 5 },
-    });
+    expect(view.panel.kind === "json" && JSON.parse(view.panel.body)).toEqual({ limit: 5 });
   });
 });
 

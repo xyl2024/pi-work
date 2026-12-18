@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
-import { piWorkCallTool, runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkToolName, piWorkTools, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import { DINGTALK_SHARED_GUIDELINES } from "@/lib/server/self-tools/dingtalk-actions";
 import {
   PLATFORM_CAPABILITIES,
@@ -22,8 +22,6 @@ interface SchemaNode {
   maxLength?: number;
 }
 
-const DESCRIPTION_LIMIT = 900;
-
 const capabilitySchema = (name: string): SchemaNode =>
   PLATFORM_CAPABILITIES[name as keyof typeof PLATFORM_CAPABILITIES].parameters as SchemaNode;
 
@@ -38,11 +36,6 @@ function schemaViolations(node: SchemaNode, path: string, violations: string[]):
   if (node.items) schemaViolations(node.items, `${path}[]`, violations);
   return violations;
 }
-
-const descriptionLines = piWorkCallTool.description.split("\n");
-const capabilityNamesInDescription = PLATFORM_CAPABILITY_NAMES.filter((name) =>
-  new RegExp(`\\b${name}\\b`).test(piWorkCallTool.description),
-);
 
 describe("平台能力注册表", () => {
   it("每个平台能力都登记了唯一的名字、摘要、检索词与执行函数", () => {
@@ -82,22 +75,23 @@ describe("平台能力注册表", () => {
     expect(pattern.test("wxid_alice")).toBe(false);
   });
 
-  it("工具描述不再逐条列出能力，只留一句指路的话", () => {
-    expect(piWorkCallTool.description).toMatch(/search/);
-    expect(piWorkCallTool.description).not.toMatch(/^[a-z][a-z_]* — /m);
-    for (const name of PLATFORM_CAPABILITY_NAMES) {
-      expect(piWorkCallTool.description).not.toContain(PLATFORM_CAPABILITIES[name].summary);
+  it("每个能力都拆成一个 pi_work_ 开头、等待 tool_search 加载的独立工具", () => {
+    expect(piWorkTools).toHaveLength(PLATFORM_CAPABILITY_NAMES.length);
+    expect(piWorkTools.map((tool) => tool.name)).toEqual(PLATFORM_CAPABILITY_NAMES.map((name) => piWorkToolName(name)));
+    expect(piWorkTools.every((tool) => tool.name.startsWith("pi_work_"))).toBe(true);
+    expect(piWorkTools.map((tool) => tool.name)).not.toContain("pi_work_call");
+    expect(piWorkTools.map((tool) => tool.name)).not.toContain("pi_work_ui");
+
+    for (const [index, name] of PLATFORM_CAPABILITY_NAMES.entries()) {
+      const tool = piWorkTools[index];
+      const capability = PLATFORM_CAPABILITIES[name];
+      expect(tool.exposure, name).toBe("deferred");
+      expect(tool.description, name).toContain(capability.summary);
+      for (const keyword of capability.keywords) expect(tool.description, name).toContain(keyword);
+      expect(tool.promptSnippet, name).toBe(capability.summary);
+      expect(tool.promptGuidelines, name).toEqual([...capability.guidelines]);
+      expect(tool.parameters, name).toBe(capability.parameters);
     }
-  });
-
-  it("工具描述里一个能力名也不出现", () => {
-    expect(capabilityNamesInDescription).toEqual([]);
-  });
-
-  it("工具描述在 900 字符以内，开场说明点到 search 与 call", () => {
-    expect(piWorkCallTool.description.length).toBeLessThanOrEqual(DESCRIPTION_LIMIT);
-    expect(descriptionLines[0]).toMatch(/search/i);
-    expect(descriptionLines[0]).toMatch(/call/i);
   });
 
   it("有真实外部副作用的能力在摘要行里明写", () => {
@@ -131,27 +125,21 @@ describe("平台能力注册表", () => {
     }
   });
 
-  it("顶层 action 只有 search 与 call，扁平字段全部消失", () => {
-    const parameters = piWorkCallTool.parameters as SchemaNode;
-    const action = parameters.properties?.action;
-    const literals = (action?.anyOf ?? []).map((member) => member.const);
-    expect(literals).toEqual(["search", "call"]);
-    expect(Object.keys(parameters.properties ?? {}).sort()).toEqual(["action", "arguments", "limit", "name", "query"]);
-    for (const name of PLATFORM_CAPABILITY_NAMES) expect(action?.description).not.toContain(name);
-  });
-
-  it("检索词只用于召回，不进工具描述", () => {
-    const keywordOnly = PLATFORM_CAPABILITY_NAMES.flatMap((name) => PLATFORM_CAPABILITIES[name].keywords).filter(
-      (keyword) => keyword === "jobs" || keyword === "executions",
-    );
-    expect(keywordOnly.length).toBeGreaterThan(0);
-    for (const keyword of keywordOnly) expect(piWorkCallTool.description.toLowerCase()).not.toContain(keyword);
-  });
-
-  it("能力经由注册表执行", async () => {
-    const result = await runPiWorkCall({ action: "call", name: "list_active_sessions", arguments: {} });
+  it("能力经由对应工具执行", async () => {
+    const result = await runPiWorkTool("list_active_sessions", {});
     expect(result.details).toMatchObject({ capability: "list_active_sessions" });
     expect(result.content[0].text.length).toBeGreaterThan(0);
+  });
+
+  it("工具参数直接按能力 schema 校验，多余字段给出字段路径", async () => {
+    const result = await runPiWorkTool("list_active_sessions", { limit: 5 });
+    expect(result.details).toMatchObject({
+      capability: "list_active_sessions",
+      error: "invalid_arguments",
+      unknownFields: ["limit"],
+      failurePaths: ["limit"],
+    });
+    expect(result.isError).toBe(true);
   });
 
   it("change_scheduled_task 一次调用就把 kind 与字段交给 scheduler.applyChange", async () => {
@@ -166,14 +154,10 @@ describe("平台能力注册表", () => {
       nextRunText: null,
     }));
 
-    const result = await runPiWorkCall(
-      {
-        action: "call",
-        name: "change_scheduled_task",
-        arguments: { kind: "update", taskId: "t1", enabled: false, clearFields: ["model"] },
-      },
-      { applyChange } as unknown as SchedulerCapability,
-      { sessionId: "s9" },
+    const result = await runPiWorkTool(
+      "change_scheduled_task",
+      { kind: "update", taskId: "t1", enabled: false, clearFields: ["model"] },
+      { scheduler: { applyChange } as unknown as SchedulerCapability, turn: { sessionId: "s9" } },
     );
 
     expect(applyChange).toHaveBeenCalledWith(
@@ -197,14 +181,10 @@ describe("平台能力注册表", () => {
       nextRunText: null,
     }));
 
-    await runPiWorkCall(
-      {
-        action: "call",
-        name: "change_scheduled_task",
-        arguments: { kind: "create", name: "喝水提醒", cron: "0 9 * * *", cwd: "/tmp", prompt: "提醒我喝水" },
-      },
-      { applyChange } as unknown as SchedulerCapability,
-      { sessionId: "s9" },
+    await runPiWorkTool(
+      "change_scheduled_task",
+      { kind: "create", name: "喝水提醒", cron: "0 9 * * *", cwd: "/tmp", prompt: "提醒我喝水" },
+      { scheduler: { applyChange } as unknown as SchedulerCapability, turn: { sessionId: "s9" } },
     );
 
     const [, payload] = applyChange.mock.calls[0];

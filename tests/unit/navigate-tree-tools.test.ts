@@ -4,7 +4,7 @@ import type { AgentSessionLike } from "@/lib/server/pi-types";
 import type { ToolInfo } from "@/lib/shared/types";
 
 const SELECTED = ["read", "bash", "edit", "write", "subagent", "celebrate"];
-const ALL = [...SELECTED, "ask_user_questions", "pi_work_call"];
+const ALL = [...SELECTED, "ask_user_questions", "pi_work_list_recent_sessions"];
 
 function toolList(extra: ToolInfo[] = []): ToolInfo[] {
   return [...ALL.map((name) => ({ name, description: name, parameters: {} })), ...extra];

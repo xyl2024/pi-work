@@ -18,7 +18,7 @@ import {
   readDingtalkMessages,
 } from "@/lib/server/self-tools/dingtalk-read-actions";
 import { PLATFORM_CAPABILITIES } from "@/lib/server/self-tools/platform-capabilities";
-import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkTools, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import { DWS_AUTH_STATUS_ARGV, DWS_VERSION_ARGV } from "@/lib/server/dingtalk/status";
 import type { DingTalkDwsOutput } from "@/lib/shared/dingtalk-auth";
 
@@ -522,28 +522,23 @@ describe("读取方式与参数的形状", () => {
 });
 
 describe("注册表里的 read_dingtalk_messages", () => {
-  it("被 pi_work_call 分发到，并注入假调用器", async () => {
+  it("被 pi_work_read_dingtalk_messages 分发到，并注入假调用器", async () => {
     const { deps: d } = deps((argv) => (isAuth(argv) ? SIGNED_IN : ok(IDENTITY)));
-    const result = await runPiWorkCall(
-      { action: "call", name: "read_dingtalk_messages", arguments: { read: "identity" } },
-      schedulerCapability,
-      { sessionId: "" },
-      channelActionDeps,
-      d,
+    const result = await runPiWorkTool(
+      "read_dingtalk_messages",
+      { read: "identity" },
+      { scheduler: schedulerCapability, turn: { sessionId: "" }, channels: channelActionDeps, dingtalk: d },
     );
 
     expect(result.details).toMatchObject({ capability: "read_dingtalk_messages", read: "identity" });
     expect(result.content[0].text).toContain("userId: u1");
   });
 
-  it("能被 search 按中文关键词检索到", async () => {
-    for (const query of ["钉钉 读消息", "钉钉 @我", "钉钉 我是谁", "钉钉 群成员"]) {
-      const result = await runPiWorkCall({ action: "search", query });
-      const matches = "matches" in result.details ? result.details.matches : [];
-      expect(
-        matches.map((match) => match.name),
-        query,
-      ).toContain("read_dingtalk_messages");
+  it("工具描述带上供 tool_search 命中的中文关键词", () => {
+    const tool = piWorkTools.find((candidate) => candidate.name === "pi_work_read_dingtalk_messages");
+    expect(tool?.exposure).toBe("deferred");
+    for (const keyword of ["钉钉", "读消息", "@我", "我是谁", "群成员"]) {
+      expect(tool?.description).toContain(keyword);
     }
   });
 

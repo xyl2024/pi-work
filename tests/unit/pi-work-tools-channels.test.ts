@@ -5,8 +5,8 @@ import {
   type ChannelActionDeps,
 } from "@/lib/server/self-tools/channel-actions";
 import { MAX_WECHAT_TEXT } from "@/lib/server/self-tools/wechat-limits";
-import { runPiWorkCall } from "@/lib/server/self-tools/pi-work-call";
-import type { PiWorkCallErrorDetails } from "@/lib/server/self-tools/platform-capabilities";
+import { runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
+import type { PiWorkToolErrorDetails } from "@/lib/server/self-tools/platform-capabilities";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
 
 const RECIPIENT = "wxid_alice@im.wechat";
@@ -147,49 +147,34 @@ describe("send_wechat_message — success", () => {
     expect(result.content[0].text).toContain(`Sent to ${RECIPIENT}`);
   });
 
-  it("is reachable through pi_work_call with injected channel deps", async () => {
+  it("is reachable through pi_work_send_wechat_message with injected channel deps", async () => {
     const spy = deps();
-    const result = await runPiWorkCall(
-      {
-        action: "call",
-        name: "send_wechat_message",
-        arguments: { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
-      },
-      { applyChange: vi.fn() } as never,
-      { sessionId: "s1" },
-      spy.deps,
+    const result = await runPiWorkTool(
+      "send_wechat_message",
+      { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "hi" },
+      { turn: { sessionId: "s1" }, channels: spy.deps },
     );
     expect(result.details).toMatchObject({ capability: "send_wechat_message", sent: true });
     expect(spy.sendText).toHaveBeenCalledTimes(1);
   });
 
-  it("lets the capability schema reject a bad recipient and an over-long body through pi_work_call", async () => {
+  it("lets the capability schema reject a bad recipient and an over-long body", async () => {
     const spy = deps();
-    const badRecipient = await runPiWorkCall(
-      {
-        action: "call",
-        name: "send_wechat_message",
-        arguments: { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" },
-      },
-      { applyChange: vi.fn() } as never,
-      { sessionId: "s1" },
-      spy.deps,
+    const badRecipient = await runPiWorkTool(
+      "send_wechat_message",
+      { channelId: CHANNEL_ID, recipientId: "alice", text: "hi" },
+      { turn: { sessionId: "s1" }, channels: spy.deps },
     );
-    const overLong = await runPiWorkCall(
-      {
-        action: "call",
-        name: "send_wechat_message",
-        arguments: { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "a".repeat(MAX_WECHAT_TEXT + 1) },
-      },
-      { applyChange: vi.fn() } as never,
-      { sessionId: "s1" },
-      spy.deps,
+    const overLong = await runPiWorkTool(
+      "send_wechat_message",
+      { channelId: CHANNEL_ID, recipientId: RECIPIENT, text: "a".repeat(MAX_WECHAT_TEXT + 1) },
+      { turn: { sessionId: "s1" }, channels: spy.deps },
     );
 
-    expect((badRecipient.details as PiWorkCallErrorDetails).error).toBe("invalid_arguments");
-    expect((badRecipient.details as PiWorkCallErrorDetails).failurePaths).toEqual(["arguments.recipientId"]);
-    expect((overLong.details as PiWorkCallErrorDetails).error).toBe("invalid_arguments");
-    expect((overLong.details as PiWorkCallErrorDetails).failurePaths).toEqual(["arguments.text"]);
+    expect((badRecipient.details as PiWorkToolErrorDetails).error).toBe("invalid_arguments");
+    expect((badRecipient.details as PiWorkToolErrorDetails).failurePaths).toEqual(["recipientId"]);
+    expect((overLong.details as PiWorkToolErrorDetails).error).toBe("invalid_arguments");
+    expect((overLong.details as PiWorkToolErrorDetails).failurePaths).toEqual(["text"]);
     expect(spy.sendText).not.toHaveBeenCalled();
   });
 

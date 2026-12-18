@@ -11,7 +11,7 @@ import { buildSubagentSystemPromptBlock } from "@/lib/server/subagent-tool";
 import { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
-import { piWorkCallTool } from "@/lib/server/self-tools/pi-work-call";
+import { piWorkTools } from "@/lib/server/self-tools/pi-work-tools";
 import { buildAskUserQuestionsTool } from "@/lib/server/ask-user-questions-tool";
 import { piWorkUiTool } from "@/lib/server/pi-work-ui-tool";
 import { celebrateTool } from "@/lib/server/celebrate-tool";
@@ -102,7 +102,7 @@ describe("translateSystemPrompt", () => {
       createWaitCommandTool(),
       createPiWorkBashTool("/tmp"),
       createPiWorkPowerShellTool("/tmp"),
-      piWorkCallTool,
+      ...piWorkTools,
       ...buildAskUserQuestionsTool({ source: "user" }),
       piWorkUiTool,
       celebrateTool,

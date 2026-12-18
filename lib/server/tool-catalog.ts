@@ -15,7 +15,7 @@ import { subagentWebTools } from "./web-tools";
 import { buildAskUserQuestionsTool } from "./ask-user-questions-tool";
 import { celebrateTool } from "./celebrate-tool";
 import { piWorkUiTool } from "./pi-work-ui-tool";
-import { piWorkCallTool } from "./self-tools/pi-work-call";
+import { piWorkTools } from "./self-tools/pi-work-tools";
 
 export interface CatalogTool {
   name: string;
@@ -55,7 +55,7 @@ function probeTools(cwd: string, source: WebToolSource, visualRepliesEnabled: bo
     ...subagentWebTools(source),
     ...buildAskUserQuestionsTool({ source }),
     celebrateTool,
-    piWorkCallTool,
+    ...piWorkTools,
     ...builtinExtensionToolDefinitions(),
     ...(visualRepliesEnabled ? [piWorkUiTool] : []),
   ].filter((tool) => !unavailable.has(tool.name));

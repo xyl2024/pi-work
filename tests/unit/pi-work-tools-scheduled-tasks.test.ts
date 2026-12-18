@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
-import { readSessionTurn, runPiWorkCall, type PiWorkCallParamsInput } from "@/lib/server/self-tools/pi-work-call";
+import { readSessionTurn, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
+import type { PiWorkTurn } from "@/lib/server/self-tools/scheduled-task-changes";
 import type { ChangeKind, ChangeResult, SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type {
   SchedulerModelCatalog,
@@ -84,6 +85,16 @@ function fakeScheduler(result: ChangeResult = changeResult()) {
 
 function context(sessionId: string): ExtensionToolContext {
   return { sessionManager: { getSessionId: () => sessionId } } as unknown as ExtensionToolContext;
+}
+
+type PiWorkCallParamsInput = { action: "call"; name: PlatformCapabilityName; arguments?: Record<string, unknown> };
+
+function runPiWorkCall(
+  params: PiWorkCallParamsInput,
+  scheduler: SchedulerCapability,
+  turn: PiWorkTurn = { sessionId: "" },
+) {
+  return runPiWorkTool(params.name, params.arguments ?? {}, { scheduler, turn });
 }
 
 function call(name: PlatformCapabilityName, args: Record<string, unknown> = {}): PiWorkCallParamsInput {

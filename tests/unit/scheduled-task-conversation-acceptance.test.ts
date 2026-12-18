@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { invalidateAllowedRootsCache } from "@/lib/server/file-access";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { PlatformCapabilityName } from "@/lib/server/self-tools/platform-capabilities";
-import { runPiWorkCall, type PiWorkCallParamsInput } from "@/lib/server/self-tools/pi-work-call";
+import { runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
 
 const NOW = Date.parse("2026-03-01T04:00:00.000Z");
 const SESSION = "s1";
@@ -33,6 +33,12 @@ async function makeCapability(): Promise<SchedulerCapability> {
 interface CallResult {
   text: string;
   details: Record<string, unknown>;
+}
+
+type PiWorkCallParamsInput = { action: "call"; name: PlatformCapabilityName; arguments?: Record<string, unknown> };
+
+function runPiWorkCall(params: PiWorkCallParamsInput, scheduler: SchedulerCapability, turn: { sessionId: string }) {
+  return runPiWorkTool(params.name, params.arguments ?? {}, { scheduler, turn });
 }
 
 function params(name: PlatformCapabilityName, args: Record<string, unknown> = {}): PiWorkCallParamsInput {

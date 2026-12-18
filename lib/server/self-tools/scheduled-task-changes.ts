@@ -9,7 +9,7 @@ import {
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
 
-export interface PiWorkCallTurn {
+export interface PiWorkTurn {
   sessionId: string;
 }
 
@@ -199,7 +199,7 @@ function changeText(kind: ChangeKind, summary: string, source: string): string {
 export async function changeScheduledTask(
   scheduler: Pick<SchedulerCapability, "applyChange">,
   params: ScheduledTaskChangeParams,
-  turn: PiWorkCallTurn,
+  turn: PiWorkTurn,
 ) {
   const base: ChangeScheduledTaskDetails = {
     capability: "change_scheduled_task",

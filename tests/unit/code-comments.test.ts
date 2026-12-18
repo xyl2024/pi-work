@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -113,7 +113,8 @@ function productSources(): string[] {
       file.length > 0 &&
       (SCRIPT_EXTENSIONS.has(path.extname(file)) || file.endsWith(".css")) &&
       !VENDORED_PREFIXES.some((prefix) => file.startsWith(prefix)) &&
-      file !== GUARD_SELF,
+      file !== GUARD_SELF &&
+      existsSync(path.join(repoRoot, file)),
   );
 }
 

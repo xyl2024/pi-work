@@ -84,7 +84,7 @@ import { runSystemPromptPipeline } from "./system-prompt/pipeline";
 import { forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
 import { LiveAppendResourceLoader, type ResourceLoaderOptions } from "./system-prompt/append-prompt-loader";
 import { applyPiWorkSkillsPolicy, resolvePiWorkSkillsPolicy } from "./system-prompt/skills";
-import { piWorkCallTool } from "./self-tools/pi-work-call";
+import { piWorkTools } from "./self-tools/pi-work-tools";
 import { subagentTool } from "./subagent-tool";
 import { stopAllSubagentTasksForParent, SUBAGENT_PARENT_STOPPED } from "./subagent-tasks";
 import { beginSteerAbort } from "./steer-abort";
@@ -1363,7 +1363,7 @@ export async function startRpcSession(
           source: capturedSource,
         }),
         celebrateTool,
-        piWorkCallTool,
+        ...piWorkTools,
         ...(visualRepliesEnabled ? [piWorkUiTool] : []),
       ],
       ...(options.allowedToolNames ? { tools: options.allowedToolNames } : {}),

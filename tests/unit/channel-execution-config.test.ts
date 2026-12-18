@@ -213,7 +213,7 @@ describe("normalizeChannelExecutionConfig", () => {
 
   it("filters tool names the catalog no longer knows and keeps wildcards", () => {
     const result = normalizeChannelExecutionConfig(config({ toolNames: ["bash", "gone", "pi_work_*"] }), {
-      toolNames: ["bash", "read", "edit", "pi_work_ui", "pi_work_call"],
+      toolNames: ["bash", "read", "edit", "pi_work_ui", "pi_work_list_recent_sessions"],
     });
 
     expect(result.effective.toolNames).toEqual(["bash", "pi_work_*"]);

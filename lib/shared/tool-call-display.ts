@@ -9,7 +9,6 @@ import {
 } from "./wait-command-tool-types";
 import { PI_WORK_UI_TOOL_NAME } from "./pi-work-ui-tool-types";
 import { formatToolDuration } from "./tool-duration";
-import { PI_WORK_CALL_CALL_ACTION, PI_WORK_CALL_SEARCH_ACTION } from "./pi-work-call-actions";
 import { extractMessageImages, extractToolResultContent } from "./message-content";
 import { extractEditDiffStats, extractWriteDiffStats, type ToolDiffStats } from "./tool-diff-stats";
 import type { TextContent, ToolCallContent, ToolResultMessage } from "./types";
@@ -126,17 +125,20 @@ function fallbackPreviewParts(record: Record<string, unknown>, keys: string[]): 
   return [String(record[fallbackKey])];
 }
 
-function piWorkCallPreviewParts(
+const PI_WORK_PLATFORM_TOOL_PREFIX = "pi_work_";
+
+function piWorkPlatformTool(toolName: string): boolean {
+  return toolName.startsWith(PI_WORK_PLATFORM_TOOL_PREFIX) && toolName !== PI_WORK_UI_TOOL_NAME;
+}
+
+function piWorkToolPreviewParts(
   record: Record<string, unknown>,
   keys: string[],
   str: (value: unknown) => string,
 ): string[] {
-  const action = str(record.action);
-  const isSearch = action === PI_WORK_CALL_SEARCH_ACTION;
-  const isCall = action === PI_WORK_CALL_CALL_ACTION;
-  const target = isSearch ? str(record.query).trim() : isCall ? str(record.name).trim() : "";
-  if (target !== "") return [target];
-  return isSearch || isCall ? [action] : fallbackPreviewParts(record, keys);
+  const preferred = ["query", "name", "taskId", "sessionId", "cwd", "recipientId", "recipient", "channelId", "text"];
+  const key = preferred.find((candidate) => str(record[candidate]) !== "");
+  return key ? [str(record[key])] : fallbackPreviewParts(record, keys);
 }
 
 export function getToolPreview(block: { input?: unknown; toolName?: string }): string {
@@ -179,10 +181,6 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = [subagentNameOf(record), str(record.description)];
       break;
     }
-    case "pi_work_call": {
-      parts = piWorkCallPreviewParts(record, keys, str);
-      break;
-    }
     case "codemode": {
       const code = str(record.code);
       parts = [
@@ -198,7 +196,10 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       break;
     }
     default: {
-      parts = fallbackPreviewParts(record, keys);
+      parts =
+        block.toolName && piWorkPlatformTool(block.toolName)
+          ? piWorkToolPreviewParts(record, keys, str)
+          : fallbackPreviewParts(record, keys);
     }
   }
 
@@ -341,7 +342,6 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   [CELEBRATE_TOOL_NAME]: { icon: "party-popper", label: "Celebrate" },
   [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
   [WAIT_COMMAND_TOOL_NAME]: WAIT_COMMAND_REGISTRY,
-  pi_work_call: { icon: "blocks", label: "Call platform capability" },
   codemode: { icon: "puzzle", label: "Codemode" },
   tool_search: { icon: "search", label: "Tool search" },
   [PI_WORK_UI_TOOL_NAME]: { icon: "layout-dashboard", label: "Visual reply" },
@@ -356,7 +356,9 @@ function toolRegistryEntry(
     const readsOneJob = typeof jobId === "string" && jobId.trim() !== "";
     return readsOneJob ? WAIT_COMMAND_REGISTRY : WAIT_COMMAND_LIST_REGISTRY;
   }
-  return TOOL_REGISTRY[block.toolName] ?? null;
+  const registered = TOOL_REGISTRY[block.toolName] ?? null;
+  if (registered) return registered;
+  return piWorkPlatformTool(block.toolName) ? { icon: "blocks", label: "Pi Work capability" } : null;
 }
 
 function waitCommandSummary(panel: Extract<ToolPanel, { kind: "wait-command" }>, translate: ToolTranslator): string {

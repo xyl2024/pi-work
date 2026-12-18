@@ -294,7 +294,7 @@ export const EN_TRANSLATIONS = {
   "List subagents": "List subagents",
   Celebrate: "Celebrate",
   "Ask user questions": "Ask user questions",
-  "Call platform capability": "Call platform capability",
+  "Pi Work capability": "Pi Work capability",
   "Visual reply": "Visual reply",
   "List background jobs": "List background jobs",
   "Background jobs": "Background jobs",
