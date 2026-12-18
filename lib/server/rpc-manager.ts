@@ -5,7 +5,6 @@ import {
   ModelRuntime,
   type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
-import { getCurrentTools } from "@earendil-works/pi-ai";
 import {
   activePathHasSystemPromptChangeEntry,
   cacheSessionPath,
@@ -75,7 +74,7 @@ import { getRegistry, registerSessionRuntime, unregisterSessionRuntime } from ".
 import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { webTools } from "./web-tools";
-import { projectSystemPromptMessages } from "./system-prompt/projection";
+import { declaredPromptToolNames, SystemPromptRequestProjection } from "./system-prompt/projection";
 import { detectSystemPromptChange, forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
 import { filterPiWorkSkills } from "./system-prompt/skills";
 import { loadAppendSystemPromptBase } from "./system-prompt/append-base";
@@ -86,11 +85,8 @@ import {
   createPromptInjectionState,
   persistentPromptInjectionsFromBranch,
   promptInjectionsToRender,
-  type PromptInjectionClearFilter,
-  type PromptInjectionRegistration,
   type PromptInjectionState,
 } from "./system-prompt/injections";
-import type { PromptInjectionEntry } from "../shared/system-prompt-injections";
 import { SYSTEM_PROMPT_INJECTION_ENTRY_TYPE } from "../shared/system-prompt-injections";
 import { PROMPT_INJECTION_COMMAND, runPromptInjectionAction } from "./system-prompt/injection-actions";
 import { registerAgentLoopPromptInjectionHooks } from "./system-prompt/injection-hooks";
@@ -164,7 +160,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private _sandboxPolicy: SandboxPolicy = DEFAULT_SANDBOX_POLICY;
   private readonly systemPromptProvider?: () => string;
   private readonly background: boolean;
-  private readonly promptInjections: PromptInjectionState;
+  readonly promptInjections: PromptInjectionState;
   readonly executionOwnership: ExecutionOwnership;
   private readonly persistsSessionConfig: boolean;
   private readonly skillSources: readonly SkillSource[];
@@ -333,26 +329,6 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   appendCustomEntry(customType: string, data?: unknown): void {
     this.inner.sessionManager.appendCustomEntry(customType, data);
-  }
-
-  registerPromptInjection(input: PromptInjectionRegistration): PromptInjectionEntry {
-    return this.promptInjections.register(input);
-  }
-
-  revokePromptInjection(id: string): PromptInjectionEntry | null {
-    return this.promptInjections.revoke(id);
-  }
-
-  clearPromptInjections(filter?: PromptInjectionClearFilter): PromptInjectionEntry[] {
-    return this.promptInjections.clear(filter);
-  }
-
-  listPromptInjections(): PromptInjectionEntry[] {
-    return this.promptInjections.list();
-  }
-
-  endRequestPromptInjections(): PromptInjectionEntry[] {
-    return this.promptInjections.endRequest();
   }
 
   async rename(name: string): Promise<void> {
@@ -936,7 +912,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         return null;
 
       case PROMPT_INJECTION_COMMAND:
-        return runPromptInjectionAction(this, command);
+        return runPromptInjectionAction(this.promptInjections, command);
 
       case "get_tools": {
         const all: ToolInfo[] = this.inner.getAllTools();
@@ -1214,11 +1190,16 @@ export async function startRpcSession(
         piDocsEnabled: cfg.piDocsEnabled,
         appendBase:
           promptChannel === "default" && cfg.appendEnabled ? loadAppendSystemPromptBase({ cwd, agentDir }) : [],
-        injections: promptInjectionsToRender(wrapperRef.current?.listPromptInjections() ?? []),
+        injections: promptInjectionsToRender(wrapperRef.current?.promptInjections.list() ?? []),
         hidePromptWhenNoTools: effectiveToolNames !== "all",
       });
       return { ...rendered, language: cfg.language };
     };
+    const promptRequests = new SystemPromptRequestProjection<
+      { role: string },
+      ReturnType<typeof renderCurrentPrompt>
+    >();
+    let pendingPromptEffects: (() => void) | null = null;
     const loaderOptions: ConstructorParameters<typeof DefaultResourceLoader>[0] = {
       cwd,
       agentDir,
@@ -1227,39 +1208,49 @@ export async function startRpcSession(
         ...builtinExtensionFactories(),
         (pi) => {
           pi.on("context_with_system", (event) => {
-            const toolNames = getCurrentTools(event.messages).map((tool) => tool.name);
-            const rendered = renderCurrentPrompt(toolNames);
-            const wrapper = wrapperRef.current;
-            if (wrapper) {
-              wrapper.endRequestPromptInjections();
-              try {
-                const entry = detectSystemPromptChange({
-                  sessionId: wrapper.sessionId,
-                  channel: promptChannel,
-                  language: rendered.language,
-                  finalSystemPrompt: rendered.text,
-                  structured: rendered.segments,
-                  hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
-                  historicalPrompt: () => restoredPrompt,
-                });
-                if (entry) {
-                  try {
-                    wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
-                  } catch (error) {
-                    log.warn("failed to append system prompt change entry", {
-                      sessionId: wrapper.sessionId,
-                      error: String(error),
-                    });
+            const projection = promptRequests.project(event.messages, () =>
+              renderCurrentPrompt(declaredPromptToolNames(event.messages)),
+            );
+            if (projection.fresh) {
+              const rendered = projection.rendered;
+              pendingPromptEffects = () => {
+                const wrapper = wrapperRef.current;
+                if (!wrapper) return;
+                wrapper.promptInjections.endRequest();
+                try {
+                  const entry = detectSystemPromptChange({
+                    sessionId: wrapper.sessionId,
+                    channel: promptChannel,
+                    language: rendered.language,
+                    finalSystemPrompt: rendered.text,
+                    structured: rendered.segments,
+                    hasExistingEntry: () => sessionHasSystemPromptChangeEntry(wrapper),
+                    historicalPrompt: () => restoredPrompt,
+                  });
+                  if (entry) {
+                    try {
+                      wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
+                    } catch (error) {
+                      log.warn("failed to append system prompt change entry", {
+                        sessionId: wrapper.sessionId,
+                        error: String(error),
+                      });
+                    }
                   }
+                } catch (error) {
+                  log.warn("failed to detect system prompt change", {
+                    sessionId: wrapper.sessionId,
+                    error: String(error),
+                  });
                 }
-              } catch (error) {
-                log.warn("failed to detect system prompt change", {
-                  sessionId: wrapper.sessionId,
-                  error: String(error),
-                });
-              }
+              };
             }
-            return { messages: projectSystemPromptMessages(event.messages, rendered.text) };
+            return { messages: projection.messages as typeof event.messages };
+          });
+          pi.on("before_provider_request", () => {
+            const effects = pendingPromptEffects;
+            pendingPromptEffects = null;
+            effects?.();
           });
         },
         (pi) => {
@@ -1285,7 +1276,7 @@ export async function startRpcSession(
               onTurnEnd: (handler) => pi.on("turn_end", handler),
             },
             {
-              resolveTarget: () => wrapperRef.current,
+              resolveTarget: () => wrapperRef.current?.promptInjections,
               onError: (hook, error) =>
                 log.warn("prompt injection hook failed", {
                   sessionId: capturedSessionId ?? undefined,
@@ -1451,8 +1442,15 @@ export async function startRpcSession(
       : (requestedPolicy ??
         (background || callerOwned ? { ...DEFAULT_SANDBOX_POLICY } : readSessionSandboxPolicy(inner.sessionId)));
     const wrapper = new AgentSessionWrapper(inner, source, cwd, sandboxPolicy, {
-      systemPromptProvider: () =>
-        renderCurrentPrompt(wrapperRef.current ? wrapperRef.current.inner.getActiveToolNames() : []).text,
+      systemPromptProvider: () => {
+        const projected = promptRequests.lastProjectedPrompt();
+        if (projected !== null) return projected;
+        const current = wrapperRef.current;
+        if (!current) return renderCurrentPrompt([]).text;
+        const declared = declaredPromptToolNames((current.inner.agent?.state?.messages ?? []) as { role: string }[]);
+        const toolNames = declared.length > 0 ? declared : current.inner.getActiveToolNames();
+        return renderCurrentPrompt(toolNames).text;
+      },
       background,
       skillSources: promptSkills,
       ...(callerOwned ? { executionOwnership: "caller" as const } : {}),

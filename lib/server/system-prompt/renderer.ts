@@ -8,7 +8,7 @@ import {
   SYSTEM_PROMPT_SEGMENT_LABEL_KEYS,
 } from "../../shared/system-prompt-segments";
 import type { SystemPromptSegmentId } from "../../shared/system-prompt-segments";
-import { promptInjectionSectionName } from "../../shared/system-prompt-injections";
+import { promptInjectionSectionName, type PromptInjectionDisplay } from "../../shared/system-prompt-injections";
 import type { ResolvedSandboxPolicy } from "../sandbox/policy";
 import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
 import { translateSystemPrompt, type PromptLanguage } from "../system-prompt-i18n";
@@ -39,11 +39,7 @@ export interface SystemPromptContextFile {
   content: string;
 }
 
-export interface SystemPromptInjection {
-  id: string;
-  text: string;
-  labelKey?: string;
-}
+export type SystemPromptInjection = PromptInjectionDisplay;
 
 export interface SystemPromptSubagentProfile {
   name: string;
@@ -73,7 +69,8 @@ export interface SystemPromptRenderInput {
 
 export interface SystemPromptRenderedSegment {
   id: string;
-  labelKey: string;
+  labelKey?: string;
+  label?: string;
   mono: boolean;
   text: string;
   translate?: boolean;
@@ -87,23 +84,25 @@ export interface SystemPromptRenderResult {
 
 interface RawSegment {
   id: string;
-  labelKey: string;
+  labelKey?: string;
+  label?: string;
   mono: boolean;
   text: string;
   injection?: boolean;
 }
 
-function segmentRef(id: string, labelKey?: string): Pick<RawSegment, "id" | "labelKey" | "mono"> {
+function segmentRef(id: string, label?: string): Pick<RawSegment, "id" | "labelKey" | "label" | "mono"> {
   if (id.startsWith("agents:")) return { id, labelKey: id.slice("agents:".length), mono: true };
+  if (label !== undefined) return { id, label, mono: false };
   return {
     id,
-    labelKey: labelKey ?? SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id as SystemPromptSegmentId] ?? id,
+    labelKey: SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id as SystemPromptSegmentId] ?? id,
     mono: false,
   };
 }
 
-function rawSegment(id: string, text: string, labelKey?: string): RawSegment {
-  return { ...segmentRef(id, labelKey), text };
+function rawSegment(id: string, text: string, label?: string): RawSegment {
+  return { ...segmentRef(id, label), text };
 }
 
 function joinBlocks(blocks: readonly (string | null)[]): string | null {
@@ -152,7 +151,7 @@ export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPrompt
   const declaredTools = input.tools.filter((name) => !(input.hiddenTools ?? []).includes(name));
   const segments: RawSegment[] = [];
   const injectionSegments: RawSegment[] = (input.injections ?? []).map((injection) => ({
-    ...rawSegment(injection.id, injection.text, injection.labelKey),
+    ...rawSegment(injection.id, injection.text, injection.label),
     injection: true,
   }));
 
@@ -228,7 +227,8 @@ function finishPrompt(
   const translatedPrompt = translateSystemPrompt(rawPrompt, language);
   const renderedSegments: SystemPromptRenderedSegment[] = segments.map((segment) => ({
     id: segment.id,
-    labelKey: segment.labelKey,
+    ...(segment.labelKey !== undefined ? { labelKey: segment.labelKey } : {}),
+    ...(segment.label !== undefined ? { label: segment.label } : {}),
     mono: segment.mono,
     text: translateSystemPrompt(segment.text, language),
   }));
@@ -238,7 +238,8 @@ function finishPrompt(
   for (const segment of injectionSegments) {
     renderedSegments.push({
       id: segment.id,
-      labelKey: segment.labelKey,
+      ...(segment.labelKey !== undefined ? { labelKey: segment.labelKey } : {}),
+      ...(segment.label !== undefined ? { label: segment.label } : {}),
       mono: segment.mono,
       text: segment.text,
       translate: false,

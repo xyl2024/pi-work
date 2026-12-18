@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, resolve as resolveNodePath, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SystemPromptContextFile } from "./renderer";
+import { stripBom } from "./text-files";
 
 const CONTEXT_FILE_CANDIDATES = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
 
@@ -62,10 +63,6 @@ function isPathWithin(parent: string, child: string): boolean {
   if (childKey === parentKey) return true;
   const pathSep = platformPath().sep;
   return childKey.startsWith(parentKey.endsWith(pathSep) ? parentKey : `${parentKey}${pathSep}`);
-}
-
-function stripBom(content: string): string {
-  return content.startsWith("\uFEFF") ? content.slice(1) : content;
 }
 
 interface GitPaths {

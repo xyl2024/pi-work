@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
-import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projection";
+import {
+  declaredPromptToolNames,
+  projectSystemPromptMessages,
+  SystemPromptRequestProjection,
+} from "@/lib/server/system-prompt/projection";
 
 const readTool: Tool = {
   name: "read",
@@ -130,6 +134,52 @@ describe("request-time system prompt projection", () => {
 
   it("leaves an empty transcript empty when there is nothing to project", () => {
     expect(projectSystemPromptMessages([], "")).toEqual([]);
+  });
+});
+
+describe("per-request prompt projection lifecycle", () => {
+  it("reuses the projection and render result for a retried request with the same transcript", () => {
+    const projection = new SystemPromptRequestProjection<{ role: string }, { text: string }>();
+    const messages = [systemMessage("old prompt", { toolsAdded: [readTool] }), userMessage("hello")];
+    let renders = 0;
+    const render = () => ({ text: `prompt-${++renders}` });
+
+    const first = projection.project(messages, render);
+    const retry = projection.project(structuredClone(messages), render);
+
+    expect(first.fresh).toBe(true);
+    expect(retry.fresh).toBe(false);
+    expect(retry.messages).toEqual(first.messages);
+    expect(retry.rendered).toBe(first.rendered);
+    expect(renders).toBe(1);
+    expect(projection.lastProjectedPrompt()).toBe("prompt-1");
+  });
+
+  it("re-renders when the transcript changes and on a fresh session re-entry", () => {
+    const messages = [systemMessage("old prompt", { toolsAdded: [readTool] }), userMessage("hello")];
+    const firstSession = new SystemPromptRequestProjection<{ role: string }, { text: string }>();
+    let renders = 0;
+    const render = () => ({ text: `prompt-${++renders}` });
+
+    expect(firstSession.project(messages, render).fresh).toBe(true);
+    const extended = [...messages, assistantMessage("done")];
+    expect(firstSession.project(extended, render).fresh).toBe(true);
+    expect(renders).toBe(2);
+
+    const reenteredSession = new SystemPromptRequestProjection<{ role: string }, { text: string }>();
+    expect(reenteredSession.project(messages, render).fresh).toBe(true);
+    expect(renders).toBe(3);
+  });
+
+  it("derives the provider tool source from the same declared transcript tools as request projection", () => {
+    const messages = [
+      systemMessage("", { toolsAdded: [readTool] }),
+      userMessage("hello"),
+      { role: "system", content: "", toolsRemoved: [{ name: "read" }], toolsAdded: [bashTool], timestamp: 150 },
+    ];
+
+    expect(declaredPromptToolNames(messages)).toEqual(["bash"]);
+    expect(getCurrentTools(projectSystemPromptMessages(messages, "prompt")).map((tool) => tool.name)).toEqual(["bash"]);
   });
 });
 

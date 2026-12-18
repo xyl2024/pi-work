@@ -17,15 +17,6 @@
   color: var(--text-dim);
 }
 
-.summary {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-dim);
-}
-
 .segmentLink {
   padding: 0;
   border: none;
@@ -38,9 +29,4 @@
 
 .segmentLink:hover {
   text-decoration: underline;
-}
-
-.segmentLink:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 2px;
 }

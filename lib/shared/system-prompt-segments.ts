@@ -175,11 +175,17 @@ export function splitSystemPromptLeaves(systemPrompt: string): SystemPromptLeaf[
   return leaves;
 }
 
+export const PI_PREAMBLE =
+  "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.";
+
+export const ADDITIONAL_TOOLS_NOTE = "Additional tools may be available.";
+
 export type SystemPromptSegmentChangeStatus = "added" | "updated" | "removed";
 
 export interface SystemPromptSegmentRef {
   id: string;
-  labelKey: string;
+  labelKey?: string;
+  label?: string;
   mono: boolean;
   injection?: boolean;
 }
@@ -192,6 +198,7 @@ export interface StructuredSystemPromptSegment {
   id: string;
   text: string;
   labelKey?: string;
+  label?: string;
   mono?: boolean;
   injection?: boolean;
 }
@@ -225,6 +232,18 @@ export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS = {
 
 export type SystemPromptSegmentId = keyof typeof SYSTEM_PROMPT_SEGMENT_LABEL_KEYS;
 
+const DECLARED_LABEL_KEYS = new Set<string>(Object.values(SYSTEM_PROMPT_SEGMENT_LABEL_KEYS));
+
+export function systemPromptSegmentLabel(
+  segment: Pick<SystemPromptSegmentRef, "id" | "labelKey" | "label">,
+  t: (key: string) => string,
+): string {
+  if (segment.label !== undefined) return segment.label;
+  if (segment.id.startsWith("agents:")) return segment.id.slice("agents:".length);
+  if (segment.labelKey !== undefined && DECLARED_LABEL_KEYS.has(segment.labelKey)) return t(segment.labelKey);
+  return segment.labelKey ?? segment.id;
+}
+
 const PI_BASE_SECTION_IDS = ["available-tools", "guidelines", "pi-docs"];
 
 const SECTION_WRAPPER_RE =
@@ -235,9 +254,12 @@ interface PromptSpan {
   end: number;
 }
 
-function segmentRef(id: string): SystemPromptSegmentRef {
-  if (id.startsWith("agents:")) return { id, labelKey: id.slice("agents:".length), mono: true };
-  const labelKey = SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id as SystemPromptSegmentId] ?? id;
+function segmentRef(id: string, overrides: { labelKey?: string; label?: string } = {}): SystemPromptSegmentRef {
+  if (id.startsWith("agents:")) {
+    return { id, labelKey: overrides.labelKey ?? id.slice("agents:".length), mono: true };
+  }
+  if (overrides.label !== undefined) return { id, label: overrides.label, mono: false };
+  const labelKey = overrides.labelKey ?? SYSTEM_PROMPT_SEGMENT_LABEL_KEYS[id as SystemPromptSegmentId] ?? id;
   return { id, labelKey, mono: false };
 }
 
@@ -290,13 +312,11 @@ export function buildSystemPromptSnapshot(
     if (!span) continue;
     used.push(span);
     structuredIds.add(item.id);
-    const ref = segmentRef(item.id);
+    const ref = segmentRef(item.id, { labelKey: item.labelKey, label: item.label });
     entries.push({
       start: span.start,
       segment: {
         ...ref,
-        labelKey: item.labelKey ?? ref.labelKey,
-        mono: item.mono ?? ref.mono,
         ...(item.injection ? { injection: true } : {}),
         text: normalized,
       },
@@ -361,7 +381,8 @@ export function diffSystemPromptSnapshotSegments(
 export function snapshotSegmentRef(segment: SystemPromptSnapshotSegment): SystemPromptSegmentRef {
   return {
     id: segment.id,
-    labelKey: segment.labelKey,
+    ...(segment.labelKey !== undefined ? { labelKey: segment.labelKey } : {}),
+    ...(segment.label !== undefined ? { label: segment.label } : {}),
     mono: segment.mono,
     ...(segment.injection ? { injection: true } : {}),
   };
@@ -371,7 +392,12 @@ export function listSystemPromptSegments(
   systemPrompt: string,
   structured: readonly StructuredSystemPromptSegment[] = [],
 ): SystemPromptSegmentRef[] {
-  return buildSystemPromptSnapshot(systemPrompt, structured).map(({ id, labelKey, mono }) => ({ id, labelKey, mono }));
+  return buildSystemPromptSnapshot(systemPrompt, structured).map(({ id, labelKey, label, mono }) => ({
+    id,
+    ...(labelKey !== undefined ? { labelKey } : {}),
+    ...(label !== undefined ? { label } : {}),
+    mono,
+  }));
 }
 
 export function diffSystemPromptSnapshots(before: string, after: string): SystemPromptSegmentChange[] {
@@ -392,11 +418,8 @@ function rewriteSystemPromptSection(prompt: string, name: string, render: (body:
 
 export function stripDefaultSystemPromptSections(prompt: string): string {
   let out = prompt
-    .replace(
-      /^You are a coding assistant running inside pi, a coding agent harness\. Help users inspect files, run commands, and modify code\.\s*/,
-      "",
-    )
-    .replace(/\nAdditional tools may be available\./, "");
+    .replace(new RegExp(`^${PI_PREAMBLE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`), "")
+    .replace(`\n${ADDITIONAL_TOOLS_NOTE}`, "");
   out = dropSystemPromptSection(out, "docs");
   out = rewriteSystemPromptSection(out, "tools", (body) => `Available tools:\n${body}`);
   out = rewriteSystemPromptSection(out, "rules", (body) => `Guidelines:\n${body}`);

@@ -12,27 +12,66 @@ export interface PromptInjectionEntry {
   createdAt: number;
 }
 
+export interface PromptInjectionRegistration {
+  id: string;
+  text: string;
+  scope: PromptInjectionScope;
+  source: string;
+}
+
+export interface PromptInjectionDisplay {
+  id: string;
+  text: string;
+  label?: string;
+}
+
 export type PromptInjectionLogEntryData =
   { version: 1; action: "set"; entry: PromptInjectionEntry } | { version: 1; action: "remove"; id: string };
+
+export type PromptInjectionRegistrationValidation =
+  { ok: true; registration: PromptInjectionRegistration } | { ok: false; message: string };
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
 
 export function isPromptInjectionScope(value: unknown): value is PromptInjectionScope {
   return typeof value === "string" && (PROMPT_INJECTION_SCOPES as readonly string[]).includes(value);
 }
 
+export function validatePromptInjectionRegistration(value: unknown): PromptInjectionRegistrationValidation {
+  if (typeof value !== "object" || value === null) {
+    return { ok: false, message: "Prompt injection registration must be an object" };
+  }
+  const record = value as Record<string, unknown>;
+  if (!nonEmptyString(record.id)) {
+    return { ok: false, message: "Prompt injection requires a non-empty id" };
+  }
+  if (!nonEmptyString(record.text)) {
+    return { ok: false, message: "Prompt injection requires non-empty text" };
+  }
+  if (!nonEmptyString(record.source)) {
+    return { ok: false, message: "Prompt injection requires a non-empty source" };
+  }
+  if (!isPromptInjectionScope(record.scope)) {
+    return { ok: false, message: `Unknown prompt injection scope: ${String(record.scope)}` };
+  }
+  return {
+    ok: true,
+    registration: {
+      id: record.id,
+      text: record.text,
+      scope: record.scope,
+      source: record.source,
+    },
+  };
+}
+
 export function isPromptInjectionEntry(value: unknown): value is PromptInjectionEntry {
   if (typeof value !== "object" || value === null) return false;
-  const entry = value as Record<string, unknown>;
-  return (
-    typeof entry.id === "string" &&
-    entry.id.trim().length > 0 &&
-    typeof entry.text === "string" &&
-    entry.text.trim().length > 0 &&
-    typeof entry.source === "string" &&
-    entry.source.trim().length > 0 &&
-    typeof entry.createdAt === "number" &&
-    Number.isFinite(entry.createdAt) &&
-    isPromptInjectionScope(entry.scope)
-  );
+  if (!validatePromptInjectionRegistration(value).ok) return false;
+  const createdAt = (value as Record<string, unknown>).createdAt;
+  return typeof createdAt === "number" && Number.isFinite(createdAt);
 }
 
 export function isPromptInjectionLogEntryData(value: unknown): value is PromptInjectionLogEntryData {
@@ -44,7 +83,7 @@ export function isPromptInjectionLogEntryData(value: unknown): value is PromptIn
   return false;
 }
 
-export function promptInjectionLabelKey(entry: Pick<PromptInjectionEntry, "id" | "source">): string {
+export function promptInjectionLabel(entry: Pick<PromptInjectionEntry, "id" | "source">): string {
   return `${entry.source}:${entry.id}`;
 }
 

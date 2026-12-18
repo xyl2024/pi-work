@@ -118,6 +118,32 @@ describe("request prompt rendering across the three channels", () => {
     expect(rendered.text).not.toContain("APPEND_SYSTEM user content");
   });
 
+  it("matches pre-cutover skills and web guidance visibility across the three channels", () => {
+    const webTools = ["read", "bash", "web_search", "ask_user_questions", "pi_work_ui"];
+    const guideline = "Search first; fetch only the few pages that genuinely matter.";
+    const defaultRendered = renderRequestSystemPrompt({ channel: "default" }, snapshot({ toolNames: webTools }));
+    const prefixRendered = renderRequestSystemPrompt(
+      { channel: "prefix", prefix: "PREFIX LINE" },
+      snapshot({ toolNames: webTools }),
+    );
+    const overrideRendered = renderRequestSystemPrompt(
+      { channel: "override", overrideText: "USER OVERRIDE BODY" },
+      snapshot({ toolNames: webTools }),
+    );
+
+    const sessionToolsGuidance = "Use ask_user_questions when you need a decision from the user before continuing.";
+
+    expect(defaultRendered.text).toContain(guideline);
+    expect(defaultRendered.text).toContain("<available_skills>");
+    expect(defaultRendered.text).toContain(sessionToolsGuidance);
+    expect(prefixRendered.text).toContain(guideline);
+    expect(prefixRendered.text).not.toContain("<available_skills>");
+    expect(prefixRendered.text).not.toContain(sessionToolsGuidance);
+    expect(overrideRendered.text).not.toContain(guideline);
+    expect(overrideRendered.text).not.toContain("<available_skills>");
+    expect(overrideRendered.text).not.toContain(sessionToolsGuidance);
+  });
+
   it("re-renders time-of-request inputs instead of freezing them at session start", () => {
     const first = renderRequestSystemPrompt({ channel: "default" }, snapshot());
     const second = renderRequestSystemPrompt(

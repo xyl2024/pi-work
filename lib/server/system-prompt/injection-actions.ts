@@ -1,20 +1,16 @@
 import {
   isPromptInjectionScope,
+  validatePromptInjectionRegistration,
   type PromptInjectionEntry,
   type PromptInjectionScope,
 } from "../../shared/system-prompt-injections";
 import { createLogger } from "../logger";
 import { getRpcSession } from "../session-registry";
-import type { PromptInjectionClearFilter, PromptInjectionRegistration } from "./injections";
+import type { PromptInjectionActionTarget } from "./injections";
+
+export type { PromptInjectionActionTarget };
 
 export const PROMPT_INJECTION_COMMAND = "prompt_injection";
-
-export interface PromptInjectionActionTarget {
-  registerPromptInjection(input: PromptInjectionRegistration): PromptInjectionEntry;
-  revokePromptInjection(id: string): PromptInjectionEntry | null;
-  clearPromptInjections(filter?: PromptInjectionClearFilter): PromptInjectionEntry[];
-  listPromptInjections(): PromptInjectionEntry[];
-}
 
 export type PromptInjectionActionRequest =
   | { action: "register"; id: string; text: string; scope: PromptInjectionScope; source: string }
@@ -51,16 +47,9 @@ export function parsePromptInjectionAction(raw: unknown): ParsedPromptInjectionA
   if (!isRecord(raw)) return { ok: false, message: "Prompt injection action must be an object" };
   const action = raw.action;
   if (action === "register") {
-    if (!nonEmptyString(raw.id)) return { ok: false, message: "Prompt injection requires a non-empty id" };
-    if (!nonEmptyString(raw.text)) return { ok: false, message: "Prompt injection requires non-empty text" };
-    if (!nonEmptyString(raw.source)) return { ok: false, message: "Prompt injection requires a non-empty source" };
-    if (!isPromptInjectionScope(raw.scope)) {
-      return { ok: false, message: `Unknown prompt injection scope: ${String(raw.scope)}` };
-    }
-    return {
-      ok: true,
-      request: { action: "register", id: raw.id, text: raw.text, scope: raw.scope, source: raw.source },
-    };
+    const validated = validatePromptInjectionRegistration(raw);
+    if (!validated.ok) return { ok: false, message: validated.message };
+    return { ok: true, request: { action: "register", ...validated.registration } };
   }
   if (action === "revoke") {
     if (!nonEmptyString(raw.id)) return { ok: false, message: "Prompt injection revoke requires a non-empty id" };
@@ -96,22 +85,22 @@ export function runPromptInjectionAction(
   try {
     switch (request.action) {
       case "register": {
-        const entry = target.registerPromptInjection(request);
+        const entry = target.register(request);
         return { ok: true, action: "register", id: entry.id, scope: entry.scope, entry };
       }
       case "revoke":
-        return { ok: true, action: "revoke", entry: target.revokePromptInjection(request.id) };
+        return { ok: true, action: "revoke", entry: target.revoke(request.id) };
       case "clear":
         return {
           ok: true,
           action: "clear",
-          entries: target.clearPromptInjections({
+          entries: target.clear({
             ...(request.source !== undefined ? { source: request.source } : {}),
             ...(request.scope !== undefined ? { scope: request.scope } : {}),
           }),
         };
       case "list":
-        return { ok: true, action: "list", entries: target.listPromptInjections() };
+        return { ok: true, action: "list", entries: target.list() };
     }
   } catch (error) {
     return { ok: false, code: "action_failed", message: errorMessage(error) };

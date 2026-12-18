@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand, type ToolWithActive } from "@/lib/client/agent-client";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import { buildPromptPanelItems } from "@/lib/shared/system-prompt-panel";
+import type { PromptInjectionDisplay } from "@/lib/shared/system-prompt-injections";
+import { systemPromptSegmentLabel } from "@/lib/shared/system-prompt-segments";
 import { useI18n } from "@/hooks/useI18n";
 import { useSessionUiState } from "@/hooks/sessionUiStore";
 import { useToolCallScroll } from "@/hooks/toolCallScrollStore";
@@ -13,15 +15,9 @@ import { ChevronDownIcon, ChevronRightIcon } from "../ui/icons/primitives";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ContextCompositionView } from "./ContextCompositionView";
 
-interface PromptInjectionView {
-  id: string;
-  labelKey?: string;
-  text: string;
-}
-
 interface ContextInsightData {
   systemPrompt: string | null;
-  promptInjections: PromptInjectionView[];
+  promptInjections: PromptInjectionDisplay[];
   tools: ToolWithActive[];
 }
 
@@ -149,7 +145,8 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
     const [state, tools] = await Promise.all([
       fetch(`/api/agent/${encodeURIComponent(id)}`)
         .then(
-          (r) => r.json() as Promise<{ state?: { systemPrompt?: string; promptInjections?: PromptInjectionView[] } }>,
+          (r) =>
+            r.json() as Promise<{ state?: { systemPrompt?: string; promptInjections?: PromptInjectionDisplay[] } }>,
         )
         .catch(() => null),
       sendAgentCommand<ToolWithActive[]>(id, { type: "get_tools" }).catch(() => null),
@@ -206,14 +203,14 @@ export function ContextInsightPanel({ sessionId, visible }: { sessionId: string 
   const promptItems = useMemo<PromptItem[]>(() => {
     const pathColor = new Map<string, string>();
     return buildPromptPanelItems(data?.systemPrompt ?? "", promptInjections).map((item, index) => {
-      if (item.mono && item.rowId.startsWith("agents:") && !pathColor.has(item.rowId)) {
+      if (item.kind === "agents" && !pathColor.has(item.rowId)) {
         pathColor.set(item.rowId, AGENTS_SEGMENT_COLORS[pathColor.size % AGENTS_SEGMENT_COLORS.length]);
       }
       return {
         id: `prompt-${index}`,
         rowId: item.rowId,
-        label: t(item.labelKey),
-        color: item.mono ? (pathColor.get(item.rowId) ?? null) : null,
+        label: systemPromptSegmentLabel({ id: item.rowId, labelKey: item.labelKey, label: item.label }, t),
+        color: item.kind === "agents" ? (pathColor.get(item.rowId) ?? null) : null,
         text: item.text,
       };
     });

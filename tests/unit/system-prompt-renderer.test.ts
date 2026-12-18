@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   buildAskUserQuestionsTool,
   ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
@@ -28,7 +28,6 @@ import {
   PI_TRANSCRIPT_SOURCE,
   toolPromptContribution,
 } from "@/lib/server/system-prompt/tool-contributions";
-import { normalizePromptGuidelines, normalizePromptSnippet } from "@/lib/server/system-prompt/transcript";
 import { piWorkTools } from "@/lib/server/self-tools/pi-work-tools";
 import { buildSubagentSystemPromptBlock, subagentTool } from "@/lib/server/subagent-tool";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
@@ -37,7 +36,35 @@ import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-too
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { sandboxPolicyIn } from "./system-prompt-context";
 
+function normalizePromptSnippet(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const oneLine = text
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return oneLine.length > 0 ? oneLine : undefined;
+}
+
+function normalizePromptGuidelines(guidelines: readonly string[] | undefined): string[] {
+  const unique = new Set<string>();
+  for (const guideline of guidelines ?? []) {
+    const normalized = guideline.trim();
+    if (normalized.length > 0) unique.add(normalized);
+  }
+  return [...unique];
+}
+
 const created: string[] = [];
+const previousAppRoot = process.env.PI_WORK_APP_ROOT;
+
+beforeAll(() => {
+  process.env.PI_WORK_APP_ROOT = "/opt/pi-work";
+});
+
+afterAll(() => {
+  if (previousAppRoot === undefined) delete process.env.PI_WORK_APP_ROOT;
+  else process.env.PI_WORK_APP_ROOT = previousAppRoot;
+});
 
 afterEach(() => {
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -413,7 +440,7 @@ describe("owned system prompt renderer: injections placeholder", () => {
         overrideText: channel === "override" ? "USER OVERRIDE BODY" : null,
         language: "zh",
         injections: [
-          { id: "note one", text: "Be concise in your responses", labelKey: "Injected note" },
+          { id: "note one", text: "Be concise in your responses", label: "Injected note" },
           { id: "tool_hint", text: "Second injection" },
         ],
       });
@@ -421,7 +448,7 @@ describe("owned system prompt renderer: injections placeholder", () => {
       expect(renderer.segments.slice(-2).map((segment) => segment.id)).toEqual(["note one", "tool_hint"]);
       expect(renderer.segments[renderer.segments.length - 2]).toMatchObject({
         id: "note one",
-        labelKey: "Injected note",
+        label: "Injected note",
         text: "Be concise in your responses",
       });
       expect(renderer.text).toContain(

@@ -1,4 +1,4 @@
-import { promptInjectionSectionName } from "./system-prompt-injections";
+import { promptInjectionSectionName, type PromptInjectionDisplay } from "./system-prompt-injections";
 import {
   splitBaseBlocks,
   splitSystemPrompt,
@@ -6,18 +6,15 @@ import {
   type SystemPromptSegmentId,
 } from "./system-prompt-segments";
 
-export interface PromptPanelInjection {
-  id: string;
-  labelKey?: string;
-  text: string;
-}
+export type PromptPanelItemKind = "segment" | "agents" | "injection";
 
 export interface PromptPanelItem {
   rowId: string;
-  labelKey: string;
+  kind: PromptPanelItemKind;
+  labelKey?: string;
+  label?: string;
   mono: boolean;
   text: string;
-  injection: boolean;
 }
 
 function blockLabelKey(anchor: string | null): string {
@@ -27,7 +24,7 @@ function blockLabelKey(anchor: string | null): string {
 
 export function buildPromptPanelItems(
   systemPrompt: string,
-  injections: readonly PromptPanelInjection[] = [],
+  injections: readonly PromptInjectionDisplay[] = [],
 ): PromptPanelItem[] {
   const items: PromptPanelItem[] = [];
   const injectionBySection = new Map(injections.map((entry) => [promptInjectionSectionName(entry.id), entry]));
@@ -35,10 +32,10 @@ export function buildPromptPanelItems(
     if (segment.kind === "agents") {
       items.push({
         rowId: `agents:${segment.path}`,
+        kind: "agents",
         labelKey: segment.path,
         mono: true,
         text: segment.text,
-        injection: false,
       });
       continue;
     }
@@ -48,20 +45,20 @@ export function buildPromptPanelItems(
       if (injection) {
         items.push({
           rowId: injection.id,
-          labelKey: injection.labelKey ?? injection.id,
+          kind: "injection",
+          ...(injection.label !== undefined ? { label: injection.label } : {}),
           mono: false,
           text: injection.text,
-          injection: true,
         });
         continue;
       }
       const injectedPlaceholder = block.anchor?.startsWith("injected_") === true;
       items.push({
         rowId: injectedPlaceholder ? "base" : (block.anchor ?? "base"),
+        kind: "segment",
         labelKey: injectedPlaceholder ? SYSTEM_PROMPT_SEGMENT_LABEL_KEYS.base : blockLabelKey(block.anchor),
         mono: false,
         text: block.text,
-        injection: false,
       });
     }
   }

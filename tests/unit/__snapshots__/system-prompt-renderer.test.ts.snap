@@ -18,9 +18,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -94,9 +94,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -208,9 +208,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -324,9 +324,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -415,9 +415,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -493,9 +493,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -584,9 +584,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -672,9 +672,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -750,9 +750,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -864,9 +864,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -978,9 +978,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -1117,9 +1117,9 @@ exports[`owned system prompt renderer: fixed snapshots and transcript data > ren
 
 <docs>
 pi 文档（只在用户问到框架本身、其 SDK、扩展、主题、skills 或 TUI 时才读）：
-- 主文档：/home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- 其他文档：/home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- 示例：/home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples（extensions、custom tools、SDK）
+- 主文档：/opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- 其他文档：/opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- 示例：/opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples（extensions、custom tools、SDK）
 - 读 pi 文档或示例时，docs/... 要到 Additional docs 下解析，examples/... 要到 Examples 下解析，而不是当前工作目录
 - 被问到这些主题时：extensions（docs/extensions.md、examples/extensions/）、themes（docs/themes.md）、skills（docs/skills.md）、prompt templates（docs/prompt-templates.md）、TUI components（docs/tui.md）、keybindings（docs/keybindings.md）、SDK integrations（docs/sdk.md）、custom providers（docs/custom-provider.md）、adding models（docs/models.md）、packages（docs/packages.md）、environment variables（docs/environment-variables.md）、MCP servers（docs/mcp.md）、codemode scripts 以及 classifiers、image models 这类非 LLM 模型（docs/codemode.md）
 - 动手改框架之前，先完整阅读相关 docs 和 examples，并顺着相关交叉引用读下去。
@@ -1511,9 +1511,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -1620,9 +1620,9 @@ Additional tools may be available.
 
 <docs>
 Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- Additional docs: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- Examples: /home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- Main documentation: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
 - When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
 - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
@@ -1729,9 +1729,9 @@ exports[`owned system prompt renderer: prefix channel > renders the prefix chann
 
 <docs>
 pi 文档（只在用户问到框架本身、其 SDK、扩展、主题、skills 或 TUI 时才读）：
-- 主文档：/home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/README.md
-- 其他文档：/home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/docs
-- 示例：/home/xyl/pi-work/node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0_@modelcontextprotocol+sdk@1.32.2_zod@4.6.5__@smit_2ed78b6c9fe9afe293bc21ae8514eb44/node_modules/@earendil-works/pi-coding-agent/examples（extensions、custom tools、SDK）
+- 主文档：/opt/pi-work/node_modules/@earendil-works/pi-coding-agent/README.md
+- 其他文档：/opt/pi-work/node_modules/@earendil-works/pi-coding-agent/docs
+- 示例：/opt/pi-work/node_modules/@earendil-works/pi-coding-agent/examples（extensions、custom tools、SDK）
 - 读 pi 文档或示例时，docs/... 要到 Additional docs 下解析，examples/... 要到 Examples 下解析，而不是当前工作目录
 - 被问到这些主题时：extensions（docs/extensions.md、examples/extensions/）、themes（docs/themes.md）、skills（docs/skills.md）、prompt templates（docs/prompt-templates.md）、TUI components（docs/tui.md）、keybindings（docs/keybindings.md）、SDK integrations（docs/sdk.md）、custom providers（docs/custom-provider.md）、adding models（docs/models.md）、packages（docs/packages.md）、environment variables（docs/environment-variables.md）、MCP servers（docs/mcp.md）、codemode scripts 以及 classifiers、image models 这类非 LLM 模型（docs/codemode.md）
 - 动手改框架之前，先完整阅读相关 docs 和 examples，并顺着相关交叉引用读下去。

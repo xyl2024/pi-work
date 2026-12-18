@@ -23,7 +23,9 @@ function isSystemPromptSegmentChange(value: unknown): value is SystemPromptSegme
   const segment = value as Record<string, unknown>;
   return (
     typeof segment.id === "string" &&
-    typeof segment.labelKey === "string" &&
+    (segment.labelKey === undefined || typeof segment.labelKey === "string") &&
+    (segment.label === undefined || typeof segment.label === "string") &&
+    (typeof segment.labelKey === "string" || typeof segment.label === "string") &&
     typeof segment.mono === "boolean" &&
     (segment.injection === undefined || typeof segment.injection === "boolean") &&
     CHANGE_STATUSES.includes(segment.status as SystemPromptSegmentChangeStatus)

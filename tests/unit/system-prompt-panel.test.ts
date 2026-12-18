@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { promptInjectionLabelKey } from "@/lib/shared/system-prompt-injections";
 import { buildPromptPanelItems } from "@/lib/shared/system-prompt-panel";
 import { SYSTEM_PROMPT_SEGMENT_LABEL_KEYS } from "@/lib/shared/system-prompt-segments";
 
@@ -14,17 +13,15 @@ const PROMPT = [
 
 describe("buildPromptPanelItems", () => {
   it("lists an active injection with its full text under the shared source:id label", () => {
-    const items = buildPromptPanelItems(PROMPT, [
-      { id: "reminder", labelKey: promptInjectionLabelKey({ id: "reminder", source: "tool" }), text: "INJECTED BODY" },
-    ]);
+    const items = buildPromptPanelItems(PROMPT, [{ id: "reminder", label: "tool:reminder", text: "INJECTED BODY" }]);
 
     expect(items.map((item) => item.rowId)).toEqual(["available-tools", "append", "cwd", "reminder"]);
     expect(items.find((item) => item.rowId === "reminder")).toEqual({
       rowId: "reminder",
-      labelKey: "tool:reminder",
+      kind: "injection",
+      label: "tool:reminder",
       mono: false,
       text: "INJECTED BODY",
-      injection: true,
     });
     expect(items.find((item) => item.rowId === "append")?.text).toBe("APPEND");
   });
