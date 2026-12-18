@@ -6,6 +6,7 @@ import {
 import { isDeclarableTool } from "../shared/tool-selection";
 import { readConfig } from "./config";
 import { unavailableAgentShellTools } from "../shared/agent-shell-tools";
+import { builtinExtensionToolDefinitions } from "./builtin-extensions";
 import type { WebToolSource } from "../shared/web-tools";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "./pi-shell-tools";
 import { waitCommandTool } from "./wait-command-tool";
@@ -55,6 +56,7 @@ function probeTools(cwd: string, source: WebToolSource, visualRepliesEnabled: bo
     ...buildAskUserQuestionsTool({ source }),
     celebrateTool,
     piWorkCallTool,
+    ...builtinExtensionToolDefinitions(),
     ...(visualRepliesEnabled ? [piWorkUiTool] : []),
   ].filter((tool) => !unavailable.has(tool.name));
 }

@@ -40,6 +40,7 @@ import type { WebToolSource } from "../shared/web-tools";
 import { declarableToolNames, expandToolSelection, isDeclarableTool } from "../shared/tool-selection";
 import { stripDefaultSystemPromptSections, stripPiDocumentationSection } from "../shared/system-prompt-segments";
 import { createLogger, elapsedMs } from "./logger";
+import { builtinExtensionFactories } from "./builtin-extensions";
 import { readConfig } from "./config";
 import { translateSystemPrompt } from "./system-prompt-i18n";
 import { loadPiWorkSkillsSafety } from "./pi-work-skills";
@@ -1184,6 +1185,7 @@ export async function startRpcSession(
               ].filter((skill) => !disabledSkillPaths.has(skill.filePath)),
       }),
       extensionFactories: [
+        ...builtinExtensionFactories(),
         ...(options.systemPromptPrefix
           ? [
               (pi: {

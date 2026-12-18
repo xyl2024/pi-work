@@ -183,6 +183,16 @@ export function getToolPreview(block: { input?: unknown; toolName?: string }): s
       parts = piWorkCallPreviewParts(record, keys, str);
       break;
     }
+    case "codemode": {
+      const code = str(record.code);
+      parts = [
+        code
+          .split("\n")
+          .map((line) => line.trim())
+          .find((line) => line.length > 0) ?? "",
+      ];
+      break;
+    }
     default: {
       parts = fallbackPreviewParts(record, keys);
     }
@@ -227,6 +237,17 @@ export interface WaitCommandJobView {
   command: string;
 }
 
+export interface CodemodeNestedCallView {
+  id: string;
+  name: string;
+  args: string;
+  status: "running" | "ok" | "error" | "cancelled";
+  durationMs: number | null;
+  duration: string | null;
+  error: string | null;
+  cost: number | null;
+}
+
 export type ToolPanel =
   | {
       kind: "shell";
@@ -267,7 +288,15 @@ export type ToolPanel =
       body: string | null;
       bodyEmpty: boolean;
     }
-  | { kind: "json"; body: string; result: string | null; resultEmpty: boolean };
+  | { kind: "json"; body: string; result: string | null; resultEmpty: boolean }
+  | {
+      kind: "codemode";
+      script: string;
+      result: string | null;
+      resultEmpty: boolean;
+      fullOutputPath: string | null;
+      calls: CodemodeNestedCallView[];
+    };
 
 export interface ToolCallView {
   icon: ToolIconName | null;
@@ -303,6 +332,7 @@ const TOOL_REGISTRY: Record<string, { icon: ToolIconName; label: string }> = {
   [ASK_USER_QUESTIONS_TOOL_NAME]: { icon: "message-circle-question", label: "Ask user questions" },
   [WAIT_COMMAND_TOOL_NAME]: WAIT_COMMAND_REGISTRY,
   pi_work_call: { icon: "blocks", label: "Call platform capability" },
+  codemode: { icon: "puzzle", label: "Codemode" },
   [PI_WORK_UI_TOOL_NAME]: { icon: "layout-dashboard", label: "Visual reply" },
 };
 
@@ -446,6 +476,8 @@ function copyTextOfPanel(panel: ToolPanel): string {
       return panel.body ?? "";
     case "json":
       return panel.body;
+    case "codemode":
+      return panel.script;
   }
 }
 
@@ -547,6 +579,78 @@ function waitCommandPanel(
   return { ...empty, jobId, output: body, outputEmpty: resultBodyEmpty(result) };
 }
 
+function codemodeDetailsOf(result?: ToolResultMessage): Record<string, unknown> | null {
+  if (!result || !result.details || typeof result.details !== "object" || Array.isArray(result.details)) return null;
+  return result.details as Record<string, unknown>;
+}
+
+function codemodeFullOutputPathOf(result?: ToolResultMessage): string | null {
+  const raw = codemodeDetailsOf(result)?.fullOutputPath;
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
+}
+
+function codemodeArgsOf(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (raw === undefined || raw === null) return "";
+  try {
+    return JSON.stringify(raw) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function codemodeNestedCallsOf(result?: ToolResultMessage): CodemodeNestedCallView[] {
+  const rawCalls = codemodeDetailsOf(result)?.calls;
+  if (!Array.isArray(rawCalls)) return [];
+  const calls: CodemodeNestedCallView[] = [];
+  for (const entry of rawCalls) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    if (name === "") continue;
+    const status =
+      record.status === "running" ||
+      record.status === "ok" ||
+      record.status === "error" ||
+      record.status === "cancelled"
+        ? record.status
+        : "running";
+    const durationMs =
+      typeof record.durationMs === "number" && Number.isFinite(record.durationMs) && record.durationMs >= 0
+        ? record.durationMs
+        : null;
+    const error = typeof record.error === "string" && record.error.trim() !== "" ? record.error : null;
+    const cost =
+      typeof record.cost === "number" && Number.isFinite(record.cost) && record.cost >= 0 ? record.cost : null;
+    calls.push({
+      id: typeof record.id === "string" ? record.id : "",
+      name,
+      args: codemodeArgsOf(record.args),
+      status,
+      durationMs,
+      duration: formatToolDuration(durationMs),
+      error,
+      cost,
+    });
+  }
+  return calls;
+}
+
+function codemodePanel(
+  input: Record<string, unknown>,
+  result: ToolResultMessage | undefined,
+  body: string | null,
+): ToolPanel {
+  return {
+    kind: "codemode",
+    script: typeof input.code === "string" ? input.code : "",
+    result: body,
+    resultEmpty: resultBodyEmpty(result),
+    fullOutputPath: codemodeFullOutputPathOf(result),
+    calls: codemodeNestedCallsOf(result),
+  };
+}
+
 function panelOf(
   block: Pick<ToolCallContent, "toolName" | "input">,
   result: ToolResultMessage | undefined,
@@ -583,6 +687,9 @@ function panelOf(
   }
   if (block.toolName === WAIT_COMMAND_TOOL_NAME) {
     return waitCommandPanel((block.input ?? {}) as Record<string, unknown>, result, body);
+  }
+  if (block.toolName === "codemode") {
+    return codemodePanel((block.input ?? {}) as Record<string, unknown>, result, body);
   }
   if (kind === "other") {
     return {

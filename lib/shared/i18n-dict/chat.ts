@@ -345,6 +345,9 @@ export const chat = {
   "Expand next {n}": "再展开 {n} 条",
   "Expand remaining {n}": "展开剩余 {n} 条",
 
+  Codemode: "代码模式",
+  Failed: "失败",
+  Cancelled: "已取消",
   "Read file": "读取文件",
   "Write file": "写入文件",
   "Edit file": "编辑文件",

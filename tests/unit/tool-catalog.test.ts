@@ -62,6 +62,25 @@ describe("declarable tool catalog", () => {
     expect(bash?.active).toBe(true);
     expect(bash?.parameters).toMatchObject({ type: "object", properties: { command: { type: "string" } } });
   });
+
+  it("lists codemode for both user and subagent with its description, schema and model-only exposure", () => {
+    for (const source of ["user", "subagent"] as const) {
+      const tool = listDeclarableTools({ cwd: process.cwd(), source }).find((entry) => entry.name === "codemode");
+      expect(tool, source).toBeDefined();
+      expect(tool).toMatchObject({ active: true, exposure: "model-only" });
+      expect(tool?.description).toContain("Run JavaScript that calls other tools");
+      expect(tool?.parameters).toMatchObject({ type: "object", properties: { code: { type: "string" } } });
+    }
+  });
+
+  it("lists codemode whether or not visual replies are enabled", () => {
+    for (const visualRepliesEnabled of [true, false]) {
+      for (const source of ["user", "subagent"] as const) {
+        const listed = names(listDeclarableTools({ cwd: process.cwd(), source, visualRepliesEnabled }));
+        expect(listed, `${source}/${visualRepliesEnabled}`).toContain("codemode");
+      }
+    }
+  });
 });
 
 describe("POST /api/agent/tools", () => {
@@ -98,6 +117,7 @@ describe("POST /api/agent/tools", () => {
     expect(names(body.data?.available ?? [])).toEqual(
       names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
     );
+    expect(names(body.data?.available ?? [])).toContain("codemode");
   });
 
   it("answers from this process without starting a host when none is running", async () => {
@@ -115,6 +135,7 @@ describe("POST /api/agent/tools", () => {
     expect(names(body.data?.available ?? [])).toEqual(
       names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
     );
+    expect(names(body.data?.available ?? [])).toContain("codemode");
     expect(mocks.supervisor.link).not.toHaveBeenCalled();
   });
 
@@ -133,6 +154,7 @@ describe("POST /api/agent/tools", () => {
     expect(names(body.data?.available ?? [])).toEqual(
       names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
     );
+    expect(names(body.data?.available ?? [])).toContain("codemode");
     expect(mocks.supervisor.link).not.toHaveBeenCalled();
   });
 });

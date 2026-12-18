@@ -997,3 +997,189 @@ describe("getToolPreview for pi_work_call", () => {
     });
   });
 });
+
+describe("describeToolCall for codemode", () => {
+  const script = 'const data = await tools.read({ path: "a.ts" });\nreturn data;';
+
+  it("labels the call, previews the script and projects script, output and nested calls", () => {
+    const view = describeToolCall(
+      { toolName: "codemode", input: { code: script } },
+      textResult("c1", "Script completed\nWall time 0.2 seconds\nOutput:\nfile body", {
+        durationMs: 200,
+        details: {
+          calls: [
+            { id: "c1/0", name: "read", args: '{"path":"a.ts"}', status: "ok", durationMs: 1200, cost: 0.0012 },
+            {
+              id: "c1/1",
+              name: "bash",
+              args: '{"command":"pnpm test"}',
+              status: "error",
+              durationMs: 340,
+              error: "boom",
+            },
+            { id: "c1/2", name: "write", args: "{}", status: "cancelled" },
+            { id: "c1/3", name: "grep", args: "{}", status: "running" },
+          ],
+          fullOutputPath: "/tmp/pi-codemode/out.txt",
+        },
+      }),
+      { cwd: "/repo", t: translate },
+    );
+
+    expect(view).toMatchObject({
+      icon: "puzzle",
+      label: "Codemode",
+      summary: 'const data = await tools.read({ path: "a.ts" });',
+      status: "success",
+      duration: "200ms",
+      copyText: script,
+      expandedByDefault: false,
+    });
+    expect(view.panel).toEqual({
+      kind: "codemode",
+      script,
+      result: "Script completed\nWall time 0.2 seconds\nOutput:\nfile body",
+      resultEmpty: false,
+      fullOutputPath: "/tmp/pi-codemode/out.txt",
+      calls: [
+        {
+          id: "c1/0",
+          name: "read",
+          args: '{"path":"a.ts"}',
+          status: "ok",
+          durationMs: 1200,
+          duration: "1.2s",
+          error: null,
+          cost: 0.0012,
+        },
+        {
+          id: "c1/1",
+          name: "bash",
+          args: '{"command":"pnpm test"}',
+          status: "error",
+          durationMs: 340,
+          duration: "340ms",
+          error: "boom",
+          cost: null,
+        },
+        {
+          id: "c1/2",
+          name: "write",
+          args: "{}",
+          status: "cancelled",
+          durationMs: null,
+          duration: null,
+          error: null,
+          cost: null,
+        },
+        {
+          id: "c1/3",
+          name: "grep",
+          args: "{}",
+          status: "running",
+          durationMs: null,
+          duration: null,
+          error: null,
+          cost: null,
+        },
+      ],
+    });
+  });
+
+  it("keeps partial output and reports errored or running scripts", () => {
+    const failed = describeToolCall(
+      { toolName: "codemode", input: { code: script } },
+      textResult("c1", "Script failed\nOutput:\npartial line\nScript error:\nError: boom", {
+        isError: true,
+        details: { calls: [] },
+      }),
+      { t: translate },
+    );
+    expect(failed).toMatchObject({ status: "error", summary: 'const data = await tools.read({ path: "a.ts" });' });
+    expect(failed.panel).toMatchObject({
+      kind: "codemode",
+      result: "Script failed\nOutput:\npartial line\nScript error:\nError: boom",
+      resultEmpty: false,
+      fullOutputPath: null,
+      calls: [],
+    });
+
+    const running = describeToolCall(
+      { toolName: "codemode", input: { code: 'await tools.bash({ command: "sleep 1" });' } },
+      undefined,
+      { t: translate },
+    );
+    expect(running).toMatchObject({ status: "running", duration: null });
+    expect(running.panel).toMatchObject({ kind: "codemode", result: null, resultEmpty: false, calls: [] });
+  });
+
+  it("flags empty script output", () => {
+    const view = describeToolCall(
+      { toolName: "codemode", input: { code: "return undefined;" } },
+      textResult("c1", "(no output)"),
+      { t: translate },
+    );
+    expect(view.panel).toMatchObject({ kind: "codemode", result: "(no output)", resultEmpty: true });
+  });
+
+  it("drops malformed nested calls and normalizes optional fields", () => {
+    const view = describeToolCall(
+      { toolName: "codemode", input: { code: script } },
+      textResult("c1", "Script completed", {
+        details: {
+          calls: [
+            null,
+            3,
+            {},
+            { name: "  " },
+            { id: 7, name: "read", args: { path: "a.ts" }, status: "odd", durationMs: -1, cost: Number.NaN },
+            { id: "c1/1", name: "grep", args: ["a"], status: "ok", durationMs: 42, error: 9 },
+          ],
+          fullOutputPath: "   ",
+        },
+      }),
+      { t: translate },
+    );
+
+    expect(view.panel).toMatchObject({
+      kind: "codemode",
+      fullOutputPath: null,
+      calls: [
+        {
+          id: "",
+          name: "read",
+          args: '{"path":"a.ts"}',
+          status: "running",
+          durationMs: null,
+          duration: null,
+          error: null,
+          cost: null,
+        },
+        {
+          id: "c1/1",
+          name: "grep",
+          args: '["a"]',
+          status: "ok",
+          durationMs: 42,
+          duration: "42ms",
+          error: null,
+          cost: null,
+        },
+      ],
+    });
+
+    const missing = describeToolCall(
+      { toolName: "codemode", input: { code: script } },
+      textResult("c1", "Script completed", { details: { calls: "nope", fullOutputPath: 42 } }),
+      { t: translate },
+    );
+    expect(missing.panel).toMatchObject({ kind: "codemode", fullOutputPath: null, calls: [] });
+  });
+
+  it("previews the first non-empty line of the script", () => {
+    expect(getToolPreview({ toolName: "codemode", input: { code: "\n  const total = 1;  \nreturn total;" } })).toBe(
+      "const total = 1;",
+    );
+    expect(getToolPreview({ toolName: "codemode", input: { code: "   " } })).toBe("");
+  });
+});

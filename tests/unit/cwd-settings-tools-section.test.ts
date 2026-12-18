@@ -202,6 +202,23 @@ describe("cwd settings tools section", () => {
     cleanup(container, root);
   });
 
+  it("offers codemode from the dynamic catalog and saves it checked", async () => {
+    tools = [...BASE_TOOLS, { name: "codemode", description: "Run JavaScript that calls other tools" }];
+    const { container, root } = render();
+    await flush();
+
+    expect(container.textContent).toContain("codemode");
+    vi.useFakeTimers();
+    await click(checkboxes(container)[3]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+
+    expect(puts).toEqual([{ cwd: "/tmp/cwd", selection: ["codemode"] }]);
+
+    cleanup(container, root);
+  });
+
   it("writes a burst of toggles once and announces the change", async () => {
     const events: string[] = [];
     const onChange = (event: Event) => {

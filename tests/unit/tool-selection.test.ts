@@ -3,8 +3,10 @@ import {
   buildToolChecklistRows,
   declarableToolNames,
   expandToolPatterns,
+  expandToolSelection,
   isDeclarableTool,
   summarizeToolSelection,
+  toggleSelectionEntry,
 } from "@/lib/shared/tool-selection";
 import type { ToolExposure } from "@/lib/shared/types";
 
@@ -45,6 +47,21 @@ describe("tool-selection: declarable tools", () => {
     );
 
     expect(expandToolPatterns(["mcp__*"], all).filter((name) => declarable.has(name))).toEqual(["mcp__gh__get"]);
+  });
+
+  it("keeps codemode declarable and expands it through all, wildcards and checklist toggles", () => {
+    const all = ["read", "codemode"];
+    const tools = [
+      { name: "read", exposure: "model-only" as const },
+      { name: "codemode", exposure: "model-only" as const },
+    ];
+
+    expect(declarableToolNames(tools)).toEqual(all);
+    expect(expandToolPatterns(["code*"], all)).toEqual(["codemode"]);
+    expect(expandToolSelection("all", all)).toBe("all");
+    expect(expandToolSelection(["codemode"], all)).toEqual(["codemode"]);
+    expect(toggleSelectionEntry(["read"], "codemode", true, all)).toEqual(["read", "codemode"]);
+    expect(toggleSelectionEntry(["read", "codemode"], "codemode", false, all)).toEqual(["read"]);
   });
 });
 
