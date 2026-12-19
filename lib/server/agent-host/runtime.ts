@@ -70,6 +70,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   let executionOwnership: ExecutionOwnership = request.options?.executionOwnership ?? "session";
   let droppedEvents = 0;
   let pendingGates: SessionEvent[] = [];
+  const recentSystemPromptBatches: SessionEvent[] = [];
 
   const forgetGate = (toolCallId: unknown): void => {
     if (typeof toolCallId !== "string") return;
@@ -213,6 +214,10 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
             lastAssistant = message;
           }
         }
+        if (frame.event.type === "system_prompt_batch") {
+          recentSystemPromptBatches.push(frame.event);
+          if (recentSystemPromptBatches.length > 100) recentSystemPromptBatches.shift();
+        }
         if (!alive) {
           droppedEvents += 1;
           return;
@@ -348,6 +353,9 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     },
     snapshotPendingGates() {
       return pendingGates.map((event) => ({ ...event }));
+    },
+    snapshotLiveSystemPromptBatches() {
+      return [...recentSystemPromptBatches];
     },
 
     async send(command: Record<string, unknown>, options?: SessionRuntimeSendOptions) {

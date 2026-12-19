@@ -23,6 +23,7 @@ import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
+import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 
 export type { AgentPhase, ContextUsage, RetryInfo } from "@/lib/shared/session-runtime-state";
 
@@ -146,6 +147,7 @@ export interface UseAgentSessionResult {
   compactionPoints: CompactionPoint[];
   changeMarkers: ChangeMarker[];
   systemPromptChanges: SystemPromptChange[];
+  liveSystemPromptBatches: LiveSystemPromptBatch[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   streamState: StreamingState;
   runtimeError: string | null;

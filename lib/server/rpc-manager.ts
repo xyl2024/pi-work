@@ -30,7 +30,8 @@ import {
   type MessageOrigin,
 } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
-import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE } from "../shared/system-prompt-change";
+import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, type SystemPromptChangeEntryData } from "../shared/system-prompt-change";
+import { systemPromptBatchesFromChange, type SystemPromptBatch } from "../shared/system-prompt-batches";
 import {
   SESSION_SOURCE_ENTRY_TYPE,
   buildSessionSourceMarkerData,
@@ -139,6 +140,8 @@ import { sessionIdleDestroyMs } from "./session-idle-ownership";
 
 const log = createLogger("rpc-manager");
 
+let systemPromptChangeFallbackCounter = 0;
+
 export type AskUserQuestionsRequestEvent = Extract<SessionEvent, { type: "ask_user_questions_request" }>;
 
 type EventListener = (event: SessionEvent) => void;
@@ -168,6 +171,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private contextComposition: ContextComposition | null = null;
   private compositionRefreshId = 0;
   private pendingPromptOrigins: ReturnType<typeof buildMessageOriginEntryData>[] = [];
+  private recentSystemPromptBatches: SessionEvent[] = [];
   private compositionRefreshChain: Promise<void> = Promise.resolve();
   private lastCompositionInput: {
     anchoredTotalTokens: number | null;
@@ -687,6 +691,23 @@ export class AgentSessionWrapper implements SessionRuntime {
     return this.gates.snapshot();
   }
 
+  publishSystemPromptChange(entryId: string, data: SystemPromptChangeEntryData): void {
+    for (const batch of systemPromptBatchesFromChange({ entryId, data })) {
+      this.announceSystemPromptBatch(batch);
+    }
+  }
+
+  private announceSystemPromptBatch(batch: SystemPromptBatch): void {
+    const event: SessionEvent = { type: "system_prompt_batch", batch };
+    this.recentSystemPromptBatches.push(event);
+    if (this.recentSystemPromptBatches.length > 100) this.recentSystemPromptBatches.shift();
+    this.emit(event);
+  }
+
+  snapshotLiveSystemPromptBatches(): SessionEvent[] {
+    return [...this.recentSystemPromptBatches];
+  }
+
   async send(command: Record<string, unknown>, options: SendOptions = {}): Promise<unknown> {
     installLlmFetchAudit();
     return runWithLlmAuditContext(
@@ -966,6 +987,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     this._running = false;
     forgetWorktreeSignals(this.sessionId);
     forgetSystemPromptChangeBaseline(this.sessionId);
+    this.recentSystemPromptBatches = [];
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.unsubscribe?.();
     for (const cb of this.destroyCallbacks) {
@@ -1228,14 +1250,20 @@ export async function startRpcSession(
                     historicalPrompt: () => restoredPrompt,
                   });
                   if (entry) {
+                    let entryId = `${wrapper.sessionId}:system-prompt-change:${Date.now()}:${++systemPromptChangeFallbackCounter}`;
                     try {
-                      wrapper.inner.sessionManager.appendCustomEntry(SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, entry);
+                      const appendedId = wrapper.inner.sessionManager.appendCustomEntry(
+                        SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
+                        entry,
+                      );
+                      if (typeof appendedId === "string" && appendedId) entryId = appendedId;
                     } catch (error) {
                       log.warn("failed to append system prompt change entry", {
                         sessionId: wrapper.sessionId,
                         error: String(error),
                       });
                     }
+                    wrapper.publishSystemPromptChange(entryId, entry);
                   }
                 } catch (error) {
                   log.warn("failed to detect system prompt change", {

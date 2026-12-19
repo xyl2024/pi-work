@@ -107,6 +107,30 @@ describe("the event stream when the session runtime is lost", () => {
     expect(frames.filter((frame) => (frame as { type?: string }).type === "prompt_failed")).toHaveLength(1);
   });
 
+  it("replays recent live system prompt batches after the connected frame", async () => {
+    const session = stubSession("s1");
+    const event = {
+      type: "system_prompt_batch",
+      batch: {
+        id: "entry-1:role",
+        entryId: "entry-1",
+        channel: "default",
+        initial: true,
+        segment: { id: "role", labelKey: "Role", mono: false, status: "added" },
+        text: "ROLE TEXT",
+      },
+    } as const;
+    (session.runtime as { snapshotLiveSystemPromptBatches?: () => unknown[] }).snapshotLiveSystemPromptBatches = () => [
+      event,
+    ];
+    mocks.getRpcSession.mockReturnValue(session.runtime);
+    const reader = await openStream("s1");
+
+    expect(await readFrame(reader)).toMatchObject({ event });
+
+    session.destroy();
+  });
+
   it("closes quietly when the browser walks away", async () => {
     const session = stubSession("s1");
     mocks.getRpcSession.mockReturnValue(session.runtime);

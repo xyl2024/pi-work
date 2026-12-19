@@ -46,6 +46,7 @@ import {
   type SandboxPolicy,
 } from "@/lib/shared/sandbox-policy";
 import { parseSkillCommands } from "@/lib/shared/skill-block";
+import type { LiveSystemPromptBatch, SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type {
   AgentPhase,
@@ -159,6 +160,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [compactionPoints, setCompactionPoints] = useState<CompactionPoint[]>([]);
   const [changeMarkers, setChangeMarkers] = useState<ChangeMarker[]>([]);
   const [systemPromptChanges, setSystemPromptChanges] = useState<SystemPromptChange[]>([]);
+  const [liveSystemPromptBatches, setLiveSystemPromptBatches] = useState<LiveSystemPromptBatch[]>([]);
   const [streamState, dispatch] = useReducer(streamReducer, { isStreaming: false, streamingMessage: null });
   const subagentRefreshTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const scheduledSubagentRefreshIdsRef = useRef<Set<string>>(new Set());
@@ -316,6 +318,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     setCompactionPoints,
     setChangeMarkers,
     setSystemPromptChanges,
+    setLiveSystemPromptBatches,
     setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
@@ -382,12 +385,20 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       .catch(() => {});
   }, [assistantSession]);
 
+  const handleSystemPromptBatch = useCallback((batch: SystemPromptBatch) => {
+    const beforeMessageIndex = runtimeStateRef.current.messages.length;
+    setLiveSystemPromptBatches((previous) =>
+      previous.some((item) => item.batch.id === batch.id) ? previous : [...previous, { batch, beforeMessageIndex }],
+    );
+  }, []);
+
   const { handleAgentEvent, applyRuntimeInput } = useAgentSessionEvents({
     controllerId: streamingKey,
     isActive,
     onAgentEnd,
     onFirstAssistantReady,
     onSuggestedPrompt,
+    onSystemPromptBatch: handleSystemPromptBatch,
     permissionsRef,
     sessionIdRef,
     runtimeStateRef,
@@ -954,6 +965,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     compactionPoints,
     changeMarkers,
     systemPromptChanges,
+    liveSystemPromptBatches,
     inFlightToolResults,
     streamState,
     runtimeError: runtimeState.runtimeError,

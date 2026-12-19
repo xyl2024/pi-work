@@ -8,6 +8,7 @@ import {
 } from "@/lib/shared/thinking-level-utils";
 import type { SessionRuntimeInput } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
+import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type {
   AgentRuntimeState,
   LoadContextRef,
@@ -29,6 +30,7 @@ type UseAgentSessionDataOptions = {
   setCompactionPoints: StateSetter<CompactionPoint[]>;
   setChangeMarkers: StateSetter<ChangeMarker[]>;
   setSystemPromptChanges: StateSetter<SystemPromptChange[]>;
+  setLiveSystemPromptBatches: StateSetter<LiveSystemPromptBatch[]>;
   setAskUserQuestions: (
     sessionId: string,
     cards: AskUserQuestionsCardState[],
@@ -73,6 +75,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     setCompactionPoints,
     setChangeMarkers,
     setSystemPromptChanges,
+    setLiveSystemPromptBatches,
     setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
@@ -118,6 +121,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setCompactionPoints(d.context.compactionPoints ?? []);
         setChangeMarkers(d.context.changeMarkers ?? []);
         setSystemPromptChanges(d.context.systemPromptChanges ?? []);
+        setLiveSystemPromptBatches([]);
         setAskUserQuestions(
           d.sessionId,
           d.context.askUserQuestions ?? [],
@@ -159,6 +163,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setChangeMarkers,
       setCompactionPoints,
       setSystemPromptChanges,
+      setLiveSystemPromptBatches,
       setCurrentModelOverride,
       setData,
       setEntryIds,
@@ -197,6 +202,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setCompactionPoints(d.context.compactionPoints ?? []);
         setChangeMarkers(d.context.changeMarkers ?? []);
         setSystemPromptChanges(d.context.systemPromptChanges ?? []);
+        setLiveSystemPromptBatches([]);
         setAskUserQuestions(
           sid,
           d.context.askUserQuestions ?? [],
@@ -211,6 +217,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setChangeMarkers,
       setCompactionPoints,
       setSystemPromptChanges,
+      setLiveSystemPromptBatches,
       setEntryIds,
       setEntryTimestamps,
       setMessages,

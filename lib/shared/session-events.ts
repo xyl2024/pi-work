@@ -18,6 +18,7 @@ import {
   type SessionSnapshotPayload,
 } from "./session-runtime-state";
 import type { AgentMessage, AssistantMessage, SessionTreeNode, ToolSelection } from "./types";
+import type { SystemPromptBatch } from "./system-prompt-batches";
 import type { ContextComposition } from "./context-composition";
 import { parseSandboxPolicyInput, type SandboxPolicy } from "./sandbox-policy";
 
@@ -124,6 +125,7 @@ export type SessionEvent =
       answers: AskUserQuestionAnswer[];
     }
   | { type: "prompt_failed"; error: string }
+  | { type: "system_prompt_batch"; batch: SystemPromptBatch }
   | {
       type: "suggested_prompt";
       leafId: string;
@@ -195,6 +197,8 @@ export const IGNORED_SESSION_EVENTS: Record<IgnoredSessionEventType, string> = {
   turn_start: "Low-level turn boundary; no part of the UI keys off it.",
   turn_end: "Same boundary on the other side; per-turn tool results arrive through message_end.",
   entry_appended: "A session entry was persisted; the tree arrives via session_tree_update instead.",
+  system_prompt_batch:
+    "One streamed prompt batch; the transport hands it to the chat window's live batch list instead of reducing it into runtime state.",
   queue_update: "Steering / follow-up queue depths; the UI has no queue indicator yet.",
   session_info_changed: "Renames are mirrored to the sidecar server-side and read back through the session APIs.",
   suggested_prompt:
@@ -236,6 +240,7 @@ export const SESSION_EVENT_TYPES = [
   "ask_user_questions_request",
   "ask_user_questions_answer",
   "prompt_failed",
+  "system_prompt_batch",
   "suggested_prompt",
   "connected",
 ] as const satisfies readonly SessionEventType[];

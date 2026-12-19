@@ -30,6 +30,7 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     compactionPoints: [],
     changeMarkers: [],
     systemPromptChanges: [],
+    liveSystemPromptBatches: [],
     inFlightToolResults: new Map(),
     activeLeafId: null,
     running: false,

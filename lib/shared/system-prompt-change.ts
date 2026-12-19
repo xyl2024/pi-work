@@ -10,6 +10,7 @@ export interface SystemPromptChangeEntryData {
   channel: SystemPromptChangeChannel;
   segments: SystemPromptSegmentChange[];
   systemPrompt?: string;
+  batchTexts?: Record<string, string>;
 }
 
 const CHANGE_STATUSES: readonly SystemPromptSegmentChangeStatus[] = ["added", "updated", "removed"];
@@ -40,6 +41,11 @@ export function isSystemPromptChangeEntryData(value: unknown): value is SystemPr
     typeof data.initial === "boolean" &&
     isSystemPromptChangeChannel(data.channel) &&
     (data.systemPrompt === undefined || typeof data.systemPrompt === "string") &&
+    (data.batchTexts === undefined ||
+      (typeof data.batchTexts === "object" &&
+        data.batchTexts !== null &&
+        !Array.isArray(data.batchTexts) &&
+        Object.values(data.batchTexts).every((value) => typeof value === "string"))) &&
     Array.isArray(data.segments) &&
     data.segments.every(isSystemPromptSegmentChange)
   );
@@ -50,6 +56,7 @@ export function buildSystemPromptChangeEntryData(
   initial: boolean,
   segments: readonly SystemPromptSegmentChange[],
   systemPrompt: string,
+  batchTexts?: Record<string, string>,
 ): SystemPromptChangeEntryData {
   return {
     version: 1,
@@ -57,5 +64,6 @@ export function buildSystemPromptChangeEntryData(
     channel,
     segments: segments.map((segment) => ({ ...segment })),
     systemPrompt,
+    ...(batchTexts ? { batchTexts: { ...batchTexts } } : {}),
   };
 }

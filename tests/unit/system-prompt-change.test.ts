@@ -94,6 +94,8 @@ describe("system prompt change detection: first inject, silence and diff", () =>
       labelKey: "Sandbox",
       mono: false,
     });
+    expect(entry!.batchTexts?.sandbox).toContain("Sandbox mode: read-only");
+    expect(entry!.batchTexts?.role).toContain("Your name is Pi");
 
     expect(runDetection(sessionId, context)).toBeNull();
     forgetSystemPromptChangeBaseline(sessionId);
@@ -108,6 +110,8 @@ describe("system prompt change detection: first inject, silence and diff", () =>
     expect(entry).not.toBeNull();
     expect(entry!.initial).toBe(false);
     expect(entry!.segments).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
+    expect(Object.keys(entry!.batchTexts ?? {})).toEqual(["sandbox"]);
+    expect(entry!.batchTexts?.sandbox).toContain("Sandbox mode: full-access");
     forgetSystemPromptChangeBaseline(sessionId);
   });
 

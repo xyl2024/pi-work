@@ -58,6 +58,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       } catch {}
 
       try {
+        for (const event of session.snapshotLiveSystemPromptBatches?.() ?? []) encode(event);
+      } catch {}
+
+      try {
         for (const event of session.snapshotPendingGates()) encode(event);
       } catch {}
 

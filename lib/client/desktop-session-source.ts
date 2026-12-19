@@ -13,6 +13,7 @@ import type {
 } from "@/lib/shared/types";
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
+import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
@@ -51,6 +52,7 @@ export interface DesktopSessionSnapshot {
   compactionPoints: CompactionPoint[];
   changeMarkers: ChangeMarker[];
   systemPromptChanges: SystemPromptChange[];
+  liveSystemPromptBatches: LiveSystemPromptBatch[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   activeLeafId: string | null;
   running: boolean;
@@ -100,6 +102,7 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     compactionPoints: input.compactionPoints,
     changeMarkers: input.changeMarkers,
     systemPromptChanges: input.systemPromptChanges,
+    liveSystemPromptBatches: input.liveSystemPromptBatches,
     inFlightToolResults: input.inFlightToolResults,
     activeLeafId: input.activeLeafId,
     isStreaming: input.streaming,
@@ -262,6 +265,7 @@ function desktopSessionSnapshot(
     compactionPoints: agent.compactionPoints,
     changeMarkers: agent.changeMarkers,
     systemPromptChanges: agent.systemPromptChanges,
+    liveSystemPromptBatches: agent.liveSystemPromptBatches,
     inFlightToolResults: agent.inFlightToolResults,
     activeLeafId: agent.activeLeafId,
     running: agent.agentRunning,

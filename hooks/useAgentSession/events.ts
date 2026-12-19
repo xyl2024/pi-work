@@ -1,6 +1,7 @@
 import { useCallback, useRef, type Dispatch } from "react";
 import type { ToolSelection } from "@/lib/shared/types";
 import type { ContextComposition } from "@/lib/shared/context-composition";
+import type { SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type { SessionRuntimeState, StateUpdater } from "@/lib/shared/session-runtime-state";
 import { playUiSoundEvent } from "@/lib/client/ui-sounds";
 import { setGrokbotConfig } from "@/lib/client/grokbot-store";
@@ -47,6 +48,7 @@ type AgentSessionEventsOptions = {
   onAgentEnd?: () => void;
   onFirstAssistantReady?: () => void;
   onSuggestedPrompt?: (push: { leafId: string; suggestion: string; generatedAt: number }) => void;
+  onSystemPromptBatch?: (batch: SystemPromptBatch) => void;
   permissionsRef: PermissionRef;
   sessionIdRef: { current: string | null };
   dispatch: Dispatch<StreamAction>;
@@ -267,6 +269,10 @@ export function useAgentSessionEvents(options: AgentSessionEventsOptions) {
 
   const handleAgentEvent = useCallback(
     (rawEvent: SessionEvent) => {
+      if (rawEvent.type === "system_prompt_batch") {
+        optionsRef.current.onSystemPromptBatch?.(rawEvent.batch);
+        return;
+      }
       if (rawEvent.type === "suggested_prompt") {
         optionsRef.current.onSuggestedPrompt?.(rawEvent);
         return;

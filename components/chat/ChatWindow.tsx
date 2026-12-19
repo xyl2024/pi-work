@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronUp } from "lucide-react";
 import type { AgentMessage, SessionInfo, SystemPromptChange, ToolSelection } from "@/lib/shared/types";
+import { systemPromptBatchesFromChange, type LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import {
@@ -68,7 +69,7 @@ import { useOptionalConfirm } from "../ui/ConfirmDialog";
 import { PermissionDialog } from "./PermissionDialog";
 import { CompactionDivider } from "./CompactionDivider";
 import { ChangeDivider } from "./ChangeDivider";
-import { SystemPromptChangeBlock } from "./SystemPromptChangeBlock";
+import { SystemPromptBatchBlock } from "./SystemPromptBatchBlock";
 import { setChatHeaderActions } from "@/hooks/chatHeaderActionsStore";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import { deliverPendingUsageSend } from "@/lib/client/usage-command";
@@ -194,6 +195,7 @@ function ChatWindowContent({
     compactionPoints,
     changeMarkers,
     systemPromptChanges,
+    liveSystemPromptBatches,
     inFlightToolResults,
     activeLeafId,
     isRunning: agentRunning,
@@ -646,6 +648,19 @@ function ChatWindowContent({
   }, [timeline, entryIds, compactionPoints, changeMarkers, systemPromptChanges]);
   const { beforeVisible, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges } =
     timelineDividers;
+  const liveSystemPromptBatchView = useMemo(() => {
+    const persistedIds = new Set(
+      systemPromptChanges.flatMap((change) => systemPromptBatchesFromChange(change).map((batch) => batch.id)),
+    );
+    const items = liveSystemPromptBatches.filter((item) => !persistedIds.has(item.batch.id));
+    const byIndex = new Map<number, LiveSystemPromptBatch[]>();
+    for (const item of items) {
+      const bucket = byIndex.get(item.beforeMessageIndex);
+      if (bucket) bucket.push(item);
+      else byIndex.set(item.beforeMessageIndex, [item]);
+    }
+    return { items, byIndex };
+  }, [systemPromptChanges, liveSystemPromptBatches]);
 
   const trailingChangeNodes = trailingChangeMarkers.map((marker) =>
     marker.kind === "model" ? (
@@ -742,15 +757,13 @@ function ChatWindowContent({
     optimisticCompactionMessageIdx === -1
       ? trailingCompactionPoints.map((point) => <CompactionDivider key={`comp-tail-${point.entryId}`} point={point} />)
       : [];
-  const trailingSystemPromptNodes = trailingSystemPromptChanges.map((change) => (
-    <div key={`system-prompt-tail-${change.entryId}`} className={liveTurnActive ? "streaming-message-item" : undefined}>
-      <SystemPromptChangeBlock
-        change={change}
-        spacing={liveTurnActive ? 8 : 16}
-        sessionId={session?.id ?? currentSessionId}
-      />
-    </div>
-  ));
+  const trailingSystemPromptNodes = trailingSystemPromptChanges.flatMap((change) =>
+    systemPromptBatchesFromChange(change).map((batch) => (
+      <div key={`system-prompt-tail-${batch.id}`} className={liveTurnActive ? "streaming-message-item" : undefined}>
+        <SystemPromptBatchBlock batch={batch} spacing={liveTurnActive ? 8 : 16} />
+      </div>
+    )),
+  );
   const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
 
   const streamingViewportHeight = useStreamingViewportHeight({
@@ -1291,6 +1304,42 @@ function ChatWindowContent({
                           if (!isVisibleChatMessage(messages[idx])) return [];
                           return systemPromptRecords.get(timeline.visibleIndexOfSession(idx)) ?? [];
                         };
+                        const renderedLiveBatchIds = new Set<string>();
+                        const liveBatchNode = (
+                          item: LiveSystemPromptBatch,
+                          spacing: number,
+                          inStreamingViewport: boolean,
+                        ) => (
+                          <div
+                            key={`system-prompt-live-${item.batch.id}`}
+                            className={inStreamingViewport ? "streaming-message-item" : undefined}
+                          >
+                            <SystemPromptBatchBlock batch={item.batch} spacing={spacing} />
+                          </div>
+                        );
+                        const pushLiveBatchesAt = (
+                          target: React.ReactNode[],
+                          index: number,
+                          spacing: number,
+                          inStreamingViewport: boolean,
+                        ) => {
+                          for (const item of liveSystemPromptBatchView.byIndex.get(index) ?? []) {
+                            if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                            renderedLiveBatchIds.add(item.batch.id);
+                            target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                          }
+                        };
+                        const pushRemainingLiveBatches = (
+                          target: React.ReactNode[],
+                          spacing: number,
+                          inStreamingViewport: boolean,
+                        ) => {
+                          for (const item of liveSystemPromptBatchView.items) {
+                            if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                            renderedLiveBatchIds.add(item.batch.id);
+                            target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                          }
+                        };
                         const pushSystemPromptRecords = (
                           target: React.ReactNode[],
                           changes: readonly SystemPromptChange[],
@@ -1298,18 +1347,16 @@ function ChatWindowContent({
                           inStreamingViewport = false,
                         ) => {
                           for (const change of changes) {
-                            target.push(
-                              <div
-                                key={`system-prompt-${change.entryId}`}
-                                className={inStreamingViewport ? "streaming-message-item" : undefined}
-                              >
-                                <SystemPromptChangeBlock
-                                  change={change}
-                                  spacing={spacing}
-                                  sessionId={session?.id ?? currentSessionId}
-                                />
-                              </div>,
-                            );
+                            for (const batch of systemPromptBatchesFromChange(change)) {
+                              target.push(
+                                <div
+                                  key={`system-prompt-${batch.id}`}
+                                  className={inStreamingViewport ? "streaming-message-item" : undefined}
+                                >
+                                  <SystemPromptBatchBlock batch={batch} spacing={spacing} />
+                                </div>,
+                              );
+                            }
                           }
                         };
                         const maybeDivider = (idx: number): React.ReactNode => {
@@ -1353,6 +1400,13 @@ function ChatWindowContent({
                         for (let idx = windowStartSessionIndex; idx < messages.length;) {
                           const div = maybeDivider(idx);
                           if (div) rendered.push(div);
+                          const liveAtIdx = liveTurnActive && idx > lastUserIdx;
+                          pushLiveBatchesAt(
+                            liveAtIdx ? streamingRendered : rendered,
+                            idx,
+                            liveAtIdx ? 8 : 16,
+                            liveAtIdx,
+                          );
                           const msg = messages[idx];
                           if (!isGroupAnchor(msg)) {
                             const inStreamingViewport = liveTurnActive && idx > lastUserIdx;
@@ -1383,17 +1437,12 @@ function ChatWindowContent({
                               if (d) rendered.push(d);
                               const inStreamingViewport = liveTurnActive && i > lastUserIdx;
                               const spacing = inStreamingViewport ? 8 : i === endIdx - 1 ? 16 : 8;
+                              const target = inStreamingViewport ? streamingRendered : rendered;
                               if (i !== userIdx) {
-                                pushSystemPromptRecords(
-                                  inStreamingViewport ? streamingRendered : rendered,
-                                  systemPromptRecordsAt(i),
-                                  spacing,
-                                  inStreamingViewport,
-                                );
+                                pushLiveBatchesAt(target, i, spacing, inStreamingViewport);
+                                pushSystemPromptRecords(target, systemPromptRecordsAt(i), spacing, inStreamingViewport);
                               }
-                              (inStreamingViewport ? streamingRendered : rendered).push(
-                                renderOne(i, { inStreamingViewport, spacing }),
-                              );
+                              target.push(renderOne(i, { inStreamingViewport, spacing }));
                             }
                             idx = endIdx;
                             continue;
@@ -1428,32 +1477,29 @@ function ChatWindowContent({
                               })}
                             </Fragment>
                           );
-                          const renderSystemPromptRecord = (
-                            change: SystemPromptChange,
-                            spacing: number,
-                            inStreamingViewport: boolean,
-                          ) => (
-                            <div
-                              key={`system-prompt-${change.entryId}`}
-                              className={inStreamingViewport ? "streaming-message-item" : undefined}
-                            >
-                              <SystemPromptChangeBlock
-                                change={change}
-                                spacing={spacing}
-                                sessionId={session?.id ?? currentSessionId}
-                              />
-                            </div>
-                          );
-
                           if (processCount > 0) {
                             const processItems: { key: string; node: React.ReactNode }[] = [];
                             for (let i = userIdx; i < finalAssistantIdx; i++) {
+                              for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
+                                if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                                renderedLiveBatchIds.add(item.batch.id);
+                                processItems.push({
+                                  key: `system-prompt-live-${item.batch.id}`,
+                                  node: liveBatchNode(item, 8, isCurrentTurnInProgress),
+                                });
+                              }
                               if (i === userIdx || visibleProcessIndexSet.has(i)) {
                                 for (const change of systemPromptRecordsAt(i)) {
-                                  processItems.push({
-                                    key: `system-prompt-${change.entryId}`,
-                                    node: renderSystemPromptRecord(change, 8, isCurrentTurnInProgress),
-                                  });
+                                  for (const batch of systemPromptBatchesFromChange(change)) {
+                                    processItems.push({
+                                      key: `system-prompt-${batch.id}`,
+                                      node: (
+                                        <div className={isCurrentTurnInProgress ? "streaming-message-item" : undefined}>
+                                          <SystemPromptBatchBlock batch={batch} spacing={8} />
+                                        </div>
+                                      ),
+                                    });
+                                  }
                                 }
                               }
                               if (i !== userIdx && visibleProcessIndexSet.has(i)) {
@@ -1501,17 +1547,17 @@ function ChatWindowContent({
                             );
                             pushSystemPromptRecords(rendered, userRecords, 16);
                             rendered.push(renderOne(userIdx));
+                            const branchTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
+                            for (let i = userIdx + 1; i < finalAssistantIdx; i++) {
+                              pushLiveBatchesAt(branchTarget, i, 8, isCurrentTurnInProgress);
+                            }
                             if (processRecords.length > 0) {
-                              pushSystemPromptRecords(
-                                isCurrentTurnInProgress ? streamingRendered : rendered,
-                                processRecords,
-                                8,
-                                isCurrentTurnInProgress,
-                              );
+                              pushSystemPromptRecords(branchTarget, processRecords, 8, isCurrentTurnInProgress);
                             }
                           }
 
                           const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
+                          pushLiveBatchesAt(finalTarget, finalAssistantIdx, 8, isCurrentTurnInProgress);
                           const finalDiv = maybeDivider(finalAssistantIdx);
                           if (finalDiv) finalTarget.push(finalDiv);
                           pushSystemPromptRecords(
@@ -1534,6 +1580,7 @@ function ChatWindowContent({
 
                           idx = endIdx;
                         }
+                        pushRemainingLiveBatches(liveTurnActive ? streamingRendered : rendered, 8, liveTurnActive);
                         return (
                           <>
                             {rendered}

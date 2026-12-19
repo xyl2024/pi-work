@@ -66,6 +66,7 @@ export function createFakeAgentSession(
     appendCustomEntry: (customType: string, data?: unknown) => {
       customEntries.push({ type: "custom", customType, data });
       actions.push(`custom_entry:${customType}`);
+      return `custom-entry-${customEntries.length}`;
     },
     appendSessionInfo: (name: string) => {
       actions.push(`session_info:${name}`);

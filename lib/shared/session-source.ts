@@ -17,6 +17,7 @@ import type { SessionStreamingReader } from "./streaming-snapshot";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
 import type { SessionPermissionDecision } from "./permission-decisions";
+import type { LiveSystemPromptBatch } from "./system-prompt-batches";
 
 export interface SessionSourceModelRef {
   provider: string;
@@ -61,6 +62,7 @@ export interface SessionSourceState {
   compactionPoints: CompactionPoint[];
   changeMarkers: ChangeMarker[];
   systemPromptChanges: SystemPromptChange[];
+  liveSystemPromptBatches: LiveSystemPromptBatch[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   activeLeafId: string | null;
   isStreaming: boolean;
