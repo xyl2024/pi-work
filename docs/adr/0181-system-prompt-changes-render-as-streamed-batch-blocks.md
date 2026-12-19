@@ -14,7 +14,7 @@ Accepted。部分取代 ADR-0179：初始提示词与后续每次变化不再合
 
 - **批次单位**：一个渲染段是一批。初始请求报出全部段，后续请求只报 added / updated / removed 的段。模型请求仍然只有索引 0 的一条 system 消息，批次只存在于事件、持久化记录与界面。
 - **实时事件**：逻辑请求首次投影后、发给模型前，逐批发出 `system_prompt_batch` 事件，每批携带 batch id、所属 entry id、通道、初始标记、段引用与文本。会话运行时保留最近批次，SSE 路由连接时回放，重连不丢正在进行的注入。
-- **展示位置与标题**：批次块排在当前用户消息之后、助手内容之前，沿用 `CollapsibleRow` 工具行与 `ToolCodePanel`，逐批出现，不人为加延迟。标题按状态用「注入 / 更新 / 移除系统提示词 {标签}」，标签按段 id 映射（初始化、加载工具、加载技能、APPEND_SYSTEM.md、加载 AGENTS.md 等），注入段保留字面量 `source:id`。
+- **展示位置与标题**：批次块排在当前用户消息之后、助手内容之前，沿用 `CollapsibleRow` 工具行与 `ToolCodePanel`，逐批出现，不人为加延迟。标题按状态用「注入 / 更新 / 移除系统提示词 {标签}」，标签按段 id 映射（初始化、加载工具、加载技能、APPEND_SYSTEM.md、加载 AGENTS.md 等），注入段保留字面量 `source:id`。回合没有其它过程项、只有正文回复时，批次项仍收进默认折叠的 `ProcessDetailsGroup`，不再散落在正文上方；流式进行中直接显示在流式区，回合结束后随过程摘要折叠。
 - **持久化与回放**：`system_prompt_change` 条目继续一条记录一次变更检测，新增可选 `batchTexts`（段 id → 该批原文），旧条目缺字段仍可读；加载会话时每条记录展开为逐段批次块，按原锚点回放。实时批次与持久化批次用同一 batch id 去重，回合结束重新载入后以磁盘记录为准。
 - **替换旧块**：`SystemPromptChangeBlock` 由 `SystemPromptBatchBlock` 取代。
 

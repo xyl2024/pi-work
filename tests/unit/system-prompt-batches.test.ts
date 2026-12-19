@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ProcessDetailsGroup } from "@/components/chat/chat-window/ProcessDetailsGroup";
 import { SystemPromptBatchBlock } from "@/components/chat/SystemPromptBatchBlock";
 import { I18nProvider } from "@/hooks/useI18n";
 import { ZH_TRANSLATIONS } from "@/lib/shared/i18n-dict";
@@ -139,6 +140,43 @@ describe("the system prompt batch block", () => {
     await act(async () => root.unmount());
     container.remove();
     window.localStorage.clear();
+  });
+
+  it("folds prompt batches under the collapsed process summary until expanded", async () => {
+    window.localStorage.setItem("pi-locale", "zh");
+    const item = batch("role", { segment: segment("role"), text: "ROLE BODY" });
+    await act(async () => {
+      root.render(
+        createElement(
+          I18nProvider,
+          null,
+          createElement(ProcessDetailsGroup, {
+            turnDuration: { startMs: 1000, endMs: 2500 },
+            items: [
+              {
+                key: item.id,
+                node: createElement(SystemPromptBatchBlock, { batch: item, spacing: 8 }),
+              },
+            ],
+          }),
+        ),
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const summary = container.querySelector<HTMLElement>(".process-summary");
+    expect(summary).not.toBeNull();
+    expect(summary?.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("注入系统提示词 角色");
+
+    await act(async () => {
+      summary?.click();
+    });
+
+    expect(container.querySelector<HTMLElement>(".process-summary")?.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("注入系统提示词 角色");
   });
 
   it("shows the translated batch title and reveals the batch text on click", async () => {

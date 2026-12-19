@@ -22,7 +22,6 @@ import {
   isVisibleChatMessage,
   partitionTimelineDividers,
   systemPromptRecordsByVisible,
-  systemPromptRecordsInSessionRange,
 } from "@/lib/shared/chat-timeline";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
@@ -1477,6 +1476,7 @@ function ChatWindowContent({
                               })}
                             </Fragment>
                           );
+                          let finalAssistantPromptHandled = false;
                           if (processCount > 0) {
                             const processItems: { key: string; node: React.ReactNode }[] = [];
                             for (let i = userIdx; i < finalAssistantIdx; i++) {
@@ -1538,34 +1538,70 @@ function ChatWindowContent({
                               }
                             }
                           } else {
-                            const processRecords = systemPromptRecordsInSessionRange(
-                              messages,
-                              timeline,
-                              systemPromptRecords,
-                              userIdx + 1,
-                              finalAssistantIdx,
-                            );
+                            finalAssistantPromptHandled = true;
+                            const promptItems: { key: string; node: React.ReactNode }[] = [];
+                            for (let i = userIdx + 1; i <= finalAssistantIdx; i++) {
+                              for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
+                                if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                                renderedLiveBatchIds.add(item.batch.id);
+                                promptItems.push({
+                                  key: `system-prompt-live-${item.batch.id}`,
+                                  node: liveBatchNode(item, 8, isCurrentTurnInProgress),
+                                });
+                              }
+                              for (const change of systemPromptRecordsAt(i)) {
+                                for (const item of systemPromptBatchesFromChange(change)) {
+                                  promptItems.push({
+                                    key: `system-prompt-${item.id}`,
+                                    node: (
+                                      <div className={isCurrentTurnInProgress ? "streaming-message-item" : undefined}>
+                                        <SystemPromptBatchBlock batch={item} spacing={8} />
+                                      </div>
+                                    ),
+                                  });
+                                }
+                              }
+                            }
                             pushSystemPromptRecords(rendered, userRecords, 16);
                             rendered.push(renderOne(userIdx));
-                            const branchTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
-                            for (let i = userIdx + 1; i < finalAssistantIdx; i++) {
-                              pushLiveBatchesAt(branchTarget, i, 8, isCurrentTurnInProgress);
-                            }
-                            if (processRecords.length > 0) {
-                              pushSystemPromptRecords(branchTarget, processRecords, 8, isCurrentTurnInProgress);
+                            if (promptItems.length > 0) {
+                              if (isCurrentTurnInProgress) {
+                                streamingRendered.push(
+                                  <Fragment key={`prompt-batches-${userIdx}`}>
+                                    {promptItems.map((item) => (
+                                      <Fragment key={item.key}>{item.node}</Fragment>
+                                    ))}
+                                  </Fragment>,
+                                );
+                              } else {
+                                rendered.push(
+                                  <ProcessDetailsGroup
+                                    key={`prompt-batches-${userIdx}`}
+                                    turnDuration={{
+                                      startMs: messages[userIdx].timestamp as number,
+                                      endMs: entryTimestamps[finalAssistantIdx],
+                                    }}
+                                    items={promptItems}
+                                  />,
+                                );
+                              }
                             }
                           }
 
                           const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
-                          pushLiveBatchesAt(finalTarget, finalAssistantIdx, 8, isCurrentTurnInProgress);
+                          if (!finalAssistantPromptHandled) {
+                            pushLiveBatchesAt(finalTarget, finalAssistantIdx, 8, isCurrentTurnInProgress);
+                          }
                           const finalDiv = maybeDivider(finalAssistantIdx);
                           if (finalDiv) finalTarget.push(finalDiv);
-                          pushSystemPromptRecords(
-                            finalTarget,
-                            systemPromptRecordsAt(finalAssistantIdx),
-                            isCurrentTurnInProgress ? 8 : 16,
-                            isCurrentTurnInProgress,
-                          );
+                          if (!finalAssistantPromptHandled) {
+                            pushSystemPromptRecords(
+                              finalTarget,
+                              systemPromptRecordsAt(finalAssistantIdx),
+                              isCurrentTurnInProgress ? 8 : 16,
+                              isCurrentTurnInProgress,
+                            );
+                          }
                           finalTarget.push(
                             renderOne(finalAssistantIdx, {
                               keySuffix: "answer",
