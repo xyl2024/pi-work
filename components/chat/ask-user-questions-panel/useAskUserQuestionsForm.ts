@@ -23,6 +23,7 @@ export interface AskUserQuestionsFormArgs {
   toolCallId: string;
   questions: AskUserQuestion[];
   submitDisabled: boolean;
+  answeredAnswers: AskUserQuestionAnswer[] | null;
 }
 
 export interface AskUserQuestionsForm {
@@ -47,15 +48,25 @@ export function useAskUserQuestionsForm({
   toolCallId,
   questions,
   submitDisabled,
+  answeredAnswers,
 }: AskUserQuestionsFormArgs): AskUserQuestionsForm {
   const { sessionId, submit } = useAskUserQuestionsRuntime();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<AskUserQuestionAnswer[]>(() =>
+  const [draftAnswers, setDraftAnswers] = useState<AskUserQuestionAnswer[]>(() =>
     questions.map((_, i) => ({ questionIndex: i, selectedLabels: [], otherText: null })),
   );
-  const [otherTexts, setOtherTexts] = useState<Record<number, string>>({});
+  const [draftOtherTexts, setDraftOtherTexts] = useState<Record<number, string>>({});
   const [activeTab, setActiveTab] = useState(0);
+  const answers = answeredAnswers ?? draftAnswers;
+  const otherTexts = useMemo(() => {
+    if (!answeredAnswers) return draftOtherTexts;
+    const texts: Record<number, string> = {};
+    answeredAnswers.forEach((a, i) => {
+      if (a.otherText !== null) texts[i] = a.otherText;
+    });
+    return texts;
+  }, [answeredAnswers, draftOtherTexts]);
 
   const answersRef = useRef<AskUserQuestionAnswer[]>([]);
   const otherTextsRef = useRef<Record<number, string>>({});
@@ -67,8 +78,8 @@ export function useAskUserQuestionsForm({
     answersRef.current = answers;
   }, [answers]);
   useEffect(() => {
-    otherTextsRef.current = otherTexts;
-  }, [otherTexts]);
+    otherTextsRef.current = draftOtherTexts;
+  }, [draftOtherTexts]);
   useEffect(() => {
     submittingRef.current = submitting;
   }, [submitting]);
@@ -117,18 +128,13 @@ export function useAskUserQuestionsForm({
   );
 
   const canSubmit = useMemo(() => {
-    if (submitting || submitDisabled) return false;
+    if (submitting || submitDisabled || answeredAnswers) return false;
     return !hasUnansweredRequired(questions, answers);
-  }, [questions, answers, submitting, submitDisabled]);
-
-  const maybeAutoSubmit = useCallback(() => {
-    if (!canSubmit) return;
-    void doSubmit(buildFinalAnswers());
-  }, [canSubmit, doSubmit, buildFinalAnswers]);
+  }, [questions, answers, submitting, submitDisabled, answeredAnswers]);
 
   const updateSelection = useCallback(
     (qIdx: number, label: string, checked: boolean, multi: boolean) => {
-      setAnswers((prev) => {
+      setDraftAnswers((prev) => {
         const next = prev.slice();
         const current = next[qIdx] ?? {
           questionIndex: qIdx,
@@ -154,25 +160,20 @@ export function useAskUserQuestionsForm({
         return next;
       });
 
-      if (!multi && checked && !isOtherOptionLabel(label)) {
+      if (!multi && checked && !isOtherOptionLabel(label) && qIdx < count - 1) {
         if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
-        const isLast = qIdx === count - 1;
         advanceTimerRef.current = setTimeout(() => {
           advanceTimerRef.current = null;
-          if (isLast) {
-            maybeAutoSubmit();
-          } else {
-            setActiveTab((cur) => Math.min(count - 1, cur + 1));
-          }
+          setActiveTab((cur) => Math.min(count - 1, cur + 1));
         }, AUTO_ADVANCE_MS);
       }
     },
-    [count, maybeAutoSubmit],
+    [count],
   );
 
   const updateOtherText = useCallback((qIdx: number, text: string) => {
-    setOtherTexts((prev) => ({ ...prev, [qIdx]: text }));
-    setAnswers((prev) => {
+    setDraftOtherTexts((prev) => ({ ...prev, [qIdx]: text }));
+    setDraftAnswers((prev) => {
       const next = prev.slice();
       const cur = next[qIdx];
       if (!cur) return prev;

@@ -3,8 +3,6 @@
 import { useI18n } from "@/hooks/useI18n";
 import {
   isQuestionAnswered,
-  isOtherOptionLabel,
-  stripRecommendedSuffix,
   type AskUserQuestion,
   type AskUserQuestionAnswer,
 } from "@/lib/shared/ask-user-questions-tool-types";
@@ -35,53 +33,27 @@ export function AskUserQuestionsCard({ toolCallId, questions }: { toolCallId: st
         overflow: "hidden",
       }}
     >
-      {card.answer ? (
-        <AnsweredQuestions questions={resolvedQuestions} answers={card.answer} />
-      ) : (
-        <OpenQuestions key={toolCallId} toolCallId={toolCallId} questions={resolvedQuestions} />
-      )}
+      <OpenQuestions key={toolCallId} toolCallId={toolCallId} questions={resolvedQuestions} answer={card.answer} />
     </div>
   );
 }
 
-function answerText(answer: AskUserQuestionAnswer): string {
-  if (!isQuestionAnswered(answer)) return "";
-  const labels = answer.selectedLabels.map((label) =>
-    isOtherOptionLabel(label) ? (answer.otherText ?? "") : stripRecommendedSuffix(label).label,
-  );
-  return labels.filter((label) => label.length > 0).join(", ");
-}
-
-function AnsweredQuestions({
+function OpenQuestions({
+  toolCallId,
   questions,
-  answers,
+  answer,
 }: {
+  toolCallId: string;
   questions: AskUserQuestion[];
-  answers: readonly AskUserQuestionAnswer[];
+  answer: AskUserQuestionAnswer[] | null;
 }) {
-  const { t } = useI18n();
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px" }}>
-      {questions.map((question, qIdx) => (
-        <div key={qIdx} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <span style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>{question.question}</span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", lineHeight: 1.5 }}>
-            {answerText(answers[qIdx] ?? { questionIndex: qIdx, selectedLabels: [], otherText: null }) ||
-              t("No answer")}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function OpenQuestions({ toolCallId, questions }: { toolCallId: string; questions: AskUserQuestion[] }) {
   const { t } = useI18n();
   const { agentRunning } = useAskUserQuestionsRuntime();
   const form = useAskUserQuestionsForm({
     toolCallId,
     questions,
     submitDisabled: agentRunning,
+    answeredAnswers: answer,
   });
   const {
     safeTab,

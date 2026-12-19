@@ -4,5 +4,4 @@ export const askUserQuestions = {
   "{n} questions": "{n} 个问题",
   Recommended: "推荐",
   "Why recommended": "推荐理由",
-  "No answer": "未作答",
 } as const;
