@@ -888,22 +888,20 @@ function sessionDetailEnvelope(session: SubagentSessionDetail) {
   };
 }
 
-export function buildSubagentSystemPromptBlock(
+export function subagentToolGuidelines(
   profiles: readonly SubagentProfile[] | readonly { name: string; description: string }[] = listSubagentProfiles(),
-): string {
+): readonly string[] {
   const catalog =
     profiles.length > 0
       ? profiles.map((profile) => `  - \`${profile.name}\`: ${profile.description}`).join("\n")
       : "  - (no subagents are configured yet; ask the user to create one in Settings → Subagents)";
-  return `\
-## Subagent tool \`subagent\`
-- Delegate independent, well-scoped tasks to a subagent; emit several \`subagent\` calls in ONE message when the tasks do not depend on each other.
-- \`subagent_name\` selects one of the configured subagents:
-${catalog}
-- Prefer a read-only explorer over exploring the codebase yourself; when you hand a subagent a change, files or a question to review, state the standards to judge against.
-- An expired \`wait\` has only ended the observation: the task is still running, not failed and not cancelled. Call \`action: "wait"\` again to observe it.
-- When a subagent stops because of a timeout, an interruption or an unknown reason, resume that same session with \`action: "continue"\` before spawning a new one; a fresh spawn throws away the context the child already built up.
-`;
+  return [
+    "Delegate independent, well-scoped tasks to a subagent; emit several `subagent` calls in ONE message when the tasks do not depend on each other.",
+    `\`subagent_name\` selects one of the configured subagents:\n${catalog}`,
+    "Prefer a read-only explorer over exploring the codebase yourself; when you hand a subagent a change, files or a question to review, state the standards to judge against.",
+    'An expired `wait` has only ended the observation: the task is still running, not failed and not cancelled. Call `action: "wait"` again to observe it.',
+    'When a subagent stops because of a timeout, an interruption or an unknown reason, resume that same session with `action: "continue"` before spawning a new one; a fresh spawn throws away the context the child already built up.',
+  ];
 }
 
 function stopOnAbortFor(parentSessionId: string, signal: AbortSignal | undefined) {

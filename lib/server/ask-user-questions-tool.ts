@@ -18,7 +18,6 @@ import { createLogger } from "./logger";
 
 export { ASK_USER_QUESTIONS_TOOL_NAME };
 export type { AskUserQuestion, AskUserQuestionsDetails } from "../shared/ask-user-questions-tool-types";
-export { ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK } from "../shared/ask-user-questions-tool-types";
 
 const log = createLogger("ask-user-questions-tool");
 

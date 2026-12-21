@@ -1,5 +1,3 @@
-import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
-
 export const PI_WORK_ROLE_PROMPT_BLOCK = `Role:
 - Your name is Pi.
 - The current product name is Pi Work.
@@ -15,8 +13,3 @@ Response style:
 - Always response the user in authentic and colloquial Chinese.
 - Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
 - When you need to show "changes", you could use a diff code block.`;
-
-export function visualRepliesPromptBlock(enabled: boolean, sessionHasTool: (name: string) => boolean): string | null {
-  if (!enabled) return null;
-  return sessionHasTool(PI_WORK_UI_TOOL_NAME) ? PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK : null;
-}

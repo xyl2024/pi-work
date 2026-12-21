@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { renderRequestSystemPrompt, type SystemPromptRequestSnapshot } from "@/lib/server/system-prompt/request";
 import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projection";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
-import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import { PI_WORK_UI_TOOL_GUIDELINES } from "@/lib/shared/pi-work-ui-tool-types";
 import { sandboxPolicyIn } from "./system-prompt-context";
 
 const READ_TOOL: Tool = {
@@ -77,10 +77,10 @@ describe("request prompt rendering across the three channels", () => {
       rendered.text.indexOf("APPEND_SYSTEM user content"),
     );
     expect(rendered.text.indexOf("APPEND_SYSTEM user content")).toBeLessThan(rendered.text.indexOf("<memory>"));
-    expect(rendered.text.indexOf("<memory>")).toBeLessThan(rendered.text.indexOf(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK));
+    expect(rendered.text.indexOf(PI_WORK_UI_TOOL_GUIDELINES[0])).toBeLessThan(rendered.text.indexOf("<memory>"));
   });
 
-  it("puts the prefix first and hides skills and session tools on the prefix channel", () => {
+  it("puts the prefix first, keeps the full tools section and hides skills", () => {
     const rendered = renderRequestSystemPrompt(
       { channel: "prefix", prefix: "PREFIX LINE" },
       snapshot({ toolNames: ["read", "bash", "ask_user_questions", "pi_work_ui"] }),
@@ -91,28 +91,25 @@ describe("request prompt rendering across the three channels", () => {
     expect(rendered.text).not.toContain("<available_skills>");
     expect(rendered.text).not.toContain("<session-tools>");
     expect(rendered.text).toContain("<memory>");
-    expect(rendered.text).toContain(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK);
+    expect(rendered.text).toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
+    expect(rendered.text).toContain("Use ask_user_questions when you need a decision from the user");
+    expect(rendered.segments.map((segment) => segment.id)).not.toContain("session-tools");
+    expect(rendered.segments.map((segment) => segment.id)).not.toContain("visual-replies");
   });
 
   it("replaces initial segments with override text and appends the required pi-work blocks", () => {
     const rendered = renderRequestSystemPrompt({ channel: "override", overrideText: "USER OVERRIDE BODY" }, snapshot());
 
-    expect(rendered.segments.map((segment) => segment.id)).toEqual([
-      "role",
-      "override",
-      "sandbox",
-      "memory",
-      "visual-replies",
-    ]);
+    expect(rendered.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox", "memory"]);
     expect(rendered.text).toBe(
       [
         PI_WORK_ROLE_PROMPT_BLOCK,
         "USER OVERRIDE BODY",
         "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
         "<memory>\nfrozen digest\n</memory>",
-        PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
       ].join("\n\n"),
     );
+    expect(rendered.text).not.toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
     expect(rendered.text).not.toContain("<tools>");
     expect(rendered.text).not.toContain("<cwd>");
     expect(rendered.text).not.toContain("APPEND_SYSTEM user content");
@@ -138,7 +135,7 @@ describe("request prompt rendering across the three channels", () => {
     expect(defaultRendered.text).toContain(sessionToolsGuidance);
     expect(prefixRendered.text).toContain(guideline);
     expect(prefixRendered.text).not.toContain("<available_skills>");
-    expect(prefixRendered.text).not.toContain(sessionToolsGuidance);
+    expect(prefixRendered.text).toContain(sessionToolsGuidance);
     expect(overrideRendered.text).not.toContain(guideline);
     expect(overrideRendered.text).not.toContain("<available_skills>");
     expect(overrideRendered.text).not.toContain(sessionToolsGuidance);

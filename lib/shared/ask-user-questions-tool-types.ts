@@ -16,22 +16,21 @@ export const ASK_USER_QUESTIONS_DESCRIPTION_MAX = 200;
 
 export const ASK_USER_QUESTIONS_OTHER_LABEL = "Other";
 
-export const ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK = `\
-## Tool ask_user_questions guidelines
-- Use ask_user_questions when you need a decision from the user before continuing.
-- Calling it ends your turn: the questions are posted to the user as a card, and this turn stops there. Do not wait for a result and do not ask again redundantly.
-- The user's answers arrive later as an ordinary user message. Read that message on your next turn; there is no tool result to come back to.
-- Call it on its own, as the only tool call in your message, so your turn ends cleanly at the questions.
-- Each call can carry 1-5 questions; group related decisions in one call.
-- Each question must have 2-4 options.
-- Every question must mark at least one option as recommended: \`recommended: { reason: "..." }\`. A single-select question must mark exactly one; a multi-select question may mark several, each with its own reason. The tool returns an error when a question has no recommendation.
-- Put the reason in the \`recommended\` field, not in the label. A "(Recommended)" label suffix is only a compatibility channel for models that don't know the field: it is stripped from the rendered label and still counts as a recommendation.
-- A recommendation is a suggestion, not a selection: it is never preselected for the user.
-- Set multiSelect true when multiple options are valid.
-- Questions are required by default; use required false for optional questions.
-- An Other option is appended automatically; do not add one yourself.
-- Do not call this tool from a scheduled task or when no user is available.
-`;
+export const ASK_USER_QUESTIONS_TOOL_GUIDELINES: readonly string[] = [
+  "Use ask_user_questions when you need a decision from the user before continuing.",
+  "Calling it ends your turn: the questions are posted to the user as a card, and this turn stops there. Do not wait for a result and do not ask again redundantly.",
+  "The user's answers arrive later as an ordinary user message. Read that message on your next turn; there is no tool result to come back to.",
+  "Call it on its own, as the only tool call in your message, so your turn ends cleanly at the questions.",
+  "Each call can carry 1-5 questions; group related decisions in one call.",
+  "Each question must have 2-4 options.",
+  'Every question must mark at least one option as recommended: `recommended: { reason: "..." }`. A single-select question must mark exactly one; a multi-select question may mark several, each with its own reason. The tool returns an error when a question has no recommendation.',
+  'Put the reason in the `recommended` field, not in the label. A "(Recommended)" label suffix is only a compatibility channel for models that don\'t know the field: it is stripped from the rendered label and still counts as a recommendation.',
+  "A recommendation is a suggestion, not a selection: it is never preselected for the user.",
+  "Set multiSelect true when multiple options are valid.",
+  "Questions are required by default; use required false for optional questions.",
+  "An Other option is appended automatically; do not add one yourself.",
+  "Do not call this tool from a scheduled task or when no user is available.",
+];
 
 export interface AskUserQuestion {
   question: string;

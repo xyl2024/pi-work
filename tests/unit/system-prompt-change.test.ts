@@ -128,16 +128,16 @@ describe("system prompt change detection: first inject, silence and diff", () =>
     forgetSystemPromptChangeBaseline(sessionId);
   });
 
-  it("reports a tool set change on the tools segment", () => {
+  it("reports a tool set change only on the tools segment", () => {
     const sessionId = randomUUID();
     const base = runDetection(sessionId, fixture({ toolNames: ["ask_user_questions"] }));
-    expect(base?.segments.map((segment) => segment.id)).toContain("session-tools");
+    expect(base?.segments.map((segment) => segment.id)).toContain("available-tools");
+    expect(base?.segments.map((segment) => segment.id)).not.toContain("session-tools");
 
     const next = runDetection(sessionId, fixture({ toolNames: [] }));
 
     expect(next!.segments).toEqual([
       { id: "available-tools", labelKey: "Available tools", mono: false, status: "updated" },
-      { id: "session-tools", labelKey: "Session tools", mono: false, status: "removed" },
     ]);
     forgetSystemPromptChangeBaseline(sessionId);
   });

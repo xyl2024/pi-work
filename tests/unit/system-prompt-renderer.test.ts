@@ -11,10 +11,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import {
-  buildAskUserQuestionsTool,
-  ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-} from "@/lib/server/ask-user-questions-tool";
+import { buildAskUserQuestionsTool } from "@/lib/server/ask-user-questions-tool";
 import { builtinExtensionToolDefinitions } from "@/lib/server/builtin-extensions";
 import { celebrateTool } from "@/lib/server/celebrate-tool";
 import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
@@ -29,10 +26,11 @@ import {
   toolPromptContribution,
 } from "@/lib/server/system-prompt/tool-contributions";
 import { piWorkTools } from "@/lib/server/self-tools/pi-work-tools";
-import { buildSubagentSystemPromptBlock, subagentTool } from "@/lib/server/subagent-tool";
+import { subagentTool, subagentToolGuidelines } from "@/lib/server/subagent-tool";
 import { createWaitCommandTool } from "@/lib/server/wait-command-tool";
 import { webFetchTool, webSearchTool } from "@/lib/server/web-tools";
-import { PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import { PI_WORK_UI_TOOL_GUIDELINES } from "@/lib/shared/pi-work-ui-tool-types";
+import { ASK_USER_QUESTIONS_TOOL_GUIDELINES } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { sandboxPolicyIn } from "./system-prompt-context";
 
@@ -214,9 +212,7 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
       "role",
       "append-system",
       "sandbox",
-      "session-tools",
       "memory",
-      "visual-replies",
       "agents:/repo/AGENTS.md",
       "agents:/repo/app/AGENTS.md",
       "skills",
@@ -292,29 +288,39 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("pi-docs");
   });
 
-  it("keeps the session tools block with the configured subagent catalog", () => {
+  it("lists tool guidelines and the configured subagent catalog under their own tool entries", () => {
+    const profiles = [
+      { name: "explorer", description: "Explore the repo" },
+      { name: "reviewer", description: "Review code" },
+    ];
     const input = richInput({
       tools: ["read", "ask_user_questions", "subagent"],
-      subagentProfiles: [
-        { name: "explorer", description: "Explore the repo" },
-        { name: "reviewer", description: "Review code" },
-      ],
+      subagentProfiles: profiles,
       skills: [],
       contextFiles: [],
       memoryBlock: null,
       visualReplies: false,
     });
     const renderer = renderSystemPrompt(input);
-    const sessionTools = renderer.segments.find((segment) => segment.id === "session-tools")?.text;
-    expect(sessionTools).toBe(
+    const tools = renderer.segments.find((segment) => segment.id === "available-tools")?.text;
+    const subagentGuidelines = subagentToolGuidelines(profiles);
+    expect(tools).toBe(
       [
-        ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-        buildSubagentSystemPromptBlock([
-          { name: "explorer", description: "Explore the repo" },
-          { name: "reviewer", description: "Review code" },
-        ]),
-      ].join("\n\n"),
+        "- read: Read file contents",
+        "  - Use read to examine files instead of cat or sed.",
+        "- ask_user_questions: Ask the user structured multiple-choice questions; your turn ends at the questions.",
+        ...ASK_USER_QUESTIONS_TOOL_GUIDELINES.map((guideline) => `  - ${guideline}`),
+        "- subagent: Delegate a focused task to a specialized subagent, then observe, continue or cancel it.",
+        `  - ${subagentGuidelines[0]}`,
+        "  - `subagent_name` selects one of the configured subagents:",
+        "    - `explorer`: Explore the repo",
+        "    - `reviewer`: Review code",
+        ...subagentGuidelines.slice(2).map((guideline) => `  - ${guideline}`),
+        "",
+        "Additional tools may be available.",
+      ].join("\n"),
     );
+    expect(renderer.segments.map((segment) => segment.id)).not.toContain("session-tools");
     expect(renderer.text).toContain("`explorer`: Explore the repo");
   });
 });
@@ -335,6 +341,10 @@ describe("owned system prompt renderer: prefix channel", () => {
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("skills");
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("append-system");
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("session-tools");
+    expect(renderer.segments.map((segment) => segment.id)).not.toContain("visual-replies");
+    expect(renderer.segments.find((segment) => segment.id === "available-tools")?.text).toContain(
+      "Use ask_user_questions when you need a decision from the user before continuing.",
+    );
   });
 
   it("renders the prefix channel in chinese and with stripped default sections", () => {
@@ -353,11 +363,14 @@ describe("owned system prompt renderer: prefix channel", () => {
     expect(stripped.text).toContain("Current working directory: /work/project");
   });
 
-  it("keeps memory and visual replies on the prefix channel", () => {
+  it("keeps memory and the visual reply guidelines inside the tools section on the prefix channel", () => {
     const input = richInput({ channel: "prefix", prefix: "PREFIX LINE" });
     const renderer = renderSystemPrompt(input);
     expect(renderer.text).toContain("<memory>");
-    expect(renderer.text).toContain("## Visual replies (pi_work_ui)");
+    const tools = renderer.segments.find((segment) => segment.id === "available-tools")?.text;
+    expect(tools).toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
+    expect(tools).toContain(PI_WORK_UI_TOOL_GUIDELINES[3]);
+    expect(renderer.segments.map((segment) => segment.id)).not.toContain("visual-replies");
     expect(renderer.text).toMatchSnapshot();
   });
 });
@@ -373,22 +386,16 @@ describe("owned system prompt renderer: override channel", () => {
     });
     const renderer = renderSystemPrompt(input);
     expect(renderer.text).toMatchSnapshot();
-    expect(renderer.segments.map((segment) => segment.id)).toEqual([
-      "role",
-      "override",
-      "sandbox",
-      "memory",
-      "visual-replies",
-    ]);
+    expect(renderer.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox", "memory"]);
     expect(renderer.text).toBe(
       [
         PI_WORK_ROLE_PROMPT_BLOCK,
         "USER OVERRIDE BODY",
         composeAppendSandboxSegment(input.sandboxPolicy),
         MEMORY_BLOCK,
-        PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
       ].join("\n\n"),
     );
+    expect(renderer.text).not.toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
     expect(renderer.text).not.toContain("<tools>");
     expect(renderer.text).not.toContain("<cwd>");
     expect(renderer.text).not.toContain("<skills>");

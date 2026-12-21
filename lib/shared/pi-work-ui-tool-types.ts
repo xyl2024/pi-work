@@ -12,14 +12,12 @@ export const PI_WORK_UI_ACTIONS = [
 
 export type PiWorkUiAction = (typeof PI_WORK_UI_ACTIONS)[number];
 
-export const PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK = `## Visual replies (pi_work_ui)
-
-- When a real answer fits a chart, a table of numbers or a card, call the \`pi_work_ui\` tool instead of writing markup into the reply; plain conversation stays plain text.
-- Before the first card of a session, call \`pi_work_ui\` once with \`action: "list"\` to see every component by group. Then pick what you need: \`get_schema\` for the signatures of those names, \`render\` to submit.
-- \`render\` takes OpenUI Lang, not JSON: \`root = Stack([header, trend])\`, one statement per component, with \`root\` as a \`Stack\`.
-- Prefer one card that says it whole over several small cards, and do not repeat in prose what the card already shows.
-- If \`render\` returns an error, read it, fix the program and call \`render\` again in the same turn. Never stop to ask the user about it.
-- A successful \`render\` returns one line of confirmation. Do not paste the program back into the reply.`;
+export const PI_WORK_UI_TOOL_GUIDELINES: readonly string[] = [
+  "When a real answer fits a chart, a table of numbers or a card, call the `pi_work_ui` tool instead of writing markup into the reply; plain conversation stays plain text.",
+  "`render` takes OpenUI Lang, not JSON: `root = Stack([header, trend])`, one statement per component, with `root` as a `Stack`.",
+  "Prefer one card that says it whole over several small cards, and do not repeat in prose what the card already shows.",
+  "A successful `render` returns one line of confirmation. Do not paste the program back into the reply.",
+];
 
 export interface PiWorkUiToolDetails {
   action: PiWorkUiAction;

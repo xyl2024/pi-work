@@ -1,9 +1,4 @@
 import {
-  ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-  ASK_USER_QUESTIONS_TOOL_NAME,
-} from "../../shared/ask-user-questions-tool-types";
-import { LEGACY_SPAWN_SUBAGENT_TOOL_NAME, SUBAGENT_TOOL_NAME } from "../../shared/subagent";
-import {
   stripDefaultSystemPromptSections,
   SYSTEM_PROMPT_SEGMENT_LABEL_KEYS,
 } from "../../shared/system-prompt-segments";
@@ -12,8 +7,7 @@ import { promptInjectionSectionName, type PromptInjectionDisplay } from "../../s
 import type { ResolvedSandboxPolicy } from "../sandbox/policy";
 import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
 import { translateSystemPrompt, type PromptLanguage } from "../system-prompt-i18n";
-import { buildSubagentSystemPromptBlock } from "../subagent-tool";
-import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock } from "../web-tool-guidance";
+import { PI_WORK_ROLE_PROMPT_BLOCK } from "../web-tool-guidance";
 import {
   formatSkillsSection,
   normalizeCwd,
@@ -110,23 +104,7 @@ function joinBlocks(blocks: readonly (string | null)[]): string | null {
   return present.length > 0 ? present.join("\n\n") : null;
 }
 
-function hasTool(tools: readonly string[], name: string): boolean {
-  return tools.includes(name);
-}
-
-function renderSessionTools(
-  tools: readonly string[],
-  profiles?: readonly SystemPromptSubagentProfile[],
-): string | null {
-  return joinBlocks([
-    hasTool(tools, ASK_USER_QUESTIONS_TOOL_NAME) ? ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK : null,
-    hasTool(tools, SUBAGENT_TOOL_NAME) || hasTool(tools, LEGACY_SPAWN_SUBAGENT_TOOL_NAME)
-      ? buildSubagentSystemPromptBlock(profiles)
-      : null,
-  ]);
-}
-
-function addendumSegments(input: SystemPromptRenderInput, declaredTools: readonly string[]): RawSegment[] {
+function addendumSegments(input: SystemPromptRenderInput): RawSegment[] {
   const force = input.channel === "override";
   const blocks: RawSegment[] = [rawSegment("role", PI_WORK_ROLE_PROMPT_BLOCK)];
   if (force) {
@@ -136,13 +114,7 @@ function addendumSegments(input: SystemPromptRenderInput, declaredTools: readonl
     if (appendText) blocks.push(rawSegment("append-system", appendText));
   }
   blocks.push(rawSegment("sandbox", composeAppendSandboxSegment(input.sandboxPolicy)));
-  if (!force && input.channel === "default") {
-    const sessionTools = renderSessionTools(declaredTools, input.subagentProfiles);
-    if (sessionTools) blocks.push(rawSegment("session-tools", sessionTools));
-  }
   if (input.memoryBlock) blocks.push(rawSegment("memory", input.memoryBlock));
-  const visual = visualRepliesPromptBlock(input.visualReplies, (name) => hasTool(declaredTools, name));
-  if (visual) blocks.push(rawSegment("visual-replies", visual));
   return blocks;
 }
 
@@ -156,7 +128,7 @@ export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPrompt
   }));
 
   if (input.channel === "override") {
-    const blocks = addendumSegments(input, declaredTools);
+    const blocks = addendumSegments(input);
     segments.push(...blocks);
     const rawPrompt = blocks.map((block) => block.text).join("\n\n");
     return finishPrompt(rawPrompt, segments, injectionSegments, language);
@@ -170,7 +142,10 @@ export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPrompt
   rawParts.push(preamble);
   segments.push(rawSegment("base", preamble));
 
-  const toolsBody = renderToolsSection(declaredTools);
+  const toolsBody = renderToolsSection(declaredTools, {
+    subagentProfiles: input.subagentProfiles,
+    visualReplies: input.visualReplies,
+  });
   rawParts.push(wrapPromptSection("tools", toolsBody));
   segments.push(rawSegment("available-tools", toolsBody));
 
@@ -185,7 +160,7 @@ export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPrompt
     segments.push(rawSegment("pi-docs", docsBody));
   }
 
-  const blocks = addendumSegments(input, declaredTools);
+  const blocks = addendumSegments(input);
   segments.push(...blocks);
   const addendumBody = blocks.map((block) => block.text).join("\n\n");
   if (addendumBody) rawParts.push(wrapPromptSection("addendum", addendumBody));

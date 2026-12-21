@@ -9,7 +9,7 @@ import {
   SUBAGENT_TOOL_NAME,
   migrateToolNames,
 } from "@/lib/shared/subagent";
-import { SubagentParams, buildSubagentSystemPromptBlock, subagentTool } from "@/lib/server/subagent-tool";
+import { SubagentParams, subagentTool, subagentToolGuidelines } from "@/lib/server/subagent-tool";
 import { BUILTIN_SUBAGENT_SEEDS } from "@/lib/server/subagent-profiles";
 import { DEFAULT_SUBAGENT_BOT, type SubagentProfile, type SubagentProfileInput } from "@/lib/shared/subagent";
 import { readSessionToolSelection } from "@/lib/server/session-tools-config";
@@ -51,7 +51,7 @@ describe("tool name", () => {
 
 describe("system prompt block", () => {
   it("documents the new tool and never the removed entry point", () => {
-    const block = buildSubagentSystemPromptBlock([
+    const block = subagentToolGuidelines([
       {
         name: "codebase_explorer",
         description: "Read-only exploration.",
@@ -67,10 +67,11 @@ describe("system prompt block", () => {
         createdAt: 0,
         updatedAt: 0,
       },
-    ]);
+    ]).join("\n");
     expect(block).toContain("`subagent`");
     expect(block).toContain("codebase_explorer");
     expect(block).not.toContain("spawn_subagent");
+    expect(block).not.toContain("## Subagent tool");
   });
 
   const BLOCK_CHAR_BUDGET = 1100;
@@ -78,19 +79,19 @@ describe("system prompt block", () => {
   const builtinProfiles = BUILTIN_SUBAGENT_SEEDS.map(asProfile);
 
   it("stays inside its character budget with the built-in catalog", () => {
-    const block = buildSubagentSystemPromptBlock(builtinProfiles);
+    const block = subagentToolGuidelines(builtinProfiles).join("\n");
     expect(block.length).toBeLessThanOrEqual(BLOCK_CHAR_BUDGET);
   });
 
   it("still lists every configured profile name and description", () => {
-    const block = buildSubagentSystemPromptBlock(builtinProfiles);
+    const block = subagentToolGuidelines(builtinProfiles).join("\n");
     for (const profile of builtinProfiles) {
       expect(block).toContain(`\`${profile.name}\`: ${profile.description}`);
     }
   });
 
   it("does not repeat what the tool description and schema already state", () => {
-    const block = buildSubagentSystemPromptBlock(builtinProfiles);
+    const block = subagentToolGuidelines(builtinProfiles).join("\n");
     for (const fact of ["15 minutes", "request_id", "at most 4", "runtime limit", "bounded"]) {
       expect(block).not.toContain(fact);
     }
@@ -100,7 +101,7 @@ describe("system prompt block", () => {
   });
 
   it("says so instead of listing profiles when none are configured", () => {
-    const block = buildSubagentSystemPromptBlock([]);
+    const block = subagentToolGuidelines([]).join("\n");
     expect(block).toContain("no subagents are configured yet");
     expect(block.length).toBeLessThanOrEqual(BLOCK_CHAR_BUDGET);
   });

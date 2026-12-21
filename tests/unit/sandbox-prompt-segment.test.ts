@@ -8,11 +8,8 @@ import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
-import {
-  ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
-  ASK_USER_QUESTIONS_TOOL_NAME,
-} from "@/lib/shared/ask-user-questions-tool-types";
-import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import { ASK_USER_QUESTIONS_TOOL_NAME } from "@/lib/shared/ask-user-questions-tool-types";
+import { PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
 import { READ_ONLY_SANDBOX } from "./system-prompt-context";
 
 const created: string[] = [];
@@ -99,11 +96,7 @@ describe("sandbox prompt segment", () => {
 
   const addendum = (result: ReturnType<typeof everyPrompt>) =>
     result.segments
-      .filter((segment) =>
-        ["role", "override", "append-system", "sandbox", "session-tools", "memory", "visual-replies"].includes(
-          segment.id,
-        ),
-      )
+      .filter((segment) => ["role", "override", "append-system", "sandbox", "memory"].includes(segment.id))
       .map((segment) => ({ id: segment.id, text: segment.text }));
 
   it("keeps its own slot between the base append and the session blocks", () => {
@@ -111,9 +104,7 @@ describe("sandbox prompt segment", () => {
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
       { id: "append-system", text: "base" },
       { id: "sandbox", text: READ_ONLY_SANDBOX },
-      { id: "session-tools", text: ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK },
       { id: "memory", text: "memory" },
-      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 
@@ -124,7 +115,6 @@ describe("sandbox prompt segment", () => {
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
       { id: "sandbox", text: READ_ONLY_SANDBOX },
       { id: "memory", text: "memory" },
-      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 
@@ -134,7 +124,6 @@ describe("sandbox prompt segment", () => {
       { id: "override", text: "profile prompt" },
       { id: "sandbox", text: READ_ONLY_SANDBOX },
       { id: "memory", text: "memory" },
-      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
     ]);
   });
 

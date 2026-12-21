@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ADDITIONAL_TOOLS_NOTE, PI_PREAMBLE } from "../../shared/system-prompt-segments";
 import type { SystemPromptContextFile, SystemPromptSkill } from "./renderer";
 import { toolPromptContribution } from "./tool-contributions";
+import { toolAppendedGuidelines, type ToolGuidanceOptions } from "./tool-guidance";
 
 export { PI_PREAMBLE };
 
@@ -31,12 +32,20 @@ function piDocsPackageRoot(): string {
   return resolved;
 }
 
-export function renderToolsSection(tools: readonly string[]): string {
-  const visibleTools = tools.filter((name) => Boolean(toolPromptContribution(name)?.snippet));
-  const list =
-    visibleTools.length > 0
-      ? visibleTools.map((name) => `- ${name}: ${toolPromptContribution(name)!.snippet}`).join("\n")
-      : "(none)";
+export function renderToolsSection(tools: readonly string[], guidance: ToolGuidanceOptions): string {
+  const lines: string[] = [];
+  for (const name of tools) {
+    const contribution = toolPromptContribution(name);
+    if (!contribution?.snippet) continue;
+    lines.push(`- ${name}: ${contribution.snippet}`);
+    const guidelines = [...contribution.guidelines, ...toolAppendedGuidelines(name, guidance)];
+    for (const guideline of guidelines) {
+      const [first, ...rest] = guideline.split("\n");
+      lines.push(`  - ${first}`);
+      for (const line of rest) lines.push(`  ${line}`);
+    }
+  }
+  const list = lines.length > 0 ? lines.join("\n") : "(none)";
   return `${list}\n\n${ADDITIONAL_TOOLS_NOTE}`;
 }
 
@@ -62,9 +71,6 @@ export function renderRulesSection(tools: readonly string[], promptGuidelines: r
     } else {
       addRule("Use bash for file operations like ls, rg, find");
     }
-  }
-  for (const name of tools) {
-    for (const rule of toolPromptContribution(name)?.guidelines ?? []) addRule(rule);
   }
   for (const rule of promptGuidelines) addRule(rule);
   addRule("Be concise in your responses");

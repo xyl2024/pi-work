@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { piWorkUiReplyChoice, piWorkUiReplyConfirm, PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
-import { PI_WORK_UI_TOOL_NAME, PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK } from "@/lib/shared/pi-work-ui-tool-types";
+import { PI_WORK_UI_TOOL_GUIDELINES, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
-import { PI_WORK_ROLE_PROMPT_BLOCK, visualRepliesPromptBlock } from "@/lib/server/web-tool-guidance";
+import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 
 describe("pi-work-ui replies", () => {
@@ -34,38 +34,34 @@ describe("pi-work-ui replies", () => {
   });
 });
 
+function renderUiPrompt(visualReplies: boolean, overrides: { hiddenToolNames?: string[] } = {}) {
+  return renderRequestSystemPrompt(
+    { channel: "default" },
+    {
+      cwd: "/work/project",
+      toolNames: [PI_WORK_UI_TOOL_NAME],
+      hiddenToolNames: overrides.hiddenToolNames,
+      sandboxPolicy: sandboxPolicyIn("read-only"),
+      memoryBlock: "memory",
+      visualReplies,
+      language: "en",
+      piDocsEnabled: false,
+      appendBase: ["base"],
+    },
+  );
+}
+
+const toolsEntry = (visualReplies: boolean) =>
+  renderUiPrompt(visualReplies).segments.find((segment) => segment.id === "available-tools")!.text;
+
 describe("visual replies prompt injection", () => {
-  const prompt = (visualReplies: boolean) =>
-    renderRequestSystemPrompt(
-      { channel: "default" },
-      {
-        cwd: "/work/project",
-        toolNames: [PI_WORK_UI_TOOL_NAME],
-        sandboxPolicy: sandboxPolicyIn("read-only"),
-        memoryBlock: "memory",
-        visualReplies,
-        language: "en",
-        piDocsEnabled: false,
-        appendBase: ["base"],
-      },
-    )
+  it("keeps the addendum free of a ui block for default sessions", () => {
+    const addendum = renderUiPrompt(true)
       .segments.filter((segment) =>
         ["role", "append-system", "sandbox", "memory", "visual-replies"].includes(segment.id),
       )
       .map((segment) => ({ id: segment.id, text: segment.text }));
-
-  it("appends the ui block last for default sessions", () => {
-    expect(prompt(true)).toEqual([
-      { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
-      { id: "append-system", text: "base" },
-      { id: "sandbox", text: READ_ONLY_SANDBOX },
-      { id: "memory", text: "memory" },
-      { id: "visual-replies", text: PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK },
-    ]);
-  });
-
-  it("omits the ui block when disabled", () => {
-    expect(prompt(false)).toEqual([
+    expect(addendum).toEqual([
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
       { id: "append-system", text: "base" },
       { id: "sandbox", text: READ_ONLY_SANDBOX },
@@ -73,45 +69,62 @@ describe("visual replies prompt injection", () => {
     ]);
   });
 
-  it("omits the ui block when the tool is not in the session", () => {
-    expect(visualRepliesPromptBlock(true, (name) => name !== "pi_work_ui")).toBeNull();
+  it("adds the 4 card guidelines under the pi_work_ui tool entry when the switch is on", () => {
+    const entry = toolsEntry(true);
+    for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {
+      expect(entry).toContain(`  - ${guideline}`);
+    }
   });
 
-  it("injects the ui block when the switch is on and the tool is present", () => {
-    expect(visualRepliesPromptBlock(true, (name) => name === "pi_work_ui")).toBe(PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK);
+  it("keeps the snippet and contribution guidelines but drops the card guidelines when off", () => {
+    const entry = toolsEntry(false);
+    expect(entry).toContain("- pi_work_ui: Draw a card or a chart in the conversation");
+    expect(entry).toContain("Call pi_work_ui list once at the start of the session before the first card");
+    expect(entry).toContain("If render returns validation errors, fix the program and call render again");
+    for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {
+      expect(entry).not.toContain(guideline);
+    }
   });
 
-  it("injects the tool block and no fence protocol", () => {
-    const block = visualRepliesPromptBlock(true, () => true)!;
-    expect(block).not.toContain("fenced");
-    expect(block).toContain("`pi_work_ui` tool");
+  it("omits the whole tool entry when the tool is hidden", () => {
+    expect(
+      renderUiPrompt(true, { hiddenToolNames: [PI_WORK_UI_TOOL_NAME] }).segments.find(
+        (segment) => segment.id === "available-tools",
+      )?.text,
+    ).toBe("(none)\n\nAdditional tools may be available.");
   });
 });
-describe("pi_work_ui tool prompt block", () => {
-  const block = PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK;
 
-  it("spells out the call order", () => {
-    const list = block.indexOf('action: "list"');
-    const schema = block.indexOf("`get_schema`");
-    const render = block.indexOf("`render`");
+describe("pi_work_ui tool entry", () => {
+  it("spells out the call order once through the contribution guidelines", () => {
+    const entry = toolsEntry(true);
+    const list = entry.indexOf("Call pi_work_ui list once at the start of the session before the first card");
+    const schema = entry.indexOf("get_schema");
+    const render = entry.indexOf("`render`");
     expect(list).toBeGreaterThan(-1);
     expect(schema).toBeGreaterThan(list);
     expect(render).toBeGreaterThan(schema);
-    expect(block).not.toContain("`search`");
+    expect(entry).not.toContain("`search`");
+    expect(entry).not.toContain('action: "list"');
   });
 
-  it("asks for one card instead of several and for self-repair on failure", () => {
-    expect(block).toContain("one card");
-    expect(block).toMatch(/fix the program/);
-    expect(block).toMatch(/Never stop to ask the user/);
+  it("asks for one card instead of several and carries self-repair", () => {
+    const entry = toolsEntry(true);
+    expect(entry).toContain("one card");
+    expect(entry).toContain("fix the program and call render again");
+    expect(entry).not.toContain("Never stop to ask the user");
   });
 
   it("names the root component and the confirmation shape", () => {
-    expect(block).toContain("Stack");
-    expect(block).toContain("one line of confirmation");
+    const entry = toolsEntry(true);
+    expect(entry).toContain("Stack");
+    expect(entry).toContain("one line of confirmation");
   });
 
-  it("stays english only", () => {
-    expect(/\p{Script=Han}/u.test(block)).toBe(false);
+  it("keeps only the 4 incremental card guidelines", () => {
+    expect(PI_WORK_UI_TOOL_GUIDELINES).toHaveLength(4);
+    expect(PI_WORK_UI_TOOL_GUIDELINES.some((guideline) => /\p{Script=Han}/u.test(guideline))).toBe(false);
+    expect(PI_WORK_UI_TOOL_GUIDELINES.join("\n")).not.toContain("Before the first card");
+    expect(PI_WORK_UI_TOOL_GUIDELINES.join("\n")).not.toContain("returns an error");
   });
 });
