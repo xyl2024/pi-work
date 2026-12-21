@@ -35,7 +35,6 @@ function capability(): SchedulerCapability {
         thinkingLevels: { "anthropic:claude": ["off", "high"] },
         defaultModel: { provider: "anthropic", modelId: "claude" },
       }),
-      readCwdToolSelection: () => ["read", "bash"],
       readAllowedRoots: async () => new Set([workspace]),
       listTools: async () => [{ name: "read", description: "read a file" }],
     },
@@ -210,12 +209,13 @@ describe("list_models", () => {
 });
 
 describe("list_workspaces", () => {
-  it("每个允许目录带路径、是否服务端工作目录与默认工具集", async () => {
+  it("每个允许目录只带路径与是否服务端工作目录", async () => {
     const result = await actions.listWorkspaces(capability());
     expect(result.details).toMatchObject({ capability: "list_workspaces", count: 1 });
     expect(result.details.workspaces[0]).toMatchObject({ path: workspace, isServerCwd: false });
+    expect(result.details.workspaces[0]).not.toHaveProperty("defaultTools");
     expect(result.content[0].text).toContain(workspace);
-    expect(result.content[0].text).toContain("default tools: read, bash");
+    expect(result.content[0].text).not.toContain("default tools");
   });
 });
 

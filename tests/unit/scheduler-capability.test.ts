@@ -6,7 +6,6 @@ import { invalidateAllowedRootsCache } from "@/lib/server/file-access";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { SchedulerCatalogDeps } from "@/lib/server/scheduler/options";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
-import type { ToolSelection } from "@/lib/shared/types";
 
 let dir: string;
 let workspace: string;
@@ -253,7 +252,6 @@ describe("listModels / listWorkspaces / listTools", () => {
       { name: "read", description: "read a file" },
       { name: "bash", description: null },
     ],
-    readCwdToolSelection: () => ["read", "bash"] as ToolSelection,
     readAllowedRoots: async () => new Set([workspace]),
     ...overrides,
   });
@@ -278,7 +276,7 @@ describe("listModels / listWorkspaces / listTools", () => {
     });
   });
 
-  it("listWorkspaces 给出允许目录、默认工具集与哪个是服务端 cwd", async () => {
+  it("listWorkspaces 给出允许目录与哪个是服务端 cwd", async () => {
     const cap = capabilityWithCatalog(catalog({ readAllowedRoots: async () => new Set([process.cwd(), workspace]) }));
 
     const workspaceCatalog = await cap.listWorkspaces();
@@ -287,7 +285,6 @@ describe("listModels / listWorkspaces / listTools", () => {
     expect(workspaceCatalog.roots.map((root) => root.path).sort()).toEqual([process.cwd(), workspace].sort());
     expect(workspaceCatalog.roots.find((root) => root.path === process.cwd())?.isServerCwd).toBe(true);
     expect(workspaceCatalog.roots.find((root) => root.path === workspace)?.isServerCwd).toBe(false);
-    expect(workspaceCatalog.roots[0].defaultTools).toEqual(["read", "bash"]);
   });
 
   it("listTools 把 null 描述补成空串", async () => {

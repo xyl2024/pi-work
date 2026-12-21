@@ -1,5 +1,3 @@
-import type { ToolSelection } from "@/lib/shared/types";
-
 export interface ModelCatalogOption {
   provider: string;
   id: string;
@@ -14,7 +12,6 @@ export interface ModelCatalog {
 
 export interface WorkspaceCatalogOption {
   path: string;
-  defaultTools: ToolSelection;
   isServerCwd: boolean;
 }
 
@@ -31,7 +28,6 @@ export interface ToolCatalogOption {
 export interface ExecutionCatalogDeps {
   readModels?: () => Promise<ModelCatalog>;
   listTools?: (cwd: string) => Promise<{ name: string; description?: string | null }[]>;
-  readCwdToolSelection?: (cwd: string) => ToolSelection;
   readAllowedRoots?: () => Promise<Set<string>>;
 }
 
@@ -71,11 +67,6 @@ async function listToolsFromRuntime(cwd: string): Promise<{ name: string; descri
   }
 }
 
-async function readCwdToolSelectionFromConfig(cwd: string): Promise<ToolSelection> {
-  const { resolveCwdToolSelection } = await import("@/lib/server/cwd-tools-config");
-  return resolveCwdToolSelection(cwd);
-}
-
 async function readAllowedRootsFromFileAccess(): Promise<Set<string>> {
   const { getAllowedRoots } = await import("@/lib/server/file-access");
   return getAllowedRoots();
@@ -94,13 +85,9 @@ export async function readModelCatalog(
 
 export async function readWorkspaceCatalog(deps: ExecutionCatalogDeps = {}): Promise<WorkspaceCatalog> {
   const readAllowedRoots = deps.readAllowedRoots ?? readAllowedRootsFromFileAccess;
-  const readCwdToolSelection = deps.readCwdToolSelection ?? readCwdToolSelectionFromConfig;
   const serverCwd = process.cwd();
   const roots = Array.from(await readAllowedRoots()).sort();
-  const options: WorkspaceCatalogOption[] = [];
-  for (const path of roots) {
-    options.push({ path, defaultTools: await readCwdToolSelection(path), isServerCwd: path === serverCwd });
-  }
+  const options: WorkspaceCatalogOption[] = roots.map((path) => ({ path, isServerCwd: path === serverCwd }));
   return { serverCwd, roots: options };
 }
 

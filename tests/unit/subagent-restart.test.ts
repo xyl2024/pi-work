@@ -447,6 +447,18 @@ describe("after a restart", () => {
     expect(config.allowedToolNames).not.toContain("subagent");
     expect(config.allowedToolNames).not.toContain("spawn_subagent");
   });
+
+  it("hands the child exactly the profile's tools, appending neither tool_search nor codemode", () => {
+    const config = subagentChildSessionStartOptions({ ...snapshot, tools: ["read", "edit"] }, "parent-options");
+
+    expect(config.allowedToolNames).toEqual(["read", "edit"]);
+  });
+
+  it("keeps a profile's own tool_search in the child's declared set", () => {
+    const config = subagentChildSessionStartOptions({ ...snapshot, tools: ["read", "tool_search"] }, "parent-options");
+
+    expect(config.allowedToolNames).toEqual(["read", "tool_search"]);
+  });
 });
 
 describe("sandbox policy in the frozen config", () => {

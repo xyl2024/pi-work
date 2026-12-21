@@ -190,8 +190,8 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "可选模型及其推理档位",
   },
   {
-    en: "working directories and their default tools",
-    zh: "工作目录及其默认工具",
+    en: "allowed working directories",
+    zh: "允许使用的工作目录",
   },
   {
     en: "tool names for one directory (`cwd`)",

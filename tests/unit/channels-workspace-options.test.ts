@@ -25,8 +25,8 @@ describe("GET /api/channels/workspace-options", () => {
     mocks.readWorkspaceCatalog.mockResolvedValue({
       serverCwd: "/srv",
       roots: [
-        { path: "/work/a", defaultTools: "all", isServerCwd: false },
-        { path: "/work/b", defaultTools: "all", isServerCwd: false },
+        { path: "/work/a", isServerCwd: false },
+        { path: "/work/b", isServerCwd: false },
       ],
     });
 

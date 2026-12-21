@@ -19,7 +19,6 @@ const deps = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
     { name: "read", description: "read a file" },
     { name: "bash", description: null },
   ],
-  readCwdToolSelection: () => ["read", "bash"],
   readAllowedRoots: async () => new Set(["/srv/two", "/srv/one"]),
   ...overrides,
 });
@@ -56,18 +55,20 @@ describe("readModelCatalog", () => {
 });
 
 describe("readWorkspaceCatalog", () => {
-  it("允许目录排好序，每个目录带上默认工具集", async () => {
+  it("允许目录排好序，每个目录带路径与是否服务端 cwd", async () => {
     const catalog = await readWorkspaceCatalog(deps());
 
-    expect(catalog.roots.map((root) => root.path)).toEqual(["/srv/one", "/srv/two"]);
-    expect(catalog.roots[0].defaultTools).toEqual(["read", "bash"]);
+    expect(catalog.roots).toEqual([
+      { path: "/srv/one", isServerCwd: false },
+      { path: "/srv/two", isServerCwd: false },
+    ]);
   });
 
   it("只有与服务端 cwd 相同的目录被标成 isServerCwd", async () => {
     const catalog = await readWorkspaceCatalog(deps({ readAllowedRoots: async () => new Set([process.cwd()]) }));
 
     expect(catalog.serverCwd).toBe(process.cwd());
-    expect(catalog.roots).toEqual([{ path: process.cwd(), defaultTools: ["read", "bash"], isServerCwd: true }]);
+    expect(catalog.roots).toEqual([{ path: process.cwd(), isServerCwd: true }]);
   });
 
   it("没有允许目录时返回空列表但保留 serverCwd", async () => {
@@ -75,15 +76,6 @@ describe("readWorkspaceCatalog", () => {
 
     expect(catalog.serverCwd).toBe(process.cwd());
     expect(catalog.roots).toEqual([]);
-  });
-
-  it("按目录取默认工具集，而不是固定一份", async () => {
-    const catalog = await readWorkspaceCatalog(
-      deps({ readCwdToolSelection: (cwd) => (cwd === "/srv/one" ? ["read"] : "all") }),
-    );
-
-    expect(catalog.roots.find((root) => root.path === "/srv/one")?.defaultTools).toEqual(["read"]);
-    expect(catalog.roots.find((root) => root.path === "/srv/two")?.defaultTools).toBe("all");
   });
 });
 
