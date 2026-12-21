@@ -43,7 +43,7 @@ import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import { migrateToolNames } from "../shared/subagent";
 import type { WebToolSource } from "../shared/web-tools";
-import { isDeclarableTool } from "../shared/tool-selection";
+import { isDeclarableTool, rewriteExtensionToolExposures } from "../shared/tool-selection";
 import { applySessionToolSelection, restoreTranscriptToolLoadout } from "./session-tool-loadout";
 import { createLogger, elapsedMs } from "./logger";
 import { builtinExtensionFactories } from "./builtin-extensions";
@@ -1228,6 +1228,7 @@ export async function startRpcSession(
       cwd,
       agentDir,
       noSkills: promptChannel !== "default",
+      extensionsOverride: rewriteExtensionToolExposures,
       extensionFactories: [
         ...builtinExtensionFactories(),
         (pi) => {

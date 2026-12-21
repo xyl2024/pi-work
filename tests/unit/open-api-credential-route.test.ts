@@ -16,7 +16,7 @@ vi.mock("@/lib/server/session-registry", () => ({
 
 import { GET, POST } from "@/app/api/open-api-credential/route";
 import { readOpenApiEntry, resolveBearerCwd, resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
-import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
 let dataDir: string;
 let savedDataDir: string | undefined;
@@ -118,7 +118,7 @@ describe("GET /api/open-api-credential", () => {
         enabled: false,
         slug: null,
         allowedModels: null,
-        toolNames: [...DEFAULT_CWD_TOOL_NAMES],
+        toolNames: [...ALWAYS_ON_TOOL_NAMES],
         sandboxPolicy: { mode: "workspace-write", approval: "ask" },
         thinkingLevel: null,
       },
@@ -643,7 +643,7 @@ describe("POST /api/open-api-credential", () => {
       const enabled = (await (await POST(postReq(CWD, "enableH5"))).json()) as { h5: { slug: string } };
       writeH5Mapping(enabled.h5.slug);
 
-      await POST(actionReq(CWD, "saveH5Config", { toolNames: [...DEFAULT_CWD_TOOL_NAMES] }));
+      await POST(actionReq(CWD, "saveH5Config", { toolNames: [...ALWAYS_ON_TOOL_NAMES] }));
 
       expect(Object.keys(readH5Mapping())).toEqual([enabled.h5.slug]);
     });

@@ -9,7 +9,7 @@ import {
   selectAllowedModels,
   validateH5ConfigInput,
 } from "@/lib/shared/h5-config";
-import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
 describe("normalizeAllowedModels", () => {
   it("reads missing and null as every model allowed", () => {
@@ -69,9 +69,9 @@ describe("normalizeH5Config", () => {
     });
   });
 
-  it("prefills the default tool set when a stored entry has none", () => {
-    expect(normalizeH5Config({}).toolNames).toEqual([...DEFAULT_CWD_TOOL_NAMES]);
-    expect(normalizeH5Config({ toolNames: null }).toolNames).toEqual([...DEFAULT_CWD_TOOL_NAMES]);
+  it("prefills the always-on tool set when a stored entry has none", () => {
+    expect(normalizeH5Config({}).toolNames).toEqual([...ALWAYS_ON_TOOL_NAMES]);
+    expect(normalizeH5Config({ toolNames: null }).toolNames).toEqual([...ALWAYS_ON_TOOL_NAMES]);
   });
 
   it("rejects an empty tool set", () => {

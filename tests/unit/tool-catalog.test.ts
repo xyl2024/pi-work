@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAgentHost } from "@/lib/server/agent-host/host";
 import { listDeclarableTools } from "@/lib/server/tool-catalog";
 import { celebrateTool } from "@/lib/server/celebrate-tool";
+import { piWorkUiTool } from "@/lib/server/pi-work-ui-tool";
+import { piWorkTools } from "@/lib/server/self-tools/pi-work-tools";
+import { webTools } from "@/lib/server/web-tools";
+import { ALWAYS_ON_TOOL_NAMES, isAlwaysOnToolName } from "@/lib/shared/tool-selection";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +21,14 @@ import { POST } from "@/app/api/agent/tools/route";
 const names = (tools: Array<{ name: string }>): string[] => tools.map((tool) => tool.name);
 const powershellExpected = process.platform === "win32";
 
+function expectedCatalog(source: "user" | "scheduled" | "subagent"): string[] {
+  return ALWAYS_ON_TOOL_NAMES.filter((name) => {
+    if (name === "powershell" && !powershellExpected) return false;
+    if (name === "subagent" && source === "subagent") return false;
+    return true;
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.PI_WORK_AGENT_IN_PROCESS;
@@ -25,6 +37,13 @@ beforeEach(() => {
 });
 
 describe("declarable tool catalog", () => {
+  it("lists exactly the always-on tools available on this platform", () => {
+    for (const source of ["user", "scheduled", "subagent"] as const) {
+      const tools = names(listDeclarableTools({ cwd: process.cwd(), source }));
+      expect(tools.sort(), source).toEqual(expectedCatalog(source).sort());
+    }
+  });
+
   it("offers bash everywhere and powershell only where the platform can run it", () => {
     const tools = names(listDeclarableTools({ cwd: process.cwd(), source: "user" }));
     expect(tools).toContain("bash");
@@ -52,18 +71,19 @@ describe("declarable tool catalog", () => {
     }
   });
 
-  it("offers the visual replies tool with its action schema when the switch is on", () => {
-    const tool = listDeclarableTools({ cwd: process.cwd(), source: "user", visualRepliesEnabled: true }).find(
-      (entry) => entry.name === "pi_work_ui",
-    );
-    expect(tool?.active).toBe(true);
-    expect(tool?.parameters).toMatchObject({ type: "object", properties: { action: {} } });
+  it("marks every Pi Work tool outside the always-on list as deferred", () => {
+    for (const tool of [...webTools, celebrateTool, ...piWorkTools, piWorkUiTool]) {
+      expect(isAlwaysOnToolName(tool.name), tool.name).toBe(false);
+      expect(tool.exposure, tool.name).toBe("deferred");
+    }
   });
 
-  it("hides the visual replies tool when the switch is off", () => {
-    const tools = names(listDeclarableTools({ cwd: process.cwd(), source: "user", visualRepliesEnabled: false }));
-    expect(tools).not.toContain("pi_work_ui");
-    expect(tools).toContain("ask_user_questions");
+  it("keeps the visual replies tool out of the catalog whether the switch is on or off", () => {
+    for (const visualRepliesEnabled of [true, false]) {
+      const tools = names(listDeclarableTools({ cwd: process.cwd(), source: "user", visualRepliesEnabled }));
+      expect(tools, `visualRepliesEnabled=${visualRepliesEnabled}`).not.toContain("pi_work_ui");
+      expect(tools, `visualRepliesEnabled=${visualRepliesEnabled}`).toContain("ask_user_questions");
+    }
   });
 
   it("carries the tool schema and marks every catalog entry as usable", () => {
@@ -150,8 +170,8 @@ describe("POST /api/agent/tools", () => {
 
     expect(response.status).toBe(200);
     expect(body.success).toBe(true);
-    expect(names(body.data?.available ?? [])).toEqual(
-      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
+    expect(names(body.data?.available ?? []).sort()).toEqual(
+      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })).sort(),
     );
     expect(names(body.data?.available ?? [])).toContain("codemode");
     expect(names(body.data?.available ?? [])).toContain("tool_search");
@@ -169,8 +189,8 @@ describe("POST /api/agent/tools", () => {
     const body = (await response.json()) as { data?: { available: Array<{ name: string }> } };
 
     expect(response.status).toBe(200);
-    expect(names(body.data?.available ?? [])).toEqual(
-      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
+    expect(names(body.data?.available ?? []).sort()).toEqual(
+      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })).sort(),
     );
     expect(names(body.data?.available ?? [])).toContain("codemode");
     expect(mocks.supervisor.link).not.toHaveBeenCalled();
@@ -188,8 +208,8 @@ describe("POST /api/agent/tools", () => {
     const body = (await response.json()) as { data?: { available: Array<{ name: string }> } };
 
     expect(response.status).toBe(200);
-    expect(names(body.data?.available ?? [])).toEqual(
-      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })),
+    expect(names(body.data?.available ?? []).sort()).toEqual(
+      names(listDeclarableTools({ cwd: process.cwd(), source: "user" })).sort(),
     );
     expect(names(body.data?.available ?? [])).toContain("codemode");
     expect(names(body.data?.available ?? [])).toContain("tool_search");

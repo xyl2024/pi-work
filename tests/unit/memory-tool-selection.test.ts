@@ -17,7 +17,7 @@ import {
 } from "@/lib/shared/tool-selection";
 
 const CATALOG = [
-  { name: "memory", description: "Manage cross-session memory" },
+  { name: "memory", description: "Manage cross-session memory", exposure: "deferred" },
   { name: "read", description: "Read a file" },
   { name: "bash", description: "Run a command" },
 ];
@@ -64,8 +64,8 @@ describe("a custom tool in the catalog", () => {
     });
   });
 
-  it("stays declarable so all three pickers can offer it", () => {
-    expect(declarableToolNames(CATALOG)).toEqual(ALL_NAMES);
+  it("is not declarable because it is outside the always-on list", () => {
+    expect(declarableToolNames(CATALOG)).toEqual(["read", "bash"]);
   });
 
   it("is never hard-excluded by the platform denylist", () => {
@@ -90,7 +90,7 @@ describe("memory in a session tool set", () => {
     expect(isToolChecklistRowChecked(rowOf("memory"), new Set(unchecked), ALL_NAMES)).toBe(false);
   });
 
-  it("leaves memory inactive once it is unchecked", () => {
+  it("never declares memory even when the selection names it", () => {
     const declarable = new Set(declarableToolNames(CATALOG));
     const active = (expandToolSelection(["read", "bash"], ALL_NAMES) as string[]).filter((name) =>
       declarable.has(name),
@@ -99,7 +99,7 @@ describe("memory in a session tool set", () => {
     expect(active).toEqual(["read", "bash"]);
     expect(
       (expandToolSelection(["read", "memory"], ALL_NAMES) as string[]).filter((name) => declarable.has(name)),
-    ).toEqual(["read", "memory"]);
+    ).toEqual(["read"]);
   });
 });
 
