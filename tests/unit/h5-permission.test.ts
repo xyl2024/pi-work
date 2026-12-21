@@ -84,7 +84,6 @@ describe("h5 sandbox policy launch options", () => {
     expect(args.source).toBe("h5");
     expect(args.options).toEqual({
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      persistToolSelection: true,
     });
   });
 

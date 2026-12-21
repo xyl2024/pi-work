@@ -584,15 +584,6 @@ function CwdGroup({
               />
               <CwdMenuRow
                 index={1}
-                icon={<ICONS.tool size={13} />}
-                label={t("Set default tools")}
-                onClick={() => {
-                  setLoadMenuOpen(false);
-                  openCwdSettingsPanel(workspace, "tools");
-                }}
-              />
-              <CwdMenuRow
-                index={2}
                 icon={<ICONS.edit size={13} />}
                 label={t("Set project alias")}
                 onClick={() => {
@@ -601,7 +592,7 @@ function CwdGroup({
                 }}
               />
               <CwdMenuRow
-                index={3}
+                index={2}
                 icon={<ICONS.palette size={13} />}
                 label={t("Set custom icon")}
                 onClick={() => {
@@ -610,7 +601,7 @@ function CwdGroup({
                 }}
               />
               <CwdMenuRow
-                index={4}
+                index={3}
                 icon={<ICONS.sparkle size={13} />}
                 label={t("Memory settings")}
                 onClick={() => {

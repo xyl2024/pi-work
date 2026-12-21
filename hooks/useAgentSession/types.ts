@@ -6,9 +6,7 @@ import type {
   SessionInfo,
   SessionTreeNode,
   SystemPromptChange,
-  ToolInfo,
   ToolResultMessage,
-  ToolSelection,
 } from "@/lib/shared/types";
 import type {
   AgentPhase,
@@ -164,10 +162,6 @@ export interface UseAgentSessionResult {
   modelThinkingLevels: Record<string, string[]>;
   modelThinkingLevelMaps: Record<string, Record<string, string | null>>;
   newSessionModel: { provider: string; modelId: string } | null;
-  toolSelection: ToolSelection;
-  availableTools: ToolInfo[];
-  toolsLoading: boolean;
-  toolsError: string | null;
   thinkingLevel: ThinkingLevelOption;
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
@@ -191,8 +185,6 @@ export interface UseAgentSessionResult {
   handleSteer: (message: string, images?: AttachedImage[]) => Promise<void>;
   handleNavigate: (entryId: string) => Promise<void>;
   handleModelChange: (provider: string, modelId: string) => Promise<void>;
-  handleToolSelectionChange: (selection: ToolSelection) => Promise<void>;
-  ensureAvailableTools: () => Promise<void>;
   handleThinkingLevelChange: (level: ThinkingLevelOption) => Promise<void>;
   handleSandboxModeChange: (mode: SandboxMode) => Promise<void>;
   handleCompact: () => Promise<void>;

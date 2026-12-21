@@ -252,7 +252,6 @@ describe("rpc h5 port", () => {
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
-      persistToolSelection: true,
     });
     expect(send).not.toHaveBeenCalled();
     expect(session.sessionId).toBe("s9");

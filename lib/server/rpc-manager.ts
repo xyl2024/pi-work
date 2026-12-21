@@ -43,7 +43,7 @@ import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
 import { migrateToolNames } from "../shared/subagent";
 import type { WebToolSource } from "../shared/web-tools";
-import { isDeclarableTool, rewriteExtensionToolExposures } from "../shared/tool-selection";
+import { isDeclarableTool, mergeActiveToolNames, rewriteExtensionToolExposures } from "../shared/tool-selection";
 import { applySessionToolSelection, restoreTranscriptToolLoadout } from "./session-tool-loadout";
 import { createLogger, elapsedMs } from "./logger";
 import { builtinExtensionFactories } from "./builtin-extensions";
@@ -65,8 +65,6 @@ import type { LlmAuditSource } from "../shared/llm-audit-types";
 import type { ModelCallCommandOptions } from "../shared/token-audit-types";
 import { writeSessionName, deleteSessionName } from "./session-names";
 import { ensureSuggestionForCurrentLeaf } from "./suggested-prompt-background";
-import { readSessionToolSelection, writeSessionToolSelection } from "./session-tools-config";
-import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
@@ -76,7 +74,7 @@ import { getRegistry, registerSessionRuntime, unregisterSessionRuntime } from ".
 import { notifyStatus } from "./status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "./status-stream/worktree";
 import { webTools } from "./web-tools";
-import { declaredPromptToolNames, SystemPromptRequestProjection } from "./system-prompt/projection";
+import { SystemPromptRequestProjection } from "./system-prompt/projection";
 import { detectSystemPromptChange, forgetSystemPromptChangeBaseline } from "./system-prompt/change-detection";
 import { filterPiWorkSkills } from "./system-prompt/skills";
 import { loadAppendSystemPromptBase } from "./system-prompt/append-base";
@@ -940,7 +938,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         const all: ToolInfo[] = this.inner.getAllTools();
         const active = new Set<string>(this.inner.getActiveToolNames());
         return all
-          .filter((t) => isDeclarableTool(t))
+          .filter((t) => isDeclarableTool(t) || (t.exposure !== "hidden" && active.has(t.name)))
           .map((t) => ({
             name: t.name,
             description: t.description,
@@ -954,9 +952,6 @@ export class AgentSessionWrapper implements SessionRuntime {
         const toolNames = command.toolNames as ToolSelection;
         this.setToolSelection(toolNames);
         this.applyActiveTools();
-        if (this.persistsSessionConfig && !writeSessionToolSelection(this.sessionId, toolNames)) {
-          log.warn("failed to persist session tool selection", { sessionId: this.sessionId });
-        }
         return null;
       }
 
@@ -1054,7 +1049,6 @@ export interface StartRpcSessionOptions {
   systemPromptPrefix?: string;
   systemPromptOverride?: string;
   stripDefaultSystemPromptSections?: boolean;
-  persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;
@@ -1072,12 +1066,7 @@ export async function startRpcSession(
   options: StartRpcSessionOptions = {},
 ): Promise<StartedSessionRuntime> {
   const callerOwned = options.executionOwnership === "caller";
-  let effectiveToolNames: ToolSelection =
-    toolNames !== undefined
-      ? toolNames
-      : sessionFile && !callerOwned
-        ? (readSessionToolSelection(sessionId) ?? resolveCwdToolSelection(cwd))
-        : resolveCwdToolSelection(cwd);
+  let effectiveToolNames: ToolSelection = toolNames ?? "all";
   if (effectiveToolNames !== "all") effectiveToolNames = migrateToolNames(effectiveToolNames);
   if (toolNames === undefined) {
     log.info("tool selection resolved for session start", {
@@ -1200,11 +1189,19 @@ export async function startRpcSession(
       overrideText: systemPromptOverride ?? null,
       stripDefaultSections: Boolean(options.stripDefaultSystemPromptSections),
     });
-    const renderCurrentPrompt = (toolNames: readonly string[]) => {
+    let promptSession: AgentSessionLike | null = null;
+    const promptToolNames = (): string[] => {
+      if (!promptSession) return [];
+      const names = mergeActiveToolNames(effectiveToolNames, promptSession.getAllTools(), []);
+      if (!options.allowedToolNames) return names;
+      const allowed = new Set(options.allowedToolNames);
+      return names.filter((name) => allowed.has(name));
+    };
+    const renderCurrentPrompt = () => {
       const cfg = currentPromptConfig();
       const rendered = renderRequestSystemPrompt(channelOptions(), {
         cwd,
-        toolNames,
+        toolNames: promptToolNames(),
         skills: promptSkills,
         contextFiles,
         sandboxPolicy: fencedPolicy(),
@@ -1230,12 +1227,10 @@ export async function startRpcSession(
       noSkills: promptChannel !== "default",
       extensionsOverride: rewriteExtensionToolExposures,
       extensionFactories: [
-        ...builtinExtensionFactories(),
+        ...builtinExtensionFactories({ toolSearchGuidance: { visualReplies: visualRepliesEnabled } }),
         (pi) => {
           pi.on("context_with_system", (event) => {
-            const projection = promptRequests.project(event.messages, () =>
-              renderCurrentPrompt(declaredPromptToolNames(event.messages)),
-            );
+            const projection = promptRequests.project(event.messages, () => renderCurrentPrompt());
             if (projection.fresh) {
               const rendered = projection.rendered;
               pendingPromptEffects = () => {
@@ -1444,6 +1439,7 @@ export async function startRpcSession(
       ...(options.allowedToolNames ? { tools: options.allowedToolNames } : {}),
       excludeTools: [...agentToolDenylist(process.platform)],
     });
+    promptSession = inner;
     capturedSessionId = inner.sessionId as string;
 
     if (isNewSession && assistantSession) {
@@ -1476,11 +1472,7 @@ export async function startRpcSession(
       systemPromptProvider: () => {
         const projected = promptRequests.lastProjectedPrompt();
         if (projected !== null) return projected;
-        const current = wrapperRef.current;
-        if (!current) return renderCurrentPrompt([]).text;
-        const declared = declaredPromptToolNames((current.inner.agent?.state?.messages ?? []) as { role: string }[]);
-        const toolNames = declared.length > 0 ? declared : current.inner.getActiveToolNames();
-        return renderCurrentPrompt(toolNames).text;
+        return renderCurrentPrompt().text;
       },
       background,
       skillSources: promptSkills,
@@ -1494,9 +1486,6 @@ export async function startRpcSession(
     const realSessionId = inner.sessionId as string;
     const realSessionFile = inner.sessionFile as string | undefined;
     if (realSessionFile) cacheSessionPath(realSessionId, realSessionFile);
-    if (options.persistToolSelection !== false && !callerOwned) {
-      writeSessionToolSelection(realSessionId, effectiveToolNames);
-    }
     if (
       !background &&
       !callerOwned &&

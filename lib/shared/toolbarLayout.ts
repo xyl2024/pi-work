@@ -1,4 +1,4 @@
-export type CollapsedToolbarItem = "thinking" | "tools" | "cwd";
+export type CollapsedToolbarItem = "thinking" | "cwd";
 
 export type ToolbarTier = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
@@ -7,7 +7,6 @@ export interface ToolbarLayout {
   modelLabelWidth: number | null;
   cwdLabelVisible: boolean;
   contextBarCompact: boolean;
-  toolsLabelVisible: boolean;
   thinkingLabelVisible: boolean;
   buttonGap: number;
   collapsed: CollapsedToolbarItem[];
@@ -26,7 +25,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: false,
-    toolsLabelVisible: true,
     thinkingLabelVisible: true,
     buttonGap: 6,
     collapsed: [],
@@ -35,7 +33,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    toolsLabelVisible: true,
     thinkingLabelVisible: true,
     buttonGap: 6,
     collapsed: [],
@@ -44,7 +41,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: [],
@@ -53,55 +49,49 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: ["thinking", "tools"],
+    collapsed: ["thinking"],
   },
   4: {
     modelLabelWidth: 160,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: ["thinking", "tools"],
+    collapsed: ["thinking"],
   },
   5: {
     modelLabelWidth: 120,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: ["thinking", "tools"],
+    collapsed: ["thinking"],
   },
   6: {
     modelLabelWidth: null,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: ["thinking", "tools"],
+    collapsed: ["thinking"],
   },
   7: {
     modelLabelWidth: null,
     cwdLabelVisible: false,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: ["thinking", "tools"],
+    collapsed: ["thinking"],
   },
   8: {
     modelLabelWidth: null,
     cwdLabelVisible: false,
     contextBarCompact: true,
-    toolsLabelVisible: false,
     thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: ["thinking", "tools", "cwd"],
+    collapsed: ["thinking", "cwd"],
   },
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type RefObject } from "react";
+import { useMemo, useState } from "react";
 import { Tooltip } from "../../ui/Tooltip";
 import { ComposerPicker } from "../ComposerPicker";
 import { ContextUsageBar } from "../ContextUsageBar";
@@ -8,7 +8,6 @@ import { CwdPicker } from "../../sessions/CwdPicker";
 import { CwdProjectIcon } from "../../files/CwdProjectIcon";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "../../ui/ProviderIcon";
 import { ModelPickerModal } from "../ModelPickerModal";
-import { ToolsPickerModal } from "../ToolsPickerModal";
 import {
   ThinkingPicker,
   THINKING_LEVEL_COLOR,
@@ -20,11 +19,10 @@ import {
 import { MoreMenu, type CollapsedMenuEntry } from "../MoreMenu";
 import { VoiceInputButton } from "./VoiceInputButton";
 import type { VoiceInputPhase } from "@/lib/shared/voice-input";
-import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./metrics";
+import { chatInputMetrics } from "./metrics";
 import { useToolbarLayout } from "./hooks/useToolbarLayout";
 import { NewSessionNotifyPicker } from "../chat-window/NewSessionNotifyPicker";
 import { SandboxPolicySelect } from "../../sandbox/SandboxPolicySelect";
-import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ComposerPicker as ComposerPickerStore } from "@/lib/client/composer-picker";
 import type { SlashResource } from "@/lib/shared/slash-commands";
@@ -74,18 +72,7 @@ export interface BottomToolbarProps {
   availableThinkingLevels?: string[] | null;
   thinkingLevelMap?: Record<string, string | null> | null;
 
-  toolSelection: ToolSelection;
-  availableTools: ToolInfo[];
-  toolsLoading: boolean;
-  toolsError: string | null;
-  toolDropdownRef: RefObject<HTMLDivElement | null>;
-  toolDropdownOpen: boolean;
-  setToolDropdownOpen: (open: boolean) => void;
-  onToolSelectionChange?: (selection: ToolSelection) => void;
   executionReadOnly?: boolean;
-  onEnsureAvailableTools?: () => Promise<void>;
-  customExpanded: boolean;
-  toggleCustomExpanded: () => void;
 
   showNotifyPicker?: boolean;
   notifyChannelId?: string | null;
@@ -127,16 +114,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     onThinkingLevelChange,
     availableThinkingLevels,
     thinkingLevelMap,
-    toolSelection,
-    availableTools,
-    toolsLoading,
-    toolsError,
-    toolDropdownRef,
-    onToolSelectionChange,
     executionReadOnly = false,
-    onEnsureAvailableTools,
-    customExpanded,
-    toggleCustomExpanded,
     showNotifyPicker = false,
     notifyChannelId = null,
     onNotifyChannelChange,
@@ -144,7 +122,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
   } = props;
 
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
-  const [toolsPickerOpen, setToolsPickerOpen] = useState(false);
 
   const modelOptionsEmpty = (modelList?.length ?? 0) === 0 && Object.keys(modelNames ?? {}).length === 0;
   const currentModelName = model
@@ -215,10 +192,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
   const showModelName = layout.modelLabelWidth !== null;
   const showCwdName = layout.cwdLabelVisible;
   const compactContext = layout.contextBarCompact;
-  const showToolsLabel = layout.toolsLabelVisible;
   const showThinkingLabel = layout.thinkingLabelVisible;
   const thinkingCollapsed = layout.collapsed.includes("thinking");
-  const toolsCollapsed = layout.collapsed.includes("tools");
   const [collapsedCwdOpen, setCollapsedCwdOpen] = useState(false);
   const cwdCollapsed = layout.collapsed.includes("cwd");
 
@@ -243,14 +218,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
         },
       });
     }
-    if (toolsCollapsed && !isStreaming && onToolSelectionChange && !executionReadOnly) {
-      entries.push({
-        key: "tools",
-        label: t("Tools"),
-        icon: <ToolsIcon />,
-        onClick: () => setToolsPickerOpen(true),
-      });
-    }
     if (cwdCollapsed && onCwdChange) {
       entries.push({
         key: "cwd",
@@ -262,13 +229,9 @@ export function BottomToolbar(props: BottomToolbarProps) {
     return entries;
   }, [
     thinkingCollapsed,
-    toolsCollapsed,
     cwdCollapsed,
     onThinkingLevelChange,
-    onToolSelectionChange,
-    executionReadOnly,
     onCwdChange,
-    isStreaming,
     t,
     currentThinkingDisplay,
     currentThinkingLevel,
@@ -404,53 +367,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
             labelVisible={showThinkingLabel}
           />
         )}
-        {!isStreaming && !toolsCollapsed && onToolSelectionChange && (
-          <div ref={toolDropdownRef}>
-            <Tooltip content={executionReadOnly ? t("channels.executionReadOnly") : null}>
-              <button
-                type="button"
-                data-hit
-                data-open={toolsPickerOpen ? "true" : undefined}
-                data-readonly={executionReadOnly ? "true" : undefined}
-                onClick={() => {
-                  if (executionReadOnly) return;
-                  setToolsPickerOpen(true);
-                }}
-                aria-label={t("Tools")}
-                aria-disabled={executionReadOnly || undefined}
-                className={styles.button}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: showToolsLabel ? "flex-start" : "center",
-                  gap: 6,
-                  padding: showToolsLabel ? chatInputMetrics.toolbarLabelPadding : 0,
-                  height: chatInputMetrics.toolbarButton,
-                  width: showToolsLabel ? undefined : chatInputMetrics.toolbarButton,
-                  borderRadius: chatInputMetrics.toolbarRadius,
-                  fontSize: chatInputMetrics.font,
-                }}
-              >
-                <ToolsIcon />
-                {showToolsLabel && <span style={{ whiteSpace: "nowrap" }}>{t("Tools")}</span>}
-              </button>
-            </Tooltip>
-          </div>
-        )}
-        {!isStreaming && onToolSelectionChange && !executionReadOnly && (
-          <ToolsPickerModal
-            open={toolsPickerOpen}
-            toolSelection={toolSelection}
-            availableTools={availableTools}
-            toolsLoading={toolsLoading}
-            toolsError={toolsError}
-            customExpanded={customExpanded}
-            onToggleTool={onToolSelectionChange}
-            onRetryEnsureTools={onEnsureAvailableTools}
-            onToggleCustomExpanded={toggleCustomExpanded}
-            onClose={() => setToolsPickerOpen(false)}
-          />
-        )}
         {onSandboxModeChange && (
           <SandboxPolicySelect
             value={effectivePolicy}
@@ -476,22 +392,5 @@ export function BottomToolbar(props: BottomToolbarProps) {
         )}
       </div>
     </div>
-  );
-}
-function ToolsIcon({ size = chatInputMetrics.toolbarIcon }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={TOOLBAR_ICON_STROKE}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <path d="M14.7 6a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-    </svg>
   );
 }

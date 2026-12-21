@@ -1,6 +1,5 @@
 import { useCallback } from "react";
-import { sendAgentCommand, listToolsForCwd, type ToolWithActive } from "@/lib/client/agent-client";
-import type { AgentMessage, ChangeMarker, CompactionPoint, SystemPromptChange, ToolInfo } from "@/lib/shared/types";
+import type { AgentMessage, ChangeMarker, CompactionPoint, SystemPromptChange } from "@/lib/shared/types";
 import { adoptDiskTranscript } from "@/lib/shared/session-runtime-state";
 import {
   pickClosestAvailableThinkingLevel,
@@ -41,12 +40,7 @@ type UseAgentSessionDataOptions = {
   applyRuntimeInput: (input: SessionRuntimeInput) => void;
   setLoading: StateSetter<boolean>;
   setError: StateSetter<string | null>;
-  setToolsLoading: StateSetter<boolean>;
-  setToolsError: StateSetter<string | null>;
-  setAvailableTools: StateSetter<ToolInfo[]>;
   onSessionLoaded: () => void;
-  isNew: boolean;
-  newSessionCwd: string | null;
   loadContextRef: LoadContextRef;
   refreshAgentRuntimeStateRef: RuntimeStateRef;
   assistantSession?: boolean;
@@ -82,12 +76,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     applyRuntimeInput,
     setLoading,
     setError,
-    setToolsLoading,
-    setToolsError,
-    setAvailableTools,
     onSessionLoaded,
-    isNew,
-    newSessionCwd,
     loadContextRef,
     refreshAgentRuntimeStateRef,
     assistantSession = false,
@@ -224,34 +213,6 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     ],
   );
 
-  const ensureAvailableTools = useCallback(
-    async (availableToolsLength: number, toolsLoading: boolean) => {
-      if (availableToolsLength > 0 || toolsLoading) return;
-      setToolsLoading(true);
-      setToolsError(null);
-      try {
-        let catalog: ToolInfo[];
-        if (isNew) {
-          if (!newSessionCwd) throw new Error("No cwd available for new session");
-          catalog = await listToolsForCwd(newSessionCwd);
-        } else {
-          const sid = sessionIdRef.current;
-          if (!sid) throw new Error("No session id");
-          const tools = await sendAgentCommand<ToolWithActive[]>(sid, { type: "get_tools" });
-          catalog = tools.map(({ name, description, active }) => ({ name, description, active }));
-        }
-        catalog.sort((a, b) => a.name.localeCompare(b.name));
-        setAvailableTools(catalog);
-      } catch (e) {
-        console.error("Failed to ensure available tools:", e);
-        setToolsError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setToolsLoading(false);
-      }
-    },
-    [isNew, newSessionCwd, sessionIdRef, setAvailableTools, setToolsError, setToolsLoading],
-  );
-
   const refreshAgentRuntimeState = useCallback(
     async (sid = sessionIdRef.current) => {
       if (!sid) return null;
@@ -271,7 +232,6 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     loadSession,
     loadContext,
     loadContextRef,
-    ensureAvailableTools,
     refreshAgentRuntimeState,
     refreshAgentRuntimeStateRef,
   };

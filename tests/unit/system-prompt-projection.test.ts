@@ -4,11 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  declaredPromptToolNames,
-  projectSystemPromptMessages,
-  SystemPromptRequestProjection,
-} from "@/lib/server/system-prompt/projection";
+import { projectSystemPromptMessages, SystemPromptRequestProjection } from "@/lib/server/system-prompt/projection";
 
 const readTool: Tool = {
   name: "read",
@@ -171,15 +167,18 @@ describe("per-request prompt projection lifecycle", () => {
     expect(renders).toBe(3);
   });
 
-  it("derives the provider tool source from the same declared transcript tools as request projection", () => {
+  it("keeps an on-demand tool load in the projected transcript while the prompt stays the rendered one", () => {
     const messages = [
       systemMessage("", { toolsAdded: [readTool] }),
       userMessage("hello"),
-      { role: "system", content: "", toolsRemoved: [{ name: "read" }], toolsAdded: [bashTool], timestamp: 150 },
+      { role: "system", content: "", toolsAdded: [bashTool], timestamp: 150 },
     ];
 
-    expect(declaredPromptToolNames(messages)).toEqual(["bash"]);
-    expect(getCurrentTools(projectSystemPromptMessages(messages, "prompt")).map((tool) => tool.name)).toEqual(["bash"]);
+    const projected = projectSystemPromptMessages(messages, "prompt");
+
+    expect(projected[0]).toMatchObject({ role: "system", content: "prompt" });
+    expect(getCurrentTools(projected).map((tool) => tool.name)).toEqual(["read", "bash"]);
+    expect(projected.filter((message) => message.role === "system")).toHaveLength(1);
   });
 });
 
