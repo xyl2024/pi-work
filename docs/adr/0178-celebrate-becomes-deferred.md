@@ -1,5 +1,7 @@
 # ADR-0178: celebrate 改为 `deferred` 工具
 
+> 修订说明（ADR-0183）：`celebrate` 仍是 `deferred` 按需工具，按需规则统一到常驻清单；命中的描述、schema 与提示词条目随 `tool_search` 结果返回，不再进系统提示词。下文保留 ADR-0178 的历史决策记录，`promptSnippet` 与展示层映射继续有效。
+
 Date: 2026-12
 
 ## 状态

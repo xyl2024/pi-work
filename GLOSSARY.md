@@ -456,20 +456,24 @@ _Avoid_: 把它当权限依据；用「对话任务」「界面任务」暗示�
 _Avoid_: 用「工具」指代一组工具
 
 **工具集（Tool set）**：
-一次会话或调度任务实际选定的那组工具。
-_Avoid_: 用「工具」指代工具集
+一次会话实际声明的工具集合：**常驻工具**（可被执行配置收窄）加上这次会话里已由 `tool_search` 加载的**按需工具**。用户不能再改它；只有无人值守的执行配置（定时任务、H5、开放 API、渠道连接）与子代理档案能给出一份对常驻清单的收窄。决策在 ADR-0183。
+_Avoid_: 用「工具」指代工具集；把它说成用户可勾选的配置（cwd 与会话的勾选入口已删除）
+
+**常驻工具（Always-on tool）**：
+每个会话都直接声明的固定工具集合（`bash`、`powershell`、`wait_command`、`read`、`write`、`edit`、`subagent`、`tool_search`、`codemode`、`ask_user_questions`）。名单只有一份，不在名单里的工具一律按需加载；平台不可用的工具（如 Linux 上的 `powershell`）名单照旧包含，由平台过滤剔除。决策在 ADR-0183。
+_Avoid_: 叫它「默认工具集」「核心工具」（那是已删除的按 cwd 默认工具集及其五件套）；把 `pi_work_ui`、平台能力、联网或 `celebrate` 算进常驻；把平台过滤说成名单差异
 
 **平台能力（Platform capability）**：
 一个以 `pi_work_<能力名>` 注册、曝光为 `deferred` 的工具背后的单个操作（读会话、读写定时任务、列渠道、发微信），有名字、一句摘要、检索词、一份自己的参数 schema、一组使用纪律，以及一次执行。它现在就是工具：正常声明前不进上下文，由 `tool_search` 检索命中后才加载。决策在 ADR-0176。
 _Avoid_: 把它与历史 `pi_work_call` 的 `search` / `call` 子动作混用；叫它「action」（那是已删除的旧包装字段）；叫它「capability」——那个词已被**能力面**占用（唯一例外：`details` 里的字段名就叫 `capability`，它指的就是这条能力）；用「平台 API」指代它（那是数据面，不是模型面）
 
 **工具曝光（Tool exposure）**：
-工具在 pi 里的声明 / 发现档位，取值 `direct` / `model-only` / `codemode` / `deferred` / `hidden`。前两档是**可声明工具**，是被会话工具选择选中后直接声明给模型的那批；`codemode` 与 `deferred` 不直接声明，只能被 `tool_search` 命中或由 `codemode` 脚本发现，见**按需工具**；`hidden` 两样都不行，任何时候都不进激活集合。决策在 ADR-0173。
-_Avoid_: 把它当成**沙箱模式**那种会话旋钮（它是工具的静态档位）；把 `model-only` 读成「只给模型看不给用户看」（它只是曝光档位，与能否被勾选无关）；用「deferred 模式」指代整个按需加载机制（那只是一个档位值）
+工具在 pi 里的声明 / 发现档位，取值 `direct` / `model-only` / `codemode` / `deferred` / `hidden`。前两档是**可声明工具**，但只有名字在**常驻工具**清单里的可声明工具会直接声明；`codemode` 与 `deferred` 不直接声明，只能被 `tool_search` 命中或由 `codemode` 脚本发现，见**按需工具**；`hidden` 两样都不行，扩展显式标为 `hidden` 的工具不被名单制改写。名单之外的曝光一律写成 `deferred`。决策在 ADR-0173、ADR-0183。
+_Avoid_: 把它当成**沙箱模式**那种会话旋钮（它是工具的静态档位，且现在只由名单裁定）；把 `model-only` 读成「只给模型看不给用户看」（它只是曝光档位）；用「deferred 模式」指代整个按需加载机制（那只是一个档位值）
 
 **按需工具（On-demand tool）**：
-曝光为 `codemode` 或 `deferred`、默认不直接声明给模型的工具。激活靠一次性动作：`tool_search` 命中后加入下一次模型请求的工具声明，或 `codemode` 脚本用 `searchTools()` / `ALL_TOOLS` 发现后调用。已激活的工具留在 pi 的 transcript 加载态里，跟着会话分支恢复；Pi Work 重算激活集合时只重算可声明工具，不抹掉它。所有 `pi_work_*` 平台能力工具与 `web_search` / `web_fetch` 都是 `deferred` 档的按需工具（ADR-0176、ADR-0177）。
-_Avoid_: 叫它「延迟工具」「deferred 工具」（那只是其中一档曝光）；把它说成未激活时会占系统提示（它恰恰是不占声明量的那侧）
+不在**常驻工具**清单里、曝光为 `codemode` 或 `deferred`，只能在 `tool_search` 命中后才进入下一次模型请求声明的工具。命中时它的描述、完整参数 schema 与它在 `<tools>` 段同源的提示词条目随搜索结果返回，系统提示词不因此变化；已加载状态留在 pi 的 transcript 加载态里，跟着会话分支恢复，Pi Work 重算激活集合时保留它。`pi_work_*` 平台能力、`web_search` / `web_fetch`、`celebrate`、`pi_work_ui` 与用户扩展非 `hidden` 的工具都是这一档（ADR-0176、ADR-0177、ADR-0178、ADR-0183）。
+_Avoid_: 叫它「延迟工具」「deferred 工具」（那只是其中一档曝光）；把它说成未激活时会占系统提示（它恰恰是不占声明量的那侧）；叫它「可选工具」（没有可选：常驻的不由用户选，其余一律按需）
 
 **自定义工具（Custom Tool）**：
 在 Pi Work 代码中实现、暴露给 pi agent 的工具。
