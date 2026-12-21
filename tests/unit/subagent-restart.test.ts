@@ -24,9 +24,11 @@ import {
 } from "@/lib/server/subagent-store";
 import { bootstrap } from "@/lib/server/subagent-startup";
 import {
+  SubagentConfigRestoreError,
   parseSubagentConfigSnapshot,
   resolveSubagentChildConfig,
   subagentChildSessionStartOptions,
+  tryResolveSubagentChildConfig,
 } from "@/lib/server/subagent-restore";
 import { createSubagentProfile, deleteSubagentProfile } from "@/lib/server/subagent-profiles";
 import {
@@ -34,13 +36,7 @@ import {
   subagentTool,
   type SubagentParentContext,
 } from "@/lib/server/subagent-tool";
-import {
-  DEFAULT_SUBAGENT_BOT,
-  DEFAULT_SUBAGENT_TIMEOUT_MS,
-  SUBAGENT_TOOL_NAME,
-  type SubagentTaskConfigSnapshot,
-} from "@/lib/shared/subagent";
-import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
+import { DEFAULT_SUBAGENT_BOT, type SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
 
 let root: string;
@@ -503,9 +499,8 @@ describe("sandbox policy in the frozen config", () => {
       childSessionId: child,
       subagentName: snapshot.subagentName,
     });
-    expect(reopened.source).toBe("snapshot");
-    expect(reopened.config.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
-    expect(subagentChildSessionStartOptions(reopened.config, parent).sandboxPolicy).toEqual({
+    expect(reopened.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
+    expect(subagentChildSessionStartOptions(reopened, parent).sandboxPolicy).toEqual({
       mode: "full-access",
       approval: "never",
     });
@@ -513,8 +508,51 @@ describe("sandbox policy in the frozen config", () => {
 });
 
 describe("legacy rows without a configuration snapshot", () => {
-  it("recovers only the restricted facts the persisted session proves", async () => {
+  it("refuses to continue them because their recorded tool selection is no longer read", async () => {
     const parent = unique("parent-legacy");
+    const { runner, manager } = startManager({ reconcileOnCreate: true });
+
+    const noSidecarChild = unique("child");
+    writeLegacyChildSession({
+      sessionId: noSidecarChild,
+      cwd: "/tmp/legacy-project",
+      model: { provider: "p", modelId: "m-legacy" },
+      thinkingLevel: "low",
+      text: "legacy answer",
+    });
+    seedLegacyChild(parent, noSidecarChild);
+
+    const sidecarChild = unique("child");
+    writeLegacyChildSession({
+      sessionId: sidecarChild,
+      cwd: "/tmp/legacy-project",
+      model: { provider: "p", modelId: "m-legacy" },
+    });
+    const sidecarDir = join(root, "data", "session-tools");
+    mkdirSync(sidecarDir, { recursive: true });
+    const sidecarPath = join(sidecarDir, `${sidecarChild}.json`);
+    const staleSidecar = JSON.stringify({ selection: ["read", "bash", "subagent"], updatedAt: "2025-01-01T00:00:00Z" });
+    writeFileSync(sidecarPath, staleSidecar, "utf8");
+    seedLegacyChild(parent, sidecarChild);
+
+    for (const child of [noSidecarChild, sidecarChild]) {
+      const attempted = await run(
+        { action: "continue", session_id: child, prompt: "continue anyway", wait_ms: 0 },
+        parent,
+      );
+      expect(attempted.isError).toBe(true);
+      expect(textOf(attempted)).toContain("no configuration snapshot");
+      expect(textOf(attempted)).toContain("cannot be recovered");
+    }
+
+    expect(listSubagentTasks(parent)).toHaveLength(2);
+    expect(runner.turns).toHaveLength(0);
+    expect(readFileSync(sidecarPath, "utf8")).toBe(staleSidecar);
+    await manager.idle();
+  });
+
+  it("resolves no configuration for them even when the persisted session is intact", () => {
+    const parent = unique("parent-legacy-resolve");
     const child = unique("child");
     writeLegacyChildSession({
       sessionId: child,
@@ -523,216 +561,11 @@ describe("legacy rows without a configuration snapshot", () => {
       thinkingLevel: "low",
       text: "legacy answer",
     });
-    const sidecarDir = join(root, "data", "session-tools");
-    mkdirSync(sidecarDir, { recursive: true });
-    const sidecarPath = join(sidecarDir, `${child}.json`);
-    const staleSidecar = JSON.stringify({ selection: ["read", "bash", "subagent"], updatedAt: "2025-01-01T00:00:00Z" });
-    writeFileSync(sidecarPath, staleSidecar, "utf8");
-    const seeded = createSubagentTask({
-      taskId: `subagent:${unique("legacy")}`,
-      parentSessionId: parent,
-      childSessionId: child,
-      subagentName: "codebase_explorer",
-      description: "old task",
-      prompt: "old input",
-      configSnapshot: null,
-    });
-    markSubagentRunning(parent, seeded.taskId, child);
-    completeSubagentTask(parent, seeded.taskId, "legacy answer");
-
-    simulateRestart();
-    bootstrap();
-    const { runner, manager } = startManager({ reconcileOnCreate: true });
-
-    const continued = await run({ action: "continue", session_id: child, prompt: "carry on", wait_ms: 0 }, parent);
-    expect(continued.isError).toBeUndefined();
-    const newTaskId = (continued.details as { taskId: string }).taskId;
-
-    await waitFor(() => runner.turns.length === 1, "the recovered turn");
-    expect(runner.turns[0].spec).toMatchObject({
-      cwd: "/tmp/legacy-project",
-      model: { provider: "p", modelId: "m-legacy" },
-      thinkingLevel: "low",
-      timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
-      session: { kind: "reuse", sessionId: child },
-      prompt: "carry on",
-    });
-
-    const recovered = parseSubagentConfigSnapshot(row(parent, newTaskId).configSnapshot);
-    expect(recovered).toMatchObject({
-      subagentName: "codebase_explorer",
-      cwd: "/tmp/legacy-project",
-      model: { provider: "p", modelId: "m-legacy" },
-      thinkingLevel: "low",
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      tools: ALWAYS_ON_TOOL_NAMES.filter((tool) => tool !== SUBAGENT_TOOL_NAME),
-      timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
-    });
-    expect(recovered!.systemPrompt.kind).toBe("prefix");
-    expect(readFileSync(sidecarPath, "utf8")).toBe(staleSidecar);
-
-    await runner.turns[0].acquire();
-    await settle(runner.turns[0], child, "carried on");
-    await manager.idle();
-
-    expect(row(parent, seeded.taskId)).toMatchObject({
-      status: "completed",
-      result: "legacy answer",
-      prompt: "old input",
-    });
-
-    simulateRestart();
-    const restarted = startManager({ reconcileOnCreate: true });
-    const again = await run({ action: "continue", session_id: child, prompt: "once more", wait_ms: 0 }, parent);
-    expect(again.isError).toBeUndefined();
-    await waitFor(() => restarted.runner.turns.length === 1, "the frozen turn");
-    expect(restarted.runner.turns[0].spec).toMatchObject({
-      model: { provider: "p", modelId: "m-legacy" },
-      thinkingLevel: "low",
-      timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
-    });
-    await restarted.runner.turns[0].acquire();
-    await settle(restarted.runner.turns[0], child, "third answer");
-    await restarted.manager.idle();
-
-    const resolved = await resolveSubagentChildConfig({
-      parentSessionId: parent,
-      childSessionId: child,
-      subagentName: "codebase_explorer",
-    });
-    expect(resolved.source).toBe("snapshot");
-    expect(resolved.config).toEqual(recovered);
-  });
-
-  it("re-declares legacy rows with the always-on tools without the subagent tool", async () => {
-    const parent = unique("parent-legacy-tools");
-    const { runner, manager } = startManager({ reconcileOnCreate: true });
-
-    const plainChild = unique("child");
-    writeLegacyChildSession({
-      sessionId: plainChild,
-      cwd: "/tmp/legacy-project",
-      model: { provider: "p", modelId: "m-legacy" },
-    });
-    seedLegacyChild(parent, plainChild);
-
-    const oldSelectionChild = unique("child");
-    writeLegacyChildSession({
-      sessionId: oldSelectionChild,
-      cwd: "/tmp/legacy-project",
-      model: { provider: "p", modelId: "m-legacy" },
-    });
-    const sidecarDir = join(root, "data", "session-tools");
-    mkdirSync(sidecarDir, { recursive: true });
-    writeFileSync(
-      join(sidecarDir, `${oldSelectionChild}.json`),
-      JSON.stringify({ selection: "all", updatedAt: "2025-01-01T00:00:00Z" }),
-      "utf8",
-    );
-    seedLegacyChild(parent, oldSelectionChild);
-
-    const expectedTools = ALWAYS_ON_TOOL_NAMES.filter((tool) => tool !== SUBAGENT_TOOL_NAME);
-    const continued: Array<{ child: string; taskId: string }> = [];
-    for (const child of [plainChild, oldSelectionChild]) {
-      const attempted = await run(
-        { action: "continue", session_id: child, prompt: "continue anyway", wait_ms: 0 },
-        parent,
-      );
-      expect(attempted.isError).toBeUndefined();
-      continued.push({ child, taskId: (attempted.details as { taskId: string }).taskId });
-    }
-
-    await waitFor(() => runner.turns.length === 2, "the recovered turns");
-    for (const { taskId } of continued) {
-      const recovered = parseSubagentConfigSnapshot(row(parent, taskId).configSnapshot);
-      expect(recovered?.tools).toEqual(expectedTools);
-    }
-    for (const [index, { child }] of continued.entries()) {
-      await runner.turns[index].acquire();
-      await settle(runner.turns[index], child, "continued answer");
-    }
-    await manager.idle();
-    expect(listSubagentTasks(parent)).toHaveLength(4);
-  });
-
-  it("fails a task that cannot prove its session file, model or working directory", async () => {
-    const parent = unique("parent-legacy-gap");
-    const { runner, manager } = startManager({ reconcileOnCreate: true });
-
-    const goneChild = unique("child");
-    seedLegacyChild(parent, goneChild);
-
-    const noCwdChild = unique("child");
-    const noCwdFile = writeLegacyChildSession({
-      sessionId: noCwdChild,
-      cwd: "",
-      model: { provider: "p", modelId: "m-legacy" },
-    });
-    expect(noCwdFile).toContain(noCwdChild);
-    seedLegacyChild(parent, noCwdChild);
-
-    const noModelChild = unique("child");
-    const noModelFile = join(agentDir, "sessions", "--tmp-legacy-project--", `${noModelChild}.jsonl`);
-    mkdirSync(join(agentDir, "sessions", "--tmp-legacy-project--"), { recursive: true });
-    writeFileSync(
-      noModelFile,
-      JSON.stringify({
-        type: "session",
-        version: 3,
-        id: noModelChild,
-        timestamp: "2026-01-02T03:04:05.000Z",
-        cwd: "/tmp/legacy-project",
-      }) + "\n",
-      "utf8",
-    );
-    seedLegacyChild(parent, noModelChild);
-
-    const cases = [
-      { child: goneChild, expected: "session file is gone" },
-      { child: noCwdChild, expected: "no working directory" },
-      { child: noModelChild, expected: "no recorded model" },
-    ] as const;
-
-    for (const testCase of cases) {
-      const attempted = await run(
-        { action: "continue", session_id: testCase.child, prompt: "continue anyway", wait_ms: 0 },
-        parent,
-      );
-      expect(attempted.isError).toBeUndefined();
-      const taskId = (attempted.details as { taskId: string }).taskId;
-      await waitFor(() => row(parent, taskId).status === "failed", `task ${taskId} to fail`);
-      expect(row(parent, taskId).error).toContain(testCase.expected);
-      expect(row(parent, taskId).configSnapshot).toBeNull();
-      const got = await run({ action: "get", task_id: taskId }, parent);
-      const detail = (got.details as { detail: { task: { status: string; error: string | null } } }).detail;
-      expect(detail.task.status).toBe("failed");
-      expect(detail.task.error).toContain(testCase.expected);
-    }
-
-    expect(runner.turns).toHaveLength(0);
-    await manager.idle();
-  });
-
-  it("never opens the child session when a stop lands during legacy recovery", async () => {
-    const parent = unique("parent-legacy-stop");
-    const child = unique("child");
-    writeLegacyChildSession({
-      sessionId: child,
-      cwd: "/tmp/legacy-project",
-      model: { provider: "p", modelId: "m-legacy" },
-    });
     seedLegacyChild(parent, child);
 
-    const { runner, manager } = startManager({ reconcileOnCreate: true });
-    const continued = await run({ action: "continue", session_id: child, prompt: "carry on", wait_ms: 0 }, parent);
-    expect(continued.isError).toBeUndefined();
-    const taskId = (continued.details as { taskId: string }).taskId;
-
-    manager.stop(parent, taskId);
-    await waitFor(() => row(parent, taskId).status === "cancelled", "the task to cancel");
-    expect(runner.turns).toHaveLength(0);
-    expect(row(parent, taskId).childSessionId).toBe(child);
-    await manager.idle();
+    const input = { parentSessionId: parent, childSessionId: child, subagentName: "codebase_explorer" };
+    expect(() => resolveSubagentChildConfig(input)).toThrow(SubagentConfigRestoreError);
+    expect(tryResolveSubagentChildConfig(input)).toBeNull();
   });
 });
 

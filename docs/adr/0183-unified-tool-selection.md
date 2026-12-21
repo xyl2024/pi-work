@@ -24,7 +24,7 @@ Accepted。修订 ADR-0173（`codemode` / `tool_search` 默认关闭、可选勾
 
 ### 按需工具的说明随 `tool_search` 结果返回
 
-工具命中后照旧由 pi 的 `setActiveTools` 进入下一次模型请求的工具声明（provider 要求先声明才能调用）。Pi Work 包装 `tool_search` 的工具定义（`builtin-extensions.ts` 的 `withToolSearchGuidance`）：在原结果文本「Loaded N tool(s).」之后，为每个命中工具追加 `## name` 块——工具描述、完整参数 schema 的 JSON 文本，以及它在 `<tools>` 段里的那份提示词条目（snippet、贡献表 guideline、工具附加 guideline，用同一个 `renderToolPromptEntry` 渲染）。`details.loaded` 的形状不变，展示层照旧从中取加载到的工具名。
+工具命中后照旧由 pi 的 `setActiveTools` 进入下一次模型请求的工具声明（provider 要求先声明才能调用）。Pi Work 包装 `tool_search` 的工具定义（`builtin-extensions.ts` 的 `withToolSearchGuidance`）：在原结果文本「Loaded N tool(s).」之后，为每个命中工具追加 `## name` 块——工具描述、完整参数 schema 的 JSON 文本，以及它在 `<tools>` 段里的那份提示词条目（snippet、贡献表 guideline、工具附加 guideline，与 `<tools>` 段共用 `renderToolPromptBody`，不再重复 `## name` 标题）。`details.loaded` 的形状不变，展示层照旧从中取加载到的工具名。
 
 系统提示词因此不再随工具加载变化：渲染器（`renderSystemPrompt`）只把常驻工具当输入，`context_with_system` 与 `systemPromptProvider` 都按常驻清单（过执行配置收窄）渲染，不再从 transcript 读已声明工具名。段尾 `Additional tools may be available.`、隐藏工具剔除、prefix 与 override 通道行为不变。加载按需工具不再产生 `available-tools` 段的新增 / 更新，也不再产生「加载工具」的系统提示词批次。右栏真值面板的 `get_tools` 改为返回常驻工具加已加载的非隐藏按需工具及其 schema。
 
@@ -40,7 +40,7 @@ Accepted。修订 ADR-0173（`codemode` / `tool_search` 默认关闭、可选勾
 
 ### 用户侧入口删掉，旧数据不动
 
-会话输入框工具栏的工具选择器与它拉取的目录数据、工作目录设置的「工具」小节、`GET/PUT /api/cwd-tools` 与 `lib/server/cwd-tools-config.ts` 全部删除。`session-tools/` 侧车的读写也删掉，只留 `deleteSessionToolSelection` 供删除会话清理。磁盘上已有的 `cwd-tools.json` 与 `session-tools/` 文件不删、不改、也不再读：用户数据不因升级被损坏，老会话按新规则重新声明常驻工具。老会话首次请求如实报出一次系统提示词差异（`available-tools` 段更新），不做基线迁移。旧子代理会话没有侧车可读时按常驻清单去掉 `subagent` 收窄，继续旧任务不再被同步拒绝。
+会话输入框工具栏的工具选择器与它拉取的目录数据、工作目录设置的「工具」小节、`GET/PUT /api/cwd-tools` 与 `lib/server/cwd-tools-config.ts` 全部删除。`session-tools/` 侧车的读写也删掉，只留 `deleteSessionToolSelection` 供删除会话清理。磁盘上已有的 `cwd-tools.json` 与 `session-tools/` 文件不删、不改、也不再读：用户数据不因升级被损坏，老会话按新规则重新声明常驻工具。老会话首次请求如实报出一次系统提示词差异（`available-tools` 段更新），不做基线迁移。旧子代理会话没有配置快照时，原本只有侧车里记的受限工具集能用来恢复；侧车停读之后这份数据就不存在了，所以它们照旧被拒绝继续（`refuseLegacySubagentRestore`）：不拿今天的常驻清单去猜当初的受限工具集，也不把旧会话按完整清单重新打开。
 
 ## 考虑过的方案
 
@@ -50,6 +50,7 @@ Accepted。修订 ADR-0173（`codemode` / `tool_search` 默认关闭、可选勾
 - **命中后用重写 `<tools>` 段的方式把说明补进系统提示词**：同上，每次搜索都改头部，缓存从开头失效。
 - **迁移老数据（删掉 `cwd-tools.json`、把侧车清掉）**：用户数据不该因一次规则变更被删除；不读不写已经足够消除旧配置的影响，残留文件由用户自行处理。
 - **子代理档案自动附送 `tool_search`**：档案勾什么就声明什么才叫「只读档案真的只读」；要按需加载的用户自己勾 `tool_search`。
+- **给没有配置快照的旧子代理会话按常驻清单重新声明工具**：那等于把旧会话当新会话打开，它当初的受限工具集可能比常驻清单窄得多（只读档案变可写）；拒绝继续、让用户新开任务更诚实。
 
 ## 后果
 
@@ -57,5 +58,5 @@ Accepted。修订 ADR-0173（`codemode` / `tool_search` 默认关闭、可选勾
 - 模型第一次用某个按需工具要多读一段工具结果（描述、schema、提示词条目）；之后的调用只有工具声明增量。
 - 时间线与真值面板里工具相关的变化只剩 `available-tools` 的稳定内容；`tool_search` 的工具行仍显示查询词、加载到的工具名与结果文本，结果变长后自然展开。
 - 支持的 provider 上，加载按需工具不破坏前缀缓存；不支持的模型按 pi 的退化路径把工具清单折回头部、缓存失效一次。
-- 测试随之改写：`tool-selection.test.ts`（名单、「可声明」判定、激活集合合并、曝光改写）、`tool-catalog.test.ts` 与 `agent-tools-api.test.ts`（目录只剩常驻清单、`get_tools` 含已加载按需工具）、`builtin-extensions.test.ts`（结果文本含描述 / schema / 提示词条目，`details.loaded` 不变）、渲染器与投影测试（按需工具加载不改变提示词、不再有「加载工具」批次）、会话运行时契约（激活集合与分支恢复），删除 `cwd-settings-tools-section` 与 `/api/cwd-tools` 的测试。
-- 词典：`tool_search` 结果里的文本走工具结果通道，不进系统提示词翻译；`<tools>` 段的翻译路径不变。删掉已无引用的默认工具集词条与 `pi_work_list_workspaces` 的默认工具说法。
+- 测试随之改写：`tool-selection.test.ts`（名单、「可声明」判定、激活集合合并、曝光改写）、`tool-catalog.test.ts` 与 `agent-tools-api.test.ts`（目录只剩常驻清单、`get_tools` 含已加载按需工具）、`builtin-extensions.test.ts`（结果文本含描述 / schema / 提示词条目、不进翻译，`details.loaded` 不变）、`subagent-web-tools.test.ts`（旧档案里的按需联网工具留在 allowlist 但不声明）、渲染器与投影测试（按需工具加载不改变提示词、不再有「加载工具」批次）、会话运行时契约（激活集合与分支恢复）、子代理恢复测试（无快照的旧行拒绝继续，不再拿常驻清单兑底），删除 `cwd-settings-tools-section` 与 `/api/cwd-tools` 的测试。
+- 词典：`tool_search` 结果里的文本走工具结果通道，不进系统提示词翻译（`builtin-extensions.test.ts` 用 `translateSystemPrompt` 派生中文条目、断言结果文本里没有它）；`<tools>` 段的翻译路径不变。删掉已无引用的默认工具集词条与 `pi_work_list_workspaces` 的默认工具说法。

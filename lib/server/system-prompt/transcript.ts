@@ -32,14 +32,15 @@ function piDocsPackageRoot(): string {
   return resolved;
 }
 
-export function renderToolPromptEntry(
-  name: string,
-  guidance: ToolGuidanceOptions,
-  heading = `## ${name}`,
-): string | null {
+export function renderToolPromptEntry(name: string, guidance: ToolGuidanceOptions): string | null {
+  const body = renderToolPromptBody(name, guidance);
+  return body === null ? null : `## ${name}\n\n${body}`;
+}
+
+export function renderToolPromptBody(name: string, guidance: ToolGuidanceOptions): string | null {
   const contribution = toolPromptContribution(name);
   if (!contribution?.snippet) return null;
-  const lines = [heading, "", contribution.snippet];
+  const lines = [contribution.snippet];
   const guidelines = [...contribution.guidelines, ...toolAppendedGuidelines(name, guidance)];
   if (guidelines.length > 0) {
     lines.push("");
