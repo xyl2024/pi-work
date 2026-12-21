@@ -7,7 +7,6 @@ import {
 } from "../shared/subagent";
 
 import type { SubagentTaskOrigin } from "../shared/types";
-import { ALWAYS_ON_TOOL_NAMES } from "../shared/tool-selection";
 import { MAX_CONCURRENT_SUBAGENT_RUNS } from "../shared/types";
 import {
   runTurn,
@@ -23,11 +22,11 @@ import type { SessionRuntime } from "../shared/session-runtime";
 import { readSessionDetails, resolveSessionPath } from "./session-reader";
 import { writeSessionName } from "./session-names";
 import type { MessageOrigin } from "../shared/message-origin";
-import { createLogger } from "./logger";
 import { reconcileLeftoverSubagentTasksOnce } from "./subagent-startup";
 import {
   LEGACY_SUBAGENT_SYSTEM_PROMPT,
   parseSubagentConfigSnapshot,
+  refuseLegacySubagentRestore,
   resolveSubagentChildConfig,
   restrictSubagentTools,
   subagentChildSessionStartOptions,
@@ -54,8 +53,6 @@ import {
 
 const MAX_RESULT_LENGTH = SUBAGENT_RESULT_WINDOW_MAX;
 const SUBAGENT_CUSTOM_ENTRY = "pi_work_subagent";
-
-const log = createLogger("subagent/tasks");
 
 export const SUBAGENT_CANCELLED = "Subagent cancelled";
 
@@ -305,26 +302,19 @@ export async function openSubagentChildSession(sessionId: string): Promise<Sessi
 
   const { SessionManager } = await import("@earendil-works/pi-coding-agent");
   const headerCwd = SessionManager.open(sessionFile).getHeader()?.cwd;
-  const restored = await tryResolveSubagentChildConfig({
+  const restored = tryResolveSubagentChildConfig({
     parentSessionId: ownerTask.parentSessionId,
     childSessionId: sessionId,
     subagentName: ownerTask.subagentName,
   });
   if (!restored) {
-    const { session } = await startRpcSession(
-      sessionId,
-      sessionFile,
-      headerCwd ?? process.cwd(),
-      restrictSubagentTools([...ALWAYS_ON_TOOL_NAMES]),
-      "subagent",
-      {
-        systemPromptPrefix: LEGACY_SUBAGENT_SYSTEM_PROMPT,
-        stripDefaultSystemPromptSections: true,
-      },
-    );
+    const { session } = await startRpcSession(sessionId, sessionFile, headerCwd ?? process.cwd(), [], "subagent", {
+      systemPromptPrefix: LEGACY_SUBAGENT_SYSTEM_PROMPT,
+      stripDefaultSystemPromptSections: true,
+    });
     return session;
   }
-  const config = restored.config;
+  const config = restored;
   const { session } = await startRpcSession(
     sessionId,
     sessionFile,
@@ -463,23 +453,16 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
         "This subagent task has no configuration snapshot and no existing child session to recover one from.",
       );
     }
-    const restored = await resolveSubagentChildConfig({
+    const config = resolveSubagentChildConfig({
       parentSessionId: task.parentSessionId,
       childSessionId: task.reusedSessionId,
       subagentName: task.subagentName,
     });
-    if (restored.source === "recovered") {
-      log.warn("recovered a legacy subagent configuration", {
-        taskId: task.taskId,
-        childSessionId: task.reusedSessionId,
-        notes: restored.notes,
-      });
-    }
-    if (!setSubagentTaskConfigSnapshot(task.parentSessionId, task.taskId, JSON.stringify(restored.config))) {
+    if (!setSubagentTaskConfigSnapshot(task.parentSessionId, task.taskId, JSON.stringify(config))) {
       throw new Error("This subagent task is no longer active; the recovered configuration was not applied.");
     }
-    task.config = restored.config;
-    return restored.config;
+    task.config = config;
+    return config;
   };
 
   const startTask = async (task: RunningTask) => {
@@ -724,6 +707,7 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
 
     const snapshotJson = getSubagentSessionConfigSnapshot(input.parentSessionId, input.childSessionId);
     const config = parseSubagentConfigSnapshot(snapshotJson);
+    if (!config) refuseLegacySubagentRestore(input.childSessionId);
     const latestRow = rows[0];
     return createManagedTask({
       parentSessionId: input.parentSessionId,

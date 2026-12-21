@@ -8,9 +8,9 @@ import { cacheSessionPath } from "@/lib/server/sessions/reader";
 import { deleteSession } from "@/lib/server/sessions/mutations";
 import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
-describe("session default tool set", () => {
+describe("always-on tool set", () => {
   it("opens the always-on tool set when no execution selection is given", async () => {
-    createSandbox("pi-work-cwd-tools-default-");
+    createSandbox("pi-work-always-on-tools-");
     expect(ALWAYS_ON_TOOL_NAMES).toEqual([
       "bash",
       "powershell",

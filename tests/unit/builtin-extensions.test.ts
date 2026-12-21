@@ -8,6 +8,7 @@ import {
   type RegisteredToolDefinition,
 } from "@/lib/server/builtin-extensions";
 import { PI_WORK_UI_TOOL_GUIDELINES, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
+import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import type { ToolInfo } from "@/lib/shared/types";
 import { WEB_SEARCH_PROMPT_GUIDELINES, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
 
@@ -70,9 +71,12 @@ const WEB_SEARCH_TOOL: ToolInfo = {
   exposure: "deferred",
 };
 
-function toolSearchHarness(tools: ToolInfo[], active: string[], visualReplies = true) {
+function toolSearchHarness(tools: ToolInfo[], active: string[], visualReplies?: boolean) {
   const fake = fakeExtensionApi(tools, active);
-  for (const factory of builtinExtensionFactories({ toolSearchGuidance: { visualReplies } })) factory(fake.api);
+  const factories = builtinExtensionFactories(
+    visualReplies === undefined ? {} : { toolSearchGuidance: { visualReplies } },
+  );
+  for (const factory of factories) factory(fake.api);
   const tool = fake.registered.get("tool_search");
   if (!tool) throw new Error("tool_search was not registered");
   const execute = tool.execute as (
@@ -136,8 +140,19 @@ describe("builtin extension factories", () => {
     expect(text).toContain("### Tool guidance");
     expect(text).toContain("Search the web and return titled, sourced results with confidence fields.");
     expect(text).toContain(`- ${WEB_SEARCH_PROMPT_GUIDELINES[0]}`);
-    expect(text).not.toContain("先搜索；只抓取真正重要的少数页面");
     expect(harness.active()).toEqual(["tool_search", "read", WEB_SEARCH_TOOL_NAME]);
+  });
+
+  it("keeps the appended guidance untranslated because tool results skip the prompt translation path", async () => {
+    const guideline = WEB_SEARCH_PROMPT_GUIDELINES[0];
+    const translated = translateSystemPrompt(guideline, "zh");
+    expect(translated).not.toBe(guideline);
+
+    const harness = toolSearchHarness([WEB_SEARCH_TOOL], ["tool_search"]);
+    const text = (await harness.run({ query: "web search" })).content[0]?.text ?? "";
+
+    expect(text).toContain(`- ${guideline}`);
+    expect(text).not.toContain(translated);
   });
 
   it("keeps the no-match and limit behavior and the details shape unchanged", async () => {
@@ -206,6 +221,12 @@ describe("builtin extension factories", () => {
     expect(withoutGuidance).toContain("Call pi_work_ui list once at the start of the session before the first card");
     for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {
       expect(withoutGuidance).not.toContain(guideline);
+    }
+
+    const byDefault = toolSearchHarness([uiTool], ["tool_search"]);
+    const defaultText = (await byDefault.run({ query: "draw a card" })).content[0]?.text ?? "";
+    for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {
+      expect(defaultText).not.toContain(guideline);
     }
   });
 

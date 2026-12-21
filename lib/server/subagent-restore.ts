@@ -1,8 +1,5 @@
-import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { DEFAULT_SANDBOX_POLICY, parseSandboxPolicy } from "../shared/sandbox-policy";
-import { ALWAYS_ON_TOOL_NAMES } from "../shared/tool-selection";
+import { parseSandboxPolicy } from "../shared/sandbox-policy";
 import {
-  DEFAULT_SUBAGENT_TIMEOUT_MS,
   LEGACY_SPAWN_SUBAGENT_TOOL_NAME,
   SUBAGENT_THINKING_LEVELS,
   SUBAGENT_TOOL_NAME,
@@ -11,7 +8,6 @@ import {
 } from "../shared/subagent";
 import type { StartRpcSessionOptions } from "./rpc-manager";
 import { getSubagentSessionConfigSnapshot } from "./subagent-store";
-import { resolveSessionPath } from "./sessions/reader";
 
 export const LEGACY_SUBAGENT_SYSTEM_PROMPT =
   "You are continuing a subagent session started earlier. Its original creation-time instructions are not available;" +
@@ -22,12 +18,6 @@ export class SubagentConfigRestoreError extends Error {
     super(message);
     this.name = "SubagentConfigRestoreError";
   }
-}
-
-export interface RestoredSubagentConfig {
-  config: SubagentTaskConfigSnapshot;
-  source: "snapshot" | "recovered";
-  notes: string[];
 }
 
 export function restrictSubagentTools(tools: readonly string[]): string[] {
@@ -82,85 +72,33 @@ export function parseSubagentConfigSnapshot(json: string | null | undefined): Su
   };
 }
 
-async function recoverLegacyConfig(input: {
-  childSessionId: string;
-  subagentName: string;
-}): Promise<RestoredSubagentConfig> {
-  const tools = restrictSubagentTools([...ALWAYS_ON_TOOL_NAMES]);
-
-  const sessionFile = await resolveSessionPath(input.childSessionId);
-  if (!sessionFile) {
-    throw new SubagentConfigRestoreError(
-      `The subagent session "${input.childSessionId}" has no configuration snapshot and its session file is gone,` +
-        " so its creation-time settings cannot be restored. Start a new task instead.",
-    );
-  }
-
-  const sessionManager = SessionManager.open(sessionFile);
-  const header = sessionManager.getHeader();
-  const context = sessionManager.buildSessionContext();
-  if (!context.model) {
-    throw new SubagentConfigRestoreError(
-      `The subagent session "${input.childSessionId}" has no configuration snapshot and no recorded model,` +
-        " so it cannot be continued without guessing which model to use. Start a new task instead.",
-    );
-  }
-
-  const cwd = header?.cwd?.trim();
-  if (!cwd) {
-    throw new SubagentConfigRestoreError(
-      `The subagent session "${input.childSessionId}" has no configuration snapshot and its session header records` +
-        " no working directory, so it cannot be continued in the project it was created for. Start a new task instead.",
-    );
-  }
-
-  const notes: string[] = [
-    "This child session predates configuration snapshots: its model and working directory were recovered from the" +
-      " persisted session, its tools were re-declared from the always-on list without the subagent tool, and its" +
-      " original system prompt and runtime limit were not recoverable.",
-  ];
-  if (!isThinkingLevel(context.thinkingLevel)) {
-    notes.push(`The recorded thinking level was not recognised; "off" is used.`);
-  }
-
-  return {
-    config: {
-      subagentName: input.subagentName,
-      cwd,
-      model: context.model,
-      thinkingLevel: isThinkingLevel(context.thinkingLevel) ? context.thinkingLevel : "off",
-      sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
-      tools,
-      systemPrompt: { kind: "prefix", text: LEGACY_SUBAGENT_SYSTEM_PROMPT },
-      timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
-    },
-    source: "recovered",
-    notes,
-  };
+export function refuseLegacySubagentRestore(childSessionId: string): never {
+  throw new SubagentConfigRestoreError(
+    `The subagent session "${childSessionId}" has no configuration snapshot and its recorded tool selection is no` +
+      " longer read, so the restricted tool set it was created with cannot be recovered." +
+      " Refusing to reopen it with today's defaults; start a new task instead.",
+  );
 }
 
-export async function resolveSubagentChildConfig(input: {
+export function resolveSubagentChildConfig(input: {
   parentSessionId: string;
   childSessionId: string;
   subagentName: string;
-}): Promise<RestoredSubagentConfig> {
+}): SubagentTaskConfigSnapshot {
   const snapshot = parseSubagentConfigSnapshot(
     getSubagentSessionConfigSnapshot(input.parentSessionId, input.childSessionId),
   );
-  if (snapshot) return { config: snapshot, source: "snapshot", notes: [] };
-  return recoverLegacyConfig({
-    childSessionId: input.childSessionId,
-    subagentName: input.subagentName,
-  });
+  if (!snapshot) refuseLegacySubagentRestore(input.childSessionId);
+  return snapshot;
 }
 
-export async function tryResolveSubagentChildConfig(input: {
+export function tryResolveSubagentChildConfig(input: {
   parentSessionId: string;
   childSessionId: string;
   subagentName: string;
-}): Promise<RestoredSubagentConfig | null> {
+}): SubagentTaskConfigSnapshot | null {
   try {
-    return await resolveSubagentChildConfig(input);
+    return resolveSubagentChildConfig(input);
   } catch (error) {
     if (error instanceof SubagentConfigRestoreError) return null;
     throw error;

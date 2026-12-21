@@ -8,6 +8,7 @@ function fakeSession(
   allTools: Array<{ name: string; exposure?: string }>,
   source: "user" | "subagent",
   activeToolNames: string[] = [],
+  allowedToolNames?: readonly string[],
 ) {
   let active: string[] = [...activeToolNames];
   const inner = {
@@ -31,7 +32,9 @@ function fakeSession(
     },
   } as unknown as AgentSessionLike;
   return {
-    wrapper: new AgentSessionWrapper(inner, source, null),
+    wrapper: new AgentSessionWrapper(inner, source, null, undefined, {
+      ...(allowedToolNames ? { allowedToolNames } : {}),
+    }),
     active: () => active,
   };
 }
@@ -60,7 +63,7 @@ describe("deferred web tools", () => {
     expect(active()).toEqual(["read", WEB_SEARCH_TOOL_NAME]);
   });
 
-  it("round-trips web tools through the subagent config snapshot into the child start options", () => {
+  it("keeps legacy on-demand profile tools in the child allowlist without declaring them", () => {
     const snapshot = parseSubagentConfigSnapshot(
       JSON.stringify({
         subagentName: "implementer",
@@ -81,6 +84,32 @@ describe("deferred web tools", () => {
     const options = subagentChildSessionStartOptions(snapshot, "parent-session");
 
     expect(options.allowedToolNames).toEqual([WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME, "read"]);
+    expect(options.allowedToolNames).not.toContain("tool_search");
     expect(options.systemPromptOverride).toBe("You search the web.");
+
+    const { wrapper, active } = fakeSession(
+      [{ name: "read" }, { name: "edit" }, ...WEB_TOOLS],
+      "subagent",
+      [],
+      options.allowedToolNames,
+    );
+    wrapper.setToolSelection("all");
+    wrapper.applyActiveTools();
+
+    expect(active()).toEqual(["read"]);
+  });
+
+  it("declares exactly the profile's always-on tools and drops a loaded tool outside the allowlist", () => {
+    const { wrapper, active } = fakeSession(
+      [{ name: "read" }, { name: "edit" }, ...WEB_TOOLS],
+      "subagent",
+      ["read", WEB_SEARCH_TOOL_NAME],
+      ["read", "edit"],
+    );
+
+    wrapper.setToolSelection(["read", "edit"]);
+    wrapper.applyActiveTools();
+
+    expect(active()).toEqual(["read", "edit"]);
   });
 });
