@@ -21,12 +21,10 @@ import { CollapsiblePanel } from "../ui/CollapsiblePanel";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { SendModeActions } from "./SendModeActions";
 import { formatSkillMessage, parseSlashPrefix, type SlashResource } from "@/lib/shared/slash-commands";
-import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
 import type { ContextUsage, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import { useImageAttachments } from "./chat-input/hooks/useImageAttachments";
 import { useInputHistory } from "./chat-input/hooks/useInputHistory";
-import { useToolsDropdown } from "./chat-input/hooks/useToolsDropdown";
 import { useSlashMenu } from "./chat-input/hooks/useSlashMenu";
 import { useFileMentionMenu } from "./chat-input/hooks/useFileMentionMenu";
 import { BottomToolbar } from "./chat-input/BottomToolbar";
@@ -68,13 +66,7 @@ interface Props {
     cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
   }[];
   onModelChange?: (provider: string, modelId: string) => void;
-  toolSelection?: ToolSelection;
-  onToolSelectionChange?: (selection: ToolSelection) => void;
   executionReadOnly?: boolean;
-  availableTools?: ToolInfo[];
-  toolsLoading?: boolean;
-  toolsError?: string | null;
-  onEnsureAvailableTools?: () => Promise<void>;
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
   onThinkingLevelChange?: (level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") => void;
   availableThinkingLevels?: string[] | null;
@@ -127,13 +119,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     modelIcons,
     modelList,
     onModelChange,
-    toolSelection = "all",
-    onToolSelectionChange,
     executionReadOnly = false,
-    availableTools = [],
-    toolsLoading = false,
-    toolsError = null,
-    onEnsureAvailableTools,
     thinkingLevel,
     onThinkingLevelChange,
     availableThinkingLevels,
@@ -233,9 +219,6 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     },
     [cwd, slashMenu, setSlashMenuOpen, syncSlashMenuForEdit, syncFileMentionMenuForEdit],
   );
-
-  const { toolDropdownOpen, customExpanded, toolDropdownRef, setToolDropdownOpen, toggleCustomExpanded } =
-    useToolsDropdown();
 
   const fillDraft = useCallback(
     (text: string) => {
@@ -959,18 +942,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
             onThinkingLevelChange={onThinkingLevelChange}
             availableThinkingLevels={availableThinkingLevels}
             thinkingLevelMap={thinkingLevelMap}
-            toolSelection={toolSelection ?? "all"}
-            availableTools={availableTools ?? []}
-            toolsLoading={toolsLoading ?? false}
-            toolsError={toolsError ?? null}
-            toolDropdownRef={toolDropdownRef}
-            toolDropdownOpen={toolDropdownOpen}
-            setToolDropdownOpen={setToolDropdownOpen}
-            onToolSelectionChange={onToolSelectionChange}
             executionReadOnly={executionReadOnly}
-            onEnsureAvailableTools={onEnsureAvailableTools}
-            customExpanded={customExpanded}
-            toggleCustomExpanded={() => toggleCustomExpanded(() => onEnsureAvailableTools?.())}
             showNotifyPicker={showNotifyPicker}
             notifyChannelId={notifyChannelId}
             onNotifyChannelChange={onNotifyChannelChange}

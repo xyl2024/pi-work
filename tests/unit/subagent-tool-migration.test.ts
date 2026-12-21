@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Value } from "typebox/value";
@@ -12,7 +12,6 @@ import {
 import { SubagentParams, subagentTool, subagentToolGuidelines } from "@/lib/server/subagent-tool";
 import { BUILTIN_SUBAGENT_SEEDS } from "@/lib/server/subagent-profiles";
 import { DEFAULT_SUBAGENT_BOT, type SubagentProfile, type SubagentProfileInput } from "@/lib/shared/subagent";
-import { readSessionToolSelection } from "@/lib/server/session-tools-config";
 import { parseChannelToolSelection, readStoredToolSelection } from "@/lib/shared/channel-execution-config";
 
 let dir: string;
@@ -151,23 +150,6 @@ describe("stored tool selections migrate on load", () => {
     expect(migrateToolNames(["read", "spawn_subagent", "bash"])).toEqual(["read", "subagent", "bash"]);
     expect(migrateToolNames(["spawn_subagent", "subagent"])).toEqual(["subagent"]);
     expect(migrateToolNames(migrateToolNames(["spawn_subagent"]))).toEqual(["subagent"]);
-  });
-
-  it("migrates a session sidecar written before the rename", () => {
-    const sidecarDir = join(dir, "session-tools");
-    mkdirSync(sidecarDir, { recursive: true });
-    writeFileSync(
-      join(sidecarDir, "session-abc.json"),
-      JSON.stringify({ selection: ["read", "spawn_subagent"], updatedAt: "2025-01-01T00:00:00Z" }),
-      "utf8",
-    );
-    expect(readSessionToolSelection("session-abc")).toEqual(["read", "subagent"]);
-  });
-
-  it("migrates a cwd default written before the rename", async () => {
-    writeFileSync(join(dir, "cwd-tools.json"), JSON.stringify({ "/tmp/work": ["spawn_subagent", "read"] }), "utf8");
-    const { readCwdToolSelection } = await import("@/lib/server/cwd-tools-config");
-    expect(readCwdToolSelection("/tmp/work")).toEqual(["subagent", "read"]);
   });
 
   it("migrates a channel selection written before the rename", () => {

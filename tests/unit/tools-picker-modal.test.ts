@@ -36,7 +36,7 @@ afterEach(async () => {
   container.remove();
 });
 
-describe("session tools picker", () => {
+describe("tools picker modal", () => {
   it("lists codemode from the dynamic catalog and toggles it on", async () => {
     const onToggleTool = vi.fn();
     act(() => {

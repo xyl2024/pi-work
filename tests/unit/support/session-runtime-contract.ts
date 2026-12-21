@@ -7,7 +7,8 @@ import type { GateOutcome, PermissionGateRequest } from "@/lib/server/interactio
 import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
-import { readSessionToolSelection } from "@/lib/server/session-tools-config";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { readSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { createSubagentTaskManager, setSubagentTaskManagerForTests } from "@/lib/server/subagent-tasks";
 import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./subagent-runtime";
@@ -561,10 +562,11 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       ]);
     });
 
-    it("writes the tool selection where a fresh reader finds it", async () => {
+    it("does not write a session-tools sidecar when the tool selection changes", async () => {
       const { runtime } = await take();
       await runtime.send({ type: "set_tools", toolNames: ["read"] });
-      expect(readSessionToolSelection(runtime.sessionId)).toEqual(["read"]);
+      const sidecar = join(process.env.PI_WORK_DATA_DIR!, "session-tools", `${runtime.sessionId}.json`);
+      expect(existsSync(sidecar)).toBe(false);
     });
 
     it("keeps an active deferred tool while recalculating the declarable tools", async () => {

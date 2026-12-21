@@ -1,4 +1,4 @@
-import type { AgentMessage, SessionTreeNode, ToolInfo, ToolSelection, ToolResultMessage } from "./types";
+import type { AgentMessage, SessionTreeNode, ToolSelection, ToolResultMessage } from "./types";
 import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
@@ -226,7 +226,6 @@ export interface SessionUiPublish {
   agentRunning: boolean;
   currentModel: { provider: string; modelId: string } | null;
   thinkingLevel: string;
-  toolNames: string[];
   mainSessionMessages: AgentMessage[];
 }
 
@@ -235,8 +234,6 @@ export interface SessionUiPublishSources {
   sessionStats: SessionStats;
   isStreaming: boolean;
   diskTree: SessionTreeNode[];
-  toolSelection: ToolSelection;
-  availableTools: ToolInfo[];
   isNew: boolean;
   newSessionModel: { provider: string; modelId: string } | null;
   sessionModel: { provider: string; modelId: string } | null;
@@ -259,8 +256,6 @@ export function deriveSessionUiPublish(
     agentRunning: state.agentRunning,
     currentModel: sources.isNew ? sources.newSessionModel : sources.sessionModel,
     thinkingLevel: state.thinkingLevel,
-    toolNames:
-      sources.toolSelection === "all" ? sources.availableTools.map((tool) => tool.name) : sources.toolSelection,
     mainSessionMessages: state.messages,
   };
 }

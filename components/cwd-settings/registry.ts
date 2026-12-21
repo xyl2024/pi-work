@@ -2,7 +2,7 @@ import type { IconName } from "@/components/ui/icons";
 
 export type CwdSettingsGroupId = "sessions" | "cwd";
 
-export type CwdSettingsSectionId = "sessions" | "tools" | "alias" | "icon" | "memory";
+export type CwdSettingsSectionId = "sessions" | "alias" | "icon" | "memory";
 
 export interface CwdSettingsGroupSpec {
   id: CwdSettingsGroupId;
@@ -23,7 +23,6 @@ export const CWD_SETTINGS_GROUPS: readonly CwdSettingsGroupSpec[] = [
 
 export const CWD_SETTINGS_SECTIONS: readonly CwdSettingsSectionSpec[] = [
   { id: "sessions", labelKey: "View more sessions", group: "sessions", icon: "conversationTree" },
-  { id: "tools", labelKey: "Default tools", group: "cwd", icon: "tool" },
   { id: "alias", labelKey: "Project alias", group: "cwd", icon: "edit" },
   { id: "icon", labelKey: "Custom icon", group: "cwd", icon: "palette" },
   { id: "memory", labelKey: "Memory", group: "cwd", icon: "sparkle" },

@@ -7,6 +7,7 @@ import {
 } from "../shared/subagent";
 
 import type { SubagentTaskOrigin } from "../shared/types";
+import { ALWAYS_ON_TOOL_NAMES } from "../shared/tool-selection";
 import { MAX_CONCURRENT_SUBAGENT_RUNS } from "../shared/types";
 import {
   runTurn,
@@ -26,7 +27,6 @@ import { createLogger } from "./logger";
 import { reconcileLeftoverSubagentTasksOnce } from "./subagent-startup";
 import {
   LEGACY_SUBAGENT_SYSTEM_PROMPT,
-  legacySubagentToolsOrThrow,
   parseSubagentConfigSnapshot,
   resolveSubagentChildConfig,
   restrictSubagentTools,
@@ -311,11 +311,17 @@ export async function openSubagentChildSession(sessionId: string): Promise<Sessi
     subagentName: ownerTask.subagentName,
   });
   if (!restored) {
-    const { session } = await startRpcSession(sessionId, sessionFile, headerCwd ?? process.cwd(), [], "subagent", {
-      systemPromptPrefix: LEGACY_SUBAGENT_SYSTEM_PROMPT,
-      stripDefaultSystemPromptSections: true,
-      persistToolSelection: false,
-    });
+    const { session } = await startRpcSession(
+      sessionId,
+      sessionFile,
+      headerCwd ?? process.cwd(),
+      restrictSubagentTools([...ALWAYS_ON_TOOL_NAMES]),
+      "subagent",
+      {
+        systemPromptPrefix: LEGACY_SUBAGENT_SYSTEM_PROMPT,
+        stripDefaultSystemPromptSections: true,
+      },
+    );
     return session;
   }
   const config = restored.config;
@@ -718,9 +724,6 @@ export function createSubagentTaskManager(deps: SubagentTaskManagerDeps): Subage
 
     const snapshotJson = getSubagentSessionConfigSnapshot(input.parentSessionId, input.childSessionId);
     const config = parseSubagentConfigSnapshot(snapshotJson);
-    if (!config) {
-      legacySubagentToolsOrThrow(input.childSessionId);
-    }
     const latestRow = rows[0];
     return createManagedTask({
       parentSessionId: input.parentSessionId,

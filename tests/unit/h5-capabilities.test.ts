@@ -45,8 +45,6 @@ describe("h5 unsupported capabilities", () => {
     const source = createH5SessionSource(h5Port());
 
     expect(source.selectThinkingLevel).toBeUndefined();
-    expect(source.selectTools).toBeUndefined();
-    expect(source.ensureTools).toBeUndefined();
     expect(source.setSandboxMode).toBeUndefined();
     expect(source.navigate).toBeUndefined();
     expect(source.compact).toBeUndefined();

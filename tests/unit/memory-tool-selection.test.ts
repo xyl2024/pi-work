@@ -1,10 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createSandbox, type Sandbox } from "./sandbox";
 import { agentToolDenylist } from "@/lib/server/agent-tool-denylist";
 import { loadMemoryPromptBlock } from "@/lib/server/memory-injection";
-import { readSessionToolSelection, writeSessionToolSelection } from "@/lib/server/session-tools-config";
 import { restrictSubagentTools, subagentChildSessionStartOptions } from "@/lib/server/subagent-restore";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { serializeMemoryNote } from "@/lib/shared/memory-note";
@@ -13,6 +12,7 @@ import {
   declarableToolNames,
   expandToolSelection,
   isToolChecklistRowChecked,
+  mergeActiveToolNames,
   toggleSelectionEntry,
 } from "@/lib/shared/tool-selection";
 
@@ -73,7 +73,7 @@ describe("a custom tool in the catalog", () => {
   });
 });
 
-describe("memory in a session tool set", () => {
+describe("memory in a tool selection", () => {
   it("is checked when the session runs all tools", () => {
     expect(isToolChecklistRowChecked(rowOf("memory"), new Set(ALL_NAMES), ALL_NAMES)).toBe(true);
   });
@@ -103,23 +103,21 @@ describe("memory in a session tool set", () => {
   });
 });
 
-describe("memory in the session sidecar", () => {
-  it("keeps a selection without memory and injects the memory block anyway", () => {
+describe("memory in a unified tool set", () => {
+  it("injects the memory block regardless of the declared tool selection", () => {
     const sandbox = createSandbox("pi-work-memory-selection-");
     seedMemory(sandbox, ["用户偏好中文"]);
-
-    expect(writeSessionToolSelection("memory-selection-0001", ["read", "bash"])).toBe(true);
-    expect(readSessionToolSelection("memory-selection-0001")).toEqual(["read", "bash"]);
 
     const block = loadMemoryPromptBlock(true, "/work/plain");
     expect(block).toContain("- 用户偏好中文 — 用户偏好中文 (machine, 2026-12-06)");
   });
 
-  it("stores memory as an ordinary member of the selection", () => {
-    createSandbox("pi-work-memory-selection-");
+  it("stays out of the declared set even when a selection names it", () => {
+    expect(mergeActiveToolNames(["read", "memory"], CATALOG, [])).toEqual(["read"]);
+  });
 
-    expect(writeSessionToolSelection("memory-selection-0002", ["read", "memory"])).toBe(true);
-    expect(readSessionToolSelection("memory-selection-0002")).toEqual(["read", "memory"]);
+  it("stays active once it was loaded on demand", () => {
+    expect(mergeActiveToolNames(["read"], CATALOG, ["read", "memory"])).toEqual(["read", "memory"]);
   });
 });
 
@@ -144,18 +142,5 @@ describe("memory in a subagent profile tool set", () => {
       "read",
       "memory",
     ]);
-  });
-});
-
-describe("memory in the cwd default tool set", () => {
-  it("stores and reads back memory", async () => {
-    const sandbox = createSandbox("pi-work-memory-cwd-tools-");
-    vi.resetModules();
-    const { readCwdToolSelection, writeCwdToolSelection } = await import("@/lib/server/cwd-tools-config");
-    const cwd = join(sandbox.root, "project");
-    mkdirSync(cwd, { recursive: true });
-
-    expect(writeCwdToolSelection(cwd, ["read", "memory"])).toEqual(["read", "memory"]);
-    expect(readCwdToolSelection(cwd)).toEqual(["read", "memory"]);
   });
 });

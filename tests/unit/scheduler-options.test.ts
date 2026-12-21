@@ -6,6 +6,7 @@ import {
   type SchedulerCatalogDeps,
   type SchedulerModelCatalog,
 } from "@/lib/server/scheduler/options";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 
 const models: SchedulerModelCatalog = {
   available: [{ provider: "anthropic", id: "claude-sonnet", name: "Claude Sonnet" }],
@@ -19,7 +20,6 @@ const deps = (overrides: SchedulerCatalogDeps = {}): SchedulerCatalogDeps => ({
     { name: "read", description: "read a file" },
     { name: "bash", description: null },
   ],
-  readCwdToolSelection: () => ["read", "bash"],
   readAllowedRoots: async () => new Set(["/srv/two", "/srv/one"]),
   ...overrides,
 });
@@ -56,18 +56,20 @@ describe("readModelCatalog", () => {
 });
 
 describe("readWorkspaceCatalog", () => {
-  it("允许目录排好序，每个目录带上默认工具集", async () => {
+  it("允许目录排好序，每个目录都带常驻清单作为默认工具集", async () => {
     const catalog = await readWorkspaceCatalog(deps());
 
     expect(catalog.roots.map((root) => root.path)).toEqual(["/srv/one", "/srv/two"]);
-    expect(catalog.roots[0].defaultTools).toEqual(["read", "bash"]);
+    expect(catalog.roots[0].defaultTools).toEqual([...ALWAYS_ON_TOOL_NAMES]);
   });
 
   it("只有与服务端 cwd 相同的目录被标成 isServerCwd", async () => {
     const catalog = await readWorkspaceCatalog(deps({ readAllowedRoots: async () => new Set([process.cwd()]) }));
 
     expect(catalog.serverCwd).toBe(process.cwd());
-    expect(catalog.roots).toEqual([{ path: process.cwd(), defaultTools: ["read", "bash"], isServerCwd: true }]);
+    expect(catalog.roots).toEqual([
+      { path: process.cwd(), defaultTools: [...ALWAYS_ON_TOOL_NAMES], isServerCwd: true },
+    ]);
   });
 
   it("没有允许目录时返回空列表但保留 serverCwd", async () => {
@@ -77,13 +79,13 @@ describe("readWorkspaceCatalog", () => {
     expect(catalog.roots).toEqual([]);
   });
 
-  it("按目录取默认工具集，而不是固定一份", async () => {
-    const catalog = await readWorkspaceCatalog(
-      deps({ readCwdToolSelection: (cwd) => (cwd === "/srv/one" ? ["read"] : "all") }),
-    );
+  it("每个允许目录的默认工具集都是同一份常驻清单", async () => {
+    const catalog = await readWorkspaceCatalog(deps());
 
-    expect(catalog.roots.find((root) => root.path === "/srv/one")?.defaultTools).toEqual(["read"]);
-    expect(catalog.roots.find((root) => root.path === "/srv/two")?.defaultTools).toBe("all");
+    expect(catalog.roots.map((root) => root.defaultTools)).toEqual([
+      [...ALWAYS_ON_TOOL_NAMES],
+      [...ALWAYS_ON_TOOL_NAMES],
+    ]);
   });
 });
 

@@ -44,7 +44,6 @@ export interface AgentHostSessionOptions {
   systemPromptPrefix?: string;
   systemPromptOverride?: string;
   stripDefaultSystemPromptSections?: boolean;
-  persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;

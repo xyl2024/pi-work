@@ -19,7 +19,6 @@ const INITIAL: SessionUiState = {
   agentRunning: false,
   currentModel: null,
   thinkingLevel: "off",
-  toolNames: [],
   mainSessionMessages: [],
 };
 

@@ -7,9 +7,7 @@ import type {
   CompactionPoint,
   SessionInfo,
   SystemPromptChange,
-  ToolInfo,
   ToolResultMessage,
-  ToolSelection,
 } from "@/lib/shared/types";
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
@@ -71,10 +69,6 @@ export interface DesktopSessionSnapshot {
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   executionOwnership: ExecutionOwnership;
-  toolSelection: ToolSelection;
-  availableTools: ToolInfo[];
-  toolsLoading: boolean;
-  toolsError: string | null;
   userMessageHistory: string[];
   suggestedPrompt: string | null;
   subagentRefreshKey: number;
@@ -126,10 +120,6 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     sandboxPolicy: input.sandboxPolicy,
     isBackgroundSession: input.isBackgroundSession,
     executionOwnership: input.executionOwnership,
-    toolSelection: input.toolSelection,
-    availableTools: input.availableTools,
-    toolsLoading: input.toolsLoading,
-    toolsError: input.toolsError,
     userMessageHistory: input.userMessageHistory,
     suggestedPrompt: input.suggestedPrompt,
     subagentRefreshKey: input.subagentRefreshKey,
@@ -151,8 +141,6 @@ export interface DesktopSessionPort {
   answerAskUserQuestions(toolCallId: string, answers: AskUserQuestionAnswer[]): Promise<void>;
   setModel(model: SessionSourceModelRef): Promise<void>;
   setThinkingLevel(level: ThinkingLevelOption): Promise<void>;
-  setTools(selection: ToolSelection): Promise<void>;
-  ensureTools(): Promise<void>;
   setSandboxMode(mode: SandboxMode): Promise<void>;
   navigate(entryId: string | null): Promise<void>;
   compact(): Promise<void>;
@@ -211,13 +199,6 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
     },
     async selectThinkingLevel(level) {
       await settle(() => port.setThinkingLevel(level));
-    },
-    async selectTools(selection) {
-      if (sessionExecutionIsCallerOwned(getState())) return;
-      await settle(() => port.setTools(selection));
-    },
-    async ensureTools() {
-      await settle(() => port.ensureTools());
     },
     async setSandboxMode(mode) {
       if (sessionExecutionIsCallerOwned(getState())) return;
@@ -284,10 +265,6 @@ function desktopSessionSnapshot(
     sandboxPolicy: agent.sandboxPolicy,
     isBackgroundSession: agent.isBackgroundSession,
     executionOwnership: agent.executionOwnership,
-    toolSelection: agent.toolSelection,
-    availableTools: agent.availableTools,
-    toolsLoading: agent.toolsLoading,
-    toolsError: agent.toolsError,
     userMessageHistory: agent.userMessageHistory,
     suggestedPrompt: suggestedPrompt,
     subagentRefreshKey: agent.subagentRefreshKey,
@@ -393,12 +370,6 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
       },
       async setThinkingLevel(level) {
         await agentRef.current.handleThinkingLevelChange(level);
-      },
-      async setTools(selection) {
-        await agentRef.current.handleToolSelectionChange(selection);
-      },
-      async ensureTools() {
-        await agentRef.current.ensureAvailableTools();
       },
       async setSandboxMode(mode) {
         await agentRef.current.handleSandboxModeChange(mode);

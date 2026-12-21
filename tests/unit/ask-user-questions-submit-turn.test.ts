@@ -56,7 +56,6 @@ function stubFetch({ failCommand = false }: { failCommand?: boolean } = {}) {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/models") return Response.json({ models: {} });
-      if (url.startsWith("/api/cwd-tools")) return Response.json({ selection: "all" });
       if (url === "/api/sessions/s1") {
         return Response.json({
           sessionId: "s1",

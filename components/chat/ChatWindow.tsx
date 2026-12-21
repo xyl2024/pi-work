@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronUp } from "lucide-react";
-import type { AgentMessage, SessionInfo, SystemPromptChange, ToolSelection } from "@/lib/shared/types";
+import type { AgentMessage, SessionInfo, SystemPromptChange } from "@/lib/shared/types";
 import { systemPromptBatchesFromChange, type LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type { SessionSource, SessionSourceImage } from "@/lib/shared/session-source";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
@@ -211,10 +211,6 @@ function ChatWindowContent({
     sandboxPolicy,
     isBackgroundSession,
     executionOwnership,
-    toolSelection,
-    availableTools,
-    toolsLoading,
-    toolsError,
     userMessageHistory,
     suggestedPrompt,
     subagentRefreshKey,
@@ -282,19 +278,6 @@ function ChatWindowContent({
   );
   const handleSandboxModeChange = useMemo(
     () => (source.setSandboxMode ? (mode: SandboxMode) => source.setSandboxMode?.(mode) : undefined),
-    [source],
-  );
-  const handleToolSelectionChange = useMemo(
-    () => (source.selectTools ? (selection: ToolSelection) => source.selectTools?.(selection) : undefined),
-    [source],
-  );
-  const ensureAvailableTools = useMemo(
-    () =>
-      source.ensureTools
-        ? async () => {
-            await source.ensureTools?.();
-          }
-        : undefined,
     [source],
   );
   const handleCompact = useMemo(
@@ -1018,13 +1001,7 @@ function ChatWindowContent({
         modelIcons={modelIcons}
         modelList={modelList}
         onModelChange={handleModelChange}
-        toolSelection={toolSelection}
-        availableTools={availableTools}
-        toolsLoading={toolsLoading}
-        toolsError={toolsError}
-        onToolSelectionChange={handleToolSelectionChange}
         executionReadOnly={executionReadOnly}
-        onEnsureAvailableTools={ensureAvailableTools}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
         sandboxPolicy={sandboxPolicy}
