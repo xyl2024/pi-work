@@ -7,6 +7,7 @@ import { promptInjectionSectionName, type PromptInjectionDisplay } from "../../s
 import type { ResolvedSandboxPolicy } from "../sandbox/policy";
 import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
 import { translateSystemPrompt, type PromptLanguage } from "../system-prompt-i18n";
+import { isAlwaysOnToolName } from "../../shared/tool-selection";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "../web-tool-guidance";
 import {
   formatSkillsSection,
@@ -120,7 +121,8 @@ function addendumSegments(input: SystemPromptRenderInput): RawSegment[] {
 
 export function renderSystemPrompt(input: SystemPromptRenderInput): SystemPromptRenderResult {
   const language = input.language ?? "en";
-  const declaredTools = input.tools.filter((name) => !(input.hiddenTools ?? []).includes(name));
+  const hidden = new Set(input.hiddenTools ?? []);
+  const declaredTools = input.tools.filter((name) => isAlwaysOnToolName(name) && !hidden.has(name));
   const segments: RawSegment[] = [];
   const injectionSegments: RawSegment[] = (input.injections ?? []).map((injection) => ({
     ...rawSegment(injection.id, injection.text, injection.label),

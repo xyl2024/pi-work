@@ -89,6 +89,9 @@ describe("agent get_tools schema (API)", () => {
         expect(parameters, `${tool.name} schema is not mixed with active state`).not.toHaveProperty("active");
         expect(parameters, `${tool.name} schema is not mixed with the tool name`).not.toHaveProperty("name");
       }
+      expect(namesOf(tools)).not.toContain("web_search");
+      expect(namesOf(tools)).not.toContain("celebrate");
+      expect(namesOf(tools)).not.toContain("pi_work_ui");
       const bash = tools.find((tool) => tool.name === "bash");
       expect(bash?.active).toBe(true);
       expect(bash?.parameters).toMatchObject({

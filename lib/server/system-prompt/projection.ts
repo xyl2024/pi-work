@@ -10,10 +10,6 @@ type ProjectableSystemMessage = {
   [key: string]: unknown;
 };
 
-export function declaredPromptToolNames<M extends { role: string }>(messages: readonly M[]): string[] {
-  return getCurrentTools(messages).map((tool) => tool.name);
-}
-
 export function projectSystemPromptMessages<M extends { role: string }>(
   messages: readonly M[],
   systemPrompt: string,

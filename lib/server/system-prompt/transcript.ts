@@ -32,21 +32,30 @@ function piDocsPackageRoot(): string {
   return resolved;
 }
 
+export function renderToolPromptEntry(
+  name: string,
+  guidance: ToolGuidanceOptions,
+  heading = `## ${name}`,
+): string | null {
+  const contribution = toolPromptContribution(name);
+  if (!contribution?.snippet) return null;
+  const lines = [heading, "", contribution.snippet];
+  const guidelines = [...contribution.guidelines, ...toolAppendedGuidelines(name, guidance)];
+  if (guidelines.length > 0) {
+    lines.push("");
+    for (const guideline of guidelines) {
+      const [first, ...rest] = guideline.split("\n");
+      lines.push(`- ${first}`, ...rest);
+    }
+  }
+  return lines.join("\n");
+}
+
 export function renderToolsSection(tools: readonly string[], guidance: ToolGuidanceOptions): string {
   const blocks: string[] = [];
   for (const name of tools) {
-    const contribution = toolPromptContribution(name);
-    if (!contribution?.snippet) continue;
-    const lines = [`## ${name}`, "", contribution.snippet];
-    const guidelines = [...contribution.guidelines, ...toolAppendedGuidelines(name, guidance)];
-    if (guidelines.length > 0) {
-      lines.push("");
-      for (const guideline of guidelines) {
-        const [first, ...rest] = guideline.split("\n");
-        lines.push(`- ${first}`, ...rest);
-      }
-    }
-    blocks.push(lines.join("\n"));
+    const entry = renderToolPromptEntry(name, guidance);
+    if (entry) blocks.push(entry);
   }
   const list = blocks.length > 0 ? blocks.join("\n\n") : "(none)";
   return `${list}\n\n${ADDITIONAL_TOOLS_NOTE}`;

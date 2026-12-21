@@ -115,11 +115,17 @@ describe("codemode session activation", () => {
     expect(fake.pendingToolNames()).toEqual(["mcp__late__tool"]);
   });
 
-  it("keeps deferred tools restored by the session while recalculating the selected tools", () => {
+  it("keeps deferred tools restored by the session while recalculating the selected tools", async () => {
     const fake = createFakeAgentSession({
       tools: [
         ...TOOLS,
-        { name: "mcp__notes__create", description: "Create a note", parameters: {}, exposure: "deferred" },
+        {
+          name: "mcp__notes__create",
+          description: "Create a note",
+          parameters: { type: "object", properties: { title: { type: "string" } } },
+          exposure: "deferred",
+        },
+        { name: "mcp__notes__list", description: "List notes", parameters: {}, exposure: "deferred" },
       ],
       activeToolNames: ["bash", "read", "tool_search", "mcp__notes__create"],
     });
@@ -129,5 +135,16 @@ describe("codemode session activation", () => {
     wrapper.applyActiveTools();
 
     expect(fake.activeToolNames()).toEqual(["read", "tool_search", "mcp__notes__create"]);
+    const tools = (await wrapper.send({ type: "get_tools" })) as Array<{
+      name: string;
+      active: boolean;
+      parameters?: unknown;
+    }>;
+    expect(tools.map((tool) => tool.name)).toEqual(["bash", "read", "codemode", "tool_search", "mcp__notes__create"]);
+    expect(tools.find((tool) => tool.name === "mcp__notes__create")).toMatchObject({
+      active: true,
+      parameters: { type: "object", properties: { title: { type: "string" } } },
+    });
+    expect(tools.find((tool) => tool.name === "mcp__notes__list")).toBeUndefined();
   });
 });
