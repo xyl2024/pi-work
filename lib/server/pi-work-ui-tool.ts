@@ -97,8 +97,10 @@ export const piWorkUiTool = defineTool<typeof PiWorkUiParams, PiWorkUiToolDetail
     "Render a visual reply (a chart, a card, a group of images) in the conversation as an OpenUI Lang card.",
     `Call '${PI_WORK_UI_LIST_ACTION}' once per session to see the ${PI_WORK_UI_COMPONENT_COUNT} available components, '${PI_WORK_UI_GET_SCHEMA_ACTION}' to read their signatures, then '${PI_WORK_UI_RENDER_ACTION}' with the program.`,
     "A rejected render returns the validation errors so you can fix the program and submit it again.",
+    "Search terms: visual reply, chart, diagram, card, image, render, 可视化, 图表, 卡片, 绘图.",
   ].join(" "),
   parameters: PiWorkUiParams,
+  exposure: "deferred",
   executionMode: "sequential",
   promptSnippet:
     "Draw a card or a chart in the conversation: list the components, read the schema you need, then render an OpenUI Lang program.",

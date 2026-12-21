@@ -648,6 +648,37 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       expect(probe.activeToolNames()).toEqual(["bash"]);
     });
 
+    it("declares only the always-on tools under all, even when another tool is direct", async () => {
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
+          { name: "mcp__gh__get", description: "extension tool", parameters: {}, exposure: "direct" },
+        ],
+        activeToolNames: ["bash", "read", "mcp__gh__get"],
+      });
+
+      await probe.runtime.send({ type: "set_tools", toolNames: "all" });
+
+      expect(probe.activeToolNames()).toEqual(["bash", "read"]);
+    });
+
+    it("narrows the execution config selection to the always-on list and keeps loaded on-demand tools", async () => {
+      const probe = await take({
+        tools: [
+          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
+          { name: "read", description: "read a file", parameters: {}, exposure: "model-only" },
+          { name: "codemode", description: "run a script", parameters: {}, exposure: "model-only" },
+          { name: "mcp__notes__create", description: "create a note", parameters: {}, exposure: "deferred" },
+        ],
+        activeToolNames: ["bash", "read", "codemode", "mcp__notes__create"],
+      });
+
+      await probe.runtime.send({ type: "set_tools", toolNames: ["read", "mcp__notes__create"] });
+
+      expect(probe.activeToolNames()).toEqual(["read", "mcp__notes__create"]);
+    });
+
     it("switches the sandbox mode, announces it and persists it", async () => {
       const { runtime } = await take();
       const received: SessionEvent[] = [];

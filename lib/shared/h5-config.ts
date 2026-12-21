@@ -1,4 +1,4 @@
-import { DEFAULT_CWD_TOOL_NAMES } from "./tool-selection";
+import { ALWAYS_ON_TOOL_NAMES } from "./tool-selection";
 import { migrateToolNames } from "./subagent";
 import {
   DEFAULT_SANDBOX_POLICY,
@@ -27,7 +27,7 @@ export function defaultH5Config(): H5Config {
     enabled: false,
     slug: null,
     allowedModels: null,
-    toolNames: [...DEFAULT_CWD_TOOL_NAMES],
+    toolNames: [...ALWAYS_ON_TOOL_NAMES],
     sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
     thinkingLevel: null,
   };
@@ -73,7 +73,7 @@ export function normalizeAllowedModels(raw: unknown): ModelRef[] | null {
 }
 
 function normalizeToolNames(raw: unknown): string[] {
-  if (raw === undefined || raw === null) return [...DEFAULT_CWD_TOOL_NAMES];
+  if (raw === undefined || raw === null) return [...ALWAYS_ON_TOOL_NAMES];
   return validateToolNames(raw);
 }
 

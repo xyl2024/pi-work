@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/Toast";
 import { SecondaryButton } from "@/components/settings/controls";
 import { useInstantSave } from "@/hooks/useInstantSave";
 import type { ToolSelection } from "@/lib/shared/types";
-import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import { ToolChecklist, type ToolOption } from "./ToolChecklist";
 import styles from "./ToolsSection.module.css";
 
@@ -31,7 +31,7 @@ function parseTools(body: unknown): ToolOption[] {
 function parseSelection(body: unknown): ToolSelection {
   const selection = (body as { selection?: unknown } | null)?.selection;
   if (selection === "all") return "all";
-  if (!Array.isArray(selection)) return [...DEFAULT_CWD_TOOL_NAMES];
+  if (!Array.isArray(selection)) return [...ALWAYS_ON_TOOL_NAMES];
   return selection.filter((name): name is string => typeof name === "string" && name.length > 0);
 }
 

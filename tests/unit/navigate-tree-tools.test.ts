@@ -3,11 +3,30 @@ import { AgentSessionWrapper } from "@/lib/server/rpc-manager";
 import type { AgentSessionLike } from "@/lib/server/pi-types";
 import type { ToolInfo } from "@/lib/shared/types";
 
-const SELECTED = ["read", "bash", "edit", "write", "subagent", "celebrate"];
-const ALL = [...SELECTED, "ask_user_questions", "pi_work_list_recent_sessions"];
+const SELECTED = ["read", "bash", "edit", "write", "subagent"];
+const ALL = [...SELECTED, "ask_user_questions", "celebrate", "pi_work_list_recent_sessions"];
+const EXPOSURES: Record<string, ToolInfo["exposure"]> = {
+  celebrate: "deferred",
+  pi_work_list_recent_sessions: "deferred",
+  codemode: "model-only",
+  tool_search: "model-only",
+  tool_search_loaded: "deferred",
+  mcp__notes__create: "deferred",
+  lazy_worker: "codemode",
+  secret: "hidden",
+  mcp__gh__get: "direct",
+};
 
 function toolList(extra: ToolInfo[] = []): ToolInfo[] {
-  return [...ALL.map((name) => ({ name, description: name, parameters: {} })), ...extra];
+  return [
+    ...ALL.map((name) => ({
+      name,
+      description: name,
+      parameters: {},
+      ...(EXPOSURES[name] ? { exposure: EXPOSURES[name] } : {}),
+    })),
+    ...extra,
+  ];
 }
 
 function fakeSession(options: { extraTools?: ToolInfo[]; restoredActive?: string[] } = {}) {
@@ -29,7 +48,7 @@ function fakeSession(options: { extraTools?: ToolInfo[]; restoredActive?: string
       active = [...names];
     },
     navigateTree: async () => {
-      active = [...(options.restoredActive ?? ALL)];
+      active = [...(options.restoredActive ?? SELECTED)];
       return { cancelled: false };
     },
   } as unknown as AgentSessionLike;
@@ -38,7 +57,10 @@ function fakeSession(options: { extraTools?: ToolInfo[]; restoredActive?: string
 
 describe("navigate_tree tool selection", () => {
   it("re-applies the session selection after the SDK restores tools from the branch", async () => {
-    const { wrapper, active } = fakeSession();
+    const { wrapper, active } = fakeSession({
+      extraTools: [{ name: "mcp__gh__get", description: "extension tool", parameters: {}, exposure: "direct" }],
+      restoredActive: [...SELECTED, "mcp__gh__get"],
+    });
     wrapper.setToolSelection([...SELECTED]);
 
     await wrapper.send({ type: "navigate_tree", targetId: "entry-1" });
@@ -79,8 +101,11 @@ describe("navigate_tree tool selection", () => {
 
   it("drops restored tools that are neither selected nor on-demand", async () => {
     const { wrapper, active } = fakeSession({
-      extraTools: [{ name: "secret", description: "hidden", parameters: {}, exposure: "hidden" }],
-      restoredActive: [...ALL, "secret"],
+      extraTools: [
+        { name: "secret", description: "hidden", parameters: {}, exposure: "hidden" },
+        { name: "mcp__gh__get", description: "extension tool", parameters: {}, exposure: "direct" },
+      ],
+      restoredActive: [...SELECTED, "secret", "mcp__gh__get"],
     });
     wrapper.setToolSelection(["read"]);
 

@@ -47,7 +47,7 @@ import {
 } from "@/lib/shared/sandbox-policy";
 import { parseSkillCommands } from "@/lib/shared/skill-block";
 import type { LiveSystemPromptBatch, SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
-import { DEFAULT_CWD_TOOL_NAMES } from "@/lib/shared/tool-selection";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type {
   AgentPhase,
   AgentRuntimeState,
@@ -194,7 +194,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       sameSandboxPolicy(prev, defaultNewSessionSandboxPolicy) ? prev : defaultNewSessionSandboxPolicy,
     );
   }, [isNew, defaultNewSessionSandboxPolicy]);
-  const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...DEFAULT_CWD_TOOL_NAMES]);
+  const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...ALWAYS_ON_TOOL_NAMES]);
   useEffect(() => {
     if (!isNew || !newSessionCwd) return;
     let cancelled = false;
@@ -202,7 +202,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       fetch(`/api/cwd-tools?cwd=${encodeURIComponent(newSessionCwd)}`)
         .then((res) => res.json() as Promise<{ selection?: ToolSelection | null }>)
         .then((data) => {
-          if (!cancelled) setToolSelection(data.selection ?? [...DEFAULT_CWD_TOOL_NAMES]);
+          if (!cancelled) setToolSelection(data.selection ?? [...ALWAYS_ON_TOOL_NAMES]);
         })
         .catch(() => {});
     };

@@ -1,13 +1,21 @@
 import type { ToolSelection } from "./types";
 
-export const DEFAULT_CWD_TOOL_NAMES: readonly string[] = [
+export const ALWAYS_ON_TOOL_NAMES: readonly string[] = [
   "bash",
-  "read",
-  "edit",
-  "write",
+  "powershell",
   "wait_command",
-  "pi_work_ui",
+  "read",
+  "write",
+  "edit",
+  "subagent",
+  "tool_search",
+  "codemode",
+  "ask_user_questions",
 ];
+
+export function isAlwaysOnToolName(name: string): boolean {
+  return ALWAYS_ON_TOOL_NAMES.includes(name);
+}
 
 export function expandToolPatterns(patterns: readonly string[], allToolNames: readonly string[]): string[] {
   const out: string[] = [];
@@ -151,8 +159,8 @@ export function summarizeToolSelection(
   };
 }
 
-export function isDeclarableTool(tool: { exposure?: string }): boolean {
-  return tool.exposure === undefined || tool.exposure === "direct" || tool.exposure === "model-only";
+export function isDeclarableTool(tool: { name: string; exposure?: string }): boolean {
+  return isAlwaysOnToolName(tool.name) && tool.exposure !== "hidden";
 }
 
 export function declarableToolNames(tools: readonly { name: string; exposure?: string }[]): string[] {
@@ -186,4 +194,49 @@ export function mergeActiveToolNames(
 export function expandToolSelection(selection: ToolSelection, allToolNames: readonly string[]): ToolSelection {
   if (selection === "all") return "all";
   return expandToolPatterns(selection, allToolNames);
+}
+
+interface NamedExposure {
+  name: string;
+  exposure?: string;
+}
+
+interface ExtensionToolLike {
+  definition: NamedExposure;
+}
+
+interface ExtensionLike<TTool extends ExtensionToolLike> {
+  tools: Map<string, TTool>;
+}
+
+interface ExtensionsResultLike<TTool extends ExtensionToolLike, TExtension extends ExtensionLike<TTool>> {
+  extensions: TExtension[];
+}
+
+export function rewriteToolExposure<T extends NamedExposure>(definition: T): T {
+  if (definition.exposure === "hidden" || isAlwaysOnToolName(definition.name)) return definition;
+  if (definition.exposure === "deferred") return definition;
+  return { ...definition, exposure: "deferred" };
+}
+
+export function rewriteExtensionToolExposures<
+  TTool extends ExtensionToolLike,
+  TExtension extends ExtensionLike<TTool>,
+  TResult extends ExtensionsResultLike<TTool, TExtension>,
+>(result: TResult): TResult {
+  const extensions = result.extensions.map((extension): TExtension => {
+    let changed = false;
+    const tools = new Map<string, TTool>();
+    for (const [key, tool] of extension.tools) {
+      const definition = rewriteToolExposure(tool.definition);
+      if (definition !== tool.definition) {
+        changed = true;
+        tools.set(key, { ...tool, definition });
+      } else {
+        tools.set(key, tool);
+      }
+    }
+    return changed ? { ...extension, tools } : extension;
+  });
+  return { ...result, extensions };
 }
