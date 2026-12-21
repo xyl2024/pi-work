@@ -23,7 +23,7 @@ function renderGuidelines(guidelines: readonly string[]): string {
   return guidelines
     .flatMap((guideline) => {
       const [first, ...rest] = guideline.split("\n");
-      return [`  - ${first}`, ...rest.map((line) => `  ${line}`)];
+      return [`- ${first}`, ...rest];
     })
     .join("\n");
 }
@@ -48,7 +48,9 @@ const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
 const SAMPLE_PROMPT = [
   "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
   "<tools>",
-  "- read: Read file contents",
+  "## read",
+  "",
+  "Read file contents",
   "",
   "Additional tools may be available.",
   "</tools>",
@@ -200,8 +202,8 @@ describe("translateSystemPrompt", () => {
     for (const [name, block, chineseLines] of blocks) {
       const lines = block.split("\n");
       expect(lines.length, name).toBeGreaterThan(3);
-      for (const line of lines) expect(entries.has(line.slice(2)), `${name}: ${line}`).toBe(true);
-      const expected = chineseLines.map((line) => `  ${line}`).join("\n");
+      for (const line of lines) expect(entries.has(line), `${name}: ${line}`).toBe(true);
+      const expected = chineseLines.join("\n");
       expect(translateSystemPrompt(block, "zh"), name).toBe(expected);
     }
   });

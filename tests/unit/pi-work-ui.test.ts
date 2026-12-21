@@ -72,13 +72,13 @@ describe("visual replies prompt injection", () => {
   it("adds the 4 card guidelines under the pi_work_ui tool entry when the switch is on", () => {
     const entry = toolsEntry(true);
     for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {
-      expect(entry).toContain(`  - ${guideline}`);
+      expect(entry).toContain(`- ${guideline}`);
     }
   });
 
   it("keeps the snippet and contribution guidelines but drops the card guidelines when off", () => {
     const entry = toolsEntry(false);
-    expect(entry).toContain("- pi_work_ui: Draw a card or a chart in the conversation");
+    expect(entry).toContain("## pi_work_ui\n\nDraw a card or a chart in the conversation");
     expect(entry).toContain("Call pi_work_ui list once at the start of the session before the first card");
     expect(entry).toContain("If render returns validation errors, fix the program and call render again");
     for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {

@@ -14,9 +14,9 @@ Accepted。修订 ADR-0115 的界面卡片提示块形态与 ADR-0180 的段序�
 
 ### 每个工具的内容都在它的条目下
 
-`<tools>` 段的每个工具条目以 `- name: snippet` 开头，其下每条 guideline 一行、缩进两格以 `- ` 开头；条目顺序跟随会话声明的工具集顺序。条目内部顺序固定为 snippet 行 → 贡献表 guideline → 工具附加 guideline。没有贡献 snippet 的未知工具不出现，也不贡献它的 guideline；隐藏工具（`hiddenTools`）剔除后整条内容一起消失。
+`<tools>` 段的每个工具条目以 `## name` 小标题开头，空行后是 snippet 段落；有 guideline 时再空一行，每条 guideline 一行、以 `- ` 开头（多行 guideline 的续行保持其自身缩进）。条目之间以空行分隔，条目顺序跟随会话声明的工具集顺序；条目内部顺序固定为 snippet → 贡献表 guideline → 工具附加 guideline。没有贡献 snippet 的未知工具不出现，也不贡献它的 guideline；隐藏工具（`hiddenTools`）剔除后整条内容一起消失。
 
-贡献表 `PI_WORK_TOOL_PROMPT_CONTRIBUTIONS` 保持「工具声明抄本」角色：snippet 与工具声明的 `promptGuidelines` 逐字一致，契约测试不变。新增独立的工具附加 guideline 来源 `toolAppendedGuidelines(name, options)`，按工具名返回 guideline：`ask_user_questions` 的完整准则、`subagent` 的动态指引（`subagentToolGuidelines(profiles)` 按当前配置的档案清单生成，档案清单保留嵌套子列表并整体多缩进一层）、`pi_work_ui` 的 4 条增量指引。三个追加块原来的整块常量 / 函数改为逐条来源，去掉标题行。
+贡献表 `PI_WORK_TOOL_PROMPT_CONTRIBUTIONS` 保持「工具声明抄本」角色：snippet 与工具声明的 `promptGuidelines` 逐字一致，契约测试不变。新增独立的工具附加 guideline 来源 `toolAppendedGuidelines(name, options)`，按工具名返回 guideline：`ask_user_questions` 的完整准则、`subagent` 的动态指引（`subagentToolGuidelines(profiles)` 按当前配置的档案清单生成，档案清单保留为 `subagent_name` 准则下的嵌套子列表，缩进一层）、`pi_work_ui` 的 4 条增量指引。三个追加块原来的整块常量 / 函数改为逐条来源，去掉标题行。
 
 `pi_work_ui` 的增量指引只保留 4 条：何时用卡片、OpenUI Lang 语法、一张卡优先、成功只回一行确认；与贡献表重复的 `list` 顺序与 render 自纠两条删掉。`visual_replies` 开关继续门控这 4 条：关闭时 `pi_work_ui` 条目仍列 snippet 与贡献表 guideline，只是不再附带卡片指引（工具注册、目录与开关同开同关的语义不变，见 ADR-0115）。
 

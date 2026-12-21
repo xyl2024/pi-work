@@ -306,16 +306,27 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
     const subagentGuidelines = subagentToolGuidelines(profiles);
     expect(tools).toBe(
       [
-        "- read: Read file contents",
-        "  - Use read to examine files instead of cat or sed.",
-        "- ask_user_questions: Ask the user structured multiple-choice questions; your turn ends at the questions.",
-        ...ASK_USER_QUESTIONS_TOOL_GUIDELINES.map((guideline) => `  - ${guideline}`),
-        "- subagent: Delegate a focused task to a specialized subagent, then observe, continue or cancel it.",
-        `  - ${subagentGuidelines[0]}`,
-        "  - `subagent_name` selects one of the configured subagents:",
-        "    - `explorer`: Explore the repo",
-        "    - `reviewer`: Review code",
-        ...subagentGuidelines.slice(2).map((guideline) => `  - ${guideline}`),
+        "## read",
+        "",
+        "Read file contents",
+        "",
+        "- Use read to examine files instead of cat or sed.",
+        "",
+        "## ask_user_questions",
+        "",
+        "Ask the user structured multiple-choice questions; your turn ends at the questions.",
+        "",
+        ...ASK_USER_QUESTIONS_TOOL_GUIDELINES.map((guideline) => `- ${guideline}`),
+        "",
+        "## subagent",
+        "",
+        "Delegate a focused task to a specialized subagent, then observe, continue or cancel it.",
+        "",
+        `- ${subagentGuidelines[0]}`,
+        "- `subagent_name` selects one of the configured subagents:",
+        "  - `explorer`: Explore the repo",
+        "  - `reviewer`: Review code",
+        ...subagentGuidelines.slice(2).map((guideline) => `- ${guideline}`),
         "",
         "Additional tools may be available.",
       ].join("\n"),
@@ -336,13 +347,18 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
 
     expect(tools).toBe(
       [
-        "- grep: Search file contents for patterns (respects .gitignore)",
-        "- find: Find files by glob pattern (respects .gitignore)",
+        "## grep",
+        "",
+        "Search file contents for patterns (respects .gitignore)",
+        "",
+        "## find",
+        "",
+        "Find files by glob pattern (respects .gitignore)",
         "",
         "Additional tools may be available.",
       ].join("\n"),
     );
-    expect(tools).not.toContain("\n  - ");
+    expect(tools).not.toContain("\n- ");
   });
 
   it("omits the retired spawn_subagent name without attaching subagent guidance", () => {
@@ -358,8 +374,11 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
 
     expect(tools).toBe(
       [
-        "- read: Read file contents",
-        "  - Use read to examine files instead of cat or sed.",
+        "## read",
+        "",
+        "Read file contents",
+        "",
+        "- Use read to examine files instead of cat or sed.",
         "",
         "Additional tools may be available.",
       ].join("\n"),

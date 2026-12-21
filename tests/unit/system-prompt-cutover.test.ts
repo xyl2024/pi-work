@@ -68,8 +68,8 @@ describe("request prompt rendering across the three channels", () => {
     const rendered = renderRequestSystemPrompt({ channel: "default" }, snapshot());
 
     expect(rendered.text).toContain("<tools>");
-    expect(rendered.text).toContain("- read: Read file contents");
-    expect(rendered.text).toContain("- bash: Execute bash commands (ls, grep, find, etc.)");
+    expect(rendered.text).toContain("## read\n\nRead file contents");
+    expect(rendered.text).toContain("## bash\n\nExecute bash commands (ls, grep, find, etc.)");
     expect(rendered.text).toContain("<project_context>");
     expect(rendered.text).toContain("<available_skills>");
     expect(rendered.text).toContain("<addendum>");
@@ -169,11 +169,11 @@ describe("request prompt rendering across the three channels", () => {
       }),
     );
 
-    expect(first.text).toContain("- bash:");
+    expect(first.text).toContain("## bash");
     expect(first.text).toContain("<memory>");
     expect(first.text).toContain("<cwd>\n/work/project\n</cwd>");
     expect(second.text.startsWith("NEW PREFIX\n\n")).toBe(true);
-    expect(second.text).not.toContain("- bash:");
+    expect(second.text).not.toContain("## bash");
     expect(second.text).not.toContain("<memory>");
     expect(second.text).toContain("沙箱模式：完全访问");
     expect(second.text).toContain("<cwd>\n/work/project\n</cwd>");

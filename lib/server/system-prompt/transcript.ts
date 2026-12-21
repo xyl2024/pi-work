@@ -33,19 +33,22 @@ function piDocsPackageRoot(): string {
 }
 
 export function renderToolsSection(tools: readonly string[], guidance: ToolGuidanceOptions): string {
-  const lines: string[] = [];
+  const blocks: string[] = [];
   for (const name of tools) {
     const contribution = toolPromptContribution(name);
     if (!contribution?.snippet) continue;
-    lines.push(`- ${name}: ${contribution.snippet}`);
+    const lines = [`## ${name}`, "", contribution.snippet];
     const guidelines = [...contribution.guidelines, ...toolAppendedGuidelines(name, guidance)];
-    for (const guideline of guidelines) {
-      const [first, ...rest] = guideline.split("\n");
-      lines.push(`  - ${first}`);
-      for (const line of rest) lines.push(`  ${line}`);
+    if (guidelines.length > 0) {
+      lines.push("");
+      for (const guideline of guidelines) {
+        const [first, ...rest] = guideline.split("\n");
+        lines.push(`- ${first}`, ...rest);
+      }
     }
+    blocks.push(lines.join("\n"));
   }
-  const list = lines.length > 0 ? lines.join("\n") : "(none)";
+  const list = blocks.length > 0 ? blocks.join("\n\n") : "(none)";
   return `${list}\n\n${ADDITIONAL_TOOLS_NOTE}`;
 }
 
