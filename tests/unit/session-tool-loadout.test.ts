@@ -94,6 +94,15 @@ describe("session tool loadout", () => {
     expect([...state.pending]).toEqual(["mcp__late__tool"]);
   });
 
+  it("declares exactly the allowlisted profile tools in a subagent child, adding no tool_search", () => {
+    const { session, state } = fakeSession({ active: [] });
+    const allowed = ["read", "bash"];
+
+    applySessionToolSelection(session, allowed, { allowedToolNames: allowed });
+
+    expect(state.active).toEqual(["read", "bash"]);
+  });
+
   it("skips transcript restoration when the session has no restore entry", () => {
     const { session, state } = fakeSession({ active: ["read"] });
 

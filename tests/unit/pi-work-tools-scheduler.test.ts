@@ -19,7 +19,7 @@ const MODEL_CATALOG: SchedulerModelCatalog = {
 
 const WORKSPACE_CATALOG: SchedulerWorkspaceCatalog = {
   serverCwd: "/tmp",
-  roots: [{ path: "/tmp", defaultTools: "all", isServerCwd: true }],
+  roots: [{ path: "/tmp", isServerCwd: true }],
 };
 
 const TOOL_OPTIONS: SchedulerToolOption[] = [{ name: "read", description: "read a file" }];
@@ -125,7 +125,7 @@ describe("平台能力工具的定时任务动作", () => {
 
     expect(listWorkspaces).toHaveBeenCalledTimes(1);
     expect(result.details).toMatchObject({ capability: "list_workspaces", serverCwd: "/tmp", count: 1 });
-    expect(result.content[0].text).toContain("/tmp (server cwd); default tools: all");
+    expect(result.content[0].text).toContain("/tmp (server cwd)");
   });
 
   it("list_tools 没给 cwd 时用进程工作目录，给了就用传入的", async () => {

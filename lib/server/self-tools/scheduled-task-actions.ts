@@ -334,10 +334,7 @@ export async function listModels(cap: Pick<SchedulerCapability, "listModels">): 
 
 function workspacesText(catalog: WorkspaceCatalog): string {
   if (catalog.roots.length === 0) return `No workspaces allowed. Server cwd: ${catalog.serverCwd}.`;
-  const lines = catalog.roots.map((root) => {
-    const tools = root.defaultTools === "all" ? "all" : root.defaultTools.join(", ") || "none";
-    return `${root.path}${root.isServerCwd ? " (server cwd)" : ""}; default tools: ${tools}`;
-  });
+  const lines = catalog.roots.map((root) => `${root.path}${root.isServerCwd ? " (server cwd)" : ""}`);
   return `Workspaces (${catalog.roots.length}):\n${lines.join("\n")}`;
 }
 

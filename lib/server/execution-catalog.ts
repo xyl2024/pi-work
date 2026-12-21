@@ -1,6 +1,3 @@
-import type { ToolSelection } from "@/lib/shared/types";
-import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
-
 export interface ModelCatalogOption {
   provider: string;
   id: string;
@@ -15,7 +12,6 @@ export interface ModelCatalog {
 
 export interface WorkspaceCatalogOption {
   path: string;
-  defaultTools: ToolSelection;
   isServerCwd: boolean;
 }
 
@@ -91,11 +87,7 @@ export async function readWorkspaceCatalog(deps: ExecutionCatalogDeps = {}): Pro
   const readAllowedRoots = deps.readAllowedRoots ?? readAllowedRootsFromFileAccess;
   const serverCwd = process.cwd();
   const roots = Array.from(await readAllowedRoots()).sort();
-  const options: WorkspaceCatalogOption[] = roots.map((path) => ({
-    path,
-    defaultTools: [...ALWAYS_ON_TOOL_NAMES],
-    isServerCwd: path === serverCwd,
-  }));
+  const options: WorkspaceCatalogOption[] = roots.map((path) => ({ path, isServerCwd: path === serverCwd }));
   return { serverCwd, roots: options };
 }
 

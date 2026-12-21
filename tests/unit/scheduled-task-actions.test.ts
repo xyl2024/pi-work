@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { registerChannel } from "@/lib/server/notifications/channel";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import { MAX_TEXT } from "@/lib/server/self-tools/text";
-import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type * as ActionsModule from "@/lib/server/self-tools/scheduled-task-actions";
 
 let dir: string;
@@ -210,12 +209,13 @@ describe("list_models", () => {
 });
 
 describe("list_workspaces", () => {
-  it("每个允许目录带路径、是否服务端工作目录与默认工具集", async () => {
+  it("每个允许目录只带路径与是否服务端工作目录", async () => {
     const result = await actions.listWorkspaces(capability());
     expect(result.details).toMatchObject({ capability: "list_workspaces", count: 1 });
     expect(result.details.workspaces[0]).toMatchObject({ path: workspace, isServerCwd: false });
+    expect(result.details.workspaces[0]).not.toHaveProperty("defaultTools");
     expect(result.content[0].text).toContain(workspace);
-    expect(result.content[0].text).toContain(`default tools: ${[...ALWAYS_ON_TOOL_NAMES].join(", ")}`);
+    expect(result.content[0].text).not.toContain("default tools");
   });
 });
 

@@ -234,7 +234,7 @@ export const PLATFORM_CAPABILITIES = {
     run: (_args, { scheduler }) => listModels(scheduler),
   }),
   list_workspaces: definePlatformCapability<Record<string, never>>({
-    summary: "working directories and their default tools",
+    summary: "allowed working directories",
     keywords: ["workspaces", "cwd", "directories", "roots", "工作目录", "允许目录"],
     parameters: Type.Object({}, { additionalProperties: false }),
     guidelines: [],

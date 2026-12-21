@@ -144,7 +144,7 @@ export const PI_WORK_TOOL_PROMPT_CONTRIBUTIONS: Readonly<Record<string, ToolProm
     guidelines: [],
   },
   pi_work_list_workspaces: {
-    snippet: "working directories and their default tools",
+    snippet: "allowed working directories",
     guidelines: [],
   },
   pi_work_list_tools: {

@@ -21,7 +21,7 @@ const MODEL_CATALOG: SchedulerModelCatalog = {
 
 const WORKSPACE_CATALOG: SchedulerWorkspaceCatalog = {
   serverCwd: "/repo",
-  roots: [{ path: "/repo", defaultTools: ["read", "bash"], isServerCwd: true }],
+  roots: [{ path: "/repo", isServerCwd: true }],
 };
 
 const TOOL_OPTIONS: SchedulerToolOption[] = [{ name: "read", description: "read a file" }];

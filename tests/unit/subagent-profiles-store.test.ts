@@ -519,6 +519,24 @@ describe("normalizeSubagentProfileInput", () => {
     expect(input.bot.shapeId).toBeTruthy();
   });
 
+  it("caps the tool list at the shared SUBAGENT_MAX_TOOLS limit", async () => {
+    const { normalizeSubagentProfileInput, SubagentProfileError } = await import("@/lib/server/subagent-profiles");
+    const { SUBAGENT_MAX_TOOLS } = await import("@/lib/shared/subagent");
+    const tools = Array.from({ length: SUBAGENT_MAX_TOOLS + 1 }, (_, index) => `tool_${index}`);
+
+    expect(() => normalizeSubagentProfileInput({ name: "capped", description: "d", systemPrompt: "p", tools })).toThrow(
+      SubagentProfileError,
+    );
+    expect(() =>
+      normalizeSubagentProfileInput({
+        name: "at-cap",
+        description: "d",
+        systemPrompt: "p",
+        tools: tools.slice(0, SUBAGENT_MAX_TOOLS),
+      }),
+    ).not.toThrow();
+  });
+
   it("round-trips the sandbox policy and rejects unknown values", async () => {
     const { normalizeSubagentProfileInput, SubagentProfileError } = await import("@/lib/server/subagent-profiles");
     const base = { name: "modes", description: "d", systemPrompt: "p", tools: ["read"] };
