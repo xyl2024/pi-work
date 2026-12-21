@@ -1,5 +1,7 @@
 # ADR-0115: 可视化回复的真源是 `pi_work_ui` 工具，围栏路径退为 legacy
 
+> 修订说明（ADR-0182）：界面卡片提示不再是独立整块 `PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK` 与独立界面卡片段，改为 `pi_work_ui` 工具条目下的 4 条增量 guideline，随工具内容统一进 `<tools>` 段并继续受 `visual_replies.enabled` 门控；词典改为逐条。下文保留 ADR-0115 的历史决策记录，工具注册、目录与开关同开同关的语义继续有效。
+
 Date: 2026-12
 
 ## 状态
