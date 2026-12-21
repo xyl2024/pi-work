@@ -174,6 +174,20 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
     }
   });
 
+  it("ignores on-demand tools so loading them never changes the rendered prompt", () => {
+    const base = renderSystemPrompt(richInput({ tools: ["read", "bash", "ask_user_questions"] }));
+    const loaded = renderSystemPrompt(
+      richInput({
+        tools: ["read", "bash", "ask_user_questions", "web_search", "pi_work_ui", "mcp__notes__create"],
+      }),
+    );
+
+    expect(loaded.text).toBe(base.text);
+    expect(loaded.segments).toEqual(base.segments);
+    expect(loaded.text).not.toContain("web_search");
+    expect(loaded.text).not.toContain("pi_work_ui");
+  });
+
   it("lists every known tool contribution in one table", () => {
     const names = actualTools()
       .filter((tool) => normalizePromptSnippet(tool.promptSnippet))
@@ -337,7 +351,7 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
 
   it("lists a tool without guidelines as only its snippet line", () => {
     const input = richInput({
-      tools: ["grep", "find"],
+      tools: ["wait_command", "tool_search"],
       skills: [],
       contextFiles: [],
       memoryBlock: null,
@@ -347,13 +361,13 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
 
     expect(tools).toBe(
       [
-        "## grep",
+        "## wait_command",
         "",
-        "Search file contents for patterns (respects .gitignore)",
+        "Wait for a background command to finish, read its new output and exit code, list this session's background jobs, or cancel one.",
         "",
-        "## find",
+        "## tool_search",
         "",
-        "Find files by glob pattern (respects .gitignore)",
+        "Search for tools that are not loaded yet and load the matches",
         "",
         "Additional tools may be available.",
       ].join("\n"),
@@ -450,13 +464,14 @@ describe("owned system prompt renderer: prefix channel", () => {
     expect(stripped.text).toContain("Current working directory: /work/project");
   });
 
-  it("keeps memory and the visual reply guidelines inside the tools section on the prefix channel", () => {
+  it("keeps memory on the prefix channel and leaves on-demand visual reply guidance out of the tools section", () => {
     const input = richInput({ channel: "prefix", prefix: "PREFIX LINE" });
     const renderer = renderSystemPrompt(input);
     expect(renderer.text).toContain("<memory>");
     const tools = renderer.segments.find((segment) => segment.id === "available-tools")?.text;
-    expect(tools).toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
-    expect(tools).toContain(PI_WORK_UI_TOOL_GUIDELINES[3]);
+    expect(tools).toContain("Use ask_user_questions when you need a decision from the user before continuing.");
+    expect(tools).not.toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
+    expect(tools).not.toContain(PI_WORK_UI_TOOL_GUIDELINES[3]);
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("visual-replies");
     expect(renderer.text).toMatchSnapshot();
   });

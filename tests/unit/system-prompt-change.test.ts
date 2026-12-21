@@ -128,6 +128,16 @@ describe("system prompt change detection: first inject, silence and diff", () =>
     forgetSystemPromptChangeBaseline(sessionId);
   });
 
+  it("reports no change when on-demand tools are loaded or unloaded", () => {
+    const sessionId = randomUUID();
+    const base = runDetection(sessionId, fixture({ toolNames: ["bash", "read"] }));
+    expect(base?.segments.map((segment) => segment.id)).toContain("available-tools");
+
+    expect(runDetection(sessionId, fixture({ toolNames: ["bash", "read", "web_search", "pi_work_ui"] }))).toBeNull();
+    expect(runDetection(sessionId, fixture({ toolNames: ["bash", "read", "mcp__notes__create"] }))).toBeNull();
+    forgetSystemPromptChangeBaseline(sessionId);
+  });
+
   it("reports a tool set change only on the tools segment", () => {
     const sessionId = randomUUID();
     const base = runDetection(sessionId, fixture({ toolNames: ["ask_user_questions"] }));

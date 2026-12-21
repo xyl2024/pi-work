@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { piWorkUiReplyChoice, piWorkUiReplyConfirm, PI_WORK_UI_REPLY_MARKER } from "@/lib/shared/pi-work-ui";
 import { PI_WORK_UI_TOOL_GUIDELINES, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
+import { renderToolPromptEntry } from "@/lib/server/system-prompt/transcript";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 
@@ -69,15 +70,44 @@ describe("visual replies prompt injection", () => {
     ]);
   });
 
-  it("adds the 4 card guidelines under the pi_work_ui tool entry when the switch is on", () => {
-    const entry = toolsEntry(true);
+  it("keeps on-demand ui guidance out of the system prompt when the switch is on", () => {
+    expect(toolsEntry(true)).toBe("(none)\n\nAdditional tools may be available.");
+    expect(toolsEntry(false)).toBe("(none)\n\nAdditional tools may be available.");
+  });
+
+  it("omits a hidden always-on tool entry", () => {
+    const rendered = renderRequestSystemPrompt(
+      { channel: "default" },
+      {
+        cwd: "/work/project",
+        toolNames: ["read"],
+        hiddenToolNames: ["read"],
+        sandboxPolicy: sandboxPolicyIn("read-only"),
+        memoryBlock: "memory",
+        visualReplies: true,
+        language: "en",
+        piDocsEnabled: false,
+        appendBase: ["base"],
+      },
+    );
+    expect(rendered.segments.find((segment) => segment.id === "available-tools")?.text).toBe(
+      "(none)\n\nAdditional tools may be available.",
+    );
+  });
+});
+
+const entryOf = (visualReplies: boolean) => renderToolPromptEntry(PI_WORK_UI_TOOL_NAME, { visualReplies }) ?? "";
+
+describe("pi_work_ui tool entry", () => {
+  it("attaches the 4 card guidelines when the switch is on", () => {
+    const entry = entryOf(true);
     for (const guideline of PI_WORK_UI_TOOL_GUIDELINES) {
       expect(entry).toContain(`- ${guideline}`);
     }
   });
 
   it("keeps the snippet and contribution guidelines but drops the card guidelines when off", () => {
-    const entry = toolsEntry(false);
+    const entry = entryOf(false);
     expect(entry).toContain("## pi_work_ui\n\nDraw a card or a chart in the conversation");
     expect(entry).toContain("Call pi_work_ui list once at the start of the session before the first card");
     expect(entry).toContain("If render returns validation errors, fix the program and call render again");
@@ -86,18 +116,8 @@ describe("visual replies prompt injection", () => {
     }
   });
 
-  it("omits the whole tool entry when the tool is hidden", () => {
-    expect(
-      renderUiPrompt(true, { hiddenToolNames: [PI_WORK_UI_TOOL_NAME] }).segments.find(
-        (segment) => segment.id === "available-tools",
-      )?.text,
-    ).toBe("(none)\n\nAdditional tools may be available.");
-  });
-});
-
-describe("pi_work_ui tool entry", () => {
   it("spells out the call order once through the contribution guidelines", () => {
-    const entry = toolsEntry(true);
+    const entry = entryOf(true);
     const list = entry.indexOf("Call pi_work_ui list once at the start of the session before the first card");
     const schema = entry.indexOf("get_schema");
     const render = entry.indexOf("`render`");
@@ -109,20 +129,20 @@ describe("pi_work_ui tool entry", () => {
   });
 
   it("asks for one card instead of several and carries self-repair", () => {
-    const entry = toolsEntry(true);
+    const entry = entryOf(true);
     expect(entry).toContain("one card");
     expect(entry).toContain("fix the program and call render again");
     expect(entry).not.toContain("Never stop to ask the user");
   });
 
   it("names the root component and the confirmation shape", () => {
-    const entry = toolsEntry(true);
+    const entry = entryOf(true);
     expect(entry).toContain("Stack");
     expect(entry).toContain("one line of confirmation");
   });
 
   it("does not advertise the retired fenced protocol", () => {
-    const entry = toolsEntry(true);
+    const entry = entryOf(true);
     expect(entry).not.toMatch(/fenced/i);
     expect(entry).not.toContain("```");
     expect(entry).toContain("`pi_work_ui` tool");

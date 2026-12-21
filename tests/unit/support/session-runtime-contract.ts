@@ -571,7 +571,7 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       const deferred: ToolInfo = {
         name: "tool_search_loaded",
         description: "loaded on demand",
-        parameters: {},
+        parameters: { type: "object", properties: { note: { type: "string" } } },
         exposure: "deferred",
       };
       const probe = await take({
@@ -587,6 +587,21 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       await probe.runtime.send({ type: "set_tools", toolNames: ["bash"] });
 
       expect(probe.activeToolNames()).toEqual(["bash", "tool_search_loaded"]);
+      const tools = (await probe.runtime.send({ type: "get_tools" })) as Array<{
+        name: string;
+        active: boolean;
+        parameters?: unknown;
+      }>;
+      expect(tools.map((tool) => [tool.name, tool.active])).toEqual([
+        ["bash", true],
+        ["read", false],
+        ["codemode", false],
+        ["tool_search_loaded", true],
+      ]);
+      expect(tools.find((tool) => tool.name === "tool_search_loaded")?.parameters).toEqual({
+        type: "object",
+        properties: { note: { type: "string" } },
+      });
     });
 
     it("keeps an active codemode-exposure tool across a sandbox mode change", async () => {
