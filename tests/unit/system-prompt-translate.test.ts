@@ -133,4 +133,33 @@ describe("translateSystemPrompt", () => {
       expect(leftover, `${name}: ${leftover.join(" | ")}`).toEqual([]);
     }
   });
+
+  it("covers the three tool guideline blocks with per-line entries and renders them as before", () => {
+    const entries = new Set(PI_WORK_PROMPT_TRANSLATIONS.map((entry) => entry.en));
+    const blocks: [string, string, string][] = [
+      [
+        "ask_user_questions",
+        ASK_USER_QUESTIONS_SYSTEM_PROMPT_BLOCK,
+        '## ask_user_questions 工具使用指南\n- 在继续之前需要用户做决定时，使用 ask_user_questions。\n- 调用它会结束你这一轮：问题会以卡片形式挂给用户，这一轮就停在这里。不要再等结果，也不要重复提问。\n- 用户的答案之后会作为一条普通的用户消息到来。在下一轮读那条消息；不会有工具结果返回。\n- 单独调用它，作为你消息里唯一的工具调用，这样这一轮能干净地停在问题上。\n- 每次调用可携带 1-5 个问题；相关的决定放在同一次调用里。\n- 每个问题必须有 2-4 个选项。\n- 每个问题必须把至少一个选项标为推荐：`recommended: { reason: "..." }`。单选题必须恰好标一个；多选题可以标多个，每个都要有自己的理由。问题没有推荐时该工具会返回错误。\n- 把理由写在 `recommended` 字段里，不要写在 label 里。「(Recommended)」这样的 label 后缀只是给不知道该字段的模型留的兼容通道：渲染 label 时会被剥离，但仍算推荐。\n- 推荐只是建议，不是选择：永远不会替用户预选。\n- 多个选项都有效时设 multiSelect true。\n- 问题默认必答；可选问题用 required false。\n- 会自动追加一个 Other 选项，不要自己再加。\n- 定时任务中或没有用户在场时不要调用此工具。\n',
+      ],
+      [
+        "subagent",
+        buildSubagentSystemPromptBlock([]),
+        '## 子代理工具 `subagent`\n- 把相互独立、边界清晰的任务委派给子代理；任务互不依赖时，在一条消息里同时发出多个 `subagent` 调用。\n- `subagent_name` 从已配置的子代理中选择一个：\n  - （尚未配置任何子代理；请让用户在 设置 → 子代理 中创建一个）\n- 优先用只读的 explorer 来探索代码库，而不是自己探索；把改动、文件或问题交给子代理审阅时，说明评判标准。\n- `wait` 超时只是结束了观察：任务仍在运行，没有失败也没有取消。再次调用 `action: "wait"` 即可继续观察。\n- 子代理因超时、中断或未知原因停止时，优先用 `action: "continue"` 继续同一个会话，而不是重新 spawn；新 spawn 会丢掉子会话已经积累的上下文。\n',
+      ],
+      [
+        "pi_work_ui",
+        PI_WORK_UI_TOOL_SYSTEM_PROMPT_BLOCK,
+        '## 可视化回复（pi_work_ui）\n\n- 当真正的答案适合用图表、一组数字或卡片表达时，调用 `pi_work_ui` 工具，而不是把标记写进回复里；普通对话保持纯文本。\n- 会话里画第一张卡片之前，先用 `action: "list"` 调一次 `pi_work_ui`，看按分组列出的全部组件。然后挑出你要用的组件：`get_schema` 读它们的签名，`render` 提交。\n- `render` 接受的是 OpenUI Lang，不是 JSON：`root = Stack([header, trend])`，一个组件一条语句，`root` 必须是 `Stack`。\n- 优先一张把话说全的卡片，而不是好几张小卡片；卡片已经展示的内容不要在正文里重复。\n- `render` 返回错误时，读错误、改程序，在同一轮里再次调用 `render`。绝不要停下来问用户。\n- `render` 成功只返回一行确认。不要把程序贴回回复里。',
+      ],
+    ];
+
+    for (const [name, block, chinese] of blocks) {
+      expect(entries.has(block), `${name} still has a whole-block entry`).toBe(false);
+      const lines = block.split("\n").filter((line) => line.trim().length > 0);
+      expect(lines.length, name).toBeGreaterThan(5);
+      for (const line of lines) expect(entries.has(line), `${name}: ${line}`).toBe(true);
+      expect(translateSystemPrompt(block, "zh"), name).toBe(chinese);
+    }
+  });
 });
