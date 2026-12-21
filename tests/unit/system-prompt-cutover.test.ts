@@ -83,7 +83,10 @@ describe("request prompt rendering across the three channels", () => {
   it("puts the prefix first, keeps the full tools section and hides skills", () => {
     const rendered = renderRequestSystemPrompt(
       { channel: "prefix", prefix: "PREFIX LINE" },
-      snapshot({ toolNames: ["read", "bash", "ask_user_questions", "pi_work_ui"] }),
+      snapshot({
+        toolNames: ["read", "bash", "ask_user_questions", "pi_work_ui", "subagent"],
+        subagentProfiles: [{ name: "explorer", description: "Explore" }],
+      }),
     );
 
     expect(rendered.text.startsWith("PREFIX LINE\n\n")).toBe(true);
@@ -93,6 +96,9 @@ describe("request prompt rendering across the three channels", () => {
     expect(rendered.text).toContain("<memory>");
     expect(rendered.text).toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
     expect(rendered.text).toContain("Use ask_user_questions when you need a decision from the user");
+    expect(rendered.text).toContain("Delegate independent, well-scoped tasks to a subagent");
+    expect(rendered.text).toContain("`subagent_name` selects one of the configured subagents:");
+    expect(rendered.text).toContain("`explorer`: Explore");
     expect(rendered.segments.map((segment) => segment.id)).not.toContain("session-tools");
     expect(rendered.segments.map((segment) => segment.id)).not.toContain("visual-replies");
   });
@@ -116,29 +122,37 @@ describe("request prompt rendering across the three channels", () => {
   });
 
   it("matches pre-cutover skills and web guidance visibility across the three channels", () => {
-    const webTools = ["read", "bash", "web_search", "ask_user_questions", "pi_work_ui"];
+    const webTools = ["read", "bash", "web_search", "ask_user_questions", "pi_work_ui", "subagent"];
+    const subagentProfiles = [{ name: "explorer", description: "Explore" }];
     const guideline = "Search first; fetch only the few pages that genuinely matter.";
-    const defaultRendered = renderRequestSystemPrompt({ channel: "default" }, snapshot({ toolNames: webTools }));
+    const defaultRendered = renderRequestSystemPrompt(
+      { channel: "default" },
+      snapshot({ toolNames: webTools, subagentProfiles }),
+    );
     const prefixRendered = renderRequestSystemPrompt(
       { channel: "prefix", prefix: "PREFIX LINE" },
-      snapshot({ toolNames: webTools }),
+      snapshot({ toolNames: webTools, subagentProfiles }),
     );
     const overrideRendered = renderRequestSystemPrompt(
       { channel: "override", overrideText: "USER OVERRIDE BODY" },
-      snapshot({ toolNames: webTools }),
+      snapshot({ toolNames: webTools, subagentProfiles }),
     );
 
     const sessionToolsGuidance = "Use ask_user_questions when you need a decision from the user before continuing.";
+    const subagentGuidance = "Delegate independent, well-scoped tasks to a subagent";
 
     expect(defaultRendered.text).toContain(guideline);
     expect(defaultRendered.text).toContain("<available_skills>");
     expect(defaultRendered.text).toContain(sessionToolsGuidance);
+    expect(defaultRendered.text).toContain(subagentGuidance);
     expect(prefixRendered.text).toContain(guideline);
     expect(prefixRendered.text).not.toContain("<available_skills>");
     expect(prefixRendered.text).toContain(sessionToolsGuidance);
+    expect(prefixRendered.text).toContain(subagentGuidance);
     expect(overrideRendered.text).not.toContain(guideline);
     expect(overrideRendered.text).not.toContain("<available_skills>");
     expect(overrideRendered.text).not.toContain(sessionToolsGuidance);
+    expect(overrideRendered.text).not.toContain(subagentGuidance);
   });
 
   it("re-renders time-of-request inputs instead of freezing them at session start", () => {

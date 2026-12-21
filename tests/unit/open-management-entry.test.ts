@@ -83,6 +83,15 @@ describe("normalizeOpenManagementEntry", () => {
   it("reads a missing token as empty", () => {
     expect(normalizeOpenManagementEntry(CWD, {}).token).toBe("");
   });
+
+  it("migrates a pre-rename tool name in the execution config", () => {
+    const entry = normalizeOpenManagementEntry(CWD, {
+      token: "owk_legacy",
+      api: { enabled: true, executionConfig: { ...EXECUTION, toolNames: ["read", "spawn_subagent"] } },
+    });
+
+    expect(entry.api.executionConfig.toolNames).toEqual(["read", "subagent"]);
+  });
 });
 
 describe("openManagementEntryToStorage", () => {

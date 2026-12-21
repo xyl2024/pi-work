@@ -5,6 +5,7 @@ import {
   THINKING_LEVEL_ORDER,
   type ThinkingLevelOption,
 } from "./thinking-level-utils";
+import { migrateToolNames } from "./subagent";
 import type { ToolSelection } from "./types";
 
 export type ChannelExecutionField = "model" | "thinkingLevel" | "toolNames" | "sandboxPolicy";
@@ -58,7 +59,7 @@ export function parseChannelToolSelection(value: unknown): ToolSelection | null 
     value.length > 0 &&
     value.every((name) => typeof name === "string" && name.trim().length > 0)
   ) {
-    return value as string[];
+    return migrateToolNames(value as string[]);
   }
   return null;
 }

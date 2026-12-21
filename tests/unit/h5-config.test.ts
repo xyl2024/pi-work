@@ -82,6 +82,13 @@ describe("normalizeH5Config", () => {
     expect(() => normalizeH5Config({ toolNames: ["read", 7] })).toThrow(/toolNames/);
   });
 
+  it("migrates a pre-rename tool name", () => {
+    expect(normalizeH5Config({ toolNames: ["read", "spawn_subagent", "subagent"] }).toolNames).toEqual([
+      "read",
+      "subagent",
+    ]);
+  });
+
   it("defaults to writing this project while asking", () => {
     expect(normalizeH5Config({}).sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
   });

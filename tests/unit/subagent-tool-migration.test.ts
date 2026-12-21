@@ -13,6 +13,7 @@ import { SubagentParams, subagentTool, subagentToolGuidelines } from "@/lib/serv
 import { BUILTIN_SUBAGENT_SEEDS } from "@/lib/server/subagent-profiles";
 import { DEFAULT_SUBAGENT_BOT, type SubagentProfile, type SubagentProfileInput } from "@/lib/shared/subagent";
 import { readSessionToolSelection } from "@/lib/server/session-tools-config";
+import { parseChannelToolSelection, readStoredToolSelection } from "@/lib/shared/channel-execution-config";
 
 let dir: string;
 
@@ -167,5 +168,10 @@ describe("stored tool selections migrate on load", () => {
     writeFileSync(join(dir, "cwd-tools.json"), JSON.stringify({ "/tmp/work": ["spawn_subagent", "read"] }), "utf8");
     const { readCwdToolSelection } = await import("@/lib/server/cwd-tools-config");
     expect(readCwdToolSelection("/tmp/work")).toEqual(["subagent", "read"]);
+  });
+
+  it("migrates a channel selection written before the rename", () => {
+    expect(parseChannelToolSelection(["read", "spawn_subagent"])).toEqual(["read", "subagent"]);
+    expect(readStoredToolSelection(JSON.stringify(["spawn_subagent", "read"]))).toEqual(["subagent", "read"]);
   });
 });

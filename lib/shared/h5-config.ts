@@ -1,4 +1,5 @@
 import { DEFAULT_CWD_TOOL_NAMES } from "./tool-selection";
+import { migrateToolNames } from "./subagent";
 import {
   DEFAULT_SANDBOX_POLICY,
   readSandboxPolicyChoice,
@@ -90,7 +91,7 @@ function validateToolNames(raw: unknown): string[] {
     }
     names.push(entry.trim());
   }
-  return names;
+  return migrateToolNames(names);
 }
 
 function normalizeSandboxPolicy(raw: Record<string, unknown>): SandboxPolicy {

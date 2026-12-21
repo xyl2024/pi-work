@@ -34,6 +34,13 @@ const SECTION_RE = /<(tools|rules|docs|addendum|memory|skills|cwd|injected_[a-z0
 
 const NESTED_MEMORY_RE = /<memory>\n([\s\S]*?)\n<\/memory>/;
 
+const LEGACY_ADDENDUM_HEADING_RE =
+  /^## (?:Tool ask_user_questions guidelines|ask_user_questions 工具使用指南|Subagent tool `subagent`|子代理工具 `subagent`|Visual replies \(pi_work_ui\)|可视化回复（pi_work_ui）)$/gm;
+
+function legacyAddendumAnchor(heading: string): string {
+  return heading.startsWith("## Visual") || heading.startsWith("## 可视化回复") ? "visual-replies" : "session-tools";
+}
+
 const PROJECT_CONTEXT_WRAPPER_RE = /<project_context>\n|\n<\/project_context>/g;
 
 const PROJECT_INSTRUCTIONS_RE = /<project_instructions path="([^"]+)">([\s\S]*?)<\/project_instructions>/g;
@@ -106,6 +113,44 @@ export function splitBaseBlocks(text: string, offset = 0): BasePromptBlock[] {
     });
   };
 
+  const pushAddendumText = (
+    text: string,
+    textStart: number,
+    outerStart: number,
+    outerEnd: number,
+    pushBlock: (anchor: string | null, start: number, end: number, text: string) => void,
+  ) => {
+    const headings: RegExpExecArray[] = [];
+    LEGACY_ADDENDUM_HEADING_RE.lastIndex = 0;
+    let heading: RegExpExecArray | null;
+    while ((heading = LEGACY_ADDENDUM_HEADING_RE.exec(text)) !== null) headings.push(heading);
+    if (headings.length === 0) {
+      pushBlock("append", outerStart, outerEnd, text);
+      return;
+    }
+    const pieces: { anchor: string; start: number; end: number; text: string }[] = [];
+    const head = text.slice(0, headings[0].index);
+    if (head.trim()) {
+      pieces.push({ anchor: "append", start: textStart, end: textStart + headings[0].index, text: head });
+    }
+    headings.forEach((current, index) => {
+      const blockStart = current.index;
+      const blockEnd = index + 1 < headings.length ? headings[index + 1].index : text.length;
+      const blockText = text.slice(blockStart, blockEnd);
+      if (!blockText.trim()) return;
+      pieces.push({
+        anchor: legacyAddendumAnchor(current[0]),
+        start: textStart + blockStart,
+        end: textStart + blockEnd,
+        text: blockText,
+      });
+    });
+    if (pieces.length === 0) return;
+    pieces[0].start = outerStart;
+    pieces[pieces.length - 1].end = outerEnd;
+    for (const piece of pieces) pushBlock(piece.anchor, piece.start, piece.end, piece.text);
+  };
+
   SECTION_RE.lastIndex = 0;
   let cursor = 0;
   let match: RegExpExecArray | null;
@@ -113,21 +158,28 @@ export function splitBaseBlocks(text: string, offset = 0): BasePromptBlock[] {
     const start = match.index;
     pushFiller(cursor, start);
     const body = match[2];
+    const bodyStart = start + match[1].length + 3;
     const memory = match[1] === "addendum" ? NESTED_MEMORY_RE.exec(body) : null;
     if (!memory) {
-      const anchor = SECTION_ANCHORS[match[1]] ?? match[1];
-      pushBlock(anchor, start, start + match[0].length, body);
+      if (match[1] === "addendum") {
+        pushAddendumText(body, bodyStart, start, start + match[0].length, pushBlock);
+      } else {
+        const anchor = SECTION_ANCHORS[match[1]] ?? match[1];
+        pushBlock(anchor, start, start + match[0].length, body);
+      }
       cursor = start + match[0].length;
       continue;
     }
-    const bodyStart = start + "<addendum>\n".length;
     const memoryBodyStart = bodyStart + memory.index;
     const memoryBodyEnd = memoryBodyStart + memory[1].length;
     const head = body.slice(0, memory.index);
     const tail = body.slice(memory.index + memory[0].length);
-    if (head.trim()) pushBlock("append", bodyStart, memoryBodyStart, head);
+    if (head.trim()) pushAddendumText(head, bodyStart, bodyStart, memoryBodyStart, pushBlock);
     pushBlock("memory", memoryBodyStart, memoryBodyEnd, memory[1]);
-    if (tail.trim()) pushBlock("append", memoryBodyEnd, bodyStart + body.length, tail);
+    if (tail.trim()) {
+      const tailStart = bodyStart + memory.index + memory[0].length;
+      pushAddendumText(tail, tailStart, tailStart, bodyStart + body.length, pushBlock);
+    }
     cursor = start + match[0].length;
   }
   pushFiller(cursor, text.length);

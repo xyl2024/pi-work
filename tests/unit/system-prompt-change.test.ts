@@ -203,6 +203,28 @@ describe("system prompt change detection: old sessions from before the prompt ta
     "<cwd>\n/old/place\n</cwd>",
   ].join("\n\n");
 
+  const LEGACY_BLOCKS_PROMPT = [
+    "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
+    "<tools>\n- read: Read file contents\n</tools>",
+    "<rules>\n- Use read to examine files instead of cat or sed.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>",
+    [
+      "<addendum>",
+      "Role:",
+      "- Your name is Pi.",
+      "",
+      "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
+      "",
+      "## Tool ask_user_questions guidelines",
+      "- Use ask_user_questions when you need a decision from the user before continuing.",
+      "",
+      "## Visual replies (pi_work_ui)",
+      "",
+      "- When a real answer fits a chart, a table of numbers or a card, call the `pi_work_ui` tool instead of writing markup into the reply; plain conversation stays plain text.",
+      "</addendum>",
+    ].join("\n"),
+    "<cwd>\n/work/project\n</cwd>",
+  ].join("\n\n");
+
   it("reports a truthful update block against the prompt the old session was running", () => {
     const sessionId = randomUUID();
 
@@ -223,6 +245,30 @@ describe("system prompt change detection: old sessions from before the prompt ta
     ]);
     expect(entry!.systemPrompt).toContain("You are a coding assistant running inside pi");
     expect(runDetection(sessionId, fixture({ toolNames: ["read"] }))).toBeNull();
+    forgetSystemPromptChangeBaseline(sessionId);
+  });
+
+  it("reports the legacy session-tools and visual-replies blocks as removed on first projection", () => {
+    const sessionId = randomUUID();
+
+    const entry = runDetection(sessionId, fixture({ toolNames: ["read"] }), {
+      historicalPrompt: LEGACY_BLOCKS_PROMPT,
+    });
+
+    expect(entry).not.toBeNull();
+    expect(entry!.initial).toBe(false);
+    expect(entry!.segments).toEqual([
+      { id: "available-tools", labelKey: "Available tools", mono: false, status: "updated" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "updated" },
+      { id: "pi-docs", labelKey: "Pi documentation", mono: false, status: "added" },
+      { id: "role", labelKey: "Role", mono: false, status: "added" },
+      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      { id: "append", labelKey: "Append", mono: false, status: "removed" },
+      { id: "session-tools", labelKey: "Session tools", mono: false, status: "removed" },
+      { id: "visual-replies", labelKey: "Interface cards", mono: false, status: "removed" },
+    ]);
+    expect(entry!.batchTexts?.["session-tools"]).toContain("## Tool ask_user_questions guidelines");
+    expect(entry!.batchTexts?.["visual-replies"]).toContain("## Visual replies (pi_work_ui)");
     forgetSystemPromptChangeBaseline(sessionId);
   });
 

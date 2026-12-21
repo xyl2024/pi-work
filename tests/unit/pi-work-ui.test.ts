@@ -121,6 +121,14 @@ describe("pi_work_ui tool entry", () => {
     expect(entry).toContain("one line of confirmation");
   });
 
+  it("does not advertise the retired fenced protocol", () => {
+    const entry = toolsEntry(true);
+    expect(entry).not.toMatch(/fenced/i);
+    expect(entry).not.toContain("```");
+    expect(entry).toContain("`pi_work_ui` tool");
+    expect(PI_WORK_UI_TOOL_GUIDELINES.join("\n")).not.toMatch(/fenced/i);
+  });
+
   it("keeps only the 4 incremental card guidelines", () => {
     expect(PI_WORK_UI_TOOL_GUIDELINES).toHaveLength(4);
     expect(PI_WORK_UI_TOOL_GUIDELINES.some((guideline) => /\p{Script=Han}/u.test(guideline))).toBe(false);

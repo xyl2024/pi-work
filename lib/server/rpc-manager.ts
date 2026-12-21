@@ -41,6 +41,7 @@ import { ASSISTANT_SYSTEM_PROMPT } from "../shared/assistant-prompt";
 import { extractMessageText } from "../shared/message-content";
 import type { AgentMessage } from "../shared/types";
 import type { ToolSelection } from "../shared/types";
+import { migrateToolNames } from "../shared/subagent";
 import type { WebToolSource } from "../shared/web-tools";
 import { isDeclarableTool } from "../shared/tool-selection";
 import { applySessionToolSelection, restoreTranscriptToolLoadout } from "./session-tool-loadout";
@@ -286,7 +287,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   setToolSelection(selection: unknown): void {
     if (selection === "all") this._toolSelection = "all";
     else if (Array.isArray(selection) && selection.every((name) => typeof name === "string")) {
-      this._toolSelection = [...(selection as string[])];
+      this._toolSelection = migrateToolNames(selection as string[]);
     }
   }
 
@@ -1071,12 +1072,13 @@ export async function startRpcSession(
   options: StartRpcSessionOptions = {},
 ): Promise<StartedSessionRuntime> {
   const callerOwned = options.executionOwnership === "caller";
-  const effectiveToolNames: ToolSelection =
+  let effectiveToolNames: ToolSelection =
     toolNames !== undefined
       ? toolNames
       : sessionFile && !callerOwned
         ? (readSessionToolSelection(sessionId) ?? resolveCwdToolSelection(cwd))
         : resolveCwdToolSelection(cwd);
+  if (effectiveToolNames !== "all") effectiveToolNames = migrateToolNames(effectiveToolNames);
   if (toolNames === undefined) {
     log.info("tool selection resolved for session start", {
       sessionId,

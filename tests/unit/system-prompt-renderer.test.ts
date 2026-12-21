@@ -323,6 +323,74 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
     expect(renderer.segments.map((segment) => segment.id)).not.toContain("session-tools");
     expect(renderer.text).toContain("`explorer`: Explore the repo");
   });
+
+  it("lists a tool without guidelines as only its snippet line", () => {
+    const input = richInput({
+      tools: ["grep", "find"],
+      skills: [],
+      contextFiles: [],
+      memoryBlock: null,
+      appendBase: [],
+    });
+    const tools = renderSystemPrompt(input).segments.find((segment) => segment.id === "available-tools")?.text;
+
+    expect(tools).toBe(
+      [
+        "- grep: Search file contents for patterns (respects .gitignore)",
+        "- find: Find files by glob pattern (respects .gitignore)",
+        "",
+        "Additional tools may be available.",
+      ].join("\n"),
+    );
+    expect(tools).not.toContain("\n  - ");
+  });
+
+  it("omits the retired spawn_subagent name without attaching subagent guidance", () => {
+    const input = richInput({
+      tools: ["read", "spawn_subagent"],
+      skills: [],
+      contextFiles: [],
+      memoryBlock: null,
+      appendBase: [],
+    });
+    const renderer = renderSystemPrompt(input);
+    const tools = renderer.segments.find((segment) => segment.id === "available-tools")?.text;
+
+    expect(tools).toBe(
+      [
+        "- read: Read file contents",
+        "  - Use read to examine files instead of cat or sed.",
+        "",
+        "Additional tools may be available.",
+      ].join("\n"),
+    );
+    expect(renderer.text).not.toContain("spawn_subagent");
+    expect(renderer.text).not.toContain("subagent_name");
+  });
+
+  it("keeps the rules section to non-tool-level rules", () => {
+    const input = richInput({
+      tools: ["read", "bash", "write", "edit", "ask_user_questions", "pi_work_ui"],
+      promptGuidelines: ["Keep answers scoped to the request"],
+      skills: [],
+      contextFiles: [],
+      memoryBlock: null,
+      appendBase: [],
+    });
+    const rules = renderSystemPrompt(input).segments.find((segment) => segment.id === "guidelines")?.text;
+
+    expect(rules).toBe(
+      [
+        "- Use bash for file operations like ls, rg, find",
+        "- Keep answers scoped to the request",
+        "- Be concise in your responses",
+        "- Show file paths clearly when working with files",
+      ].join("\n"),
+    );
+    expect(rules).not.toContain("Use read to examine files");
+    expect(rules).not.toContain("Use ask_user_questions when you need a decision");
+    expect(rules).not.toContain("Call pi_work_ui list once");
+  });
 });
 
 describe("owned system prompt renderer: prefix channel", () => {

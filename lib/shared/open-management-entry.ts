@@ -1,5 +1,6 @@
 import { defaultH5Config, normalizeH5Config, type H5Config } from "./h5-config";
 import { DEFAULT_OPEN_API_EXECUTION_CONFIG, type OpenApiExecutionConfig } from "./open-api-execution-config";
+import { migrateToolNames } from "./subagent";
 import { readSandboxPolicyChoice } from "./sandbox-policy";
 import { THINKING_LEVEL_ORDER } from "./thinking-level-utils";
 
@@ -31,7 +32,7 @@ function normalizeExecutionConfig(raw: unknown): OpenApiExecutionConfig {
       : null;
   const toolNames =
     Array.isArray(raw.toolNames) && raw.toolNames.every((name) => typeof name === "string")
-      ? [...(raw.toolNames as string[])]
+      ? migrateToolNames(raw.toolNames as string[])
       : null;
   const policyRead = readSandboxPolicyChoice(raw);
   const sandboxPolicy =
