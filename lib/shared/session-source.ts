@@ -4,9 +4,7 @@ import type {
   CompactionPoint,
   SessionInfo,
   SystemPromptChange,
-  ToolInfo,
   ToolResultMessage,
-  ToolSelection,
 } from "./types";
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "./session-runtime-state";
 import type { ExecutionOwnership } from "./session-runtime";
@@ -86,10 +84,6 @@ export interface SessionSourceState {
   sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   executionOwnership: ExecutionOwnership;
-  toolSelection: ToolSelection;
-  availableTools: ToolInfo[];
-  toolsLoading: boolean;
-  toolsError: string | null;
   userMessageHistory: string[];
   suggestedPrompt: string | null;
   subagentRefreshKey: number;
@@ -121,8 +115,6 @@ export interface SessionSource {
   answerAskUserQuestions?(toolCallId: string, answers: AskUserQuestionAnswer[]): Promise<void>;
   selectModel(model: SessionSourceModelRef): Promise<void>;
   selectThinkingLevel?(level: ThinkingLevelOption): Promise<void>;
-  selectTools?(selection: ToolSelection): Promise<void>;
-  ensureTools?(): Promise<void>;
   setSandboxMode?(mode: SandboxMode): Promise<void>;
   navigate?(entryId: string | null): Promise<void>;
   compact?(): Promise<void>;

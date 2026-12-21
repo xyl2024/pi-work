@@ -28,7 +28,6 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: 220,
       cwdLabelVisible: true,
       contextBarCompact: false,
-      toolsLabelVisible: true,
       thinkingLabelVisible: true,
       buttonGap: 6,
       collapsed: [],
@@ -41,36 +40,33 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: 220,
       cwdLabelVisible: true,
       contextBarCompact: true,
-      toolsLabelVisible: true,
       thinkingLabelVisible: true,
       buttonGap: 6,
       collapsed: [],
     });
   });
 
-  it("turns the tools and thinking labels into icons and tightens gaps (560–660)", () => {
+  it("turns the thinking label into an icon and tightens gaps (560–660)", () => {
     expect(layoutAt(610)).toEqual({
       tier: 2,
       modelLabelWidth: 220,
       cwdLabelVisible: true,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
       collapsed: [],
     });
   });
 
-  it("folds thinking and tools into the More menu (490–560)", () => {
+  it("folds thinking into the More menu (490–560)", () => {
     expect(layoutAt(525)).toEqual({
       tier: 3,
       modelLabelWidth: 220,
       cwdLabelVisible: true,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
-      collapsed: ["thinking", "tools"],
+      collapsed: ["thinking"],
     });
   });
 
@@ -80,10 +76,9 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: 160,
       cwdLabelVisible: true,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
-      collapsed: ["thinking", "tools"],
+      collapsed: ["thinking"],
     });
   });
 
@@ -93,10 +88,9 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: 120,
       cwdLabelVisible: true,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
-      collapsed: ["thinking", "tools"],
+      collapsed: ["thinking"],
     });
   });
 
@@ -106,10 +100,9 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: null,
       cwdLabelVisible: true,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
-      collapsed: ["thinking", "tools"],
+      collapsed: ["thinking"],
     });
   });
 
@@ -119,10 +112,9 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: null,
       cwdLabelVisible: false,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
-      collapsed: ["thinking", "tools"],
+      collapsed: ["thinking"],
     });
   });
 
@@ -132,10 +124,9 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       modelLabelWidth: null,
       cwdLabelVisible: false,
       contextBarCompact: true,
-      toolsLabelVisible: false,
       thinkingLabelVisible: false,
       buttonGap: 2,
-      collapsed: ["thinking", "tools", "cwd"],
+      collapsed: ["thinking", "cwd"],
     });
   });
 
@@ -144,7 +135,7 @@ describe("resolveToolbarLayout — tiers (sacrifice order)", () => {
       expect(layoutAt(width).modelLabelWidth).toBe(220);
       expect(layoutAt(width).cwdLabelVisible).toBe(true);
     }
-    expect(layoutAt(262).collapsed).toEqual(["thinking", "tools"]);
+    expect(layoutAt(262).collapsed).toEqual(["thinking"]);
   });
 });
 
@@ -242,7 +233,6 @@ describe("resolveToolbarLayout — hard floors", () => {
     "modelLabelWidth",
     "thinkingLabelVisible",
     "tier",
-    "toolsLabelVisible",
   ];
 
   it("offers no way to hide the context ring or the upload button at any width", () => {

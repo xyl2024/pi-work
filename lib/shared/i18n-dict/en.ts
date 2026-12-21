@@ -37,7 +37,6 @@ export const EN_TRANSLATIONS = {
   "Turn memory on in Settings first": "Turn memory on in Settings first",
   "Failed to save memory setting": "Failed to save memory setting",
   "Failed to load memory settings": "Failed to load memory settings",
-  "Set default tools": "Set default tools",
   "Open management": "Open management",
   "API channel": "API channel",
   "H5 channel": "H5 channel",

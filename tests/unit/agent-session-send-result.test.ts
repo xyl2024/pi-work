@@ -30,7 +30,6 @@ function stubFetch(newSession: () => Promise<Response>) {
     "fetch",
     vi.fn(async (url: string) => {
       if (url === "/api/models") return Response.json({ models: {} });
-      if (url.startsWith("/api/cwd-tools")) return Response.json({ selection: "all" });
       if (url === "/api/agent/new") return newSession();
       if (url.startsWith("/api/agent/")) return Response.json({ state: {} });
       throw new Error(`Unexpected request: ${url}`);

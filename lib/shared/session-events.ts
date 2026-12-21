@@ -17,7 +17,7 @@ import {
   type SessionRuntimeState,
   type SessionSnapshotPayload,
 } from "./session-runtime-state";
-import type { AgentMessage, AssistantMessage, SessionTreeNode, ToolSelection } from "./types";
+import type { AgentMessage, AssistantMessage, SessionTreeNode } from "./types";
 import type { SystemPromptBatch } from "./system-prompt-batches";
 import type { ContextComposition } from "./context-composition";
 import { parseSandboxPolicyInput, type SandboxPolicy } from "./sandbox-policy";
@@ -329,7 +329,6 @@ export type SessionEventEffect =
   | { kind: "notify_agent_end" }
   | { kind: "close_events" }
   | { kind: "adopt_system_prompt"; value: string | null }
-  | { kind: "adopt_tool_selection"; selection: ToolSelection }
   | { kind: "end_streaming_view" };
 
 export interface SessionEventReduction {
@@ -494,9 +493,6 @@ function reduceClientSessionInput(state: SessionRuntimeState, input: ClientSessi
       const effects: SessionEventEffect[] = [];
       if (live?.systemPrompt !== undefined) {
         effects.push({ kind: "adopt_system_prompt", value: live.systemPrompt ?? null });
-      }
-      if (live?.toolNames !== undefined) {
-        effects.push({ kind: "adopt_tool_selection", selection: live.toolNames });
       }
 
       const compacting = live?.isCompacting === true || live?.phase === "compacting";

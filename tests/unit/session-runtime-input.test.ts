@@ -13,7 +13,7 @@ import {
   type SessionRuntimeState,
   type SessionUiPublishSources,
 } from "@/lib/shared/session-runtime-state";
-import type { AgentMessage, SessionTreeNode, ToolInfo } from "@/lib/shared/types";
+import type { AgentMessage, SessionTreeNode } from "@/lib/shared/types";
 
 const eventTypes: readonly string[] = SESSION_EVENT_TYPES;
 
@@ -115,16 +115,12 @@ describe("client snapshot input", () => {
     expect(kept.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
   });
 
-  it("returns the system prompt and tool selection as effects, not state", () => {
+  it("returns the system prompt as an effect, not state, and ignores a snapshot tool set", () => {
     const next = snapshot(createSessionRuntimeState(), {
       type: "client_snapshot",
       snapshot: { running: false, state: { systemPrompt: "sys", toolNames: ["bash"] } },
     });
-    expect(next.effects).toEqual([
-      { kind: "adopt_system_prompt", value: "sys" },
-      { kind: "adopt_tool_selection", selection: ["bash"] },
-      { kind: "end_streaming_view" },
-    ]);
+    expect(next.effects).toEqual([{ kind: "adopt_system_prompt", value: "sys" }, { kind: "end_streaming_view" }]);
   });
 
   it("moves a running state to idle and asks for the streaming view to close", () => {
@@ -242,8 +238,6 @@ const sources = (over: Partial<SessionUiPublishSources> = {}): SessionUiPublishS
   sessionStats: null,
   isStreaming: false,
   diskTree: [],
-  toolSelection: "all",
-  availableTools: [],
   isNew: false,
   newSessionModel: null,
   sessionModel: null,
@@ -251,7 +245,6 @@ const sources = (over: Partial<SessionUiPublishSources> = {}): SessionUiPublishS
 });
 
 const tree = (label: string) => [{ label } as unknown as SessionTreeNode];
-const tool = (name: string): ToolInfo => ({ name, description: name });
 
 describe("session UI publish projection", () => {
   it("publishes nothing from a background tab", () => {
@@ -272,22 +265,9 @@ describe("session UI publish projection", () => {
     expect(publish?.branchTree).toBe(liveTree);
   });
 
-  it("expands an 'all' selection into the available tool names", () => {
-    const publish = deriveSessionUiPublish(
-      createSessionRuntimeState(),
-      sources({ toolSelection: "all", availableTools: [tool("bash"), tool("edit")] }),
-      true,
-    );
-    expect(publish?.toolNames).toEqual(["bash", "edit"]);
-  });
-
-  it("passes a custom selection through verbatim", () => {
-    const publish = deriveSessionUiPublish(
-      createSessionRuntimeState(),
-      sources({ toolSelection: ["bash"], availableTools: [tool("bash"), tool("edit")] }),
-      true,
-    );
-    expect(publish?.toolNames).toEqual(["bash"]);
+  it("does not publish a session tool selection", () => {
+    const publish = deriveSessionUiPublish(createSessionRuntimeState(), sources(), true);
+    expect(publish).not.toHaveProperty("toolNames");
   });
 
   it("uses the draft model for a new session and the session model otherwise", () => {

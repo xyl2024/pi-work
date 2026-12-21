@@ -5,8 +5,6 @@ import type {
   AgentMessage,
   ChangeMarker,
   SessionTreeNode,
-  ToolInfo,
-  ToolSelection,
   CompactionPoint,
   SystemPromptChange,
 } from "@/lib/shared/types";
@@ -47,7 +45,6 @@ import {
 } from "@/lib/shared/sandbox-policy";
 import { parseSkillCommands } from "@/lib/shared/skill-block";
 import type { LiveSystemPromptBatch, SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
-import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type {
   AgentPhase,
   AgentRuntimeState,
@@ -194,32 +191,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       sameSandboxPolicy(prev, defaultNewSessionSandboxPolicy) ? prev : defaultNewSessionSandboxPolicy,
     );
   }, [isNew, defaultNewSessionSandboxPolicy]);
-  const [toolSelection, setToolSelection] = useState<ToolSelection>(() => [...ALWAYS_ON_TOOL_NAMES]);
-  useEffect(() => {
-    if (!isNew || !newSessionCwd) return;
-    let cancelled = false;
-    const load = () => {
-      fetch(`/api/cwd-tools?cwd=${encodeURIComponent(newSessionCwd)}`)
-        .then((res) => res.json() as Promise<{ selection?: ToolSelection | null }>)
-        .then((data) => {
-          if (!cancelled) setToolSelection(data.selection ?? [...ALWAYS_ON_TOOL_NAMES]);
-        })
-        .catch(() => {});
-    };
-    const onChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ cwd?: string }>).detail;
-      if (!detail?.cwd || detail.cwd === newSessionCwd) load();
-    };
-    load();
-    window.addEventListener("cwd-tools-changed", onChanged);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("cwd-tools-changed", onChanged);
-    };
-  }, [isNew, newSessionCwd]);
-  const [availableTools, setAvailableTools] = useState<ToolInfo[]>([]);
-  const [toolsLoading, setToolsLoading] = useState(false);
-  const [toolsError, setToolsError] = useState<string | null>(null);
   const [systemPrompt, setSystemPrompt] = useState<string | null>(null);
   const [currentModelOverride, setCurrentModelOverride] = useState<{ provider: string; modelId: string } | null>(null);
   const [pendingModel, setPendingModel] = useState<{ provider: string; modelId: string } | null>(null);
@@ -305,7 +276,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const {
     loadSession,
     loadContext: loadContextBound,
-    ensureAvailableTools: ensureAvailableToolsImpl,
     refreshAgentRuntimeState,
   } = useAgentSessionData({
     sessionIdRef,
@@ -325,20 +295,12 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     applyRuntimeInput: (input) => applyRuntimeInputRef.current(input),
     setLoading,
     setError,
-    setToolsLoading,
-    setToolsError,
-    setAvailableTools,
     onSessionLoaded: () => setLiveTree(null),
-    isNew,
-    newSessionCwd,
     loadContextRef,
     refreshAgentRuntimeStateRef,
     assistantSession,
   });
   const loadContext = loadContextBound;
-  const ensureAvailableTools = useCallback(() => {
-    return ensureAvailableToolsImpl(availableTools.length, toolsLoading);
-  }, [ensureAvailableToolsImpl, availableTools.length, toolsLoading]);
   const { closeEvents, connectEvents, ensureEventsConnected } = useAgentSessionTransport({
     refs: transportRefs,
     assistantSession,
@@ -408,7 +370,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     botRevertTimerRef,
     refreshSystemPrompt,
     setSystemPrompt,
-    setToolSelection,
     loadSession,
     refreshAgentRuntimeStateRef,
     closeEvents,
@@ -460,7 +421,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
         if (isNew && newSessionCwd) {
           const selectedModel = newSessionModel;
           if (selectedModel) setPendingModel(selectedModel);
-          const toolNames: ToolSelection = toolSelection;
           const res = await fetch("/api/agent/new", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -468,7 +428,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
               cwd: newSessionCwd,
               type: "prompt",
               message,
-              toolNames,
               ...(piImages?.length ? { images: piImages } : {}),
               ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
               thinkingLevel: runtimeState.thinkingLevel,
@@ -540,7 +499,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       newSessionModel,
       newSessionSandboxPolicy,
       currentModel,
-      toolSelection,
       runtimeState.thinkingLevel,
       session,
       assistantSession,
@@ -725,24 +683,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     [patchRuntime, showToast, t],
   );
 
-  const handleToolSelectionChange = useCallback(
-    async (selection: ToolSelection) => {
-      setToolSelection(selection);
-      const sid = sessionIdRef.current;
-      if (!sid) return;
-      try {
-        await sendAgentCommand(sid, { type: "set_tools", toolNames: selection });
-      } catch (e) {
-        console.error("Failed to set tools:", e);
-        showToast({
-          kind: "error",
-          message: e instanceof Error && e.message ? e.message : t("Failed to change tools"),
-        });
-      }
-    },
-    [showToast, t],
-  );
-
   const handleCompact = useCallback(async () => {
     const sid = sessionIdRef.current;
     if (!sid) return;
@@ -863,8 +803,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
         sessionStats,
         isStreaming: streamState.isStreaming,
         diskTree: data?.tree ?? [],
-        toolSelection,
-        availableTools,
         isNew,
         newSessionModel,
         sessionModel: currentModel,
@@ -878,8 +816,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     sessionStats,
     streamState.isStreaming,
     data?.tree,
-    toolSelection,
-    availableTools,
     isNew,
     newSessionModel,
     currentModel,
@@ -982,10 +918,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     modelThinkingLevels,
     modelThinkingLevelMaps,
     newSessionModel,
-    toolSelection,
-    availableTools,
-    toolsLoading,
-    toolsError,
     thinkingLevel: runtimeState.thinkingLevel,
     sandboxPolicy,
     isBackgroundSession: runtimeState.isBackgroundSession,
@@ -1009,8 +941,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     handleSteer,
     handleNavigate,
     handleModelChange,
-    handleToolSelectionChange,
-    ensureAvailableTools,
     handleThinkingLevelChange,
     handleSandboxModeChange,
     handleCompact,

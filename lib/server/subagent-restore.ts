@@ -1,5 +1,6 @@
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { DEFAULT_SANDBOX_POLICY, parseSandboxPolicy } from "../shared/sandbox-policy";
+import { ALWAYS_ON_TOOL_NAMES } from "../shared/tool-selection";
 import {
   DEFAULT_SUBAGENT_TIMEOUT_MS,
   LEGACY_SPAWN_SUBAGENT_TOOL_NAME,
@@ -9,7 +10,6 @@ import {
   type SubagentThinkingLevel,
 } from "../shared/subagent";
 import type { StartRpcSessionOptions } from "./rpc-manager";
-import { readSessionToolSelection } from "./session-tools-config";
 import { getSubagentSessionConfigSnapshot } from "./subagent-store";
 import { resolveSessionPath } from "./sessions/reader";
 
@@ -82,29 +82,11 @@ export function parseSubagentConfigSnapshot(json: string | null | undefined): Su
   };
 }
 
-export function legacySubagentToolsOrThrow(childSessionId: string): string[] {
-  const selection = readSessionToolSelection(childSessionId);
-  if (selection === null) {
-    throw new SubagentConfigRestoreError(
-      `The subagent session "${childSessionId}" has no configuration snapshot and no recorded tool selection,` +
-        " so the restricted tool set it was created with cannot be recovered." +
-        " Refusing to reopen it with today's defaults; start a new task instead.",
-    );
-  }
-  if (selection === "all") {
-    throw new SubagentConfigRestoreError(
-      `The subagent session "${childSessionId}" has no configuration snapshot and ran with every tool,` +
-        " so it cannot be restored as a restricted subagent. Start a new task instead.",
-    );
-  }
-  return restrictSubagentTools(selection);
-}
-
 async function recoverLegacyConfig(input: {
   childSessionId: string;
   subagentName: string;
 }): Promise<RestoredSubagentConfig> {
-  const tools = legacySubagentToolsOrThrow(input.childSessionId);
+  const tools = restrictSubagentTools([...ALWAYS_ON_TOOL_NAMES]);
 
   const sessionFile = await resolveSessionPath(input.childSessionId);
   if (!sessionFile) {
@@ -133,8 +115,9 @@ async function recoverLegacyConfig(input: {
   }
 
   const notes: string[] = [
-    "This child session predates configuration snapshots: its tool set, model and working directory were recovered" +
-      " from the persisted session; its original system prompt and runtime limit were not recoverable.",
+    "This child session predates configuration snapshots: its model and working directory were recovered from the" +
+      " persisted session, its tools were re-declared from the always-on list without the subagent tool, and its" +
+      " original system prompt and runtime limit were not recoverable.",
   ];
   if (!isThinkingLevel(context.thinkingLevel)) {
     notes.push(`The recorded thinking level was not recognised; "off" is used.`);

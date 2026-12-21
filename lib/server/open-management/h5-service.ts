@@ -121,7 +121,6 @@ function h5RuntimeOptions(config: H5Config, sandboxPolicy: SandboxPolicy | null)
   const model = config.allowedModels?.[0];
   return {
     ...(sandboxPolicy ? { sandboxPolicy } : {}),
-    persistToolSelection: true,
     ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
     ...(config.thinkingLevel ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel } : {}),
   };

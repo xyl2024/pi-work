@@ -1,5 +1,4 @@
 import { useCallback, useRef, type Dispatch } from "react";
-import type { ToolSelection } from "@/lib/shared/types";
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type { SessionRuntimeState, StateUpdater } from "@/lib/shared/session-runtime-state";
@@ -58,7 +57,6 @@ type AgentSessionEventsOptions = {
   botRevertTimerRef: { current: ReturnType<typeof setTimeout> | null };
   refreshSystemPrompt: () => void;
   setSystemPrompt: (value: string | null) => void;
-  setToolSelection: Dispatch<React.SetStateAction<ToolSelection>>;
   loadSession: (sid: string, showLoading?: boolean, includeState?: boolean) => Promise<AgentRuntimeState | null>;
   refreshAgentRuntimeStateRef: { current: ((sid?: string) => Promise<AgentRuntimeState | null>) | null };
   closeEvents: () => void;
@@ -86,7 +84,6 @@ function performEffect(
     botRevertTimerRef,
     refreshSystemPrompt,
     setSystemPrompt,
-    setToolSelection,
     loadSession,
     refreshAgentRuntimeStateRef,
     closeEvents,
@@ -178,19 +175,6 @@ function performEffect(
     case "adopt_system_prompt":
       setSystemPrompt(effect.value);
       return;
-    case "adopt_tool_selection": {
-      const next = effect.selection;
-      setToolSelection((prev) =>
-        prev === next ||
-        (Array.isArray(prev) &&
-          Array.isArray(next) &&
-          prev.length === next.length &&
-          prev.every((name, i) => name === next[i]))
-          ? prev
-          : next,
-      );
-      return;
-    }
     case "show_error_toast":
       showToast({ kind: "error", message: effect.message });
       return;

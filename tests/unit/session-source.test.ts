@@ -49,10 +49,6 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
     executionOwnership: "session",
-    toolSelection: "all",
-    availableTools: [],
-    toolsLoading: false,
-    toolsError: null,
     userMessageHistory: [],
     suggestedPrompt: null,
     subagentRefreshKey: 0,
@@ -139,12 +135,6 @@ class FakeDesktopStore {
     },
     setThinkingLevel: async (level) => {
       this.log.push(`thinking:${level}`);
-    },
-    setTools: async (selection) => {
-      this.log.push(`tools:${Array.isArray(selection) ? selection.join(",") : selection}`);
-    },
-    ensureTools: async () => {
-      this.log.push("ensure-tools");
     },
     setSandboxMode: async (mode) => {
       this.log.push(`sandbox-mode:${mode}`);
@@ -331,14 +321,12 @@ describe("createDesktopSessionSource", () => {
     expect(source.getState().pendingPermission).toBeNull();
   });
 
-  it("模型、思考档位、工具与权限档位各有入口", async () => {
+  it("模型、思考档位、导航与权限档位各有入口", async () => {
     const store = new FakeDesktopStore();
     const source = store.source();
 
     await source.selectModel({ provider: "anthropic", modelId: "claude" });
     await source.selectThinkingLevel?.("high");
-    await source.selectTools?.(["bash", "read"]);
-    await source.ensureTools?.();
     await source.setSandboxMode?.("full-access");
     await source.compact?.();
     await source.navigate?.("e7");
@@ -346,34 +334,30 @@ describe("createDesktopSessionSource", () => {
     expect(store.log).toEqual([
       "model:anthropic/claude",
       "thinking:high",
-      "tools:bash,read",
-      "ensure-tools",
       "sandbox-mode:full-access",
       "compact",
       "navigate:e7",
     ]);
   });
 
-  it("执行参数归调用方时，浏览器里的切换不再下发", async () => {
+  it("执行参数归调用方时，浏览器里的权限档位切换不再下发", async () => {
     const store = new FakeDesktopStore();
     store.update({ executionOwnership: "caller" });
     const source = store.source();
 
     expect(source.getState().executionOwnership).toBe("caller");
-    await source.selectTools?.(["bash", "read"]);
     await source.setSandboxMode?.("full-access");
 
     expect(store.log).toEqual([]);
   });
 
-  it("执行参数归会话自己时，切换照旧下发", async () => {
+  it("执行参数归会话自己时，权限档位切换照旧下发", async () => {
     const store = new FakeDesktopStore();
     const source = store.source();
 
-    await source.selectTools?.(["bash", "read"]);
     await source.setSandboxMode?.("full-access");
 
-    expect(store.log).toEqual(["tools:bash,read", "sandbox-mode:full-access"]);
+    expect(store.log).toEqual(["sandbox-mode:full-access"]);
   });
 
   it("切会话与新建会话走工作区回调", async () => {

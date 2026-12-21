@@ -65,8 +65,6 @@ import type { LlmAuditSource } from "../shared/llm-audit-types";
 import type { ModelCallCommandOptions } from "../shared/token-audit-types";
 import { writeSessionName, deleteSessionName } from "./session-names";
 import { ensureSuggestionForCurrentLeaf } from "./suggested-prompt-background";
-import { readSessionToolSelection, writeSessionToolSelection } from "./session-tools-config";
-import { resolveCwdToolSelection } from "./cwd-tools-config";
 import { buildAskUserQuestionsTool } from "./ask-user-questions-tool";
 import { countBatchToolCalls, stopTurnAfterQuestions } from "./ask-user-questions-batch-stop";
 import { celebrateTool } from "./celebrate-tool";
@@ -954,9 +952,6 @@ export class AgentSessionWrapper implements SessionRuntime {
         const toolNames = command.toolNames as ToolSelection;
         this.setToolSelection(toolNames);
         this.applyActiveTools();
-        if (this.persistsSessionConfig && !writeSessionToolSelection(this.sessionId, toolNames)) {
-          log.warn("failed to persist session tool selection", { sessionId: this.sessionId });
-        }
         return null;
       }
 
@@ -1054,7 +1049,6 @@ export interface StartRpcSessionOptions {
   systemPromptPrefix?: string;
   systemPromptOverride?: string;
   stripDefaultSystemPromptSections?: boolean;
-  persistToolSelection?: boolean;
   parentSessionId?: string;
   permissionMode?: LegacyPermissionMode | SandboxPolicy;
   sandboxPolicy?: SandboxPolicy;
@@ -1072,12 +1066,7 @@ export async function startRpcSession(
   options: StartRpcSessionOptions = {},
 ): Promise<StartedSessionRuntime> {
   const callerOwned = options.executionOwnership === "caller";
-  let effectiveToolNames: ToolSelection =
-    toolNames !== undefined
-      ? toolNames
-      : sessionFile && !callerOwned
-        ? (readSessionToolSelection(sessionId) ?? resolveCwdToolSelection(cwd))
-        : resolveCwdToolSelection(cwd);
+  let effectiveToolNames: ToolSelection = toolNames ?? "all";
   if (effectiveToolNames !== "all") effectiveToolNames = migrateToolNames(effectiveToolNames);
   if (toolNames === undefined) {
     log.info("tool selection resolved for session start", {
@@ -1497,9 +1486,6 @@ export async function startRpcSession(
     const realSessionId = inner.sessionId as string;
     const realSessionFile = inner.sessionFile as string | undefined;
     if (realSessionFile) cacheSessionPath(realSessionId, realSessionFile);
-    if (options.persistToolSelection !== false && !callerOwned) {
-      writeSessionToolSelection(realSessionId, effectiveToolNames);
-    }
     if (
       !background &&
       !callerOwned &&

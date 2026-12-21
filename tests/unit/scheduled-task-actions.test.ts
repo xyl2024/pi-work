@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { registerChannel } from "@/lib/server/notifications/channel";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import { MAX_TEXT } from "@/lib/server/self-tools/text";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import type * as ActionsModule from "@/lib/server/self-tools/scheduled-task-actions";
 
 let dir: string;
@@ -35,7 +36,6 @@ function capability(): SchedulerCapability {
         thinkingLevels: { "anthropic:claude": ["off", "high"] },
         defaultModel: { provider: "anthropic", modelId: "claude" },
       }),
-      readCwdToolSelection: () => ["read", "bash"],
       readAllowedRoots: async () => new Set([workspace]),
       listTools: async () => [{ name: "read", description: "read a file" }],
     },
@@ -215,7 +215,7 @@ describe("list_workspaces", () => {
     expect(result.details).toMatchObject({ capability: "list_workspaces", count: 1 });
     expect(result.details.workspaces[0]).toMatchObject({ path: workspace, isServerCwd: false });
     expect(result.content[0].text).toContain(workspace);
-    expect(result.content[0].text).toContain("default tools: read, bash");
+    expect(result.content[0].text).toContain(`default tools: ${[...ALWAYS_ON_TOOL_NAMES].join(", ")}`);
   });
 });
 

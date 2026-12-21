@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createChildSessionFactory, createScriptedRunner, type ScriptedTurn } from "./support/subagent-runtime";
@@ -29,7 +29,6 @@ import {
   subagentChildSessionStartOptions,
 } from "@/lib/server/subagent-restore";
 import { createSubagentProfile, deleteSubagentProfile } from "@/lib/server/subagent-profiles";
-import { deleteSessionToolSelection, writeSessionToolSelection } from "@/lib/server/session-tools-config";
 import {
   setSubagentParentResolverForTests,
   subagentTool,
@@ -38,13 +37,19 @@ import {
 import {
   DEFAULT_SUBAGENT_BOT,
   DEFAULT_SUBAGENT_TIMEOUT_MS,
+  SUBAGENT_TOOL_NAME,
   type SubagentTaskConfigSnapshot,
 } from "@/lib/shared/subagent";
+import { ALWAYS_ON_TOOL_NAMES } from "@/lib/shared/tool-selection";
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from "@/lib/shared/web-tools";
 
 let root: string;
 let agentDir: string;
 let seq = 0;
+
+function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
+  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
+}
 
 function unique(prefix: string): string {
   seq += 1;
@@ -120,10 +125,6 @@ function parentContext(parentSessionId: string): SubagentParentContext {
 
 async function run(params: ExecuteParams, parentSessionId: string) {
   return subagentTool.execute!("call-restart", params, undefined, undefined, fakeContext(parentSessionId));
-}
-
-function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
-  return result.content.map((item) => (item.type === "text" ? (item.text ?? "") : "")).join("\n");
 }
 
 function startManager(options: { reconcileOnCreate?: boolean } = {}) {
@@ -510,7 +511,11 @@ describe("legacy rows without a configuration snapshot", () => {
       thinkingLevel: "low",
       text: "legacy answer",
     });
-    writeSessionToolSelection(child, ["read", "bash", "subagent", "spawn_subagent"]);
+    const sidecarDir = join(root, "data", "session-tools");
+    mkdirSync(sidecarDir, { recursive: true });
+    const sidecarPath = join(sidecarDir, `${child}.json`);
+    const staleSidecar = JSON.stringify({ selection: ["read", "bash", "subagent"], updatedAt: "2025-01-01T00:00:00Z" });
+    writeFileSync(sidecarPath, staleSidecar, "utf8");
     const seeded = createSubagentTask({
       taskId: `subagent:${unique("legacy")}`,
       parentSessionId: parent,
@@ -548,10 +553,11 @@ describe("legacy rows without a configuration snapshot", () => {
       model: { provider: "p", modelId: "m-legacy" },
       thinkingLevel: "low",
       sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-      tools: ["read", "bash"],
+      tools: ALWAYS_ON_TOOL_NAMES.filter((tool) => tool !== SUBAGENT_TOOL_NAME),
       timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
     });
     expect(recovered!.systemPrompt.kind).toBe("prefix");
+    expect(readFileSync(sidecarPath, "utf8")).toBe(staleSidecar);
 
     await runner.turns[0].acquire();
     await settle(runner.turns[0], child, "carried on");
@@ -563,7 +569,6 @@ describe("legacy rows without a configuration snapshot", () => {
       prompt: "old input",
     });
 
-    deleteSessionToolSelection(child);
     simulateRestart();
     const restarted = startManager({ reconcileOnCreate: true });
     const again = await run({ action: "continue", session_id: child, prompt: "once more", wait_ms: 0 }, parent);
@@ -587,44 +592,55 @@ describe("legacy rows without a configuration snapshot", () => {
     expect(resolved.config).toEqual(recovered);
   });
 
-  it("refuses synchronously when the tool set is already known to be unrecoverable", async () => {
+  it("re-declares legacy rows with the always-on tools without the subagent tool", async () => {
     const parent = unique("parent-legacy-tools");
     const { runner, manager } = startManager({ reconcileOnCreate: true });
 
-    const noToolsChild = unique("child");
+    const plainChild = unique("child");
     writeLegacyChildSession({
-      sessionId: noToolsChild,
+      sessionId: plainChild,
       cwd: "/tmp/legacy-project",
       model: { provider: "p", modelId: "m-legacy" },
     });
-    seedLegacyChild(parent, noToolsChild);
+    seedLegacyChild(parent, plainChild);
 
-    const allToolsChild = unique("child");
+    const oldSelectionChild = unique("child");
     writeLegacyChildSession({
-      sessionId: allToolsChild,
+      sessionId: oldSelectionChild,
       cwd: "/tmp/legacy-project",
       model: { provider: "p", modelId: "m-legacy" },
     });
-    writeSessionToolSelection(allToolsChild, "all");
-    seedLegacyChild(parent, allToolsChild);
+    const sidecarDir = join(root, "data", "session-tools");
+    mkdirSync(sidecarDir, { recursive: true });
+    writeFileSync(
+      join(sidecarDir, `${oldSelectionChild}.json`),
+      JSON.stringify({ selection: "all", updatedAt: "2025-01-01T00:00:00Z" }),
+      "utf8",
+    );
+    seedLegacyChild(parent, oldSelectionChild);
 
-    const cases = [
-      { child: noToolsChild, expected: "no recorded tool selection" },
-      { child: allToolsChild, expected: "ran with every tool" },
-    ] as const;
-
-    for (const testCase of cases) {
+    const expectedTools = ALWAYS_ON_TOOL_NAMES.filter((tool) => tool !== SUBAGENT_TOOL_NAME);
+    const continued: Array<{ child: string; taskId: string }> = [];
+    for (const child of [plainChild, oldSelectionChild]) {
       const attempted = await run(
-        { action: "continue", session_id: testCase.child, prompt: "continue anyway", wait_ms: 0 },
+        { action: "continue", session_id: child, prompt: "continue anyway", wait_ms: 0 },
         parent,
       );
-      expect(attempted.isError).toBe(true);
-      expect(textOf(attempted)).toContain(testCase.expected);
+      expect(attempted.isError).toBeUndefined();
+      continued.push({ child, taskId: (attempted.details as { taskId: string }).taskId });
     }
 
-    expect(listSubagentTasks(parent)).toHaveLength(2);
-    expect(runner.turns).toHaveLength(0);
+    await waitFor(() => runner.turns.length === 2, "the recovered turns");
+    for (const { taskId } of continued) {
+      const recovered = parseSubagentConfigSnapshot(row(parent, taskId).configSnapshot);
+      expect(recovered?.tools).toEqual(expectedTools);
+    }
+    for (const [index, { child }] of continued.entries()) {
+      await runner.turns[index].acquire();
+      await settle(runner.turns[index], child, "continued answer");
+    }
     await manager.idle();
+    expect(listSubagentTasks(parent)).toHaveLength(4);
   });
 
   it("fails a task that cannot prove its session file, model or working directory", async () => {
@@ -632,7 +648,6 @@ describe("legacy rows without a configuration snapshot", () => {
     const { runner, manager } = startManager({ reconcileOnCreate: true });
 
     const goneChild = unique("child");
-    writeSessionToolSelection(goneChild, ["read"]);
     seedLegacyChild(parent, goneChild);
 
     const noCwdChild = unique("child");
@@ -641,7 +656,6 @@ describe("legacy rows without a configuration snapshot", () => {
       cwd: "",
       model: { provider: "p", modelId: "m-legacy" },
     });
-    writeSessionToolSelection(noCwdChild, ["read"]);
     expect(noCwdFile).toContain(noCwdChild);
     seedLegacyChild(parent, noCwdChild);
 
@@ -659,7 +673,6 @@ describe("legacy rows without a configuration snapshot", () => {
       }) + "\n",
       "utf8",
     );
-    writeSessionToolSelection(noModelChild, ["read"]);
     seedLegacyChild(parent, noModelChild);
 
     const cases = [
@@ -696,7 +709,6 @@ describe("legacy rows without a configuration snapshot", () => {
       cwd: "/tmp/legacy-project",
       model: { provider: "p", modelId: "m-legacy" },
     });
-    writeSessionToolSelection(child, ["read"]);
     seedLegacyChild(parent, child);
 
     const { runner, manager } = startManager({ reconcileOnCreate: true });
