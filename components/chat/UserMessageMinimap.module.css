@@ -4,7 +4,17 @@
   right: max(8px, calc((100% - 820px) / 2 - 14px));
   transform: translateY(-50%);
   z-index: 10;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 32px);
   pointer-events: none;
+}
+
+.viewport {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  pointer-events: auto;
 }
 
 .ticks {
@@ -35,4 +45,23 @@
 .tick[data-state="active"] {
   width: 16px;
   background: var(--accent);
+}
+
+.fadeTop,
+.fadeBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 16px;
+  pointer-events: none;
+}
+
+.fadeTop {
+  top: 0;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+}
+
+.fadeBottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--bg), transparent);
 }
