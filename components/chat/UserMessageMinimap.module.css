@@ -44,6 +44,9 @@
 
 .tick[data-state="active"] {
   width: 16px;
+}
+
+.tick[data-state="active"]::before {
   background: var(--accent);
 }
 
