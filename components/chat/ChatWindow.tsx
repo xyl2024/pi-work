@@ -72,7 +72,11 @@ import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
 import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { UserMessageMinimap } from "./UserMessageMinimap";
-import { projectUserMessageMinimapItems } from "@/lib/shared/user-message-minimap";
+import {
+  decideUserMessageMinimapJump,
+  projectUserMessageMinimapItems,
+  type UserMessageMinimapItem,
+} from "@/lib/shared/user-message-minimap";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
 import { useOptionalConfirm } from "../ui/ConfirmDialog";
@@ -102,7 +106,7 @@ import { useSessionNotifyBinding } from "./chat-window/hooks/useSessionNotifyBin
 import { useSessionSearch } from "./chat-window/hooks/useSessionSearch";
 import { useJumpHighlight } from "./chat-window/hooks/useJumpHighlight";
 import { useScrollFollow } from "./chat-window/hooks/useScrollFollow";
-import { jumpScrollToRow } from "@/lib/client/jump-scroll";
+import { isAtJumpLanding, jumpScrollToRow } from "@/lib/client/jump-scroll";
 import { useTranscriptGrowthFollow } from "./chat-window/hooks/useTranscriptGrowthFollow";
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
@@ -870,6 +874,20 @@ function ChatWindowContent({
       flashJumpHighlight(entryId);
     },
     [timeline, entryIds, flashJumpHighlight, revealVisibleIndex],
+  );
+
+  const handleSelectUserMessageMinimapItem = useCallback(
+    (item: UserMessageMinimapItem) => {
+      flashJumpHighlight(item.id);
+      const action = decideUserMessageMinimapJump({
+        items: minimapItems,
+        item,
+        following: !scrollFollow.showToBottom,
+        atLanding: isAtJumpLanding(messageRefs.current[item.visibleIndex] ?? null, scrollContainerRef.current),
+      });
+      if (action === "jump") revealVisibleIndex(item.visibleIndex);
+    },
+    [minimapItems, scrollFollow.showToBottom, flashJumpHighlight, revealVisibleIndex, scrollContainerRef],
   );
 
   useEffect(() => {
@@ -1792,6 +1810,7 @@ function ChatWindowContent({
                     items={minimapItems}
                     ready={!loading && currentSessionId !== null}
                     narrow={narrowLayout}
+                    onSelect={handleSelectUserMessageMinimapItem}
                   />
                 </div>
               </MessageCallMetricsProvider>

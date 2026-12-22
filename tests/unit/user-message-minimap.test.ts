@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatTimelineInput } from "@/lib/shared/chat-timeline";
 import {
+  decideUserMessageMinimapJump,
   formatUserMessageMinimapPreview,
   projectUserMessageMinimapItems,
   USER_MESSAGE_MINIMAP_PREVIEW_LIMIT,
@@ -146,5 +147,36 @@ describe("formatUserMessageMinimapPreview", () => {
 
   it("renders the empty placeholder with its turn number", () => {
     expect(formatUserMessageMinimapPreview({ kind: "empty", turn: 4 }, t)).toBe("User message 4");
+  });
+});
+
+describe("decideUserMessageMinimapJump", () => {
+  const items: UserMessageMinimapItem[] = [
+    { id: "entry-0", visibleIndex: 0, preview: { kind: "text", text: "first" } },
+    { id: "entry-2", visibleIndex: 2, preview: { kind: "text", text: "second" } },
+  ];
+
+  it("jumps to an item away from the reading position", () => {
+    expect(decideUserMessageMinimapJump({ items, item: items[0], following: false, atLanding: false })).toBe("jump");
+  });
+
+  it("only highlights the item already at the landing position", () => {
+    expect(decideUserMessageMinimapJump({ items, item: items[0], following: false, atLanding: true })).toBe(
+      "highlight",
+    );
+  });
+
+  it("only highlights the latest item while following the bottom", () => {
+    expect(decideUserMessageMinimapJump({ items, item: items[1], following: true, atLanding: false })).toBe(
+      "highlight",
+    );
+  });
+
+  it("still jumps to an earlier item while following the bottom", () => {
+    expect(decideUserMessageMinimapJump({ items, item: items[0], following: true, atLanding: false })).toBe("jump");
+  });
+
+  it("jumps when the session has no projected items", () => {
+    expect(decideUserMessageMinimapJump({ items: [], item: items[0], following: true, atLanding: false })).toBe("jump");
   });
 });
