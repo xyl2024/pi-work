@@ -43,6 +43,27 @@ describe("planTurnProcessItems", () => {
     expect(steps.at(-1)).toEqual({ kind: "retry", index: 5 });
   });
 
+  it("puts the user anchor's batch and retry after the user bubble in rule order", () => {
+    const steps = planTurnProcessItems({
+      userIdx: 0,
+      finalAssistantIdx: 3,
+      visibleProcessIndices: [1],
+      structuralIndices: [0, 1],
+      retryIndices: [0, 1],
+    });
+    expect(steps).toEqual([
+      { kind: "live_batch", index: 0 },
+      { kind: "system_prompt", index: 0 },
+      { kind: "retry", index: 0 },
+      { kind: "structural", index: 1 },
+      { kind: "live_batch", index: 1 },
+      { kind: "system_prompt", index: 1 },
+      { kind: "retry", index: 1 },
+      { kind: "process", index: 1 },
+      { kind: "retry", index: 3 },
+    ]);
+  });
+
   it("does not emit a retry step for the user anchor", () => {
     const steps = planTurnProcessItems({
       userIdx: 2,

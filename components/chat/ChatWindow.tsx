@@ -28,6 +28,7 @@ import { groupLiveModelRetries, groupModelRetries, type ModelRetry } from "@/lib
 import {
   planAnchorRange,
   planFinalAnswerAnchor,
+  planUserAnchorRange,
   type AnchorAvailability,
   type AnchorItemKind,
 } from "@/lib/shared/chat-anchor-order";
@@ -1484,10 +1485,6 @@ function ChatWindowContent({
                           retry: retryAt,
                         };
                         const windowStartVisibleIndex = transcriptWindow.startVisibleIndex;
-                        const userAnchorKinds: AnchorAvailability = {
-                          structural: recordKinds.structural,
-                          system_prompt: recordKinds.system_prompt,
-                        };
                         const renderAnchoredRecords = (
                           target: React.ReactNode[],
                           anchorIndex: number,
@@ -1514,13 +1511,6 @@ function ChatWindowContent({
                         const windowStartSessionIndex =
                           timeline.sessionIndexOfVisible(transcriptWindow.startVisibleIndex) ?? 0;
                         for (let idx = windowStartSessionIndex; idx < messages.length;) {
-                          const liveAtIdx = liveTurnActive && idx > lastUserIdx;
-                          pushLiveBatchesAt(
-                            liveAtIdx ? streamingRendered : rendered,
-                            idx,
-                            liveAtIdx ? 8 : 16,
-                            liveAtIdx,
-                          );
                           const msg = messages[idx];
                           if (!isGroupAnchor(msg)) {
                             const inStreamingViewport = liveTurnActive && idx > lastUserIdx;
@@ -1547,15 +1537,12 @@ function ChatWindowContent({
                           }
 
                           const userIdx = idx;
-                          const pushUserAnchorRecords = (target: React.ReactNode[], spacing: number) => {
-                            for (const item of planAnchorRange({
+                          const renderUserAnchorBefore = (target: React.ReactNode[], spacing: number) => {
+                            for (const item of planUserAnchorRange({
                               windowStartVisibleIndex,
-                              anchors: [userIdx],
-                              availability: {
-                                structural: recordKinds.structural,
-                                system_prompt: recordKinds.system_prompt,
-                              },
-                            }).items) {
+                              anchorIndex: userIdx,
+                              availability: recordKinds,
+                            }).before) {
                               renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing, false);
                             }
                           };
@@ -1570,24 +1557,39 @@ function ChatWindowContent({
                               const inStreamingViewport = liveTurnActive && i > lastUserIdx;
                               const spacing = inStreamingViewport ? 8 : i === endIdx - 1 ? 16 : 8;
                               const target = inStreamingViewport ? streamingRendered : rendered;
-                              const anchorKinds = i === userIdx ? userAnchorKinds : recordKinds;
-                              for (const item of planAnchorRange({
-                                windowStartVisibleIndex,
-                                anchors: [i],
-                                includeMessage: true,
-                                availability: anchorKinds,
-                              }).items) {
-                                if (item.kind === "message") {
-                                  target.push(renderOne(i, { inStreamingViewport, spacing }));
-                                } else {
-                                  renderAnchoredRecords(
-                                    target,
-                                    item.anchorIndex,
-                                    item.kind,
-                                    spacing,
-                                    inStreamingViewport,
-                                  );
-                                }
+                              const plan =
+                                i === userIdx
+                                  ? planUserAnchorRange({
+                                      windowStartVisibleIndex,
+                                      anchorIndex: i,
+                                      availability: recordKinds,
+                                    })
+                                  : {
+                                      before: planAnchorRange({
+                                        windowStartVisibleIndex,
+                                        anchors: [i],
+                                        availability: recordKinds,
+                                      }).items,
+                                      after: [],
+                                    };
+                              for (const item of plan.before) {
+                                renderAnchoredRecords(
+                                  target,
+                                  item.anchorIndex,
+                                  item.kind,
+                                  spacing,
+                                  inStreamingViewport,
+                                );
+                              }
+                              target.push(renderOne(i, { inStreamingViewport, spacing }));
+                              for (const item of plan.after) {
+                                renderAnchoredRecords(
+                                  target,
+                                  item.anchorIndex,
+                                  item.kind,
+                                  spacing,
+                                  inStreamingViewport,
+                                );
                               }
                             }
                             idx = endIdx;
@@ -1622,9 +1624,7 @@ function ChatWindowContent({
                               })}
                             </Fragment>
                           );
-                          const structuralIndices = [userIdx, ...processIndices].filter((i) =>
-                            isVisibleChatMessage(messages[i]),
-                          );
+                          const structuralIndices = processIndices.filter((i) => isVisibleChatMessage(messages[i]));
                           const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
                           const finalSpacing = isCurrentTurnInProgress ? 8 : 16;
                           if (processCount > 0) {
@@ -1639,7 +1639,7 @@ function ChatWindowContent({
                                 });
                               }
                             };
-                            pushUserAnchorRecords(rendered, 16);
+                            renderUserAnchorBefore(rendered, 16);
                             rendered.push(renderOne(userIdx));
                             for (const item of planFinalAnswerAnchor({
                               anchorIndex: finalAssistantIdx,
@@ -1660,6 +1660,7 @@ function ChatWindowContent({
                               finalAssistantIdx,
                               visibleProcessIndices,
                               structuralIndices,
+                              retryIndices: [userIdx, ...visibleProcessIndices],
                             })) {
                               const i = step.index;
                               if (step.kind === "structural") {
@@ -1755,7 +1756,7 @@ function ChatWindowContent({
                                 });
                               }
                             }
-                            pushUserAnchorRecords(rendered, 16);
+                            renderUserAnchorBefore(rendered, 16);
                             rendered.push(renderOne(userIdx));
                             for (const item of planFinalAnswerAnchor({
                               anchorIndex: finalAssistantIdx,

@@ -124,10 +124,10 @@ export function planTurnProcessItems(input: TurnProcessPlanInput): TurnProcessIt
       windowStartVisibleIndex: input.userIdx,
       anchors: [anchorIndex],
       availability: {
-        structural: () => structuralAnchors.has(anchorIndex),
+        structural: () => anchorIndex !== input.userIdx && structuralAnchors.has(anchorIndex),
         live_batch: () => true,
         system_prompt: () => anchorIndex === input.userIdx || processAnchors.has(anchorIndex),
-        retry: () => anchorIndex > input.userIdx && retryAnchors.has(anchorIndex),
+        retry: () => retryAnchors.has(anchorIndex),
       },
     }).items;
     for (const item of planned) steps.push({ kind: item.kind as TurnProcessItemKind, index: item.anchorIndex });
