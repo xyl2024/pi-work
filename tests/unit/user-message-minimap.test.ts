@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatTimelineInput } from "@/lib/shared/chat-timeline";
+import { buildChatTimeline, type ChatTimelineInput } from "@/lib/shared/chat-timeline";
 import {
   decideUserMessageMinimapJump,
   formatUserMessageMinimapPreview,
@@ -42,27 +42,31 @@ function input(messages: AgentMessage[], entryIds?: string[]): ChatTimelineInput
   return { messages, entryIds: ids, entryTimestamps: messages.map(() => undefined) };
 }
 
+function project(input: ChatTimelineInput): UserMessageMinimapItem[] {
+  return projectUserMessageMinimapItems(buildChatTimeline(input), input.entryIds);
+}
+
 function previewText(item: UserMessageMinimapItem): string | null {
   return item.preview.kind === "text" ? item.preview.text : null;
 }
 
 describe("projectUserMessageMinimapItems", () => {
   it("returns nothing for an empty session", () => {
-    expect(projectUserMessageMinimapItems(input([]))).toEqual([]);
+    expect(project(input([]))).toEqual([]);
   });
 
   it("returns nothing when no user message is visible", () => {
-    expect(projectUserMessageMinimapItems(input([assistant("hello"), toolResult()]))).toEqual([]);
+    expect(project(input([assistant("hello"), toolResult()]))).toEqual([]);
   });
 
   it("projects a single user message", () => {
-    const items = projectUserMessageMinimapItems(input([user("only one")]));
+    const items = project(input([user("only one")]));
 
     expect(items).toEqual([{ id: "entry-0", visibleIndex: 0, preview: { kind: "text", text: "only one" } }]);
   });
 
   it("keeps only user messages, in order, with their visible indices and entry ids", () => {
-    const items = projectUserMessageMinimapItems(
+    const items = project(
       input([user("first"), assistant("reply"), toolResult(), user("second"), assistant("reply 2")]),
     );
 
@@ -78,45 +82,45 @@ describe("projectUserMessageMinimapItems", () => {
       messages.push(user(`question ${i}`), assistant(`answer ${i}`));
     }
 
-    const items = projectUserMessageMinimapItems(input(messages));
+    const items = project(input(messages));
 
     expect(items.map((item) => item.id)).toEqual(Array.from({ length: 12 }, (_, index) => `entry-${index * 2}`));
     expect(items.map((item) => item.visibleIndex)).toEqual(Array.from({ length: 12 }, (_, index) => index * 2));
   });
 
   it("strips the steer and followup turn prefixes from the preview", () => {
-    const items = projectUserMessageMinimapItems(input([user("[steer] stop that"), user("[followup] what next")]));
+    const items = project(input([user("[steer] stop that"), user("[followup] what next")]));
 
     expect(items.map(previewText)).toEqual(["stop that", "what next"]);
   });
 
   it("collapses whitespace in the preview", () => {
-    const items = projectUserMessageMinimapItems(input([user("line one\n\n  line two\tline three")]));
+    const items = project(input([user("line one\n\n  line two\tline three")]));
 
     expect(previewText(items[0])).toBe("line one line two line three");
   });
 
   it("truncates a long preview to the limit with an ellipsis", () => {
-    const items = projectUserMessageMinimapItems(input([user("a".repeat(USER_MESSAGE_MINIMAP_PREVIEW_LIMIT + 30))]));
+    const items = project(input([user("a".repeat(USER_MESSAGE_MINIMAP_PREVIEW_LIMIT + 30))]));
 
     expect(previewText(items[0])).toBe(`${"a".repeat(USER_MESSAGE_MINIMAP_PREVIEW_LIMIT)}…`);
   });
 
   it("keeps a preview that fits the limit untouched", () => {
     const exact = "b".repeat(USER_MESSAGE_MINIMAP_PREVIEW_LIMIT);
-    const items = projectUserMessageMinimapItems(input([user(exact)]));
+    const items = project(input([user(exact)]));
 
     expect(previewText(items[0])).toBe(exact);
   });
 
   it("falls back to an image placeholder for a user message with only images", () => {
-    const items = projectUserMessageMinimapItems(input([user("hello"), user([image("AAAA")])]));
+    const items = project(input([user("hello"), user([image("AAAA")])]));
 
     expect(items[1].preview).toEqual({ kind: "image", turn: 2 });
   });
 
   it("falls back to an empty placeholder for a user message with no text and no images", () => {
-    const items = projectUserMessageMinimapItems(input([user(""), user("   \n ")]));
+    const items = project(input([user(""), user("   \n ")]));
 
     expect(items.map((item) => item.preview)).toEqual([
       { kind: "empty", turn: 1 },
@@ -125,13 +129,13 @@ describe("projectUserMessageMinimapItems", () => {
   });
 
   it("prefers text over images when a user message has both", () => {
-    const items = projectUserMessageMinimapItems(input([user([{ type: "text", text: "see this" }, image("AAAA")])]));
+    const items = project(input([user([{ type: "text", text: "see this" }, image("AAAA")])]));
 
     expect(items[0].preview).toEqual({ kind: "text", text: "see this" });
   });
 
   it("falls back to the visible index when an entry has no id", () => {
-    const items = projectUserMessageMinimapItems(input([user("first"), user("second")], ["entry-a", ""]));
+    const items = project(input([user("first"), user("second")], ["entry-a", ""]));
 
     expect(items.map((item) => item.id)).toEqual(["entry-a", "visible-1"]);
   });
@@ -163,28 +167,24 @@ describe("decideUserMessageMinimapJump", () => {
     { id: "entry-2", visibleIndex: 2, preview: { kind: "text", text: "second" } },
   ];
 
-  it("jumps to an item away from the reading position", () => {
-    expect(decideUserMessageMinimapJump({ items, item: items[0], following: false, atLanding: false })).toBe("jump");
+  it("jumps to an item away from the current reading position", () => {
+    expect(decideUserMessageMinimapJump({ item: items[1], activeVisibleIndex: 0 })).toBe("jump");
   });
 
-  it("only highlights the item already at the landing position", () => {
-    expect(decideUserMessageMinimapJump({ items, item: items[0], following: false, atLanding: true })).toBe(
-      "highlight",
-    );
+  it("only highlights the item at the current reading position", () => {
+    expect(decideUserMessageMinimapJump({ item: items[0], activeVisibleIndex: 0 })).toBe("highlight");
   });
 
   it("only highlights the latest item while following the bottom", () => {
-    expect(decideUserMessageMinimapJump({ items, item: items[1], following: true, atLanding: false })).toBe(
-      "highlight",
-    );
+    expect(decideUserMessageMinimapJump({ item: items[1], activeVisibleIndex: 2 })).toBe("highlight");
   });
 
   it("still jumps to an earlier item while following the bottom", () => {
-    expect(decideUserMessageMinimapJump({ items, item: items[0], following: true, atLanding: false })).toBe("jump");
+    expect(decideUserMessageMinimapJump({ item: items[0], activeVisibleIndex: 2 })).toBe("jump");
   });
 
-  it("jumps when the session has no projected items", () => {
-    expect(decideUserMessageMinimapJump({ items: [], item: items[0], following: true, atLanding: false })).toBe("jump");
+  it("jumps when there is no active item", () => {
+    expect(decideUserMessageMinimapJump({ item: items[0], activeVisibleIndex: null })).toBe("jump");
   });
 });
 

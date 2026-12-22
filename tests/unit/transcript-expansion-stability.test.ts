@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ChatWindow } from "@/components/chat/ChatWindow";
-import { I18nProvider } from "@/hooks/useI18n";
-import { ToastProvider } from "@/components/ui/Toast";
-import { ContextMenuProvider } from "@/components/ui/ContextMenu";
 import { deriveDesktopSessionSourceState, type DesktopSessionSnapshot } from "@/lib/client/desktop-session-source";
 import type { SessionSource, SessionSourceState } from "@/lib/shared/session-source";
 import type { SessionStreamingSnapshot } from "@/lib/shared/streaming-snapshot";
 import type { AgentMessage } from "@/lib/shared/types";
+import { EMPTY_SESSION_STREAM, baseDesktopSnapshot, chatWindowElement } from "./support/chat-window-fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,63 +37,12 @@ beforeEach(() => {
   );
 });
 
-const EMPTY_STREAM: SessionStreamingSnapshot = {
-  isStreaming: false,
-  isThinking: false,
-  hasContent: false,
-  streamingMessage: null,
-};
-
-function baseSnapshot(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSessionSnapshot {
-  return {
-    sessionId: null,
-    loading: false,
-    loadError: null,
-    runtimeError: null,
-    isNew: false,
-    sessionInfo: null,
-    messages: [],
-    entryIds: [],
-    entryTimestamps: [],
-    compactionPoints: [],
-    changeMarkers: [],
-    systemPromptChanges: [],
-    liveSystemPromptBatches: [],
-    modelRetries: [],
-    liveModelRetries: [],
-    inFlightToolResults: new Map(),
-    activeLeafId: null,
-    running: false,
-    streaming: false,
-    agentPhase: null,
-    retryInfo: null,
-    displayModel: null,
-    currentModel: null,
-    newSessionModel: null,
-    modelList: [],
-    modelNames: {},
-    modelIcons: {},
-    modelThinkingLevels: {},
-    modelThinkingLevelMaps: {},
-    thinkingLevel: "off",
-    isBackgroundSession: false,
-    executionOwnership: "session",
-    userMessageHistory: [],
-    suggestedPrompt: null,
-    subagentRefreshKey: 0,
-    contextUsage: null,
-    sessionStats: null,
-    contextComposition: null,
-    askUserQuestions: new Map(),
-    askUserQuestionAnswers: new Map(),
-    queuedCount: 0,
-    ended: false,
-    ...overrides,
-  };
-}
-
 function makeSource(initialMessages: AgentMessage[], running: boolean, initialStream: SessionStreamingSnapshot) {
-  let snapshot: DesktopSessionSnapshot = baseSnapshot({ messages: initialMessages, running, streaming: running });
+  let snapshot: DesktopSessionSnapshot = baseDesktopSnapshot({
+    messages: initialMessages,
+    running,
+    streaming: running,
+  });
   let stream: SessionStreamingSnapshot = initialStream;
   const stateListeners = new Set<() => void>();
   const streamListeners = new Set<() => void>();
@@ -172,27 +118,7 @@ async function flush() {
 
 async function mount(source: SessionSource) {
   await act(async () => {
-    root.render(
-      createElement(
-        I18nProvider,
-        null,
-        createElement(
-          ToastProvider,
-          null,
-          createElement(
-            ContextMenuProvider,
-            null,
-            createElement(ChatWindow, {
-              source,
-              session: null,
-              newSessionCwd: "/repo",
-              onOpenSession: () => {},
-              textSelectionEnabled: false,
-            }),
-          ),
-        ),
-      ),
-    );
+    root.render(chatWindowElement(source));
   });
   await flush();
 }
@@ -346,7 +272,7 @@ describe("transcript block expansion while streaming", () => {
     ]);
     await act(async () => {
       h.setSnapshot({ messages: [user, settled] });
-      h.setStream({ ...EMPTY_STREAM, isStreaming: false });
+      h.setStream({ ...EMPTY_SESSION_STREAM, isStreaming: false });
     });
     await flush();
 
@@ -384,7 +310,7 @@ describe("transcript block expansion while streaming", () => {
 
     await act(async () => {
       h.setSnapshot({ messages: [user, toolCall, nextAssistant] });
-      h.setStream({ ...EMPTY_STREAM });
+      h.setStream({ ...EMPTY_SESSION_STREAM });
     });
     await flush();
     expect(toolRow("a.txt").getAttribute("aria-expanded")).toBe("true");

@@ -12,6 +12,8 @@
 
 .viewport {
   min-height: 0;
+  padding: 6px;
+  margin: -6px;
   overflow-x: hidden;
   overflow-y: auto;
   pointer-events: auto;
@@ -48,6 +50,15 @@
 
 .tick[data-state="active"]::before {
   background: var(--accent);
+}
+
+.tick[data-state="jumping"] {
+  width: 14px;
+}
+
+.tick[data-state="jumping"]::before {
+  background: var(--accent);
+  opacity: 0.6;
 }
 
 .preview {

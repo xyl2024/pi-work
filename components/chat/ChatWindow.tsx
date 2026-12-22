@@ -107,7 +107,7 @@ import { useSessionNotifyBinding } from "./chat-window/hooks/useSessionNotifyBin
 import { useSessionSearch } from "./chat-window/hooks/useSessionSearch";
 import { useJumpHighlight } from "./chat-window/hooks/useJumpHighlight";
 import { useScrollFollow } from "./chat-window/hooks/useScrollFollow";
-import { isAtJumpLanding, jumpScrollToRow } from "@/lib/client/jump-scroll";
+import { jumpScrollToRow } from "@/lib/client/jump-scroll";
 import { useTranscriptGrowthFollow } from "./chat-window/hooks/useTranscriptGrowthFollow";
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
@@ -534,10 +534,7 @@ function ChatWindowContent({
     () => buildChatTimeline({ messages, entryIds, entryTimestamps }),
     [messages, entryIds, entryTimestamps],
   );
-  const minimapItems = useMemo(
-    () => projectUserMessageMinimapItems({ messages, entryIds, entryTimestamps }),
-    [messages, entryIds, entryTimestamps],
-  );
+  const minimapItems = useMemo(() => projectUserMessageMinimapItems(timeline, entryIds), [timeline, entryIds]);
   const activeMinimapVisibleIndex = useUserMessageMinimapActiveItem({
     scrollContainerRef,
     items: minimapItems,
@@ -566,6 +563,8 @@ function ChatWindowContent({
   transcriptWindowRef.current = transcriptWindow;
   const prependScrollHeightRef = useRef<number | null>(null);
   const pendingRevealVisibleIndexRef = useRef<number | null>(null);
+  const pendingMinimapHighlightRef = useRef<string | null>(null);
+  const { highlightEntryId: jumpHighlightEntryId, flash: flashJumpHighlight } = useJumpHighlight();
 
   const applyJumpScroll = useCallback(
     (visibleIndex: number): boolean => {
@@ -577,10 +576,10 @@ function ChatWindowContent({
   );
 
   const revealVisibleIndex = useCallback(
-    (visibleIndex: number) => {
+    (visibleIndex: number): boolean => {
       if (applyJumpScroll(visibleIndex)) {
         pendingRevealVisibleIndexRef.current = null;
-        return;
+        return true;
       }
       pendingRevealVisibleIndexRef.current = visibleIndex;
       setWindowStartVisibleIndex((current) => {
@@ -591,6 +590,7 @@ function ChatWindowContent({
         });
         return revealWindowStart(window, turnStarts, visibleIndex) ?? current;
       });
+      return false;
     },
     [applyJumpScroll, timeline.visibleCount, turnStarts],
   );
@@ -600,7 +600,10 @@ function ChatWindowContent({
     if (pending === null) return;
     if (!applyJumpScroll(pending)) return;
     pendingRevealVisibleIndexRef.current = null;
-  }, [transcriptWindow.startVisibleIndex, applyJumpScroll]);
+    const pendingHighlight = pendingMinimapHighlightRef.current;
+    pendingMinimapHighlightRef.current = null;
+    if (pendingHighlight !== null) flashJumpHighlight(pendingHighlight);
+  }, [transcriptWindow.startVisibleIndex, applyJumpScroll, flashJumpHighlight]);
 
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
@@ -613,6 +616,7 @@ function ChatWindowContent({
   useEffect(() => {
     setWindowStartVisibleIndex(null);
     pendingRevealVisibleIndexRef.current = null;
+    pendingMinimapHighlightRef.current = null;
     prependScrollHeightRef.current = null;
   }, [currentSessionId]);
 
@@ -869,7 +873,6 @@ function ChatWindowContent({
   }, [agentRunning, lastUserTimestamp]);
   const turnElapsedSince = agentPhase?.kind === "compacting" ? null : turnStartedAt;
 
-  const { highlightEntryId: jumpHighlightEntryId, flash: flashJumpHighlight } = useJumpHighlight();
   const handleScrollToToolCall = useCallback(
     (toolCallId: string) => {
       const idx = timeline.toolCallVisibleIndices.get(toolCallId);
@@ -884,16 +887,19 @@ function ChatWindowContent({
 
   const handleSelectUserMessageMinimapItem = useCallback(
     (item: UserMessageMinimapItem) => {
-      flashJumpHighlight(item.id);
-      const action = decideUserMessageMinimapJump({
-        items: minimapItems,
-        item,
-        following: !scrollFollow.showToBottom,
-        atLanding: isAtJumpLanding(messageRefs.current[item.visibleIndex] ?? null, scrollContainerRef.current),
-      });
-      if (action === "jump") revealVisibleIndex(item.visibleIndex);
+      pendingMinimapHighlightRef.current = null;
+      const action = decideUserMessageMinimapJump({ item, activeVisibleIndex: activeMinimapVisibleIndex });
+      if (action === "highlight") {
+        flashJumpHighlight(item.id);
+        return;
+      }
+      if (revealVisibleIndex(item.visibleIndex)) {
+        flashJumpHighlight(item.id);
+        return;
+      }
+      pendingMinimapHighlightRef.current = item.id;
     },
-    [minimapItems, scrollFollow.showToBottom, flashJumpHighlight, revealVisibleIndex, scrollContainerRef],
+    [activeMinimapVisibleIndex, flashJumpHighlight, revealVisibleIndex],
   );
 
   useEffect(() => {

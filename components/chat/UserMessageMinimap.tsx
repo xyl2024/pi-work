@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useI18n } from "@/hooks/useI18n";
+import { HIGHLIGHT_DURATION_MS } from "./chat-window/hooks/useJumpHighlight";
 import {
   formatUserMessageMinimapPreview,
   resolveUserMessageMinimapOverflow,
@@ -20,7 +21,6 @@ interface Props {
   narrow: boolean;
   onSelect: (item: UserMessageMinimapItem) => void;
   activeVisibleIndex: number | null;
-  onOccupiedChange?: (occupied: boolean) => void;
 }
 
 const NO_OVERFLOW: UserMessageMinimapOverflow = {
@@ -33,27 +33,49 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
-export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisibleIndex, onOccupiedChange }: Props) {
+export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisibleIndex }: Props) {
   const { t } = useI18n();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [rovingId, setRovingId] = useState<string | null>(null);
+  const [jumpingId, setJumpingId] = useState<string | null>(null);
   const [occupied, setOccupied] = useState(false);
   const [overflow, setOverflow] = useState<UserMessageMinimapOverflow>(NO_OVERFLOW);
   const viewportRef = useRef<HTMLDivElement>(null);
   const tickRefs = useRef(new Map<string, HTMLButtonElement>());
+  const jumpingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerInsideRef = useRef(false);
   const focusInsideRef = useRef(false);
-  const occupiedRef = useRef(false);
   const visible = ready && !narrow && items.length >= USER_MESSAGE_MINIMAP_MIN_ITEMS;
 
   const reportOccupied = useCallback(() => {
-    const next = pointerInsideRef.current || focusInsideRef.current;
-    if (next === occupiedRef.current) return;
-    occupiedRef.current = next;
-    setOccupied(next);
-    onOccupiedChange?.(next);
-  }, [onOccupiedChange]);
+    setOccupied(pointerInsideRef.current || focusInsideRef.current);
+  }, []);
+
+  const clearJumpingTimer = useCallback(() => {
+    if (jumpingTimerRef.current === null) return;
+    clearTimeout(jumpingTimerRef.current);
+    jumpingTimerRef.current = null;
+  }, []);
+
+  useEffect(() => clearJumpingTimer, [clearJumpingTimer]);
+
+  const selectItem = useCallback(
+    (item: UserMessageMinimapItem) => {
+      onSelect(item);
+      clearJumpingTimer();
+      if (item.visibleIndex === activeVisibleIndex) {
+        setJumpingId(null);
+        return;
+      }
+      setJumpingId(item.id);
+      jumpingTimerRef.current = setTimeout(() => {
+        jumpingTimerRef.current = null;
+        setJumpingId(null);
+      }, HIGHLIGHT_DURATION_MS);
+    },
+    [activeVisibleIndex, clearJumpingTimer, onSelect],
+  );
 
   const measureOverflow = useCallback(() => {
     const viewport = viewportRef.current;
@@ -145,7 +167,7 @@ export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisib
     }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onSelect(item);
+      selectItem(item);
     }
   };
 
@@ -185,7 +207,9 @@ export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisib
                 className={styles.tick}
                 data-minimap-item-id={item.id}
                 data-visible-index={item.visibleIndex}
-                data-state={item.visibleIndex === activeVisibleIndex ? "active" : "idle"}
+                data-state={
+                  item.id === jumpingId ? "jumping" : item.visibleIndex === activeVisibleIndex ? "active" : "idle"
+                }
                 tabIndex={item.id === rovingItem?.id ? 0 : -1}
                 ref={(element) => {
                   if (element) tickRefs.current.set(item.id, element);
@@ -199,7 +223,7 @@ export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisib
                 }}
                 onBlur={() => setFocusedId((current) => (current === item.id ? null : current))}
                 onKeyDown={(event) => handleTickKeyDown(event, item, index)}
-                onClick={() => onSelect(item)}
+                onClick={() => selectItem(item)}
               />
             </Tooltip>
           ))}

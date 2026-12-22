@@ -50,20 +50,20 @@ export function useUserMessageMinimapActiveItem({
       setActiveVisibleIndex(null);
       return;
     }
+    const followingNow = followingRef.current;
     const active = resolveActiveUserMessageMinimapItem(currentItems, {
       scrollTop: container.scrollTop,
       clientHeight: container.clientHeight,
-      following: false,
-      rows: measureRows(container, currentItems),
+      following: followingNow,
+      rows: followingNow ? [] : measureRows(container, currentItems),
     });
     setActiveVisibleIndex(active ? active.visibleIndex : null);
   }, [scrollContainerRef]);
 
   const schedule = useCallback(() => {
-    if (followingRef.current || frameRef.current !== null) return;
+    if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
-      if (followingRef.current) return;
       measure();
     });
   }, [measure]);
@@ -76,7 +76,6 @@ export function useUserMessageMinimapActiveItem({
   }, [scrollContainerRef, schedule]);
 
   useEffect(() => {
-    if (following) return;
     schedule();
   }, [following, items, schedule]);
 
@@ -89,6 +88,5 @@ export function useUserMessageMinimapActiveItem({
     [],
   );
 
-  if (following) return items.length > 0 ? items[items.length - 1].visibleIndex : null;
   return activeVisibleIndex;
 }

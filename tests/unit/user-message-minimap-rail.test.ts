@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserMessageMinimap } from "@/components/chat/UserMessageMinimap";
+import { HIGHLIGHT_DURATION_MS } from "@/components/chat/chat-window/hooks/useJumpHighlight";
 import { I18nProvider } from "@/hooks/useI18n";
 import type { UserMessageMinimapItem } from "@/lib/shared/user-message-minimap";
 
@@ -123,7 +124,6 @@ interface ViewportGeometry {
 interface MountOptions {
   activeVisibleIndex?: number | null;
   onSelect?: (item: UserMessageMinimapItem) => void;
-  onOccupiedChange?: (occupied: boolean) => void;
   clientHeight?: number;
   scrollHeight?: number;
   motionReduce?: boolean;
@@ -184,7 +184,6 @@ async function mount(railItems: UserMessageMinimapItem[], options: MountOptions 
           narrow: false,
           onSelect: options.onSelect ?? (() => {}),
           activeVisibleIndex: options.activeVisibleIndex ?? null,
-          onOccupiedChange: options.onOccupiedChange,
         }),
       ),
     );
@@ -382,16 +381,52 @@ describe("UserMessageMinimap previews and keyboard", () => {
     expect(onSelect.mock.calls.map(([item]) => item)).toEqual([railItems[1], railItems[1]]);
   });
 
-  it("reports when the rail becomes occupied by pointer or focus", async () => {
-    const onOccupiedChange = vi.fn();
-    await mount(items({ kind: "text", text: "first" }, { kind: "text", text: "second" }), { onOccupiedChange });
+  it("marks the rail occupied while the pointer or a tick holds focus", async () => {
+    await mount(items({ kind: "text", text: "first" }, { kind: "text", text: "second" }));
 
+    expect(nav().dataset.occupied).toBe("false");
     await pointer("pointerover", nav());
+    expect(nav().dataset.occupied).toBe("true");
     await pointer("pointerout", nav());
+    expect(nav().dataset.occupied).toBe("false");
     await act(async () => tick("entry-0").focus());
+    expect(nav().dataset.occupied).toBe("true");
     await act(async () => tick("entry-0").blur());
+    expect(nav().dataset.occupied).toBe("false");
+  });
 
-    expect(onOccupiedChange.mock.calls.map(([occupied]) => occupied)).toEqual([true, false, true, false]);
+  it("marks a tick as jumping after selecting another item until the highlight ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const railItems = items({ kind: "text", text: "first" }, { kind: "text", text: "second" });
+      await mount(railItems, { activeVisibleIndex: 0 });
+
+      await act(async () => {
+        tick("entry-1").click();
+      });
+      expect(tick("entry-1").dataset.state).toBe("jumping");
+      expect(tick("entry-0").dataset.state).toBe("active");
+
+      await act(async () => {
+        vi.advanceTimersByTime(HIGHLIGHT_DURATION_MS);
+      });
+      expect(tick("entry-1").dataset.state).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the current tick active without a jumping state when it is selected", async () => {
+    const railItems = items({ kind: "text", text: "first" }, { kind: "text", text: "second" });
+    const onSelect = vi.fn();
+    await mount(railItems, { activeVisibleIndex: 0, onSelect });
+
+    await act(async () => {
+      tick("entry-0").click();
+    });
+
+    expect(onSelect).toHaveBeenCalledWith(railItems[0]);
+    expect(tick("entry-0").dataset.state).toBe("active");
   });
 });
 
