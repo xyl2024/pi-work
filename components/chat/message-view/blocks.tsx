@@ -359,7 +359,7 @@ function GenericToolCallBlock({
 }) {
   const { t } = useI18n();
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
-  const [expanded, setExpanded] = useExpansionState("row", () => view.expandedByDefault);
+  const [expanded, setExpanded] = useExpansionState("row", false);
   const collapseNonce = useCollapseNonce();
 
   const resultImages = extractToolResultContent(result).images;
@@ -397,8 +397,10 @@ function GenericToolCallBlock({
       <ToolCallSummary text={view.summary} overflow={view.summaryOverflow} title={view.summaryTitle ?? undefined} />
       {view.diffStats && (
         <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-dim)" }}>
-          <span>+{view.diffStats.additions}</span>
-          {view.diffStats.deletions > 0 && <span style={{ marginLeft: 3 }}>-{view.diffStats.deletions}</span>}
+          <span style={{ color: "var(--git-status-added)" }}>+{view.diffStats.additions}</span>
+          {view.diffStats.deletions > 0 && (
+            <span style={{ marginLeft: 3, color: "var(--git-status-deleted)" }}>-{view.diffStats.deletions}</span>
+          )}
         </span>
       )}
       {view.duration && (
