@@ -11,12 +11,23 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
 }
 
 .tick {
+  position: relative;
   width: 12px;
-  height: 2px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tick::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
   border-radius: var(--radius-pill);
   background: var(--text-dim);
 }

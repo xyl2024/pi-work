@@ -47,3 +47,19 @@ export function formatUserMessageMinimapPreview(preview: UserMessageMinimapPrevi
   if (preview.kind === "image") return t("Image message {turn}", { turn: preview.turn });
   return t("User message {turn}", { turn: preview.turn });
 }
+
+export type UserMessageMinimapJump = "highlight" | "jump";
+
+export interface UserMessageMinimapJumpInput {
+  readonly items: readonly UserMessageMinimapItem[];
+  readonly item: UserMessageMinimapItem;
+  readonly following: boolean;
+  readonly atLanding: boolean;
+}
+
+export function decideUserMessageMinimapJump(input: UserMessageMinimapJumpInput): UserMessageMinimapJump {
+  if (input.atLanding) return "highlight";
+  if (!input.following) return "jump";
+  const latest = input.items[input.items.length - 1];
+  return latest !== undefined && latest.id === input.item.id ? "highlight" : "jump";
+}
