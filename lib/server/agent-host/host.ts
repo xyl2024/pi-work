@@ -1,5 +1,4 @@
 import {
-  AGENT_HOST_GATE_SEND_COMMANDS,
   AGENT_HOST_LOCAL_SEND_COMMANDS,
   AGENT_HOST_PROTOCOL_VERSION,
   AGENT_HOST_READ_ONLY_SEND_COMMANDS,
@@ -11,7 +10,6 @@ import {
   type AgentHostCommandFrame,
   type AgentHostErrorCode,
   type AgentHostEventState,
-  type AgentHostGateAction,
   type AgentHostHostStatus,
   type AgentHostOpenSessionRequest,
   type AgentHostQueryAction,
@@ -30,7 +28,6 @@ import { readLocalSubagentLiveState, subagentTasksDetailOf } from "../subagent-l
 import { stopAllSubagentTasksForParent } from "../subagent-tasks";
 import {
   AGENT_HOST_ACTIVITY_COMPACTING,
-  AGENT_HOST_ACTIVITY_PENDING_GATES,
   AGENT_HOST_ACTIVITY_RUNNING_TURNS,
   AGENT_HOST_ACTIVITY_SESSIONS,
   getAgentHostActivityRegistry,
@@ -54,7 +51,6 @@ const SUPPORTED_SEND_COMMANDS: ReadonlySet<string> = new Set([
   ...AGENT_HOST_READ_ONLY_SEND_COMMANDS,
   ...AGENT_HOST_SESSION_ENTRY_SEND_COMMANDS,
   ...AGENT_HOST_TURN_SEND_COMMANDS,
-  ...AGENT_HOST_GATE_SEND_COMMANDS,
   ...AGENT_HOST_SESSION_CONTROL_SEND_COMMANDS,
   ...AGENT_HOST_LOCAL_SEND_COMMANDS,
 ]);
@@ -91,7 +87,6 @@ export interface AgentHost {
   handleCommand(frame: AgentHostCommandFrame): void;
   stop(reason: AgentHostStopReason): void;
   readonly sessionIds: string[];
-  readonly pendingGateCount: number;
 }
 
 interface HostSession {
@@ -112,7 +107,6 @@ function snapshotOf(runtime: SessionRuntime, realSessionId: string): AgentHostSe
     realSessionId,
     sessionFile: runtime.sessionFile,
     toolSelection: runtime.toolSelection,
-    sandboxPolicy: runtime.sandboxPolicy,
     isBackgroundSession: runtime.isBackgroundSession,
     executionOwnership: runtime.executionOwnership,
     model: runtime.model,
@@ -121,7 +115,6 @@ function snapshotOf(runtime: SessionRuntime, realSessionId: string): AgentHostSe
     isRunning: runtime.isRunning(),
     isCompacting: runtime.isCompacting(),
     systemPrompt: runtime.effectiveSystemPrompt(),
-    pendingGates: runtime.snapshotPendingGates(),
     ...(runtime.getContextUsage() ? { contextUsage: runtime.getContextUsage() } : {}),
   };
 }
@@ -131,13 +124,8 @@ function eventStateOf(runtime: SessionRuntime): AgentHostEventState {
   return {
     isRunning: runtime.isRunning(),
     isCompacting: runtime.isCompacting(),
-    pendingGates: runtime.snapshotPendingGates(),
     ...(usage ? { contextUsage: usage } : {}),
   };
-}
-
-function applyGateAction(runtime: SessionRuntime, action: AgentHostGateAction): void {
-  if (action === "invalidate_permissions") runtime.gates.invalidatePermissions();
 }
 
 function applyLocalCommand(runtime: SessionRuntime, command: SessionRuntimeCommand): void {
@@ -201,11 +189,6 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
   const releaseActivity = [
     activity.register(AGENT_HOST_ACTIVITY_SESSIONS, () => countSessions((runtime) => runtime.isAlive())),
     activity.register(AGENT_HOST_ACTIVITY_RUNNING_TURNS, () => countSessions((runtime) => runtime.isRunning())),
-    activity.register(AGENT_HOST_ACTIVITY_PENDING_GATES, () => {
-      let count = 0;
-      for (const entry of sessions.values()) count += entry.runtime.snapshotPendingGates().length;
-      return count;
-    }),
     activity.register(AGENT_HOST_ACTIVITY_COMPACTING, () => countSessions((runtime) => runtime.isCompacting())),
   ];
   const releaseActivitySources = (): void => {
@@ -381,16 +364,6 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
       case "send":
         await dispatchSend(frame, command);
         return;
-      case "gates": {
-        const entry = sessions.get(command.sessionId);
-        if (!entry) {
-          respondError(frame.id, "unknown_session", `No such session: ${command.sessionId}`);
-          return;
-        }
-        applyGateAction(entry.runtime, command.action);
-        respondOk(frame.id, { pendingGates: entry.runtime.snapshotPendingGates() });
-        return;
-      }
       case "action": {
         const result = await runAgentHostAction(command, {
           runtime: (sessionId) => sessions.get(sessionId)?.runtime,
@@ -454,11 +427,6 @@ export function createAgentHost(options: AgentHostOptions): AgentHost {
     stop,
     get sessionIds() {
       return [...sessions.keys()];
-    },
-    get pendingGateCount() {
-      let count = 0;
-      for (const entry of sessions.values()) count += entry.runtime.snapshotPendingGates().length;
-      return count;
     },
   };
 }

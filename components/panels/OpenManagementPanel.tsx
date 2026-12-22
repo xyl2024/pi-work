@@ -143,7 +143,6 @@ function SmallButton({
 
 function sessionLabel(session: OpenManagementSessionSnapshot | null): string {
   if (!session) return "No active session";
-  if (session.phase === "permission_gate") return "Waiting for permission";
   if (session.phase === "compacting") return "Compacting";
   return session.running ? "Running" : "Idle";
 }

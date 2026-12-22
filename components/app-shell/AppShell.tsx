@@ -121,7 +121,6 @@ import { useRunningSessions } from "@/hooks/runningSessionsStore";
 import { useCwdStatus, useGlobalStatus } from "@/lib/client/status-stream-hooks";
 import { AssistantConversation } from "../assistant/AssistantConversation";
 import { useConfirm } from "../ui/ConfirmDialog";
-import { usePendingPermissions } from "@/hooks/usePendingPermissions";
 import { EMPTY_GIT_SUMMARY } from "@/lib/shared/git-summary";
 import type { StatusBarSnapshot } from "@/lib/shared/status-bar-format";
 import {
@@ -588,14 +587,8 @@ export function AppShell() {
   const rightPanelRef = useRef<HTMLDivElement | null>(null);
   const rightPanelSelection = useTextSelection(rightPanelRef, textSelectionEnabled);
   const confirm = useConfirm();
-  const { setActiveSessionId: setActivePermissionSession, removeSessionRequests: removeSessionPermissionRequests } =
-    usePendingPermissions();
 
   useEffect(() => subscribeModelsConfigSaved(() => setModelsRefreshKey((k) => k + 1)), []);
-
-  useEffect(() => {
-    setActivePermissionSession(selectedSession?.id ?? null);
-  }, [selectedSession?.id, setActivePermissionSession]);
 
   const agentControls = useAgentControls();
 
@@ -860,11 +853,10 @@ export function AppShell() {
     async (sessionId: string) => {
       setRefreshKey((k) => k + 1);
       dispatchWorkspace({ type: "close_session", sessionId });
-      removeSessionPermissionRequests(sessionId);
       if (!(await requestLeaveActiveMainView("leave_main_view"))) return;
       closeTopPanel();
     },
-    [closeTopPanel, removeSessionPermissionRequests, requestLeaveActiveMainView],
+    [closeTopPanel, requestLeaveActiveMainView],
   );
 
   const handleDraftChange = useCallback((tabId: string, draft: { dirty: boolean }) => {

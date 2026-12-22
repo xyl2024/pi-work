@@ -115,8 +115,6 @@ const GUIDELINE_ASK_WHEN_MISSING =
   "When a scheduled-task request is missing something you cannot infer (schedule, working directory, prompt, name), ask the user instead of filling it in yourself.";
 const GUIDELINE_REPORT_SUMMARY =
   "After every scheduled-task change, relay the returned summary — one line per fact, never compressed into a sentence — so the user sees what was actually written.";
-const GUIDELINE_STATE_FULL_ACCESS =
-  "Whenever the summary carries full_access, repeat its sentence in your reply: that task runs tool calls, writes and shell commands with no human confirmation.";
 const GUIDELINE_LOOK_UP_BEFORE_GUESSING =
   "Pick a model from list_models, a working directory from list_workspaces and tool names from list_tools instead of guessing; list_tools starts a probe session, so call it only when tool names are actually needed.";
 const GUIDELINE_NOTIFICATIONS_NEED_CHANNEL =
@@ -319,18 +317,6 @@ export const PLATFORM_CAPABILITIES = {
         toolNames: Type.Optional(
           Type.Array(Type.String(), { description: "create/update: tool names the task may use; omit for all tools." }),
         ),
-        sandboxMode: Type.Optional(
-          Type.Union([Type.Literal("read-only"), Type.Literal("workspace-write"), Type.Literal("full-access")], {
-            description:
-              "create/update: how much of the file system the run may write: 'read-only' writes nothing, 'workspace-write' writes the task's working directory and the temp dir, 'full-access' writes anywhere.",
-          }),
-        ),
-        approval: Type.Optional(
-          Type.Union([Type.Literal("ask"), Type.Literal("never")], {
-            description:
-              "create/update: 'ask' lets a run request a wider sandbox mode for one call, but nobody is there to answer so such a request is refused; 'never' refuses every request without asking.",
-          }),
-        ),
         maxLifetimeMs: Type.Optional(
           Type.Integer({
             minimum: 1000,
@@ -399,7 +385,6 @@ export const PLATFORM_CAPABILITIES = {
       GUIDELINE_CHANGE_IS_ONE_CALL,
       GUIDELINE_ASK_WHEN_MISSING,
       GUIDELINE_REPORT_SUMMARY,
-      GUIDELINE_STATE_FULL_ACCESS,
       GUIDELINE_LOOK_UP_BEFORE_GUESSING,
       GUIDELINE_NOTIFICATIONS_NEED_CHANNEL,
     ],

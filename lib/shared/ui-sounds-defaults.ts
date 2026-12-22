@@ -7,6 +7,5 @@ export const DEFAULT_UI_SOUND_EVENTS: Record<UiSoundEventId, string> = {
   agent_success: "ink",
   agent_failure: "sea-breeze",
   ask_user_questions: "weightless",
-  permission_request: "dawn",
   celebrate: "",
 };

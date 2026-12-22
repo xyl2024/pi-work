@@ -7,7 +7,6 @@ import { subagentChildSessionStartOptions, LEGACY_SUBAGENT_SYSTEM_PROMPT } from 
 import { resolveSubagentTaskConfig } from "@/lib/server/subagent-tasks";
 import { ASSISTANT_SYSTEM_PROMPT } from "@/lib/shared/assistant-prompt";
 import type { SubagentProfile } from "@/lib/shared/subagent";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 const READ_TOOL: Tool = {
   name: "read",
@@ -29,7 +28,6 @@ function snapshot(overrides: Partial<SystemPromptRequestSnapshot> = {}): SystemP
     toolNames: ["read", "bash"],
     skills: SKILLS,
     contextFiles: [{ path: "/repo/AGENTS.md", content: "# Rules" }],
-    sandboxPolicy: sandboxPolicyIn("read-only"),
     memoryBlock: "<memory>\nfrozen digest\n</memory>",
     visualReplies: false,
     language: "en",
@@ -61,7 +59,6 @@ function profile(overrides: Partial<SubagentProfile> = {}): SubagentProfile {
     inheritSystemPrompt: false,
     tools: ["read", "bash"],
     thinkingLevel: "off",
-    sandboxPolicy: sandboxPolicyIn("read-only"),
     timeoutMs: 60_000,
     ...overrides,
   } as SubagentProfile;
@@ -146,19 +143,13 @@ describe("session creation paths share one renderer and one request-time project
   it("keeps the same pi-work segment content rules across paths", () => {
     const reference = renderRequestSystemPrompt({ channel: "default" }, snapshot());
     const roleText = reference.segments.find((segment) => segment.id === "role")?.text;
-    const sandboxText = reference.segments.find((segment) => segment.id === "sandbox")?.text;
-
     expect(roleText).toBeTruthy();
-    expect(sandboxText).toBe(
-      "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
-    );
     expect(reference.text).toContain("<memory>\nfrozen digest\n</memory>");
 
     for (const path of sessionPaths()) {
       const rendered = renderRequestSystemPrompt(path.channel, snapshot());
 
       expect(rendered.segments.find((segment) => segment.id === "role")?.text).toBe(roleText);
-      expect(rendered.segments.find((segment) => segment.id === "sandbox")?.text).toBe(sandboxText);
       expect(rendered.segments.find((segment) => segment.id === "memory")?.text).toBe(
         "<memory>\nfrozen digest\n</memory>",
       );
@@ -174,7 +165,7 @@ describe("session creation paths share one renderer and one request-time project
     expect(foreground.text).toContain("<project_context>");
 
     const inherited = renderRequestSystemPrompt(inheritPath.channel, snapshot());
-    expect(inherited.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox", "memory"]);
+    expect(inherited.segments.map((segment) => segment.id)).toEqual(["role", "override", "memory"]);
     expect(inherited.text).toContain("PARENT RENDERED PROMPT");
     expect(inherited.text).not.toContain("<tools>");
     expect(inherited.text).not.toContain("<available_skills>");

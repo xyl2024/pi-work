@@ -1,7 +1,6 @@
 import type { ContextUsage } from "./session-runtime-state";
 import type { SessionEvent } from "./session-events";
 import type { AgentMessage, ToolSelection } from "./types";
-import type { SandboxPolicy } from "./sandbox-policy";
 import type { LlmAuditSource } from "./llm-audit-types";
 import type { ModelCallCommandOptions } from "./token-audit-types";
 
@@ -10,10 +9,6 @@ export type SessionRuntimeCommand = Record<string, unknown>;
 export type SessionRuntimeSendOptions = ModelCallCommandOptions;
 
 export type SessionRuntimeListener = (event: SessionEvent) => void;
-
-export interface SessionRuntimeGates {
-  invalidatePermissions(): void;
-}
 
 export interface SessionRuntimeModel {
   id: string;
@@ -37,9 +32,7 @@ export interface SessionRuntime {
   readonly sessionId: string;
   readonly realSessionId?: string;
   readonly sessionFile: string;
-  readonly gates: SessionRuntimeGates;
   readonly toolSelection: ToolSelection;
-  readonly sandboxPolicy: SandboxPolicy;
   readonly isBackgroundSession: boolean;
   readonly executionOwnership: ExecutionOwnership;
   readonly model: SessionRuntimeModel | null;
@@ -63,7 +56,6 @@ export interface SessionRuntime {
 
   onEvent(listener: SessionRuntimeListener): () => void;
   onDestroy(cb: () => void): () => void;
-  snapshotPendingGates(): SessionEvent[];
   snapshotLiveSystemPromptBatches?(): SessionEvent[];
 
   send(command: SessionRuntimeCommand, options?: SessionRuntimeSendOptions): Promise<unknown>;

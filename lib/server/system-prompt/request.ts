@@ -1,5 +1,4 @@
 import type { PromptLanguage } from "../system-prompt-i18n";
-import type { ResolvedSandboxPolicy } from "../sandbox/policy";
 import {
   renderSystemPrompt,
   type SystemPromptChannel,
@@ -24,7 +23,6 @@ export interface SystemPromptRequestSnapshot {
   hiddenToolNames?: readonly string[];
   skills?: readonly SystemPromptSkill[];
   contextFiles?: readonly SystemPromptContextFile[];
-  sandboxPolicy: ResolvedSandboxPolicy;
   memoryBlock?: string | null;
   visualReplies: boolean;
   language?: PromptLanguage;
@@ -54,7 +52,6 @@ export function renderRequestSystemPrompt(
     hiddenTools: snapshot.hiddenToolNames,
     skills: snapshot.skills,
     contextFiles: snapshot.contextFiles,
-    sandboxPolicy: snapshot.sandboxPolicy,
     memoryBlock: snapshot.memoryBlock,
     visualReplies: snapshot.visualReplies,
     language: snapshot.language,

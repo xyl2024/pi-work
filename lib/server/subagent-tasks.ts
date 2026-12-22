@@ -91,7 +91,6 @@ export function resolveSubagentTaskConfig(input: {
     cwd: input.cwd,
     model: input.profile.model ?? input.parentModel,
     thinkingLevel: input.profile.thinkingLevel,
-    sandboxPolicy: input.profile.sandboxPolicy,
     tools: restrictSubagentTools(input.profile.tools),
     systemPrompt:
       "systemPromptOverride" in prompt

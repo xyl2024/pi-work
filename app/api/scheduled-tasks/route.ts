@@ -33,7 +33,6 @@ export async function POST(req: Request) {
       modelId: body.modelId,
       thinkingLevel: body.thinkingLevel,
       toolNames: body.toolNames,
-      sandboxPolicy: body.sandboxPolicy,
       maxLifetimeMs: body.maxLifetimeMs,
       timezone: body.timezone,
       notification: body.notification,

@@ -64,7 +64,6 @@ async function executeRun(task: ScheduledTask, runId: string): Promise<void> {
       ...(task.provider && task.modelId ? { model: { provider: task.provider, modelId: task.modelId } } : {}),
       ...(task.thinkingLevel ? { thinkingLevel: task.thinkingLevel as RunTurnRpcSpec["thinkingLevel"] } : {}),
       toolNames: task.toolNames ?? "all",
-      sandboxPolicy: task.sandboxPolicy,
       origin: {
         kind: "scheduled-task",
         taskId: task.id,

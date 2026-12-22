@@ -1,6 +1,5 @@
 import { describeCron } from "@/lib/shared/cron-human";
 import { describeNotification } from "@/lib/shared/notification-text";
-import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { TaskNotification } from "@/lib/shared/notifications";
 import type { SchedulerCapability, SchedulerErrorCode } from "@/lib/server/scheduler/capability";
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/capability";
@@ -37,7 +36,6 @@ export interface ScheduledTaskDetail {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: string[] | null;
-  sandboxPolicy: SandboxPolicy;
   maxLifetimeMs: number | null;
   timezone: string;
   notification: TaskNotification | null;
@@ -137,7 +135,6 @@ function detailOf(task: ScheduledTask): ScheduledTaskDetail {
     modelId: task.modelId,
     thinkingLevel: task.thinkingLevel,
     toolNames: task.toolNames,
-    sandboxPolicy: task.sandboxPolicy,
     maxLifetimeMs: task.maxLifetimeMs,
     timezone: task.timezone,
     notification: task.notification,
@@ -215,7 +212,6 @@ export async function getScheduledTask(
       `model: ${detail.provider && detail.modelId ? `${detail.provider}/${detail.modelId}` : "session default"}`,
       `thinkingLevel: ${detail.thinkingLevel ?? "session default"}`,
       `tools: ${detail.toolNames ? detail.toolNames.join(", ") : "all"}`,
-      `sandbox: ${detail.sandboxPolicy.mode} (approval: ${detail.sandboxPolicy.approval})`,
       `maxLifetimeMs: ${detail.maxLifetimeMs ?? "default"}`,
       `notification: ${notificationText(detail.notification)}`,
       `createdAt: ${iso(detail.createdAt)}`,

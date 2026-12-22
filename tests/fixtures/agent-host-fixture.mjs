@@ -31,7 +31,6 @@ function snapshot() {
     sessionId,
     sessionFile: "/tmp/fixture-session.jsonl",
     toolSelection: "all",
-    permissionMode: "confirm",
     isBackgroundSession: false,
     model: null,
     source: "user",

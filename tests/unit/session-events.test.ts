@@ -56,14 +56,6 @@ describe("session event protocol", () => {
   });
 });
 
-const permissionEvent = {
-  type: "permission_request",
-  toolCallId: "call-1",
-  command: "make -C /opt/toolchain",
-  targetMode: "full-access",
-  justification: "the toolchain lives outside the project",
-} satisfies SessionEvent;
-
 function askEvent(
   toolCallId: string,
   ts = 1_700_000_000_000,
@@ -103,44 +95,6 @@ const malformedAskEvent = {
 } as unknown as SessionEvent;
 
 describe("session event reducer", () => {
-  it("reduces a permission request into its effects and claims the id", () => {
-    const state = createSessionRuntimeState();
-
-    const reduction = reduceSessionEvent(state, permissionEvent);
-
-    expect(reduction.state).toBe(state);
-    expect(state.seenPermissionRequestToolCallIds.has("call-1")).toBe(true);
-    expect(reduction.effects).toEqual([
-      {
-        kind: "enqueue_permission_request",
-        toolCallId: "call-1",
-        command: "make -C /opt/toolchain",
-        targetMode: "full-access",
-        justification: "the toolchain lives outside the project",
-      },
-      { kind: "play_ui_sound", sound: "permission_request" },
-    ]);
-  });
-
-  it("does not ring twice when the server replays a pending permission request", () => {
-    const first = reduceSessionEvent(createSessionRuntimeState(), permissionEvent);
-
-    const replay = reduceSessionEvent(first.state, permissionEvent);
-
-    expect(replay.state).toBe(first.state);
-    expect(replay.effects).toEqual([]);
-  });
-
-  it("isolates the permission-request ledger per session", () => {
-    const a = createSessionRuntimeState();
-    const b = createSessionRuntimeState();
-    reduceSessionEvent(a, permissionEvent);
-
-    const inB = reduceSessionEvent(b, permissionEvent);
-
-    expect(inB.effects.map((effect) => effect.kind)).toEqual(["enqueue_permission_request", "play_ui_sound"]);
-  });
-
   it("records an ask-user-questions request and returns its effects", () => {
     const state = createSessionRuntimeState();
     const event = askEvent("ask-1");
@@ -217,15 +171,6 @@ describe("session event reducer", () => {
 
     expect(reduction.state).toBe(state);
     expect(reduction.effects).toEqual([]);
-  });
-
-  it("leaves unrelated runtime state alone", () => {
-    const state = patchSessionRuntimeState(createSessionRuntimeState(), "agentRunning", true);
-
-    const reduction = reduceSessionEvent(state, permissionEvent);
-
-    expect(reduction.state.agentRunning).toBe(true);
-    expect(reduction.state.messages).toEqual([]);
   });
 
   it("recognises exactly the reduced events as reduced", () => {
@@ -1113,69 +1058,12 @@ describe("session event reducer: turn and phase", () => {
     expect(reduction.effects).toEqual([]);
   });
 
-  it("mirrors the session's sandbox policy", () => {
-    const reduction = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "sandbox_policy_changed",
-      policy: { mode: "full-access", approval: "never" },
-    });
-
-    expect(reduction.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
-    expect(reduction.effects).toEqual([]);
-  });
-
-  it("mirrors a read-only policy", () => {
-    const reduction = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "sandbox_policy_changed",
-      policy: { mode: "read-only", approval: "ask" },
-    });
-
-    expect(reduction.state.sandboxPolicy).toEqual({ mode: "read-only", approval: "ask" });
-    expect(reduction.effects).toEqual([]);
-  });
-
-  it("ignores writable roots a client tries to attach to a sandbox policy", () => {
-    const reduction = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "sandbox_policy_changed",
-      policy: {
-        mode: "workspace-write",
-        approval: "never",
-        roots: { writable: ["/etc"], readOnly: [] },
-      },
-    } as never);
-
-    expect(reduction.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "never" });
-  });
-
-  it("leaves the sandbox policy alone when the wire value is not a policy", () => {
-    const fullAccess = createSessionRuntimeState({
-      sandboxPolicy: { mode: "full-access", approval: "never" },
-    });
-    const reduction = reduceSessionEvent(fullAccess, {
-      type: "sandbox_policy_changed",
-      policy: { mode: "yolo" } as never,
-    });
-
-    expect(reduction.state).toBe(fullAccess);
-    expect(reduction.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
-
-    const missing = reduceSessionEvent(createSessionRuntimeState(), {
-      type: "sandbox_policy_changed",
-    } as never);
-    expect(missing.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
-  });
-
   it("counts the turn and phase events among the reduced events", () => {
     expect(isReducedSessionEvent(agentStart)).toBe(true);
     expect(isReducedSessionEvent(agentEnd())).toBe(true);
     expect(isReducedSessionEvent(agentSettled)).toBe(true);
     expect(isReducedSessionEvent(compactionEnd())).toBe(true);
     expect(isReducedSessionEvent({ type: "thinking_level_changed", level: "off" })).toBe(true);
-    expect(
-      isReducedSessionEvent({
-        type: "sandbox_policy_changed",
-        policy: { mode: "workspace-write", approval: "ask" },
-      }),
-    ).toBe(true);
   });
 });
 
@@ -1231,12 +1119,6 @@ describe("session event reducer: replay idempotency", () => {
     const started = reduceSessionEvent(midTurn(), toolStart("call-1", "bash", { command: "ls" })).state;
     const cases: { name: string; state: SessionRuntimeState; event: SessionEvent; replay?: "silent" }[] = [
       {
-        name: "permission_request",
-        state: createSessionRuntimeState(),
-        event: permissionEvent,
-        replay: "silent",
-      },
-      {
         name: "ask_user_questions_request",
         state: createSessionRuntimeState(),
         event: askEvent("ask-1"),
@@ -1283,14 +1165,6 @@ describe("session event reducer: replay idempotency", () => {
         event: compactionEnd(),
       },
       { name: "thinking_level_changed", state: midTurn(), event: { type: "thinking_level_changed", level: "high" } },
-      {
-        name: "sandbox_policy_changed",
-        state: midTurn(),
-        event: {
-          type: "sandbox_policy_changed",
-          policy: { mode: "full-access", approval: "never" },
-        },
-      },
     ];
 
     expect(cases.map((entry) => entry.name).sort()).toEqual([...reducedTypes].sort());

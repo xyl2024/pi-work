@@ -1,5 +1,3 @@
-import type { SandboxPolicy } from "./sandbox-policy";
-
 export const SUBAGENT_DEFAULT_TOOL_IDS: readonly string[] = ["read"];
 
 export const SUBAGENT_IMPLEMENTER_TOOL_IDS: readonly string[] = ["read", "edit", "write", "bash"];
@@ -32,7 +30,6 @@ export interface SubagentProfile {
   inheritSystemPrompt: boolean;
   model: { provider: string; modelId: string } | null;
   thinkingLevel: SubagentThinkingLevel;
-  sandboxPolicy: SandboxPolicy;
   bot: SubagentBotAppearance;
   timeoutMs: number;
   builtin: boolean;
@@ -42,15 +39,13 @@ export interface SubagentProfile {
 
 export type SubagentProfileInput = Omit<
   SubagentProfile,
-  "builtin" | "createdAt" | "updatedAt" | "inheritSystemPrompt" | "sandboxPolicy"
+  "builtin" | "createdAt" | "updatedAt" | "inheritSystemPrompt"
 > & {
   inheritSystemPrompt?: boolean;
-  sandboxPolicy?: SandboxPolicy;
 };
 
-export type NormalizedSubagentProfileInput = Omit<SubagentProfileInput, "inheritSystemPrompt" | "sandboxPolicy"> & {
+export type NormalizedSubagentProfileInput = Omit<SubagentProfileInput, "inheritSystemPrompt"> & {
   inheritSystemPrompt: boolean;
-  sandboxPolicy: SandboxPolicy;
 };
 
 export const SUBAGENT_NAME_MAX = 64;
@@ -73,7 +68,6 @@ export interface SubagentTaskConfigSnapshot {
   cwd: string;
   model: { provider: string; modelId: string };
   thinkingLevel: SubagentThinkingLevel;
-  sandboxPolicy: SandboxPolicy;
   tools: string[];
   systemPrompt: { kind: "override"; text: string } | { kind: "prefix"; text: string };
   timeoutMs: number;

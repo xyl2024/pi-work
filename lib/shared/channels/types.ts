@@ -1,4 +1,3 @@
-import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ToolSelection } from "@/lib/shared/types";
 
 export type ChannelsPage = { kind: "browse" } | { kind: "form" };
@@ -16,7 +15,6 @@ export interface ChannelRecord {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: ToolSelection;
-  sandboxPolicy: SandboxPolicy;
   currentSessionId: string | null;
   syncBuf: string;
   accountId: string | null;

@@ -8,7 +8,6 @@ import type {
   SessionRuntime,
   SessionRuntimeBackgroundWork,
   SessionRuntimeCommand,
-  SessionRuntimeGates,
   SessionRuntimeListener,
   SessionRuntimeModel,
   SessionRuntimeSendOptions,
@@ -18,7 +17,6 @@ import type { ContextUsage } from "../../shared/session-runtime-state";
 import type { SessionEvent } from "../../shared/session-events";
 import type { AgentMessage, ToolSelection } from "../../shared/types";
 import { isBackgroundSessionSource } from "../../shared/session-source-marker";
-import { isSandboxMode, isSandboxPolicy, parseSandboxPolicy, type SandboxPolicy } from "../../shared/sandbox-policy";
 import { createLogger } from "../logger";
 import { notifyStatus } from "../status-stream/events";
 import { forgetWorktreeSignals, signalWorktreeMutations } from "../status-stream/worktree";
@@ -61,32 +59,13 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   let compacting = false;
   let contextUsage: ContextUsage | undefined;
   let toolSelection: ToolSelection = request.toolNames ?? "all";
-  let sandboxPolicy: SandboxPolicy =
-    request.options?.sandboxPolicy ?? parseSandboxPolicy(request.options?.permissionMode);
   let model: SessionRuntimeModel | null = null;
   let systemPrompt = "";
   let lastAssistant: AgentMessage | null = null;
   let background = isBackgroundSessionSource(request.source ?? "user");
   let executionOwnership: ExecutionOwnership = request.options?.executionOwnership ?? "session";
   let droppedEvents = 0;
-  let pendingGates: SessionEvent[] = [];
   const recentSystemPromptBatches: SessionEvent[] = [];
-
-  const forgetGate = (toolCallId: unknown): void => {
-    if (typeof toolCallId !== "string") return;
-    pendingGates = pendingGates.filter((event) => gateToolCallId(event) !== toolCallId);
-  };
-
-  const gates: SessionRuntimeGates = {
-    invalidatePermissions() {
-      void requestCommand({ kind: "gates", sessionId, action: "invalidate_permissions" }).then(
-        (result) => adoptPendingGates(result),
-        (error: unknown) => {
-          log.warn("denying the pending permissions in the agent host failed", { sessionId, error: String(error) });
-        },
-      );
-    },
-  };
 
   const emitLocal = (event: SessionEvent): void => {
     if (!alive) return;
@@ -109,7 +88,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     alive = false;
     running = false;
     compacting = false;
-    pendingGates = [];
     forgetWorktreeSignals(sessionId);
     settleAllPending(new Error(reason));
     listeners.clear();
@@ -132,16 +110,10 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     });
   };
 
-  const adoptPendingGates = (value: unknown): void => {
-    const gates = (value as { pendingGates?: unknown } | null)?.pendingGates;
-    if (Array.isArray(gates)) pendingGates = gates as SessionEvent[];
-  };
-
   const adoptSnapshot = (snapshot: AgentHostSessionSnapshot): void => {
     if (snapshot.realSessionId) realSessionId = snapshot.realSessionId;
     if (snapshot.sessionFile) sessionFile = snapshot.sessionFile;
     toolSelection = snapshot.toolSelection;
-    sandboxPolicy = snapshot.sandboxPolicy;
     model = snapshot.model;
     systemPrompt = snapshot.systemPrompt ?? systemPrompt;
     running = snapshot.isRunning;
@@ -149,14 +121,12 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     contextUsage = snapshot.contextUsage;
     background = snapshot.isBackgroundSession;
     executionOwnership = snapshot.executionOwnership ?? "session";
-    adoptPendingGates(snapshot);
   };
 
   const adoptState = (state: Record<string, unknown>): void => {
     if (typeof state.systemPrompt === "string") systemPrompt = state.systemPrompt;
     if (state.model && typeof state.model === "object") model = state.model as SessionRuntimeModel;
     if (state.toolNames === "all" || Array.isArray(state.toolNames)) toolSelection = state.toolNames;
-    if (isSandboxPolicy(state.sandboxPolicy)) sandboxPolicy = state.sandboxPolicy;
   };
 
   const adoptCommandResult = (command: SessionRuntimeCommand, result: unknown): void => {
@@ -170,9 +140,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       case "set_tools":
         if (command.toolNames === "all") toolSelection = "all";
         else if (Array.isArray(command.toolNames)) toolSelection = [...(command.toolNames as string[])];
-        return;
-      case "set_sandbox_mode":
-        if (isSandboxMode(command.mode)) sandboxPolicy = { ...sandboxPolicy, mode: command.mode };
         return;
     }
   };
@@ -202,12 +169,8 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
           running = frame.state.isRunning;
           compacting = frame.state.isCompacting;
           contextUsage = frame.state.contextUsage;
-          if (frame.state.pendingGates) pendingGates = frame.state.pendingGates;
         }
         if (running !== wasRunning) notifyStatus("session");
-        if (frame.event.type === "sandbox_policy_changed") {
-          sandboxPolicy = frame.event.policy;
-        }
         if (frame.event.type === "message_end") {
           const message = frame.event.message as AgentMessage | undefined;
           if (message && typeof message === "object" && message.role === "assistant") {
@@ -251,7 +214,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
 
   const runtime: AgentHostSessionRuntime = {
     sessionId,
-    gates,
     get realSessionId() {
       return realSessionId;
     },
@@ -260,9 +222,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     },
     get toolSelection() {
       return toolSelection;
-    },
-    get sandboxPolicy() {
-      return sandboxPolicy;
     },
     get isBackgroundSession() {
       return background;
@@ -351,9 +310,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
         destroyCallbacks.delete(callback);
       };
     },
-    snapshotPendingGates() {
-      return pendingGates.map((event) => ({ ...event }));
-    },
     snapshotLiveSystemPromptBatches() {
       return [...recentSystemPromptBatches];
     },
@@ -362,9 +318,6 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
       await opened;
       const result = await requestCommand({ kind: "send", sessionId, command, ...(options ? { options } : {}) });
       adoptCommandResult(command as SessionRuntimeCommand, result);
-      if (command.type === "permission_decision") {
-        forgetGate(command.toolCallId);
-      }
       return result;
     },
     destroy() {
@@ -384,11 +337,4 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   };
 
   return runtime;
-}
-
-function gateToolCallId(event: SessionEvent): string | null {
-  if (event.type === "permission_request" || event.type === "ask_user_questions_request") {
-    return event.toolCallId;
-  }
-  return null;
 }

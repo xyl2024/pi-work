@@ -4,7 +4,6 @@ import type { ThinkingLevelOption } from "./thinking-level-utils";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
 import type { ExecutionOwnership } from "./session-runtime";
-import { DEFAULT_SANDBOX_POLICY, type SandboxPolicy } from "./sandbox-policy";
 
 export type StateUpdater<T> = T | ((previous: T) => T);
 
@@ -31,7 +30,6 @@ export interface SessionSnapshotPayload {
     contextComposition?: ContextComposition | null;
     systemPrompt?: string;
     thinkingLevel?: string;
-    sandboxPolicy?: SandboxPolicy;
     background?: boolean;
     executionOwnership?: ExecutionOwnership;
     toolNames?: ToolSelection;
@@ -84,7 +82,6 @@ export interface SessionRuntimeState {
   inFlightTools: Map<string, InFlightToolCall>;
   subagentRefreshKey: number;
   thinkingLevel: ThinkingLevelOption;
-  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   executionOwnership: ExecutionOwnership;
   retryInfo: RetryInfo | null;
@@ -97,7 +94,6 @@ export interface SessionRuntimeState {
   seenSubagentToolEndIds: SeenLedger;
   seenCelebrateToolEndIds: SeenLedger;
   seenAskUserQuestionsToolCallIds: SeenLedger;
-  seenPermissionRequestToolCallIds: SeenLedger;
   awaitingFirstAssistant: boolean;
   askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
@@ -115,7 +111,6 @@ export function createSessionRuntimeState(overrides: Partial<SessionRuntimeState
     inFlightTools: new Map(),
     subagentRefreshKey: 0,
     thinkingLevel: "off",
-    sandboxPolicy: DEFAULT_SANDBOX_POLICY,
     isBackgroundSession: false,
     executionOwnership: "session",
     retryInfo: null,
@@ -128,7 +123,6 @@ export function createSessionRuntimeState(overrides: Partial<SessionRuntimeState
     seenSubagentToolEndIds: createSeenLedger(),
     seenCelebrateToolEndIds: createSeenLedger(),
     seenAskUserQuestionsToolCallIds: createSeenLedger(),
-    seenPermissionRequestToolCallIds: createSeenLedger(),
     awaitingFirstAssistant: false,
     askUserQuestions: new Map(),
     askUserQuestionAnswers: new Map(),

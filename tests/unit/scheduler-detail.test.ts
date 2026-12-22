@@ -19,7 +19,6 @@ function buildTask(patch: Partial<ScheduledTask> = {}): ScheduledTask {
     modelId: "claude-sonnet-4-5",
     thinkingLevel: "medium",
     toolNames: ["Read", "Bash"],
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     maxLifetimeMs: 30 * 60_000,
     timezone: "Asia/Shanghai",
     notification: {

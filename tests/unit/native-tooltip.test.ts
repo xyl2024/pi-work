@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -75,7 +75,9 @@ describe("product sources", () => {
     const offenders: string[] = [];
 
     for (const file of productSources()) {
-      const source = readFileSync(path.join(repoRoot, file), "utf8");
+      const fullPath = path.join(repoRoot, file);
+      if (!existsSync(fullPath)) continue;
+      const source = readFileSync(fullPath, "utf8");
       for (const found of nativeTitlesIn(source)) offenders.push(`${file}:${found.line} <${found.tag} title>`);
     }
 

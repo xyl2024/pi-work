@@ -371,7 +371,7 @@ describe("session system prompt changes", () => {
     channel: "default",
     segments: [
       { id: "role", labelKey: "Role", mono: false, status: "added" },
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      { id: "memory", labelKey: "Memory", mono: false, status: "added" },
     ],
   };
 

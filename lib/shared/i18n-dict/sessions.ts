@@ -55,7 +55,6 @@ export const sessions = {
   "Reset session": "重置会话",
   Running: "运行中",
   Idle: "空闲",
-  "Waiting for permission": "等待权限确认",
   Compacting: "压缩上下文中",
   "No active session": "没有活动会话",
   "Copy example": "复制示例",

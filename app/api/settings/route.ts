@@ -10,7 +10,6 @@ import {
 } from "@/lib/shared/config-types";
 import type { PiWorkConfig } from "@/lib/shared/config-types";
 import { isSettingsOwnedKey } from "@/lib/shared/settings-keys";
-import { SANDBOX_POLICY_FIELD_SHAPE, isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import {
   DEFAULT_MEMORY_DREAM_CRON,
   isMemoryDreamRhythm,
@@ -158,14 +157,6 @@ function validateExperimental(raw: unknown): { ok: true } | { ok: false; error: 
     if (obj[key] !== undefined && typeof obj[key] !== "boolean") {
       return { ok: false, error: `experimental.${key} must be a boolean` };
     }
-  }
-  return { ok: true };
-}
-
-function validateNewSessionSandbox(raw: unknown): { ok: true } | { ok: false; error: string } {
-  if (raw === undefined) return { ok: true };
-  if (!isSandboxPolicy(raw)) {
-    return { ok: false, error: `new_session_sandbox must be ${SANDBOX_POLICY_FIELD_SHAPE}` };
   }
   return { ok: true };
 }
@@ -355,17 +346,6 @@ export async function PUT(req: Request) {
       }
     }
 
-    if (body.new_session_sandbox !== undefined) {
-      const newSessionSandboxCheck = validateNewSessionSandbox(body.new_session_sandbox);
-      if (!newSessionSandboxCheck.ok) {
-        log.warn("settings rejected: invalid new_session_sandbox", {
-          error: newSessionSandboxCheck.error,
-          durationMs: elapsedMs(startedAt),
-        });
-        return NextResponse.json({ error: newSessionSandboxCheck.error }, { status: 400 });
-      }
-    }
-
     if (body.tips !== undefined) {
       const tipsCheck = validateTips(body.tips);
       if (!tipsCheck.ok) {
@@ -457,9 +437,6 @@ export async function PUT(req: Request) {
         : {}),
       ...(isObject(body.wallpaper)
         ? { wallpaper: { ...onDisk.wallpaper, ...(body.wallpaper as Partial<PiWorkConfig["wallpaper"]>) } }
-        : {}),
-      ...(isObject(body.new_session_sandbox)
-        ? { new_session_sandbox: body.new_session_sandbox as unknown as SandboxPolicy }
         : {}),
       ...(body.tips === undefined ? {} : { tips: body.tips as unknown as PiWorkConfig["tips"] }),
     };

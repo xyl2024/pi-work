@@ -1,7 +1,6 @@
 import type { FileViewerConfig } from "./file-viewer-limits";
 import type { MemoryDreamRhythm } from "./memory-dream-schedule";
 import type { RightSideBarConfig } from "./right-bar";
-import type { SandboxPolicy } from "./sandbox-policy";
 
 export type AgentLanguage = "en" | "zh";
 
@@ -77,7 +76,6 @@ export interface PiWorkConfig {
   visual_replies: VisualRepliesConfig;
   assistant: AssistantConfig;
   experimental: ExperimentalConfig;
-  new_session_sandbox: SandboxPolicy;
   tips: string[] | null;
   wallpaper: WallpaperConfig;
 }
@@ -105,7 +103,6 @@ export const UI_SOUND_EVENT_IDS = [
   "agent_success",
   "agent_failure",
   "ask_user_questions",
-  "permission_request",
   "celebrate",
 ] as const;
 

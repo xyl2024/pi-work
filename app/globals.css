@@ -49,8 +49,6 @@
 
   --focus-ring-width: 2px;
 
-  --sandbox-full-access: #ef4444;
-
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-inline: 0px;
@@ -1472,8 +1470,7 @@ span.linenumber {
 }
 @media (prefers-reduced-motion: reduce) {
   .ask-sidebar-pulse,
-  [aria-label="Awaiting your answer"],
-  .permission-sidebar-pulse {
+  [aria-label="Awaiting your answer"] {
     animation: none !important;
   }
 }

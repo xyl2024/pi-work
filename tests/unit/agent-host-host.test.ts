@@ -285,9 +285,7 @@ describe("agent host activity sources", () => {
     return {
       sessionId: "session-1",
       sessionFile: "/tmp/session-1.jsonl",
-      gates: { invalidatePermissions: () => {} },
       toolSelection: "all",
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       executionOwnership: "session",
       isBackgroundSession: source === "scheduled",
       model: null,
@@ -307,7 +305,6 @@ describe("agent host activity sources", () => {
       emitTreeUpdate: () => {},
       onEvent: () => () => {},
       onDestroy: () => () => {},
-      snapshotPendingGates: () => [],
       send: async () => null,
       destroy: () => {},
     };

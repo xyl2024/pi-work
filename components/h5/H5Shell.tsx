@@ -126,14 +126,12 @@ function H5Workspace({
 
   useEffect(() => {
     const release = () => {
-      source.denyPendingPermission();
       releaseH5Presence(slug, instanceId);
     };
     window.addEventListener("pagehide", release);
     register();
     return () => {
       window.removeEventListener("pagehide", release);
-      source.denyPendingPermission();
       releaseH5Presence(slug, instanceId);
     };
   }, [slug, instanceId, register, source]);
@@ -295,7 +293,6 @@ function H5Workspace({
                     slashMenu={h5ActionEnabled(config, "slashMenu")}
                     dragDrop={h5ActionEnabled(config, "dragDrop")}
                     notifyChannels={false}
-                    permissionCard
                     askUserQuestionsCards={false}
                   />
                   {noticeKind && (

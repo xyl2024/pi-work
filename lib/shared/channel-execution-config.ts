@@ -1,5 +1,4 @@
 import type { ChannelRecord } from "./channels/types";
-import { isSandboxPolicy, sameSandboxPolicy, type SandboxPolicy, type SandboxPolicyOption } from "./sandbox-policy";
 import {
   pickHighestAvailableThinkingLevel,
   THINKING_LEVEL_ORDER,
@@ -8,7 +7,7 @@ import {
 import { migrateToolNames } from "./subagent";
 import type { ToolSelection } from "./types";
 
-export type ChannelExecutionField = "model" | "thinkingLevel" | "toolNames" | "sandboxPolicy";
+export type ChannelExecutionField = "model" | "thinkingLevel" | "toolNames";
 
 export interface ChannelExecutionConfig {
   workspaceId: string | null;
@@ -16,19 +15,9 @@ export interface ChannelExecutionConfig {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: ToolSelection;
-  sandboxPolicy: SandboxPolicy;
 }
 
-export const CHANNEL_AUTO_DENY_SANDBOX: SandboxPolicy = { mode: "workspace-write", approval: "never" };
-
-export const CHANNEL_SANDBOX_OPTIONS: readonly SandboxPolicyOption[] = [
-  { value: { mode: "full-access", approval: "never" }, labelKey: "channels.sandboxFullAccess" },
-  { value: { mode: "workspace-write", approval: "never" }, labelKey: "channels.sandboxAutoDeny" },
-];
-
 export const DEFAULT_CHANNEL_TOOL_NAMES: ToolSelection = "all";
-
-export const DEFAULT_CHANNEL_SANDBOX_POLICY: SandboxPolicy = CHANNEL_AUTO_DENY_SANDBOX;
 
 export function defaultChannelExecutionConfig(): ChannelExecutionConfig {
   return {
@@ -37,7 +26,6 @@ export function defaultChannelExecutionConfig(): ChannelExecutionConfig {
     modelId: null,
     thinkingLevel: null,
     toolNames: DEFAULT_CHANNEL_TOOL_NAMES,
-    sandboxPolicy: { ...DEFAULT_CHANNEL_SANDBOX_POLICY },
   };
 }
 
@@ -48,7 +36,6 @@ export function channelExecutionConfigOf(record: ChannelRecord): ChannelExecutio
     modelId: record.modelId,
     thinkingLevel: record.thinkingLevel,
     toolNames: record.toolNames,
-    sandboxPolicy: { mode: record.sandboxPolicy.mode, approval: record.sandboxPolicy.approval },
   };
 }
 
@@ -77,10 +64,6 @@ export function readStoredToolSelection(raw: unknown): ToolSelection {
 
 export function isThinkingLevelOption(value: unknown): value is ThinkingLevelOption {
   return typeof value === "string" && (THINKING_LEVEL_ORDER as readonly string[]).includes(value);
-}
-
-export function isChannelSandboxOption(policy: unknown): policy is SandboxPolicy {
-  return isSandboxPolicy(policy) && CHANNEL_SANDBOX_OPTIONS.some((option) => sameSandboxPolicy(option.value, policy));
 }
 
 export interface ChannelExecutionAvailability {
@@ -153,19 +136,6 @@ function normalizeToolNames(
   return { toolNames: kept, note: { field: "toolNames", used: kept.join(", ") } };
 }
 
-function normalizeSandbox(policy: SandboxPolicy): {
-  sandboxPolicy: SandboxPolicy;
-  note: ChannelExecutionConfigNote | null;
-} {
-  if (isChannelSandboxOption(policy)) {
-    return { sandboxPolicy: { mode: policy.mode, approval: policy.approval }, note: null };
-  }
-  return {
-    sandboxPolicy: { ...CHANNEL_AUTO_DENY_SANDBOX },
-    note: { field: "sandboxPolicy", used: `${CHANNEL_AUTO_DENY_SANDBOX.mode}/${CHANNEL_AUTO_DENY_SANDBOX.approval}` },
-  };
-}
-
 export function normalizeChannelExecutionConfig(
   config: ChannelExecutionConfig,
   availability: ChannelExecutionAvailability = {},
@@ -183,9 +153,6 @@ export function normalizeChannelExecutionConfig(
   if (thinking.note) notes.push(thinking.note);
   const tools = normalizeToolNames(config.toolNames, availability.toolNames);
   if (tools.note) notes.push(tools.note);
-  const sandbox = normalizeSandbox(config.sandboxPolicy);
-  if (sandbox.note) notes.push(sandbox.note);
-
   return {
     effective: {
       workspaceId: config.workspaceId,
@@ -193,7 +160,6 @@ export function normalizeChannelExecutionConfig(
       modelId: model.modelId,
       thinkingLevel: thinking.level,
       toolNames: tools.toolNames,
-      sandboxPolicy: sandbox.sandboxPolicy,
     },
     notes,
   };

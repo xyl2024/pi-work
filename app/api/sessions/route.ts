@@ -5,7 +5,7 @@ import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/sess
 import { listAllSessionsHeaderOnly, searchSessionsPaged } from "@/lib/server/session-reader";
 import { getRpcSession } from "@/lib/server/session-registry";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
-import { resolveSessionSandboxPolicies, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
+import { resolveSessionBackgrounds, sessionBackgroundFields } from "@/lib/server/session-identity";
 import { decodeSessionCursor, encodeSessionCursor } from "@/lib/server/session-cursor";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import type { SessionInfo } from "@/lib/shared/types";
@@ -54,10 +54,10 @@ export async function GET(request: Request) {
   try {
     const allSessions = await listAllSessionsHeaderOnly();
     const subagentIds = new Set(listSubagentChildSessionIds());
-    const sandboxStates = resolveSessionSandboxPolicies(allSessions.map((session) => session.id));
-    const withSandboxPolicy = <T extends { id: string }>(row: T): T => ({
+    const backgrounds = resolveSessionBackgrounds(allSessions.map((session) => session.id));
+    const withBackground = <T extends { id: string }>(row: T): T => ({
       ...row,
-      ...sessionSandboxFields(sandboxStates[row.id]),
+      ...sessionBackgroundFields(backgrounds[row.id] === true),
     });
     const all = allSessions
       .filter((session) => isUserVisibleSession(session, subagentIds))
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
       const cursorId = cursor?.id ?? null;
       const search = await searchSessionsPaged(cwd, q, limit, cursorId);
       const enriched = search.results.map((s) =>
-        withSandboxPolicy({
+        withBackground({
           ...s,
           running: getRpcSession(s.id)?.isRunning() ?? false,
         }),
@@ -118,7 +118,7 @@ export async function GET(request: Request) {
     }
 
     const enriched = page.map((s) =>
-      withSandboxPolicy({
+      withBackground({
         ...s,
         running: getRpcSession(s.id)?.isRunning() ?? false,
       }),

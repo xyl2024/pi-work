@@ -13,7 +13,6 @@ import { useCwdAlias, initCwdAliases } from "@/hooks/cwdAliasStore";
 import { openCwdSettingsPanel } from "@/lib/client/cwd-settings-panel-opener";
 import { ICONS } from "../ui/icons";
 import { usePendingAskUserQuestionSessionIds } from "@/hooks/askUserQuestionsPendingStore";
-import { usePendingPermissionSessionIds } from "@/hooks/usePendingPermissions";
 import { sessionAttentionById, type SessionAttention } from "@/lib/shared/session-attention";
 import { SESSION_PAGE_SIZE_GROUPED, insertActiveSession } from "@/lib/shared/sidebar-paging";
 import { basenameOf } from "@/lib/shared/cwd-basename";
@@ -79,8 +78,7 @@ export function MultiCwdList({
   const { t } = useI18n();
 
   const pendingQuestionSessionIds = usePendingAskUserQuestionSessionIds();
-  const pendingPermissionSessionIds = usePendingPermissionSessionIds();
-  const attentionBySessionId = sessionAttentionById(pendingQuestionSessionIds, pendingPermissionSessionIds);
+  const attentionBySessionId = sessionAttentionById(pendingQuestionSessionIds);
 
   return (
     <div style={{ padding: "4px 8px 8px", minHeight: 80, display: "flex", flexDirection: "column", gap: 8 }}>

@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import type { ThemePreset } from "@/hooks/useTheme";
 import { PRESETS } from "@/hooks/useTheme";
 import type { Locale } from "@/hooks/useI18n";
-import { nextSandboxMode, SANDBOX_MODE_LABEL, type SandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { ICONS } from "@/components/ui/icons";
 import { PANEL_TAB_SPECS, type PanelViewKind } from "@/lib/shared/panelTabs";
 import { MAIN_VIEW_SPECS, type MainViewKind } from "@/lib/shared/mainView";
@@ -13,8 +12,6 @@ import { Languages, LetterText, PanelRight, FolderOpen } from "lucide-react";
 export interface AgentControls {
   abortStreaming: () => void | Promise<void>;
   isStreaming: boolean;
-  sandboxPolicy?: SandboxPolicy;
-  setSandboxMode?: (mode: SandboxMode) => void | Promise<void>;
 }
 
 const PlusIcon = ICONS.plus;
@@ -23,7 +20,6 @@ const SunIcon = ICONS.sun;
 const MoonIcon = ICONS.moon;
 const SidebarIcon = ICONS.sidebar;
 const GearIcon = ICONS.gear;
-const ShieldIcon = ICONS.shield;
 
 const RightPanelIcon = () => <PanelRight size={16} />;
 const CwdPickerIcon = () => <FolderOpen size={16} />;
@@ -130,37 +126,6 @@ export function buildCommands(
     keywords: ["cwd", "project", "directory", "folder", "switch", "切换", "项目", "目录", "工作目录"],
     icon: <CwdPickerIcon />,
     run: () => ctx.openCwdPicker(),
-  });
-
-  const sandboxMode = ctx.agentControls?.sandboxPolicy?.mode;
-  const nextMode = sandboxMode ? nextSandboxMode(sandboxMode) : null;
-  cmds.push({
-    id: "session.sandbox_mode",
-    title: nextMode ? `${t("Switch to")}: ${t(SANDBOX_MODE_LABEL[nextMode])}` : t("Sandbox mode"),
-    group: "Session",
-    keywords: [
-      "sandbox",
-      "permission",
-      "permissions",
-      "write",
-      "full",
-      "access",
-      "read",
-      "shield",
-      "yolo",
-      "沙箱",
-      "权限",
-      "只读",
-      "可写",
-      "完全访问",
-    ],
-    icon: <ShieldIcon />,
-    when: (c) => !!c.agentControls?.setSandboxMode && !!c.agentControls.sandboxPolicy,
-    run: () => {
-      const mode = ctx.agentControls?.sandboxPolicy?.mode;
-      if (!mode) return;
-      return ctx.agentControls?.setSandboxMode?.(nextSandboxMode(mode));
-    },
   });
 
   cmds.push({

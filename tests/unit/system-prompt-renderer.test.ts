@@ -14,7 +14,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildAskUserQuestionsTool } from "@/lib/server/ask-user-questions-tool";
 import { builtinExtensionToolDefinitions } from "@/lib/server/builtin-extensions";
 import { celebrateTool } from "@/lib/server/celebrate-tool";
-import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
 import { createPiWorkEditTool, createPiWorkReadTool, createPiWorkWriteTool } from "@/lib/server/pi-work-fs-tools";
 import { piWorkUiTool } from "@/lib/server/pi-work-ui-tool";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
@@ -32,7 +31,6 @@ import { webFetchTool, webSearchTool } from "@/lib/server/web-tools";
 import { PI_WORK_UI_TOOL_GUIDELINES } from "@/lib/shared/pi-work-ui-tool-types";
 import { ASK_USER_QUESTIONS_TOOL_GUIDELINES } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 function normalizePromptSnippet(text: string | undefined): string | undefined {
   if (!text) return undefined;
@@ -75,7 +73,6 @@ function tempDir(prefix: string): string {
 }
 
 function actualTools() {
-  const readOnly = () => sandboxPolicyIn("read-only");
   return [
     createReadToolDefinition("/work/project"),
     createEditToolDefinition("/work/project"),
@@ -83,9 +80,9 @@ function actualTools() {
     createGrepToolDefinition("/work/project"),
     createFindToolDefinition("/work/project"),
     createLsToolDefinition("/work/project"),
-    createPiWorkReadTool("/work/project", readOnly),
-    createPiWorkEditTool("/work/project", readOnly),
-    createPiWorkWriteTool("/work/project", readOnly),
+    createPiWorkReadTool("/work/project"),
+    createPiWorkEditTool("/work/project"),
+    createPiWorkWriteTool("/work/project"),
     createPiWorkBashTool("/work/project"),
     createPiWorkPowerShellTool("/work/project"),
     createWaitCommandTool(),
@@ -147,7 +144,6 @@ function richInput(overrides: Partial<SystemPromptRenderInput> = {}): SystemProm
     ],
     skills: SKILLS,
     contextFiles: CONTEXT_FILES,
-    sandboxPolicy: sandboxPolicyIn("workspace-write", "/work/project"),
     memoryBlock: MEMORY_BLOCK,
     visualReplies: true,
     appendBase: ["APPEND_SYSTEM user content"],
@@ -209,7 +205,6 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
     expect(renderer.text).toMatchSnapshot();
     expect(renderer.text).toContain("你是运行在 pi（一个 coding agent 框架）里的编码助手");
     expect(renderer.text).toContain("可能还有其他可用工具。");
-    expect(renderer.text).toContain("沙箱模式：工作区可写");
     expect(renderer.text).toContain("项目专属指令与准则");
     expect(renderer.text).toContain("下面的 skills 针对特定任务提供专门指令。");
     expect(renderer.text).not.toContain("snippet");
@@ -225,7 +220,6 @@ describe("owned system prompt renderer: fixed snapshots and transcript data", ()
       "pi-docs",
       "role",
       "append-system",
-      "sandbox",
       "memory",
       "agents:/repo/AGENTS.md",
       "agents:/repo/app/AGENTS.md",
@@ -488,15 +482,8 @@ describe("owned system prompt renderer: override channel", () => {
     });
     const renderer = renderSystemPrompt(input);
     expect(renderer.text).toMatchSnapshot();
-    expect(renderer.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox", "memory"]);
-    expect(renderer.text).toBe(
-      [
-        PI_WORK_ROLE_PROMPT_BLOCK,
-        "USER OVERRIDE BODY",
-        composeAppendSandboxSegment(input.sandboxPolicy),
-        MEMORY_BLOCK,
-      ].join("\n\n"),
-    );
+    expect(renderer.segments.map((segment) => segment.id)).toEqual(["role", "override", "memory"]);
+    expect(renderer.text).toBe([PI_WORK_ROLE_PROMPT_BLOCK, "USER OVERRIDE BODY", MEMORY_BLOCK].join("\n\n"));
     expect(renderer.text).not.toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
     expect(renderer.text).not.toContain("<tools>");
     expect(renderer.text).not.toContain("<cwd>");
@@ -510,33 +497,6 @@ describe("owned system prompt renderer: override channel", () => {
     expect(renderer.text).toMatchSnapshot();
     expect(renderer.text).toContain("角色：");
     expect(renderer.text).toContain("USER OVERRIDE BODY");
-    expect(renderer.text).toContain("沙箱模式：工作区可写");
-    expect(renderer.text).not.toContain("Sandbox mode: workspace-write");
-  });
-
-  it("uses the read-only and full-access sandbox wording on the override channel", () => {
-    for (const mode of ["read-only", "full-access"] as const) {
-      const input = richInput({
-        channel: "override",
-        overrideText: "USER OVERRIDE BODY",
-        sandboxPolicy: sandboxPolicyIn(mode),
-        visualReplies: false,
-        memoryBlock: null,
-      });
-      const renderer = renderSystemPrompt(input);
-      expect(renderer.text).toMatchSnapshot();
-    }
-    expect(
-      renderSystemPrompt(
-        richInput({
-          channel: "override",
-          overrideText: "USER OVERRIDE BODY",
-          sandboxPolicy: sandboxPolicyIn("full-access"),
-          visualReplies: false,
-          memoryBlock: null,
-        }),
-      ).text,
-    ).toContain("Sandbox mode: full-access. You can write to any directory.");
   });
 });
 

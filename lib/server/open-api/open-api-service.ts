@@ -16,7 +16,7 @@ import type { ContextUsage } from "../pi-types";
 
 type OpenApiRuntime = SessionRuntime;
 
-export type OpenApiPhase = "streaming" | "compacting" | "permission_gate" | null;
+export type OpenApiPhase = "streaming" | "compacting" | null;
 
 export interface OpenApiLastAssistantMessage {
   text: string;
@@ -228,7 +228,6 @@ function startOpenApiSession(sessionId: string, sessionFile: string, cwd: string
     ...(config.toolNames ? { toolNames: config.toolNames } : {}),
     source: SESSION_SOURCE,
     options: {
-      sandboxPolicy: config.sandboxPolicy,
       ...(config.model ? { model: config.model } : {}),
       ...(config.thinkingLevel ? { thinkingLevel: config.thinkingLevel as RpcThinkingLevel } : {}),
     },
@@ -291,19 +290,9 @@ class RpcOpenApiSession implements OpenApiSession {
     return openApiOrigin(this.cwd);
   }
 
-  private gatesPending(): boolean {
-    return this.wrapper.snapshotPendingGates().length > 0;
-  }
-
   status(): OpenApiStatusSnapshot {
     const isRunning = this.wrapper.isRunning();
-    const phase: OpenApiPhase = !isRunning
-      ? null
-      : this.gatesPending()
-        ? "permission_gate"
-        : this.wrapper.isCompacting()
-          ? "compacting"
-          : "streaming";
+    const phase: OpenApiPhase = !isRunning ? null : this.wrapper.isCompacting() ? "compacting" : "streaming";
     const lastAssistant = this.wrapper.lastAssistantMessage();
     const usage: ContextUsage | undefined = this.wrapper.getContextUsage();
     return {

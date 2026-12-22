@@ -50,7 +50,6 @@ const DEFAULTS = {
   modelId: null,
   thinkingLevel: null,
   toolNames: "all",
-  sandboxPolicy: { mode: "workspace-write", approval: "never" },
 };
 
 beforeEach(async () => {
@@ -92,7 +91,6 @@ describe("channel execution config columns", () => {
       modelId: "claude-sonnet",
       thinkingLevel: "high",
       toolNames: ["read", "bash"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
 
     expect(mod.getChannel(created.id)).toMatchObject({
@@ -101,7 +99,6 @@ describe("channel execution config columns", () => {
       modelId: "claude-sonnet",
       thinkingLevel: "high",
       toolNames: ["read", "bash"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
   });
 
@@ -117,13 +114,11 @@ describe("channel execution config columns", () => {
       columns.find((entry) => entry.name === column)?.dflt_value?.replace(/^'|'$/g, "");
 
     expect(storedDefault("tool_names")).toBe(JSON.stringify(DEFAULTS.toolNames));
-    expect(storedDefault("sandbox_policy")).toBe(JSON.stringify(DEFAULTS.sandboxPolicy));
   });
 
   it("falls back to the defaults when stored json is unreadable", () => {
     const created = mod.createChannel("坏数据");
     writeRaw(created.id, "tool_names", "{not json");
-    writeRaw(created.id, "sandbox_policy", '"disabled"');
 
     expect(mod.getChannel(created.id)).toMatchObject(DEFAULTS);
   });
@@ -135,7 +130,6 @@ describe("channel execution config columns", () => {
       modelId: "gpt-5",
       thinkingLevel: "low",
       toolNames: ["read"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
 
     mod.updateChannel(created.id, { status: "disabled" });
@@ -146,7 +140,6 @@ describe("channel execution config columns", () => {
       modelId: "gpt-5",
       thinkingLevel: "low",
       toolNames: ["read"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
   });
 });

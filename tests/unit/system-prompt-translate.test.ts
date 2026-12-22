@@ -5,8 +5,6 @@ import { PI_CORE_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dic
 import { PI_WORK_PROMPT_TRANSLATIONS } from "@/lib/server/system-prompt-i18n/dict-pi-work";
 import { createPiWorkBashTool, createPiWorkPowerShellTool } from "@/lib/server/pi-shell-tools";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
-import { composeAppendSandboxSegment } from "@/lib/server/sandbox/prompt-segment";
-import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
 import { subagentTool, subagentToolGuidelines } from "@/lib/server/subagent-tool";
 import { ASK_USER_QUESTIONS_TOOL_GUIDELINES } from "@/lib/shared/ask-user-questions-tool-types";
 import { PI_WORK_UI_TOOL_GUIDELINES } from "@/lib/shared/pi-work-ui-tool-types";
@@ -37,12 +35,6 @@ const PI_WORK_PROMPT_BLOCKS: [string, string][] = [
   ["pi_work_ui", UI_GUIDELINES_EN],
   ["subagent", SUBAGENT_GUIDELINES_EN],
   ["role", PI_WORK_ROLE_PROMPT_BLOCK],
-  [
-    "sandbox",
-    composeAppendSandboxSegment(
-      resolveSandboxPolicy({ mode: "workspace-write", approval: "ask" }, "/home/alone/p/pi-work"),
-    ),
-  ],
 ];
 
 const SAMPLE_PROMPT = [
@@ -140,7 +132,7 @@ describe("translateSystemPrompt", () => {
   });
 
   it("translates every pi-work prompt block without leaving english lines", () => {
-    expect(PI_WORK_PROMPT_BLOCKS.length).toBeGreaterThan(4);
+    expect(PI_WORK_PROMPT_BLOCKS.length).toBeGreaterThan(3);
     for (const [name, block] of PI_WORK_PROMPT_BLOCKS) {
       const leftover = translateSystemPrompt(block, "zh")
         .split("\n")

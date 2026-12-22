@@ -16,7 +16,6 @@ import type {
   SessionStats,
 } from "@/lib/shared/session-runtime-state";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
-import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
 import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
@@ -163,7 +162,6 @@ export interface UseAgentSessionResult {
   modelThinkingLevelMaps: Record<string, Record<string, string | null>>;
   newSessionModel: { provider: string; modelId: string } | null;
   thinkingLevel: ThinkingLevelOption;
-  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   executionOwnership: ExecutionOwnership;
   systemPrompt: string | null;
@@ -186,7 +184,6 @@ export interface UseAgentSessionResult {
   handleNavigate: (entryId: string) => Promise<void>;
   handleModelChange: (provider: string, modelId: string) => Promise<void>;
   handleThinkingLevelChange: (level: ThinkingLevelOption) => Promise<void>;
-  handleSandboxModeChange: (mode: SandboxMode) => Promise<void>;
   handleCompact: () => Promise<void>;
   askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;

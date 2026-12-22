@@ -38,18 +38,6 @@ describe("channelExecutionChanges", () => {
     expect(channelExecutionChanges(config({ toolNames: ["bash"] }), config({ toolNames: ["bash", "read"] }))).toEqual([
       { field: "toolNames", before: ["bash"], after: ["bash", "read"] },
     ]);
-    expect(
-      channelExecutionChanges(
-        config({ sandboxPolicy: { mode: "workspace-write", approval: "never" } }),
-        config({ sandboxPolicy: { mode: "full-access", approval: "never" } }),
-      ),
-    ).toEqual([
-      {
-        field: "sandboxPolicy",
-        before: { mode: "workspace-write", approval: "never" },
-        after: { mode: "full-access", approval: "never" },
-      },
-    ]);
   });
 
   it("reports every field the patch touched, in panel order", () => {
@@ -102,23 +90,6 @@ describe("channel config change detail", () => {
   it("says all tools instead of listing them", () => {
     expect(detailOf(config(), config({ toolNames: ["bash", "read"] }), zh)).toBe("工具集：全部工具 → [bash, read]");
     expect(detailOf(config({ toolNames: ["bash"] }), config(), zh)).toBe("工具集：[bash] → 全部工具");
-  });
-
-  it("describes a sandbox tier in the same two sentences the panel offers", () => {
-    expect(
-      detailOf(
-        config({ sandboxPolicy: { mode: "workspace-write", approval: "never" } }),
-        config({ sandboxPolicy: { mode: "full-access", approval: "never" } }),
-        zh,
-      ),
-    ).toBe("沙箱模式：自动拒绝危险动作 → 完全访问");
-    expect(
-      detailOf(
-        config({ sandboxPolicy: { mode: "workspace-write", approval: "never" } }),
-        config({ sandboxPolicy: { mode: "full-access", approval: "never" } }),
-        en,
-      ),
-    ).toBe("Sandbox mode: Auto-deny risky actions → Full access");
   });
 
   it("says following the default when a model or thinking level is unset", () => {

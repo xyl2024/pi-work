@@ -18,7 +18,6 @@ import {
   persistedSystemPrompt,
 } from "@/lib/server/sessions/reader";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
-import { sandboxPolicyIn } from "./system-prompt-context";
 import {
   SYSTEM_PROMPT_CHANGE_ENTRY_TYPE,
   buildSystemPromptChangeEntryData,
@@ -85,7 +84,6 @@ function migratedPrompt() {
       toolNames: ["read"],
       skills: [],
       contextFiles: [],
-      sandboxPolicy: sandboxPolicyIn("read-only"),
       memoryBlock: null,
       visualReplies: false,
       language: "en",
@@ -121,10 +119,7 @@ describe("system_prompt_change entry on disk", () => {
     const data = buildSystemPromptChangeEntryData(
       "default",
       true,
-      [
-        { id: "role", labelKey: "Role", mono: false, status: "added" },
-        { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
-      ],
+      [{ id: "role", labelKey: "Role", mono: false, status: "added" }],
       "You are a helpful agent.",
     );
 
@@ -210,7 +205,6 @@ describe("system_prompt_change entry on disk", () => {
       "guidelines:added",
       "pi-docs:added",
       "role:added",
-      "sandbox:added",
       "cwd:updated",
       "append:removed",
     ]);

@@ -534,7 +534,7 @@ describe("buildTimelineDividers system prompt changes", () => {
     channel: "default",
     segments: [
       { id: "role", labelKey: "Role", mono: false, status: "added" },
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "added" },
       { id: "agents:/repo/AGENTS.md", labelKey: "/repo/AGENTS.md", mono: true, status: "added" },
     ],
   };
@@ -543,7 +543,7 @@ describe("buildTimelineDividers system prompt changes", () => {
     initial: false,
     channel: "default",
     segments: [
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "updated" },
       { id: "memory", labelKey: "Memory", mono: false, status: "added" },
       { id: "skills", labelKey: "Skills", mono: false, status: "removed" },
     ],
@@ -554,7 +554,7 @@ describe("buildTimelineDividers system prompt changes", () => {
     channel: "override",
     segments: [
       { id: "override", labelKey: "Override content", mono: false, status: "added" },
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+      { id: "guidelines", labelKey: "Guidelines", mono: false, status: "added" },
     ],
   };
   const change = (
@@ -574,7 +574,7 @@ describe("buildTimelineDividers system prompt changes", () => {
     const placed = dividers.beforeVisible.get(2)?.[0];
     expect(placed?.kind === "system_prompt" ? placed.change.data.segments.map((segment) => segment.id) : []).toEqual([
       "role",
-      "sandbox",
+      "guidelines",
       "agents:/repo/AGENTS.md",
     ]);
   });
@@ -661,7 +661,7 @@ describe("system prompt record placement", () => {
     version: 1,
     initial: false,
     channel: "default",
-    segments: [{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }],
+    segments: [{ id: "guidelines", labelKey: "Guidelines", mono: false, status: "updated" }],
   };
   const change = (entryId: string, beforeMessageEntryId?: string): SystemPromptChange => ({
     entryId,

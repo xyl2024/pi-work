@@ -6,7 +6,6 @@ import { readSessionHeader } from "../sessions/header";
 import { startSessionRuntime } from "../session-runtime-open";
 import type { ToolSelection } from "../../shared/types";
 import type { MessageOrigin } from "../../shared/message-origin";
-import type { SandboxPolicy } from "../../shared/sandbox-policy";
 import type { ExecutionOwnership } from "../../shared/session-runtime";
 
 type RpcSessionSource = "scheduled" | "user" | "subagent" | "h5" | "dreaming" | "channel";
@@ -33,7 +32,6 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
       ...(spec.purpose ? { purpose: spec.purpose } : {}),
       ...(spec.origin ? { origin: spec.origin } : {}),
       ...(spec.session ? { session: spec.session } : {}),
-      ...(spec.sandboxPolicy ? { sandboxPolicy: spec.sandboxPolicy } : {}),
       ...(spec.applyExecutionOnReuse ? { applyExecutionOnReuse: true } : {}),
       ...(spec.executionOwnership ? { executionOwnership: spec.executionOwnership } : {}),
       ...(spec.channelId ? { channelId: spec.channelId } : {}),
@@ -41,7 +39,7 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
       ...(spec.confirmStop ? { confirmStop: true } : {}),
       ...(spec.onSession ? { onSession: spec.onSession } : {}),
     },
-    async (cwd, toolNames, source, policy, sandboxPolicy, executionOwnership, channelId) => {
+    async (cwd, toolNames, source, policy, executionOwnership, channelId) => {
       if (policy.kind === "reuse") {
         return await acquireReusedSession(policy.sessionId, {
           getLiveSession: (sessionId) => {
@@ -57,7 +55,6 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
               sessionCwd,
               toolNames,
               source as RpcSessionSource,
-              sandboxPolicy,
               executionOwnership,
             ),
         });
@@ -70,10 +67,9 @@ export async function runTurnRpcSession(spec: RunTurnRpcSpec): Promise<TurnResul
         cwd,
         ...(toolNames !== undefined ? { toolNames } : {}),
         source: source as RpcSessionSource,
-        ...(sandboxPolicy || executionOwnership || channelId
+        ...(executionOwnership || channelId
           ? {
               options: {
-                ...(sandboxPolicy ? { sandboxPolicy } : {}),
                 ...(executionOwnership ? { executionOwnership } : {}),
                 ...(channelId ? { channelId } : {}),
               },
@@ -91,7 +87,6 @@ async function startExistingSession(
   cwd: string,
   toolNames: ToolSelection | undefined,
   source: RpcSessionSource,
-  sandboxPolicy?: SandboxPolicy,
   executionOwnership?: ExecutionOwnership,
 ): Promise<AcquiredTurnSession> {
   const started = await startSessionRuntime({
@@ -100,10 +95,9 @@ async function startExistingSession(
     cwd,
     ...(toolNames !== undefined ? { toolNames } : {}),
     source,
-    ...(sandboxPolicy || executionOwnership
+    ...(executionOwnership
       ? {
           options: {
-            ...(sandboxPolicy ? { sandboxPolicy } : {}),
             ...(executionOwnership ? { executionOwnership } : {}),
           },
         }

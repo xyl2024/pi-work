@@ -20,7 +20,6 @@ import {
 import type { AgentMessage, AssistantMessage, SessionTreeNode } from "./types";
 import type { SystemPromptBatch } from "./system-prompt-batches";
 import type { ContextComposition } from "./context-composition";
-import { parseSandboxPolicyInput, type SandboxPolicy } from "./sandbox-policy";
 
 export type SessionCompactionReason = "manual" | "threshold" | "overflow";
 
@@ -81,10 +80,6 @@ export type SessionEvent =
   | { type: "session_info_changed"; name: string | undefined }
   | { type: "thinking_level_changed"; level: string }
   | {
-      type: "sandbox_policy_changed";
-      policy: SandboxPolicy;
-    }
-  | {
       type: "auto_retry_start";
       attempt: number;
       maxAttempts: number;
@@ -110,13 +105,6 @@ export type SessionEvent =
       type: "session_tree_update";
       tree: unknown;
       leafId: string | null;
-    }
-  | {
-      type: "permission_request";
-      toolCallId: string;
-      command: string;
-      targetMode?: string;
-      justification?: string;
     }
   | ({ type: "ask_user_questions_request" } & AskUserQuestionsRequestPayload)
   | {
@@ -152,13 +140,11 @@ export type ReducedSessionEventType =
   | "auto_retry_start"
   | "auto_retry_end"
   | "prompt_failed"
-  | "permission_request"
   | "ask_user_questions_request"
   | "ask_user_questions_answer"
   | "compaction_start"
   | "compaction_end"
-  | "thinking_level_changed"
-  | "sandbox_policy_changed";
+  | "thinking_level_changed";
 
 export type IgnoredSessionEventType = Exclude<SessionEventType, ReducedSessionEventType>;
 
@@ -180,8 +166,6 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   auto_retry_start: "Shows the auto-retry counter.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
-  permission_request:
-    "Hands the confirmation to the permission queue, once per tool call id, and rings. A sandbox escalation carries the mode it asks for and the reason, so the dialog can say what the one approval buys.",
   ask_user_questions_request: "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
   ask_user_questions_answer:
     "Records the answers as an optimistic card state and clears the pending mark, so every client shows the batch as answered and the sidebar dot goes out.",
@@ -189,8 +173,6 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   compaction_end:
     "Leaves compaction without ending the turn — a compaction between tool calls keeps the run going — and reloads the session only once nothing is running.",
   thinking_level_changed: "Mirrors the model's thinking level.",
-  sandbox_policy_changed:
-    "Mirrors the session's sandbox mode and approval policy — what drives the toolbar picker, the input border, the badges and the palette entry.",
 };
 
 export const IGNORED_SESSION_EVENTS: Record<IgnoredSessionEventType, string> = {
@@ -228,7 +210,6 @@ export const SESSION_EVENT_TYPES = [
   "entry_appended",
   "session_info_changed",
   "thinking_level_changed",
-  "sandbox_policy_changed",
   "auto_retry_start",
   "auto_retry_end",
   "summarization_retry_scheduled",
@@ -236,7 +217,6 @@ export const SESSION_EVENT_TYPES = [
   "summarization_retry_finished",
   "bash_execution_update",
   "session_tree_update",
-  "permission_request",
   "ask_user_questions_request",
   "ask_user_questions_answer",
   "prompt_failed",
@@ -301,13 +281,6 @@ export function isClientSessionInput(input: SessionRuntimeInput): input is Clien
 }
 
 export type SessionEventEffect =
-  | {
-      kind: "enqueue_permission_request";
-      toolCallId: string;
-      command: string;
-      targetMode?: string;
-      justification?: string;
-    }
   | { kind: "pending_ask_user_questions"; toolCallId: string }
   | { kind: "clear_pending_ask_user_questions"; toolCallId: string }
   | { kind: "clear_session_pending_ask_user_questions" }
@@ -482,8 +455,6 @@ function reduceClientSessionInput(state: SessionRuntimeState, input: ClientSessi
       if (live?.contextComposition !== undefined) {
         next = patchSessionRuntimeState(next, "contextComposition", live.contextComposition ?? null);
       }
-      const livePolicy = parseSandboxPolicyInput(live?.sandboxPolicy);
-      if (livePolicy !== null) next = patchSessionRuntimeState(next, "sandboxPolicy", livePolicy);
       if (typeof live?.background === "boolean") {
         next = patchSessionRuntimeState(next, "isBackgroundSession", live.background);
       }
@@ -538,24 +509,6 @@ export function reduceSessionEvent(state: SessionRuntimeState, event: SessionEve
 
 function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSessionEvent): SessionEventReduction {
   switch (event.type) {
-    case "permission_request": {
-      if (!state.seenPermissionRequestToolCallIds.claim(event.toolCallId)) {
-        return { state, effects: [] };
-      }
-      return {
-        state,
-        effects: [
-          {
-            kind: "enqueue_permission_request",
-            toolCallId: event.toolCallId,
-            command: event.command,
-            ...(event.targetMode ? { targetMode: event.targetMode } : {}),
-            ...(event.justification ? { justification: event.justification } : {}),
-          },
-          { kind: "play_ui_sound", sound: "permission_request" },
-        ],
-      };
-    }
     case "tool_execution_start": {
       const { toolCallId, toolName, args } = event;
       const argsRecord = asArgumentRecord(args);
@@ -826,11 +779,5 @@ function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSes
         state: patchSessionRuntimeState(state, "thinkingLevel", event.level as SessionRuntimeState["thinkingLevel"]),
         effects: [],
       };
-    case "sandbox_policy_changed": {
-      const policy = parseSandboxPolicyInput(event.policy);
-      return policy === null
-        ? { state, effects: [] }
-        : { state: patchSessionRuntimeState(state, "sandboxPolicy", policy), effects: [] };
-    }
   }
 }

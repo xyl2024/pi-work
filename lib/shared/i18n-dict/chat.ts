@@ -143,8 +143,7 @@ export const chat = {
   "Too many pages are open": "同时打开的页面太多",
   "This link allows a few pages at a time. Try again in a moment.": "这个链接一次只允许开几个页面，请稍后再来。",
   "Too many pages are open right now. Try again in a moment.": "同时打开的页面太多，请稍后再发。",
-  "This confirmation is no longer valid. The command was not run.": "这条确认已失效，命令没有执行。",
-  "The connection dropped. The pending command was denied.": "连接已断开，待确认的命令已按拒绝处理。",
+  "The connection dropped. Try again.": "连接已断开，请重试。",
   "Message from H5 {project}": "来自 H5 {project}",
 
   Close: "关闭",
@@ -306,7 +305,6 @@ export const chat = {
   "Memory guidance": "记忆指引",
   "Memory digest": "记忆提要",
   Role: "角色",
-  Sandbox: "沙箱",
   "Session tools": "会话工具",
   "Web guidance": "联网引导",
   "Interface cards": "界面卡片",

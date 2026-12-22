@@ -32,7 +32,7 @@ function fakeSession(
     },
   } as unknown as AgentSessionLike;
   return {
-    wrapper: new AgentSessionWrapper(inner, source, null, undefined, {
+    wrapper: new AgentSessionWrapper(inner, source, null, {
       ...(allowedToolNames ? { allowedToolNames } : {}),
     }),
     active: () => active,
@@ -70,7 +70,6 @@ describe("deferred web tools", () => {
         cwd: "/tmp/project",
         model: { provider: "provider", modelId: "model" },
         thinkingLevel: "off",
-        permissionMode: "auto_deny",
         tools: [WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME, "read", "subagent"],
         systemPrompt: { kind: "override", text: "You search the web." },
         timeoutMs: 60_000,

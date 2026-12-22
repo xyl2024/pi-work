@@ -152,7 +152,6 @@ function task(): ScheduledTask {
     modelId: "m",
     thinkingLevel: null,
     toolNames: null,
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     maxLifetimeMs: null,
     timezone: "UTC",
     notification: null,

@@ -55,17 +55,10 @@ class FakeSession implements OpenApiSession {
   contextUsage: OpenApiStatusSnapshot["contextUsage"] = null;
   private running = false;
   private compacting = false;
-  private permissionGate = false;
   private turnEndWaiters: (() => void)[] = [];
 
   status(): OpenApiStatusSnapshot {
-    const phase = !this.running
-      ? null
-      : this.permissionGate
-        ? "permission_gate"
-        : this.compacting
-          ? "compacting"
-          : "streaming";
+    const phase = !this.running ? null : this.compacting ? "compacting" : "streaming";
     return {
       isRunning: this.running,
       phase,
@@ -109,16 +102,14 @@ class FakeSession implements OpenApiSession {
     });
   }
 
-  startTurn(kind: "streaming" | "compacting" | "permission_gate" = "streaming"): void {
+  startTurn(kind: "streaming" | "compacting" = "streaming"): void {
     this.running = true;
     this.compacting = kind === "compacting";
-    this.permissionGate = kind === "permission_gate";
   }
 
   endTurn(): void {
     this.running = false;
     this.compacting = false;
-    this.permissionGate = false;
     const waiters = this.turnEndWaiters;
     this.turnEndWaiters = [];
     for (const waiter of waiters) waiter();
@@ -319,28 +310,25 @@ describe("open api prompt while streaming", () => {
   });
 });
 
-describe("open api prompt during compaction or permission gate", () => {
-  it.each(["compacting", "permission_gate"] as const)(
-    "queues the prompt as follow_up regardless of mode while %s",
-    async (kind) => {
-      const port = new FakePort();
-      const token = tokenFor("/work");
-      await prompt(port, { prompt: "first" }, token);
-      const session = port.sessionOf("/work");
-      session.startTurn(kind);
+describe("open api prompt during compaction", () => {
+  it("queues the prompt as follow_up regardless of mode while compacting", async () => {
+    const port = new FakePort();
+    const token = tokenFor("/work");
+    await prompt(port, { prompt: "first" }, token);
+    const session = port.sessionOf("/work");
+    session.startTurn("compacting");
 
-      const pendingSteer = prompt(port, { prompt: "steer-me", mode: "steer" }, token);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(session.actions).not.toContain("steer");
+    const pendingSteer = prompt(port, { prompt: "steer-me", mode: "steer" }, token);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(session.actions).not.toContain("steer");
 
-      session.endTurn();
-      const res = await pendingSteer;
+    session.endTurn();
+    const res = await pendingSteer;
 
-      expect(res.status).toBe(202);
-      expect(await res.json()).toEqual({ dispatched: "follow_up" });
-      expect(session.prompts).toContain("steer-me");
-    },
-  );
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ dispatched: "follow_up" });
+    expect(session.prompts).toContain("steer-me");
+  });
 });
 
 describe("open api queue timeout", () => {
@@ -388,7 +376,6 @@ describe("open api session lifecycle", () => {
       isRunning: () => false,
       isCompacting: () => false,
       lastAssistantMessage: () => null,
-      snapshotPendingGates: () => [],
       getContextUsage: () => undefined,
       sessionFile: "",
       send: vi.fn().mockResolvedValue(null),
@@ -406,7 +393,6 @@ describe("open api session lifecycle", () => {
     saveOpenApiExecutionConfig("/work", {
       model: { provider: "openai", modelId: "gpt-5" },
       toolNames: ["read", "edit"],
-      sandboxPolicy: { mode: "read-only", approval: "ask" },
       thinkingLevel: "high",
     });
     const wrapper = fakeWrapper();
@@ -422,7 +408,6 @@ describe("open api session lifecycle", () => {
       toolNames: ["read", "edit"],
       source: "scheduled",
       options: {
-        sandboxPolicy: { mode: "read-only", approval: "ask" },
         model: { provider: "openai", modelId: "gpt-5" },
         thinkingLevel: "high",
       },
@@ -430,16 +415,14 @@ describe("open api session lifecycle", () => {
   });
 
   it("terminating after a config change clears the mapping so the next prompt rebuilds", async () => {
-    saveOpenApiExecutionConfig("/work", { sandboxPolicy: { mode: "workspace-write", approval: "ask" } });
+    saveOpenApiExecutionConfig("/work", {});
     const wrapper = fakeWrapper({ isAlive: true });
     rpcMocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     await prompt(rpcOpenApiPort, { prompt: "first" }, tokenFor("/work"));
     expect(sessionMapping()["/work"]?.sessionId).toBe("real-1");
 
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
-    const { changed } = saveOpenApiExecutionConfig("/work", {
-      sandboxPolicy: { mode: "full-access", approval: "never" },
-    });
+    const { changed } = saveOpenApiExecutionConfig("/work", { thinkingLevel: "high" });
     expect(changed).toBe(true);
     terminateOpenApiSession("/work");
 
@@ -464,8 +447,8 @@ describe("open api session lifecycle", () => {
   });
 
   it("keeps the live session across an unchanged config save", async () => {
-    saveOpenApiExecutionConfig("/work", { sandboxPolicy: { mode: "workspace-write", approval: "ask" } });
-    const { changed } = saveOpenApiExecutionConfig("/work", { permissionMode: "auto_deny" });
+    saveOpenApiExecutionConfig("/work", { thinkingLevel: "low" });
+    const { changed } = saveOpenApiExecutionConfig("/work", { thinkingLevel: "low" });
     expect(changed).toBe(false);
 
     const wrapper = fakeWrapper({ isAlive: true });

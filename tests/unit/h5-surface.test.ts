@@ -49,14 +49,12 @@ describe("h5 capability surface", () => {
   it("carries the session settings the channel was configured with", () => {
     const surface = deriveH5Surface(
       config({
-        sandboxPolicy: { mode: "full-access", approval: "never" },
         allowedModels: [{ provider: "anthropic", modelId: "claude" }],
         thinkingLevel: "high",
       }),
     );
 
     expect(surface.session).toEqual({
-      sandboxPolicy: { mode: "full-access", approval: "never" },
       allowedModels: [{ provider: "anthropic", modelId: "claude" }],
       thinkingLevel: "high",
     });

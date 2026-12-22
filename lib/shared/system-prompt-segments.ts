@@ -277,7 +277,6 @@ export const SYSTEM_PROMPT_SEGMENT_LABEL_KEYS = {
   role: "Role",
   override: "Override content",
   "append-system": "Append system prompt",
-  sandbox: "Sandbox",
   "session-tools": "Session tools",
   "visual-replies": "Interface cards",
 } as const;

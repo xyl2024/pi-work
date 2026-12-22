@@ -108,7 +108,6 @@ describe("get_scheduled_task", () => {
       cwd: workspace,
       prompt: "summarize the repo",
       enabled: true,
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       timezone: "UTC",
     });
     expect(result.content[0].text).toContain(`id: ${task.id}`);

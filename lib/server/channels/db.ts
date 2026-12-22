@@ -3,12 +3,7 @@ import { dirname } from "path";
 import { mkdirSync } from "fs";
 import { randomUUID } from "crypto";
 import type { ChannelProvider, ChannelRecord, ChannelStatus } from "@/lib/shared/channels/types";
-import {
-  DEFAULT_CHANNEL_SANDBOX_POLICY,
-  DEFAULT_CHANNEL_TOOL_NAMES,
-  readStoredToolSelection,
-} from "@/lib/shared/channel-execution-config";
-import { isSandboxPolicy, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
+import { DEFAULT_CHANNEL_TOOL_NAMES, readStoredToolSelection } from "@/lib/shared/channel-execution-config";
 import { dataPath } from "../data-dir";
 import { ownsSchemaMigrations } from "../schema-ownership";
 import { notifyStatus } from "../status-stream/events";
@@ -16,7 +11,6 @@ import { notifyStatus } from "../status-stream/events";
 const SILENT_PATCH_KEYS = new Set<string>(["syncBuf"]);
 
 const DEFAULT_TOOL_NAMES_JSON = JSON.stringify(DEFAULT_CHANNEL_TOOL_NAMES);
-const DEFAULT_SANDBOX_POLICY_JSON = JSON.stringify(DEFAULT_CHANNEL_SANDBOX_POLICY);
 
 declare global {
   var __piChannelsDb: Database.Database | undefined;
@@ -49,7 +43,6 @@ function applySchema(handle: Database.Database): void {
     model_id TEXT,
     thinking_level TEXT,
     tool_names TEXT NOT NULL DEFAULT '${DEFAULT_TOOL_NAMES_JSON}',
-    sandbox_policy TEXT NOT NULL DEFAULT '${DEFAULT_SANDBOX_POLICY_JSON}',
     current_session_id TEXT,
     sync_buf TEXT NOT NULL DEFAULT '',
     account_id TEXT,
@@ -78,22 +71,6 @@ function applySchema(handle: Database.Database): void {
     handle.exec("ALTER TABLE channels ADD COLUMN thinking_level TEXT");
   if (!columns.some((column) => column.name === "tool_names"))
     handle.exec(`ALTER TABLE channels ADD COLUMN tool_names TEXT NOT NULL DEFAULT '${DEFAULT_TOOL_NAMES_JSON}'`);
-  if (!columns.some((column) => column.name === "sandbox_policy"))
-    handle.exec(
-      `ALTER TABLE channels ADD COLUMN sandbox_policy TEXT NOT NULL DEFAULT '${DEFAULT_SANDBOX_POLICY_JSON}'`,
-    );
-}
-
-function parseSandboxPolicy(raw: unknown): SandboxPolicy {
-  if (typeof raw !== "string") return { ...DEFAULT_CHANNEL_SANDBOX_POLICY };
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return isSandboxPolicy(parsed)
-      ? { mode: parsed.mode, approval: parsed.approval }
-      : { ...DEFAULT_CHANNEL_SANDBOX_POLICY };
-  } catch {
-    return { ...DEFAULT_CHANNEL_SANDBOX_POLICY };
-  }
 }
 
 function parseOptionalString(raw: unknown): string | null {
@@ -111,7 +88,6 @@ function rowToChannel(row: Record<string, unknown>): ChannelRecord {
     modelId: parseOptionalString(row.model_id),
     thinkingLevel: parseOptionalString(row.thinking_level),
     toolNames: readStoredToolSelection(row.tool_names),
-    sandboxPolicy: parseSandboxPolicy(row.sandbox_policy),
     currentSessionId: (row.current_session_id as string | null) ?? null,
     syncBuf: String(row.sync_buf ?? ""),
     accountId: (row.account_id as string | null) ?? null,
@@ -147,7 +123,6 @@ export function createChannel(name: string, provider: ChannelProvider = "wechat"
     modelId: null,
     thinkingLevel: null,
     toolNames: DEFAULT_CHANNEL_TOOL_NAMES,
-    sandboxPolicy: { ...DEFAULT_CHANNEL_SANDBOX_POLICY },
     currentSessionId: null,
     syncBuf: "",
     accountId: null,
@@ -157,7 +132,7 @@ export function createChannel(name: string, provider: ChannelProvider = "wechat"
   };
   db()
     .prepare(
-      "INSERT INTO channels (id,name,provider,status,workspace_id,model_provider,model_id,thinking_level,tool_names,sandbox_policy,current_session_id,sync_buf,account_id,user_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO channels (id,name,provider,status,workspace_id,model_provider,model_id,thinking_level,tool_names,current_session_id,sync_buf,account_id,user_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     )
     .run(
       channel.id,
@@ -169,7 +144,6 @@ export function createChannel(name: string, provider: ChannelProvider = "wechat"
       channel.modelId,
       channel.thinkingLevel,
       JSON.stringify(channel.toolNames),
-      JSON.stringify(channel.sandboxPolicy),
       channel.currentSessionId,
       channel.syncBuf,
       channel.accountId,
@@ -191,7 +165,6 @@ export type ChannelPatch = Partial<
     | "modelId"
     | "thinkingLevel"
     | "toolNames"
-    | "sandboxPolicy"
     | "currentSessionId"
     | "syncBuf"
     | "accountId"
@@ -205,7 +178,7 @@ export function updateChannel(id: string, patch: ChannelPatch): ChannelRecord | 
   const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
   db()
     .prepare(
-      "UPDATE channels SET name=?, status=?, workspace_id=?, model_provider=?, model_id=?, thinking_level=?, tool_names=?, sandbox_policy=?, current_session_id=?, sync_buf=?, account_id=?, user_id=?, updated_at=? WHERE id=?",
+      "UPDATE channels SET name=?, status=?, workspace_id=?, model_provider=?, model_id=?, thinking_level=?, tool_names=?, current_session_id=?, sync_buf=?, account_id=?, user_id=?, updated_at=? WHERE id=?",
     )
     .run(
       next.name,
@@ -215,7 +188,6 @@ export function updateChannel(id: string, patch: ChannelPatch): ChannelRecord | 
       next.modelId,
       next.thinkingLevel,
       JSON.stringify(next.toolNames),
-      JSON.stringify(next.sandboxPolicy),
       next.currentSessionId,
       next.syncBuf,
       next.accountId,

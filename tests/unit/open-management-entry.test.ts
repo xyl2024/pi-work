@@ -8,7 +8,6 @@ const CWD = "/home/me/project";
 const EXECUTION = {
   model: { provider: "openai", modelId: "gpt-5" },
   toolNames: ["read"],
-  sandboxPolicy: { mode: "workspace-write", approval: "ask" } as const,
   thinkingLevel: "high",
 };
 
@@ -74,7 +73,7 @@ describe("normalizeOpenManagementEntry", () => {
     const entry = normalizeOpenManagementEntry(CWD, {
       token: "owk_legacy",
       enabled: true,
-      h5: { enabled: true, toolNames: [], sandboxPolicy: "yolo" },
+      h5: { enabled: true, toolNames: [] },
     });
 
     expect(entry.h5).toEqual(DEFAULT_H5_CONFIG);
@@ -105,7 +104,6 @@ describe("openManagementEntryToStorage", () => {
         slug: "slug-1",
         allowedModels: [{ provider: "anthropic", modelId: "claude-x" }],
         toolNames: ["read", "bash"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
         thinkingLevel: "low",
       },
     });

@@ -5,7 +5,6 @@ import type { SessionRuntime, SessionRuntimeCommand } from "@/lib/shared/session
 import type { AgentHostOpenSessionRequest } from "@/lib/shared/agent-host-protocol";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 import { createSandbox } from "./sandbox";
-import { writeConfig, readConfig } from "@/lib/server/config";
 
 const mocks = vi.hoisted(() => ({
   supervisor: { link: vi.fn() },
@@ -27,9 +26,7 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     sessionId,
     realSessionId: "session-from-host",
     sessionFile: "/sessions/session-from-host.jsonl",
-    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     executionOwnership: "session",
     isBackgroundSession: false,
     model: null,
@@ -49,7 +46,6 @@ function stubRuntime(sessionId: string, commands: SessionRuntimeCommand[]): Sess
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
     onDestroy: () => () => {},
-    snapshotPendingGates: () => [],
     send: async (command) => {
       commands.push(command as SessionRuntimeCommand);
       return { ok: true };
@@ -126,7 +122,6 @@ describe("POST /api/agent/new in the agent host mode", () => {
         provider: "deepseek",
         modelId: "deepseek-chat",
         thinkingLevel: "high",
-        sandboxMode: "full-access",
       }),
     );
     expect(response.status).toBe(200);
@@ -139,81 +134,7 @@ describe("POST /api/agent/new in the agent host mode", () => {
       modelId: "deepseek-chat",
     });
     expect(commands[indexOf("set_thinking_level")]).toEqual({ type: "set_thinking_level", level: "high" });
-    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
-      mode: "full-access",
-      approval: "ask",
-    });
     expect(indexOf("set_model")).toBeLessThan(indexOf("set_thinking_level"));
     expect(indexOf("set_thinking_level")).toBeLessThan(indexOf("prompt"));
-  });
-
-  it("rejects a sandbox mode that is not one of the three", async () => {
-    const wired = wireHost();
-    mocks.supervisor.link.mockReturnValue(wired.link);
-
-    const response = await POST(
-      newSessionRequest({
-        cwd: process.cwd(),
-        type: "get_state",
-        sandboxMode: "yolo",
-      }),
-    );
-    const body = (await response.json()) as { error?: string; sessionId?: string };
-
-    expect(response.status).toBe(400);
-    expect(body.error).toBe("Unknown sandbox mode: yolo");
-    expect(body.sessionId).toBeUndefined();
-    expect(wired.sessions).toHaveLength(0);
-  });
-
-  it("starts on the configured default policy when the draft carries no policy", async () => {
-    const wired = wireHost();
-    mocks.supervisor.link.mockReturnValue(wired.link);
-    writeConfig({ ...readConfig(), new_session_sandbox: { mode: "read-only", approval: "never" } });
-
-    const response = await POST(newSessionRequest({ cwd: process.cwd(), type: "get_state" }));
-    expect(response.status).toBe(200);
-
-    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
-      mode: "read-only",
-      approval: "never",
-    });
-  });
-
-  it("lets the draft override the configured approval policy", async () => {
-    const wired = wireHost();
-    mocks.supervisor.link.mockReturnValue(wired.link);
-    writeConfig({ ...readConfig(), new_session_sandbox: { mode: "read-only", approval: "never" } });
-
-    const response = await POST(
-      newSessionRequest({
-        cwd: process.cwd(),
-        type: "get_state",
-        sandboxMode: "workspace-write",
-        sandboxApproval: "ask",
-      }),
-    );
-    expect(response.status).toBe(200);
-
-    expect(wired.sessions[0]?.request.options?.sandboxPolicy).toEqual({
-      mode: "workspace-write",
-      approval: "ask",
-    });
-  });
-
-  it("rejects an approval policy that is not one of the two", async () => {
-    const wired = wireHost();
-    mocks.supervisor.link.mockReturnValue(wired.link);
-
-    const response = await POST(
-      newSessionRequest({
-        cwd: process.cwd(),
-        type: "get_state",
-        sandboxApproval: "sometimes",
-      }),
-    );
-
-    expect(response.status).toBe(400);
-    expect(wired.sessions).toHaveLength(0);
   });
 });

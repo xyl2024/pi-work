@@ -1,5 +1,4 @@
 import type { H5Config, ModelRef } from "./h5-config";
-import type { SandboxPolicy } from "./sandbox-policy";
 import type { SessionSourceKind } from "./session-source-marker";
 
 export type H5Region = "sidebar" | "conversation" | "mainView" | "rightPanel" | "statusBar" | "edgeRail";
@@ -19,7 +18,6 @@ export interface H5SurfaceSidebar {
 }
 
 export interface H5SurfaceSession {
-  sandboxPolicy: SandboxPolicy;
   allowedModels: ModelRef[] | null;
   thinkingLevel: string | null;
 }
@@ -64,7 +62,6 @@ export function deriveH5Surface(config: H5Config): H5Surface {
     statusBarItems: [...STATUS_BAR_ITEMS],
     actions: { ...ACTIONS },
     session: {
-      sandboxPolicy: { ...config.sandboxPolicy },
       allowedModels: config.allowedModels ? [...config.allowedModels] : null,
       thinkingLevel: config.thinkingLevel,
     },

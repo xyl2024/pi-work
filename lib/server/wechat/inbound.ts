@@ -290,7 +290,6 @@ async function runActiveTurn(request: ActiveTurnRequest): Promise<TurnResult> {
         : {}),
       ...(isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
       toolNames: effective.toolNames,
-      sandboxPolicy: effective.sandboxPolicy,
       applyExecutionOnReuse: true,
       executionOwnership: "caller",
       channelId,

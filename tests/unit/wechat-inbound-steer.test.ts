@@ -70,7 +70,6 @@ function channelRecord(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
     modelId: null,
     thinkingLevel: null,
     toolNames: "all",
-    sandboxPolicy: { mode: "workspace-write", approval: "never" },
     currentSessionId: null,
     syncBuf: "",
     accountId: null,

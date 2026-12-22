@@ -28,19 +28,6 @@ import type { AgentRuntimeState, StreamAction, ToastNotification } from "./types
 const BOT_BASELINE_STATE = "searching";
 const BOT_REVERT_MS = 8000;
 
-type PermissionRef = {
-  current: {
-    addRequest: (request: {
-      toolCallId: string;
-      command: string;
-      targetMode?: string;
-      justification?: string;
-      sessionId: string;
-    }) => void;
-    removeSessionRequests: (sessionId: string) => void;
-  } | null;
-};
-
 type AgentSessionEventsOptions = {
   controllerId: string;
   isActive: boolean;
@@ -48,7 +35,6 @@ type AgentSessionEventsOptions = {
   onFirstAssistantReady?: () => void;
   onSuggestedPrompt?: (push: { leafId: string; suggestion: string; generatedAt: number }) => void;
   onSystemPromptBatch?: (batch: SystemPromptBatch) => void;
-  permissionsRef: PermissionRef;
   sessionIdRef: { current: string | null };
   dispatch: Dispatch<StreamAction>;
   runtimeStateRef: { current: SessionRuntimeState };
@@ -76,7 +62,6 @@ function performEffect(
     isActive,
     onAgentEnd,
     onFirstAssistantReady,
-    permissionsRef,
     sessionIdRef,
     dispatch,
     runtimeStateRef,
@@ -111,16 +96,6 @@ function performEffect(
   };
 
   switch (effect.kind) {
-    case "enqueue_permission_request":
-      if (!sid) return;
-      permissionsRef.current?.addRequest({
-        toolCallId: effect.toolCallId,
-        command: effect.command,
-        ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
-        ...(effect.justification ? { justification: effect.justification } : {}),
-        sessionId: sid,
-      });
-      return;
     case "pending_ask_user_questions":
       if (!sid) return;
       markAskUserQuestionPending(sid, effect.toolCallId);
@@ -226,7 +201,6 @@ function performEffect(
       })();
       return;
     case "notify_agent_end":
-      if (sid) permissionsRef.current?.removeSessionRequests(sid);
       onAgentEnd?.();
       return;
     case "close_events":

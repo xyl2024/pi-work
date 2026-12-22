@@ -1,9 +1,0 @@
-import { resolveSandboxPolicy } from "@/lib/server/sandbox/policy";
-import type { SandboxMode } from "@/lib/shared/sandbox-policy";
-
-export const READ_ONLY_SANDBOX =
-  "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.";
-
-export function sandboxPolicyIn(mode: SandboxMode, cwd = "/work/project") {
-  return resolveSandboxPolicy({ mode, approval: "ask" }, cwd);
-}

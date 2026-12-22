@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { writeFileAtomic } from "./atomic-write";
 import { listMemoryNotes, readMemoryNote } from "./memory-notes";
 import { acquireMemoryDreamLock, readMemoryDreamLock } from "./memory-dream-lock";
-import { writeMemoryDreamSandboxPolicy } from "./memory-dream-sandbox";
 import { errorMessage } from "@/lib/shared/error-message";
 import {
   MEMORY_DREAMS_DIR_NAME,
@@ -29,7 +28,6 @@ import {
   type MemoryDreamWindow,
 } from "@/lib/shared/memory-dream";
 import { MEMORY_ARCHIVE_DIR_NAME, MEMORY_NOTES_DIR_NAME, serializeMemoryNote } from "@/lib/shared/memory-note";
-import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import { createLogger } from "./logger";
 
 const log = createLogger("memory/dreams");
@@ -46,7 +44,6 @@ export interface MemoryDreamSessionRequest {
   timeoutMs: number;
   workDir: string;
   changeListPath: string;
-  sandboxPolicy: SandboxPolicy;
 }
 
 export interface MemoryDreamSessionOutcome {
@@ -64,7 +61,6 @@ export interface MemoryDreamManagerDeps {
   store: MemoryDreamStore;
   listSessions: () => Promise<MemoryDreamSessionRef[]>;
   runSession: MemoryDreamSessionLauncher;
-  readOnlyRoots?: () => readonly string[];
   limits?: MemoryDreamLimits;
   pidAlive?: (pid: number) => boolean;
   staleRenewMs?: number;
@@ -300,11 +296,6 @@ export function createMemoryDreamManager(deps: MemoryDreamManagerDeps): MemoryDr
           timeoutMs: limits.durationMs,
           workDir,
           changeListPath,
-          sandboxPolicy: writeMemoryDreamSandboxPolicy({
-            memoryDir: deps.memoryDir,
-            lockPath,
-            sessionDirs: deps.readOnlyRoots?.() ?? [],
-          }),
         });
         turnStatus = turn.status;
         turnError = turn.error;

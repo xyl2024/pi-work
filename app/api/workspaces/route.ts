@@ -4,7 +4,7 @@ import { isUserVisibleSession } from "@/lib/shared/session-visibility";
 import { matchesSessionSources, parseSessionSourceList } from "@/lib/shared/session-source-marker";
 import { listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { listRunningRpcSessions } from "@/lib/server/session-registry";
-import { resolveSessionSandboxPolicies, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
+import { resolveSessionBackgrounds, sessionBackgroundFields } from "@/lib/server/session-identity";
 import { listSubagentChildSessionIds } from "@/lib/server/subagent-store";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 import type { WorkspacesResponse, Workspace } from "@/lib/shared/types";
@@ -76,7 +76,7 @@ export async function GET(request: Request) {
     for (const s of all) if (s.cwd) cwdBySessionId.set(s.id, s.cwd);
     const runningByCwd = new Map<string, number>();
     const runningIds = new Set<string>();
-    const sandboxStates = resolveSessionSandboxPolicies(all.map((session) => session.id));
+    const backgrounds = resolveSessionBackgrounds(all.map((session) => session.id));
     for (const { id, running } of listRunningRpcSessions()) {
       if (!running) continue;
       runningIds.add(id);
@@ -132,7 +132,7 @@ export async function GET(request: Request) {
               .map((session) => ({
                 ...session,
                 running: runningIds.has(session.id),
-                ...sessionSandboxFields(sandboxStates[session.id]),
+                ...sessionBackgroundFields(backgrounds[session.id] === true),
               })),
           }
         : {}),

@@ -37,7 +37,6 @@ function normalizeExecutionConfig(values: ExecutionConfigValues): OpenApiExecuti
   return {
     model: values.provider && values.modelId ? { provider: values.provider, modelId: values.modelId } : null,
     toolNames: values.toolNames,
-    sandboxPolicy: values.sandboxPolicy ?? { ...DEFAULT_OPEN_API_EXECUTION_CONFIG.sandboxPolicy },
     thinkingLevel: values.thinkingLevel,
   };
 }

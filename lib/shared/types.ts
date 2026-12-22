@@ -1,4 +1,3 @@
-import type { SandboxPolicy } from "./sandbox-policy";
 import type { MessageOrigin } from "./message-origin";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { SessionSourceKind } from "./session-source-marker";
@@ -209,7 +208,6 @@ export interface SessionInfo {
   running: boolean;
   assistant?: boolean;
   source?: SessionSourceKind;
-  sandboxPolicy?: SandboxPolicy;
   background?: boolean;
 }
 

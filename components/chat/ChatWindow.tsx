@@ -35,7 +35,6 @@ import {
 import { summarizeTurnCallMetrics } from "@/lib/shared/turn-call-metrics";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 import { sessionExportExtension, type SessionExportFormat } from "@/lib/shared/session-export";
-import type { SandboxMode } from "@/lib/shared/sandbox-policy";
 import { MessageView, CollapseNonceProvider } from "./MessageView";
 import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
@@ -65,7 +64,6 @@ import { useI18n } from "@/hooks/useI18n";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
 import { useOptionalConfirm } from "../ui/ConfirmDialog";
-import { PermissionDialog } from "./PermissionDialog";
 import { CompactionDivider } from "./CompactionDivider";
 import { ChangeDivider } from "./ChangeDivider";
 import { SystemPromptBatchBlock } from "./SystemPromptBatchBlock";
@@ -127,7 +125,6 @@ interface Props {
   slashMenu?: boolean;
   dragDrop?: boolean;
   notifyChannels?: boolean;
-  permissionCard?: boolean;
   askUserQuestionsCards?: boolean;
 }
 
@@ -163,7 +160,6 @@ function ChatWindowContent({
   slashMenu = true,
   dragDrop = true,
   notifyChannels = true,
-  permissionCard = false,
   askUserQuestionsCards = true,
 }: Props) {
   const { t, locale } = useI18n();
@@ -208,8 +204,6 @@ function ChatWindowContent({
     modelThinkingLevels,
     modelThinkingLevelMaps,
     thinkingLevel,
-    sandboxPolicy,
-    isBackgroundSession,
     executionOwnership,
     userMessageHistory,
     suggestedPrompt,
@@ -218,7 +212,6 @@ function ChatWindowContent({
     sessionStats,
     contextComposition,
     newSessionModel,
-    pendingPermission,
     askUserQuestions,
     askUserQuestionAnswers,
   } = state;
@@ -274,10 +267,6 @@ function ChatWindowContent({
   const handleThinkingLevelChange = useMemo(
     () =>
       source.selectThinkingLevel ? (level: ThinkingLevelOption) => source.selectThinkingLevel?.(level) : undefined,
-    [source],
-  );
-  const handleSandboxModeChange = useMemo(
-    () => (source.setSandboxMode ? (mode: SandboxMode) => source.setSandboxMode?.(mode) : undefined),
     [source],
   );
   const handleCompact = useMemo(
@@ -393,7 +382,6 @@ function ChatWindowContent({
     return null;
   }, [messages]);
 
-  const canSwitchSandboxMode = !isBackgroundSession;
   const executionReadOnly = sessionExecutionIsCallerOwned({ executionOwnership });
 
   const frostMaskStyle = getChatBottomFrostMaskStyle();
@@ -1004,8 +992,6 @@ function ChatWindowContent({
         executionReadOnly={executionReadOnly}
         thinkingLevel={thinkingLevel}
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
-        sandboxPolicy={sandboxPolicy}
-        onSandboxModeChange={canSwitchSandboxMode ? handleSandboxModeChange : undefined}
         availableThinkingLevels={availableThinkingLevels}
         thinkingLevelMap={currentThinkingLevelMap}
         retryInfo={retryInfo}
@@ -1114,20 +1100,6 @@ function ChatWindowContent({
           </div>
         )}
 
-        {permissionCard && pendingPermission && (
-          <PermissionDialog
-            request={{
-              toolCallId: pendingPermission.toolCallId,
-              command: pendingPermission.command,
-              ...(pendingPermission.targetMode ? { targetMode: pendingPermission.targetMode } : {}),
-              ...(pendingPermission.justification ? { justification: pendingPermission.justification } : {}),
-              sessionId: currentSessionId ?? "",
-            }}
-            onDecide={(decision) => {
-              void source.respondPermission(pendingPermission.toolCallId, decision);
-            }}
-          />
-        )}
         {isEmptyNew ? (
           <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
             <div className="mb-3 flex flex-col items-center" style={{ fontFamily: "var(--font-mono)" }}>

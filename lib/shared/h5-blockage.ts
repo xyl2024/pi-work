@@ -12,7 +12,7 @@ export interface H5BlockageInput {
   bindError: string | null;
 }
 
-export type H5NoticeKind = "queue_full" | "busy" | "permission_stale" | "connection_lost";
+export type H5NoticeKind = "queue_full" | "busy" | "connection_lost";
 
 export type H5PresenceStatus = "checking" | "active" | "busy" | "unavailable";
 
@@ -23,7 +23,7 @@ export const H5_BLOCKAGE_KINDS: readonly H5BlockageKind[] = [
   "session_unavailable",
 ];
 
-export const H5_NOTICE_KINDS: readonly H5NoticeKind[] = ["queue_full", "busy", "permission_stale", "connection_lost"];
+export const H5_NOTICE_KINDS: readonly H5NoticeKind[] = ["queue_full", "busy", "connection_lost"];
 
 const BLOCKAGE_EXITS: Record<H5BlockageKind, H5BlockageExit[]> = {
   session_ended: ["back_to_list"],
@@ -93,9 +93,7 @@ export function h5NoticeCopy(kind: H5NoticeKind): string {
       return "The reply queue is full. Wait for the current answer to finish.";
     case "busy":
       return "Too many pages are open right now. Try again in a moment.";
-    case "permission_stale":
-      return "This confirmation is no longer valid. The command was not run.";
     case "connection_lost":
-      return "The connection dropped. The pending command was denied.";
+      return "The connection dropped. Try again.";
   }
 }

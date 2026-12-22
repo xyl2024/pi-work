@@ -198,7 +198,6 @@ describe("平台能力注册表", () => {
       "notification",
       "prompt",
       "provider",
-      "sandboxPolicy",
       "thinkingLevel",
       "timezone",
       "toolNames",

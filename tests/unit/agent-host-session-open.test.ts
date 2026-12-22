@@ -7,9 +7,7 @@ function stubRuntime(sessionId: string): SessionRuntime {
   return {
     sessionId,
     sessionFile: `/sessions/${sessionId}.jsonl`,
-    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     executionOwnership: "session",
     isBackgroundSession: false,
     model: null,
@@ -29,7 +27,6 @@ function stubRuntime(sessionId: string): SessionRuntime {
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
     onDestroy: () => () => {},
-    snapshotPendingGates: () => [],
     send: async () => null,
     destroy: () => {},
   };

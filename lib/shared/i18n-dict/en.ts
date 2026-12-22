@@ -75,9 +75,7 @@ export const EN_TRANSLATIONS = {
     "This link allows a few pages at a time. Try again in a moment.",
   "Too many pages are open right now. Try again in a moment.":
     "Too many pages are open right now. Try again in a moment.",
-  "This confirmation is no longer valid. The command was not run.":
-    "This confirmation is no longer valid. The command was not run.",
-  "The connection dropped. The pending command was denied.": "The connection dropped. The pending command was denied.",
+  "The connection dropped. Try again.": "The connection dropped. Try again.",
   "Message from H5 {project}": "From H5 in {project}",
   "Reset token": "Reset token",
   Session: "Session",
@@ -89,7 +87,6 @@ export const EN_TRANSLATIONS = {
   "Tool search": "Tool search",
   "Loaded tools": "Loaded tools",
   Idle: "Idle",
-  "Waiting for permission": "Waiting for permission",
   Compacting: "Compacting",
   "No active session": "No active session",
   "Copy example": "Copy example",
@@ -196,8 +193,6 @@ export const EN_TRANSLATIONS = {
   "channels.configChangeSeparator": "; ",
   "channels.configInvalid": "Config is invalid, using {value}",
   "channels.executionReadOnly": "Execution settings come from the WeChat connection",
-  "channels.sandboxFullAccess": "Full access",
-  "channels.sandboxAutoDeny": "Auto-deny risky actions",
   "channels.workspaceSwitched": "Working directory switched; the session was reset",
   "channels.noWorkspaces": "No workspaces available",
   "channels.noChannels": "No WeChat connections yet; create one to get started",

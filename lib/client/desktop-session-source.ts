@@ -13,13 +13,9 @@ import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/sh
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
-import type { SandboxMode, SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
-import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
 import {
   sessionSourceCanSend,
-  type SessionPermissionDecision,
-  type SessionPendingPermission,
   type SessionSource,
   type SessionSourceHandles,
   type SessionSourceImage,
@@ -66,7 +62,6 @@ export interface DesktopSessionSnapshot {
   modelThinkingLevels: Record<string, string[]>;
   modelThinkingLevelMaps: Record<string, Record<string, string | null>>;
   thinkingLevel: ThinkingLevelOption;
-  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   executionOwnership: ExecutionOwnership;
   userMessageHistory: string[];
@@ -79,7 +74,6 @@ export interface DesktopSessionSnapshot {
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
   queuedCount: number;
   ended: boolean;
-  pendingPermission: SessionPendingPermission | null;
 }
 
 export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): SessionSourceState {
@@ -105,7 +99,6 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     retryInfo: input.retryInfo,
     queuedCount: input.queuedCount,
     ended: input.ended,
-    pendingPermission: input.pendingPermission,
     askUserQuestions: input.askUserQuestions,
     askUserQuestionAnswers: input.askUserQuestionAnswers,
     displayModel: input.displayModel,
@@ -117,7 +110,6 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     modelThinkingLevels: input.modelThinkingLevels,
     modelThinkingLevelMaps: input.modelThinkingLevelMaps,
     thinkingLevel: input.thinkingLevel,
-    sandboxPolicy: input.sandboxPolicy,
     isBackgroundSession: input.isBackgroundSession,
     executionOwnership: input.executionOwnership,
     userMessageHistory: input.userMessageHistory,
@@ -137,11 +129,9 @@ export interface DesktopSessionPort {
   send(text: string, images?: readonly SessionSourceImage[]): Promise<boolean>;
   steer(text: string, images?: readonly SessionSourceImage[]): Promise<void>;
   abort(): Promise<void>;
-  respondPermission(toolCallId: string, decision: SessionPermissionDecision): Promise<void>;
   answerAskUserQuestions(toolCallId: string, answers: AskUserQuestionAnswer[]): Promise<void>;
   setModel(model: SessionSourceModelRef): Promise<void>;
   setThinkingLevel(level: ThinkingLevelOption): Promise<void>;
-  setSandboxMode(mode: SandboxMode): Promise<void>;
   navigate(entryId: string | null): Promise<void>;
   compact(): Promise<void>;
   openSession(sessionId: string): void;
@@ -188,9 +178,6 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
     async abort() {
       await settle(() => port.abort());
     },
-    async respondPermission(toolCallId, decision) {
-      await settle(() => port.respondPermission(toolCallId, decision));
-    },
     async answerAskUserQuestions(toolCallId, answers) {
       await port.answerAskUserQuestions(toolCallId, answers);
     },
@@ -199,10 +186,6 @@ export function createDesktopSessionSource(port: DesktopSessionPort): SessionSou
     },
     async selectThinkingLevel(level) {
       await settle(() => port.setThinkingLevel(level));
-    },
-    async setSandboxMode(mode) {
-      if (sessionExecutionIsCallerOwned(getState())) return;
-      await settle(() => port.setSandboxMode(mode));
     },
     async navigate(entryId) {
       await settle(() => port.navigate(entryId));
@@ -262,7 +245,6 @@ function desktopSessionSnapshot(
     modelThinkingLevels: agent.modelThinkingLevels,
     modelThinkingLevelMaps: agent.modelThinkingLevelMaps,
     thinkingLevel: agent.thinkingLevel,
-    sandboxPolicy: agent.sandboxPolicy,
     isBackgroundSession: agent.isBackgroundSession,
     executionOwnership: agent.executionOwnership,
     userMessageHistory: agent.userMessageHistory,
@@ -275,7 +257,6 @@ function desktopSessionSnapshot(
     askUserQuestionAnswers: agent.askUserQuestionAnswers,
     queuedCount: 0,
     ended: false,
-    pendingPermission: null,
   };
 }
 
@@ -353,15 +334,6 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
       async abort() {
         await agentRef.current.handleAbort();
       },
-      async respondPermission(toolCallId, decision) {
-        const sessionId = snapshotRef.current?.sessionId;
-        if (!sessionId) return;
-        await fetch(`/api/agent/${encodeURIComponent(sessionId)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "permission_decision", toolCallId, decision }),
-        });
-      },
       async answerAskUserQuestions(toolCallId, answers) {
         await agentRef.current.handleAskUserQuestionsSubmit(toolCallId, answers);
       },
@@ -370,9 +342,6 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
       },
       async setThinkingLevel(level) {
         await agentRef.current.handleThinkingLevelChange(level);
-      },
-      async setSandboxMode(mode) {
-        await agentRef.current.handleSandboxModeChange(mode);
       },
       async navigate(entryId) {
         if (!entryId) return;
@@ -399,31 +368,18 @@ export function useDesktopSessionSource(options: DesktopSessionSourceOptions): S
   }, [snapshot]);
 
   const { isActive = true, controllerId } = options;
-  const sandboxPolicy = agent.sandboxPolicy;
-  const canSwitchSandboxMode = !agent.isBackgroundSession && !sessionExecutionIsCallerOwned(agent);
   const handleAbort = agent.handleAbort;
-  const handleSandboxModeChange = agent.handleSandboxModeChange;
   useEffect(() => {
     if (!isActive) return;
     setAgentControls(
       {
         abortStreaming: handleAbort,
         isStreaming: agent.agentRunning,
-        sandboxPolicy,
-        ...(canSwitchSandboxMode ? { setSandboxMode: (mode: SandboxMode) => handleSandboxModeChange(mode) } : {}),
       },
       controllerId,
     );
     return () => setAgentControls(null, controllerId);
-  }, [
-    isActive,
-    agent.agentRunning,
-    sandboxPolicy,
-    canSwitchSandboxMode,
-    controllerId,
-    handleAbort,
-    handleSandboxModeChange,
-  ]);
+  }, [isActive, agent.agentRunning, controllerId, handleAbort]);
 
   return source;
 }

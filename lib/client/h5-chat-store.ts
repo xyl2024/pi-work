@@ -1,22 +1,13 @@
 import { useSyncExternalStore } from "react";
 import type { ModelRef } from "@/lib/shared/h5-config";
-import type { SessionPermissionDecision } from "@/lib/shared/permission-decisions";
-import { createPermissionCardTimer } from "./permission-card-timer";
 
 export type H5ChatPhase = "idle" | "streaming";
 
 export interface H5ChatStatus {
   running: boolean;
-  phase: "streaming" | "permission_gate" | null;
+  phase: "streaming" | null;
   queuedFollowUps: number;
   sessionId: string | null;
-}
-
-export type H5PermissionDecision = SessionPermissionDecision;
-
-export interface H5PendingPermission {
-  toolCallId: string;
-  command: string;
 }
 
 export interface H5ChatAdapter {
@@ -24,7 +15,6 @@ export interface H5ChatAdapter {
   prompt(instanceId: string, text: string): Promise<void>;
   abort(instanceId: string): Promise<void>;
   setModel(instanceId: string, model: ModelRef): Promise<void>;
-  permission(instanceId: string, toolCallId: string, decision: H5PermissionDecision): Promise<boolean>;
 }
 
 export type H5ChatErrorCode = "queue_full" | "send_failed";
@@ -35,7 +25,6 @@ export interface H5ChatState {
   sending: boolean;
   error: string | null;
   errorCode: H5ChatErrorCode | null;
-  pendingPermission: H5PendingPermission | null;
   ended: boolean;
 }
 
@@ -50,8 +39,6 @@ export interface H5ChatStore {
   applyQueueUpdate(steering: readonly string[], followUp: readonly string[]): void;
   resume(): Promise<H5ChatStatus | null>;
   markEnded(): void;
-  requestPermission(request: H5PendingPermission): void;
-  resolvePermission(decision: H5PermissionDecision): Promise<void>;
 }
 
 const INITIAL_STATE: H5ChatState = {
@@ -60,7 +47,6 @@ const INITIAL_STATE: H5ChatState = {
   sending: false,
   error: null,
   errorCode: null,
-  pendingPermission: null,
   ended: false,
 };
 
@@ -163,35 +149,12 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
     setState({ queuedFollowUps: followUp.length });
   };
 
-  const permissionCard = createPermissionCardTimer(() => {
-    setState({ pendingPermission: null });
-  });
-
-  const requestPermission = (request: H5PendingPermission): void => {
-    setState({ pendingPermission: request });
-    permissionCard.start();
-  };
-
-  const resolvePermission = async (decision: H5PermissionDecision): Promise<void> => {
-    const pending = state.pendingPermission;
-    if (!pending) return;
-    permissionCard.clear();
-    try {
-      await adapter.permission(instanceId, pending.toolCallId, decision);
-      setState({ pendingPermission: null, error: null, errorCode: null });
-    } catch (error) {
-      setState({ error: errorMessageOf(error), errorCode: errorCodeOf(error) });
-    }
-  };
-
   const markEnded = (): void => {
-    permissionCard.clear();
     setState({
       ended: true,
       phase: "idle",
       sending: false,
       queuedFollowUps: 0,
-      pendingPermission: null,
       error: null,
       errorCode: null,
     });
@@ -213,8 +176,6 @@ export function createH5ChatStore(adapter: H5ChatAdapter, instanceId: string): H
     applyQueueUpdate,
     resume,
     markEnded,
-    requestPermission,
-    resolvePermission,
   };
 }
 
@@ -253,16 +214,6 @@ export function createH5ChatHttpAdapter(slug: string): H5ChatAdapter {
         body: JSON.stringify({ ...model, instance: instanceId }),
       });
       if (!res.ok) throw new Error(`model ${res.status}`);
-    },
-    async permission(instanceId, toolCallId, decision) {
-      const res = await fetch(`${base}/permission?instance=${encodeURIComponent(instanceId)}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ instance: instanceId, toolCallId, decision }),
-      });
-      if (!res.ok) throw new H5RequestError(await responseErrorCode(res), `permission ${res.status}`);
-      const body = (await res.json().catch(() => ({}))) as { resolved?: unknown };
-      return body.resolved !== false;
     },
   };
 }

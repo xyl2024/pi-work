@@ -60,7 +60,6 @@ describe("h5 shell layout", () => {
       canDeleteSession: false,
     });
     expect(config.session).toEqual({
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       allowedModels: null,
       thinkingLevel: null,
     });

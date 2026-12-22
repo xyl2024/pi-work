@@ -46,7 +46,6 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     modelThinkingLevels: {},
     modelThinkingLevelMaps: {},
     thinkingLevel: "off",
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     isBackgroundSession: false,
     executionOwnership: "session",
     userMessageHistory: [],
@@ -59,7 +58,6 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     askUserQuestionAnswers: new Map(),
     queuedCount: 0,
     ended: false,
-    pendingPermission: null,
     ...overrides,
   };
 }
@@ -124,9 +122,6 @@ class FakeDesktopStore {
     abort: async () => {
       this.log.push("abort");
     },
-    respondPermission: async (toolCallId, decision) => {
-      this.log.push(`permission:${toolCallId}:${decision}`);
-    },
     answerAskUserQuestions: async (toolCallId, answers) => {
       this.log.push(`answers:${toolCallId}:${answers.length}`);
     },
@@ -135,9 +130,6 @@ class FakeDesktopStore {
     },
     setThinkingLevel: async (level) => {
       this.log.push(`thinking:${level}`);
-    },
-    setSandboxMode: async (mode) => {
-      this.log.push(`sandbox-mode:${mode}`);
     },
     navigate: async (entryId) => {
       this.log.push(`navigate:${entryId ?? "null"}`);
@@ -168,7 +160,6 @@ describe("deriveDesktopSessionSourceState", () => {
         running: true,
         streaming: true,
         thinkingLevel: "high",
-        sandboxPolicy: { mode: "full-access", approval: "never" },
         isNew: false,
         queuedCount: 2,
       }),
@@ -180,10 +171,8 @@ describe("deriveDesktopSessionSourceState", () => {
     expect(state.isRunning).toBe(true);
     expect(state.isStreaming).toBe(true);
     expect(state.thinkingLevel).toBe("high");
-    expect(state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
     expect(state.queuedCount).toBe(2);
     expect(state.ended).toBe(false);
-    expect(state.pendingPermission).toBeNull();
   });
 
   it("提问卡与乐观答案原样搬进接口状态", () => {
@@ -304,60 +293,16 @@ describe("createDesktopSessionSource", () => {
     expect(store.log).toEqual(["abort"]);
   });
 
-  it("权限应答带着工具调用与决策出去", async () => {
-    const store = new FakeDesktopStore();
-    const source = store.source();
-    store.update({ pendingPermission: { toolCallId: "tc1", command: "rm -rf /" } });
-
-    expect(source.getState().pendingPermission).toEqual({
-      toolCallId: "tc1",
-      command: "rm -rf /",
-    });
-
-    await source.respondPermission("tc1", "allowed_once");
-    expect(store.log).toEqual(["permission:tc1:allowed_once"]);
-
-    store.update({ pendingPermission: null });
-    expect(source.getState().pendingPermission).toBeNull();
-  });
-
-  it("模型、思考档位、导航与权限档位各有入口", async () => {
+  it("模型、思考档位与导航各有入口", async () => {
     const store = new FakeDesktopStore();
     const source = store.source();
 
     await source.selectModel({ provider: "anthropic", modelId: "claude" });
     await source.selectThinkingLevel?.("high");
-    await source.setSandboxMode?.("full-access");
     await source.compact?.();
     await source.navigate?.("e7");
 
-    expect(store.log).toEqual([
-      "model:anthropic/claude",
-      "thinking:high",
-      "sandbox-mode:full-access",
-      "compact",
-      "navigate:e7",
-    ]);
-  });
-
-  it("执行参数归调用方时，浏览器里的权限档位切换不再下发", async () => {
-    const store = new FakeDesktopStore();
-    store.update({ executionOwnership: "caller" });
-    const source = store.source();
-
-    expect(source.getState().executionOwnership).toBe("caller");
-    await source.setSandboxMode?.("full-access");
-
-    expect(store.log).toEqual([]);
-  });
-
-  it("执行参数归会话自己时，权限档位切换照旧下发", async () => {
-    const store = new FakeDesktopStore();
-    const source = store.source();
-
-    await source.setSandboxMode?.("full-access");
-
-    expect(store.log).toEqual(["sandbox-mode:full-access"]);
+    expect(store.log).toEqual(["model:anthropic/claude", "thinking:high", "compact", "navigate:e7"]);
   });
 
   it("切会话与新建会话走工作区回调", async () => {

@@ -37,7 +37,7 @@ export async function patchChannel(
 }
 
 export type ChannelExecutionPatch = Partial<
-  Pick<ChannelRecord, "workspaceId" | "modelProvider" | "modelId" | "thinkingLevel" | "toolNames" | "sandboxPolicy">
+  Pick<ChannelRecord, "workspaceId" | "modelProvider" | "modelId" | "thinkingLevel" | "toolNames">
 >;
 
 export async function updateChannelExecution(channelId: string, patch: ChannelExecutionPatch): Promise<ChannelRecord> {

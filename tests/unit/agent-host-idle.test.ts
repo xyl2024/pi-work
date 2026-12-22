@@ -3,7 +3,6 @@ import { createAgentHost, resolveAgentHostIdleExitMs, type AgentHostStopReason }
 import {
   AGENT_HOST_ACTIVITY_BACKGROUND_JOBS,
   AGENT_HOST_ACTIVITY_COMPACTING,
-  AGENT_HOST_ACTIVITY_PENDING_GATES,
   AGENT_HOST_ACTIVITY_RUNNING_TURNS,
   AGENT_HOST_ACTIVITY_SESSIONS,
   AGENT_HOST_ACTIVITY_SUBAGENT_TASKS,
@@ -29,9 +28,7 @@ function stubRuntime(sessionId: string): StubRuntime {
   const runtime = {
     sessionId,
     sessionFile: `/tmp/${sessionId}.jsonl`,
-    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
-    permissionMode: "confirm",
     isBackgroundSession: false,
     model: null,
     source: "user",
@@ -56,7 +53,6 @@ function stubRuntime(sessionId: string): StubRuntime {
       destroyCallbacks.add(cb);
       return () => destroyCallbacks.delete(cb);
     },
-    snapshotPendingGates: () => runtime.pending,
     send: async () => null,
     destroy: () => {
       if (!runtime.alive) return;
@@ -213,7 +209,6 @@ describe("agent host idle sources", () => {
     const runtime = harness.runtime();
     runtime.running = true;
     runtime.compacting = true;
-    runtime.pending = [{ type: "permission_request", toolCallId: "call-1", command: "make -C /opt/toolchain" }];
     harness.counts.jobs = 2;
     harness.counts.tasks = 1;
     harness.counts.customSource = 1;
@@ -221,7 +216,6 @@ describe("agent host idle sources", () => {
     expect(harness.snapshot()).toEqual({
       [AGENT_HOST_ACTIVITY_SESSIONS]: 1,
       [AGENT_HOST_ACTIVITY_RUNNING_TURNS]: 1,
-      [AGENT_HOST_ACTIVITY_PENDING_GATES]: 1,
       [AGENT_HOST_ACTIVITY_COMPACTING]: 1,
       [AGENT_HOST_ACTIVITY_BACKGROUND_JOBS]: 2,
       [AGENT_HOST_ACTIVITY_SUBAGENT_TASKS]: 1,
@@ -235,7 +229,6 @@ describe("agent host idle sources", () => {
     const runtime = harness.runtime();
     runtime.running = true;
     runtime.compacting = true;
-    runtime.pending = [{ type: "permission_request", toolCallId: "call-1", command: "make -C /opt/toolchain" }];
     harness.counts.jobs = 1;
     harness.counts.tasks = 1;
     harness.counts.customSource = 1;
@@ -272,15 +265,6 @@ describe("agent host idle sources", () => {
       hold: async (harness) => {
         await harness.open();
         harness.runtime().running = true;
-      },
-    },
-    {
-      source: AGENT_HOST_ACTIVITY_PENDING_GATES,
-      hold: async (harness) => {
-        await harness.open();
-        harness.runtime().pending = [
-          { type: "ask_user_questions_request", toolCallId: "call-1", questions: [] } as unknown as SessionEvent,
-        ];
       },
     },
     {

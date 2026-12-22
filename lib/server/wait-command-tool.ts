@@ -6,7 +6,6 @@ import {
   type BackgroundShellJob,
   type BackgroundShellJobs,
 } from "@/lib/server/background-shell-jobs";
-import { applySandboxReport, sandboxField } from "@/lib/server/sandbox/outcome";
 import {
   WAIT_COMMAND_DEFAULT_TIMEOUT_SECONDS,
   WAIT_COMMAND_MAX_TIMEOUT_SECONDS,
@@ -43,11 +42,10 @@ function textResult(text: string) {
 }
 
 function jobResult(job: BackgroundShellJob, text: string) {
-  const result = {
+  return {
     content: [{ type: "text" as const, text }],
     details: detailsOf(job),
   };
-  return applySandboxReport(result, job.sandboxReport());
 }
 
 function describeStatus(job: BackgroundShellJob): string {
@@ -89,17 +87,12 @@ function summarizeCommand(command: string): string {
 
 function describeJobLine(job: BackgroundShellJob, now: number): string {
   const status = job.status === "exited" ? `exited (code ${job.exitCode})` : job.status;
-  const mode = job.sandboxReport()?.mode;
-  const sandbox = mode ? `  ${mode}` : "";
-  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}${sandbox}  ${summarizeCommand(job.command)}`;
+  return `- ${job.id}  ${status}  ${formatElapsed(now - job.startedAt)}  ${summarizeCommand(job.command)}`;
 }
 
 function describeJobList(jobs: BackgroundShellJob[]) {
   const structuredContent = {
-    jobs: jobs.map((job) => {
-      const report = job.sandboxReport();
-      return { jobId: job.id, ...(report ? { sandbox: sandboxField(report) } : {}) };
-    }),
+    jobs: jobs.map((job) => ({ jobId: job.id })),
   };
   if (jobs.length === 0) return { ...textResult("No background jobs in this session."), structuredContent };
   const now = Date.now();

@@ -404,24 +404,6 @@ export function SessionItem({
             style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6 }}
             aria-label={session.running ? `${title} (${t("running")})` : title}
           >
-            {attention === "permission" && (
-              <Tooltip content={t("Awaiting command approval")}>
-                <span
-                  aria-label={t("Awaiting command approval")}
-                  className="permission-sidebar-pulse"
-                  style={{
-                    flexShrink: 0,
-                    display: "inline-block",
-                    width: 7,
-                    height: 7,
-                    borderRadius: "var(--radius-circle)",
-                    background: "var(--error)",
-                    boxShadow: "0 0 0 2px color-mix(in srgb, var(--error) 20%, transparent)",
-                    animation: "ask-sidebar-pulse 1.6s ease-in-out infinite",
-                  }}
-                />
-              </Tooltip>
-            )}
             {attention === "question" && (
               <Tooltip content={t("Awaiting your answer")}>
                 <span

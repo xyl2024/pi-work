@@ -241,7 +241,6 @@ describe("runTurn — one call runs the whole turn", () => {
         model: { provider: "anthropic", modelId: "claude-x" },
         thinkingLevel: "high",
         toolNames: ["read"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
       }),
       makeFactory([existing], []),
     );
@@ -250,7 +249,6 @@ describe("runTurn — one call runs the whole turn", () => {
       { type: "set_model", provider: "anthropic", modelId: "claude-x" },
       { type: "set_thinking_level", level: "high" },
       { type: "set_tools", toolNames: ["read"] },
-      { type: "set_sandbox_mode", mode: "full-access" },
       { type: "prompt", message: "do the thing" },
     ]);
   });
@@ -263,15 +261,14 @@ describe("runTurn — one call runs the whole turn", () => {
       baseSpec({
         session: { kind: "reuse", sessionId: "real-9" },
         applyExecutionOnReuse: true,
-        sandboxPolicy: { mode: "workspace-write", approval: "never" },
       }),
       makeFactory([existing], []),
     );
 
-    expect(existing.sent.map((command) => command.type)).toEqual(["set_sandbox_mode", "prompt"]);
+    expect(existing.sent.map((command) => command.type)).toEqual(["prompt"]);
   });
 
-  it("leaves a reused session's tools and sandbox alone when the caller does not opt in", async () => {
+  it("leaves a reused session's tools alone when the caller does not opt in", async () => {
     const existing = new FakeTurnSession("real-9");
     existing.settleOnPrompt = true;
 
@@ -281,7 +278,6 @@ describe("runTurn — one call runs the whole turn", () => {
         model: { provider: "anthropic", modelId: "claude-x" },
         thinkingLevel: "high",
         toolNames: ["read"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
       }),
       makeFactory([existing], []),
     );

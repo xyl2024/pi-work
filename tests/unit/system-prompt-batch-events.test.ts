@@ -15,10 +15,10 @@ describe("live system prompt batches", () => {
       true,
       [
         { id: "role", labelKey: "Role", mono: false, status: "added" },
-        { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
+        { id: "memory", labelKey: "Memory", mono: false, status: "added" },
       ],
       "FULL PROMPT",
-      { role: "ROLE TEXT", sandbox: "SANDBOX TEXT" },
+      { role: "ROLE TEXT", memory: "MEMORY TEXT" },
     );
 
     wrapper.publishSystemPromptChange("entry-1", data);
@@ -38,12 +38,12 @@ describe("live system prompt batches", () => {
       {
         type: "system_prompt_batch",
         batch: {
-          id: "entry-1:sandbox",
+          id: "entry-1:memory",
           entryId: "entry-1",
           channel: "default",
           initial: true,
-          segment: { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
-          text: "SANDBOX TEXT",
+          segment: { id: "memory", labelKey: "Memory", mono: false, status: "added" },
+          text: "MEMORY TEXT",
         },
       },
     ]);
@@ -54,9 +54,9 @@ describe("live system prompt batches", () => {
       version: 1,
       initial: false,
       channel: "default",
-      segments: [{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }],
+      segments: [{ id: "guidelines", labelKey: "Guidelines", mono: false, status: "updated" }],
       systemPrompt: "FULL PROMPT",
-      batchTexts: { sandbox: "UPDATED SANDBOX" },
+      batchTexts: { guidelines: "UPDATED GUIDELINES" },
     });
     expect(received).toHaveLength(2);
     expect(wrapper.snapshotLiveSystemPromptBatches()).toHaveLength(3);

@@ -59,7 +59,6 @@ describe("h5 idle release", () => {
     return {
       isAlive: () => true,
       isRunning: () => false,
-      snapshotPendingGates: () => [],
       onEvent: () => () => {},
       destroy: vi.fn(),
       ...overrides,
@@ -102,24 +101,6 @@ describe("h5 idle release", () => {
     rpcMocks.getRpcSession.mockReturnValue(wrapper);
 
     expect(releaseIdleH5Sessions(lastActiveAt + H5_IDLE_RELEASE_MS - 1)).toEqual([]);
-    expect(wrapper.destroy).not.toHaveBeenCalled();
-  });
-
-  it("does not count a session with a pending confirmation as idle", () => {
-    const slug = channelFor("/work/demo");
-    const lastActiveAt = 3_000_000;
-    writeH5SessionMapping(slug, "i1", {
-      sessionId: "s1",
-      sessionFile: "/tmp/s1.jsonl",
-      source: "h5",
-      lastActiveAt,
-    });
-    const wrapper = fakeWrapper({
-      snapshotPendingGates: () => [{ type: "permission_request" }],
-    });
-    rpcMocks.getRpcSession.mockReturnValue(wrapper);
-
-    expect(releaseIdleH5Sessions(lastActiveAt + H5_IDLE_RELEASE_MS)).toEqual([]);
     expect(wrapper.destroy).not.toHaveBeenCalled();
   });
 
@@ -169,7 +150,6 @@ describe("h5 session reopening", () => {
       sessionFile,
       isAlive: () => true,
       isRunning: () => false,
-      snapshotPendingGates: () => [],
       onEvent: () => () => {},
       send: vi.fn(async () => ({})),
     };
@@ -186,7 +166,6 @@ describe("h5 session reopening", () => {
       sessionId: "s1",
       sessionFile,
     });
-    expect(rpcMocks.startSessionRuntime.mock.calls[0][0].options).not.toHaveProperty("sandboxPolicy");
     expect(session.sessionId).toBe("s1");
     expect(readH5SessionMapping(slug, "i1")?.sessionId).toBe("s1");
   });
@@ -218,13 +197,12 @@ describe("h5 session termination", () => {
 });
 
 describe("rpc h5 port", () => {
-  it("starts a foreground h5 session on the channel permission mode", async () => {
+  it("starts a foreground h5 session on the channel config", async () => {
     const cwd = "/work/demo";
     const slug = channelFor(cwd);
     saveH5Config(cwd, {
       allowedModels: [{ provider: "anthropic", modelId: "claude" }],
       toolNames: ["read"],
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       thinkingLevel: "low",
     });
     const send = vi.fn(async () => ({}));
@@ -232,7 +210,6 @@ describe("rpc h5 port", () => {
       sessionFile: "/tmp/h5.jsonl",
       isAlive: () => true,
       isRunning: () => false,
-      snapshotPendingGates: () => [],
       send,
     };
     rpcMocks.getRpcSession.mockReturnValue(undefined);
@@ -249,7 +226,6 @@ describe("rpc h5 port", () => {
     expect(args.toolNames).toEqual(["read"]);
     expect(args.source).toBe("h5");
     expect(args.options).toMatchObject({
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       model: { provider: "anthropic", modelId: "claude" },
       thinkingLevel: "low",
     });
@@ -269,7 +245,6 @@ describe("rpc h5 port", () => {
       sessionFile: "/tmp/h5.jsonl",
       isAlive: () => true,
       isRunning: () => false,
-      snapshotPendingGates: () => [],
       send: vi.fn(async () => ({})),
     };
     rpcMocks.getRpcSession.mockReturnValue(undefined);
@@ -296,7 +271,6 @@ describe("rpc h5 port", () => {
       sessionFile: "/tmp/h5.jsonl",
       isAlive: () => true,
       isRunning: () => false,
-      snapshotPendingGates: () => [],
       send,
     });
 

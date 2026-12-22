@@ -35,7 +35,6 @@ function h5Port(): H5SessionPort {
     prompt: async () => {},
     abort: async () => {},
     setModel: async () => {},
-    resolvePermission: async () => true,
     subscribeEvents: () => () => {},
   };
 }
@@ -45,7 +44,6 @@ describe("h5 unsupported capabilities", () => {
     const source = createH5SessionSource(h5Port());
 
     expect(source.selectThinkingLevel).toBeUndefined();
-    expect(source.setSandboxMode).toBeUndefined();
     expect(source.navigate).toBeUndefined();
     expect(source.compact).toBeUndefined();
   });

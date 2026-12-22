@@ -234,10 +234,6 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "每次定时任务变更后，把返回的摘要逐行转述——一个事实一行，不要压成一句——让用户看到实际写入的内容。",
   },
   {
-    en: "Whenever the summary carries full_access, repeat its sentence in your reply: that task runs tool calls, writes and shell commands with no human confirmation.",
-    zh: "摘要里出现 full_access 时，在回复里原样复述那句话：该任务运行工具调用、写文件与 shell 命令都不需要人工确认。",
-  },
-  {
     en: "Pick a model from list_models, a working directory from list_workspaces and tool names from list_tools instead of guessing; list_tools starts a probe session, so call it only when tool names are actually needed.",
     zh: "模型从 list_models、工作目录从 list_workspaces、工具名从 list_tools 里挑，不要猜；list_tools 会起一次探测会话，只在确实需要工具名时才调。",
   },
@@ -258,8 +254,8 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
     zh: "不要把本轮自己的回复通过 send_wechat_message 转出去：来自微信的会话本来就会回复它的用户，这个工具用于用户要求额外送达的消息。",
   },
   {
-    en: "Do DingTalk work only through the DingTalk platform capabilities; never build `dws` commands in bash — the capabilities own the CLI contract, and the bash sandbox cannot refresh the dws token.",
-    zh: "钉钉的事只通过钉钉平台能力做，不要在 bash 里拼 `dws` 命令——CLI 契约由能力维护，bash 沙箱也刷新不了 dws 令牌。",
+    en: "Do DingTalk work only through the DingTalk platform capabilities; never build `dws` commands in bash — the capabilities own the CLI contract, and the bash tool cannot refresh the dws token.",
+    zh: "钉钉的事只通过钉钉平台能力做，不要在 bash 里拼 `dws` 命令——CLI 契约由能力维护，bash 工具也刷新不了 dws 令牌。",
   },
   {
     en: "Creating groups, removing members, DING reminders and AI cards are not supported in this release: say so plainly instead of trying a command.",
@@ -356,18 +352,6 @@ export const PI_WORK_PROMPT_TRANSLATIONS: PromptTranslationEntry[] = [
   {
     en: "Current working directory: ",
     zh: "当前工作目录：",
-  },
-  {
-    en: "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
-    zh: "沙箱模式：只读。你可以读文件，但不能写、修改或删除任何东西。",
-  },
-  {
-    en: "Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:",
-    zh: "沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：",
-  },
-  {
-    en: "Sandbox mode: full-access. You can write to any directory.",
-    zh: "沙箱模式：完全访问。任何目录都可以写。",
   },
   {
     en: "指导 pi agent 在 Pi Work 前端中输出合法的 echarts 围栏代码块。当用户要求画图、绘图、做可视化、plot、chart、画一个图、出个图、散点图、柱状图、饼图、折线图、热力图、桑基图等等，或你即将在 pi work 聊天消息中输出 echarts 代码块时，都应使用本 skill。涵盖 3 种合法形态（裸表达式 / 语句体带 `option =` / 显式 `return`）、`await` 异步取数，以及会静默失败的功能（echarts-gl 3D、`echarts.registerMap` 外部 geoJson、事件处理器、顶层 `import`）。",

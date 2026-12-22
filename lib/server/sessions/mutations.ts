@@ -5,7 +5,6 @@ import { getRpcSession } from "@/lib/server/session-registry";
 import { deleteSessionName, writeSessionName } from "@/lib/server/session-names";
 import { deleteSessionNotify } from "@/lib/server/session-notify";
 import { deleteSessionToolSelection } from "@/lib/server/session-tools-config";
-import { deleteSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { deleteSuggestions } from "@/lib/server/suggested-prompt-store";
 import { invalidateSessionListCache, invalidateSessionPathCache, resolveSessionPath } from "./reader";
 import { createLogger } from "@/lib/server/logger";
@@ -146,7 +145,6 @@ export async function deleteSession(
   deleteSessionName(sessionId);
   deleteSessionToolSelection(sessionId);
   deleteSessionNotify(sessionId);
-  deleteSessionSandboxPolicy(sessionId);
   deleteSuggestions(sessionId);
 
   return { filePath, reparentedChildren };

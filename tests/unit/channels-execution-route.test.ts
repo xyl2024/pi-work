@@ -55,21 +55,18 @@ describe("POST /api/channels/:id/execution", () => {
 
     const res = await post(channel.id, {
       toolNames: ["read", "bash"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { channel: ChannelRecord };
     expect(body.channel).toMatchObject({
       toolNames: ["read", "bash"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
       modelProvider: null,
       modelId: null,
       thinkingLevel: null,
     });
     expect(db.getChannel(channel.id)).toMatchObject({
       toolNames: ["read", "bash"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
   });
 
@@ -98,18 +95,6 @@ describe("POST /api/channels/:id/execution", () => {
 
     expect(res.status).toBe(200);
     expect(db.getChannel(channel.id)).toMatchObject({ modelProvider: null, modelId: null });
-  });
-
-  it("rejects a sandbox tier channels do not offer", async () => {
-    const channel = db.createChannel("频道");
-
-    const res = await post(channel.id, { sandboxPolicy: { mode: "read-only", approval: "ask" } });
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "invalid_sandbox_policy" });
-    expect(db.getChannel(channel.id)).toMatchObject({
-      sandboxPolicy: { mode: "workspace-write", approval: "never" },
-    });
   });
 
   it("rejects tool names that are not a selection", async () => {
@@ -185,20 +170,6 @@ describe("config change activity", () => {
     ]);
   });
 
-  it("records the sandbox tiers as values", async () => {
-    const channel = db.createChannel("频道");
-
-    await post(channel.id, { sandboxPolicy: { mode: "full-access", approval: "never" } });
-
-    expect(recordedChanges(channel.id)).toEqual([
-      {
-        field: "sandboxPolicy",
-        before: { mode: "workspace-write", approval: "never" },
-        after: { mode: "full-access", approval: "never" },
-      },
-    ]);
-  });
-
   it("records the working directory and resets the session", async () => {
     const channel = db.createChannel("频道");
     db.updateChannel(channel.id, { currentSessionId: "session-1" });
@@ -215,7 +186,6 @@ describe("config change activity", () => {
 
     await post(channel.id, {
       toolNames: "all",
-      sandboxPolicy: { mode: "workspace-write", approval: "never" },
     });
 
     expect(changes(channel.id)).toEqual([]);

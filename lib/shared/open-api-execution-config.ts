@@ -1,17 +1,14 @@
 import { THINKING_LEVEL_ORDER } from "./thinking-level-utils";
-import { sameSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
 
 export type OpenApiExecutionConfig = {
   model: { provider: string; modelId: string } | null;
   toolNames: string[] | null;
-  sandboxPolicy: SandboxPolicy;
   thinkingLevel: string | null;
 };
 
 export const DEFAULT_OPEN_API_EXECUTION_CONFIG: OpenApiExecutionConfig = {
   model: null,
   toolNames: null,
-  sandboxPolicy: { mode: "full-access", approval: "never" },
   thinkingLevel: null,
 };
 
@@ -27,12 +24,7 @@ export function openApiExecutionConfigEquals(a: OpenApiExecutionConfig, b: OpenA
     a.model === null || b.model === null
       ? a.model === b.model
       : a.model.provider === b.model.provider && a.model.modelId === b.model.modelId;
-  return (
-    modelEquals &&
-    toolNamesEqual(a.toolNames, b.toolNames) &&
-    sameSandboxPolicy(a.sandboxPolicy, b.sandboxPolicy) &&
-    a.thinkingLevel === b.thinkingLevel
-  );
+  return modelEquals && toolNamesEqual(a.toolNames, b.toolNames) && a.thinkingLevel === b.thinkingLevel;
 }
 
 export type OpenApiConfiguredProject = {

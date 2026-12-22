@@ -61,8 +61,6 @@ export const channels = {
   "channels.configChangeSeparator": "；",
   "channels.configInvalid": "配置已失效，实际使用 {value}",
   "channels.executionReadOnly": "执行参数由微信连接配置决定",
-  "channels.sandboxFullAccess": "完全访问",
-  "channels.sandboxAutoDeny": "自动拒绝危险动作",
   "channels.workspaceSwitched": "已切换工作目录，会话已重置",
   "channels.noWorkspaces": "暂无可用 workspace",
   "channels.noChannels": "还没有微信连接，先创建一个吧",

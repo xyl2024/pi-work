@@ -10,7 +10,6 @@ import type { ToolInfo } from "@/lib/shared/types";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import {
   ExecutionModelSelect,
-  ExecutionSandboxPolicySelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
@@ -102,10 +101,6 @@ export function ExecutionConfigSection({
           setReloadId((id) => id + 1);
         }}
         onChange={(selection) => update({ toolSelection: selection })}
-      />
-      <ExecutionSandboxPolicySelect
-        value={draft.sandboxPolicy}
-        onChange={(sandboxPolicy) => update({ sandboxPolicy })}
       />
     </div>
   );

@@ -127,7 +127,6 @@ describe("memory in a subagent profile tool set", () => {
     cwd: "/tmp/project",
     model: { provider: "anthropic", modelId: "claude" },
     thinkingLevel: "off",
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     tools: ["read", "memory"],
     systemPrompt: { kind: "prefix", text: "You are a subagent." },
     timeoutMs: 60_000,

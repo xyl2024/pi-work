@@ -48,7 +48,6 @@ function channel(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
     modelId: null,
     thinkingLevel: null,
     toolNames: "all",
-    sandboxPolicy: { mode: "workspace-write", approval: "never" },
     currentSessionId: null,
     syncBuf: "",
     accountId: null,
@@ -126,31 +125,28 @@ describe("ChannelExecutionConfig", () => {
   it("labels the five rows and names the model the default resolves to", async () => {
     const text = await render();
 
-    for (const label of ["Working directory", "Model", "Thinking level", "Sandbox mode", "Tool set"]) {
+    for (const label of ["Working directory", "Model", "Thinking level", "Tool set"]) {
       expect(text, label).toContain(label);
     }
     expect(text).toContain("/work/team");
     expect(text).toContain("All tools");
-    expect(text).toContain("Auto-deny risky actions");
     expect(field("Model").textContent).toContain("Default (now: Sonnet)");
     expect(field("Thinking level").textContent).toContain("Default (now: Sonnet)");
   });
 
-  it("shows the configured model, thinking level, tools and sandbox tier", async () => {
+  it("shows the configured model, thinking level and tools", async () => {
     const text = await render(
       channel({
         modelProvider: "openai",
         modelId: "gpt-5",
         thinkingLevel: "high",
         toolNames: ["read", "bash"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
       }),
     );
 
     expect(field("Model").textContent).toContain("GPT-5");
     expect(field("Thinking level").textContent).toContain("high");
     expect(field("Tool set").textContent).toContain("Custom selection (2/3)");
-    expect(field("Sandbox mode").textContent).toContain("Full access");
     expect(text).not.toContain("Default (now:");
   });
 
@@ -159,18 +155,6 @@ describe("ChannelExecutionConfig", () => {
 
     expect(field("Model").textContent).toContain("Default");
     expect(field("Model").textContent).not.toContain("Default (now:");
-  });
-
-  it("offers only the two sandbox tiers and saves the whole policy of the picked one", async () => {
-    await render();
-
-    click(button(field("Sandbox mode"), "Auto-deny risky actions"));
-
-    expect(field("Sandbox mode").textContent).not.toContain("Read-only");
-    expect(field("Sandbox mode").textContent).not.toContain("Ask before approving");
-    click(button(field("Sandbox mode"), "Full access"));
-
-    expect(onChange).toHaveBeenCalledWith({ sandboxPolicy: { mode: "full-access", approval: "never" } });
   });
 
   it("saves a thinking level the moment it is picked", async () => {
@@ -210,7 +194,6 @@ describe("ChannelExecutionConfig", () => {
 
     expect(field("Model").textContent).toContain("Config is invalid, using Sonnet");
     expect(field("Thinking level").textContent).not.toContain("Config is invalid");
-    expect(field("Sandbox mode").textContent).not.toContain("Config is invalid");
   });
 
   it("says which thinking level actually runs when the model rejects the configured one", async () => {
@@ -246,12 +229,6 @@ describe("ChannelExecutionConfig", () => {
     });
 
     expect(field("Tool set").textContent).not.toContain("Config is invalid");
-  });
-
-  it("says which sandbox tier actually runs when the stored value is not one of the two", async () => {
-    await render(channel({ sandboxPolicy: { mode: "workspace-write", approval: "ask" } }));
-
-    expect(field("Sandbox mode").textContent).toContain("Config is invalid, using Auto-deny risky actions");
   });
 
   it("offers the recent working directories and saves the picked one", async () => {

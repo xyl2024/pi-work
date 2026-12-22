@@ -4,8 +4,6 @@ import {
 } from "../../shared/system-prompt-segments";
 import type { SystemPromptSegmentId } from "../../shared/system-prompt-segments";
 import { promptInjectionSectionName, type PromptInjectionDisplay } from "../../shared/system-prompt-injections";
-import type { ResolvedSandboxPolicy } from "../sandbox/policy";
-import { composeAppendSandboxSegment } from "../sandbox/prompt-segment";
 import { translateSystemPrompt, type PromptLanguage } from "../system-prompt-i18n";
 import { isAlwaysOnToolName } from "../../shared/tool-selection";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "../web-tool-guidance";
@@ -48,7 +46,6 @@ export interface SystemPromptRenderInput {
   hiddenTools?: readonly string[];
   skills?: readonly SystemPromptSkill[];
   contextFiles?: readonly SystemPromptContextFile[];
-  sandboxPolicy: ResolvedSandboxPolicy;
   memoryBlock?: string | null;
   visualReplies: boolean;
   language?: PromptLanguage;
@@ -114,7 +111,6 @@ function addendumSegments(input: SystemPromptRenderInput): RawSegment[] {
     const appendText = joinBlocks(input.appendBase ?? []);
     if (appendText) blocks.push(rawSegment("append-system", appendText));
   }
-  blocks.push(rawSegment("sandbox", composeAppendSandboxSegment(input.sandboxPolicy)));
   if (input.memoryBlock) blocks.push(rawSegment("memory", input.memoryBlock));
   return blocks;
 }

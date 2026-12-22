@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isSessionIndexLoaded, listAllSessionsHeaderOnly } from "@/lib/server/session-reader";
 import { getRpcSession } from "@/lib/server/session-registry";
-import { resolveSessionSandboxPolicy, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
+import { resolveSessionBackground, sessionBackgroundFields } from "@/lib/server/session-identity";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 const log = createLogger("api/sessions/[id]/info");
@@ -26,7 +26,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       session: {
         ...info,
         running: getRpcSession(info.id)?.isRunning() ?? false,
-        ...sessionSandboxFields(resolveSessionSandboxPolicy(info.id)),
+        ...sessionBackgroundFields(resolveSessionBackground(info.id)),
       },
     });
   } catch (error) {

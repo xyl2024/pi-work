@@ -7,10 +7,9 @@ import {
 } from "@/lib/server/system-prompt/change-detection";
 import { renderRequestSystemPrompt, type SystemPromptRequestSnapshot } from "@/lib/server/system-prompt/request";
 import type { SystemPromptChangeEntryData } from "@/lib/shared/system-prompt-change";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 type PromptFixture = Partial<
-  Pick<SystemPromptRequestSnapshot, "toolNames" | "sandboxPolicy" | "memoryBlock" | "visualReplies" | "language">
+  Pick<SystemPromptRequestSnapshot, "toolNames" | "memoryBlock" | "visualReplies" | "language">
 > & {
   channel?: "default" | "prefix" | "override";
   overrideText?: string;
@@ -22,7 +21,6 @@ function fixture(overrides: PromptFixture = {}): PromptFixture {
   return {
     channel: "default",
     toolNames: [],
-    sandboxPolicy: sandboxPolicyIn("read-only"),
     memoryBlock: null,
     visualReplies: false,
     language: "en",
@@ -46,7 +44,6 @@ function runDetection(
       toolNames: input.toolNames ?? [],
       skills: [],
       contextFiles: [],
-      sandboxPolicy: input.sandboxPolicy ?? sandboxPolicyIn("read-only"),
       memoryBlock: input.memoryBlock ?? null,
       visualReplies: input.visualReplies ?? false,
       language: input.language ?? "en",
@@ -81,7 +78,6 @@ describe("system prompt change detection: first inject, silence and diff", () =>
       "guidelines",
       "pi-docs",
       "role",
-      "sandbox",
       "cwd",
     ]);
     expect(entry!.segments.every((segment) => segment.status === "added")).toBe(true);
@@ -90,28 +86,9 @@ describe("system prompt change detection: first inject, silence and diff", () =>
       mono: false,
     });
     expect(entry!.systemPrompt).toContain("You are a coding assistant running inside pi");
-    expect(entry!.segments.find((segment) => segment.id === "sandbox")).toMatchObject({
-      labelKey: "Sandbox",
-      mono: false,
-    });
-    expect(entry!.batchTexts?.sandbox).toContain("Sandbox mode: read-only");
     expect(entry!.batchTexts?.role).toContain("Your name is Pi");
 
     expect(runDetection(sessionId, context)).toBeNull();
-    forgetSystemPromptChangeBaseline(sessionId);
-  });
-
-  it("reports only the sandbox segment when the sandbox tier switches", () => {
-    const sessionId = randomUUID();
-
-    runDetection(sessionId, fixture());
-    const entry = runDetection(sessionId, fixture({ sandboxPolicy: sandboxPolicyIn("full-access") }));
-
-    expect(entry).not.toBeNull();
-    expect(entry!.initial).toBe(false);
-    expect(entry!.segments).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
-    expect(Object.keys(entry!.batchTexts ?? {})).toEqual(["sandbox"]);
-    expect(entry!.batchTexts?.sandbox).toContain("Sandbox mode: full-access");
     forgetSystemPromptChangeBaseline(sessionId);
   });
 
@@ -161,12 +138,10 @@ describe("system prompt change detection: first inject, silence and diff", () =>
     expect(entry).not.toBeNull();
     expect(entry!.initial).toBe(false);
     expect(entry!.segments.map((segment) => segment.id)).toContain("role");
-    expect(entry!.segments.map((segment) => segment.id)).toContain("sandbox");
 
     const firstZh = randomUUID();
     const initialZh = runDetection(firstZh, fixture({ language: "zh" }));
     expect(initialZh!.segments.map((segment) => segment.id)).toContain("role");
-    expect(initialZh!.segments.map((segment) => segment.id)).toContain("sandbox");
     forgetSystemPromptChangeBaseline(sessionId);
     forgetSystemPromptChangeBaseline(firstZh);
   });
@@ -181,7 +156,6 @@ describe("system prompt change detection: prefix and override channels", () => {
     expect(entry!.channel).toBe("prefix");
     expect(entry!.segments.map((segment) => segment.id)).toContain("prefix");
     expect(entry!.segments.map((segment) => segment.id)).toContain("role");
-    expect(entry!.segments.map((segment) => segment.id)).toContain("sandbox");
     forgetSystemPromptChangeBaseline(sessionId);
   });
 
@@ -191,7 +165,7 @@ describe("system prompt change detection: prefix and override channels", () => {
     const entry = runDetection(sessionId, fixture({ channel: "override", overrideText: "USER OVERRIDE BODY" }));
 
     expect(entry!.channel).toBe("override");
-    expect(entry!.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox"]);
+    expect(entry!.segments.map((segment) => segment.id)).toEqual(["role", "override"]);
     expect(entry!.segments.find((segment) => segment.id === "override")).toMatchObject({
       labelKey: "Override content",
       mono: false,
@@ -222,8 +196,6 @@ describe("system prompt change detection: old sessions from before the prompt ta
       "Role:",
       "- Your name is Pi.",
       "",
-      "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
-      "",
       "## Tool ask_user_questions guidelines",
       "- Use ask_user_questions when you need a decision from the user before continuing.",
       "",
@@ -249,7 +221,6 @@ describe("system prompt change detection: old sessions from before the prompt ta
       { id: "guidelines", labelKey: "Guidelines", mono: false, status: "added" },
       { id: "pi-docs", labelKey: "Pi documentation", mono: false, status: "added" },
       { id: "role", labelKey: "Role", mono: false, status: "added" },
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
       { id: "cwd", labelKey: "Current working directory", mono: false, status: "updated" },
       { id: "append", labelKey: "Append", mono: false, status: "removed" },
     ]);
@@ -272,7 +243,6 @@ describe("system prompt change detection: old sessions from before the prompt ta
       { id: "guidelines", labelKey: "Guidelines", mono: false, status: "updated" },
       { id: "pi-docs", labelKey: "Pi documentation", mono: false, status: "added" },
       { id: "role", labelKey: "Role", mono: false, status: "added" },
-      { id: "sandbox", labelKey: "Sandbox", mono: false, status: "added" },
       { id: "append", labelKey: "Append", mono: false, status: "removed" },
       { id: "session-tools", labelKey: "Session tools", mono: false, status: "removed" },
       { id: "visual-replies", labelKey: "Interface cards", mono: false, status: "removed" },
@@ -296,9 +266,7 @@ describe("system prompt change detection: old sessions from before the prompt ta
 
     expect(runDetection(sessionId, fixture(), { hasExistingEntry: true, historicalPrompt: OLD_PROMPT })).toBeNull();
 
-    const next = runDetection(sessionId, fixture({ sandboxPolicy: sandboxPolicyIn("full-access") }));
-    expect(next!.initial).toBe(false);
-    expect(next!.segments).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
+    expect(runDetection(sessionId, fixture())).toBeNull();
     forgetSystemPromptChangeBaseline(sessionId);
   });
 });
@@ -310,11 +278,7 @@ describe("system prompt change detection: reloading a session", () => {
     const first = runDetection(sessionId, fixture(), { hasExistingEntry: true });
     expect(first).toBeNull();
 
-    const entry = runDetection(sessionId, fixture({ sandboxPolicy: sandboxPolicyIn("full-access") }));
-
-    expect(entry).not.toBeNull();
-    expect(entry!.initial).toBe(false);
-    expect(entry!.segments).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
+    expect(runDetection(sessionId, fixture())).toBeNull();
     forgetSystemPromptChangeBaseline(sessionId);
   });
 });

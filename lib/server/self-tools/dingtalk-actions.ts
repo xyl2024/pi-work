@@ -82,7 +82,7 @@ export const dingtalkActionDeps: DingtalkActionDeps = {
 };
 
 export const DINGTALK_SHARED_GUIDELINES: readonly string[] = [
-  "Do DingTalk work only through the DingTalk platform capabilities; never build `dws` commands in bash — the capabilities own the CLI contract, and the bash sandbox cannot refresh the dws token.",
+  "Do DingTalk work only through the DingTalk platform capabilities; never build `dws` commands in bash — the capabilities own the CLI contract, and the bash tool cannot refresh the dws token.",
   "Creating groups, removing members, DING reminders and AI cards are not supported in this release: say so plainly instead of trying a command.",
   "When a lookup returns more than one candidate, list them with their ids and let the user choose; never pick one yourself and never invent an id.",
   "If this session's tool set does not include the DingTalk capabilities, say that this session has no DingTalk ability instead of making a result up.",

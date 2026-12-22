@@ -1,15 +1,13 @@
-import { CHANNEL_SANDBOX_OPTIONS, type ChannelExecutionConfig } from "./channel-execution-config";
-import { sameSandboxPolicy, type SandboxPolicy } from "./sandbox-policy";
+import type { ChannelExecutionConfig } from "./channel-execution-config";
 import type { ToolSelection } from "./types";
 
-export type ChannelConfigChangeField = "workspace" | "model" | "thinkingLevel" | "toolNames" | "sandboxPolicy";
+export type ChannelConfigChangeField = "workspace" | "model" | "thinkingLevel" | "toolNames";
 
 export type ChannelConfigChange =
   | { field: "workspace"; before: string | null; after: string | null }
   | { field: "model"; before: string | null; after: string | null }
   | { field: "thinkingLevel"; before: string | null; after: string | null }
-  | { field: "toolNames"; before: ToolSelection; after: ToolSelection }
-  | { field: "sandboxPolicy"; before: SandboxPolicy; after: SandboxPolicy };
+  | { field: "toolNames"; before: ToolSelection; after: ToolSelection };
 
 export type ChannelConfigTranslate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -18,7 +16,6 @@ const FIELD_LABEL_KEY: Record<ChannelConfigChangeField, string> = {
   model: "Model",
   thinkingLevel: "Thinking level",
   toolNames: "Tool set",
-  sandboxPolicy: "Sandbox mode",
 };
 
 function modelRef(provider: string | null, modelId: string | null): string | null {
@@ -47,13 +44,6 @@ export function channelExecutionChanges(
   if (!sameTools(before.toolNames, after.toolNames)) {
     changes.push({ field: "toolNames", before: before.toolNames, after: after.toolNames });
   }
-  if (!sameSandboxPolicy(before.sandboxPolicy, after.sandboxPolicy)) {
-    changes.push({
-      field: "sandboxPolicy",
-      before: { mode: before.sandboxPolicy.mode, approval: before.sandboxPolicy.approval },
-      after: { mode: after.sandboxPolicy.mode, approval: after.sandboxPolicy.approval },
-    });
-  }
   return changes;
 }
 
@@ -67,11 +57,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isOptionalString(value: unknown): boolean {
   return value === null || typeof value === "string";
-}
-
-function isSandboxValue(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-  return typeof value.mode === "string" && typeof value.approval === "string";
 }
 
 function isToolValue(value: unknown): boolean {
@@ -88,8 +73,6 @@ function isChannelConfigChange(value: unknown): value is ChannelConfigChange {
       return isOptionalString(value.before) && isOptionalString(value.after);
     case "toolNames":
       return isToolValue(value.before) && isToolValue(value.after);
-    case "sandboxPolicy":
-      return isSandboxValue(value.before) && isSandboxValue(value.after);
     default:
       return false;
   }
@@ -107,11 +90,6 @@ export function parseChannelConfigChange(raw: string): ChannelConfigChange[] | n
   return parsed.every(isChannelConfigChange) ? (parsed as ChannelConfigChange[]) : null;
 }
 
-function sandboxText(policy: SandboxPolicy, t: ChannelConfigTranslate): string {
-  const known = CHANNEL_SANDBOX_OPTIONS.find((option) => sameSandboxPolicy(option.value, policy));
-  return known ? t(known.labelKey) : `${policy.mode}/${policy.approval}`;
-}
-
 function toolsText(selection: ToolSelection, t: ChannelConfigTranslate): string {
   return selection === "all" ? t("All tools") : `[${selection.join(", ")}]`;
 }
@@ -126,8 +104,6 @@ function changeText(change: ChannelConfigChange, t: ChannelConfigTranslate): str
       return `${change.before ?? missing} → ${change.after ?? missing}`;
     case "toolNames":
       return `${toolsText(change.before, t)} → ${toolsText(change.after, t)}`;
-    case "sandboxPolicy":
-      return `${sandboxText(change.before, t)} → ${sandboxText(change.after, t)}`;
   }
 }
 

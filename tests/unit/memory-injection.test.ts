@@ -5,7 +5,6 @@ import { createSandbox, type Sandbox } from "./sandbox";
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { loadMemoryPromptBlock, resolveMemoryInjectionForSession } from "@/lib/server/memory-injection";
-import { READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 import { translateSystemPrompt } from "@/lib/server/system-prompt-i18n";
 import { writeMemoryCwdEnabled } from "@/lib/server/memory-cwd-store";
 import {
@@ -78,7 +77,6 @@ function memoryPrompt(
     {
       cwd: "/work/project",
       toolNames: [],
-      sandboxPolicy: sandboxPolicyIn("read-only"),
       memoryBlock,
       visualReplies: false,
       language: "en",
@@ -91,9 +89,7 @@ function memoryPrompt(
 function addendum(result: ReturnType<typeof memoryPrompt>) {
   return result.segments
     .filter((segment) =>
-      ["role", "override", "append-system", "sandbox", "session-tools", "memory", "visual-replies"].includes(
-        segment.id,
-      ),
+      ["role", "override", "append-system", "session-tools", "memory", "visual-replies"].includes(segment.id),
     )
     .map((segment) => ({ id: segment.id, text: segment.text }));
 }
@@ -103,7 +99,6 @@ describe("memory injection: prompt placement", () => {
     expect(addendum(memoryPrompt("MEMORY block", "default", { appendBase: ["APPEND_SYSTEM user content"] }))).toEqual([
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
       { id: "append-system", text: "APPEND_SYSTEM user content" },
-      { id: "sandbox", text: READ_ONLY_SANDBOX },
       { id: "memory", text: "MEMORY block" },
     ]);
   });
@@ -111,29 +106,23 @@ describe("memory injection: prompt placement", () => {
   it("appends the memory block in prefix mode even though session blocks are dropped", () => {
     expect(addendum(memoryPrompt("MEMORY block", "prefix"))).toEqual([
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
-      { id: "sandbox", text: READ_ONLY_SANDBOX },
       { id: "memory", text: "MEMORY block" },
     ]);
   });
 
   it("appends the memory block after the user override text in override mode", () => {
     expect(memoryPrompt("MEMORY block", "override").text).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}\n\nMEMORY block`,
+      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\nMEMORY block`,
     );
-    expect(memoryPrompt(null, "override").text).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,
-    );
+    expect(memoryPrompt(null, "override").text).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE`);
   });
 
   it("leaves composed prompts untouched when there is no memory block", () => {
     expect(addendum(memoryPrompt(null, "default", { appendBase: ["APPEND"] }))).toEqual([
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
       { id: "append-system", text: "APPEND" },
-      { id: "sandbox", text: READ_ONLY_SANDBOX },
     ]);
-    expect(memoryPrompt(null, "override").text).toBe(
-      `${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE\n\n${READ_ONLY_SANDBOX}`,
-    );
+    expect(memoryPrompt(null, "override").text).toBe(`${PI_WORK_ROLE_PROMPT_BLOCK}\n\nUSER OVERRIDE`);
   });
 });
 describe("memory injection: digest contents", () => {

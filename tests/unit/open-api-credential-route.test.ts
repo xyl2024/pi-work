@@ -85,7 +85,6 @@ describe("GET /api/open-api-credential", () => {
         executionConfig: {
           model: null,
           toolNames: null,
-          sandboxPolicy: { mode: "full-access", approval: "never" },
           thinkingLevel: null,
         },
       }),
@@ -102,7 +101,6 @@ describe("GET /api/open-api-credential", () => {
       executionConfig: {
         model: null,
         toolNames: null,
-        sandboxPolicy: { mode: "full-access", approval: "never" },
         thinkingLevel: null,
       },
       api: {
@@ -110,7 +108,6 @@ describe("GET /api/open-api-credential", () => {
         executionConfig: {
           model: null,
           toolNames: null,
-          sandboxPolicy: { mode: "full-access", approval: "never" },
           thinkingLevel: null,
         },
       },
@@ -119,7 +116,6 @@ describe("GET /api/open-api-credential", () => {
         slug: null,
         allowedModels: null,
         toolNames: [...ALWAYS_ON_TOOL_NAMES],
-        sandboxPolicy: { mode: "workspace-write", approval: "ask" },
         thinkingLevel: null,
       },
       activeH5Sessions: 0,
@@ -303,7 +299,6 @@ describe("POST /api/open-api-credential", () => {
         executionConfig: {
           model: null,
           toolNames: null,
-          sandboxPolicy: { mode: "full-access", approval: "never" },
           thinkingLevel: null,
         },
       });
@@ -314,7 +309,6 @@ describe("POST /api/open-api-credential", () => {
         configReq(CWD, {
           model: { provider: "openai", modelId: "gpt-5" },
           toolNames: ["read", "edit"],
-          sandboxPolicy: { mode: "read-only", approval: "ask" },
           thinkingLevel: "high",
         }),
       );
@@ -323,32 +317,15 @@ describe("POST /api/open-api-credential", () => {
         executionConfig: {
           model: { provider: "openai", modelId: "gpt-5" },
           toolNames: ["read", "edit"],
-          sandboxPolicy: { mode: "read-only", approval: "ask" },
           thinkingLevel: "high",
         },
       });
       expect((await GET(getReq(CWD))).status).toBe(200);
       expect(await (await GET(getReq(CWD))).json()).toMatchObject({
         executionConfig: {
-          sandboxPolicy: { mode: "read-only", approval: "ask" },
           thinkingLevel: "high",
         },
       });
-    });
-
-    it("reads a legacy permissionMode value as the policy it stood for", async () => {
-      const res = await POST(configReq(CWD, { permissionMode: "auto_deny" }));
-      expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({
-        executionConfig: { sandboxPolicy: { mode: "workspace-write", approval: "ask" } },
-      });
-    });
-
-    it("400s on an illegal value without saving", async () => {
-      const res = await POST(configReq(CWD, { sandboxPolicy: { mode: "yolo", approval: "ask" } }));
-      expect(res.status).toBe(400);
-      const body = (await res.json()) as { error?: string };
-      expect(body.error).toContain("sandboxPolicy");
     });
 
     it("terminates the open api session when the config changes", async () => {
@@ -356,13 +333,13 @@ describe("POST /api/open-api-credential", () => {
       mocks.getRpcSession.mockReturnValue({ isAlive: () => true, destroy, isRunning: () => false });
       writeMapping(CWD, "session-1");
 
-      await POST(configReq(CWD, { sandboxPolicy: { mode: "read-only", approval: "ask" } }));
+      await POST(configReq(CWD, { thinkingLevel: "high" }));
 
       expect(destroy).toHaveBeenCalledTimes(1);
     });
 
     it("does not terminate the session when the saved config is unchanged", async () => {
-      await POST(configReq(CWD, { sandboxPolicy: { mode: "read-only", approval: "ask" } }));
+      await POST(configReq(CWD, { thinkingLevel: "high" }));
       const destroy = vi.fn();
       mocks.getRpcSession.mockReturnValue({
         isAlive: () => true,
@@ -370,12 +347,11 @@ describe("POST /api/open-api-credential", () => {
         isRunning: () => false,
         isCompacting: () => false,
         lastAssistantMessage: () => null,
-        snapshotPendingGates: () => [],
         getContextUsage: () => undefined,
       });
       writeMapping(CWD, "session-1");
 
-      await POST(configReq(CWD, { sandboxPolicy: { mode: "read-only", approval: "ask" } }));
+      await POST(configReq(CWD, { thinkingLevel: "high" }));
 
       expect(destroy).not.toHaveBeenCalled();
     });
@@ -397,7 +373,6 @@ describe("POST /api/open-api-credential", () => {
         isAlive: () => true,
         destroy: vi.fn(),
         isRunning: () => isRunning,
-        snapshotPendingGates: () => (phase === "permission_gate" ? [{}] : []),
         isCompacting: () => phase === "compacting",
         lastAssistantMessage: () => null,
         getContextUsage: () => undefined,
@@ -568,7 +543,6 @@ describe("POST /api/open-api-credential", () => {
         actionReq(CWD, "saveH5Config", {
           allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
           toolNames: ["read", "bash"],
-          sandboxPolicy: { mode: "full-access", approval: "never" },
           thinkingLevel: "high",
         }),
       );
@@ -579,7 +553,6 @@ describe("POST /api/open-api-credential", () => {
           enabled: true,
           allowedModels: [{ provider: "openai", modelId: "gpt-5" }],
           toolNames: ["read", "bash"],
-          sandboxPolicy: { mode: "full-access", approval: "never" },
           thinkingLevel: "high",
         },
       });
@@ -601,28 +574,12 @@ describe("POST /api/open-api-credential", () => {
 
     it("400s when the tool set is null or missing", async () => {
       const nullTools = await POST(actionReq(CWD, "saveH5Config", { toolNames: null }));
-      const missingTools = await POST(
-        actionReq(CWD, "saveH5Config", {
-          sandboxPolicy: { mode: "workspace-write", approval: "ask" },
-        }),
-      );
+      const missingTools = await POST(actionReq(CWD, "saveH5Config", {}));
 
       expect(nullTools.status).toBe(400);
       expect(((await nullTools.json()) as { error?: string }).error).toContain("toolNames");
       expect(missingTools.status).toBe(400);
       expect(((await missingTools.json()) as { error?: string }).error).toContain("toolNames");
-    });
-
-    it("400s on a policy that is not a sandbox mode plus an approval", async () => {
-      const res = await POST(
-        actionReq(CWD, "saveH5Config", {
-          toolNames: ["read"],
-          sandboxPolicy: { mode: "workspace-write" },
-        }),
-      );
-
-      expect(res.status).toBe(400);
-      expect(((await res.json()) as { error?: string }).error).toContain("sandboxPolicy");
     });
 
     it("clears the H5 session mapping when the saved config changes", async () => {
@@ -632,7 +589,6 @@ describe("POST /api/open-api-credential", () => {
       await POST(
         actionReq(CWD, "saveH5Config", {
           toolNames: ["read"],
-          sandboxPolicy: { mode: "read-only", approval: "ask" },
         }),
       );
 
@@ -679,7 +635,6 @@ describe("POST /api/open-api-credential", () => {
         executionConfig: {
           model: null,
           toolNames: null,
-          permissionMode: "full_access",
           thinkingLevel: null,
         },
       });
@@ -698,7 +653,6 @@ describe("POST /api/open-api-credential", () => {
       expect(body.api.executionConfig).toEqual({
         model: null,
         toolNames: null,
-        sandboxPolicy: { mode: "full-access", approval: "never" },
         thinkingLevel: null,
       });
       expect(body.executionConfig).toEqual(body.api.executionConfig);
@@ -737,7 +691,6 @@ describe("POST /api/open-api-credential", () => {
       await POST(
         actionReq(CWD, "saveH5Config", {
           toolNames: ["read"],
-          sandboxPolicy: { mode: "full-access", approval: "never" },
         }),
       );
 
@@ -745,7 +698,7 @@ describe("POST /api/open-api-credential", () => {
         enabled: true,
         token: "owk_legacy",
         api: { enabled: true },
-        h5: { enabled: false, sandboxPolicy: { mode: "full-access", approval: "never" } },
+        h5: { enabled: false },
       });
     });
   });

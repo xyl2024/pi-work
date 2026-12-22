@@ -15,8 +15,6 @@ export const settings = {
   Developer: "开发者",
   "About Pi Work": "关于 Pi Work",
   "Built-in rules": "内置规则",
-  "These apply on this platform and cannot be turned off. Clearing your own rules does not turn them off. A match is the net; whether it asks, denies, or runs depends on the session's permission tier.":
-    "这些规则在当前平台上始终生效，无法关闭；清空自定义规则不会关掉它们。命中规则只是落入这张网，随后是询问、拒绝还是直接执行，由会话的权限档位决定。",
   "Ignore case": "忽略大小写",
   "Case-sensitive": "区分大小写",
   "Try a command": "试一条命令",
@@ -37,7 +35,6 @@ export const settings = {
   "Order only affects which rule name is shown and remembered when several rules match the same command — it never changes whether the command matches.":
     "顺序只影响同一命令命中多条规则时显示并记住哪条规则的名字，不影响命令是否命中。",
   "Add rule": "添加规则",
-  "No custom rules yet. The built-in rules below still apply.": "还没有自定义规则。下面的内置规则仍然生效。",
   "Rule name": "规则名",
   Pattern: "正则",
   'Shown in the confirmation dialog, and remembered by "always allow" for this conversation.':
@@ -49,17 +46,9 @@ export const settings = {
   '{rule}: the name "{name}" is already used by rule {n}.': "{rule}：名称“{name}”已被第 {n} 条规则占用。",
   '{rule}: the name "{name}" is already used by another rule.': "{rule}：名称“{name}”已被另一条规则占用。",
   '{rule}: the name "{name}" is used by a built-in rule.': "{rule}：名称“{name}”已被内置规则占用。",
-  "Confirmation timeout": "确认超时",
-  "Confirmation timeout (ms)": "确认超时（毫秒）",
-  "How long a confirmation waits for your answer before the request times out. Between {min} and {max} ms.":
-    "确认弹窗等你回答的最长时间，超时后这次请求失败。取值范围为 {min} 到 {max} 毫秒。",
-  "Confirmation timeout must be a number between {min} and {max} ms.":
-    "确认超时必须是一个 {min} 到 {max} 毫秒之间的数值。",
   "{rule}: the pattern is required — an empty pattern matches every command.":
     "{rule}：正则不能为空——空正则会匹配所有命令。",
   "{rule}: the pattern does not compile.": "{rule}：正则无法编译。",
-  "A matched command is not hard-blocked: a foreground session waits for your answer (allow once, allow similar, or deny) until the confirmation times out, while an unattended session follows its permission tier.":
-    "命中规则不等于硬拦截：前台会话会等你选择（仅本次允许、允许同类、拒绝）直到确认超时；无人值守会话则按自己的执行档位处理。",
   "No match — the command would run without a confirmation.": "不命中——这条命令会直接执行，不会弹确认。",
   "Pi Work version": "Pi Work 版本",
   "Pi version": "Pi 版本",
@@ -190,10 +179,6 @@ export const settings = {
   "Applies to new sessions only — active sessions keep their current settings.":
     "只对新会话生效——当前会话仍使用原有设置。",
 
-  "New session permissions": "新会话权限",
-  "What a new session starts with. Sessions already open keep the permission they were given.":
-    "新建会话从哪一档开始；已经打开的会话保持它们各自的权限。",
-
   "Context compaction": "上下文压缩",
   "Auto compaction": "自动压缩",
   "Reserve tokens": "预留 tokens",
@@ -217,7 +202,6 @@ export const settings = {
   "Event: agent success": "事件：Agent 正常完成",
   "Event: agent failure": "事件：Agent 最终失败",
   "Event: ask user questions": "事件：向用户提问",
-  "Event: permission request": "事件：向用户征求权限",
   "Event: celebration": "事件：庆祝动画",
   "morning-light": "晨曦",
   "lonely-shadow": "孤影",

@@ -24,7 +24,7 @@ const statusResponse = {
   type: "object",
   properties: {
     isRunning: { type: "boolean" },
-    phase: { type: ["string", "null"], enum: [null, "streaming", "compacting", "permission_gate"] },
+    phase: { type: ["string", "null"], enum: [null, "streaming", "compacting"] },
     lastAssistantMessage: {
       type: ["object", "null"],
       properties: {

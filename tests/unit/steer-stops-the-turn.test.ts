@@ -61,21 +61,4 @@ describe("steering during a running turn", () => {
 
     expect(fake.actions()).toEqual(["steer:this way"]);
   });
-
-  it("denies a pending permission request so the stopped turn settles", async () => {
-    const { fake, wrapper } = wrapperWithSession();
-    fake.beginTurn();
-    const gate = wrapper.gates.runPermissionGate({
-      toolCallId: "call-1",
-      kind: "escalation",
-      command: "make -C /opt/toolchain",
-      targetMode: "full-access",
-      justification: "the toolchain lives outside the project",
-    });
-
-    await wrapper.send({ type: "steer", message: "never mind" });
-
-    await expect(gate).resolves.toMatchObject({ decision: "deny" });
-    expect(wrapper.snapshotPendingGates()).toEqual([]);
-  });
 });

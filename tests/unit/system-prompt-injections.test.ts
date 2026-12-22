@@ -21,7 +21,6 @@ import { SYSTEM_PROMPT_INJECTION_ENTRY_TYPE, promptInjectionSectionName } from "
 import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE } from "@/lib/shared/system-prompt-change";
 import { buildSystemPromptSnapshot, diffSystemPromptSnapshotSegments } from "@/lib/shared/system-prompt-segments";
 import { createFakeAgentSession } from "./support/fake-agent-session";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 const created: string[] = [];
 
@@ -199,7 +198,6 @@ describe("prompt injection rendering, projection and change detection", () => {
     toolNames: ["read"],
     skills: [],
     contextFiles: [],
-    sandboxPolicy: sandboxPolicyIn("read-only"),
     memoryBlock: null,
     visualReplies: false,
     language,
@@ -452,7 +450,6 @@ describe("session wrapper prompt injection lifecycle", () => {
           toolNames: ["read"],
           skills: [],
           contextFiles: [],
-          sandboxPolicy: sandboxPolicyIn("read-only"),
           memoryBlock: null,
           visualReplies: false,
           language: "en",

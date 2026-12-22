@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { deleteSession, readSessionDetails, renameSession } from "@/lib/server/sessions";
 import { getRpcSession } from "@/lib/server/session-registry";
 import { openSessionForRuntime } from "@/lib/server/session-runtime-open";
-import { resolveSessionSandboxPolicy, sessionSandboxFields } from "@/lib/server/session-permission-visibility";
+import { resolveSessionBackground, sessionBackgroundFields } from "@/lib/server/session-identity";
 import { createLogger, elapsedMs } from "@/lib/server/logger";
 
 const log = createLogger("api/sessions/[id]");
@@ -60,7 +60,7 @@ export async function GET(req: Request, { params }: RouteContext) {
     });
     return NextResponse.json({
       ...session,
-      info: session.info ? { ...session.info, ...sessionSandboxFields(resolveSessionSandboxPolicy(id)) } : session.info,
+      info: session.info ? { ...session.info, ...sessionBackgroundFields(resolveSessionBackground(id)) } : session.info,
       ...(agentState !== undefined ? { agentState } : {}),
     });
   } catch (error) {

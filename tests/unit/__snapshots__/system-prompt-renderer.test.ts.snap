@@ -48,10 +48,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -126,10 +122,6 @@ Response style:
 - When you need to show "changes", you could use a diff code block.
 
 APPEND_SYSTEM user content
-
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
 
 <memory>
 Memory guidelines:
@@ -262,10 +254,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -355,10 +343,6 @@ Response style:
 - When you need to show "changes", you could use a diff code block.
 
 APPEND_SYSTEM user content
-
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
 
 <memory>
 Memory guidelines:
@@ -450,10 +434,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -536,10 +516,6 @@ Response style:
 - When you need to show "changes", you could use a diff code block.
 
 APPEND_SYSTEM user content
-
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
 
 <memory>
 Memory guidelines:
@@ -631,10 +607,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -716,10 +688,6 @@ Response style:
 - Always response the user in authentic and colloquial Chinese.
 - Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
 - When you need to show "changes", you could use a diff code block.
-
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
 </addendum>
 
 <cwd>
@@ -818,10 +786,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -909,10 +873,6 @@ Response style:
 - When you need to show "changes", you could use a diff code block.
 
 APPEND_SYSTEM user content
-
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
 
 <memory>
 Memory guidelines:
@@ -1045,10 +1005,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -1180,10 +1136,6 @@ pi 文档（只在用户问到框架本身、其 SDK、扩展、主题、skills 
 
 APPEND_SYSTEM user content
 
-沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：
-- /work/project
-- /tmp
-
 <memory>
 记忆准则：
 - Memory notes are the only memory content
@@ -1305,10 +1257,6 @@ Response style:
 
 APPEND_SYSTEM user content
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -1369,10 +1317,6 @@ exports[`owned system prompt renderer: override channel > renders the override c
 
 USER OVERRIDE BODY
 
-沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：
-- /work/project
-- /tmp
-
 <memory>
 记忆准则：
 - Memory notes are the only memory content
@@ -1400,60 +1344,12 @@ Response style:
 
 USER OVERRIDE BODY
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
 Current memory digest:
 - note one
 </memory>"
-`;
-
-exports[`owned system prompt renderer: override channel > uses the read-only and full-access sandbox wording on the override channel 1`] = `
-"Role:
-- Your name is Pi.
-- The current product name is Pi Work.
-
-Additional guidelines:
-- Always consider using skill for task that matches the skill description.
-- When showing files, use format like this: [filename](/path/to/file), rather than inline codeblock \`/path/to/file\`.
-- When displaying images, use a format like this: ![image](/path/to/imagefile) so they render on the pi-work web interface.
-- When writing code, write clean, self-explanatory code and avoid redundant comments.
-- When writing documents, notes, or skills, keep them concise and avoid a lot of fluff.
-
-Response style:
-- Always response the user in authentic and colloquial Chinese.
-- Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
-- When you need to show "changes", you could use a diff code block.
-
-USER OVERRIDE BODY
-
-Sandbox mode: read-only. You can read files but cannot write, modify or delete anything."
-`;
-
-exports[`owned system prompt renderer: override channel > uses the read-only and full-access sandbox wording on the override channel 2`] = `
-"Role:
-- Your name is Pi.
-- The current product name is Pi Work.
-
-Additional guidelines:
-- Always consider using skill for task that matches the skill description.
-- When showing files, use format like this: [filename](/path/to/file), rather than inline codeblock \`/path/to/file\`.
-- When displaying images, use a format like this: ![image](/path/to/imagefile) so they render on the pi-work web interface.
-- When writing code, write clean, self-explanatory code and avoid redundant comments.
-- When writing documents, notes, or skills, keep them concise and avoid a lot of fluff.
-
-Response style:
-- Always response the user in authentic and colloquial Chinese.
-- Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
-- When you need to show "changes", you could use a diff code block.
-
-USER OVERRIDE BODY
-
-Sandbox mode: full-access. You can write to any directory."
 `;
 
 exports[`owned system prompt renderer: prefix channel > keeps memory on the prefix channel and leaves on-demand visual reply guidance out of the tools section 1`] = `
@@ -1545,10 +1441,6 @@ Response style:
 - Always response the user in authentic and colloquial Chinese.
 - Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
 - When you need to show "changes", you could use a diff code block.
-
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
 
 <memory>
 Memory guidelines:
@@ -1667,10 +1559,6 @@ Response style:
 - Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
 - When you need to show "changes", you could use a diff code block.
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 <memory>
 Memory guidelines:
 - Memory notes are the only memory content
@@ -1788,10 +1676,6 @@ pi 文档（只在用户问到框架本身、其 SDK、扩展、主题、skills 
 - 回复始终简短，不啰嗦，除非用户明确表示想要详细解释。
 - 需要展示「改动」时，可以使用 diff 代码块。
 
-沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：
-- /work/project
-- /tmp
-
 <memory>
 记忆准则：
 - Memory notes are the only memory content
@@ -1892,10 +1776,6 @@ Response style:
 - Always answer the user briefly, no nonsense, unless the user explicitly indicates they want a detailed explanation.
 - When you need to show "changes", you could use a diff code block.
 
-Sandbox mode: workspace-write. You can write files only inside these directories; every other path is read-only:
-- /work/project
-- /tmp
-
 Memory guidelines:
 - Memory notes are the only memory content
 Current memory digest:
@@ -1989,10 +1869,6 @@ exports[`owned system prompt renderer: prefix channel > renders the prefix chann
 - 始终用地道、口语化的中文回复用户。
 - 回复始终简短，不啰嗦，除非用户明确表示想要详细解释。
 - 需要展示「改动」时，可以使用 diff 代码块。
-
-沙箱模式：工作区可写。只有这些目录里可以写文件，其他路径一律只读：
-- /work/project
-- /tmp
 
 记忆准则：
 - Memory notes are the only memory content

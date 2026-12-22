@@ -4,7 +4,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { H5Providers } from "@/components/h5/H5Providers";
 import { useI18n } from "@/hooks/useI18n";
-import { usePendingPermissions } from "@/hooks/usePendingPermissions";
 import { useContextMenu } from "@/components/ui/ContextMenu";
 import { useOptionalConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
@@ -27,9 +26,8 @@ function Probe() {
   const { t } = useI18n();
   const toast = useToast();
   const cm = useContextMenu();
-  const permissions = usePendingPermissions();
   const confirm = useOptionalConfirm();
-  const ready = [Boolean(t), Boolean(toast), Boolean(cm.open), Boolean(permissions), Boolean(confirm)];
+  const ready = [Boolean(t), Boolean(toast), Boolean(cm.open), Boolean(confirm)];
   return createElement("span", { "data-probe": ready.join("|") });
 }
 
@@ -42,6 +40,6 @@ describe("H5 provider chain", () => {
 
     const probe = container.querySelector("[data-probe]");
     expect(probe).not.toBeNull();
-    expect(probe?.getAttribute("data-probe")).toBe("true|true|true|true|true");
+    expect(probe?.getAttribute("data-probe")).toBe("true|true|true|true");
   });
 });

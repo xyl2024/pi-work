@@ -4,7 +4,6 @@ import { PI_WORK_UI_TOOL_GUIDELINES, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/p
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { renderToolPromptEntry } from "@/lib/server/system-prompt/transcript";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
-import { READ_ONLY_SANDBOX, sandboxPolicyIn } from "./system-prompt-context";
 
 describe("pi-work-ui replies", () => {
   it("builds a choice reply", () => {
@@ -42,7 +41,6 @@ function renderUiPrompt(visualReplies: boolean, overrides: { hiddenToolNames?: s
       cwd: "/work/project",
       toolNames: [PI_WORK_UI_TOOL_NAME],
       hiddenToolNames: overrides.hiddenToolNames,
-      sandboxPolicy: sandboxPolicyIn("read-only"),
       memoryBlock: "memory",
       visualReplies,
       language: "en",
@@ -58,14 +56,11 @@ const toolsEntry = (visualReplies: boolean) =>
 describe("visual replies prompt injection", () => {
   it("keeps the addendum free of a ui block for default sessions", () => {
     const addendum = renderUiPrompt(true)
-      .segments.filter((segment) =>
-        ["role", "append-system", "sandbox", "memory", "visual-replies"].includes(segment.id),
-      )
+      .segments.filter((segment) => ["role", "append-system", "memory", "visual-replies"].includes(segment.id))
       .map((segment) => ({ id: segment.id, text: segment.text }));
     expect(addendum).toEqual([
       { id: "role", text: PI_WORK_ROLE_PROMPT_BLOCK },
       { id: "append-system", text: "base" },
-      { id: "sandbox", text: READ_ONLY_SANDBOX },
       { id: "memory", text: "memory" },
     ]);
   });
@@ -82,7 +77,6 @@ describe("visual replies prompt injection", () => {
         cwd: "/work/project",
         toolNames: ["read"],
         hiddenToolNames: ["read"],
-        sandboxPolicy: sandboxPolicyIn("read-only"),
         memoryBlock: "memory",
         visualReplies: true,
         language: "en",

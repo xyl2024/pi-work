@@ -12,10 +12,7 @@ import { sendAgentCommand } from "@/lib/client/agent-client";
 import { readLastUsedModel, writeLastUsedModel } from "@/lib/client/last-used-model";
 import { useToast } from "@/components/ui/Toast";
 import { useI18n } from "../useI18n";
-import { usePendingPermissionsRef } from "../usePendingPermissions";
-import { useEnsureSettings } from "../settingsStore";
 import { setSessionUiState, setLeafChangeHandler } from "../sessionUiStore";
-import { setSessionSandboxPolicy } from "../sandboxPolicyStore";
 import { clearAskUserQuestionPending, syncSessionAskUserQuestions } from "../askUserQuestionsPendingStore";
 import { pendingQuestionToolCallIds } from "@/lib/shared/ask-user-questions-pending";
 import { pickClosestAvailableThinkingLevel } from "@/lib/shared/thinking-level-utils";
@@ -37,12 +34,6 @@ import { useAgentSessionData } from "./data";
 import type { SessionEvent, SessionRuntimeInput } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
-import {
-  DEFAULT_SANDBOX_POLICY,
-  sameSandboxPolicy,
-  type SandboxMode,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
 import { parseSkillCommands } from "@/lib/shared/skill-block";
 import type { LiveSystemPromptBatch, SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import type {
@@ -90,14 +81,12 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     },
     [toast],
   );
-  const permissionsRef = usePendingPermissionsRef();
 
   const isNew = session === null;
 
   const [data, setData] = useState<SessionData | null>(null);
   const [runtimeState, setRuntimeState] = useState<SessionRuntimeState>(() =>
     createSessionRuntimeState({
-      sandboxPolicy: session?.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY,
       isBackgroundSession: session?.background === true,
       executionOwnership: sessionExecutionOwnership(session),
     }),
@@ -181,16 +170,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     {},
   );
   const [newSessionModel, setNewSessionModelState] = useState<{ provider: string; modelId: string } | null>(null);
-  const settings = useEnsureSettings();
-  const [newSessionSandboxPolicy, setNewSessionSandboxPolicy] = useState<SandboxPolicy>(DEFAULT_SANDBOX_POLICY);
-  const newSessionSandboxTouchedRef = useRef(false);
-  const defaultNewSessionSandboxPolicy = settings?.new_session_sandbox ?? DEFAULT_SANDBOX_POLICY;
-  useEffect(() => {
-    if (!isNew || newSessionSandboxTouchedRef.current) return;
-    setNewSessionSandboxPolicy((prev) =>
-      sameSandboxPolicy(prev, defaultNewSessionSandboxPolicy) ? prev : defaultNewSessionSandboxPolicy,
-    );
-  }, [isNew, defaultNewSessionSandboxPolicy]);
   const [systemPrompt, setSystemPrompt] = useState<string | null>(null);
   const [currentModelOverride, setCurrentModelOverride] = useState<{ provider: string; modelId: string } | null>(null);
   const [pendingModel, setPendingModel] = useState<{ provider: string; modelId: string } | null>(null);
@@ -227,7 +206,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
 
   const currentModel = currentModelOverride ?? data?.context.model ?? pendingModel ?? null;
   const displayModel = isNew ? newSessionModel : currentModel;
-  const sandboxPolicy: SandboxPolicy = isNew ? newSessionSandboxPolicy : runtimeState.sandboxPolicy;
 
   const availableThinkingLevels = displayModel
     ? modelThinkingLevels[`${displayModel.provider}:${displayModel.modelId}`]
@@ -361,7 +339,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     onFirstAssistantReady,
     onSuggestedPrompt,
     onSystemPromptBatch: handleSystemPromptBatch,
-    permissionsRef,
     sessionIdRef,
     runtimeStateRef,
     patchRuntime,
@@ -431,8 +408,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
               ...(piImages?.length ? { images: piImages } : {}),
               ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
               thinkingLevel: runtimeState.thinkingLevel,
-              sandboxMode: newSessionSandboxPolicy.mode,
-              sandboxApproval: newSessionSandboxPolicy.approval,
               ...(assistantSession ? { assistant: true } : {}),
             }),
           });
@@ -450,8 +425,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
           connectEvents(realId);
           refreshSystemPrompt();
           patchRuntime("awaitingFirstAssistant", true);
-          patchRuntime("sandboxPolicy", newSessionSandboxPolicy);
-          sandboxPolicyKnownRef.current = true;
           onSessionCreated?.({
             id: realId,
             path: "",
@@ -462,9 +435,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
             messageCount: 1,
             firstMessage: message,
             running: false,
-            ...(sameSandboxPolicy(newSessionSandboxPolicy, DEFAULT_SANDBOX_POLICY)
-              ? {}
-              : { sandboxPolicy: newSessionSandboxPolicy }),
           });
           if (parseSkillCommands(message)) void loadSession(realId);
         } else if (session) {
@@ -497,7 +467,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       isNew,
       newSessionCwd,
       newSessionModel,
-      newSessionSandboxPolicy,
       currentModel,
       runtimeState.thinkingLevel,
       session,
@@ -657,32 +626,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     [isNew, newSessionModel, currentModel, modelThinkingLevels, loadSession, setThinkingLevel, showToast, t],
   );
 
-  const handleSandboxModeChange = useCallback(
-    async (mode: SandboxMode) => {
-      const sid = sessionIdRef.current;
-      const current = runtimeStateRef.current;
-      if (!sid) {
-        newSessionSandboxTouchedRef.current = true;
-        setNewSessionSandboxPolicy((prev) => ({ ...prev, mode }));
-        return;
-      }
-      if (current.isBackgroundSession) return;
-      const next: SandboxPolicy = { ...current.sandboxPolicy, mode };
-      try {
-        await sendAgentCommand(sid, { type: "set_sandbox_mode", mode });
-        patchRuntime("sandboxPolicy", next);
-        setSessionSandboxPolicy(sid, next, false);
-      } catch (e) {
-        console.error("Failed to set sandbox mode:", e);
-        showToast({
-          kind: "error",
-          message: e instanceof Error && e.message ? e.message : t("Failed to change sandbox mode"),
-        });
-      }
-    },
-    [patchRuntime, showToast, t],
-  );
-
   const handleCompact = useCallback(async () => {
     const sid = sessionIdRef.current;
     if (!sid) return;
@@ -736,11 +679,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     t,
   ]);
 
-  const sandboxPolicyKnownRef = useRef(false);
-
   useEffect(() => {
     disposedRef.current = false;
-    sandboxPolicyKnownRef.current = false;
     const mounted = runtimeStateRef.current;
     mounted.seenSubagentToolCallIds.clear();
     mounted.seenSubagentToolStartIds.clear();
@@ -753,7 +693,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       sessionIdRef.current = session.id;
       loadSession(session.id, true, true).then(async (agentState) => {
         if (disposedRef.current) return;
-        sandboxPolicyKnownRef.current = true;
         applyRuntimeInputRef.current({ type: "client_snapshot", snapshot: agentState });
         if (agentState && !agentState.state) {
           refreshAgentRuntimeState(session.id).catch(() => {});
@@ -821,12 +760,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     currentModel,
     isActive,
   ]);
-
-  useEffect(() => {
-    if (!currentSessionId) return;
-    if (!sandboxPolicyKnownRef.current) return;
-    setSessionSandboxPolicy(currentSessionId, runtimeState.sandboxPolicy, runtimeState.isBackgroundSession);
-  }, [currentSessionId, runtimeState.sandboxPolicy, runtimeState.isBackgroundSession]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -919,7 +852,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     modelThinkingLevelMaps,
     newSessionModel,
     thinkingLevel: runtimeState.thinkingLevel,
-    sandboxPolicy,
     isBackgroundSession: runtimeState.isBackgroundSession,
     executionOwnership: runtimeState.executionOwnership,
     systemPrompt,
@@ -942,7 +874,6 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     handleNavigate,
     handleModelChange,
     handleThinkingLevelChange,
-    handleSandboxModeChange,
     handleCompact,
     askUserQuestions: runtimeState.askUserQuestions,
     askUserQuestionAnswers: runtimeState.askUserQuestionAnswers,

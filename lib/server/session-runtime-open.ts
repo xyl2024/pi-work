@@ -1,7 +1,7 @@
 import { getRpcSession } from "./session-registry";
 import { resolveSessionPath } from "./sessions/paths";
 import { readSessionHeader } from "./sessions/header";
-import { resolveSessionSandboxPolicy } from "./session-permission-visibility";
+import { resolveBackgroundSessionIdentity } from "./session-identity";
 import { createAgentHostRuntime } from "./agent-host/runtime";
 import { adoptHostedRuntime } from "./agent-host/recovery";
 import { resolveAgentRuntimeMode, type AgentRuntimeMode } from "./agent-host/mode";
@@ -15,7 +15,6 @@ import {
   normalizeChannelExecutionConfig,
   type ChannelExecutionConfig,
 } from "../shared/channel-execution-config";
-import type { SandboxPolicy } from "../shared/sandbox-policy";
 import type { ThinkingLevelOption } from "../shared/thinking-level-utils";
 import type { SessionRuntime } from "../shared/session-runtime";
 import type { ToolSelection } from "../shared/types";
@@ -42,7 +41,6 @@ export interface StartedSessionRuntime {
 
 async function channelExecutionSeed(channelId: string | undefined): Promise<{
   toolNames: ToolSelection;
-  sandboxPolicy: SandboxPolicy;
   model?: { provider: string; modelId: string };
   thinkingLevel?: ThinkingLevelOption;
 }> {
@@ -61,7 +59,6 @@ async function channelExecutionSeed(channelId: string | undefined): Promise<{
       : null;
   return {
     toolNames: effective.toolNames,
-    sandboxPolicy: effective.sandboxPolicy,
     ...(model ? { model } : {}),
     ...(!error && isThinkingLevelOption(effective.thinkingLevel) ? { thinkingLevel: effective.thinkingLevel } : {}),
   };
@@ -140,7 +137,6 @@ export async function openSessionForRuntime(
       source: "channel",
       options: {
         executionOwnership: "caller",
-        sandboxPolicy: seed.sandboxPolicy,
         ...(seed.model ? { model: seed.model } : {}),
         ...(seed.thinkingLevel ? { thinkingLevel: seed.thinkingLevel } : {}),
         ...(assistant ? { assistant: true } : {}),
@@ -148,10 +144,10 @@ export async function openSessionForRuntime(
     });
     return started.runtime;
   }
-  const sandbox = resolveSessionSandboxPolicy(sessionId);
-  const source = sandbox.background ? "scheduled" : "user";
+  const identity = resolveBackgroundSessionIdentity(sessionId);
+  const background = identity.subagentTask !== null || identity.scheduled;
+  const source = background ? "scheduled" : "user";
   const sessionOptions = {
-    sandboxPolicy: sandbox.policy,
     ...(assistant ? { assistant: true } : {}),
   };
 
@@ -167,8 +163,7 @@ export async function openSessionForRuntime(
     log.info("started session", {
       sessionId,
       cwd,
-      background: sandbox.background,
-      sandboxMode: sandbox.policy.mode,
+      background,
       assistant,
     });
   }

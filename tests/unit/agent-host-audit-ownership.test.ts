@@ -177,7 +177,6 @@ function fixtureSnapshot() {
     sessionId: "session-1",
     sessionFile: "",
     toolSelection: "all",
-    permissionMode: "confirm",
     isBackgroundSession: false,
     model: null,
     source: "user",

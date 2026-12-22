@@ -25,7 +25,7 @@ function pushTurnState(
     type: "event",
     sessionId: SESSION_ID,
     event: { type },
-    state: { isRunning, isCompacting: false, pendingGates: [] },
+    state: { isRunning, isCompacting: false },
   });
 }
 

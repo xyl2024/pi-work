@@ -420,7 +420,7 @@ describe("diffSystemPromptSnapshots", () => {
 
   it("still reports the pi-work segments appended after an override on their own", () => {
     const override = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT");
-    const next = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT\nSandbox mode: read-only.");
+    const next = overridden("You are my own assistant.", "APPENDED SYSTEM PROMPT\nCustom appended segment.");
 
     expect(diffSystemPromptSnapshots(override, next)).toEqual([
       { id: "append", labelKey: "Append", mono: false, status: "updated" },
@@ -451,8 +451,7 @@ describe("diffSystemPromptSnapshots", () => {
 
 describe("segment snapshots with structured pi-work segments", () => {
   const ROLE = "Role:\n- Your name is Pi.";
-  const SANDBOX_READ_ONLY = "Sandbox mode: read-only. You can read files but cannot write.";
-  const SANDBOX_FULL = "Sandbox mode: full-access. You can write to any directory.";
+  const CUSTOM_ONE = "Custom segment one.";
   const MEMORY = "<memory>\nMEMORY DIGEST\n</memory>";
 
   function promptWithAddendum(addendumBody: string): string {
@@ -460,71 +459,53 @@ describe("segment snapshots with structured pi-work segments", () => {
   }
 
   it("carves pi-work segments out of the addendum next to the pi preset segments", () => {
-    const prompt = promptWithAddendum([ROLE, SANDBOX_READ_ONLY, MEMORY].join("\n\n"));
+    const prompt = promptWithAddendum([ROLE, CUSTOM_ONE, MEMORY].join("\n\n"));
 
     expect(
       listSystemPromptSegments(prompt, [
         { id: "role", text: ROLE },
-        { id: "sandbox", text: SANDBOX_READ_ONLY },
+        { id: "custom", text: CUSTOM_ONE },
         { id: "memory", text: MEMORY },
       ]).map((segment) => segment.id),
-    ).toEqual(["base", "available-tools", "guidelines", "pi-docs", "role", "sandbox", "memory", "cwd"]);
-  });
-
-  it("reports only the sandbox segment when the sandbox policy changes", () => {
-    const before = promptWithAddendum([ROLE, SANDBOX_READ_ONLY].join("\n\n"));
-    const after = promptWithAddendum([ROLE, SANDBOX_FULL].join("\n\n"));
-
-    expect(
-      diffSystemPromptSnapshotSegments(
-        buildSystemPromptSnapshot(before, [
-          { id: "role", text: ROLE },
-          { id: "sandbox", text: SANDBOX_READ_ONLY },
-        ]),
-        buildSystemPromptSnapshot(after, [
-          { id: "role", text: ROLE },
-          { id: "sandbox", text: SANDBOX_FULL },
-        ]),
-      ),
-    ).toEqual([{ id: "sandbox", labelKey: "Sandbox", mono: false, status: "updated" }]);
+    ).toEqual(["base", "available-tools", "guidelines", "pi-docs", "role", "custom", "memory", "cwd"]);
   });
 
   it("carves a translated pi-work segment by its translated text", () => {
     const translatedRole = "角色：\n- 你的名字是 Pi。";
-    const translatedSandbox = "沙箱模式：只读。你可以读取文件，但不能写入。";
-    const prompt = promptWithAddendum([translatedRole, translatedSandbox].join("\n\n"));
+    const translatedCustom = "自定义段一。";
+    const prompt = promptWithAddendum([translatedRole, translatedCustom].join("\n\n"));
 
     expect(
       listSystemPromptSegments(prompt, [
         { id: "role", text: translatedRole },
-        { id: "sandbox", text: translatedSandbox },
+        { id: "custom", text: translatedCustom },
       ]).map((segment) => segment.id),
-    ).toContain("sandbox");
+    ).toContain("custom");
     expect(listSystemPromptSegments(prompt, [{ id: "role", text: translatedRole }]).map((s) => s.id)).toContain("role");
   });
 
   it("reports the override body as the override segment instead of inventing pi sections", () => {
-    const overridePrompt = [ROLE, "USER OVERRIDE BODY", SANDBOX_READ_ONLY].join("\n\n");
+    const overridePrompt = [ROLE, "USER OVERRIDE BODY", CUSTOM_ONE].join("\n\n");
     const structured = [
       { id: "role", text: ROLE },
       { id: "override", text: "USER OVERRIDE BODY" },
-      { id: "sandbox", text: SANDBOX_READ_ONLY },
+      { id: "custom", text: CUSTOM_ONE },
     ];
 
     expect(listSystemPromptSegments(overridePrompt, structured).map((segment) => segment.id)).toEqual([
       "role",
       "override",
-      "sandbox",
+      "custom",
     ]);
 
-    const nextPrompt = [ROLE, "ANOTHER OVERRIDE BODY", SANDBOX_READ_ONLY].join("\n\n");
+    const nextPrompt = [ROLE, "ANOTHER OVERRIDE BODY", CUSTOM_ONE].join("\n\n");
     expect(
       diffSystemPromptSnapshotSegments(
         buildSystemPromptSnapshot(overridePrompt, structured),
         buildSystemPromptSnapshot(nextPrompt, [
           { id: "role", text: ROLE },
           { id: "override", text: "ANOTHER OVERRIDE BODY" },
-          { id: "sandbox", text: SANDBOX_READ_ONLY },
+          { id: "custom", text: CUSTOM_ONE },
         ]),
       ),
     ).toEqual([{ id: "override", labelKey: "Override content", mono: false, status: "updated" }]);
@@ -534,11 +515,11 @@ describe("segment snapshots with structured pi-work segments", () => {
     const prompt = promptWithAddendum(ROLE);
     const ids = listSystemPromptSegments(prompt, [
       { id: "role", text: ROLE },
-      { id: "sandbox", text: SANDBOX_READ_ONLY },
+      { id: "custom", text: CUSTOM_ONE },
     ]).map((segment) => segment.id);
 
     expect(ids).toContain("role");
-    expect(ids).not.toContain("sandbox");
+    expect(ids).not.toContain("custom");
   });
 });
 

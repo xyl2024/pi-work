@@ -1,4 +1,3 @@
-import { parseSandboxPolicy } from "../shared/sandbox-policy";
 import {
   LEGACY_SPAWN_SUBAGENT_TOOL_NAME,
   SUBAGENT_THINKING_LEVELS,
@@ -65,7 +64,6 @@ export function parseSubagentConfigSnapshot(json: string | null | undefined): Su
     cwd: raw.cwd,
     model: { provider: model.provider, modelId: model.modelId },
     thinkingLevel: raw.thinkingLevel,
-    sandboxPolicy: parseSandboxPolicy(raw.sandboxPolicy ?? raw.permissionMode),
     tools: restrictSubagentTools(raw.tools as string[]),
     systemPrompt: { kind: prompt.kind, text: prompt.text },
     timeoutMs: raw.timeoutMs,
@@ -113,7 +111,6 @@ export function subagentChildSessionStartOptions(
   return {
     model: config.model,
     thinkingLevel: config.thinkingLevel,
-    sandboxPolicy: config.sandboxPolicy,
     allowedToolNames: tools,
     ...(config.systemPrompt.kind === "override"
       ? { systemPromptOverride: config.systemPrompt.text }

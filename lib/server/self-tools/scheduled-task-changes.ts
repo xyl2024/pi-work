@@ -2,12 +2,6 @@ import type { ChangeKind, SchedulerCapability } from "@/lib/server/scheduler/cap
 import { SchedulerCapabilityError } from "@/lib/server/scheduler/errors";
 import { CHANGE_KINDS } from "@/lib/server/scheduler/changes";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
-import {
-  DEFAULT_SANDBOX_POLICY,
-  isApprovalPolicy,
-  isSandboxMode,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
 
 export interface PiWorkTurn {
   sessionId: string;
@@ -42,8 +36,6 @@ export interface ScheduledTaskChangeParams {
   modelId?: string;
   thinkingLevel?: string;
   toolNames?: string[];
-  sandboxMode?: string;
-  approval?: string;
   maxLifetimeMs?: number;
   timezone?: string;
   enabled?: boolean;
@@ -82,15 +74,6 @@ function capabilityErrorCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function asSandboxPolicy(params: ScheduledTaskChangeParams): SandboxPolicy | undefined {
-  if (params.sandboxMode === undefined && params.approval === undefined) return undefined;
-  const policy = {
-    mode: isSandboxMode(params.sandboxMode) ? params.sandboxMode : DEFAULT_SANDBOX_POLICY.mode,
-    approval: isApprovalPolicy(params.approval) ? params.approval : DEFAULT_SANDBOX_POLICY.approval,
-  };
-  return policy;
-}
-
 function createPayload(params: ScheduledTaskChangeParams) {
   return {
     name: params.name ?? "",
@@ -102,7 +85,6 @@ function createPayload(params: ScheduledTaskChangeParams) {
     modelId: params.modelId ?? null,
     thinkingLevel: params.thinkingLevel ?? null,
     toolNames: params.toolNames ?? null,
-    sandboxPolicy: asSandboxPolicy(params),
     maxLifetimeMs: params.maxLifetimeMs ?? null,
     timezone: params.timezone,
     notification: params.notification,
@@ -120,7 +102,6 @@ function updatePayload(params: ScheduledTaskChangeParams) {
   if (params.modelId !== undefined) patch.modelId = params.modelId;
   if (params.thinkingLevel !== undefined) patch.thinkingLevel = params.thinkingLevel;
   if (params.toolNames !== undefined) patch.toolNames = params.toolNames;
-  if (params.sandboxMode !== undefined || params.approval !== undefined) patch.sandboxPolicy = asSandboxPolicy(params);
   if (params.maxLifetimeMs !== undefined) patch.maxLifetimeMs = params.maxLifetimeMs;
   if (params.timezone !== undefined) patch.timezone = params.timezone;
   if (params.notification !== undefined) patch.notification = params.notification;
@@ -189,10 +170,7 @@ function assertChangeParams(params: ScheduledTaskChangeParams): void {
 }
 
 function changeText(kind: ChangeKind, summary: string, source: string): string {
-  const consequence =
-    kind === "create" || kind === "update"
-      ? "把这份摘要转告用户；如果其中出现「完整权限（full_access）」，必须原样复述那一行。"
-      : "把结果告诉用户一句即可。";
+  const consequence = kind === "create" || kind === "update" ? "把这份摘要转告用户。" : "把结果告诉用户一句即可。";
   return `${summary}\n\n已生效（来源 ${source}，不需要二次确认）。${consequence}`;
 }
 

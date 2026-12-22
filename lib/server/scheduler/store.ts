@@ -7,13 +7,6 @@ import { sanitizeNotification } from "@/lib/server/notifications";
 import { type SchedulerFinishedRun } from "@/lib/shared/scheduler-unread";
 import { createLogger } from "../logger";
 import type { TaskNotification } from "@/lib/shared/notifications";
-import {
-  DEFAULT_SANDBOX_POLICY,
-  parseSandboxPolicyInput,
-  parseStoredSandboxPolicy,
-  SANDBOX_POLICY_FIELD_ERROR,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
 
 const log = createLogger("scheduler-store");
 
@@ -38,7 +31,6 @@ export interface ScheduledTask {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: string[] | null;
-  sandboxPolicy: SandboxPolicy;
   maxLifetimeMs: number | null;
   timezone: string;
   notification: TaskNotification | null;
@@ -72,7 +64,6 @@ export interface CreateTaskInput {
   modelId?: string | null;
   thinkingLevel?: string | null;
   toolNames?: string[] | null;
-  sandboxPolicy?: SandboxPolicy;
   maxLifetimeMs?: number | null;
   timezone?: string;
   notification?: TaskNotification | null;
@@ -90,7 +81,6 @@ export interface UpdateTaskInput {
   modelId?: string | null;
   thinkingLevel?: string | null;
   toolNames?: string[] | null;
-  sandboxPolicy?: SandboxPolicy;
   maxLifetimeMs?: number | null;
   timezone?: string;
   notification?: TaskNotification | null;
@@ -194,14 +184,6 @@ function validateToolNames(raw: unknown): string[] | null {
   throw new SchedulerValidationError("toolNames", "toolNames must be an array or null");
 }
 
-function validateSandboxPolicy(raw: unknown): SandboxPolicy {
-  const policy = parseSandboxPolicyInput(raw);
-  if (!policy) {
-    throw new SchedulerValidationError("sandboxPolicy", SANDBOX_POLICY_FIELD_ERROR);
-  }
-  return policy;
-}
-
 function validateTimezone(raw: unknown): string {
   if (raw === undefined || raw === null || raw === "") return "UTC";
   if (typeof raw !== "string") throw new SchedulerValidationError("timezone", "timezone must be a string");
@@ -235,18 +217,15 @@ export interface ExecutionConfigValues {
   modelId: string | null;
   thinkingLevel: string | null;
   toolNames: string[] | null;
-  sandboxPolicy: SandboxPolicy | null;
 }
 
 export function validateExecutionConfig(raw: unknown): ExecutionConfigValues {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new SchedulerValidationError("executionConfig", "executionConfig must be an object");
   }
-  const { model, toolNames, sandboxPolicy, permissionMode, thinkingLevel } = raw as {
+  const { model, toolNames, thinkingLevel } = raw as {
     model?: unknown;
     toolNames?: unknown;
-    sandboxPolicy?: unknown;
-    permissionMode?: unknown;
     thinkingLevel?: unknown;
   };
   let provider: string | null = null;
@@ -270,10 +249,6 @@ export function validateExecutionConfig(raw: unknown): ExecutionConfigValues {
     modelId,
     thinkingLevel: validateOptionalString("thinkingLevel", thinkingLevel),
     toolNames: validateToolNames(toolNames),
-    sandboxPolicy:
-      (sandboxPolicy ?? permissionMode) === undefined || (sandboxPolicy ?? permissionMode) === null
-        ? null
-        : validateSandboxPolicy(sandboxPolicy ?? permissionMode),
   };
 }
 
@@ -305,8 +280,6 @@ interface Row {
   model_id: string | null;
   thinking_level: string | null;
   tool_names: string | null;
-  sandbox_policy: string | null;
-  permission_mode: string | null;
   max_lifetime_ms: number | null;
   timezone: string | null;
   notification: string | null;
@@ -357,7 +330,6 @@ function rowToTask(row: Row): ScheduledTask {
     modelId: row.model_id,
     thinkingLevel: row.thinking_level,
     toolNames: parseToolNames(row.tool_names),
-    sandboxPolicy: parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode),
     maxLifetimeMs: row.max_lifetime_ms,
     timezone,
     notification: parseNotification(row.notification),
@@ -427,8 +399,6 @@ export function createTask(input: CreateTaskInput): ScheduledTask {
   const modelId = validateOptionalString("modelId", input.modelId);
   const thinkingLevel = validateOptionalString("thinkingLevel", input.thinkingLevel);
   const toolNames = validateToolNames(input.toolNames);
-  const sandboxPolicy =
-    input.sandboxPolicy === undefined ? { ...DEFAULT_SANDBOX_POLICY } : validateSandboxPolicy(input.sandboxPolicy);
   const maxLifetimeMs = validateMaxLifetimeMs(input.maxLifetimeMs);
   const timezone = validateTimezone(input.timezone);
   const notification = validateNotification(input.notification);
@@ -440,8 +410,8 @@ export function createTask(input: CreateTaskInput): ScheduledTask {
     .prepare(
       `INSERT INTO scheduled_tasks
         (id, name, cron, cwd, prompt, enabled, provider, model_id, thinking_level, tool_names,
-         sandbox_policy, max_lifetime_ms, timezone, notification, source, created_at, updated_at, last_run_at, next_run_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+         max_lifetime_ms, timezone, notification, source, created_at, updated_at, last_run_at, next_run_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
     )
     .run(
       id,
@@ -454,7 +424,6 @@ export function createTask(input: CreateTaskInput): ScheduledTask {
       modelId,
       thinkingLevel,
       toolNames ? JSON.stringify(toolNames) : null,
-      JSON.stringify(sandboxPolicy),
       maxLifetimeMs,
       timezone,
       notification ? JSON.stringify(notification) : null,
@@ -483,7 +452,6 @@ export function updateTask(input: UpdateTaskInput): ScheduledTask {
   if (input.thinkingLevel !== undefined)
     patch.thinkingLevel = validateOptionalString("thinkingLevel", input.thinkingLevel);
   if (input.toolNames !== undefined) patch.toolNames = validateToolNames(input.toolNames);
-  if (input.sandboxPolicy !== undefined) patch.sandboxPolicy = validateSandboxPolicy(input.sandboxPolicy);
   if (input.maxLifetimeMs !== undefined) patch.maxLifetimeMs = validateMaxLifetimeMs(input.maxLifetimeMs);
   if (input.timezone !== undefined) patch.timezone = validateTimezone(input.timezone);
   if (input.notification !== undefined) patch.notification = validateNotification(input.notification);
@@ -496,7 +464,7 @@ export function updateTask(input: UpdateTaskInput): ScheduledTask {
       `UPDATE scheduled_tasks SET
         name = ?, cron = ?, cwd = ?, prompt = ?, enabled = ?,
         provider = ?, model_id = ?, thinking_level = ?, tool_names = ?,
-        sandbox_policy = ?, max_lifetime_ms = ?, timezone = ?, notification = ?,
+        max_lifetime_ms = ?, timezone = ?, notification = ?,
         updated_at = ?, next_run_at = ?
        WHERE id = ?`,
     )
@@ -510,7 +478,6 @@ export function updateTask(input: UpdateTaskInput): ScheduledTask {
       merged.modelId,
       merged.thinkingLevel,
       merged.toolNames ? JSON.stringify(merged.toolNames) : null,
-      JSON.stringify(merged.sandboxPolicy),
       merged.maxLifetimeMs,
       merged.timezone,
       merged.notification ? JSON.stringify(merged.notification) : null,
@@ -635,16 +602,12 @@ export function getRun(runId: string): TaskRun | null {
 export function recordRunStart(taskId: string): TaskRun {
   const id = newId();
   const startedAt = Date.now();
-  const task = getSchedulerDb()
-    .prepare("SELECT sandbox_policy, permission_mode FROM scheduled_tasks WHERE id = ?")
-    .get(taskId) as { sandbox_policy: string | null; permission_mode: string | null } | undefined;
-  const policy = parseStoredSandboxPolicy(task?.sandbox_policy ?? task?.permission_mode);
   getSchedulerDb()
     .prepare(
-      `INSERT INTO task_runs (id, task_id, started_at, status, sandbox_policy)
-       VALUES (?, ?, ?, 'running', ?)`,
+      `INSERT INTO task_runs (id, task_id, started_at, status)
+       VALUES (?, ?, ?, 'running')`,
     )
-    .run(id, taskId, startedAt, JSON.stringify(policy));
+    .run(id, taskId, startedAt);
   notifyStatus("global");
   return {
     id,
@@ -678,36 +641,16 @@ export function recordRunEnd(runId: string, input: RecordRunEndInput): TaskRun {
   return getRun(runId)!;
 }
 
-export function listRunSessionSandboxPolicies(): Record<string, SandboxPolicy> {
-  if (!hasSchedulerStore()) return {};
+export function listScheduledRunSessionIds(): Set<string> {
+  if (!hasSchedulerStore()) return new Set();
   const rows = getSchedulerDb()
-    .prepare(
-      `SELECT session_id, sandbox_policy, permission_mode
-         FROM task_runs
-        WHERE session_id IS NOT NULL
-        ORDER BY started_at ASC`,
-    )
-    .all() as Array<{
-    session_id: string;
-    sandbox_policy: string | null;
-    permission_mode: string | null;
-  }>;
-  const policies: Record<string, SandboxPolicy> = {};
-  for (const row of rows) {
-    policies[row.session_id] = parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode);
-  }
-  return policies;
+    .prepare("SELECT DISTINCT session_id FROM task_runs WHERE session_id IS NOT NULL")
+    .all() as Array<{ session_id: string }>;
+  return new Set(rows.map((row) => row.session_id));
 }
 
-export function getRunSessionSandboxPolicy(sessionId: string): SandboxPolicy | null {
-  if (!hasSchedulerStore()) return null;
-  const row = getSchedulerDb()
-    .prepare(
-      `SELECT sandbox_policy, permission_mode
-         FROM task_runs
-        WHERE session_id = ?
-        ORDER BY started_at DESC LIMIT 1`,
-    )
-    .get(sessionId) as { sandbox_policy: string | null; permission_mode: string | null } | undefined;
-  return row ? parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode) : null;
+export function isScheduledRunSession(sessionId: string): boolean {
+  if (!hasSchedulerStore()) return false;
+  const row = getSchedulerDb().prepare("SELECT 1 AS found FROM task_runs WHERE session_id = ? LIMIT 1").get(sessionId);
+  return row !== undefined;
 }

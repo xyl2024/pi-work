@@ -6,13 +6,6 @@ import { useI18n } from "@/hooks/useI18n";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
-  APPROVAL_POLICIES,
-  DEFAULT_SANDBOX_POLICY,
-  SANDBOX_MODES,
-  SANDBOX_MODE_LABEL,
-  type SandboxPolicy,
-} from "@/lib/shared/sandbox-policy";
-import {
   DEFAULT_SUBAGENT_BOT,
   DEFAULT_SUBAGENT_TIMEOUT_MS,
   MAX_SUBAGENT_TIMEOUT_MS,
@@ -38,7 +31,6 @@ interface Draft {
   tools: string[];
   model: { provider: string; modelId: string } | null;
   thinkingLevel: SubagentThinkingLevel;
-  sandboxPolicy: SandboxPolicy;
   bot: SubagentBotAppearance;
   timeoutMinutes: string;
 }
@@ -53,7 +45,6 @@ function draftFromProfile(profile: SubagentProfile | null): Draft {
       tools: [...SUBAGENT_DEFAULT_TOOL_IDS, "bash", "powershell"],
       model: null,
       thinkingLevel: "off",
-      sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
       bot: { ...DEFAULT_SUBAGENT_BOT },
       timeoutMinutes: String(Math.round(DEFAULT_SUBAGENT_TIMEOUT_MS / 60_000)),
     };
@@ -66,7 +57,6 @@ function draftFromProfile(profile: SubagentProfile | null): Draft {
     tools: [...profile.tools],
     model: profile.model ? { ...profile.model } : null,
     thinkingLevel: profile.thinkingLevel,
-    sandboxPolicy: profile.sandboxPolicy,
     bot: { ...profile.bot, parts: [...profile.bot.parts], accessories: [...profile.bot.accessories] },
     timeoutMinutes: String(Math.round(profile.timeoutMs / 60_000)),
   };
@@ -140,7 +130,6 @@ export function SubagentEditor({
         tools: draft.tools,
         model: draft.model,
         thinkingLevel: draft.thinkingLevel,
-        sandboxPolicy: draft.sandboxPolicy,
         bot: draft.bot,
         timeoutMs,
       };
@@ -279,33 +268,6 @@ export function SubagentEditor({
               />
             </Field>
           </div>
-
-          <Field label={t("Sandbox mode")}>
-            <Select
-              value={draft.sandboxPolicy.mode}
-              required
-              options={SANDBOX_MODES.map((mode) => ({ value: mode, label: t(SANDBOX_MODE_LABEL[mode]) }))}
-              onChange={(mode) => {
-                const next = SANDBOX_MODES.find((candidate) => candidate === mode);
-                if (next) patch({ sandboxPolicy: { ...draft.sandboxPolicy, mode: next } });
-              }}
-            />
-          </Field>
-
-          <Field label={t("Approval")}>
-            <Select
-              value={draft.sandboxPolicy.approval}
-              required
-              options={[
-                { value: "ask", label: t("Ask before approving") },
-                { value: "never", label: t("Never ask") },
-              ]}
-              onChange={(approval) => {
-                const next = APPROVAL_POLICIES.find((candidate) => candidate === approval);
-                if (next) patch({ sandboxPolicy: { ...draft.sandboxPolicy, approval: next } });
-              }}
-            />
-          </Field>
 
           <Field label={t("System prompt")}>
             <Check

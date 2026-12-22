@@ -57,7 +57,6 @@ describe("system prompt batch labels", () => {
       ["guidelines", "加载规则"],
       ["pi-docs", "加载 Pi 文档"],
       ["append-system", "APPEND_SYSTEM.md"],
-      ["sandbox", "沙箱"],
       ["visual-replies", "界面卡片"],
       ["session-tools", "会话工具"],
       ["memory", "记忆"],
@@ -80,12 +79,12 @@ describe("system prompt batch labels", () => {
   });
 
   it("uses inject, update and remove titles for each batch status", () => {
-    expect(systemPromptBatchTitle(batch("sandbox"), zh)).toBe("注入系统提示词 沙箱");
-    expect(systemPromptBatchTitle(batch("sandbox", { segment: segment("sandbox", { status: "updated" }) }), zh)).toBe(
-      "更新系统提示词 沙箱",
+    expect(systemPromptBatchTitle(batch("memory"), zh)).toBe("注入系统提示词 记忆");
+    expect(systemPromptBatchTitle(batch("memory", { segment: segment("memory", { status: "updated" }) }), zh)).toBe(
+      "更新系统提示词 记忆",
     );
-    expect(systemPromptBatchTitle(batch("sandbox", { segment: segment("sandbox", { status: "removed" }) }), zh)).toBe(
-      "移除系统提示词 沙箱",
+    expect(systemPromptBatchTitle(batch("memory", { segment: segment("memory", { status: "removed" }) }), zh)).toBe(
+      "移除系统提示词 记忆",
     );
     expect(systemPromptBatchTitle(batch("role"), en)).toBe("Inject system prompt Role");
   });
@@ -96,15 +95,15 @@ describe("system prompt batch replay data", () => {
     const data = buildSystemPromptChangeEntryData(
       "default",
       false,
-      [segment("sandbox", { status: "updated" }), segment("memory", { status: "removed" })],
+      [segment("role", { status: "updated" }), segment("memory", { status: "removed" })],
       "FULL PROMPT",
-      { sandbox: "NEW SANDBOX", memory: "OLD MEMORY" },
+      { role: "NEW ROLE", memory: "OLD MEMORY" },
     );
 
     const batches = systemPromptBatchesFromChange(change(data));
 
     expect(batches.map((item) => [item.id, item.text, item.segment.status])).toEqual([
-      ["e1:sandbox", "NEW SANDBOX", "updated"],
+      ["e1:role", "NEW ROLE", "updated"],
       ["e1:memory", "OLD MEMORY", "removed"],
     ]);
     expect(batches.every((item) => item.beforeMessageEntryId === "m2")).toBe(true);

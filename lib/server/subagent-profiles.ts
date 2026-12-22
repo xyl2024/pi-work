@@ -1,10 +1,3 @@
-import {
-  DEFAULT_SANDBOX_POLICY,
-  parseStoredSandboxPolicy,
-  readSandboxPolicyChoice,
-  SANDBOX_POLICY_FIELD_ERROR,
-  type SandboxPolicy,
-} from "../shared/sandbox-policy";
 import { getSubagentDb } from "./subagent-store";
 import { subagentTools } from "./subagent-tools";
 import {
@@ -62,7 +55,6 @@ export const BUILTIN_SUBAGENT_SEEDS: readonly SubagentProfileInput[] = [
     tools: [...subagentTools(process.platform)],
     model: null,
     thinkingLevel: "off",
-    sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
     bot: { ...DEFAULT_SUBAGENT_BOT, stateKey: "searching", shapeId: "blob" },
     timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
   },
@@ -73,7 +65,6 @@ export const BUILTIN_SUBAGENT_SEEDS: readonly SubagentProfileInput[] = [
     tools: [...subagentTools(process.platform)],
     model: null,
     thinkingLevel: "off",
-    sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
     bot: { ...DEFAULT_SUBAGENT_BOT, stateKey: "thinking", shapeId: "pebble" },
     timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
   },
@@ -85,7 +76,6 @@ export const BUILTIN_SUBAGENT_SEEDS: readonly SubagentProfileInput[] = [
     tools: [...SUBAGENT_IMPLEMENTER_TOOL_IDS],
     model: null,
     thinkingLevel: "off",
-    sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
     bot: { ...DEFAULT_SUBAGENT_BOT, stateKey: "working", shapeId: "blob" },
     timeoutMs: DEFAULT_SUBAGENT_TIMEOUT_MS,
   },
@@ -110,8 +100,6 @@ interface ProfileRow {
   model_provider: string | null;
   model_id: string | null;
   thinking_level: string;
-  sandbox_policy: string | null;
-  permission_mode: string | null;
   bot: string;
   timeout_ms: number;
   builtin: number;
@@ -171,7 +159,6 @@ function rowToProfile(row: ProfileRow): SubagentProfile {
     tools: parseTools(row.tools),
     model: row.model_provider && row.model_id ? { provider: row.model_provider, modelId: row.model_id } : null,
     thinkingLevel,
-    sandboxPolicy: parseStoredSandboxPolicy(row.sandbox_policy ?? row.permission_mode),
     bot: parseBot(row.bot),
     timeoutMs: row.timeout_ms,
     builtin: row.builtin === 1,
@@ -265,12 +252,6 @@ export function normalizeSubagentProfileInput(raw: unknown): NormalizedSubagentP
           return "off" as const;
         })();
 
-  const read = readSandboxPolicyChoice(obj);
-  if (read.kind === "invalid") {
-    throw new SubagentProfileError(SANDBOX_POLICY_FIELD_ERROR);
-  }
-  const sandboxPolicy: SandboxPolicy = read.kind === "ok" ? read.policy : { ...DEFAULT_SANDBOX_POLICY };
-
   const timeoutMs =
     obj.timeoutMs === undefined
       ? DEFAULT_SUBAGENT_TIMEOUT_MS
@@ -291,7 +272,6 @@ export function normalizeSubagentProfileInput(raw: unknown): NormalizedSubagentP
     tools,
     model,
     thinkingLevel,
-    sandboxPolicy,
     bot: normalizeBot(obj.bot),
     timeoutMs,
   };
@@ -305,10 +285,10 @@ function seedBuiltinsIfEmpty(): void {
     const insert = db.prepare(`
       INSERT OR IGNORE INTO subagent_profiles
         (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
-         thinking_level, sandbox_policy, bot, timeout_ms, builtin, created_at, updated_at)
+         thinking_level, bot, timeout_ms, builtin, created_at, updated_at)
       VALUES
         (@name, @description, @systemPrompt, @inheritSystemPrompt, @tools, NULL, NULL,
-         @thinkingLevel, @sandboxPolicy, @bot, @timeoutMs, 1, @now, @now)
+         @thinkingLevel, @bot, @timeoutMs, 1, @now, @now)
     `);
     const now = Date.now();
     const count = (db.prepare("SELECT COUNT(*) AS count FROM subagent_profiles").get() as { count: number }).count;
@@ -325,7 +305,6 @@ function seedBuiltinsIfEmpty(): void {
           inheritSystemPrompt: seed.inheritSystemPrompt ? 1 : 0,
           tools: JSON.stringify(seed.tools),
           thinkingLevel: seed.thinkingLevel,
-          sandboxPolicy: JSON.stringify(seed.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
           bot: JSON.stringify(seed.bot),
           timeoutMs: seed.timeoutMs,
           now,
@@ -374,10 +353,10 @@ export function createSubagentProfile(input: SubagentProfileInput): SubagentProf
       `
     INSERT INTO subagent_profiles
       (name, description, system_prompt, inherit_system_prompt, tools, model_provider, model_id,
-       thinking_level, sandbox_policy, bot, timeout_ms, builtin, created_at, updated_at)
+       thinking_level, bot, timeout_ms, builtin, created_at, updated_at)
     VALUES
       (@name, @description, @systemPrompt, @inheritSystemPrompt, @tools, @modelProvider, @modelId,
-       @thinkingLevel, @sandboxPolicy, @bot, @timeoutMs, 0, @now, @now)
+       @thinkingLevel, @bot, @timeoutMs, 0, @now, @now)
   `,
     )
     .run({
@@ -389,7 +368,6 @@ export function createSubagentProfile(input: SubagentProfileInput): SubagentProf
       modelProvider: input.model?.provider ?? null,
       modelId: input.model?.modelId ?? null,
       thinkingLevel: input.thinkingLevel,
-      sandboxPolicy: JSON.stringify(input.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
       bot: JSON.stringify(input.bot),
       timeoutMs: input.timeoutMs,
       now,
@@ -413,7 +391,6 @@ export function updateSubagentProfile(input: SubagentProfileInput): SubagentProf
         model_provider = @modelProvider,
         model_id = @modelId,
         thinking_level = @thinkingLevel,
-        sandbox_policy = @sandboxPolicy,
         bot = @bot,
         timeout_ms = @timeoutMs,
         updated_at = @now
@@ -429,7 +406,6 @@ export function updateSubagentProfile(input: SubagentProfileInput): SubagentProf
       modelProvider: input.model?.provider ?? null,
       modelId: input.model?.modelId ?? null,
       thinkingLevel: input.thinkingLevel,
-      sandboxPolicy: JSON.stringify(input.sandboxPolicy ?? DEFAULT_SANDBOX_POLICY),
       bot: JSON.stringify(input.bot),
       timeoutMs: input.timeoutMs,
       now: Date.now(),

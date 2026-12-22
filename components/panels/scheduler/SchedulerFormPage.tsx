@@ -15,13 +15,7 @@ import {
   updateSchedulerForm,
   useSchedulerPanel,
 } from "@/lib/client/scheduler-panel";
-import {
-  Field,
-  SchedulerModelSelect,
-  SchedulerSandboxPolicySelect,
-  SchedulerThinkingSelect,
-  SchedulerToolsSelect,
-} from "./SchedulerFormFields";
+import { Field, SchedulerModelSelect, SchedulerThinkingSelect, SchedulerToolsSelect } from "./SchedulerFormFields";
 import { inputMonoStyle, inputStyle, sectionTitleStyle, textareaStyle } from "@/components/scheduler/styles";
 import { listTimezones, parseMaxLifetimeMinutes, RUNNER_DEFAULT_MAX_LIFETIME_MS } from "@/lib/shared/scheduler-form";
 import { resolveSchedulerFormLayout } from "@/lib/shared/scheduler-form-layout";
@@ -177,7 +171,6 @@ export function SchedulerFormPage() {
           }
         }}
       />
-      <SchedulerSandboxPolicySelect value={form.sandboxPolicy} update={update} />
     </Section>
   );
 

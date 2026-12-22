@@ -3,13 +3,11 @@ import type { ContextUsage } from "@/lib/shared/session-runtime-state";
 import type { SessionEvent, SessionEventMessage } from "@/lib/shared/session-events";
 import type { SessionRuntime } from "@/lib/shared/session-runtime";
 import type { ToolInfo } from "@/lib/shared/types";
-import type { GateOutcome, PermissionGateRequest } from "@/lib/server/interaction-gates";
 import type { AskUserQuestion } from "@/lib/shared/ask-user-questions-tool-types";
 import type { SubagentTaskConfigSnapshot } from "@/lib/shared/subagent";
 import { getBackgroundShellJobs } from "@/lib/server/background-shell-jobs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { readSessionSandboxPolicy } from "@/lib/server/session-sandbox-policy";
 import { createSubagentTaskManager, setSubagentTaskManagerForTests } from "@/lib/server/subagent-tasks";
 import { createChildSessionFactory, createFakeTimers, createScriptedRunner } from "./subagent-runtime";
 
@@ -24,7 +22,6 @@ export interface SessionRuntimeProbe {
   setContextUsage(usage: ContextUsage | undefined): void;
   actions(): string[];
   activeToolNames(): string[];
-  openPermissionGate(request: PermissionGateRequest): Promise<GateOutcome>;
   askQuestion(toolCallId: string, questions: AskUserQuestion[]): void;
 }
 
@@ -46,27 +43,6 @@ const QUESTION = {
   ],
 };
 
-const SECOND_QUESTION = {
-  question: "Which channels get it first?",
-  header: "Channels",
-  multiSelect: true,
-  required: false,
-  options: [
-    { label: "Desktop", description: "the app", recommended: { reason: "most used" } },
-    { label: "H5", description: "the phone browser" },
-  ],
-};
-
-function gateRequest(toolCallId: string): PermissionGateRequest {
-  return {
-    toolCallId,
-    kind: "escalation",
-    command: "make -C /opt/toolchain",
-    targetMode: "full-access",
-    justification: "the toolchain lives outside the project",
-  };
-}
-
 function agentStart(): SessionEvent {
   return { type: "agent_start" };
 }
@@ -85,7 +61,6 @@ function subagentConfig(): SubagentTaskConfigSnapshot {
     cwd: "/tmp/work",
     model: { provider: "provider-1", modelId: "model-1" },
     thinkingLevel: "low",
-    sandboxPolicy: { mode: "full-access", approval: "never" },
     tools: ["read"],
     systemPrompt: { kind: "prefix", text: "Explore only." },
     timeoutMs: 60_000,
@@ -332,57 +307,6 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       expect(runtime.toolSelection).toBe("all");
     });
 
-    it("has no pending gates when nothing is waiting for the user", async () => {
-      const { runtime } = await take();
-      expect(runtime.snapshotPendingGates()).toEqual([]);
-    });
-
-    it("reports no pending gates after destroy", async () => {
-      const { runtime } = await take();
-      runtime.destroy();
-      expect(runtime.snapshotPendingGates()).toEqual([]);
-    });
-
-    it("carries an escalation gate from the request to the decision", async () => {
-      const probe = await take();
-      const received: SessionEvent[] = [];
-      probe.runtime.onEvent((event) => received.push(event));
-      const outcome = probe.openPermissionGate(gateRequest("call-1"));
-      const request = {
-        type: "permission_request",
-        toolCallId: "call-1",
-        command: "make -C /opt/toolchain",
-        targetMode: "full-access",
-        justification: "the toolchain lives outside the project",
-      };
-      expect(received).toEqual([request]);
-      expect(probe.runtime.snapshotPendingGates()).toEqual([request]);
-
-      await expect(
-        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "rejected" }),
-      ).resolves.toEqual({ resolved: true });
-      await expect(outcome).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
-      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
-    });
-
-    it("posts a question as a card without holding the runtime open", async () => {
-      const probe = await take();
-      const received: SessionEvent[] = [];
-      probe.runtime.onEvent((event) => received.push(event));
-
-      probe.askQuestion("ask-1", [QUESTION, SECOND_QUESTION]);
-
-      expect(received).toEqual([
-        {
-          type: "ask_user_questions_request",
-          toolCallId: "ask-1",
-          questions: [QUESTION, SECOND_QUESTION],
-          ts: expect.any(Number),
-        },
-      ]);
-      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
-    });
-
     it("turns a submitted answer into an ordinary user message", async () => {
       const probe = await take();
       probe.askQuestion("ask-1", [QUESTION]);
@@ -416,64 +340,6 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
           answers: [{ questionIndex: 0, selectedLabels: ["Hold"], otherText: null }],
         }),
       ).rejects.toThrow(/already/i);
-    });
-
-    it("asks again for the same rule, because an approval only lasts one call", async () => {
-      const probe = await take();
-      const received: SessionEvent[] = [];
-      probe.runtime.onEvent((event) => received.push(event));
-      const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
-      await expect(first).resolves.toEqual({ decision: "allow", scope: "once" });
-
-      const second = probe.openPermissionGate(gateRequest("call-2"));
-      expect(received.filter((event) => event.type === "permission_request")).toHaveLength(2);
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "rejected" });
-      await expect(second).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
-    });
-
-    it("settles a decision outside the closed set as a denial", async () => {
-      const probe = await take();
-      const outcome = probe.openPermissionGate(gateRequest("call-1"));
-
-      await expect(
-        probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allow_once" }),
-      ).resolves.toEqual({ resolved: true });
-
-      const settled = await outcome;
-      expect(settled.decision).toBe("deny");
-      expect(settled.decision === "deny" && settled.reason).not.toBe("Denied by user");
-      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
-    });
-
-    it("denies the permissions that were still waiting when they are invalidated", async () => {
-      const probe = await take();
-      const outcome = probe.openPermissionGate(gateRequest("call-1"));
-      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-
-      probe.runtime.gates.invalidatePermissions();
-      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
-      await probe.runtime.send({ type: "get_state" });
-      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
-    });
-
-    it("keeps a pending permission open until the runtime settles it", async () => {
-      const probe = await take();
-      const outcome = probe.openPermissionGate(gateRequest("call-late"));
-      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-
-      probe.runtime.gates.invalidatePermissions();
-      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
-    });
-
-    it("denies the gates of a destroyed runtime instead of leaving them waiting", async () => {
-      const probe = await take();
-      const outcome = probe.openPermissionGate(gateRequest("call-9"));
-      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-
-      probe.runtime.destroy();
-      await expect(outcome).resolves.toMatchObject({ decision: "deny" });
-      expect(probe.runtime.snapshotPendingGates()).toEqual([]);
     });
 
     it("counts a handed-off background job as background work", async () => {
@@ -606,20 +472,6 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       });
     });
 
-    it("keeps an active codemode-exposure tool across a sandbox mode change", async () => {
-      const probe = await take({
-        tools: [
-          { name: "bash", description: "run a command", parameters: {}, exposure: "model-only" },
-          { name: "lazy_worker", description: "runs scripts", parameters: {}, exposure: "codemode" },
-        ],
-        activeToolNames: ["bash", "lazy_worker"],
-      });
-
-      await probe.runtime.send({ type: "set_sandbox_mode", mode: "full-access" });
-
-      expect(probe.activeToolNames()).toEqual(["bash", "lazy_worker"]);
-    });
-
     it("keeps an active deferred tool across a tree jump", async () => {
       const probe = await take({
         tools: [
@@ -696,28 +548,6 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       expect(probe.activeToolNames()).toEqual(["read", "mcp__notes__create"]);
     });
 
-    it("switches the sandbox mode, announces it and persists it", async () => {
-      const { runtime } = await take();
-      const received: SessionEvent[] = [];
-      runtime.onEvent((event) => received.push(event));
-      await expect(runtime.send({ type: "set_sandbox_mode", mode: "full-access" })).resolves.toEqual({
-        policy: { mode: "full-access", approval: "ask" },
-      });
-      expect(runtime.sandboxPolicy.mode).toBe("full-access");
-      expect(received).toContainEqual({
-        type: "sandbox_policy_changed",
-        policy: { mode: "full-access", approval: "ask" },
-      });
-      expect(readSessionSandboxPolicy(runtime.sessionId).mode).toBe("full-access");
-    });
-
-    it("refuses a sandbox mode it does not know", async () => {
-      const { runtime } = await take();
-      await expect(runtime.send({ type: "set_sandbox_mode", mode: "yolo" })).rejects.toThrow(
-        "Unknown sandbox mode: yolo",
-      );
-    });
-
     it("compacts the conversation on demand", async () => {
       const { runtime } = await take();
       await expect(runtime.send({ type: "compact" })).resolves.toEqual({
@@ -766,21 +596,6 @@ export function runSessionRuntimeContractTests(name: string, factory: SessionRun
       runtime.emitTreeUpdate();
       await settle(() => received.length > 0);
       expect(received).toEqual([{ type: "session_tree_update", tree: [], leafId: null }]);
-    });
-
-    it("keeps a waiting gate open across a sandbox mode change, with no approval carried over", async () => {
-      const probe = await take();
-      const first = probe.openPermissionGate(gateRequest("call-1"));
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-1", decision: "allowed_once" });
-      await expect(first).resolves.toEqual({ decision: "allow", scope: "once" });
-
-      const pending = probe.openPermissionGate(gateRequest("call-2"));
-      await probe.runtime.send({ type: "set_sandbox_mode", mode: "full-access" });
-      await Promise.resolve();
-      expect(probe.runtime.snapshotPendingGates()).toHaveLength(1);
-
-      await probe.runtime.send({ type: "permission_decision", toolCallId: "call-2", decision: "rejected" });
-      await expect(pending).resolves.toEqual({ decision: "deny", reason: "Denied by user" });
     });
   });
 }

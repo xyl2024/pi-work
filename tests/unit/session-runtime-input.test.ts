@@ -45,23 +45,11 @@ describe("client snapshot input", () => {
     expect(next.state.contextComposition).toBeNull();
   });
 
-  it("adopts the session's sandbox policy from the snapshot", () => {
+  it("adopts an unattended session's background flag", () => {
     const next = snapshot(createSessionRuntimeState(), {
       type: "client_snapshot",
-      snapshot: { running: false, state: { sandboxPolicy: { mode: "full-access", approval: "never" } } },
+      snapshot: { running: false, state: { background: true } },
     });
-    expect(next.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
-  });
-
-  it("adopts an unattended session's policy and background flag", () => {
-    const next = snapshot(createSessionRuntimeState(), {
-      type: "client_snapshot",
-      snapshot: {
-        running: false,
-        state: { sandboxPolicy: { mode: "read-only", approval: "ask" }, background: true },
-      },
-    });
-    expect(next.state.sandboxPolicy).toEqual({ mode: "read-only", approval: "ask" });
     expect(next.state.isBackgroundSession).toBe(true);
   });
 
@@ -69,13 +57,9 @@ describe("client snapshot input", () => {
     const background = createSessionRuntimeState({ isBackgroundSession: true });
     const next = snapshot(background, {
       type: "client_snapshot",
-      snapshot: {
-        running: false,
-        state: { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, background: false },
-      },
+      snapshot: { running: false, state: { background: false } },
     });
     expect(next.state.isBackgroundSession).toBe(false);
-    expect(next.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
   });
 
   it("adopts the execution ownership a snapshot reports", () => {
@@ -96,23 +80,6 @@ describe("client snapshot input", () => {
       snapshot: { running: false, state: {} },
     });
     expect(untouched.state.executionOwnership).toBe("session");
-  });
-
-  it("never reads a malformed sandbox policy as full access", () => {
-    const plain = snapshot(createSessionRuntimeState(), {
-      type: "client_snapshot",
-      snapshot: { running: false, state: { sandboxPolicy: { mode: "yolo" } as never } },
-    });
-    expect(plain.state.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
-
-    const kept = snapshot(
-      patchSessionRuntimeState(createSessionRuntimeState(), "sandboxPolicy", {
-        mode: "full-access",
-        approval: "never",
-      }),
-      { type: "client_snapshot", snapshot: { running: false, state: {} } },
-    );
-    expect(kept.state.sandboxPolicy).toEqual({ mode: "full-access", approval: "never" });
   });
 
   it("returns the system prompt as an effect, not state, and ignores a snapshot tool set", () => {

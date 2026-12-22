@@ -97,7 +97,6 @@ const PROMPT_FOCUS_TARGETS: Record<SystemPromptSegmentId, string> = {
   role: "append",
   override: "base",
   "append-system": "append",
-  sandbox: "append",
   "session-tools": "append",
   "visual-replies": "append",
 };

@@ -5,7 +5,6 @@ import { validateWorkspaceId, WorkspaceError } from "@/lib/server/channels/works
 import { channelExecutionChanges, encodeChannelConfigChange } from "@/lib/shared/channel-config-change";
 import {
   channelExecutionConfigOf,
-  isChannelSandboxOption,
   isThinkingLevelOption,
   parseChannelToolSelection,
 } from "@/lib/shared/channel-execution-config";
@@ -66,11 +65,6 @@ export async function POST(req: Request, { params }: Params) {
     const toolNames = parseChannelToolSelection(body.toolNames);
     if (!toolNames) return badRequest("invalid_tool_names");
     patch.toolNames = toolNames;
-  }
-
-  if ("sandboxPolicy" in body) {
-    if (!isChannelSandboxOption(body.sandboxPolicy)) return badRequest("invalid_sandbox_policy");
-    patch.sandboxPolicy = { mode: body.sandboxPolicy.mode, approval: body.sandboxPolicy.approval };
   }
 
   const channel = updateChannel(channelId, patch);

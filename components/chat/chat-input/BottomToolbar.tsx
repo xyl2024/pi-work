@@ -22,8 +22,6 @@ import type { VoiceInputPhase } from "@/lib/shared/voice-input";
 import { chatInputMetrics } from "./metrics";
 import { useToolbarLayout } from "./hooks/useToolbarLayout";
 import { NewSessionNotifyPicker } from "../chat-window/NewSessionNotifyPicker";
-import { SandboxPolicySelect } from "../../sandbox/SandboxPolicySelect";
-import { DEFAULT_SANDBOX_POLICY, type SandboxMode, type SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ComposerPicker as ComposerPickerStore } from "@/lib/client/composer-picker";
 import type { SlashResource } from "@/lib/shared/slash-commands";
 import type { ContextUsage, SessionStats } from "@/hooks/sessionUiStore";
@@ -63,9 +61,6 @@ export interface BottomToolbarProps {
   contextUsage: ContextUsage | null;
   contextComposition: ContextComposition | null;
   sessionStats: SessionStats;
-
-  sandboxPolicy?: SandboxPolicy;
-  onSandboxModeChange?: (mode: SandboxMode) => void;
 
   thinkingLevel?: ThinkingLevelOption;
   onThinkingLevelChange?: (level: ThinkingLevelOption) => void;
@@ -108,13 +103,10 @@ export function BottomToolbar(props: BottomToolbarProps) {
     contextUsage,
     sessionStats,
     contextComposition,
-    sandboxPolicy,
-    onSandboxModeChange,
     thinkingLevel,
     onThinkingLevelChange,
     availableThinkingLevels,
     thinkingLevelMap,
-    executionReadOnly = false,
     showNotifyPicker = false,
     notifyChannelId = null,
     onNotifyChannelChange,
@@ -184,8 +176,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
     currentThinkingMapped != null && currentThinkingMapped !== currentThinkingLevel
       ? currentThinkingMapped
       : currentThinkingLevel;
-
-  const effectivePolicy = sandboxPolicy ?? DEFAULT_SANDBOX_POLICY;
 
   const { containerRef, layout, width } = useToolbarLayout();
 
@@ -365,15 +355,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
             availableThinkingLevels={availableThinkingLevels}
             thinkingLevelMap={thinkingLevelMap}
             labelVisible={showThinkingLabel}
-          />
-        )}
-        {onSandboxModeChange && (
-          <SandboxPolicySelect
-            value={effectivePolicy}
-            modeOnly
-            readOnly={executionReadOnly}
-            readOnlyReason={executionReadOnly ? t("channels.executionReadOnly") : undefined}
-            onChange={(policy) => onSandboxModeChange(policy.mode)}
           />
         )}
         {showNotifyPicker && onNotifyChannelChange && (

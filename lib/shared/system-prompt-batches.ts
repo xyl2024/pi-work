@@ -26,7 +26,6 @@ const BATCH_LABEL_KEYS: Record<string, string> = {
   "pi-docs": "Load Pi docs",
   "append-system": "APPEND_SYSTEM.md",
   append: "Append",
-  sandbox: "Sandbox",
   "visual-replies": "Interface cards",
   "session-tools": "Session tools",
   memory: "Memory",

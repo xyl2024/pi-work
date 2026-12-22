@@ -32,7 +32,6 @@ describe("h5 surface route", () => {
     const cwd = "/work/demo";
     const slug = slugFor(cwd);
     saveH5Config(cwd, {
-      sandboxPolicy: { mode: "workspace-write", approval: "ask" },
       allowedModels: [{ provider: "anthropic", modelId: "claude" }],
       thinkingLevel: "low",
       toolNames: ["read"],
@@ -63,7 +62,6 @@ describe("h5 surface route", () => {
         dragDrop: false,
       },
       session: {
-        sandboxPolicy: { mode: "workspace-write", approval: "ask" },
         allowedModels: [{ provider: "anthropic", modelId: "claude" }],
         thinkingLevel: "low",
       },
@@ -78,7 +76,6 @@ describe("h5 surface route", () => {
     });
 
     const body = await res.json();
-    expect(body.session.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "ask" });
     expect(body.session.allowedModels).toBeNull();
     expect(body.session.thinkingLevel).toBeNull();
   });

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   startRpcSession: vi.fn(),
   resolveSessionPath: vi.fn(),
   openSubagentChildSession: vi.fn(),
-  resolveSessionSandboxPolicy: vi.fn(),
+  resolveBackgroundSessionIdentity: vi.fn(),
   readSessionHeader: vi.fn(),
   getChannel: vi.fn(),
   readModelCatalog: vi.fn(),
@@ -37,8 +37,8 @@ vi.mock("@/lib/server/agent-host/supervisor", () => ({
   getAgentHostSupervisor: () => mocks.supervisor,
 }));
 
-vi.mock("@/lib/server/session-permission-visibility", () => ({
-  resolveSessionSandboxPolicy: mocks.resolveSessionSandboxPolicy,
+vi.mock("@/lib/server/session-identity", () => ({
+  resolveBackgroundSessionIdentity: mocks.resolveBackgroundSessionIdentity,
 }));
 
 vi.mock("@/lib/server/channels", () => ({
@@ -55,9 +55,7 @@ function stubRuntime(sessionId: string): SessionRuntime {
   return {
     sessionId,
     sessionFile: `/sessions/${sessionId}.jsonl`,
-    gates: { invalidatePermissions: () => {} },
     toolSelection: "all",
-    sandboxPolicy: { mode: "workspace-write", approval: "ask" },
     executionOwnership: "session",
     isBackgroundSession: false,
     model: null,
@@ -77,7 +75,6 @@ function stubRuntime(sessionId: string): SessionRuntime {
     emitTreeUpdate: () => {},
     onEvent: () => () => {},
     onDestroy: () => () => {},
-    snapshotPendingGates: () => [],
     send: async () => null,
     destroy: () => {},
   };
@@ -111,10 +108,7 @@ beforeEach(() => {
   mocks.openSubagentChildSession.mockResolvedValue(null);
   mocks.resolveSessionPath.mockResolvedValue("/sessions/child.jsonl");
   mocks.readSessionHeader.mockReturnValue({ cwd: "/work" });
-  mocks.resolveSessionSandboxPolicy.mockReturnValue({
-    policy: { mode: "workspace-write", approval: "ask" },
-    background: false,
-  });
+  mocks.resolveBackgroundSessionIdentity.mockReturnValue({ subagentTask: null, scheduled: false });
   mocks.startRpcSession.mockResolvedValue({ session: { source: "user" } });
   mocks.getChannel.mockReturnValue(null);
   mocks.readModelCatalog.mockResolvedValue({
@@ -150,12 +144,9 @@ describe("opening a session for runtime in process", () => {
     expect(mocks.startRpcSession).not.toHaveBeenCalled();
   });
 
-  it("starts a background session with its recorded tier", async () => {
+  it("starts a background session as scheduled", async () => {
     const started = { source: "scheduled" };
-    mocks.resolveSessionSandboxPolicy.mockReturnValue({
-      policy: { mode: "full-access", approval: "never" },
-      background: true,
-    });
+    mocks.resolveBackgroundSessionIdentity.mockReturnValue({ subagentTask: null, scheduled: true });
     mocks.startRpcSession.mockResolvedValue({ session: started });
 
     await expect(openSessionForRuntime("scheduled")).resolves.toBe(started);
@@ -165,11 +156,11 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "scheduled",
-      { sandboxPolicy: { mode: "full-access", approval: "never" } },
+      {},
     );
   });
 
-  it("starts a foreground session without a background tier", async () => {
+  it("starts a foreground session as user", async () => {
     await openSessionForRuntime("foreground");
     expect(mocks.startRpcSession).toHaveBeenCalledWith(
       "foreground",
@@ -177,7 +168,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "user",
-      { sandboxPolicy: { mode: "workspace-write", approval: "ask" } },
+      {},
     );
   });
 
@@ -190,7 +181,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "user",
-      { sandboxPolicy: { mode: "workspace-write", approval: "ask" } },
+      {},
     );
   });
 
@@ -203,7 +194,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       undefined,
       "user",
-      { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
+      { assistant: true },
     );
   });
 
@@ -212,18 +203,17 @@ describe("opening a session for runtime in process", () => {
 
     await openSessionForRuntime("channel-1");
 
-    expect(mocks.resolveSessionSandboxPolicy).not.toHaveBeenCalled();
     expect(mocks.startRpcSession).toHaveBeenCalledWith(
       "channel-1",
       "/sessions/child.jsonl",
       "/work",
       "all",
       "channel",
-      { executionOwnership: "caller", sandboxPolicy: { mode: "workspace-write", approval: "never" } },
+      { executionOwnership: "caller" },
     );
   });
 
-  it("reopens a channel session with the channel's tools and sandbox", async () => {
+  it("reopens a channel session with the channel's tools", async () => {
     mocks.readSessionHeader.mockReturnValue({ cwd: "/work", source: "channel", channelId: "chan-1" });
     mocks.getChannel.mockReturnValue({
       id: "chan-1",
@@ -232,7 +222,6 @@ describe("opening a session for runtime in process", () => {
       modelId: "claude-sonnet",
       thinkingLevel: "high",
       toolNames: ["bash", "read"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
 
     await openSessionForRuntime("channel-1");
@@ -246,7 +235,6 @@ describe("opening a session for runtime in process", () => {
       "channel",
       {
         executionOwnership: "caller",
-        sandboxPolicy: { mode: "full-access", approval: "never" },
         model: { provider: "anthropic", modelId: "claude-sonnet" },
         thinkingLevel: "high",
       },
@@ -264,7 +252,7 @@ describe("opening a session for runtime in process", () => {
       "/work",
       "all",
       "channel",
-      { executionOwnership: "caller", sandboxPolicy: { mode: "workspace-write", approval: "never" } },
+      { executionOwnership: "caller" },
     );
   });
 
@@ -277,7 +265,6 @@ describe("opening a session for runtime in process", () => {
       modelId: "gone-model",
       thinkingLevel: "high",
       toolNames: "all",
-      sandboxPolicy: { mode: "workspace-write", approval: "never" },
     });
 
     await openSessionForRuntime("channel-1");
@@ -290,7 +277,6 @@ describe("opening a session for runtime in process", () => {
       "channel",
       {
         executionOwnership: "caller",
-        sandboxPolicy: { mode: "workspace-write", approval: "never" },
         thinkingLevel: "high",
       },
     );
@@ -336,7 +322,7 @@ describe("opening a session for runtime in the agent host", () => {
         sessionFile: "/sessions/child.jsonl",
         cwd: "/work",
         source: "user",
-        options: { sandboxPolicy: { mode: "workspace-write", approval: "ask" }, assistant: true },
+        options: { assistant: true },
       },
     ]);
   });
@@ -385,7 +371,6 @@ describe("starting a session runtime for an entry", () => {
       cwd: "/work",
       toolNames: "all",
       source: "scheduled",
-      options: { permissionMode: "auto_deny" },
     });
 
     expect(wired.requests).toEqual([
@@ -395,7 +380,6 @@ describe("starting a session runtime for an entry", () => {
         cwd: "/work",
         toolNames: "all",
         source: "scheduled",
-        options: { permissionMode: "auto_deny" },
       },
     ]);
     expect(started.realSessionId).toBe("__turn__1");
@@ -448,7 +432,6 @@ describe("starting a session runtime for an entry", () => {
       cwd: "/work",
       toolNames: "all",
       source: "scheduled",
-      options: { permissionMode: "full_access" },
     });
 
     expect(mocks.startRpcSession).toHaveBeenCalledWith(
@@ -457,7 +440,7 @@ describe("starting a session runtime for an entry", () => {
       "/work",
       "all",
       "scheduled",
-      { permissionMode: "full_access" },
+      {},
     );
     expect(started.realSessionId).toBe("real-7");
     expect(started.runtime).toBe(runtime);

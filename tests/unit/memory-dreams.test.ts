@@ -126,7 +126,6 @@ function harness(options: {
     store,
     listSessions: async () => sessions,
     runSession,
-    readOnlyRoots: () => ["/agent/sessions"],
     pidAlive: () => false,
     ...(options.limits ? { limits: options.limits } : {}),
   });
@@ -188,19 +187,6 @@ describe("memory dreaming", () => {
     expect(prompt).toContain("stale.md");
     expect(prompt).toContain("guess.md");
     expect(prompt).not.toContain("fresh.md");
-  });
-
-  it("lets the session write notes and the archive, keeping sessions and the lock read-only", async () => {
-    const h = harness({});
-    seedNote(h.dir, "bottleneck.md", draft());
-
-    h.manager.start();
-    await h.manager.idle();
-
-    const roots = h.requests[0].sandboxPolicy.roots;
-    expect(roots?.writable).toEqual([join(h.dir, "notes"), join(h.dir, "notes", "_archive"), join(h.dir, "dreams")]);
-    expect(roots?.readOnly).toContain(join(h.dir, ".dream.lock"));
-    expect(roots?.readOnly).toContain("/agent/sessions");
   });
 
   it("refuses a second dream while one is running", async () => {

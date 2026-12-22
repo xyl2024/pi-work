@@ -15,7 +15,7 @@ const LOOK_UP_BEFORE_GUESSING_GUIDELINE =
   "Pick a model from list_models, a working directory from list_workspaces and tool names from list_tools instead of guessing; list_tools starts a probe session, so call it only when tool names are actually needed.";
 
 const DINGTALK_SHARED_GUIDELINES: readonly string[] = [
-  "Do DingTalk work only through the DingTalk platform capabilities; never build `dws` commands in bash — the capabilities own the CLI contract, and the bash sandbox cannot refresh the dws token.",
+  "Do DingTalk work only through the DingTalk platform capabilities; never build `dws` commands in bash — the capabilities own the CLI contract, and the bash tool cannot refresh the dws token.",
   "Creating groups, removing members, DING reminders and AI cards are not supported in this release: say so plainly instead of trying a command.",
   "When a lookup returns more than one candidate, list them with their ids and let the user choose; never pick one yourself and never invent an id.",
   "If this session's tool set does not include the DingTalk capabilities, say that this session has no DingTalk ability instead of making a result up.",
@@ -157,7 +157,6 @@ export const PI_WORK_TOOL_PROMPT_CONTRIBUTIONS: Readonly<Record<string, ToolProm
       "A scheduled-task change is one `change_scheduled_task` call: it validates and writes in the same step, so never ask the user for a confirmation the request did not require.",
       "When a scheduled-task request is missing something you cannot infer (schedule, working directory, prompt, name), ask the user instead of filling it in yourself.",
       "After every scheduled-task change, relay the returned summary — one line per fact, never compressed into a sentence — so the user sees what was actually written.",
-      "Whenever the summary carries full_access, repeat its sentence in your reply: that task runs tool calls, writes and shell commands with no human confirmation.",
       LOOK_UP_BEFORE_GUESSING_GUIDELINE,
       "Set `notification` only for a channel that list_channels reports, passing the channel id and a recipient it listed; without one the run has nowhere to deliver.",
     ],

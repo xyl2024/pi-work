@@ -5,7 +5,6 @@ import { useI18n } from "@/hooks/useI18n";
 import { listToolsForCwd } from "@/lib/client/agent-client";
 import { fetchSchedulerModelMeta } from "@/lib/client/scheduler-io";
 import {
-  ExecutionSandboxPolicySelect,
   ExecutionModelWhitelistSelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
@@ -94,10 +93,6 @@ export function H5ConfigSection({
             toolNames: selection === "all" ? availableTools.map((tool) => tool.name) : selection,
           })
         }
-      />
-      <ExecutionSandboxPolicySelect
-        value={config.sandboxPolicy}
-        onChange={(sandboxPolicy) => onChange({ ...config, sandboxPolicy })}
       />
       <ExecutionThinkingSelect
         value={{

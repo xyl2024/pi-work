@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHANNEL_SANDBOX_OPTIONS,
   channelExecutionConfigOf,
   defaultChannelExecutionConfig,
-  isChannelSandboxOption,
   normalizeChannelExecutionConfig,
   parseChannelToolSelection,
   readStoredToolSelection,
   type ChannelExecutionConfig,
 } from "@/lib/shared/channel-execution-config";
-import { sameSandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
 
 function record(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
@@ -23,7 +20,6 @@ function record(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
     modelId: null,
     thinkingLevel: null,
     toolNames: "all",
-    sandboxPolicy: { mode: "workspace-write", approval: "never" },
     currentSessionId: null,
     syncBuf: "",
     accountId: null,
@@ -33,42 +29,6 @@ function record(overrides: Partial<ChannelRecord> = {}): ChannelRecord {
     ...overrides,
   };
 }
-
-describe("channel sandbox options", () => {
-  it("offers exactly full access and auto-deny", () => {
-    expect(CHANNEL_SANDBOX_OPTIONS.map((option) => option.value)).toEqual([
-      { mode: "full-access", approval: "never" },
-      { mode: "workspace-write", approval: "never" },
-    ]);
-  });
-
-  it("labels each option for the sandbox control", () => {
-    expect(CHANNEL_SANDBOX_OPTIONS.map((option) => option.labelKey)).toEqual([
-      "channels.sandboxFullAccess",
-      "channels.sandboxAutoDeny",
-    ]);
-  });
-
-  it("accepts only the two channel options", () => {
-    expect(isChannelSandboxOption({ mode: "full-access", approval: "never" })).toBe(true);
-    expect(isChannelSandboxOption({ mode: "workspace-write", approval: "never" })).toBe(true);
-    expect(isChannelSandboxOption({ mode: "workspace-write", approval: "ask" })).toBe(false);
-    expect(isChannelSandboxOption({ mode: "read-only", approval: "never" })).toBe(false);
-    expect(isChannelSandboxOption("full-access")).toBe(false);
-  });
-
-  it("compares policies with the shared sandbox policy rule", () => {
-    expect(
-      sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "full-access", approval: "never" }),
-    ).toBe(true);
-    expect(
-      sameSandboxPolicy({ mode: "full-access", approval: "never" }, { mode: "workspace-write", approval: "never" }),
-    ).toBe(false);
-    expect(
-      sameSandboxPolicy({ mode: "workspace-write", approval: "ask" }, { mode: "workspace-write", approval: "never" }),
-    ).toBe(false);
-  });
-});
 
 describe("channel execution config of a record", () => {
   it("carries the five execution fields from the channel record", () => {
@@ -80,7 +40,6 @@ describe("channel execution config of a record", () => {
           modelId: "claude-x",
           thinkingLevel: "high",
           toolNames: ["bash", "read"],
-          sandboxPolicy: { mode: "full-access", approval: "never" },
         }),
       ),
     ).toEqual({
@@ -89,7 +48,6 @@ describe("channel execution config of a record", () => {
       modelId: "claude-x",
       thinkingLevel: "high",
       toolNames: ["bash", "read"],
-      sandboxPolicy: { mode: "full-access", approval: "never" },
     });
   });
 
@@ -100,7 +58,6 @@ describe("channel execution config of a record", () => {
       modelId: null,
       thinkingLevel: null,
       toolNames: "all",
-      sandboxPolicy: { mode: "workspace-write", approval: "never" },
     });
   });
 });
@@ -129,7 +86,6 @@ describe("normalizeChannelExecutionConfig", () => {
         modelId: "claude-x",
         thinkingLevel: "medium",
         toolNames: ["bash", "read"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
       }),
       {
         models: MODELS,
@@ -146,7 +102,6 @@ describe("normalizeChannelExecutionConfig", () => {
         modelId: "claude-x",
         thinkingLevel: "medium",
         toolNames: ["bash", "read"],
-        sandboxPolicy: { mode: "full-access", approval: "never" },
       }),
     );
   });
@@ -227,23 +182,12 @@ describe("normalizeChannelExecutionConfig", () => {
     expect(normalizeChannelExecutionConfig(config({ toolNames: ["gone"] }), {}).effective.toolNames).toEqual(["gone"]);
   });
 
-  it("falls back to auto-deny when the sandbox value is not one of the two channel options", () => {
-    const result = normalizeChannelExecutionConfig(
-      config({ sandboxPolicy: { mode: "workspace-write", approval: "ask" } }),
-      {},
-    );
-
-    expect(result.effective.sandboxPolicy).toEqual({ mode: "workspace-write", approval: "never" });
-    expect(result.notes).toEqual([{ field: "sandboxPolicy", used: "workspace-write/never" }]);
-  });
-
   it("collects a note per degraded field without touching the input config", () => {
     const input = config({
       modelProvider: "anthropic",
       modelId: "claude-gone",
       thinkingLevel: "max",
       toolNames: ["gone"],
-      sandboxPolicy: { mode: "read-only", approval: "never" },
     });
     const snapshot = JSON.parse(JSON.stringify(input));
 
@@ -254,7 +198,7 @@ describe("normalizeChannelExecutionConfig", () => {
       toolNames: ["bash"],
     });
 
-    expect(result.notes.map((note) => note.field)).toEqual(["model", "thinkingLevel", "toolNames", "sandboxPolicy"]);
+    expect(result.notes.map((note) => note.field)).toEqual(["model", "thinkingLevel", "toolNames"]);
     expect(input).toEqual(snapshot);
   });
 

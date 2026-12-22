@@ -5,15 +5,12 @@ import { useI18n } from "@/hooks/useI18n";
 import {
   ExecutionFieldShell,
   ExecutionModelSelect,
-  ExecutionSandboxPolicySelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
 import type { ChannelExecutionPatch } from "@/lib/client/channels-io";
-import { sameSandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ChannelRecord } from "@/lib/shared/channels/types";
 import {
-  CHANNEL_SANDBOX_OPTIONS,
   channelExecutionConfigOf,
   normalizeChannelExecutionConfig,
   type ChannelExecutionAvailability,
@@ -69,17 +66,11 @@ export function ChannelExecutionConfig({
       : {}),
     ...(!toolsLoading && !toolsError ? { toolNames: availableTools.map((tool) => tool.name) } : {}),
   };
-  const { effective, notes } = normalizeChannelExecutionConfig(channelExecutionConfigOf(channel), availability);
-  const sandboxLabel = (policy: typeof effective.sandboxPolicy) =>
-    t(
-      CHANNEL_SANDBOX_OPTIONS.find((option) => sameSandboxPolicy(option.value, policy))?.labelKey ??
-        "channels.sandboxAutoDeny",
-    );
+  const { notes } = normalizeChannelExecutionConfig(channelExecutionConfigOf(channel), availability);
   const usedLabel = (note: ChannelExecutionConfigNote): string => {
     if (note.field === "model") return defaultModelName ?? note.used ?? t("channels.configDefaultUnknown");
     if (note.field === "thinkingLevel") return note.used || t("channels.configDefaultUnknown");
-    if (note.field === "toolNames") return note.used || t("No tools");
-    return sandboxLabel(effective.sandboxPolicy);
+    return note.used || t("No tools");
   };
   const hints = new Map(notes.map((note) => [note.field, t("channels.configInvalid", { value: usedLabel(note) })]));
   const model = {
@@ -117,12 +108,6 @@ export function ChannelExecutionConfig({
         emptyLabel={followingDefault}
         hint={hints.get("thinkingLevel")}
         onChange={(thinkingLevel) => onChange({ thinkingLevel })}
-      />
-      <ExecutionSandboxPolicySelect
-        value={channel.sandboxPolicy}
-        options={CHANNEL_SANDBOX_OPTIONS}
-        hint={hints.get("sandboxPolicy")}
-        onChange={(sandboxPolicy) => onChange({ sandboxPolicy })}
       />
       <ExecutionToolsSelect
         toolSelection={channel.toolNames}

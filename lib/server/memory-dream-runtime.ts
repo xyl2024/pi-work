@@ -1,6 +1,6 @@
 import { dataPath } from "./data-dir";
 import { createMemoryDreamManager, type MemoryDreamManager } from "./memory-dreams";
-import { createMemoryDreamSessionLauncher, memoryDreamSessionDirs } from "./memory-dream-session";
+import { createMemoryDreamSessionLauncher } from "./memory-dream-session";
 import { memoryDreamStore } from "./memory-dream-store";
 import { listSessionsFromIndex } from "./sessions/index-store";
 import { MEMORY_DIR_NAME } from "@/lib/shared/memory-note";
@@ -29,7 +29,6 @@ export function getMemoryDreamManager(): MemoryDreamManager {
     store: memoryDreamStore(),
     listSessions: listMemoryDreamSessions,
     runSession: createMemoryDreamSessionLauncher(),
-    readOnlyRoots: memoryDreamSessionDirs,
   });
   return globalThis.__piMemoryDreamManager;
 }

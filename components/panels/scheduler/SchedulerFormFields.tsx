@@ -4,13 +4,11 @@ import type { ReactNode } from "react";
 import {
   ExecutionFieldShell,
   ExecutionModelSelect,
-  ExecutionSandboxPolicySelect,
   ExecutionThinkingSelect,
   ExecutionToolsSelect,
 } from "@/components/execution-config/ExecutionConfigControls";
 import type { SchedulerModelMeta, SchedulerTaskForm } from "@/lib/shared/scheduler";
 import type { ToolInfo } from "@/lib/shared/types";
-import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 
 export function Field({
   label,
@@ -119,14 +117,4 @@ export function SchedulerToolsSelect({
       onChange={(selection) => update({ toolSelection: selection })}
     />
   );
-}
-
-export function SchedulerSandboxPolicySelect({
-  value,
-  update,
-}: {
-  value: SandboxPolicy;
-  update: (partial: Partial<SchedulerTaskForm>) => void;
-}) {
-  return <ExecutionSandboxPolicySelect value={value} onChange={(sandboxPolicy) => update({ sandboxPolicy })} />;
 }

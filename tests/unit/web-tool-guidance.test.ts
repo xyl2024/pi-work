@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { webFetchTool, webSearchTool } from "@/lib/server/web-tools";
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { WEB_FETCH_PROMPT_GUIDELINES, WEB_SEARCH_PROMPT_GUIDELINES } from "@/lib/shared/web-tools";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 describe("web tool prompt guidance", () => {
   it("ships each guidance set on its deferred tool definition", () => {
@@ -26,7 +25,6 @@ describe("web tool prompt guidance", () => {
       {
         cwd: "/work/project",
         toolNames: ["read", "bash", "web_search", "web_fetch"],
-        sandboxPolicy: sandboxPolicyIn("read-only"),
         memoryBlock: null,
         visualReplies: false,
         language: "en",

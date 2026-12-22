@@ -1,7 +1,6 @@
 import type { AgentMessage } from "@/lib/shared/types";
 import {
   sessionSourceCanSend,
-  type SessionPermissionDecision,
   type SessionSource,
   type SessionSourceModelRef,
   type SessionSourceState,
@@ -25,8 +24,7 @@ import type { H5Surface } from "@/lib/shared/h5-surface";
 import { THINKING_LEVEL_ORDER, type ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { H5ModelOption, ModelRef } from "@/lib/shared/h5-config";
 import { userMessageHistoryOf } from "@/lib/shared/message-content";
-import { createH5ChatHttpAdapter, H5RequestError, type H5ChatStatus, type H5PermissionDecision } from "./h5-chat-store";
-import { createPermissionCardTimer } from "./permission-card-timer";
+import { createH5ChatHttpAdapter, type H5ChatStatus } from "./h5-chat-store";
 import { readH5ModelPreference, writeH5ModelPreference } from "./h5-model-preference";
 import {
   endStreaming,
@@ -61,7 +59,6 @@ export interface H5SessionPort {
   prompt(text: string): Promise<void>;
   abort(): Promise<void>;
   setModel(model: ModelRef): Promise<void>;
-  resolvePermission(toolCallId: string, decision: H5PermissionDecision): Promise<boolean>;
   subscribeEvents(onFrame: (frame: H5SessionFrame) => void): () => void;
 }
 
@@ -72,7 +69,6 @@ export interface H5SessionSource extends SessionSource {
   dismissBlockage(): void;
   notice(): H5NoticeKind | null;
   dismissNotice(): void;
-  denyPendingPermission(): void;
   dispose(): void;
 }
 
@@ -123,13 +119,6 @@ function mergeTranscript(disk: readonly AgentMessage[], live: readonly AgentMess
   return merged;
 }
 
-interface PendingPermission {
-  toolCallId: string;
-  command: string;
-  targetMode?: string;
-  justification?: string;
-}
-
 export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   const handles = {
     scrollContainer: { current: null as HTMLDivElement | null },
@@ -140,7 +129,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
 
   const initialRuntime = (): SessionRuntimeState =>
     createSessionRuntimeState({
-      sandboxPolicy: port.surface.session.sandboxPolicy,
       thinkingLevel: h5ThinkingLevelOf(port.surface),
     });
 
@@ -155,7 +143,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   let endedDismissed = false;
   let bindError: string | null = null;
   let notice: H5NoticeKind | null = null;
-  let pending: PendingPermission | null = null;
   let queuedFollowUps = 0;
   let model: SessionSourceModelRef | null = null;
   let modelList: H5ModelOption[] = [];
@@ -187,7 +174,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       retryInfo: runtime.retryInfo,
       queuedCount: queuedFollowUps,
       ended,
-      pendingPermission: pending,
       askUserQuestions: runtime.askUserQuestions,
       askUserQuestionAnswers: runtime.askUserQuestionAnswers,
       displayModel: model,
@@ -203,7 +189,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       modelThinkingLevels: {},
       modelThinkingLevelMaps: {},
       thinkingLevel: runtime.thinkingLevel,
-      sandboxPolicy: runtime.sandboxPolicy,
       isBackgroundSession: false,
       executionOwnership: "session",
       userMessageHistory: userMessageHistoryOf(transcript),
@@ -220,18 +205,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   const notify = (): void => {
     state = buildState();
     for (const listener of listeners) listener();
-  };
-
-  const permissionCard = createPermissionCardTimer(() => {
-    pending = null;
-    notify();
-  });
-
-  const askPermission = (request: PendingPermission): void => {
-    permissionCard.clear();
-    pending = request;
-    notice = null;
-    permissionCard.start();
   };
 
   const applyEffect = (effect: SessionEventEffect): void => {
@@ -252,14 +225,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
         endStreaming(port.streamingKey, snapshot?.role === "assistant" && snapshot.stopReason === "error");
         return;
       }
-      case "enqueue_permission_request":
-        askPermission({
-          toolCallId: effect.toolCallId,
-          command: effect.command,
-          ...(effect.targetMode ? { targetMode: effect.targetMode } : {}),
-          ...(effect.justification ? { justification: effect.justification } : {}),
-        });
-        return;
       case "reload_session_after_turn":
       case "reload_session_after_compaction":
         void reload();
@@ -272,16 +237,12 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   const handleFrame = (frame: H5SessionFrame): void => {
     if (disposed) return;
     if (frame.type === H5_CONNECTION_LOST_EVENT) {
-      if (pending !== null) notice = "connection_lost";
-      permissionCard.clear();
-      pending = null;
+      notice = "connection_lost";
       notify();
       return;
     }
     if (frame.type === H5_SESSION_ENDED_EVENT) {
       endStreaming(port.streamingKey);
-      permissionCard.clear();
-      pending = null;
       queuedFollowUps = 0;
       ended = true;
       endedDismissed = false;
@@ -379,13 +340,10 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
   };
 
   const resetConversation = (): void => {
-    const hadPending = pending !== null;
-    permissionCard.clear();
-    pending = null;
     queuedFollowUps = 0;
     endedDismissed = false;
     bindError = null;
-    notice = hadPending ? "permission_stale" : null;
+    notice = null;
     endStreaming(port.streamingKey);
     runtime = initialRuntime();
   };
@@ -460,14 +418,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       notice = null;
       notify();
     },
-    denyPendingPermission: () => {
-      const lapsed = pending;
-      if (lapsed === null) return;
-      permissionCard.clear();
-      pending = null;
-      notify();
-      void port.resolvePermission(lapsed.toolCallId, "rejected").catch(() => {});
-    },
     sendQueued: async (text) => {
       if (ended) return;
       try {
@@ -492,21 +442,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
         notify();
       }
     },
-    respondPermission: async (toolCallId: string, decision: SessionPermissionDecision) => {
-      permissionCard.clear();
-      pending = null;
-      notify();
-      try {
-        const resolved = await port.resolvePermission(toolCallId, decision);
-        if (!resolved) {
-          notice = "permission_stale";
-          notify();
-        }
-      } catch (caught) {
-        error = h5SessionErrorMessage(caught);
-        notify();
-      }
-    },
     answerAskUserQuestions: async () => {
       throw new Error("Question cards are unavailable on h5");
     },
@@ -524,7 +459,6 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
     createSession,
     dispose: () => {
       disposed = true;
-      permissionCard.clear();
       unsubscribeEvents?.();
       unsubscribeEvents = null;
       endStreaming(port.streamingKey);
@@ -670,14 +604,6 @@ export function createH5HttpSessionPort(options: H5HttpSessionPortOptions): H5Se
     async setModel(model) {
       await chat.setModel(instanceId, model);
       writeH5ModelPreference(slug, model);
-    },
-    async resolvePermission(toolCallId, decision) {
-      try {
-        return await chat.permission(instanceId, toolCallId, decision);
-      } catch (caught) {
-        if (caught instanceof H5RequestError && caught.code === "not_found") return false;
-        throw caught;
-      }
     },
     subscribeEvents(listener) {
       onFrame = listener;

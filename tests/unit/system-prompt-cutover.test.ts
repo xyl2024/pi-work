@@ -4,7 +4,6 @@ import { renderRequestSystemPrompt, type SystemPromptRequestSnapshot } from "@/l
 import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projection";
 import { PI_WORK_ROLE_PROMPT_BLOCK } from "@/lib/server/web-tool-guidance";
 import { PI_WORK_UI_TOOL_GUIDELINES } from "@/lib/shared/pi-work-ui-tool-types";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 const READ_TOOL: Tool = {
   name: "read",
@@ -34,7 +33,6 @@ function snapshot(overrides: Partial<SystemPromptRequestSnapshot> = {}): SystemP
     toolNames: ["read", "bash", "pi_work_ui"],
     skills: SKILLS,
     contextFiles: CONTEXT_FILES,
-    sandboxPolicy: sandboxPolicyIn("read-only"),
     memoryBlock: "<memory>\nfrozen digest\n</memory>",
     visualReplies: true,
     language: "en" as const,
@@ -106,14 +104,9 @@ describe("request prompt rendering across the three channels", () => {
   it("replaces initial segments with override text and appends the required pi-work blocks", () => {
     const rendered = renderRequestSystemPrompt({ channel: "override", overrideText: "USER OVERRIDE BODY" }, snapshot());
 
-    expect(rendered.segments.map((segment) => segment.id)).toEqual(["role", "override", "sandbox", "memory"]);
+    expect(rendered.segments.map((segment) => segment.id)).toEqual(["role", "override", "memory"]);
     expect(rendered.text).toBe(
-      [
-        PI_WORK_ROLE_PROMPT_BLOCK,
-        "USER OVERRIDE BODY",
-        "Sandbox mode: read-only. You can read files but cannot write, modify or delete anything.",
-        "<memory>\nfrozen digest\n</memory>",
-      ].join("\n\n"),
+      [PI_WORK_ROLE_PROMPT_BLOCK, "USER OVERRIDE BODY", "<memory>\nfrozen digest\n</memory>"].join("\n\n"),
     );
     expect(rendered.text).not.toContain(PI_WORK_UI_TOOL_GUIDELINES[0]);
     expect(rendered.text).not.toContain("<tools>");
@@ -163,7 +156,6 @@ describe("request prompt rendering across the three channels", () => {
       { channel: "prefix", prefix: "NEW PREFIX" },
       snapshot({
         toolNames: ["read"],
-        sandboxPolicy: sandboxPolicyIn("full-access"),
         memoryBlock: null,
         language: "zh",
         appendBase: [],
@@ -177,7 +169,6 @@ describe("request prompt rendering across the three channels", () => {
     expect(second.text.startsWith("NEW PREFIX\n\n")).toBe(true);
     expect(second.text).not.toContain("## bash");
     expect(second.text).not.toContain("<memory>");
-    expect(second.text).toContain("沙箱模式：完全访问");
     expect(second.text).toContain("<cwd>\n/work/project\n</cwd>");
   });
 

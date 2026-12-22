@@ -5,7 +5,6 @@ import { I18nProvider } from "@/hooks/useI18n";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import { ContextMenuProvider } from "@/components/ui/ContextMenu";
-import { PermissionProvider } from "@/hooks/usePendingPermissions";
 import { CelebrationOverlay } from "@/components/effects/CelebrationOverlay";
 
 export default function Home() {
@@ -14,14 +13,12 @@ export default function Home() {
       <I18nProvider>
         <ToastProvider>
           <ConfirmProvider>
-            <PermissionProvider>
-              <ContextMenuProvider>
-                <AuthGate>
-                  <AppShell />
-                  <CelebrationOverlay />
-                </AuthGate>
-              </ContextMenuProvider>
-            </PermissionProvider>
+            <ContextMenuProvider>
+              <AuthGate>
+                <AppShell />
+                <CelebrationOverlay />
+              </AuthGate>
+            </ContextMenuProvider>
           </ConfirmProvider>
         </ToastProvider>
       </I18nProvider>

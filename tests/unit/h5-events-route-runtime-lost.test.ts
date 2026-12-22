@@ -56,7 +56,6 @@ function stubSession(sessionId: string): StubSession {
         destroyCallbacks.add(callback);
         return () => destroyCallbacks.delete(callback);
       },
-      snapshotPendingGates: () => [],
       emitTreeUpdate: () => {},
     } as unknown as SessionRuntime,
     destroy() {

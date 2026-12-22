@@ -10,11 +10,9 @@ import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "./sessio
 import type { ExecutionOwnership } from "./session-runtime";
 import type { ContextComposition } from "./context-composition";
 import type { ThinkingLevelOption } from "./thinking-level-utils";
-import type { SandboxMode, SandboxPolicy } from "./sandbox-policy";
 import type { SessionStreamingReader } from "./streaming-snapshot";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "./ask-user-questions-tool-types";
-import type { SessionPermissionDecision } from "./permission-decisions";
 import type { LiveSystemPromptBatch } from "./system-prompt-batches";
 
 export interface SessionSourceModelRef {
@@ -36,15 +34,6 @@ export interface SessionSourceModelOption {
 export interface SessionSourceImage {
   data: string;
   mimeType: string;
-}
-
-export type { SessionPermissionDecision };
-
-export interface SessionPendingPermission {
-  toolCallId: string;
-  command: string;
-  targetMode?: string;
-  justification?: string;
 }
 
 export interface SessionSourceState {
@@ -69,7 +58,6 @@ export interface SessionSourceState {
   retryInfo: RetryInfo | null;
   queuedCount: number;
   ended: boolean;
-  pendingPermission: SessionPendingPermission | null;
   askUserQuestions: ReadonlyMap<string, AskUserQuestionsCardState>;
   askUserQuestionAnswers: ReadonlyMap<string, AskUserQuestionAnswer[]>;
   displayModel: SessionSourceModelRef | null;
@@ -81,7 +69,6 @@ export interface SessionSourceState {
   modelThinkingLevels: Record<string, string[]>;
   modelThinkingLevelMaps: Record<string, Record<string, string | null>>;
   thinkingLevel: ThinkingLevelOption;
-  sandboxPolicy: SandboxPolicy;
   isBackgroundSession: boolean;
   executionOwnership: ExecutionOwnership;
   userMessageHistory: string[];
@@ -111,11 +98,9 @@ export interface SessionSource {
   send(text: string, images?: readonly SessionSourceImage[]): Promise<boolean>;
   sendQueued(text: string, images?: readonly SessionSourceImage[]): Promise<void>;
   abort(): Promise<void>;
-  respondPermission(toolCallId: string, decision: SessionPermissionDecision): Promise<void>;
   answerAskUserQuestions?(toolCallId: string, answers: AskUserQuestionAnswer[]): Promise<void>;
   selectModel(model: SessionSourceModelRef): Promise<void>;
   selectThinkingLevel?(level: ThinkingLevelOption): Promise<void>;
-  setSandboxMode?(mode: SandboxMode): Promise<void>;
   navigate?(entryId: string | null): Promise<void>;
   compact?(): Promise<void>;
   switchSession(sessionId: string): Promise<void>;

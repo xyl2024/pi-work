@@ -15,8 +15,6 @@ import { projectSystemPromptMessages } from "@/lib/server/system-prompt/projecti
 import { renderRequestSystemPrompt } from "@/lib/server/system-prompt/request";
 import { createMemoryLinkPair } from "./support/agent-host-memory-link";
 import { createFakeAgentSession, type FakeAgentSession } from "./support/fake-agent-session";
-import { createSandbox } from "./sandbox";
-import { sandboxPolicyIn } from "./system-prompt-context";
 
 function systemHead() {
   return {
@@ -35,7 +33,6 @@ function nextRequest(injections: readonly PromptInjectionEntry[]) {
       toolNames: ["read"],
       skills: [],
       contextFiles: [],
-      sandboxPolicy: sandboxPolicyIn("read-only"),
       memoryBlock: null,
       visualReplies: false,
       language: "en",
@@ -53,7 +50,7 @@ function nextRequest(injections: readonly PromptInjectionEntry[]) {
 
 function plainWrapper(id: string, source: "user" | "scheduled" = "user") {
   const fake = createFakeAgentSession({ sessionId: id });
-  const wrapper = new AgentSessionWrapper(fake.inner, source, "/work/project", undefined, {
+  const wrapper = new AgentSessionWrapper(fake.inner, source, "/work/project", {
     background: source === "scheduled",
   });
   wrapper.start();
@@ -68,7 +65,7 @@ interface Hosted {
 
 async function hostedSession(sessionId: string, source: "user" | "scheduled" = "user"): Promise<Hosted> {
   const fake = createFakeAgentSession({ sessionId });
-  const wrapper = new AgentSessionWrapper(fake.inner, source, "/work/project", undefined, {
+  const wrapper = new AgentSessionWrapper(fake.inner, source, "/work/project", {
     background: source === "scheduled",
   });
   wrapper.start();
@@ -126,7 +123,6 @@ function hookHarness(resolveTarget: () => PromptInjectionActionTarget | null | u
 
 describe("prompt injection action over the RPC command channel", () => {
   it("registers an injection through a session command and returns its id and scope", async () => {
-    createSandbox("pi-work-injection-rpc-");
     const { wrapper } = plainWrapper("rpc-session-1");
     try {
       const outcome = await wrapper.send({
@@ -151,7 +147,6 @@ describe("prompt injection action over the RPC command channel", () => {
   });
 
   it("lists, revokes and clears through the same command channel", async () => {
-    createSandbox("pi-work-injection-rpc-list-");
     const { wrapper } = plainWrapper("rpc-session-2");
     try {
       await wrapper.send({
@@ -192,7 +187,6 @@ describe("prompt injection action over the RPC command channel", () => {
 
 describe("prompt injection from external triggers and unattended sessions", () => {
   it("applies an externally registered request injection to the next request and expires it after", async () => {
-    createSandbox("pi-work-injection-external-");
     const sessionId = "external-session-1";
     const hosted = await hostedSession(sessionId);
     try {
@@ -218,7 +212,6 @@ describe("prompt injection from external triggers and unattended sessions", () =
   });
 
   it("reaches an unattended scheduled session through the same entry point as a foreground session", async () => {
-    createSandbox("pi-work-injection-scheduled-");
     const scheduledId = "scheduled-session-1";
     const foregroundId = "foreground-session-1";
     const scheduled = await hostedSession(scheduledId, "scheduled");
@@ -253,7 +246,6 @@ describe("prompt injection from external triggers and unattended sessions", () =
   });
 
   it("keeps the registered entries scoped to the session that received the action", async () => {
-    createSandbox("pi-work-injection-isolation-");
     const firstId = "isolation-session-1";
     const secondId = "isolation-session-2";
     const first = plainWrapper(firstId);
@@ -282,7 +274,6 @@ describe("prompt injection from external triggers and unattended sessions", () =
 
 describe("prompt injection hooks inside the agent loop", () => {
   it("registers an injection from a tool result and carries it into the next request", async () => {
-    createSandbox("pi-work-injection-tool-hook-");
     const { wrapper } = plainWrapper("hook-session-1");
     try {
       const harness = hookHarness(() => wrapper.promptInjections);
@@ -312,7 +303,6 @@ describe("prompt injection hooks inside the agent loop", () => {
   });
 
   it("registers an injection at turn end and drops run scope when the agent run ends", async () => {
-    createSandbox("pi-work-injection-turn-hook-");
     const { fake, wrapper } = plainWrapper("hook-session-2");
     try {
       const harness = hookHarness(() => wrapper.promptInjections);
@@ -338,7 +328,6 @@ describe("prompt injection hooks inside the agent loop", () => {
   });
 
   it("reports hook failures without throwing into the agent loop", async () => {
-    createSandbox("pi-work-injection-hook-errors-");
     const { wrapper } = plainWrapper("hook-session-3");
     try {
       const harness = hookHarness(() => wrapper.promptInjections);
@@ -380,7 +369,6 @@ describe("prompt injection hooks inside the agent loop", () => {
   });
 
   it("leaves the session usable after a rejected hook payload", async () => {
-    createSandbox("pi-work-injection-hook-recovery-");
     const { wrapper } = plainWrapper("hook-session-4");
     try {
       const harness = hookHarness(() => wrapper.promptInjections);
@@ -409,7 +397,6 @@ describe("prompt injection hooks inside the agent loop", () => {
 
 describe("prompt injection invalid input and caller failures", () => {
   it("rejects empty text, unknown scopes and unknown actions without breaking the session", async () => {
-    createSandbox("pi-work-injection-invalid-");
     const { wrapper } = plainWrapper("invalid-session-1");
     try {
       const emptyText = await wrapper.send({
@@ -451,7 +438,6 @@ describe("prompt injection invalid input and caller failures", () => {
   });
 
   it("overwrites a duplicate id in place instead of duplicating it", async () => {
-    createSandbox("pi-work-injection-duplicate-");
     const { wrapper } = plainWrapper("duplicate-session-1");
     try {
       await wrapper.send({
@@ -482,7 +468,6 @@ describe("prompt injection invalid input and caller failures", () => {
   });
 
   it("reports missing sessions and failed session sends as outcomes instead of throwing", async () => {
-    createSandbox("pi-work-injection-unavailable-");
     expect(await promptInjectionAction("missing-session", { action: "list" })).toMatchObject({
       ok: false,
       code: "session_unavailable",
@@ -515,7 +500,6 @@ describe("prompt injection invalid input and caller failures", () => {
   });
 
   it("rejects invalid input through the server action helper without touching a session", async () => {
-    createSandbox("pi-work-injection-invalid-helper-");
     const { wrapper } = plainWrapper("invalid-helper-1");
     try {
       expect(await promptInjectionAction("invalid-helper-1", { action: "revoke", id: " " })).toMatchObject({

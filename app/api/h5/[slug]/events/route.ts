@@ -4,12 +4,7 @@ import { H5_SESSION_ENDED_EVENT } from "@/lib/shared/h5-session-frames";
 import { resolveH5ChannelBySlug } from "@/lib/server/open-api/credentials";
 import { readH5SessionMapping, touchH5SessionMapping } from "@/lib/server/open-management/h5-sessions";
 import { H5_IDLE_RELEASE_MS } from "@/lib/shared/h5-limits";
-import {
-  onH5SessionEnded,
-  releaseH5InstanceBinding,
-  rpcH5SessionPort,
-  rejectPendingH5Permissions,
-} from "@/lib/server/open-management/h5-service";
+import { onH5SessionEnded, releaseH5InstanceBinding, rpcH5SessionPort } from "@/lib/server/open-management/h5-service";
 import { releaseH5Instance, touchH5Instance } from "@/lib/server/open-management/h5-instances";
 import { getRpcSession } from "@/lib/server/session-registry";
 
@@ -67,7 +62,6 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
         releaseH5Instance(slug, instanceId);
         releaseH5InstanceBinding(slug, instanceId);
         try {
-          rejectPendingH5Permissions(session);
         } catch {}
         try {
           controller.close();
@@ -108,10 +102,6 @@ export async function GET(req: Request, { params }: RouteContext): Promise<Respo
 
       try {
         for (const event of session.snapshotLiveSystemPromptBatches?.() ?? []) encode(event);
-      } catch {}
-
-      try {
-        for (const event of session.snapshotPendingGates()) encode(event);
       } catch {}
 
       heartbeat = setInterval(() => {

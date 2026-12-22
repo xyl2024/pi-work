@@ -53,7 +53,6 @@ function fakeWrapper(
     isAlive?: boolean;
     isRunning?: boolean;
     isCompacting?: boolean;
-    pendingGates?: unknown[];
     messages?: unknown[];
     contextUsage?: { percent: number | null; contextWindow: number; tokens: number | null };
     sessionFile?: string;
@@ -64,7 +63,6 @@ function fakeWrapper(
     isRunning: () => overrides.isRunning ?? false,
     isCompacting: () => overrides.isCompacting ?? false,
     lastAssistantMessage: () => lastAssistantOf(overrides.messages ?? []),
-    snapshotPendingGates: () => overrides.pendingGates ?? [],
     getContextUsage: () => overrides.contextUsage,
     sessionFile: overrides.sessionFile ?? "/sessions/open.jsonl",
     send: vi.fn().mockResolvedValue(null),
@@ -84,7 +82,7 @@ function readMapping(): Record<string, { sessionId: string; sessionFile: string 
 }
 
 describe("rpc open api port session creation", () => {
-  it("starts a new session with the highest permissive mode and scheduled source", async () => {
+  it("starts a new session with the scheduled source", async () => {
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
     mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
@@ -96,7 +94,7 @@ describe("rpc open api port session creation", () => {
       sessionFile: "",
       cwd: "/work",
       source: "scheduled",
-      options: { sandboxPolicy: { mode: "full-access", approval: "never" } },
+      options: {},
     });
     expect(readMapping()["/work"]).toEqual({
       sessionId: "real-1",
@@ -119,7 +117,7 @@ describe("rpc open api port session creation", () => {
       sessionFile: keptFile,
       cwd: "/work",
       source: "scheduled",
-      options: { sandboxPolicy: { mode: "full-access", approval: "never" } },
+      options: {},
     });
   });
 
@@ -127,7 +125,6 @@ describe("rpc open api port session creation", () => {
     saveOpenApiExecutionConfig("/work", {
       model: { provider: "openai", modelId: "gpt-5" },
       toolNames: ["read", "edit"],
-      sandboxPolicy: { mode: "read-only", approval: "ask" },
       thinkingLevel: "high",
     });
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
@@ -142,7 +139,6 @@ describe("rpc open api port session creation", () => {
       toolNames: ["read", "edit"],
       source: "scheduled",
       options: {
-        sandboxPolicy: { mode: "read-only", approval: "ask" },
         model: { provider: "openai", modelId: "gpt-5" },
         thinkingLevel: "high",
       },
@@ -150,7 +146,7 @@ describe("rpc open api port session creation", () => {
   });
 
   it("inherits the session default for unspecified model, tools, and thinking level", async () => {
-    saveOpenApiExecutionConfig("/work", { sandboxPolicy: { mode: "read-only", approval: "ask" } });
+    saveOpenApiExecutionConfig("/work", {});
     const wrapper = fakeWrapper({ sessionFile: "/sessions/new.jsonl" });
     mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
 
@@ -161,7 +157,7 @@ describe("rpc open api port session creation", () => {
       sessionFile: "",
       cwd: "/work",
       source: "scheduled",
-      options: { sandboxPolicy: { mode: "read-only", approval: "ask" } },
+      options: {},
     });
   });
 
@@ -209,12 +205,6 @@ describe("rpc open api port session state", () => {
     mocks.startSessionRuntime.mockResolvedValue({ runtime: wrapper, realSessionId: "real-1" });
     return rpcOpenApiPort;
   }
-
-  it("reports the permission gate phase when gates are pending", async () => {
-    const wrapper = fakeWrapper({ isRunning: true, pendingGates: [{ type: "permission_request" }] });
-    const session = await portFor(wrapper).ensureSession("/work");
-    expect(session.status()).toMatchObject({ isRunning: true, phase: "permission_gate" });
-  });
 
   it("reports the compacting phase while the inner session compacts", async () => {
     const wrapper = fakeWrapper({ isRunning: true, isCompacting: true });

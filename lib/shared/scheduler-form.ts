@@ -1,6 +1,5 @@
 import { Cron } from "croner";
 import type { SchedulerTaskForm, ScheduledTask } from "./scheduler";
-import { DEFAULT_SANDBOX_POLICY } from "./sandbox-policy";
 
 export const MIN_MAX_LIFETIME_MS = 1_000;
 export const MAX_MAX_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -16,7 +15,6 @@ export const EMPTY_SCHEDULER_FORM: SchedulerTaskForm = {
   modelId: "",
   thinkingLevel: "",
   toolSelection: "all",
-  sandboxPolicy: { ...DEFAULT_SANDBOX_POLICY },
   maxLifetimeMinutes: "",
   timezone: "",
   notifyEnabled: false,
@@ -61,7 +59,6 @@ export function schedulerFormFromTask(task: ScheduledTask): SchedulerTaskForm {
     modelId: task.modelId ?? "",
     thinkingLevel: task.thinkingLevel && task.thinkingLevel !== "auto" ? task.thinkingLevel : "",
     toolSelection: task.toolNames === null ? "all" : task.toolNames,
-    sandboxPolicy: task.sandboxPolicy,
     maxLifetimeMinutes: formatMaxLifetimeForForm(task.maxLifetimeMs),
     timezone: task.timezone || browserTimezone(),
     notifyEnabled: !!notification && notification.channels.length > 0,

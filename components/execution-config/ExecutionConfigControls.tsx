@@ -5,7 +5,6 @@ import { useI18n } from "@/hooks/useI18n";
 import { AnimatedPopover } from "@/components/ui/AnimatedPopover";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "@/components/ui/icons";
 import { ModelPickerModal } from "@/components/chat/ModelPickerModal";
-import { SandboxPolicySelect, type SandboxPolicyOption } from "@/components/sandbox/SandboxPolicySelect";
 import { ToolsPickerModal } from "@/components/chat/ToolsPickerModal";
 import {
   pickClosestAvailableThinkingLevel,
@@ -15,7 +14,6 @@ import {
 import { expandToolPatterns } from "@/lib/shared/tool-selection";
 import type { SchedulerModelMeta } from "@/lib/shared/scheduler";
 import type { ToolInfo, ToolSelection } from "@/lib/shared/types";
-import type { SandboxPolicy } from "@/lib/shared/sandbox-policy";
 import type { ModelRef } from "@/lib/shared/h5-config";
 import { CheckIcon, LightbulbIcon, PuzzleIcon } from "@/components/ui/icons";
 import { fieldErrorStyle, fieldHintStyle, fieldLabelStyle } from "@/components/scheduler/styles";
@@ -361,25 +359,6 @@ export function ExecutionToolsSelect({
           onClose={() => setOpen(false)}
         />
       </div>
-    </ExecutionFieldShell>
-  );
-}
-
-export function ExecutionSandboxPolicySelect({
-  value,
-  options,
-  hint,
-  onChange,
-}: {
-  value: SandboxPolicy;
-  options?: readonly SandboxPolicyOption[];
-  hint?: string;
-  onChange: (policy: SandboxPolicy) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <ExecutionFieldShell label={t("Sandbox mode")} hint={hint}>
-      <SandboxPolicySelect variant="field" value={value} options={options} onChange={onChange} />
     </ExecutionFieldShell>
   );
 }
