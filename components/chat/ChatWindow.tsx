@@ -84,6 +84,7 @@ import {
   hasDisplayableProcessMessage,
   carriesPiWorkUiCard,
   planTurnProcessItems,
+  planRemainingAnchoredRecords,
 } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
@@ -1367,15 +1368,6 @@ function ChatWindowContent({
                             target.push(modelRetryNode(view, spacing, inStreamingViewport));
                           }
                         };
-                        const pushRemainingModelRetries = (
-                          target: React.ReactNode[],
-                          spacing: number,
-                          inStreamingViewport: boolean,
-                        ) => {
-                          for (const views of modelRetryChainsByVisible.values()) {
-                            pushModelRetryChains(target, views, spacing, inStreamingViewport);
-                          }
-                        };
                         const renderedLiveBatchIds = new Set<string>();
                         const liveBatchNode = (
                           item: LiveSystemPromptBatch,
@@ -1401,15 +1393,47 @@ function ChatWindowContent({
                             target.push(liveBatchNode(item, spacing, inStreamingViewport));
                           }
                         };
-                        const pushRemainingLiveBatches = (
+                        const unconsumedLiveBatchByVisible = () => {
+                          const byVisible = new Map<number, LiveSystemPromptBatch[]>();
+                          for (const item of liveSystemPromptBatchView.items) {
+                            if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                            const visibleIndex = timeline.visibleIndexOfSession(item.beforeMessageIndex);
+                            const bucket = byVisible.get(visibleIndex);
+                            if (bucket) bucket.push(item);
+                            else byVisible.set(visibleIndex, [item]);
+                          }
+                          return byVisible;
+                        };
+                        const pushRemainingAnchoredRecords = (
                           target: React.ReactNode[],
                           spacing: number,
                           inStreamingViewport: boolean,
                         ) => {
-                          for (const item of liveSystemPromptBatchView.items) {
-                            if (renderedLiveBatchIds.has(item.batch.id)) continue;
-                            renderedLiveBatchIds.add(item.batch.id);
-                            target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                          const liveByVisible = unconsumedLiveBatchByVisible();
+                          const retryAnchors: number[] = [];
+                          for (const [visibleIndex, views] of modelRetryChainsByVisible) {
+                            if (views.some((view) => !renderedModelRetryKeys.has(view.key)))
+                              retryAnchors.push(visibleIndex);
+                          }
+                          for (const record of planRemainingAnchoredRecords({
+                            windowStartVisibleIndex,
+                            retryAnchors,
+                            liveBatchAnchors: [...liveByVisible.keys()],
+                          })) {
+                            if (record.kind === "live_batch") {
+                              for (const item of liveByVisible.get(record.anchorIndex) ?? []) {
+                                if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                                renderedLiveBatchIds.add(item.batch.id);
+                                target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                              }
+                            } else {
+                              pushModelRetryChains(
+                                target,
+                                modelRetryChainsByVisible.get(record.anchorIndex) ?? [],
+                                spacing,
+                                inStreamingViewport,
+                              );
+                            }
                           }
                         };
                         const pushSystemPromptRecords = (
@@ -1806,12 +1830,11 @@ function ChatWindowContent({
 
                           idx = endIdx;
                         }
-                        pushRemainingModelRetries(
+                        pushRemainingAnchoredRecords(
                           liveTurnActive ? streamingRendered : rendered,
                           liveTurnActive ? 8 : 16,
                           liveTurnActive,
                         );
-                        pushRemainingLiveBatches(liveTurnActive ? streamingRendered : rendered, 8, liveTurnActive);
                         return (
                           <>
                             {rendered}

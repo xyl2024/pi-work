@@ -2,7 +2,7 @@ import type { AgentMessage } from "@/lib/shared/types";
 import type { AgentPhase } from "@/hooks/useAgentSession";
 import { splitFinalAssistantBlocks } from "@/lib/shared/message-display";
 import { PI_WORK_UI_RENDER_ACTION, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
-import { planAnchorRange, type AnchorItemKind } from "@/lib/shared/chat-anchor-order";
+import { planAnchorRange, planRoundAnchors, type AnchorItemKind } from "@/lib/shared/chat-anchor-order";
 
 const FILE_PATH_ARG_KEYS = ["path", "file_path", "filePath", "notebook_path", "notebookPath"] as const;
 
@@ -135,6 +135,37 @@ export function planTurnProcessItems(input: TurnProcessPlanInput): TurnProcessIt
   }
   steps.push({ kind: "retry", index: input.finalAssistantIdx });
   return steps;
+}
+
+export interface RemainingAnchoredRecordsInput {
+  windowStartVisibleIndex: number;
+  retryAnchors: readonly number[];
+  liveBatchAnchors: readonly number[];
+}
+
+export interface RemainingAnchoredRecord {
+  kind: "live_batch" | "retry";
+  anchorIndex: number;
+}
+
+export function planRemainingAnchoredRecords(input: RemainingAnchoredRecordsInput): RemainingAnchoredRecord[] {
+  const retryAnchors = new Set(input.retryAnchors);
+  const liveBatchAnchors = new Set(input.liveBatchAnchors);
+  const plan = planRoundAnchors({
+    windowStartVisibleIndex: input.windowStartVisibleIndex,
+    anchors: [...retryAnchors, ...liveBatchAnchors],
+    availability: {
+      live_batch: (anchorIndex) => liveBatchAnchors.has(anchorIndex),
+      retry: (anchorIndex) => retryAnchors.has(anchorIndex),
+    },
+  });
+  const records: RemainingAnchoredRecord[] = [];
+  for (const item of plan.items) {
+    if (item.kind === "live_batch" || item.kind === "retry") {
+      records.push({ kind: item.kind, anchorIndex: item.anchorIndex });
+    }
+  }
+  return records;
 }
 
 export function hasDisplayableProcessMessage(msg: AgentMessage): boolean {
