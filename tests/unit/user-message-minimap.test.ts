@@ -5,9 +5,11 @@ import {
   formatUserMessageMinimapPreview,
   projectUserMessageMinimapItems,
   resolveActiveUserMessageMinimapItem,
+  resolveUserMessageMinimapOverflow,
   USER_MESSAGE_MINIMAP_PREVIEW_LIMIT,
   USER_MESSAGE_MINIMAP_READING_LINE_PX,
   USER_MESSAGE_MINIMAP_READING_LINE_RATIO,
+  userMessageMinimapCenteredScrollTop,
   userMessageMinimapReadingLine,
   type UserMessageMinimapItem,
   type UserMessageMinimapRow,
@@ -272,5 +274,88 @@ describe("resolveActiveUserMessageMinimapItem", () => {
 
     expect(resolveActiveUserMessageMinimapItem(items, reading(464, rows))).toBe(items[2]);
     expect(line(464)).toBe(560);
+  });
+});
+
+describe("resolveUserMessageMinimapOverflow", () => {
+  it("reports no overflow and no fades when the ticks fit", () => {
+    expect(resolveUserMessageMinimapOverflow({ scrollTop: 0, clientHeight: 300, scrollHeight: 300 })).toEqual({
+      overflowing: false,
+      showTopFade: false,
+      showBottomFade: false,
+    });
+    expect(resolveUserMessageMinimapOverflow({ scrollTop: 0, clientHeight: 0, scrollHeight: 0 }).overflowing).toBe(
+      false,
+    );
+  });
+
+  it("fades only the bottom edge at the top of an overflowing rail", () => {
+    expect(resolveUserMessageMinimapOverflow({ scrollTop: 0, clientHeight: 120, scrollHeight: 400 })).toEqual({
+      overflowing: true,
+      showTopFade: false,
+      showBottomFade: true,
+    });
+  });
+
+  it("fades both edges while scrolled through the middle of an overflowing rail", () => {
+    expect(resolveUserMessageMinimapOverflow({ scrollTop: 140, clientHeight: 120, scrollHeight: 400 })).toEqual({
+      overflowing: true,
+      showTopFade: true,
+      showBottomFade: true,
+    });
+  });
+
+  it("fades only the top edge at the end of an overflowing rail", () => {
+    expect(resolveUserMessageMinimapOverflow({ scrollTop: 280, clientHeight: 120, scrollHeight: 400 })).toEqual({
+      overflowing: true,
+      showTopFade: true,
+      showBottomFade: false,
+    });
+  });
+});
+
+describe("userMessageMinimapCenteredScrollTop", () => {
+  it("centers the tick in the rail viewport", () => {
+    expect(
+      userMessageMinimapCenteredScrollTop({
+        itemTop: 400,
+        itemHeight: 100,
+        clientHeight: 200,
+        scrollHeight: 4000,
+      }),
+    ).toBe(350);
+  });
+
+  it("clamps to the start of the rail", () => {
+    expect(
+      userMessageMinimapCenteredScrollTop({
+        itemTop: 0,
+        itemHeight: 8,
+        clientHeight: 200,
+        scrollHeight: 4000,
+      }),
+    ).toBe(0);
+  });
+
+  it("clamps to the end of the rail", () => {
+    expect(
+      userMessageMinimapCenteredScrollTop({
+        itemTop: 3900,
+        itemHeight: 8,
+        clientHeight: 200,
+        scrollHeight: 4000,
+      }),
+    ).toBe(3800);
+  });
+
+  it("stays at the top when the ticks fit", () => {
+    expect(
+      userMessageMinimapCenteredScrollTop({
+        itemTop: 100,
+        itemHeight: 8,
+        clientHeight: 200,
+        scrollHeight: 200,
+      }),
+    ).toBe(0);
   });
 });

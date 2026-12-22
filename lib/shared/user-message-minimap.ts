@@ -5,6 +5,7 @@ export const USER_MESSAGE_MINIMAP_MIN_ITEMS = 2;
 export const USER_MESSAGE_MINIMAP_PREVIEW_LIMIT = 80;
 export const USER_MESSAGE_MINIMAP_READING_LINE_PX = 96;
 export const USER_MESSAGE_MINIMAP_READING_LINE_RATIO = 0.25;
+export const USER_MESSAGE_MINIMAP_EDGE_EPSILON_PX = 1;
 
 export type UserMessageMinimapPreview =
   | { readonly kind: "text"; readonly text: string }
@@ -77,6 +78,41 @@ export function decideUserMessageMinimapJump(input: UserMessageMinimapJumpInput)
   if (!input.following) return "jump";
   const latest = input.items[input.items.length - 1];
   return latest !== undefined && latest.id === input.item.id ? "highlight" : "jump";
+}
+
+export interface UserMessageMinimapOverflowInput {
+  readonly scrollTop: number;
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+}
+
+export interface UserMessageMinimapOverflow {
+  readonly overflowing: boolean;
+  readonly showTopFade: boolean;
+  readonly showBottomFade: boolean;
+}
+
+export function resolveUserMessageMinimapOverflow(input: UserMessageMinimapOverflowInput): UserMessageMinimapOverflow {
+  const maxScroll = Math.max(0, input.scrollHeight - input.clientHeight);
+  const overflowing = maxScroll > USER_MESSAGE_MINIMAP_EDGE_EPSILON_PX;
+  return {
+    overflowing,
+    showTopFade: overflowing && input.scrollTop > USER_MESSAGE_MINIMAP_EDGE_EPSILON_PX,
+    showBottomFade: overflowing && input.scrollTop < maxScroll - USER_MESSAGE_MINIMAP_EDGE_EPSILON_PX,
+  };
+}
+
+export interface UserMessageMinimapCenterInput {
+  readonly itemTop: number;
+  readonly itemHeight: number;
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+}
+
+export function userMessageMinimapCenteredScrollTop(input: UserMessageMinimapCenterInput): number {
+  const maxScroll = Math.max(0, input.scrollHeight - input.clientHeight);
+  const centered = input.itemTop + input.itemHeight / 2 - input.clientHeight / 2;
+  return Math.max(0, Math.min(maxScroll, centered));
 }
 
 export function userMessageMinimapReadingLine(clientHeight: number, scrollTop: number): number {
