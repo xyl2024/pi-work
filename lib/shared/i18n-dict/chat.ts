@@ -420,4 +420,7 @@ export const chat = {
 
   "Select {name}": "选择 {name}",
   "Add {n} items": "添加 {n} 项",
+  "User message minimap": "用户消息刻度轨",
+  "Image message {turn}": "图片消息 {turn}",
+  "User message {turn}": "用户消息 {turn}",
 } as const;

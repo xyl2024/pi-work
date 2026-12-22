@@ -355,4 +355,7 @@ export const EN_TRANSLATIONS = {
   "Failed to load MCP servers": "Failed to load MCP servers",
   Run: "Run",
   "Running...": "Running...",
+  "User message minimap": "User message minimap",
+  "Image message {turn}": "Image message {turn}",
+  "User message {turn}": "User message {turn}",
 } as const;
