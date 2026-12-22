@@ -1,0 +1,22 @@
+.rail {
+  position: absolute;
+  top: 50%;
+  right: max(8px, calc((100% - 820px) / 2 - 14px));
+  transform: translateY(-50%);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ticks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.tick {
+  width: 12px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--text-dim);
+}

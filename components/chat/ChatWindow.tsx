@@ -70,6 +70,9 @@ import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool
 import LoadingState from "../ui/LoadingState";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { UserMessageMinimap } from "./UserMessageMinimap";
+import { projectUserMessageMinimapItems } from "@/lib/shared/user-message-minimap";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
 import { useOptionalConfirm } from "../ui/ConfirmDialog";
@@ -184,6 +187,7 @@ function ChatWindowContent({
   askUserQuestionsCards = true,
 }: Props) {
   const { t, locale } = useI18n();
+  const narrowLayout = useShellNarrowLayout();
   const toast = useToast();
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
@@ -523,6 +527,10 @@ function ChatWindowContent({
 
   const timeline = useMemo(
     () => buildChatTimeline({ messages, entryIds, entryTimestamps }),
+    [messages, entryIds, entryTimestamps],
+  );
+  const minimapItems = useMemo(
+    () => projectUserMessageMinimapItems({ messages, entryIds, entryTimestamps }),
     [messages, entryIds, entryTimestamps],
   );
   const messageRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -1294,6 +1302,7 @@ function ChatWindowContent({
                           return (
                             <div
                               key={key}
+                              data-entry-id={entryIds[idx]}
                               ref={(el) => {
                                 messageRefs.current[currentRefIdx] = el;
                                 if (idx === lastUserIdx) {
@@ -1778,6 +1787,12 @@ function ChatWindowContent({
                       </div>
                     )}
                   </div>
+
+                  <UserMessageMinimap
+                    items={minimapItems}
+                    ready={!loading && currentSessionId !== null}
+                    narrow={narrowLayout}
+                  />
                 </div>
               </MessageCallMetricsProvider>
             </CollapseNonceProvider>

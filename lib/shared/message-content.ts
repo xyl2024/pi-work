@@ -31,13 +31,17 @@ export function extractMessageText(message: AgentMessage): string {
   return "";
 }
 
+export function stripUserMessagePrefix(text: string): string {
+  return text.replace(/^\[(?:steer|followup)\]\s+/, "");
+}
+
 const USER_MESSAGE_HISTORY_LIMIT = 100;
 
 export function userMessageHistoryOf(messages: readonly AgentMessage[]): string[] {
   const out: string[] = [];
   for (const message of messages) {
     if (message.role !== "user") continue;
-    const text = extractMessageText(message).replace(/^\[(?:steer|followup)\]\s+/, "");
+    const text = stripUserMessagePrefix(extractMessageText(message));
     if (text.trim()) out.push(text);
   }
   return out.length > USER_MESSAGE_HISTORY_LIMIT ? out.slice(-USER_MESSAGE_HISTORY_LIMIT) : out;
