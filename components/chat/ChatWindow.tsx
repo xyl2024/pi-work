@@ -25,7 +25,12 @@ import {
   systemPromptRecordsByVisible,
 } from "@/lib/shared/chat-timeline";
 import { groupLiveModelRetries, groupModelRetries, type ModelRetry } from "@/lib/shared/model-retry";
-import { planAnchorRange, type AnchorAvailability, type AnchorItemKind } from "@/lib/shared/chat-anchor-order";
+import {
+  planAnchorRange,
+  planFinalAnswerAnchor,
+  type AnchorAvailability,
+  type AnchorItemKind,
+} from "@/lib/shared/chat-anchor-order";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
   decidePrepend,
@@ -1620,6 +1625,8 @@ function ChatWindowContent({
                           const structuralIndices = [userIdx, ...processIndices].filter((i) =>
                             isVisibleChatMessage(messages[i]),
                           );
+                          const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
+                          const finalSpacing = isCurrentTurnInProgress ? 8 : 16;
                           if (processCount > 0) {
                             const processItems: { key: string; node: React.ReactNode }[] = [];
                             const pushProcessRetries = (i: number) => {
@@ -1634,6 +1641,20 @@ function ChatWindowContent({
                             };
                             pushUserAnchorRecords(rendered, 16);
                             rendered.push(renderOne(userIdx));
+                            for (const item of planFinalAnswerAnchor({
+                              anchorIndex: finalAssistantIdx,
+                              windowStartVisibleIndex,
+                              hasProcessItems: true,
+                              availability: recordKinds,
+                            }).beforeGroup) {
+                              renderAnchoredRecords(
+                                finalTarget,
+                                item.anchorIndex,
+                                item.kind,
+                                finalSpacing,
+                                isCurrentTurnInProgress,
+                              );
+                            }
                             for (const step of planTurnProcessItems({
                               userIdx,
                               finalAssistantIdx,
@@ -1702,19 +1723,6 @@ function ChatWindowContent({
                                 );
                               }
                             }
-                            for (const item of planAnchorRange({
-                              windowStartVisibleIndex,
-                              anchors: [finalAssistantIdx],
-                              availability: { structural: recordKinds.structural },
-                            }).items) {
-                              renderAnchoredRecords(
-                                isCurrentTurnInProgress ? streamingRendered : rendered,
-                                item.anchorIndex,
-                                item.kind,
-                                isCurrentTurnInProgress ? 8 : 16,
-                                isCurrentTurnInProgress,
-                              );
-                            }
                           } else {
                             const promptItems: { key: string; node: React.ReactNode }[] = [];
                             for (let i = userIdx; i <= finalAssistantIdx; i++) {
@@ -1749,6 +1757,20 @@ function ChatWindowContent({
                             }
                             pushUserAnchorRecords(rendered, 16);
                             rendered.push(renderOne(userIdx));
+                            for (const item of planFinalAnswerAnchor({
+                              anchorIndex: finalAssistantIdx,
+                              windowStartVisibleIndex,
+                              hasProcessItems: false,
+                              availability: recordKinds,
+                            }).beforeGroup) {
+                              renderAnchoredRecords(
+                                finalTarget,
+                                item.anchorIndex,
+                                item.kind,
+                                finalSpacing,
+                                isCurrentTurnInProgress,
+                              );
+                            }
                             if (promptItems.length > 0) {
                               if (isCurrentTurnInProgress) {
                                 streamingRendered.push(
@@ -1772,31 +1794,11 @@ function ChatWindowContent({
                               }
                             }
                           }
-
-                          const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
-                          if (processCount === 0) {
-                            for (const item of planAnchorRange({
-                              windowStartVisibleIndex,
-                              anchors: [finalAssistantIdx],
-                              availability: {
-                                system_prompt: recordKinds.system_prompt,
-                                live_batch: recordKinds.live_batch,
-                              },
-                            }).items) {
-                              renderAnchoredRecords(
-                                finalTarget,
-                                item.anchorIndex,
-                                item.kind,
-                                isCurrentTurnInProgress ? 8 : 16,
-                                isCurrentTurnInProgress,
-                              );
-                            }
-                          }
                           finalTarget.push(
                             renderOne(finalAssistantIdx, {
                               keySuffix: "answer",
                               variant: isCurrentTurnInProgress ? "process" : "answer",
-                              spacing: isCurrentTurnInProgress ? 8 : 16,
+                              spacing: finalSpacing,
                               turnSummary: isCurrentTurnInProgress ? null : (turnCallSummaries.get(userIdx) ?? null),
                               onOpenFile: handleOpenFile,
                               inStreamingViewport: isCurrentTurnInProgress,

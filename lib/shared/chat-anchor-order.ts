@@ -84,6 +84,36 @@ export function planRoundAnchors(input: AnchorRangeInput): AnchorRangePlan {
   return planAnchorRange({ ...input, anchors: ordered });
 }
 
+export interface FinalAnswerAnchorInput {
+  anchorIndex: number;
+  windowStartVisibleIndex: number;
+  hasProcessItems: boolean;
+  availability: AnchorAvailability;
+}
+
+export interface FinalAnswerAnchorPlan {
+  anchorIndex: number;
+  beforeGroup: AnchorPlanItem[];
+  inGroup: AnchorPlanItem[];
+}
+
+const PROCESS_GROUP_FINAL_KINDS: ReadonlySet<AnchorItemKind> = new Set(["retry"]);
+const DEFAULT_GROUP_FINAL_KINDS: ReadonlySet<AnchorItemKind> = new Set(["live_batch", "system_prompt", "retry"]);
+
+export function planFinalAnswerAnchor(input: FinalAnswerAnchorInput): FinalAnswerAnchorPlan {
+  const items = planAnchorRange({
+    windowStartVisibleIndex: input.windowStartVisibleIndex,
+    anchors: [input.anchorIndex],
+    availability: input.availability,
+  }).items;
+  const grouped = input.hasProcessItems ? PROCESS_GROUP_FINAL_KINDS : DEFAULT_GROUP_FINAL_KINDS;
+  return {
+    anchorIndex: input.anchorIndex,
+    beforeGroup: items.filter((item) => !grouped.has(item.kind)),
+    inGroup: items.filter((item) => grouped.has(item.kind)),
+  };
+}
+
 export function remainingAnchors(plan: AnchorRangePlan, consumedAnchors: readonly number[]): number[] {
   const consumed = new Set(consumedAnchors);
   return plan.includedAnchors.filter((anchorIndex) => !consumed.has(anchorIndex));

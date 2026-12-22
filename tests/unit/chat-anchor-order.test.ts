@@ -3,6 +3,7 @@ import {
   DIVIDER_ORDER,
   orderAnchorDividers,
   planAnchorRange,
+  planFinalAnswerAnchor,
   planRoundAnchors,
   planTurnAnchorItems,
   remainingAnchors,
@@ -184,6 +185,64 @@ describe("planTurnAnchorItems", () => {
       { kind: "system_prompt", anchorIndex: 1 },
       { kind: "retry", anchorIndex: 1 },
     ]);
+  });
+});
+
+describe("planFinalAnswerAnchor", () => {
+  it("keeps structural dividers and batches ahead of the process group when the turn has process items", () => {
+    const plan = planFinalAnswerAnchor({
+      anchorIndex: 4,
+      windowStartVisibleIndex: 0,
+      hasProcessItems: true,
+      availability: ALL,
+    });
+    expect(plan.anchorIndex).toBe(4);
+    expect(plan.beforeGroup).toEqual([
+      { kind: "structural", anchorIndex: 4 },
+      { kind: "live_batch", anchorIndex: 4 },
+      { kind: "system_prompt", anchorIndex: 4 },
+    ]);
+    expect(plan.inGroup).toEqual([{ kind: "retry", anchorIndex: 4 }]);
+  });
+
+  it("groups batches and the retry inside the default group when the turn has no process items", () => {
+    const plan = planFinalAnswerAnchor({
+      anchorIndex: 6,
+      windowStartVisibleIndex: 0,
+      hasProcessItems: false,
+      availability: ALL,
+    });
+    expect(plan.beforeGroup).toEqual([{ kind: "structural", anchorIndex: 6 }]);
+    expect(plan.inGroup).toEqual([
+      { kind: "live_batch", anchorIndex: 6 },
+      { kind: "system_prompt", anchorIndex: 6 },
+      { kind: "retry", anchorIndex: 6 },
+    ]);
+  });
+
+  it("keeps the divider and batch ahead of the retry in both branches", () => {
+    for (const hasProcessItems of [true, false]) {
+      const plan = planFinalAnswerAnchor({
+        anchorIndex: 2,
+        windowStartVisibleIndex: 0,
+        hasProcessItems,
+        availability: ALL,
+      });
+      const ordered = [...plan.beforeGroup, ...plan.inGroup].map((item) => item.kind);
+      expect(ordered.indexOf("structural")).toBeLessThan(ordered.indexOf("retry"));
+      expect(ordered.indexOf("system_prompt")).toBeLessThan(ordered.indexOf("retry"));
+    }
+  });
+
+  it("drops anchors before the window start", () => {
+    const plan = planFinalAnswerAnchor({
+      anchorIndex: 1,
+      windowStartVisibleIndex: 3,
+      hasProcessItems: false,
+      availability: ALL,
+    });
+    expect(plan.beforeGroup).toEqual([]);
+    expect(plan.inGroup).toEqual([]);
   });
 });
 
