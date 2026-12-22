@@ -8,6 +8,7 @@ import type {
   ToolResultMessage,
 } from "./types";
 import type { ModelRetry } from "./model-retry";
+import { DIVIDER_ORDER } from "./chat-anchor-order";
 
 export function isVisibleChatMessage(message: AgentMessage): boolean {
   return message.role === "user" || message.role === "assistant";
@@ -118,13 +119,6 @@ type ChangeAnchor = { kind: "trailing" } | { kind: "visible"; index: number };
 function changeAnchorKey(markerKind: ChangeMarker["kind"], anchor: ChangeAnchor): string {
   return anchor.kind === "trailing" ? `${markerKind}:trailing` : `${markerKind}:visible:${anchor.index}`;
 }
-
-const DIVIDER_ORDER: Record<ChatTimelineDivider["kind"], number> = {
-  compaction: 0,
-  change: 1,
-  system_prompt: 2,
-  model_retry: 3,
-};
 
 export function buildTimelineDividers(input: TimelineDividerInput): TimelineDividers {
   const renderedEntryIds = new Set(input.entryIds);
