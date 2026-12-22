@@ -3,8 +3,13 @@ import type { ChatTimelineInput } from "@/lib/shared/chat-timeline";
 import {
   formatUserMessageMinimapPreview,
   projectUserMessageMinimapItems,
+  resolveActiveUserMessageMinimapItem,
   USER_MESSAGE_MINIMAP_PREVIEW_LIMIT,
+  USER_MESSAGE_MINIMAP_READING_LINE_PX,
+  USER_MESSAGE_MINIMAP_READING_LINE_RATIO,
+  userMessageMinimapReadingLine,
   type UserMessageMinimapItem,
+  type UserMessageMinimapRow,
 } from "@/lib/shared/user-message-minimap";
 import type { AgentMessage, AssistantMessage, ImageContent, ToolResultMessage, UserMessage } from "@/lib/shared/types";
 
@@ -146,5 +151,94 @@ describe("formatUserMessageMinimapPreview", () => {
 
   it("renders the empty placeholder with its turn number", () => {
     expect(formatUserMessageMinimapPreview({ kind: "empty", turn: 4 }, t)).toBe("User message 4");
+  });
+});
+
+function railItems(count: number): UserMessageMinimapItem[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `entry-${index * 2}`,
+    visibleIndex: index * 2,
+    preview: { kind: "text", text: `question ${index + 1}` },
+  }));
+}
+
+function row(visibleIndex: number, top: number, height = 120): UserMessageMinimapRow {
+  return { visibleIndex, top, bottom: top + height };
+}
+
+describe("userMessageMinimapReadingLine", () => {
+  it("sits a fixed distance below the scroll top on tall viewports", () => {
+    expect(userMessageMinimapReadingLine(900, 1000)).toBe(1000 + USER_MESSAGE_MINIMAP_READING_LINE_PX);
+  });
+
+  it("caps the distance by a share of the viewport height", () => {
+    const clientHeight = 200;
+
+    expect(userMessageMinimapReadingLine(clientHeight, 500)).toBe(
+      500 + clientHeight * USER_MESSAGE_MINIMAP_READING_LINE_RATIO,
+    );
+  });
+});
+
+describe("resolveActiveUserMessageMinimapItem", () => {
+  const items = railItems(3);
+  const reading = (scrollTop: number, rows: UserMessageMinimapRow[], following = false) => ({
+    scrollTop,
+    clientHeight: 800,
+    following,
+    rows,
+  });
+  const line = (scrollTop: number) => scrollTop + USER_MESSAGE_MINIMAP_READING_LINE_PX;
+
+  it("returns nothing without items or without rendered rows", () => {
+    expect(resolveActiveUserMessageMinimapItem([], reading(0, [row(0, 0)]))).toBeNull();
+    expect(resolveActiveUserMessageMinimapItem(railItems(2), reading(0, []))).toBeNull();
+  });
+
+  it("points at the last item while following the bottom, without reading row geometry", () => {
+    expect(resolveActiveUserMessageMinimapItem(items, reading(0, [], true))).toBe(items[2]);
+  });
+
+  it("highlights the next user message below the reading line", () => {
+    const rows = [row(0, 0), row(2, 900), row(4, 1800)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(200, rows))).toBe(items[1]);
+  });
+
+  it("stays on the next item until the line reaches the following row top", () => {
+    const rows = [row(0, 0), row(2, 900), row(4, 1800)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(800, rows))).toBe(items[1]);
+  });
+
+  it("switches to the next item when the line reaches its row top", () => {
+    const rows = [row(0, 0), row(2, 900), row(4, 1800)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(900 - USER_MESSAGE_MINIMAP_READING_LINE_PX, rows))).toBe(
+      items[1],
+    );
+    expect(resolveActiveUserMessageMinimapItem(items, reading(901 - USER_MESSAGE_MINIMAP_READING_LINE_PX, rows))).toBe(
+      items[2],
+    );
+  });
+
+  it("keeps the last item once the line passes every row top", () => {
+    const rows = [row(0, 0), row(2, 900), row(4, 1800)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(5000, rows))).toBe(items[2]);
+  });
+
+  it("falls back to earlier unrendered items by their distance to the first rendered row", () => {
+    const rows = [row(2, 900), row(4, 1800)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(804, rows))).toBe(items[1]);
+    expect(resolveActiveUserMessageMinimapItem(items, reading(700, rows))).toBe(items[0]);
+  });
+
+  it("falls back to later unrendered items by their distance to the last rendered row", () => {
+    const rows = [row(0, 0), row(2, 500)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(464, rows))).toBe(items[2]);
+    expect(line(464)).toBe(560);
   });
 });

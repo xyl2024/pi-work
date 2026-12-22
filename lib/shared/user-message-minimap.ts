@@ -3,6 +3,8 @@ import { extractMessageImages, extractMessageText, stripUserMessagePrefix } from
 
 export const USER_MESSAGE_MINIMAP_MIN_ITEMS = 2;
 export const USER_MESSAGE_MINIMAP_PREVIEW_LIMIT = 80;
+export const USER_MESSAGE_MINIMAP_READING_LINE_PX = 96;
+export const USER_MESSAGE_MINIMAP_READING_LINE_RATIO = 0.25;
 
 export type UserMessageMinimapPreview =
   | { readonly kind: "text"; readonly text: string }
@@ -13,6 +15,19 @@ export interface UserMessageMinimapItem {
   readonly id: string;
   readonly visibleIndex: number;
   readonly preview: UserMessageMinimapPreview;
+}
+
+export interface UserMessageMinimapRow {
+  readonly visibleIndex: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export interface UserMessageMinimapReading {
+  readonly scrollTop: number;
+  readonly clientHeight: number;
+  readonly following: boolean;
+  readonly rows: readonly UserMessageMinimapRow[];
 }
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -46,4 +61,49 @@ export function formatUserMessageMinimapPreview(preview: UserMessageMinimapPrevi
   if (preview.kind === "text") return preview.text;
   if (preview.kind === "image") return t("Image message {turn}", { turn: preview.turn });
   return t("User message {turn}", { turn: preview.turn });
+}
+
+export function userMessageMinimapReadingLine(clientHeight: number, scrollTop: number): number {
+  const offset = Math.max(
+    0,
+    Math.min(USER_MESSAGE_MINIMAP_READING_LINE_PX, clientHeight * USER_MESSAGE_MINIMAP_READING_LINE_RATIO),
+  );
+  return scrollTop + offset;
+}
+
+function estimateRowTop(
+  item: UserMessageMinimapItem,
+  rendered: ReadonlyMap<number, UserMessageMinimapRow>,
+  rows: readonly UserMessageMinimapRow[],
+): number {
+  const row = rendered.get(item.visibleIndex);
+  if (row) return row.top;
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+  if (item.visibleIndex < first.visibleIndex) return first.top - (first.visibleIndex - item.visibleIndex);
+  if (item.visibleIndex > last.visibleIndex) return last.bottom + (item.visibleIndex - last.visibleIndex);
+  let previous = first;
+  for (const candidate of rows) {
+    if (candidate.visibleIndex > item.visibleIndex) {
+      return candidate.top - (candidate.visibleIndex - item.visibleIndex);
+    }
+    previous = candidate;
+  }
+  return previous.bottom + (item.visibleIndex - previous.visibleIndex);
+}
+
+export function resolveActiveUserMessageMinimapItem(
+  items: readonly UserMessageMinimapItem[],
+  reading: UserMessageMinimapReading,
+): UserMessageMinimapItem | null {
+  if (items.length === 0) return null;
+  if (reading.following) return items[items.length - 1];
+  if (reading.rows.length === 0) return null;
+  const rows = [...reading.rows].sort((left, right) => left.visibleIndex - right.visibleIndex);
+  const rendered = new Map(rows.map((row) => [row.visibleIndex, row]));
+  const line = userMessageMinimapReadingLine(reading.clientHeight, reading.scrollTop);
+  for (const item of items) {
+    if (estimateRowTop(item, rendered, rows) >= line) return item;
+  }
+  return items[items.length - 1];
 }

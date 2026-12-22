@@ -14,7 +14,10 @@ function items(...previews: UserMessageMinimapItem["preview"][]): UserMessageMin
   }));
 }
 
-function render(railItems: UserMessageMinimapItem[], options: { ready?: boolean; narrow?: boolean } = {}): string {
+function render(
+  railItems: UserMessageMinimapItem[],
+  options: { ready?: boolean; narrow?: boolean; activeVisibleIndex?: number | null } = {},
+): string {
   return renderToStaticMarkup(
     createElement(
       I18nProvider,
@@ -23,6 +26,7 @@ function render(railItems: UserMessageMinimapItem[], options: { ready?: boolean;
         items: railItems,
         ready: options.ready ?? true,
         narrow: options.narrow ?? false,
+        activeVisibleIndex: options.activeVisibleIndex ?? null,
       }),
     ),
   );
@@ -80,5 +84,16 @@ describe("UserMessageMinimap", () => {
     const html = render(items({ kind: "text", text: "first" }, { kind: "text", text: "second" }), { narrow: true });
 
     expect(html).toBe("");
+  });
+
+  it("marks only the active item with the active state", () => {
+    const html = render(
+      items({ kind: "text", text: "first" }, { kind: "text", text: "second" }, { kind: "text", text: "third" }),
+      { activeVisibleIndex: 2 },
+    );
+
+    expect(html.match(/data-state="active"/g)).toHaveLength(1);
+    expect(html).toMatch(/data-visible-index="2"\s+data-state="active"/);
+    expect(html.match(/data-state="idle"/g)).toHaveLength(2);
   });
 });

@@ -72,6 +72,7 @@ import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
 import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { UserMessageMinimap } from "./UserMessageMinimap";
+import { useUserMessageMinimapActiveItem } from "./chat-window/hooks/useUserMessageMinimapActiveItem";
 import { projectUserMessageMinimapItems } from "@/lib/shared/user-message-minimap";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
@@ -533,6 +534,11 @@ function ChatWindowContent({
     () => projectUserMessageMinimapItems({ messages, entryIds, entryTimestamps }),
     [messages, entryIds, entryTimestamps],
   );
+  const activeMinimapVisibleIndex = useUserMessageMinimapActiveItem({
+    scrollContainerRef,
+    items: minimapItems,
+    following: !scrollFollow.showToBottom,
+  });
   const messageRefs = useRef<(HTMLDivElement | null)[]>([]);
   messageRefs.current = Array(timeline.visibleCount)
     .fill(null)
@@ -1792,6 +1798,7 @@ function ChatWindowContent({
                     items={minimapItems}
                     ready={!loading && currentSessionId !== null}
                     narrow={narrowLayout}
+                    activeVisibleIndex={activeMinimapVisibleIndex}
                   />
                 </div>
               </MessageCallMetricsProvider>
