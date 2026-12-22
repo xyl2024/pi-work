@@ -391,14 +391,6 @@
   letter-spacing: var(--openui-text-body-default-letter-spacing);
 }
 
-[data-streaming-message-viewport]
-  > .streaming-message-viewport-content
-  > .streaming-message-item:last-child
-  > div
-  > div {
-  margin-bottom: 0 !important;
-}
-
 @theme {
   --color-bg: var(--bg);
   --color-bg-panel: var(--bg-panel);
@@ -2148,14 +2140,6 @@ span.linenumber {
     transform: translateY(0) scale(1);
     opacity: 1;
   }
-}
-
-[data-streaming-hide-scroll] {
-  scrollbar-width: none;
-}
-[data-streaming-hide-scroll]::-webkit-scrollbar {
-  width: 0;
-  height: 0;
 }
 
 .no-scrollbar {

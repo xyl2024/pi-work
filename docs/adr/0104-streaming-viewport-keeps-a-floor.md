@@ -4,7 +4,9 @@ Date: 2026-12
 
 ## 状态
 
-Accepted。修订 ADR-0080 的「没有 `min-height`」与「视口会缩到 0」两条。
+Accepted。**被 ADR-0188 取代**：限高流式视口整套作废，地板也随之不存在；「用户自己那条消息变高就暂停跟随」这条交互规则保留，判据换成 `useTranscriptGrowthFollow` 的采样。
+
+修订 ADR-0080 的「没有 `min-height`」与「视口会缩到 0」两条。
 
 ## 背景
 

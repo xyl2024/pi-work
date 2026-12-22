@@ -48,7 +48,6 @@ import { MessageView, CollapseNonceProvider } from "./MessageView";
 import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message-view/context";
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
 import { StreamingBubble } from "./StreamingBubble";
-import { StreamingMessageViewport } from "./StreamingMessageViewport";
 import { ModelRetryRow } from "./ModelRetryRow";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ModelPickerModal } from "./ModelPickerModal";
@@ -101,7 +100,7 @@ import { useSessionSearch } from "./chat-window/hooks/useSessionSearch";
 import { useJumpHighlight } from "./chat-window/hooks/useJumpHighlight";
 import { useScrollFollow } from "./chat-window/hooks/useScrollFollow";
 import { jumpScrollToRow } from "@/lib/client/jump-scroll";
-import { useStreamingViewportHeight } from "./chat-window/hooks/useStreamingViewportHeight";
+import { useTranscriptGrowthFollow } from "./chat-window/hooks/useTranscriptGrowthFollow";
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
 import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
@@ -365,7 +364,6 @@ function ChatWindowContent({
   const streamingStoreIsError = useSessionStreaming(source, (snapshot) =>
     isStreamingErrorMessage(snapshot.streamingMessage),
   );
-  const streamingStoreHasContent = useSessionStreaming(source, (snapshot) => snapshot.hasContent);
   const handleQuoteSelection = useCallback(
     (text: string) => {
       chatInputRef?.current?.insertText(`> ${text}\n\n`);
@@ -805,7 +803,7 @@ function ChatWindowContent({
       : [];
   const trailingSystemPromptNodes = trailingSystemPromptChanges.flatMap((change) =>
     systemPromptBatchesFromChange(change).map((batch) => (
-      <div key={`system-prompt-tail-${batch.id}`} className={liveTurnActive ? "streaming-message-item" : undefined}>
+      <div key={`system-prompt-tail-${batch.id}`}>
         <SystemPromptBatchBlock batch={batch} spacing={liveTurnActive ? 8 : 16} />
       </div>
     )),
@@ -827,36 +825,15 @@ function ChatWindowContent({
     )),
   ];
 
-  const streamingViewportHeight = useStreamingViewportHeight({
+  const transcriptContentRef = useRef<HTMLDivElement>(null);
+  useTranscriptGrowthFollow({
     active: liveTurnActive,
     transcriptRef: scrollContainerRef,
+    contentRef: transcriptContentRef,
     userMessageRef: lastUserMsgRef,
+    onHeightIncrease: scrollFollow.handleHeightIncrease,
+    onUserMessageGrowth: scrollFollow.handlePause,
   });
-  const {
-    handleResume: handleStreamingScrollResume,
-    handleHeightIncrease: handleStreamingHeightIncrease,
-    handlePause: pauseScrollFollow,
-  } = scrollFollow;
-  const {
-    maxHeight: streamingViewportMaxHeight,
-    recalculate: recalculateStreamingViewportHeight,
-    didUserMessageGrow,
-  } = streamingViewportHeight;
-  const handleStreamingResumeAutoScroll = useCallback(() => {
-    handleStreamingScrollResume();
-    recalculateStreamingViewportHeight();
-  }, [handleStreamingScrollResume, recalculateStreamingViewportHeight]);
-  const handleStreamingViewportHeightIncrease = useCallback(
-    (heightDelta: number) => {
-      if (didUserMessageGrow()) {
-        pauseScrollFollow();
-      } else {
-        handleStreamingHeightIncrease(heightDelta);
-      }
-      recalculateStreamingViewportHeight();
-    },
-    [didUserMessageGrow, handleStreamingHeightIncrease, pauseScrollFollow, recalculateStreamingViewportHeight],
-  );
 
   const lastUserTimestamp = lastUserIdx !== -1 ? messages[lastUserIdx]?.timestamp : undefined;
   const [turnStartedAt, setTurnStartedAt] = useState<number | null>(null);
@@ -868,15 +845,6 @@ function ChatWindowContent({
     setTurnStartedAt((prev) => prev ?? (typeof lastUserTimestamp === "number" ? lastUserTimestamp : Date.now()));
   }, [agentRunning, lastUserTimestamp]);
   const turnElapsedSince = agentPhase?.kind === "compacting" ? null : turnStartedAt;
-
-  const [streamingStartedThisTurn, setStreamingStartedThisTurn] = useState(false);
-  useEffect(() => {
-    if (!liveTurnActive) {
-      setStreamingStartedThisTurn(false);
-    } else if (streamingStoreHasContent) {
-      setStreamingStartedThisTurn(true);
-    }
-  }, [liveTurnActive, streamingStoreHasContent]);
 
   const { highlightEntryId: jumpHighlightEntryId, flash: flashJumpHighlight } = useJumpHighlight();
   const handleScrollToToolCall = useCallback(
@@ -1237,7 +1205,6 @@ function ChatWindowContent({
                   <div
                     ref={scrollContainerRef}
                     data-scroll-wide
-                    data-streaming-hide-scroll={liveTurnActive || undefined}
                     onScroll={handleTranscriptScroll}
                     onWheel={scrollFollow.handleWheel}
                     onTouchStart={scrollFollow.handleTouchStart}
@@ -1247,7 +1214,7 @@ function ChatWindowContent({
                     style={{ overflowAnchor: "none" }}
                     className="chat-transcript relative flex-1 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-20"
                   >
-                    <div className="mx-auto max-w-[820px]">
+                    <div ref={transcriptContentRef} className="mx-auto max-w-[820px]">
                       {(() => {
                         const renderOne = (
                           idx: number,
@@ -1256,7 +1223,6 @@ function ChatWindowContent({
                             attachRef?: boolean;
                             showTimestamp?: boolean;
                             keySuffix?: string;
-                            inStreamingViewport?: boolean;
                             afterContent?: React.ReactNode;
                             onOpenFile?: (filePath: string, fileName: string, line?: number) => void;
                             readAloud?: boolean;
@@ -1329,7 +1295,6 @@ function ChatWindowContent({
                                   (lastUserMsgRef as { current: HTMLDivElement | null }).current = el;
                                 }
                               }}
-                              className={opts.inStreamingViewport ? "streaming-message-item" : undefined}
                             >
                               {view}
                             </div>
@@ -1348,12 +1313,8 @@ function ChatWindowContent({
                           return modelRetryChainsByVisible.get(timeline.visibleIndexOfSession(idx)) ?? [];
                         };
                         const renderedModelRetryKeys = new Set<string>();
-                        const modelRetryNode = (
-                          view: ModelRetryChainView,
-                          spacing: number,
-                          inStreamingViewport: boolean,
-                        ) => (
-                          <div key={view.key} className={inStreamingViewport ? "streaming-message-item" : undefined}>
+                        const modelRetryNode = (view: ModelRetryChainView, spacing: number) => (
+                          <div key={view.key}>
                             <ModelRetryRow
                               retry={view.retry}
                               live={view.live}
@@ -1368,24 +1329,16 @@ function ChatWindowContent({
                           target: React.ReactNode[],
                           views: readonly ModelRetryChainView[],
                           spacing: number,
-                          inStreamingViewport = false,
                         ) => {
                           for (const view of views) {
                             if (renderedModelRetryKeys.has(view.key)) continue;
                             renderedModelRetryKeys.add(view.key);
-                            target.push(modelRetryNode(view, spacing, inStreamingViewport));
+                            target.push(modelRetryNode(view, spacing));
                           }
                         };
                         const renderedLiveBatchIds = new Set<string>();
-                        const liveBatchNode = (
-                          item: LiveSystemPromptBatch,
-                          spacing: number,
-                          inStreamingViewport: boolean,
-                        ) => (
-                          <div
-                            key={`system-prompt-live-${item.batch.id}`}
-                            className={inStreamingViewport ? "streaming-message-item" : undefined}
-                          >
+                        const liveBatchNode = (item: LiveSystemPromptBatch, spacing: number) => (
+                          <div key={`system-prompt-live-${item.batch.id}`}>
                             <SystemPromptBatchBlock batch={item.batch} spacing={spacing} />
                           </div>
                         );
@@ -1403,7 +1356,7 @@ function ChatWindowContent({
                         const pushUnconsumedAnchoredRecords = (
                           target: React.ReactNode[],
                           spacing: number,
-                          inStreamingViewport: boolean,
+                          streamingTail: boolean,
                         ) => {
                           const liveByVisible = unconsumedLiveBatchByVisible();
                           const retryAnchors: number[] = [];
@@ -1416,7 +1369,7 @@ function ChatWindowContent({
                             retryAnchors,
                             liveBatchAnchors: [...liveByVisible.keys()],
                           });
-                          const { beforeProcess, afterProcess } = inStreamingViewport
+                          const { beforeProcess, afterProcess } = streamingTail
                             ? splitStreamingTailRemainingRecords(records, timeline.visibleCount)
                             : { beforeProcess: [], afterProcess: records };
                           const leading: React.ReactNode[] = [];
@@ -1424,7 +1377,7 @@ function ChatWindowContent({
                             for (const item of liveByVisible.get(record.anchorIndex) ?? []) {
                               if (renderedLiveBatchIds.has(item.batch.id)) continue;
                               renderedLiveBatchIds.add(item.batch.id);
-                              leading.push(liveBatchNode(item, spacing, inStreamingViewport));
+                              leading.push(liveBatchNode(item, spacing));
                             }
                           }
                           for (const record of afterProcess) {
@@ -1432,14 +1385,13 @@ function ChatWindowContent({
                               for (const item of liveByVisible.get(record.anchorIndex) ?? []) {
                                 if (renderedLiveBatchIds.has(item.batch.id)) continue;
                                 renderedLiveBatchIds.add(item.batch.id);
-                                target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                                target.push(liveBatchNode(item, spacing));
                               }
                             } else {
                               pushModelRetryChains(
                                 target,
                                 modelRetryChainsByVisible.get(record.anchorIndex) ?? [],
                                 spacing,
-                                inStreamingViewport,
                               );
                             }
                           }
@@ -1497,7 +1449,6 @@ function ChatWindowContent({
                           anchorIndex: number,
                           kind: AnchorItemKind,
                           spacing: number,
-                          inStreamingViewport: boolean,
                         ): { key: string; node: React.ReactNode }[] => {
                           if (kind === "structural") {
                             const divider = maybeDivider(anchorIndex);
@@ -1510,7 +1461,7 @@ function ChatWindowContent({
                               renderedLiveBatchIds.add(item.batch.id);
                               entries.push({
                                 key: `system-prompt-live-${item.batch.id}`,
-                                node: liveBatchNode(item, spacing, inStreamingViewport),
+                                node: liveBatchNode(item, spacing),
                               });
                             }
                             return entries;
@@ -1522,10 +1473,7 @@ function ChatWindowContent({
                                 entries.push({
                                   key: `system-prompt-${batch.id}`,
                                   node: (
-                                    <div
-                                      key={`system-prompt-${batch.id}`}
-                                      className={inStreamingViewport ? "streaming-message-item" : undefined}
-                                    >
+                                    <div key={`system-prompt-${batch.id}`}>
                                       <SystemPromptBatchBlock batch={batch} spacing={spacing} />
                                     </div>
                                   ),
@@ -1541,7 +1489,7 @@ function ChatWindowContent({
                               renderedModelRetryKeys.add(view.key);
                               entries.push({
                                 key: view.key,
-                                node: modelRetryNode(view, spacing, inStreamingViewport),
+                                node: modelRetryNode(view, spacing),
                               });
                             }
                             return entries;
@@ -1553,9 +1501,8 @@ function ChatWindowContent({
                           anchorIndex: number,
                           kind: AnchorItemKind,
                           spacing: number,
-                          inStreamingViewport: boolean,
                         ) => {
-                          for (const entry of recordEntriesAt(anchorIndex, kind, spacing, inStreamingViewport)) {
+                          for (const entry of recordEntriesAt(anchorIndex, kind, spacing)) {
                             target.push(entry.node);
                           }
                         };
@@ -1564,24 +1511,17 @@ function ChatWindowContent({
                         for (let idx = windowStartSessionIndex; idx < messages.length;) {
                           const msg = messages[idx];
                           if (!isGroupAnchor(msg)) {
-                            const inStreamingViewport = liveTurnActive && idx > lastUserIdx;
-                            const target = inStreamingViewport ? streamingRendered : rendered;
-                            const spacing = inStreamingViewport ? 8 : 16;
+                            const inLiveTurn = liveTurnActive && idx > lastUserIdx;
+                            const target = inLiveTurn ? streamingRendered : rendered;
+                            const spacing = inLiveTurn ? 8 : 16;
                             for (const item of planAnchorRange({
                               windowStartVisibleIndex: renderWindowStartVisibleIndex,
                               anchors: [idx],
                               includeMessage: true,
                               availability: recordKinds,
                             }).items) {
-                              if (item.kind === "message") target.push(renderOne(idx, { inStreamingViewport }));
-                              else
-                                renderAnchoredRecords(
-                                  target,
-                                  item.anchorIndex,
-                                  item.kind,
-                                  spacing,
-                                  inStreamingViewport,
-                                );
+                              if (item.kind === "message") target.push(renderOne(idx));
+                              else renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing);
                             }
                             idx += 1;
                             continue;
@@ -1594,7 +1534,7 @@ function ChatWindowContent({
                               anchorIndex: userIdx,
                               availability: recordKinds,
                             }).before) {
-                              renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing, false);
+                              renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing);
                             }
                           };
                           let endIdx = userIdx + 1;
@@ -1605,9 +1545,9 @@ function ChatWindowContent({
                           const finalAssistantIdx = findFinalAssistantIndex(messages, userIdx, endIdx);
                           if (finalAssistantIdx === -1) {
                             for (let i = userIdx; i < endIdx; i++) {
-                              const inStreamingViewport = liveTurnActive && i > lastUserIdx;
-                              const spacing = inStreamingViewport ? 8 : i === endIdx - 1 ? 16 : 8;
-                              const target = inStreamingViewport ? streamingRendered : rendered;
+                              const inLiveTurn = liveTurnActive && i > lastUserIdx;
+                              const spacing = inLiveTurn ? 8 : i === endIdx - 1 ? 16 : 8;
+                              const target = inLiveTurn ? streamingRendered : rendered;
                               const plan =
                                 i === userIdx
                                   ? planUserAnchorRange({
@@ -1624,23 +1564,11 @@ function ChatWindowContent({
                                       after: [],
                                     };
                               for (const item of plan.before) {
-                                renderAnchoredRecords(
-                                  target,
-                                  item.anchorIndex,
-                                  item.kind,
-                                  spacing,
-                                  inStreamingViewport,
-                                );
+                                renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing);
                               }
-                              target.push(renderOne(i, { inStreamingViewport, spacing }));
+                              target.push(renderOne(i, { spacing }));
                               for (const item of plan.after) {
-                                renderAnchoredRecords(
-                                  target,
-                                  item.anchorIndex,
-                                  item.kind,
-                                  spacing,
-                                  inStreamingViewport,
-                                );
+                                renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing);
                               }
                             }
                             idx = endIdx;
@@ -1668,7 +1596,6 @@ function ChatWindowContent({
                               keySuffix: "process",
                               variant: "process",
                               hideCards,
-                              inStreamingViewport: isCurrentTurnInProgress,
                               spacing: isCurrentTurnInProgress || i < finalAssistantIdx - 1 ? 8 : 16,
                             });
                           const turnAnchorIndices = processIndices.filter(
@@ -1686,13 +1613,7 @@ function ChatWindowContent({
                               hasProcessItems: true,
                               availability: recordKinds,
                             }).beforeGroup) {
-                              renderAnchoredRecords(
-                                finalTarget,
-                                item.anchorIndex,
-                                item.kind,
-                                finalSpacing,
-                                isCurrentTurnInProgress,
-                              );
+                              renderAnchoredRecords(finalTarget, item.anchorIndex, item.kind, finalSpacing);
                             }
                             for (const step of planTurnProcessItems({
                               userIdx,
@@ -1707,9 +1628,7 @@ function ChatWindowContent({
                                   node: renderProcessNode(step.index, carriesPiWorkUiCard(messages[step.index])),
                                 });
                               } else {
-                                processItems.push(
-                                  ...recordEntriesAt(step.index, step.kind, 8, isCurrentTurnInProgress),
-                                );
+                                processItems.push(...recordEntriesAt(step.index, step.kind, 8));
                               }
                             }
                             if (isCurrentTurnInProgress) {
@@ -1749,19 +1668,14 @@ function ChatWindowContent({
                               availability: recordKinds,
                             }).items) {
                               if (item.kind === "structural") {
-                                const nodes = recordEntriesAt(
-                                  item.anchorIndex,
-                                  "structural",
-                                  finalSpacing,
-                                  isCurrentTurnInProgress,
-                                ).map((entry) => entry.node);
+                                const nodes = recordEntriesAt(item.anchorIndex, "structural", finalSpacing).map(
+                                  (entry) => entry.node,
+                                );
                                 if (item.anchorIndex === userIdx) userStructural.push(...nodes);
                                 else structuralBeforeGroup.push(...nodes);
                                 continue;
                               }
-                              promptItems.push(
-                                ...recordEntriesAt(item.anchorIndex, item.kind, 8, isCurrentTurnInProgress),
-                              );
+                              promptItems.push(...recordEntriesAt(item.anchorIndex, item.kind, 8));
                             }
                             for (const node of userStructural) rendered.push(node);
                             rendered.push(renderOne(userIdx));
@@ -1796,7 +1710,6 @@ function ChatWindowContent({
                               spacing: finalSpacing,
                               turnSummary: isCurrentTurnInProgress ? null : (turnCallSummaries.get(userIdx) ?? null),
                               onOpenFile: handleOpenFile,
-                              inStreamingViewport: isCurrentTurnInProgress,
                               readAloud: !isCurrentTurnInProgress,
                             }),
                           );
@@ -1811,52 +1724,22 @@ function ChatWindowContent({
                         return (
                           <>
                             {rendered}
-                            {liveTurnActive && (
-                              <>
-                                {(streamingStartedThisTurn ||
-                                  streamingStoreHasContent ||
-                                  streamingRendered.length > 0 ||
-                                  trailingNodes.length > 0) && (
-                                  <StreamingMessageViewport
-                                    streaming={source.streaming}
-                                    maxHeight={streamingViewportMaxHeight}
-                                    userScrollingUpRef={userScrolledUpRef}
-                                    onResumeAutoScroll={handleStreamingResumeAutoScroll}
-                                    onHeightIncrease={handleStreamingViewportHeightIncrease}
-                                  >
-                                    {streamingRendered}
-                                    {trailingNodes}
-                                    {!streamingErrorAlreadyRendered && (
-                                      <StreamingBubble
-                                        streaming={source.streaming}
-                                        toolResults={toolResultsMap}
-                                        modelNames={modelNames}
-                                        modelIcons={modelIcons}
-                                        cwd={session?.cwd ?? cwd}
-                                        onOpenFile={handleOpenFile}
-                                      />
-                                    )}
-                                  </StreamingMessageViewport>
-                                )}
-                              </>
+                            {streamingRendered}
+                            {trailingNodes}
+                            {!streamingErrorAlreadyRendered && (
+                              <StreamingBubble
+                                streaming={source.streaming}
+                                toolResults={toolResultsMap}
+                                modelNames={modelNames}
+                                modelIcons={modelIcons}
+                                cwd={session?.cwd ?? cwd}
+                                onOpenFile={handleOpenFile}
+                                sessionId={session?.id ?? null}
+                              />
                             )}
                           </>
                         );
                       })()}
-
-                      {!liveTurnActive && !streamingErrorAlreadyRendered && (
-                        <StreamingBubble
-                          streaming={source.streaming}
-                          toolResults={toolResultsMap}
-                          modelNames={modelNames}
-                          modelIcons={modelIcons}
-                          cwd={session?.cwd ?? cwd}
-                          onOpenFile={handleOpenFile}
-                          sessionId={session?.id ?? null}
-                        />
-                      )}
-
-                      {!liveTurnActive && trailingNodes}
 
                       <div ref={messagesEndRef} />
                     </div>
