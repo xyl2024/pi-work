@@ -7,6 +7,7 @@ import {
   extractMessageText,
   extractToolResultContent,
   imageContentSrc,
+  stripUserMessagePrefix,
 } from "@/lib/shared/message-content";
 import type { AssistantMessage, CustomMessage, ImageContent, ToolResultMessage, UserMessage } from "@/lib/shared/types";
 
@@ -93,6 +94,20 @@ describe("extractMessageText", () => {
     };
     expect(extractMessageText(stringCustom)).toBe("note text");
     expect(extractMessageText(blocksCustom)).toBe("a\nb");
+  });
+});
+
+describe("stripUserMessagePrefix", () => {
+  it("strips a steer prefix", () => {
+    expect(stripUserMessagePrefix("[steer] stop that")).toBe("stop that");
+  });
+
+  it("strips a followup prefix", () => {
+    expect(stripUserMessagePrefix("[followup] what next")).toBe("what next");
+  });
+
+  it("leaves other bracket text alone", () => {
+    expect(stripUserMessagePrefix("[note] keep me")).toBe("[note] keep me");
   });
 });
 

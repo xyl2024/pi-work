@@ -70,6 +70,14 @@ import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool
 import LoadingState from "../ui/LoadingState";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
+import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
+import { UserMessageMinimap } from "./UserMessageMinimap";
+import { useUserMessageMinimapActiveItem } from "./chat-window/hooks/useUserMessageMinimapActiveItem";
+import {
+  decideUserMessageMinimapJump,
+  projectUserMessageMinimapItems,
+  type UserMessageMinimapItem,
+} from "@/lib/shared/user-message-minimap";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
 import { useOptionalConfirm } from "../ui/ConfirmDialog";
@@ -184,6 +192,7 @@ function ChatWindowContent({
   askUserQuestionsCards = true,
 }: Props) {
   const { t, locale } = useI18n();
+  const narrowLayout = useShellNarrowLayout();
   const toast = useToast();
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
@@ -525,6 +534,12 @@ function ChatWindowContent({
     () => buildChatTimeline({ messages, entryIds, entryTimestamps }),
     [messages, entryIds, entryTimestamps],
   );
+  const minimapItems = useMemo(() => projectUserMessageMinimapItems(timeline, entryIds), [timeline, entryIds]);
+  const activeMinimapVisibleIndex = useUserMessageMinimapActiveItem({
+    scrollContainerRef,
+    items: minimapItems,
+    following: !scrollFollow.showToBottom,
+  });
   const messageRefs = useRef<(HTMLDivElement | null)[]>([]);
   messageRefs.current = Array(timeline.visibleCount)
     .fill(null)
@@ -548,6 +563,8 @@ function ChatWindowContent({
   transcriptWindowRef.current = transcriptWindow;
   const prependScrollHeightRef = useRef<number | null>(null);
   const pendingRevealVisibleIndexRef = useRef<number | null>(null);
+  const pendingMinimapHighlightRef = useRef<string | null>(null);
+  const { highlightEntryId: jumpHighlightEntryId, flash: flashJumpHighlight } = useJumpHighlight();
 
   const applyJumpScroll = useCallback(
     (visibleIndex: number): boolean => {
@@ -559,10 +576,10 @@ function ChatWindowContent({
   );
 
   const revealVisibleIndex = useCallback(
-    (visibleIndex: number) => {
+    (visibleIndex: number): boolean => {
       if (applyJumpScroll(visibleIndex)) {
         pendingRevealVisibleIndexRef.current = null;
-        return;
+        return true;
       }
       pendingRevealVisibleIndexRef.current = visibleIndex;
       setWindowStartVisibleIndex((current) => {
@@ -573,6 +590,7 @@ function ChatWindowContent({
         });
         return revealWindowStart(window, turnStarts, visibleIndex) ?? current;
       });
+      return false;
     },
     [applyJumpScroll, timeline.visibleCount, turnStarts],
   );
@@ -582,7 +600,10 @@ function ChatWindowContent({
     if (pending === null) return;
     if (!applyJumpScroll(pending)) return;
     pendingRevealVisibleIndexRef.current = null;
-  }, [transcriptWindow.startVisibleIndex, applyJumpScroll]);
+    const pendingHighlight = pendingMinimapHighlightRef.current;
+    pendingMinimapHighlightRef.current = null;
+    if (pendingHighlight !== null) flashJumpHighlight(pendingHighlight);
+  }, [transcriptWindow.startVisibleIndex, applyJumpScroll, flashJumpHighlight]);
 
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
@@ -595,6 +616,7 @@ function ChatWindowContent({
   useEffect(() => {
     setWindowStartVisibleIndex(null);
     pendingRevealVisibleIndexRef.current = null;
+    pendingMinimapHighlightRef.current = null;
     prependScrollHeightRef.current = null;
   }, [currentSessionId]);
 
@@ -851,7 +873,6 @@ function ChatWindowContent({
   }, [agentRunning, lastUserTimestamp]);
   const turnElapsedSince = agentPhase?.kind === "compacting" ? null : turnStartedAt;
 
-  const { highlightEntryId: jumpHighlightEntryId, flash: flashJumpHighlight } = useJumpHighlight();
   const handleScrollToToolCall = useCallback(
     (toolCallId: string) => {
       const idx = timeline.toolCallVisibleIndices.get(toolCallId);
@@ -862,6 +883,23 @@ function ChatWindowContent({
       flashJumpHighlight(entryId);
     },
     [timeline, entryIds, flashJumpHighlight, revealVisibleIndex],
+  );
+
+  const handleSelectUserMessageMinimapItem = useCallback(
+    (item: UserMessageMinimapItem) => {
+      pendingMinimapHighlightRef.current = null;
+      const action = decideUserMessageMinimapJump({ item, activeVisibleIndex: activeMinimapVisibleIndex });
+      if (action === "highlight") {
+        flashJumpHighlight(item.id);
+        return;
+      }
+      if (revealVisibleIndex(item.visibleIndex)) {
+        flashJumpHighlight(item.id);
+        return;
+      }
+      pendingMinimapHighlightRef.current = item.id;
+    },
+    [activeMinimapVisibleIndex, flashJumpHighlight, revealVisibleIndex],
   );
 
   useEffect(() => {
@@ -1294,6 +1332,7 @@ function ChatWindowContent({
                           return (
                             <div
                               key={key}
+                              data-entry-id={entryIds[idx]}
                               ref={(el) => {
                                 messageRefs.current[currentRefIdx] = el;
                                 if (idx === lastUserIdx) {
@@ -1778,6 +1817,14 @@ function ChatWindowContent({
                       </div>
                     )}
                   </div>
+
+                  <UserMessageMinimap
+                    items={minimapItems}
+                    ready={!loading && currentSessionId !== null}
+                    narrow={narrowLayout}
+                    onSelect={handleSelectUserMessageMinimapItem}
+                    activeVisibleIndex={activeMinimapVisibleIndex}
+                  />
                 </div>
               </MessageCallMetricsProvider>
             </CollapseNonceProvider>

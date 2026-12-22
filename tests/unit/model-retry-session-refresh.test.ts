@@ -3,19 +3,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { act, createElement } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ChatWindow } from "@/components/chat/ChatWindow";
-import { I18nProvider } from "@/hooks/useI18n";
-import { ToastProvider } from "@/components/ui/Toast";
-import { ContextMenuProvider } from "@/components/ui/ContextMenu";
-import { deriveDesktopSessionSourceState, type DesktopSessionSnapshot } from "@/lib/client/desktop-session-source";
+import type { DesktopSessionSnapshot } from "@/lib/client/desktop-session-source";
 import { buildSessionContext } from "@/lib/server/sessions/reader";
 import { MODEL_RETRY_ENTRY_TYPE, buildModelRetryEntryData } from "@/lib/shared/model-retry";
-import type { SessionSource, SessionSourceState } from "@/lib/shared/session-source";
-import type { SessionStreamingSnapshot } from "@/lib/shared/streaming-snapshot";
+import type { SessionSource } from "@/lib/shared/session-source";
 import type { AgentMessage } from "@/lib/shared/types";
+import { baseDesktopSnapshot, chatWindowElement, staticSessionSource } from "./support/chat-window-fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -53,89 +49,8 @@ afterEach(() => {
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const EMPTY_STREAM: SessionStreamingSnapshot = {
-  isStreaming: false,
-  isThinking: false,
-  hasContent: false,
-  streamingMessage: null,
-};
-
-function baseSnapshot(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSessionSnapshot {
-  return {
-    sessionId: "s1",
-    loading: false,
-    loadError: null,
-    runtimeError: null,
-    isNew: false,
-    sessionInfo: null,
-    messages: [],
-    entryIds: [],
-    entryTimestamps: [],
-    compactionPoints: [],
-    changeMarkers: [],
-    systemPromptChanges: [],
-    liveSystemPromptBatches: [],
-    modelRetries: [],
-    liveModelRetries: [],
-    inFlightToolResults: new Map(),
-    activeLeafId: null,
-    running: false,
-    streaming: false,
-    agentPhase: null,
-    retryInfo: null,
-    displayModel: null,
-    currentModel: null,
-    newSessionModel: null,
-    modelList: [],
-    modelNames: {},
-    modelIcons: {},
-    modelThinkingLevels: {},
-    modelThinkingLevelMaps: {},
-    thinkingLevel: "off",
-    isBackgroundSession: false,
-    executionOwnership: "session",
-    userMessageHistory: [],
-    suggestedPrompt: null,
-    subagentRefreshKey: 0,
-    contextUsage: null,
-    sessionStats: null,
-    contextComposition: null,
-    askUserQuestions: new Map(),
-    askUserQuestionAnswers: new Map(),
-    queuedCount: 0,
-    ended: false,
-    ...overrides,
-  };
-}
-
 function makeSource(overrides: Partial<DesktopSessionSnapshot>) {
-  const snapshot: DesktopSessionSnapshot = baseSnapshot(overrides);
-  let cachedState: SessionSourceState | null = null;
-  const stream: SessionStreamingSnapshot = EMPTY_STREAM;
-  const source: SessionSource = {
-    handles: {
-      scrollContainer: { current: null },
-      messagesEnd: { current: null },
-      lastUserMessage: { current: null },
-      pendingScrollToBottom: { current: false },
-    },
-    streaming: {
-      subscribe: () => () => {},
-      getSnapshot: () => stream,
-    },
-    getState: () => {
-      if (!cachedState) cachedState = deriveDesktopSessionSourceState(snapshot);
-      return cachedState;
-    },
-    subscribe: () => () => {},
-    send: async () => true,
-    sendQueued: async () => {},
-    abort: async () => {},
-    selectModel: async () => {},
-    switchSession: async () => {},
-    createSession: async () => {},
-  };
-  return source;
+  return staticSessionSource(baseDesktopSnapshot({ sessionId: "s1", ...overrides }));
 }
 
 let container: HTMLDivElement;
@@ -176,27 +91,7 @@ function rejectedSession() {
 
 async function mount(source: SessionSource) {
   await act(async () => {
-    root.render(
-      createElement(
-        I18nProvider,
-        null,
-        createElement(
-          ToastProvider,
-          null,
-          createElement(
-            ContextMenuProvider,
-            null,
-            createElement(ChatWindow, {
-              source,
-              session: null,
-              newSessionCwd: "/repo",
-              onOpenSession: () => {},
-              textSelectionEnabled: false,
-            }),
-          ),
-        ),
-      ),
-    );
+    root.render(chatWindowElement(source));
   });
   await act(async () => {
     await Promise.resolve();
