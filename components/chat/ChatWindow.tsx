@@ -28,7 +28,6 @@ import { groupLiveModelRetries, groupModelRetries, type ModelRetry } from "@/lib
 import {
   planAnchorRange,
   planFinalAnswerAnchor,
-  planStreamingTailItems,
   planUserAnchorRange,
   type AnchorAvailability,
   type AnchorItemKind,
@@ -91,6 +90,7 @@ import {
   hasDisplayableProcessMessage,
   carriesPiWorkUiCard,
   planTurnProcessItems,
+  planRemainingAnchoredRecords,
 } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
@@ -1374,15 +1374,6 @@ function ChatWindowContent({
                             target.push(modelRetryNode(view, spacing, inStreamingViewport));
                           }
                         };
-                        const pushRemainingModelRetries = (
-                          target: React.ReactNode[],
-                          spacing: number,
-                          inStreamingViewport: boolean,
-                        ) => {
-                          for (const views of modelRetryChainsByVisible.values()) {
-                            pushModelRetryChains(target, views, spacing, inStreamingViewport);
-                          }
-                        };
                         const renderedLiveBatchIds = new Set<string>();
                         const liveBatchNode = (
                           item: LiveSystemPromptBatch,
@@ -1408,15 +1399,47 @@ function ChatWindowContent({
                             target.push(liveBatchNode(item, spacing, inStreamingViewport));
                           }
                         };
-                        const pushRemainingLiveBatches = (
+                        const unconsumedLiveBatchByVisible = () => {
+                          const byVisible = new Map<number, LiveSystemPromptBatch[]>();
+                          for (const item of liveSystemPromptBatchView.items) {
+                            if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                            const visibleIndex = timeline.visibleIndexOfSession(item.beforeMessageIndex);
+                            const bucket = byVisible.get(visibleIndex);
+                            if (bucket) bucket.push(item);
+                            else byVisible.set(visibleIndex, [item]);
+                          }
+                          return byVisible;
+                        };
+                        const pushRemainingAnchoredRecords = (
                           target: React.ReactNode[],
                           spacing: number,
                           inStreamingViewport: boolean,
                         ) => {
-                          for (const item of liveSystemPromptBatchView.items) {
-                            if (renderedLiveBatchIds.has(item.batch.id)) continue;
-                            renderedLiveBatchIds.add(item.batch.id);
-                            target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                          const liveByVisible = unconsumedLiveBatchByVisible();
+                          const retryAnchors: number[] = [];
+                          for (const [visibleIndex, views] of modelRetryChainsByVisible) {
+                            if (views.some((view) => !renderedModelRetryKeys.has(view.key)))
+                              retryAnchors.push(visibleIndex);
+                          }
+                          for (const record of planRemainingAnchoredRecords({
+                            windowStartVisibleIndex,
+                            retryAnchors,
+                            liveBatchAnchors: [...liveByVisible.keys()],
+                          })) {
+                            if (record.kind === "live_batch") {
+                              for (const item of liveByVisible.get(record.anchorIndex) ?? []) {
+                                if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                                renderedLiveBatchIds.add(item.batch.id);
+                                target.push(liveBatchNode(item, spacing, inStreamingViewport));
+                              }
+                            } else {
+                              pushModelRetryChains(
+                                target,
+                                modelRetryChainsByVisible.get(record.anchorIndex) ?? [],
+                                spacing,
+                                inStreamingViewport,
+                              );
+                            }
                           }
                         };
                         const pushSystemPromptRecords = (
@@ -1810,22 +1833,11 @@ function ChatWindowContent({
 
                           idx = endIdx;
                         }
-                        const remainingTarget = liveTurnActive ? streamingRendered : rendered;
-                        const remainingSpacing = liveTurnActive ? 8 : 16;
-                        const tailRetryViews = modelRetryChainsByVisible.get(timeline.visibleCount) ?? [];
-                        for (const item of planStreamingTailItems({
-                          tailAnchorIndex: messages.length,
-                          hasLiveBatch: (liveSystemPromptBatchView.byIndex.get(messages.length) ?? []).length > 0,
-                          hasRetry: tailRetryViews.length > 0,
-                        })) {
-                          if (item.kind === "live_batch") {
-                            pushLiveBatchesAt(remainingTarget, item.anchorIndex, remainingSpacing, liveTurnActive);
-                          } else if (item.kind === "retry") {
-                            pushModelRetryChains(remainingTarget, tailRetryViews, remainingSpacing, liveTurnActive);
-                          }
-                        }
-                        pushRemainingModelRetries(remainingTarget, remainingSpacing, liveTurnActive);
-                        pushRemainingLiveBatches(remainingTarget, remainingSpacing, liveTurnActive);
+                        pushRemainingAnchoredRecords(
+                          liveTurnActive ? streamingRendered : rendered,
+                          liveTurnActive ? 8 : 16,
+                          liveTurnActive,
+                        );
                         return (
                           <>
                             {rendered}
