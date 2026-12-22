@@ -164,6 +164,24 @@ export function planRemainingAnchoredRecords(input: RemainingAnchoredRecordsInpu
   return records;
 }
 
+export interface StreamingRemainingAnchoredRecords {
+  beforeProcess: RemainingAnchoredRecord[];
+  afterProcess: RemainingAnchoredRecord[];
+}
+
+export function splitStreamingTailRemainingRecords(
+  records: readonly RemainingAnchoredRecord[],
+  tailVisibleIndex: number,
+): StreamingRemainingAnchoredRecords {
+  const beforeProcess: RemainingAnchoredRecord[] = [];
+  const afterProcess: RemainingAnchoredRecord[] = [];
+  for (const record of records) {
+    if (record.kind === "live_batch" && record.anchorIndex >= tailVisibleIndex) beforeProcess.push(record);
+    else afterProcess.push(record);
+  }
+  return { beforeProcess, afterProcess };
+}
+
 export function hasDisplayableProcessMessage(msg: AgentMessage): boolean {
   if (msg.role !== "assistant") return false;
   const blocks = msg.content ?? [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRemainingAnchoredRecords } from "@/components/chat/chat-window/utils";
+import { planRemainingAnchoredRecords, splitStreamingTailRemainingRecords } from "@/components/chat/chat-window/utils";
 
 describe("planRemainingAnchoredRecords", () => {
   it("keeps anchors before the window start out of the fallback list", () => {
@@ -55,5 +55,45 @@ describe("planRemainingAnchoredRecords", () => {
       liveBatchAnchors: [],
     });
     expect(records).toEqual([{ kind: "retry", anchorIndex: 3 }]);
+  });
+});
+
+describe("splitStreamingTailRemainingRecords", () => {
+  it("puts streaming tail batches before the in-progress process items", () => {
+    const records = planRemainingAnchoredRecords({
+      windowStartVisibleIndex: 0,
+      retryAnchors: [3],
+      liveBatchAnchors: [3],
+    });
+    expect(splitStreamingTailRemainingRecords(records, 3)).toEqual({
+      beforeProcess: [{ kind: "live_batch", anchorIndex: 3 }],
+      afterProcess: [{ kind: "retry", anchorIndex: 3 }],
+    });
+  });
+
+  it("keeps anchored batches and tail items after process items", () => {
+    const records = planRemainingAnchoredRecords({
+      windowStartVisibleIndex: 0,
+      retryAnchors: [5],
+      liveBatchAnchors: [2, 5],
+    });
+    expect(splitStreamingTailRemainingRecords(records, 5)).toEqual({
+      beforeProcess: [{ kind: "live_batch", anchorIndex: 5 }],
+      afterProcess: [
+        { kind: "live_batch", anchorIndex: 2 },
+        { kind: "retry", anchorIndex: 5 },
+      ],
+    });
+  });
+
+  it("preserves the order of multiple tail batches", () => {
+    const records = [
+      { kind: "live_batch" as const, anchorIndex: 4 },
+      { kind: "live_batch" as const, anchorIndex: 4 },
+    ];
+    expect(splitStreamingTailRemainingRecords(records, 4)).toEqual({
+      beforeProcess: records,
+      afterProcess: [],
+    });
   });
 });

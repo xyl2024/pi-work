@@ -91,6 +91,7 @@ import {
   carriesPiWorkUiCard,
   planTurnProcessItems,
   planRemainingAnchoredRecords,
+  splitStreamingTailRemainingRecords,
 } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
@@ -1410,11 +1411,23 @@ function ChatWindowContent({
                             if (views.some((view) => !renderedModelRetryKeys.has(view.key)))
                               retryAnchors.push(visibleIndex);
                           }
-                          for (const record of planRemainingAnchoredRecords({
+                          const records = planRemainingAnchoredRecords({
                             windowStartVisibleIndex: renderWindowStartVisibleIndex,
                             retryAnchors,
                             liveBatchAnchors: [...liveByVisible.keys()],
-                          })) {
+                          });
+                          const { beforeProcess, afterProcess } = inStreamingViewport
+                            ? splitStreamingTailRemainingRecords(records, timeline.visibleCount)
+                            : { beforeProcess: [], afterProcess: records };
+                          const leading: React.ReactNode[] = [];
+                          for (const record of beforeProcess) {
+                            for (const item of liveByVisible.get(record.anchorIndex) ?? []) {
+                              if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                              renderedLiveBatchIds.add(item.batch.id);
+                              leading.push(liveBatchNode(item, spacing, inStreamingViewport));
+                            }
+                          }
+                          for (const record of afterProcess) {
                             if (record.kind === "live_batch") {
                               for (const item of liveByVisible.get(record.anchorIndex) ?? []) {
                                 if (renderedLiveBatchIds.has(item.batch.id)) continue;
@@ -1430,6 +1443,7 @@ function ChatWindowContent({
                               );
                             }
                           }
+                          if (leading.length > 0) target.unshift(...leading);
                         };
                         const maybeDivider = (idx: number): React.ReactNode => {
                           const nodes: React.ReactNode[] = [];
