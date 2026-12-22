@@ -16,13 +16,14 @@ import { COPY, CHECK } from "@/lib/client/icon-paths";
 import { ProviderIcon, ProviderGearIcon, resolveProviderIcon } from "../../ui/ProviderIcon";
 import { VolumeIcon } from "../../ui/icons";
 import { BlockView } from "./blocks";
+import { ExpansionScope } from "./expansion-state";
 import { CallMetricsBadges, formatTime, UsageIcons } from "./utils";
 import { useMessageCallMetricsAggregate } from "./context";
 import { extractMessageText, imageContentSrc } from "@/lib/shared/message-content";
 import { readAloudPlayer, useReadAloud } from "@/lib/client/read-aloud-player";
 import { hasReadableReadAloudText, readAloudErrorMessageKey, readAloudTextFromMessage } from "@/lib/shared/read-aloud";
 import { modelDisplayName } from "@/lib/shared/model-display";
-import type { AssistantMessage, ToolResultMessage } from "@/lib/shared/types";
+import type { AssistantContentBlock, AssistantMessage, ToolResultMessage } from "@/lib/shared/types";
 import type { TurnCallSummary } from "@/lib/shared/turn-call-metrics";
 
 interface AssistantMessageViewProps {
@@ -43,6 +44,14 @@ interface AssistantMessageViewProps {
   spacing?: number;
   turnSummary?: TurnCallSummary | null;
   hideCards?: boolean;
+}
+
+function blockExpansionScope(message: AssistantMessage, block: AssistantContentBlock, index: number): string | null {
+  if (block.type === "toolCall") return `tool-call:${block.toolCallId}`;
+  if (block.type === "thinking" && typeof message.timestamp === "number") {
+    return `thinking:${message.timestamp}:${index}`;
+  }
+  return null;
 }
 
 function AssistantMessageViewInner({
@@ -227,18 +236,19 @@ function AssistantMessageViewInner({
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {blocks.map((block, index) => (
-          <BlockView
-            key={index}
-            block={block}
-            toolResults={toolResults}
-            isStreaming={isStreaming}
-            isLast={index === blocks.length - 1}
-            keywords={keywords}
-            isSearchMatch={isSearchMatch}
-            onImageClick={lightbox.openAt}
-            cwd={cwd}
-            hideCards={hideCards}
-          />
+          <ExpansionScope key={index} id={blockExpansionScope(message, block, index)}>
+            <BlockView
+              block={block}
+              toolResults={toolResults}
+              isStreaming={isStreaming}
+              isLast={index === blocks.length - 1}
+              keywords={keywords}
+              isSearchMatch={isSearchMatch}
+              onImageClick={lightbox.openAt}
+              cwd={cwd}
+              hideCards={hideCards}
+            />
+          </ExpansionScope>
         ))}
       </div>
 

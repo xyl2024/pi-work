@@ -1,13 +1,28 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { ExpansionMemoryProvider } from "./expansion-state";
 import { aggregateCallMetrics } from "@/lib/shared/model-call-metrics";
 import type { FileLinkOpeners } from "@/lib/client/file-link-open";
 import type { MessageCallMetrics } from "@/lib/shared/token-audit-types";
 
 const CollapseNonceContext = createContext(0);
 
-export const CollapseNonceProvider = CollapseNonceContext.Provider;
+export function CollapseNonceProvider({
+  value,
+  resetKey,
+  children,
+}: {
+  value: number;
+  resetKey: string;
+  children: ReactNode;
+}) {
+  return (
+    <CollapseNonceContext.Provider value={value}>
+      <ExpansionMemoryProvider resetKey={resetKey}>{children}</ExpansionMemoryProvider>
+    </CollapseNonceContext.Provider>
+  );
+}
 
 export function useCollapseNonce(): number {
   return useContext(CollapseNonceContext);

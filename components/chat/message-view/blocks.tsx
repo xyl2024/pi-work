@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -33,6 +33,7 @@ import { ToolCodePanel } from "./ToolCodePanel";
 import { CollapsibleToolOutput } from "./CollapsibleToolOutput";
 import { ToolCallSummary } from "./ToolCallSummary";
 import { CollapsibleRow } from "./CollapsibleRow";
+import { useExpansionState } from "./expansion-state";
 import { TOOL_TEXT_BODY_STYLE } from "./ToolTextBody";
 import {
   MarkdownRuntimeProvider,
@@ -195,7 +196,7 @@ function ThinkingBlock({
   cwd?: string | null;
 }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useExpansionState("row", false);
   const userExpandedRef = useRef(false);
   const previousSearchMatchRef = useRef(isSearchMatch);
   useEffect(() => {
@@ -203,11 +204,11 @@ function ThinkingBlock({
       setExpanded(false);
     }
     previousSearchMatchRef.current = isSearchMatch;
-  }, [isSearchMatch]);
+  }, [isSearchMatch, setExpanded]);
   const collapseNonce = useCollapseNonce();
   useEffect(() => {
     if (collapseNonce > 0) setExpanded(false);
-  }, [collapseNonce]);
+  }, [collapseNonce, setExpanded]);
   const toggle = () => {
     setExpanded((current) => {
       const next = !current;
@@ -358,7 +359,7 @@ function GenericToolCallBlock({
 }) {
   const { t } = useI18n();
   const view = useMemo(() => describeToolCall(block, result, { cwd, t }), [block, result, cwd, t]);
-  const [expanded, setExpanded] = useState(() => view.expandedByDefault);
+  const [expanded, setExpanded] = useExpansionState("row", () => view.expandedByDefault);
   const collapseNonce = useCollapseNonce();
 
   const resultImages = extractToolResultContent(result).images;
@@ -371,14 +372,14 @@ function GenericToolCallBlock({
     if (collapseNonce === previousCollapseNonceRef.current) return;
     previousCollapseNonceRef.current = collapseNonce;
     setExpanded(false);
-  }, [collapseNonce]);
+  }, [collapseNonce, setExpanded]);
 
   useEffect(() => {
     const imagesAppeared = imageCount > previousImageCountRef.current;
     previousImageCountRef.current = imageCount;
     if (!imagesAppeared) return;
     setExpanded(true);
-  }, [imageCount]);
+  }, [imageCount, setExpanded]);
 
   const toggle = () => setExpanded((value) => !value);
 

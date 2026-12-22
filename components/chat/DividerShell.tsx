@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
+import { useExpansionState } from "./message-view/expansion-state";
 import styles from "./DividerShell.module.css";
 
 interface Props {
@@ -11,10 +12,11 @@ interface Props {
   collapsedLabel: string;
   expandedLabel: string;
   children: ReactNode;
+  expansionKey?: string;
 }
 
-export function DividerShell({ icon, title, note, collapsedLabel, expandedLabel, children }: Props) {
-  const [expanded, setExpanded] = useState(false);
+export function DividerShell({ icon, title, note, collapsedLabel, expandedLabel, children, expansionKey }: Props) {
+  const [expanded, setExpanded] = useExpansionState(expansionKey ?? null, false);
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
   const toggle = () => setExpanded((value) => !value);
 

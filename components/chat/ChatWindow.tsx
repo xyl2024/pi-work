@@ -1199,7 +1199,7 @@ function ChatWindowContent({
           </div>
         ) : (
           <>
-            <CollapseNonceProvider value={collapseNonce}>
+            <CollapseNonceProvider value={collapseNonce} resetKey={`${currentSessionId ?? ""}:${collapseNonce}`}>
               <MessageCallMetricsProvider value={messageCallMetrics}>
                 <div className="relative flex flex-1 overflow-hidden">
                   <div

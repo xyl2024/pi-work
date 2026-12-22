@@ -5,6 +5,7 @@ import { Wifi, WifiOff } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ModelRetry } from "@/lib/shared/model-retry";
 import { CollapsibleRow } from "./message-view/CollapsibleRow";
+import { useExpansionState } from "./message-view/expansion-state";
 import styles from "./ModelRetryRow.module.css";
 
 export interface ModelRetryRowProps {
@@ -39,7 +40,7 @@ export function ModelRetryRow({
   spacing = 8,
 }: ModelRetryRowProps) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useExpansionState(`model-retry:${retry.entryId}`, false);
   const [remaining, setRemaining] = useState<number | null>(null);
   const active = live && !settled && (remaining === null || remaining > 0);
   const inFlight = live && !settled && !active;

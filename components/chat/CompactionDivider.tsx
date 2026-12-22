@@ -38,6 +38,7 @@ export function CompactionDivider({ point }: Props) {
       note={t("Compacted from {n} tokens", { n: tokenStr })}
       collapsedLabel={t("View summary")}
       expandedLabel={t("Collapse")}
+      expansionKey={`compaction:${point.entryId}`}
     >
       <div
         style={{

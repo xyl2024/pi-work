@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useCollapseHeight } from "@/hooks/useCollapseHeight";
+import { useExpansionState } from "./expansion-state";
 
 const OUTPUT_PREVIEW_HEIGHT = 300;
 
 export function CollapsibleToolOutput({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useExpansionState("output", false);
   const { contentRef, contentHeight, allowAnim } = useCollapseHeight<HTMLDivElement>();
   const clipped = contentHeight !== null && contentHeight > OUTPUT_PREVIEW_HEIGHT;
   const height =

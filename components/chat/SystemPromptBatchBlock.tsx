@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { FileText } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import { systemPromptBatchTitle, type SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
 import { CollapsibleRow } from "./message-view/CollapsibleRow";
 import { ToolCodePanel } from "./message-view/ToolCodePanel";
 import { TOOL_TEXT_BODY_STYLE } from "./message-view/ToolTextBody";
+import { useExpansionState } from "./message-view/expansion-state";
 import styles from "./SystemPromptBatchBlock.module.css";
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
 
 export function SystemPromptBatchBlock({ batch, spacing = 16 }: Props) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useExpansionState(`system-prompt:${batch.id}`, false);
   const title = systemPromptBatchTitle(batch, t);
   const text = batch.text;
 
