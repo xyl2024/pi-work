@@ -2,6 +2,12 @@ import type { AgentMessage } from "@/lib/shared/types";
 import type { AgentPhase } from "@/hooks/useAgentSession";
 import { splitFinalAssistantBlocks } from "@/lib/shared/message-display";
 import { PI_WORK_UI_RENDER_ACTION, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
+import {
+  planAnchorRange,
+  planRoundAnchors,
+  sortedUniqueAnchors,
+  type AnchorAvailability,
+} from "@/lib/shared/chat-anchor-order";
 
 const FILE_PATH_ARG_KEYS = ["path", "file_path", "filePath", "notebook_path", "notebookPath"] as const;
 
@@ -84,6 +90,78 @@ export function findFinalAssistantIndex(messages: AgentMessage[], userIdx: numbe
     if (messages[i]?.role === "assistant") return i;
   }
   return -1;
+}
+
+export type TurnProcessItemKind = "structural" | "live_batch" | "system_prompt" | "retry" | "process";
+
+export interface TurnProcessItemStep {
+  kind: TurnProcessItemKind;
+  index: number;
+}
+
+export interface TurnProcessPlanInput {
+  userIdx: number;
+  finalAssistantIdx: number;
+  processMessageIndices: readonly number[];
+  anchorIndices: readonly number[];
+  availability: AnchorAvailability;
+}
+
+export function planTurnProcessItems(input: TurnProcessPlanInput): TurnProcessItemStep[] {
+  const processAnchors = new Set(input.processMessageIndices);
+  const anchors = sortedUniqueAnchors([input.userIdx, ...input.processMessageIndices, ...input.anchorIndices]).filter(
+    (anchorIndex) => anchorIndex >= input.userIdx && anchorIndex < input.finalAssistantIdx,
+  );
+  const steps: TurnProcessItemStep[] = [];
+  for (const anchorIndex of anchors) {
+    const planned = planAnchorRange({
+      windowStartVisibleIndex: input.userIdx,
+      anchors: [anchorIndex],
+      availability: {
+        structural: (index) => index !== input.userIdx && Boolean(input.availability.structural?.(index)),
+        live_batch: input.availability.live_batch,
+        system_prompt: input.availability.system_prompt,
+        retry: input.availability.retry,
+      },
+    }).items;
+    for (const item of planned) steps.push({ kind: item.kind as TurnProcessItemKind, index: item.anchorIndex });
+    if (processAnchors.has(anchorIndex)) steps.push({ kind: "process", index: anchorIndex });
+  }
+  if (input.availability.retry?.(input.finalAssistantIdx)) {
+    steps.push({ kind: "retry", index: input.finalAssistantIdx });
+  }
+  return steps;
+}
+
+export interface RemainingAnchoredRecordsInput {
+  windowStartVisibleIndex: number;
+  retryAnchors: readonly number[];
+  liveBatchAnchors: readonly number[];
+}
+
+export interface RemainingAnchoredRecord {
+  kind: "live_batch" | "retry";
+  anchorIndex: number;
+}
+
+export function planRemainingAnchoredRecords(input: RemainingAnchoredRecordsInput): RemainingAnchoredRecord[] {
+  const retryAnchors = new Set(input.retryAnchors);
+  const liveBatchAnchors = new Set(input.liveBatchAnchors);
+  const plan = planRoundAnchors({
+    windowStartVisibleIndex: input.windowStartVisibleIndex,
+    anchors: [...retryAnchors, ...liveBatchAnchors],
+    availability: {
+      live_batch: (anchorIndex) => liveBatchAnchors.has(anchorIndex),
+      retry: (anchorIndex) => retryAnchors.has(anchorIndex),
+    },
+  });
+  const records: RemainingAnchoredRecord[] = [];
+  for (const item of plan.items) {
+    if (item.kind === "live_batch" || item.kind === "retry") {
+      records.push({ kind: item.kind, anchorIndex: item.anchorIndex });
+    }
+  }
+  return records;
 }
 
 export function hasDisplayableProcessMessage(msg: AgentMessage): boolean {
