@@ -13,9 +13,10 @@ interface Props {
   ready: boolean;
   narrow: boolean;
   onSelect: (item: UserMessageMinimapItem) => void;
+  activeVisibleIndex: number | null;
 }
 
-export function UserMessageMinimap({ items, ready, narrow, onSelect }: Props) {
+export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisibleIndex }: Props) {
   const { t } = useI18n();
   if (!ready || narrow || items.length < USER_MESSAGE_MINIMAP_MIN_ITEMS) return null;
   return (
@@ -30,7 +31,7 @@ export function UserMessageMinimap({ items, ready, narrow, onSelect }: Props) {
             className={styles.tick}
             data-minimap-item-id={item.id}
             data-visible-index={item.visibleIndex}
-            data-state="idle"
+            data-state={item.visibleIndex === activeVisibleIndex ? "active" : "idle"}
             onClick={() => onSelect(item)}
           />
         ))}

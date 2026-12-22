@@ -31,3 +31,8 @@
   border-radius: var(--radius-pill);
   background: var(--text-dim);
 }
+
+.tick[data-state="active"] {
+  width: 16px;
+  background: var(--accent);
+}

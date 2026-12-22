@@ -17,7 +17,10 @@ function items(...previews: UserMessageMinimapItem["preview"][]): UserMessageMin
   }));
 }
 
-function render(railItems: UserMessageMinimapItem[], options: { ready?: boolean; narrow?: boolean } = {}): string {
+function render(
+  railItems: UserMessageMinimapItem[],
+  options: { ready?: boolean; narrow?: boolean; activeVisibleIndex?: number | null } = {},
+): string {
   return renderToStaticMarkup(
     createElement(
       I18nProvider,
@@ -27,6 +30,7 @@ function render(railItems: UserMessageMinimapItem[], options: { ready?: boolean;
         ready: options.ready ?? true,
         narrow: options.narrow ?? false,
         onSelect: () => {},
+        activeVisibleIndex: options.activeVisibleIndex ?? null,
       }),
     ),
   );
@@ -85,6 +89,17 @@ describe("UserMessageMinimap", () => {
 
     expect(html).toBe("");
   });
+
+  it("marks only the active item with the active state", () => {
+    const html = render(
+      items({ kind: "text", text: "first" }, { kind: "text", text: "second" }, { kind: "text", text: "third" }),
+      { activeVisibleIndex: 2 },
+    );
+
+    expect(html.match(/data-state="active"/g)).toHaveLength(1);
+    expect(html).toMatch(/data-visible-index="2"\s+data-state="active"/);
+    expect(html.match(/data-state="idle"/g)).toHaveLength(2);
+  });
 });
 
 describe("UserMessageMinimap clicks", () => {
@@ -108,7 +123,13 @@ describe("UserMessageMinimap clicks", () => {
         createElement(
           I18nProvider,
           null,
-          createElement(UserMessageMinimap, { items: railItems, ready: true, narrow: false, onSelect }),
+          createElement(UserMessageMinimap, {
+            items: railItems,
+            ready: true,
+            narrow: false,
+            onSelect,
+            activeVisibleIndex: null,
+          }),
         ),
       );
     });
