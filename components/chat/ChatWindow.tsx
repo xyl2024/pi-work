@@ -82,6 +82,7 @@ import {
   findFinalAssistantIndex,
   hasDisplayableProcessMessage,
   carriesPiWorkUiCard,
+  planTurnProcessItems,
 } from "./chat-window/utils";
 import { ProcessDetailsGroup } from "./chat-window/ProcessDetailsGroup";
 import { useAutoNaming } from "./chat-window/hooks/useAutoNaming";
@@ -1532,7 +1533,6 @@ function ChatWindowContent({
                           const visibleProcessIndices = processIndices.filter((i) =>
                             hasDisplayableProcessMessage(messages[i]),
                           );
-                          const visibleProcessIndexSet = new Set(visibleProcessIndices);
                           const processCount = visibleProcessIndices.length;
                           const cardProcessIndices = visibleProcessIndices.filter((i) =>
                             carriesPiWorkUiCard(messages[i]),
@@ -1568,16 +1568,22 @@ function ChatWindowContent({
                                 });
                               }
                             };
-                            for (let i = userIdx; i < finalAssistantIdx; i++) {
-                              for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
-                                if (renderedLiveBatchIds.has(item.batch.id)) continue;
-                                renderedLiveBatchIds.add(item.batch.id);
-                                processItems.push({
-                                  key: `system-prompt-live-${item.batch.id}`,
-                                  node: liveBatchNode(item, 8, isCurrentTurnInProgress),
-                                });
-                              }
-                              if (i === userIdx || visibleProcessIndexSet.has(i)) {
+                            for (const step of planTurnProcessItems({
+                              userIdx,
+                              finalAssistantIdx,
+                              visibleProcessIndices,
+                            })) {
+                              const i = step.index;
+                              if (step.kind === "live_batch") {
+                                for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
+                                  if (renderedLiveBatchIds.has(item.batch.id)) continue;
+                                  renderedLiveBatchIds.add(item.batch.id);
+                                  processItems.push({
+                                    key: `system-prompt-live-${item.batch.id}`,
+                                    node: liveBatchNode(item, 8, isCurrentTurnInProgress),
+                                  });
+                                }
+                              } else if (step.kind === "system_prompt") {
                                 for (const change of systemPromptRecordsAt(i)) {
                                   for (const batch of systemPromptBatchesFromChange(change)) {
                                     processItems.push({
@@ -1590,16 +1596,15 @@ function ChatWindowContent({
                                     });
                                   }
                                 }
-                              }
-                              if (i !== userIdx && visibleProcessIndexSet.has(i)) {
+                              } else if (step.kind === "process") {
                                 processItems.push({
                                   key: `proc-${i}`,
                                   node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
                                 });
+                              } else {
+                                pushProcessRetries(i);
                               }
-                              if (i !== userIdx) pushProcessRetries(i);
                             }
-                            pushProcessRetries(finalAssistantIdx);
                             pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
                             rendered.push(renderOne(userIdx));
                             if (isCurrentTurnInProgress) {

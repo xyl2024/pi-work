@@ -86,6 +86,34 @@ export function findFinalAssistantIndex(messages: AgentMessage[], userIdx: numbe
   return -1;
 }
 
+export type TurnProcessItemKind = "live_batch" | "system_prompt" | "retry" | "process";
+
+export interface TurnProcessItemStep {
+  kind: TurnProcessItemKind;
+  index: number;
+}
+
+export function planTurnProcessItems(input: {
+  userIdx: number;
+  finalAssistantIdx: number;
+  visibleProcessIndices: readonly number[];
+}): TurnProcessItemStep[] {
+  const visibleProcessIndexSet = new Set(input.visibleProcessIndices);
+  const steps: TurnProcessItemStep[] = [];
+  for (let i = input.userIdx; i < input.finalAssistantIdx; i++) {
+    steps.push({ kind: "live_batch", index: i });
+    if (i === input.userIdx || visibleProcessIndexSet.has(i)) {
+      steps.push({ kind: "system_prompt", index: i });
+    }
+    if (i !== input.userIdx) steps.push({ kind: "retry", index: i });
+    if (i !== input.userIdx && visibleProcessIndexSet.has(i)) {
+      steps.push({ kind: "process", index: i });
+    }
+  }
+  steps.push({ kind: "retry", index: input.finalAssistantIdx });
+  return steps;
+}
+
 export function hasDisplayableProcessMessage(msg: AgentMessage): boolean {
   if (msg.role !== "assistant") return false;
   const blocks = msg.content ?? [];
