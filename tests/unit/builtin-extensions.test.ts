@@ -234,4 +234,30 @@ describe("builtin extension factories", () => {
     const worker = join(getPackageDir(), "dist", "extensions", "codemode", "worker.js");
     expect(existsSync(worker)).toBe(true);
   });
+
+  it("hides loaded deferred and codemode declarations from requests so the tools array stays stable", () => {
+    const harness = toolSearchHarness([WEB_SEARCH_TOOL], ["tool_search", "read", WEB_SEARCH_TOOL_NAME]);
+    const exposures = new Map<string, string>([
+      ["tool_search", "model-only"],
+      ["read", "direct"],
+      [WEB_SEARCH_TOOL_NAME, "deferred"],
+      ["mcp__notes__create", "codemode"],
+      ["pi_work_ui", "deferred"],
+    ]);
+    const loadout = {
+      declared: [...exposures.keys()].map((name) => ({ name })),
+      callable: [],
+      registered: [],
+      getExposure: (name: string) => exposures.get(name) ?? "direct",
+      getNamespace: () => undefined,
+      getPromptGuidelines: () => [],
+    };
+
+    const changes = harness.tool.prepareLoadout?.(loadout as never);
+
+    expect(changes).toEqual({ hiddenDeclarations: [WEB_SEARCH_TOOL_NAME, "mcp__notes__create", "pi_work_ui"] });
+    expect(
+      harness.tool.prepareLoadout?.({ ...loadout, declared: [{ name: "tool_search" }, { name: "read" }] } as never),
+    ).toBeUndefined();
+  });
 });

@@ -5,6 +5,7 @@ import {
   type ExtensionAPI,
   type ExtensionFactory,
   type ToolDefinition,
+  type ToolLoadout,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import type { ToolInfo } from "../shared/types";
@@ -102,12 +103,25 @@ function appendLoadedToolSections<T extends AgentToolResult<unknown>>(
   return appendResultText(result, `\n\n${extra}`);
 }
 
+function hiddenDeferredDeclarations(loadout: ToolLoadout): readonly string[] {
+  return loadout.declared
+    .filter((tool) => {
+      const exposure = loadout.getExposure(tool.name);
+      return exposure === "deferred" || exposure === "codemode";
+    })
+    .map((tool) => tool.name);
+}
+
 function withToolSearchGuidance(factory: ExtensionFactory, guidance: ToolGuidanceOptions): ExtensionFactory {
   return interceptToolRegistration(factory, (tool, api) => {
     if (tool.name !== TOOL_SEARCH_TOOL_NAME) return tool;
     const execute = tool.execute.bind(tool);
     return {
       ...tool,
+      prepareLoadout(loadout) {
+        const hiddenDeclarations = hiddenDeferredDeclarations(loadout);
+        return hiddenDeclarations.length > 0 ? { hiddenDeclarations } : undefined;
+      },
       async execute(toolCallId, params, signal, onUpdate, ctx) {
         const result = await execute(toolCallId, params, signal, onUpdate, ctx);
         return appendLoadedToolSections(result, api.getAllTools(), guidance);
