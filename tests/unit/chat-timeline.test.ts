@@ -788,3 +788,61 @@ describe("model retry placement", () => {
     expect(dividers.beforeVisible.get(1)?.map((d) => d.kind)).toEqual(["system_prompt", "model_retry"]);
   });
 });
+
+describe("buildTimelineDividers trailing records with unsaved messages", () => {
+  const trailingCompaction: CompactionPoint = {
+    entryId: "c1",
+    tokensBefore: 1000,
+    summary: "summary",
+    timestamp: "2026-01-02T03:00:00.000Z",
+  };
+  const trailingPrompt: SystemPromptChange = {
+    entryId: "spc1",
+    data: { version: 1, initial: true, channel: "default", segments: [] },
+  };
+  const trailingRetry: ModelRetry = {
+    entryId: "r1",
+    attempt: 1,
+    maxAttempts: 3,
+    delayMs: 1000,
+    errorMessage: "rate limited",
+  };
+
+  it("anchors trailing records before a message the client has not persisted yet", () => {
+    const messages: AgentMessage[] = [user("one"), user("two")];
+    const entryIds = ["e0"];
+    const timeline = timelineOf(messages, entryIds);
+
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds,
+      compactionPoints: [trailingCompaction],
+      systemPromptChanges: [trailingPrompt],
+      modelRetries: [trailingRetry],
+    });
+
+    expect(dividers.beforeVisible.get(1)?.map((d) => d.kind)).toEqual(["compaction", "system_prompt", "model_retry"]);
+    expect(dividers.trailingCompactionPoints).toEqual([]);
+    expect(dividers.trailingSystemPromptChanges).toEqual([]);
+    expect(dividers.trailingModelRetries).toEqual([]);
+  });
+
+  it("keeps trailing records trailing when every rendered message is persisted", () => {
+    const messages: AgentMessage[] = [user("one")];
+    const entryIds = ["e0"];
+    const timeline = timelineOf(messages, entryIds);
+
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds,
+      compactionPoints: [trailingCompaction],
+      systemPromptChanges: [trailingPrompt],
+      modelRetries: [trailingRetry],
+    });
+
+    expect(dividers.beforeVisible.size).toBe(0);
+    expect(dividers.trailingCompactionPoints).toEqual([trailingCompaction]);
+    expect(dividers.trailingSystemPromptChanges).toEqual([trailingPrompt]);
+    expect(dividers.trailingModelRetries).toEqual([trailingRetry]);
+  });
+});

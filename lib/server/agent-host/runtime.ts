@@ -66,6 +66,7 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
   let executionOwnership: ExecutionOwnership = request.options?.executionOwnership ?? "session";
   let droppedEvents = 0;
   const recentSystemPromptBatches: SessionEvent[] = [];
+  let pendingModelRetry: SessionEvent | null = null;
 
   const emitLocal = (event: SessionEvent): void => {
     if (!alive) return;
@@ -181,6 +182,13 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
           recentSystemPromptBatches.push(frame.event);
           if (recentSystemPromptBatches.length > 100) recentSystemPromptBatches.shift();
         }
+        if (frame.event.type === "auto_retry_start") pendingModelRetry = frame.event;
+        else if (
+          frame.event.type === "auto_retry_end" ||
+          frame.event.type === "agent_settled" ||
+          frame.event.type === "prompt_failed"
+        )
+          pendingModelRetry = null;
         if (!alive) {
           droppedEvents += 1;
           return;
@@ -312,6 +320,9 @@ export function createAgentHostRuntime(init: AgentHostRuntimeInit): AgentHostSes
     },
     snapshotLiveSystemPromptBatches() {
       return [...recentSystemPromptBatches];
+    },
+    snapshotPendingModelRetry() {
+      return pendingModelRetry;
     },
 
     async send(command: Record<string, unknown>, options?: SessionRuntimeSendOptions) {

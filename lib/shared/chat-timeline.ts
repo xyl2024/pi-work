@@ -157,15 +157,24 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
     return "placed";
   };
 
+  const firstVisibleUserIndex = input.timeline.visibleMessages.findIndex((message) => message.role === "user");
+  const pendingVisibleIndex = input.timeline.visibleIndexOfSession(input.timeline.persistedMessageCount);
+  const hasPendingMessages = pendingVisibleIndex < input.timeline.visibleCount;
+
+  const placeOrPending = (entryId: string | undefined, divider: ChatTimelineDivider): DividerPlacement => {
+    if (!entryId && hasPendingMessages) {
+      placeBeforeVisible(pendingVisibleIndex, divider);
+      return "placed";
+    }
+    return place(entryId, divider);
+  };
+
   for (const point of input.compactionPoints ?? []) {
-    if (place(point.beforeMessageEntryId, { kind: "compaction", point }) === "unanchored") {
+    if (placeOrPending(point.beforeMessageEntryId, { kind: "compaction", point }) === "unanchored") {
       trailingCompactionPoints.push(point);
     }
   }
 
-  const firstVisibleUserIndex = input.timeline.visibleMessages.findIndex((message) => message.role === "user");
-  const pendingVisibleIndex = input.timeline.visibleIndexOfSession(input.timeline.persistedMessageCount);
-  const hasPendingMessages = pendingVisibleIndex < input.timeline.visibleCount;
   const retainedMarkers: { marker: ChangeMarker; anchor: ChangeAnchor }[] = [];
   if (firstVisibleUserIndex !== -1) {
     const seenAnchors = new Set<string>();
@@ -202,13 +211,13 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
   }
 
   for (const change of input.systemPromptChanges ?? []) {
-    if (place(change.beforeMessageEntryId, { kind: "system_prompt", change }) === "unanchored") {
+    if (placeOrPending(change.beforeMessageEntryId, { kind: "system_prompt", change }) === "unanchored") {
       trailingSystemPromptChanges.push(change);
     }
   }
 
   for (const retry of input.modelRetries ?? []) {
-    if (place(retry.beforeMessageEntryId, { kind: "model_retry", retry }) === "unanchored") {
+    if (placeOrPending(retry.beforeMessageEntryId, { kind: "model_retry", retry }) === "unanchored") {
       trailingModelRetries.push(retry);
     }
   }

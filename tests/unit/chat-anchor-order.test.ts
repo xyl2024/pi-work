@@ -190,13 +190,15 @@ describe("planUserAnchorRange", () => {
     retry: () => true,
   };
 
-  it("keeps structural dividers before the user bubble and batches then retries after it", () => {
+  it("keeps structural dividers and retries before the user bubble and batches after it", () => {
     const plan = planUserAnchorRange({ windowStartVisibleIndex: 0, anchorIndex: 2, availability: ALL_USER });
-    expect(plan.before).toEqual([{ kind: "structural", anchorIndex: 2 }]);
+    expect(plan.before).toEqual([
+      { kind: "structural", anchorIndex: 2 },
+      { kind: "retry", anchorIndex: 2 },
+    ]);
     expect(plan.after).toEqual([
       { kind: "live_batch", anchorIndex: 2 },
       { kind: "system_prompt", anchorIndex: 2 },
-      { kind: "retry", anchorIndex: 2 },
     ]);
   });
 
@@ -206,7 +208,7 @@ describe("planUserAnchorRange", () => {
     expect(plan.after).toEqual([]);
   });
 
-  it("repositions old-format batches and retries written before a user message to after it", () => {
+  it("keeps old-format retries written before a user message above it and batches below it", () => {
     const messages = [user("first"), assistant("reply"), user("second"), assistant("done")];
     const timeline = timelineOf(messages);
     const dividers = buildTimelineDividers({
@@ -234,11 +236,11 @@ describe("planUserAnchorRange", () => {
         retry: () => bucket.some((divider) => divider.kind === "model_retry"),
       },
     });
-    expect(plan.before).toEqual([{ kind: "structural", anchorIndex: 2 }]);
-    expect(plan.after).toEqual([
-      { kind: "system_prompt", anchorIndex: 2 },
+    expect(plan.before).toEqual([
+      { kind: "structural", anchorIndex: 2 },
       { kind: "retry", anchorIndex: 2 },
     ]);
+    expect(plan.after).toEqual([{ kind: "system_prompt", anchorIndex: 2 }]);
   });
 });
 

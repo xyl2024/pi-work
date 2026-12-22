@@ -679,8 +679,12 @@ function ChatWindowContent({
 
   const systemPromptRecords = useMemo(() => systemPromptRecordsByVisible(timelineDividers), [timelineDividers]);
 
+  const liveModelRetryIds = useMemo(
+    () => new Set(liveModelRetries.map((item) => item.retry.entryId)),
+    [liveModelRetries],
+  );
+
   const modelRetryChainsByVisible = useMemo(() => {
-    const persistedIds = new Set(modelRetries.map((retry) => retry.entryId));
     const byVisible = new Map<number, ModelRetryChainView[]>();
     const push = (visibleIndex: number, view: ModelRetryChainView) => {
       const bucket = byVisible.get(visibleIndex);
@@ -689,6 +693,7 @@ function ChatWindowContent({
     };
     for (const [visibleIndex, records] of modelRetryRecordsByVisible(timelineDividers)) {
       for (const chain of groupModelRetries(records)) {
+        if (chain.attempts.some((attempt) => liveModelRetryIds.has(attempt.entryId))) continue;
         const next = timeline.visibleMessages[visibleIndex];
         const failed = next?.role === "assistant" && next.stopReason === "error";
         push(visibleIndex, {
@@ -701,8 +706,7 @@ function ChatWindowContent({
         });
       }
     }
-    const liveItems = liveModelRetries.filter((item) => !persistedIds.has(item.retry.entryId));
-    for (const chain of groupLiveModelRetries(liveItems)) {
+    for (const chain of groupLiveModelRetries(liveModelRetries)) {
       push(timeline.visibleIndexOfSession(chain.beforeMessageIndex), {
         key: `model-retry-live-${chain.id}`,
         retry: chain.retry,
@@ -713,18 +717,20 @@ function ChatWindowContent({
       });
     }
     return byVisible;
-  }, [modelRetries, liveModelRetries, timeline, timelineDividers]);
+  }, [liveModelRetries, liveModelRetryIds, timeline, timelineDividers]);
 
   const trailingModelRetryViews = useMemo<ModelRetryChainView[]>(() => {
-    return groupModelRetries(trailingModelRetries).map((chain) => ({
-      key: `model-retry-tail-${chain.id}`,
-      retry: chain.latest,
-      live: false,
-      settled: true,
-      failed: false,
-      cancelled: true,
-    }));
-  }, [trailingModelRetries]);
+    return groupModelRetries(trailingModelRetries)
+      .filter((chain) => !chain.attempts.some((attempt) => liveModelRetryIds.has(attempt.entryId)))
+      .map((chain) => ({
+        key: `model-retry-tail-${chain.id}`,
+        retry: chain.latest,
+        live: false,
+        settled: true,
+        failed: false,
+        cancelled: true,
+      }));
+  }, [liveModelRetryIds, trailingModelRetries]);
 
   const hasCollapsible = useMemo(
     () =>
@@ -1667,12 +1673,22 @@ function ChatWindowContent({
                               anchors: [userIdx, ...processIndices, finalAssistantIdx],
                               availability: recordKinds,
                             }).items) {
+                              if (
+                                item.anchorIndex === userIdx &&
+                                (item.kind === "structural" || item.kind === "retry")
+                              ) {
+                                userStructural.push(
+                                  ...recordEntriesAt(item.anchorIndex, item.kind, finalSpacing).map(
+                                    (entry) => entry.node,
+                                  ),
+                                );
+                                continue;
+                              }
                               if (item.kind === "structural") {
                                 const nodes = recordEntriesAt(item.anchorIndex, "structural", finalSpacing).map(
                                   (entry) => entry.node,
                                 );
-                                if (item.anchorIndex === userIdx) userStructural.push(...nodes);
-                                else structuralBeforeGroup.push(...nodes);
+                                structuralBeforeGroup.push(...nodes);
                                 continue;
                               }
                               promptItems.push(...recordEntriesAt(item.anchorIndex, item.kind, 8));

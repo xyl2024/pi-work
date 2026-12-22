@@ -121,7 +121,7 @@ export function planTurnProcessItems(input: TurnProcessPlanInput): TurnProcessIt
         structural: (index) => index !== input.userIdx && Boolean(input.availability.structural?.(index)),
         live_batch: input.availability.live_batch,
         system_prompt: input.availability.system_prompt,
-        retry: input.availability.retry,
+        retry: (index) => index !== input.userIdx && Boolean(input.availability.retry?.(index)),
       },
     }).items;
     for (const item of planned) steps.push({ kind: item.kind as TurnProcessItemKind, index: item.anchorIndex });

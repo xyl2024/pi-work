@@ -57,6 +57,7 @@ export interface SessionRuntime {
   onEvent(listener: SessionRuntimeListener): () => void;
   onDestroy(cb: () => void): () => void;
   snapshotLiveSystemPromptBatches?(): SessionEvent[];
+  snapshotPendingModelRetry?(): SessionEvent | null;
 
   send(command: SessionRuntimeCommand, options?: SessionRuntimeSendOptions): Promise<unknown>;
   destroy(): void;

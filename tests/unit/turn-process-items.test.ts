@@ -21,7 +21,6 @@ describe("planTurnProcessItems", () => {
     expect(steps).toEqual([
       { kind: "live_batch", index: 0 },
       { kind: "system_prompt", index: 0 },
-      { kind: "retry", index: 0 },
       { kind: "structural", index: 1 },
       { kind: "live_batch", index: 1 },
       { kind: "system_prompt", index: 1 },
@@ -117,7 +116,7 @@ describe("planTurnProcessItems", () => {
     ]);
   });
 
-  it("puts the user anchor's batch and retry after the user bubble in rule order", () => {
+  it("keeps the user anchor's batch after the user bubble and leaves its retry above it", () => {
     const steps = planTurnProcessItems({
       userIdx: 0,
       finalAssistantIdx: 3,
@@ -128,7 +127,6 @@ describe("planTurnProcessItems", () => {
     expect(steps).toEqual([
       { kind: "live_batch", index: 0 },
       { kind: "system_prompt", index: 0 },
-      { kind: "retry", index: 0 },
       { kind: "structural", index: 1 },
       { kind: "live_batch", index: 1 },
       { kind: "system_prompt", index: 1 },

@@ -81,6 +81,8 @@ export interface UserAnchorPlan {
   after: AnchorPlanItem[];
 }
 
+const USER_ANCHOR_BEFORE_KINDS: ReadonlySet<AnchorItemKind> = new Set<AnchorItemKind>(["structural", "retry"]);
+
 export function planUserAnchorRange(input: UserAnchorRangeInput): UserAnchorPlan {
   const plan = planAnchorRange({
     windowStartVisibleIndex: input.windowStartVisibleIndex,
@@ -88,8 +90,8 @@ export function planUserAnchorRange(input: UserAnchorRangeInput): UserAnchorPlan
     availability: input.availability,
   });
   return {
-    before: plan.items.filter((item) => item.kind === "structural"),
-    after: plan.items.filter((item) => item.kind !== "structural"),
+    before: plan.items.filter((item) => USER_ANCHOR_BEFORE_KINDS.has(item.kind)),
+    after: plan.items.filter((item) => !USER_ANCHOR_BEFORE_KINDS.has(item.kind)),
   };
 }
 

@@ -155,6 +155,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private compositionRefreshId = 0;
   private pendingPromptOrigins: ReturnType<typeof buildMessageOriginEntryData>[] = [];
   private recentSystemPromptBatches: SessionEvent[] = [];
+  private pendingModelRetry: SessionEvent | null = null;
   private modelRetryFallbackCounter = 0;
   private compositionRefreshChain: Promise<void> = Promise.resolve();
   private lastCompositionInput: {
@@ -334,7 +335,15 @@ export class AgentSessionWrapper implements SessionRuntime {
           deleteSessionName(this.sessionId);
         }
       }
-      this.emit(event.type === "auto_retry_start" ? this.persistModelRetry(event) : event);
+      const emitted = event.type === "auto_retry_start" ? this.persistModelRetry(event) : event;
+      if (emitted.type === "auto_retry_start") this.pendingModelRetry = emitted;
+      else if (
+        emitted.type === "auto_retry_end" ||
+        emitted.type === "agent_settled" ||
+        emitted.type === "prompt_failed"
+      )
+        this.pendingModelRetry = null;
+      this.emit(emitted);
       signalWorktreeMutations(this.sessionId, this.cwd, event);
     });
     this.scheduleContextCompositionRefresh();
@@ -355,7 +364,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     } catch (error) {
       log.warn("failed to append model retry entry", { sessionId: this.sessionId, error: String(error) });
     }
-    return { ...event, entryId };
+    return { ...event, entryId, ts: Date.now() };
   }
 
   postQuestions(toolCallId: string, questions: AskUserQuestion[]): void {
@@ -650,6 +659,10 @@ export class AgentSessionWrapper implements SessionRuntime {
     return [...this.recentSystemPromptBatches];
   }
 
+  snapshotPendingModelRetry(): SessionEvent | null {
+    return this.pendingModelRetry;
+  }
+
   async send(command: Record<string, unknown>, options: SendOptions = {}): Promise<unknown> {
     installLlmFetchAudit();
     return runWithLlmAuditContext(
@@ -911,6 +924,7 @@ export class AgentSessionWrapper implements SessionRuntime {
     forgetWorktreeSignals(this.sessionId);
     forgetSystemPromptChangeBaseline(this.sessionId);
     this.recentSystemPromptBatches = [];
+    this.pendingModelRetry = null;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.unsubscribe?.();
     for (const cb of this.destroyCallbacks) {

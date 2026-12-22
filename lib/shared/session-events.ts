@@ -86,6 +86,7 @@ export type SessionEvent =
       delayMs: number;
       errorMessage: string;
       entryId?: string;
+      ts?: number;
     }
   | { type: "auto_retry_end"; success: boolean; attempt: number; finalError?: string }
   | {

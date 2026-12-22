@@ -346,7 +346,7 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
       maxAttempts: event.maxAttempts,
       delayMs: event.delayMs,
       errorMessage: event.errorMessage,
-      timestamp: Date.now(),
+      timestamp: event.ts ?? Date.now(),
     };
     const beforeMessageIndex = runtimeStateRef.current.messages.length;
     setLiveModelRetries((previous) =>
