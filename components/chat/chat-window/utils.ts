@@ -2,6 +2,7 @@ import type { AgentMessage } from "@/lib/shared/types";
 import type { AgentPhase } from "@/hooks/useAgentSession";
 import { splitFinalAssistantBlocks } from "@/lib/shared/message-display";
 import { PI_WORK_UI_RENDER_ACTION, PI_WORK_UI_TOOL_NAME } from "@/lib/shared/pi-work-ui-tool-types";
+import { planAnchorRange, type AnchorItemKind } from "@/lib/shared/chat-anchor-order";
 
 const FILE_PATH_ARG_KEYS = ["path", "file_path", "filePath", "notebook_path", "notebookPath"] as const;
 
@@ -86,29 +87,51 @@ export function findFinalAssistantIndex(messages: AgentMessage[], userIdx: numbe
   return -1;
 }
 
-export type TurnProcessItemKind = "live_batch" | "system_prompt" | "retry" | "process";
+export type TurnProcessItemKind = Exclude<AnchorItemKind, "message"> | "process";
 
 export interface TurnProcessItemStep {
   kind: TurnProcessItemKind;
   index: number;
 }
 
-export function planTurnProcessItems(input: {
+export interface TurnProcessPlanInput {
   userIdx: number;
   finalAssistantIdx: number;
   visibleProcessIndices: readonly number[];
-}): TurnProcessItemStep[] {
-  const visibleProcessIndexSet = new Set(input.visibleProcessIndices);
+  structuralIndices?: readonly number[];
+  retryIndices?: readonly number[];
+  anchorIndexes?: readonly number[];
+}
+
+function uniqueSorted(indices: readonly number[]): number[] {
+  return [...new Set(indices)].sort((left, right) => left - right);
+}
+
+export function planTurnProcessItems(input: TurnProcessPlanInput): TurnProcessItemStep[] {
+  const processAnchors = new Set(input.visibleProcessIndices);
+  const structuralAnchors = new Set(input.structuralIndices ?? []);
+  const retryAnchors = new Set(input.retryIndices ?? input.visibleProcessIndices);
+  const anchors = uniqueSorted([
+    input.userIdx,
+    ...input.visibleProcessIndices,
+    ...(input.structuralIndices ?? []),
+    ...(input.retryIndices ?? []),
+    ...(input.anchorIndexes ?? []),
+  ]).filter((anchorIndex) => anchorIndex >= input.userIdx && anchorIndex < input.finalAssistantIdx);
   const steps: TurnProcessItemStep[] = [];
-  for (let i = input.userIdx; i < input.finalAssistantIdx; i++) {
-    steps.push({ kind: "live_batch", index: i });
-    if (i === input.userIdx || visibleProcessIndexSet.has(i)) {
-      steps.push({ kind: "system_prompt", index: i });
-    }
-    if (i !== input.userIdx) steps.push({ kind: "retry", index: i });
-    if (i !== input.userIdx && visibleProcessIndexSet.has(i)) {
-      steps.push({ kind: "process", index: i });
-    }
+  for (const anchorIndex of anchors) {
+    const planned = planAnchorRange({
+      windowStartVisibleIndex: input.userIdx,
+      anchors: [anchorIndex],
+      availability: {
+        structural: () => structuralAnchors.has(anchorIndex),
+        live_batch: () => true,
+        system_prompt: () => anchorIndex === input.userIdx || processAnchors.has(anchorIndex),
+        retry: () => anchorIndex > input.userIdx && retryAnchors.has(anchorIndex),
+      },
+    }).items;
+    for (const item of planned) steps.push({ kind: item.kind as TurnProcessItemKind, index: item.anchorIndex });
+    if (processAnchors.has(anchorIndex)) steps.push({ kind: "process", index: anchorIndex });
   }
   steps.push({ kind: "retry", index: input.finalAssistantIdx });
   return steps;

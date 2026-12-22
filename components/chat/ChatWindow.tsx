@@ -25,6 +25,7 @@ import {
   systemPromptRecordsByVisible,
 } from "@/lib/shared/chat-timeline";
 import { groupLiveModelRetries, groupModelRetries, type ModelRetry } from "@/lib/shared/model-retry";
+import { planAnchorRange, type AnchorAvailability, type AnchorItemKind } from "@/lib/shared/chat-anchor-order";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
   decidePrepend,
@@ -1466,11 +1467,48 @@ function ChatWindowContent({
                           if (nodes.length === 0) return null;
                           return <Fragment key={`dividers-${idx}`}>{nodes}</Fragment>;
                         };
+                        const structuralAt = (idx: number): boolean =>
+                          isVisibleChatMessage(messages[idx]) &&
+                          partitionTimelineDividers(beforeVisible.get(timeline.visibleIndexOfSession(idx))).structural
+                            .length > 0;
+                        const retryAt = (idx: number): boolean => modelRetryChainsAt(idx).length > 0;
+                        const recordKinds: AnchorAvailability = {
+                          structural: structuralAt,
+                          system_prompt: (idx: number) => systemPromptRecordsAt(idx).length > 0,
+                          live_batch: (idx: number) => (liveSystemPromptBatchView.byIndex.get(idx) ?? []).length > 0,
+                          retry: retryAt,
+                        };
+                        const windowStartVisibleIndex = transcriptWindow.startVisibleIndex;
+                        const userAnchorKinds: AnchorAvailability = {
+                          structural: recordKinds.structural,
+                          system_prompt: recordKinds.system_prompt,
+                        };
+                        const renderAnchoredRecords = (
+                          target: React.ReactNode[],
+                          anchorIndex: number,
+                          kind: AnchorItemKind,
+                          spacing: number,
+                          inStreamingViewport: boolean,
+                        ) => {
+                          if (kind === "structural") {
+                            const div = maybeDivider(anchorIndex);
+                            if (div) target.push(div);
+                          } else if (kind === "live_batch") {
+                            pushLiveBatchesAt(target, anchorIndex, spacing, inStreamingViewport);
+                          } else if (kind === "system_prompt") {
+                            pushSystemPromptRecords(
+                              target,
+                              systemPromptRecordsAt(anchorIndex),
+                              spacing,
+                              inStreamingViewport,
+                            );
+                          } else if (kind === "retry") {
+                            pushModelRetryChains(target, modelRetryChainsAt(anchorIndex), spacing, inStreamingViewport);
+                          }
+                        };
                         const windowStartSessionIndex =
                           timeline.sessionIndexOfVisible(transcriptWindow.startVisibleIndex) ?? 0;
                         for (let idx = windowStartSessionIndex; idx < messages.length;) {
-                          const div = maybeDivider(idx);
-                          if (div) rendered.push(div);
                           const liveAtIdx = liveTurnActive && idx > lastUserIdx;
                           pushLiveBatchesAt(
                             liveAtIdx ? streamingRendered : rendered,
@@ -1482,25 +1520,40 @@ function ChatWindowContent({
                           if (!isGroupAnchor(msg)) {
                             const inStreamingViewport = liveTurnActive && idx > lastUserIdx;
                             const target = inStreamingViewport ? streamingRendered : rendered;
-                            pushModelRetryChains(
-                              target,
-                              modelRetryChainsAt(idx),
-                              inStreamingViewport ? 8 : 16,
-                              inStreamingViewport,
-                            );
-                            pushSystemPromptRecords(
-                              target,
-                              systemPromptRecordsAt(idx),
-                              inStreamingViewport ? 8 : 16,
-                              inStreamingViewport,
-                            );
-                            target.push(renderOne(idx, { inStreamingViewport }));
+                            const spacing = inStreamingViewport ? 8 : 16;
+                            for (const item of planAnchorRange({
+                              windowStartVisibleIndex,
+                              anchors: [idx],
+                              includeMessage: true,
+                              availability: recordKinds,
+                            }).items) {
+                              if (item.kind === "message") target.push(renderOne(idx, { inStreamingViewport }));
+                              else
+                                renderAnchoredRecords(
+                                  target,
+                                  item.anchorIndex,
+                                  item.kind,
+                                  spacing,
+                                  inStreamingViewport,
+                                );
+                            }
                             idx += 1;
                             continue;
                           }
 
                           const userIdx = idx;
-                          const userRecords = systemPromptRecordsAt(userIdx);
+                          const pushUserAnchorRecords = (target: React.ReactNode[], spacing: number) => {
+                            for (const item of planAnchorRange({
+                              windowStartVisibleIndex,
+                              anchors: [userIdx],
+                              availability: {
+                                structural: recordKinds.structural,
+                                system_prompt: recordKinds.system_prompt,
+                              },
+                            }).items) {
+                              renderAnchoredRecords(target, item.anchorIndex, item.kind, spacing, false);
+                            }
+                          };
                           let endIdx = userIdx + 1;
                           while (endIdx < messages.length && !isGroupAnchor(messages[endIdx])) {
                             endIdx += 1;
@@ -1508,20 +1561,29 @@ function ChatWindowContent({
 
                           const finalAssistantIdx = findFinalAssistantIndex(messages, userIdx, endIdx);
                           if (finalAssistantIdx === -1) {
-                            pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
-                            pushSystemPromptRecords(rendered, userRecords, 16);
                             for (let i = userIdx; i < endIdx; i++) {
-                              const d = i === userIdx ? null : maybeDivider(i);
-                              if (d) rendered.push(d);
                               const inStreamingViewport = liveTurnActive && i > lastUserIdx;
                               const spacing = inStreamingViewport ? 8 : i === endIdx - 1 ? 16 : 8;
                               const target = inStreamingViewport ? streamingRendered : rendered;
-                              if (i !== userIdx) {
-                                pushLiveBatchesAt(target, i, spacing, inStreamingViewport);
-                                pushModelRetryChains(target, modelRetryChainsAt(i), spacing, inStreamingViewport);
-                                pushSystemPromptRecords(target, systemPromptRecordsAt(i), spacing, inStreamingViewport);
+                              const anchorKinds = i === userIdx ? userAnchorKinds : recordKinds;
+                              for (const item of planAnchorRange({
+                                windowStartVisibleIndex,
+                                anchors: [i],
+                                includeMessage: true,
+                                availability: anchorKinds,
+                              }).items) {
+                                if (item.kind === "message") {
+                                  target.push(renderOne(i, { inStreamingViewport, spacing }));
+                                } else {
+                                  renderAnchoredRecords(
+                                    target,
+                                    item.anchorIndex,
+                                    item.kind,
+                                    spacing,
+                                    inStreamingViewport,
+                                  );
+                                }
                               }
-                              target.push(renderOne(i, { inStreamingViewport, spacing }));
                             }
                             idx = endIdx;
                             continue;
@@ -1543,9 +1605,9 @@ function ChatWindowContent({
                             userIdx === lastUserIdx &&
                             lastUserIdx !== -1;
 
-                          const renderProcessNode = (i: number, hideCards = false) => (
+                          const renderProcessNode = (i: number, hideCards = false, withDivider = true) => (
                             <Fragment>
-                              {maybeDivider(i)}
+                              {withDivider ? maybeDivider(i) : null}
                               {renderOne(i, {
                                 keySuffix: "process",
                                 variant: "process",
@@ -1555,7 +1617,9 @@ function ChatWindowContent({
                               })}
                             </Fragment>
                           );
-                          let finalAssistantPromptHandled = false;
+                          const structuralIndices = [userIdx, ...processIndices].filter((i) =>
+                            isVisibleChatMessage(messages[i]),
+                          );
                           if (processCount > 0) {
                             const processItems: { key: string; node: React.ReactNode }[] = [];
                             const pushProcessRetries = (i: number) => {
@@ -1568,13 +1632,19 @@ function ChatWindowContent({
                                 });
                               }
                             };
+                            pushUserAnchorRecords(rendered, 16);
+                            rendered.push(renderOne(userIdx));
                             for (const step of planTurnProcessItems({
                               userIdx,
                               finalAssistantIdx,
                               visibleProcessIndices,
+                              structuralIndices,
                             })) {
                               const i = step.index;
-                              if (step.kind === "live_batch") {
+                              if (step.kind === "structural") {
+                                const div = maybeDivider(i);
+                                if (div) processItems.push({ key: `divider-${i}`, node: div });
+                              } else if (step.kind === "live_batch") {
                                 for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
                                   if (renderedLiveBatchIds.has(item.batch.id)) continue;
                                   renderedLiveBatchIds.add(item.batch.id);
@@ -1599,14 +1669,12 @@ function ChatWindowContent({
                               } else if (step.kind === "process") {
                                 processItems.push({
                                   key: `proc-${i}`,
-                                  node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
+                                  node: renderProcessNode(i, carriesPiWorkUiCard(messages[i]), false),
                                 });
                               } else {
                                 pushProcessRetries(i);
                               }
                             }
-                            pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
-                            rendered.push(renderOne(userIdx));
                             if (isCurrentTurnInProgress) {
                               streamingRendered.push(
                                 <Fragment key={`process-${userIdx}`}>
@@ -1634,10 +1702,22 @@ function ChatWindowContent({
                                 );
                               }
                             }
+                            for (const item of planAnchorRange({
+                              windowStartVisibleIndex,
+                              anchors: [finalAssistantIdx],
+                              availability: { structural: recordKinds.structural },
+                            }).items) {
+                              renderAnchoredRecords(
+                                isCurrentTurnInProgress ? streamingRendered : rendered,
+                                item.anchorIndex,
+                                item.kind,
+                                isCurrentTurnInProgress ? 8 : 16,
+                                isCurrentTurnInProgress,
+                              );
+                            }
                           } else {
-                            finalAssistantPromptHandled = true;
                             const promptItems: { key: string; node: React.ReactNode }[] = [];
-                            for (let i = userIdx + 1; i <= finalAssistantIdx; i++) {
+                            for (let i = userIdx; i <= finalAssistantIdx; i++) {
                               for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
                                 if (renderedLiveBatchIds.has(item.batch.id)) continue;
                                 renderedLiveBatchIds.add(item.batch.id);
@@ -1667,8 +1747,7 @@ function ChatWindowContent({
                                 });
                               }
                             }
-                            pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
-                            pushSystemPromptRecords(rendered, userRecords, 16);
+                            pushUserAnchorRecords(rendered, 16);
                             rendered.push(renderOne(userIdx));
                             if (promptItems.length > 0) {
                               if (isCurrentTurnInProgress) {
@@ -1695,18 +1774,23 @@ function ChatWindowContent({
                           }
 
                           const finalTarget = isCurrentTurnInProgress ? streamingRendered : rendered;
-                          if (!finalAssistantPromptHandled) {
-                            pushLiveBatchesAt(finalTarget, finalAssistantIdx, 8, isCurrentTurnInProgress);
-                          }
-                          const finalDiv = maybeDivider(finalAssistantIdx);
-                          if (finalDiv) finalTarget.push(finalDiv);
-                          if (!finalAssistantPromptHandled) {
-                            pushSystemPromptRecords(
-                              finalTarget,
-                              systemPromptRecordsAt(finalAssistantIdx),
-                              isCurrentTurnInProgress ? 8 : 16,
-                              isCurrentTurnInProgress,
-                            );
+                          if (processCount === 0) {
+                            for (const item of planAnchorRange({
+                              windowStartVisibleIndex,
+                              anchors: [finalAssistantIdx],
+                              availability: {
+                                system_prompt: recordKinds.system_prompt,
+                                live_batch: recordKinds.live_batch,
+                              },
+                            }).items) {
+                              renderAnchoredRecords(
+                                finalTarget,
+                                item.anchorIndex,
+                                item.kind,
+                                isCurrentTurnInProgress ? 8 : 16,
+                                isCurrentTurnInProgress,
+                              );
+                            }
                           }
                           finalTarget.push(
                             renderOne(finalAssistantIdx, {
