@@ -3,7 +3,6 @@ import type { TLocalizedValidationError } from "typebox/error";
 import { defineTool, type ExtensionToolContext, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { schedulerCapability, type SchedulerCapability } from "@/lib/server/scheduler/capability";
 import { channelActionDeps, type ChannelActionDeps } from "./channel-actions";
-import { dingtalkActionDeps, type DingtalkActionDeps } from "./dingtalk-actions";
 import { nameAffinity } from "./capability-name-match";
 import type { PiWorkTurn } from "./scheduled-task-changes";
 import {
@@ -30,7 +29,6 @@ export interface PiWorkToolDeps {
   scheduler: SchedulerCapability;
   turn: PiWorkTurn;
   channels: ChannelActionDeps;
-  dingtalk: DingtalkActionDeps;
 }
 
 const CAPABILITY_VALIDATORS = new Map<PlatformCapabilityName, ReturnType<typeof Compile>>();
@@ -151,7 +149,6 @@ export async function runPiWorkTool(
     scheduler: deps.scheduler ?? schedulerCapability,
     turn: deps.turn ?? { sessionId: "" },
     channels: deps.channels ?? channelActionDeps,
-    dingtalk: deps.dingtalk ?? dingtalkActionDeps,
   });
 }
 

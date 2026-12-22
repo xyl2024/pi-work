@@ -951,7 +951,6 @@ describe("getToolPreview for pi_work_*", () => {
     );
     expect(preview("pi_work_get_scheduled_task", { taskId: "t1" })).toBe("t1");
     expect(preview("pi_work_list_tools", { cwd: "/tmp" })).toBe("/tmp");
-    expect(preview("pi_work_find_dingtalk_target", { target: "person", query: "张三" })).toBe("张三");
   });
 
   it("falls back to the first parameter when no preferred field is readable", () => {

@@ -5,7 +5,6 @@ export interface MainViewParams {
   modelsConfig: undefined;
   skills: undefined;
   channels: undefined;
-  dingtalk: undefined;
   tokens: undefined;
   memory: undefined;
   openManagement: undefined;
@@ -69,17 +68,6 @@ export const MAIN_VIEW_SPEC_BY_KIND = {
       {
         labelKey: "Open WeChat connections",
         keywords: ["wechat", "weixin", "connection", "channels", "im", "微信", "微信连接", "连接", "消息"],
-      },
-    ],
-  },
-  dingtalk: {
-    kind: "dingtalk",
-    navPriority: 5,
-    labelKey: "DingTalk connections",
-    commands: [
-      {
-        labelKey: "Open DingTalk connections",
-        keywords: ["dingtalk", "ding", "dws", "connection", "connections", "钉钉", "钉钉连接", "连接"],
       },
     ],
   },

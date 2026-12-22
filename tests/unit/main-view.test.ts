@@ -138,13 +138,12 @@ describe("mainView registry", () => {
       "modelsConfig",
       "skills",
       "channels",
-      "dingtalk",
       "tokens",
       "memory",
       "openManagement",
       "mcp",
     ]);
-    expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(MAIN_VIEW_SPECS.map((spec) => spec.navPriority)).toEqual([1, 2, 3, 4, 6, 7, 8, 9]);
   });
 
   it("registers memory right after token audit in the navigation", () => {
@@ -171,22 +170,10 @@ describe("mainView registry", () => {
     );
   });
 
-  it("registers token usage right after the DingTalk connection", () => {
+  it("registers token usage right after the WeChat connection", () => {
+    expect(MAIN_VIEW_KINDS.indexOf("tokens")).toBe(MAIN_VIEW_KINDS.indexOf("channels") + 1);
     expect(MAIN_VIEW_SPEC_BY_KIND.tokens.navPriority).toBe(6);
     expect(MAIN_VIEW_SPEC_BY_KIND.tokens.labelKey).toBe("Token audit");
-  });
-
-  it("registers the DingTalk connection right after the WeChat connection", () => {
-    expect(MAIN_VIEW_KINDS.indexOf("dingtalk")).toBe(MAIN_VIEW_KINDS.indexOf("channels") + 1);
-    expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.navPriority).toBe(5);
-    expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.labelKey).toBe("DingTalk connections");
-    expect(ZH_TRANSLATIONS["DingTalk connections"]).toBe("钉钉连接");
-    expect(EN_TRANSLATIONS["DingTalk connections"]).toBe("DingTalk connections");
-    expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.commands?.[0]?.labelKey).toBe("Open DingTalk connections");
-    expect(MAIN_VIEW_SPEC_BY_KIND.dingtalk.commands?.[0]?.keywords).toEqual(
-      expect.arrayContaining(["dingtalk", "ding", "钉钉", "钉钉连接", "连接"]),
-    );
-    expect(ZH_TRANSLATIONS["Open DingTalk connections"]).toBe("打开钉钉连接");
   });
 
   it("keeps every main view out of the panel registry", () => {

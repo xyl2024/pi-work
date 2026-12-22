@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { SchedulerCapability } from "@/lib/server/scheduler/capability";
 import type { ScheduledTask } from "@/lib/server/scheduler/store";
 import { piWorkToolName, piWorkTools, runPiWorkTool } from "@/lib/server/self-tools/pi-work-tools";
-import { DINGTALK_SHARED_GUIDELINES } from "@/lib/server/self-tools/dingtalk-actions";
 import {
   PLATFORM_CAPABILITIES,
   PLATFORM_CAPABILITY_NAMES,
@@ -96,7 +95,6 @@ describe("平台能力注册表", () => {
 
   it("有真实外部副作用的能力在摘要行里明写", () => {
     expect(PLATFORM_CAPABILITIES.send_wechat_message.summary).toMatch(/cannot be unsent/);
-    expect(PLATFORM_CAPABILITIES.send_dingtalk_message.summary).toMatch(/cannot be unsent/);
     expect(PLATFORM_CAPABILITIES.change_scheduled_task.summary).toMatch(/writes immediately/);
   });
 
@@ -108,7 +106,7 @@ describe("平台能力注册表", () => {
       }
     }
 
-    const shared = new Set<string>([...PLATFORM_SHARED_GUIDELINES, ...DINGTALK_SHARED_GUIDELINES]);
+    const shared = new Set<string>(PLATFORM_SHARED_GUIDELINES);
     const owners = new Map<string, string[]>();
     for (const name of PLATFORM_CAPABILITY_NAMES) {
       for (const guideline of new Set(PLATFORM_CAPABILITIES[name].guidelines)) {

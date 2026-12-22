@@ -1,6 +1,5 @@
 import { askUserQuestions } from "./ask-user-questions";
 import { auth } from "./auth";
-import { dingtalk } from "./dingtalk";
 import { EN_TRANSLATIONS as BASE_EN_TRANSLATIONS } from "./en";
 import { openManagement } from "./open-management";
 import { mcp } from "./mcp";
@@ -32,7 +31,6 @@ export const ZH_TRANSLATIONS = {
   ...chat,
   ...channels,
   ...commands,
-  ...dingtalk,
   ...fileViewer,
   ...grokbot,
   ...models,
