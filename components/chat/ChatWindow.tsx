@@ -25,7 +25,12 @@ import {
   systemPromptRecordsByVisible,
 } from "@/lib/shared/chat-timeline";
 import { groupLiveModelRetries, groupModelRetries, type ModelRetry } from "@/lib/shared/model-retry";
-import { planAnchorRange, type AnchorAvailability, type AnchorItemKind } from "@/lib/shared/chat-anchor-order";
+import {
+  planAnchorRange,
+  planStreamingTailItems,
+  type AnchorAvailability,
+  type AnchorItemKind,
+} from "@/lib/shared/chat-anchor-order";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
   decidePrepend,
@@ -1806,12 +1811,22 @@ function ChatWindowContent({
 
                           idx = endIdx;
                         }
-                        pushRemainingModelRetries(
-                          liveTurnActive ? streamingRendered : rendered,
-                          liveTurnActive ? 8 : 16,
-                          liveTurnActive,
-                        );
-                        pushRemainingLiveBatches(liveTurnActive ? streamingRendered : rendered, 8, liveTurnActive);
+                        const remainingTarget = liveTurnActive ? streamingRendered : rendered;
+                        const remainingSpacing = liveTurnActive ? 8 : 16;
+                        const tailRetryViews = modelRetryChainsByVisible.get(timeline.visibleCount) ?? [];
+                        for (const item of planStreamingTailItems({
+                          tailAnchorIndex: messages.length,
+                          hasLiveBatch: (liveSystemPromptBatchView.byIndex.get(messages.length) ?? []).length > 0,
+                          hasRetry: tailRetryViews.length > 0,
+                        })) {
+                          if (item.kind === "live_batch") {
+                            pushLiveBatchesAt(remainingTarget, item.anchorIndex, remainingSpacing, liveTurnActive);
+                          } else if (item.kind === "retry") {
+                            pushModelRetryChains(remainingTarget, tailRetryViews, remainingSpacing, liveTurnActive);
+                          }
+                        }
+                        pushRemainingModelRetries(remainingTarget, remainingSpacing, liveTurnActive);
+                        pushRemainingLiveBatches(remainingTarget, remainingSpacing, liveTurnActive);
                         return (
                           <>
                             {rendered}

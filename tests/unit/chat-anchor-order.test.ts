@@ -4,6 +4,7 @@ import {
   orderAnchorDividers,
   planAnchorRange,
   planRoundAnchors,
+  planStreamingTailItems,
   planTurnAnchorItems,
   remainingAnchors,
   sortByDividerOrder,
@@ -184,6 +185,57 @@ describe("planTurnAnchorItems", () => {
       { kind: "system_prompt", anchorIndex: 1 },
       { kind: "retry", anchorIndex: 1 },
     ]);
+  });
+});
+
+describe("planStreamingTailItems", () => {
+  it("orders a pending batch before a pending retry at the streaming tail", () => {
+    expect(planStreamingTailItems({ tailAnchorIndex: 3, hasLiveBatch: true, hasRetry: true })).toEqual([
+      { kind: "live_batch", anchorIndex: 3 },
+      { kind: "retry", anchorIndex: 3 },
+    ]);
+  });
+
+  it("emits only the kinds that have pending records at the tail", () => {
+    expect(planStreamingTailItems({ tailAnchorIndex: 3, hasLiveBatch: false, hasRetry: true })).toEqual([
+      { kind: "retry", anchorIndex: 3 },
+    ]);
+    expect(planStreamingTailItems({ tailAnchorIndex: 3, hasLiveBatch: true, hasRetry: false })).toEqual([
+      { kind: "live_batch", anchorIndex: 3 },
+    ]);
+    expect(planStreamingTailItems({ tailAnchorIndex: 3, hasLiveBatch: false, hasRetry: false })).toEqual([]);
+  });
+
+  it("keeps the tail order once the next message lands at the same anchor", () => {
+    const tailKinds = planStreamingTailItems({ tailAnchorIndex: 2, hasLiveBatch: true, hasRetry: true }).map(
+      (item) => item.kind,
+    );
+    expect(tailKinds).toEqual(["live_batch", "retry"]);
+
+    const landedKinds = planAnchorRange({
+      windowStartVisibleIndex: 0,
+      anchors: [2],
+      includeMessage: true,
+      availability: { live_batch: () => true, system_prompt: () => true, retry: () => true },
+    }).items.map((item) => item.kind);
+    expect(landedKinds).toEqual(["live_batch", "system_prompt", "retry", "message"]);
+  });
+
+  it("keeps the same batch-before-retry order as the reloaded persisted anchor", () => {
+    const tailKinds = planStreamingTailItems({ tailAnchorIndex: 2, hasLiveBatch: true, hasRetry: true }).map(
+      (item) => item.kind,
+    );
+    expect(tailKinds.indexOf("live_batch")).toBeLessThan(tailKinds.indexOf("retry"));
+
+    const reloaded = orderAnchorDividers([
+      { kind: "model_retry", retry: { entryId: "r1", attempt: 1, maxAttempts: 3, delayMs: 1000, errorMessage: "x" } },
+      {
+        kind: "system_prompt",
+        change: { entryId: "s1", data: { version: 1, initial: true, channel: "default", segments: [] } },
+      },
+    ]);
+    expect(reloaded.systemPromptChanges.map((change) => change.entryId)).toEqual(["s1"]);
+    expect(reloaded.modelRetries.map((retry) => retry.entryId)).toEqual(["r1"]);
   });
 });
 

@@ -72,6 +72,23 @@ export function planTurnAnchorItems(input: AnchorRangeInput): AnchorRangePlan {
   return planAnchorRange(input);
 }
 
+export interface StreamingTailInput {
+  tailAnchorIndex: number;
+  hasLiveBatch: boolean;
+  hasRetry: boolean;
+}
+
+export function planStreamingTailItems(input: StreamingTailInput): AnchorPlanItem[] {
+  return planAnchorRange({
+    windowStartVisibleIndex: input.tailAnchorIndex,
+    anchors: [input.tailAnchorIndex],
+    availability: {
+      live_batch: () => input.hasLiveBatch,
+      retry: () => input.hasRetry,
+    },
+  }).items;
+}
+
 export function planRoundAnchors(input: AnchorRangeInput): AnchorRangePlan {
   const seen = new Set<number>();
   const ordered: number[] = [];
