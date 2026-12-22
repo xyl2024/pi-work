@@ -7,6 +7,7 @@ import type {
   ToolCallContent,
   ToolResultMessage,
 } from "./types";
+import type { ModelRetry } from "./model-retry";
 
 export function isVisibleChatMessage(message: AgentMessage): boolean {
   return message.role === "user" || message.role === "assistant";
@@ -89,7 +90,8 @@ export function branchAnchorEntryId(
 export type ChatTimelineDivider =
   | { kind: "compaction"; point: CompactionPoint }
   | { kind: "change"; marker: ChangeMarker }
-  | { kind: "system_prompt"; change: SystemPromptChange };
+  | { kind: "system_prompt"; change: SystemPromptChange }
+  | { kind: "model_retry"; retry: ModelRetry };
 
 export interface TimelineDividerInput {
   timeline: ChatTimeline;
@@ -97,6 +99,7 @@ export interface TimelineDividerInput {
   compactionPoints?: readonly CompactionPoint[];
   changeMarkers?: readonly ChangeMarker[];
   systemPromptChanges?: readonly SystemPromptChange[];
+  modelRetries?: readonly ModelRetry[];
 }
 
 export interface TimelineDividers {
@@ -105,6 +108,7 @@ export interface TimelineDividers {
   trailingCompactionPoints: readonly CompactionPoint[];
   trailingChangeMarkers: readonly ChangeMarker[];
   trailingSystemPromptChanges: readonly SystemPromptChange[];
+  trailingModelRetries: readonly ModelRetry[];
 }
 
 type DividerPlacement = "unanchored" | "unrendered" | "placed";
@@ -119,6 +123,7 @@ const DIVIDER_ORDER: Record<ChatTimelineDivider["kind"], number> = {
   compaction: 0,
   change: 1,
   system_prompt: 2,
+  model_retry: 3,
 };
 
 export function buildTimelineDividers(input: TimelineDividerInput): TimelineDividers {
@@ -128,6 +133,7 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
   const trailingCompactionPoints: CompactionPoint[] = [];
   const trailingChangeMarkers: ChangeMarker[] = [];
   const trailingSystemPromptChanges: SystemPromptChange[] = [];
+  const trailingModelRetries: ModelRetry[] = [];
 
   const entryIdAtVisibleIndex = (visibleIndex: number): string | null => {
     const sessionIndex = input.timeline.sessionIndexOfVisible(visibleIndex);
@@ -207,26 +213,45 @@ export function buildTimelineDividers(input: TimelineDividerInput): TimelineDivi
     }
   }
 
+  for (const retry of input.modelRetries ?? []) {
+    if (place(retry.beforeMessageEntryId, { kind: "model_retry", retry }) === "unanchored") {
+      trailingModelRetries.push(retry);
+    }
+  }
+
   for (const dividers of beforeVisible.values()) {
     dividers.sort((a, b) => DIVIDER_ORDER[a.kind] - DIVIDER_ORDER[b.kind]);
   }
 
-  return { beforeVisible, beforeEntryId, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges };
+  return {
+    beforeVisible,
+    beforeEntryId,
+    trailingCompactionPoints,
+    trailingChangeMarkers,
+    trailingSystemPromptChanges,
+    trailingModelRetries,
+  };
 }
 
-export type ChatTimelineStructuralDivider = Exclude<ChatTimelineDivider, { kind: "system_prompt" }>;
+export type ChatTimelineStructuralDivider = Exclude<
+  ChatTimelineDivider,
+  { kind: "system_prompt" } | { kind: "model_retry" }
+>;
 
 export function partitionTimelineDividers(dividers: readonly ChatTimelineDivider[] | undefined): {
   structural: readonly ChatTimelineStructuralDivider[];
   records: readonly SystemPromptChange[];
+  retries: readonly ModelRetry[];
 } {
   const structural: ChatTimelineStructuralDivider[] = [];
   const records: SystemPromptChange[] = [];
+  const retries: ModelRetry[] = [];
   for (const divider of dividers ?? []) {
     if (divider.kind === "system_prompt") records.push(divider.change);
+    else if (divider.kind === "model_retry") retries.push(divider.retry);
     else structural.push(divider);
   }
-  return { structural, records };
+  return { structural, records, retries };
 }
 
 export function systemPromptRecordsByVisible(
@@ -236,6 +261,15 @@ export function systemPromptRecordsByVisible(
   for (const [visibleIndex, items] of dividers.beforeVisible) {
     const { records } = partitionTimelineDividers(items);
     if (records.length > 0) map.set(visibleIndex, records);
+  }
+  return map;
+}
+
+export function modelRetryRecordsByVisible(dividers: TimelineDividers): ReadonlyMap<number, readonly ModelRetry[]> {
+  const map = new Map<number, readonly ModelRetry[]>();
+  for (const [visibleIndex, items] of dividers.beforeVisible) {
+    const { retries } = partitionTimelineDividers(items);
+    if (retries.length > 0) map.set(visibleIndex, retries);
   }
   return map;
 }

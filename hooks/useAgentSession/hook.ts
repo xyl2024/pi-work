@@ -36,6 +36,7 @@ import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import { parseSkillCommands } from "@/lib/shared/skill-block";
 import type { LiveSystemPromptBatch, SystemPromptBatch } from "@/lib/shared/system-prompt-batches";
+import type { LiveModelRetry, ModelRetry } from "@/lib/shared/model-retry";
 import type {
   AgentPhase,
   AgentRuntimeState,
@@ -147,6 +148,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   const [changeMarkers, setChangeMarkers] = useState<ChangeMarker[]>([]);
   const [systemPromptChanges, setSystemPromptChanges] = useState<SystemPromptChange[]>([]);
   const [liveSystemPromptBatches, setLiveSystemPromptBatches] = useState<LiveSystemPromptBatch[]>([]);
+  const [modelRetries, setModelRetries] = useState<ModelRetry[]>([]);
+  const [liveModelRetries, setLiveModelRetries] = useState<LiveModelRetry[]>([]);
   const [streamState, dispatch] = useReducer(streamReducer, { isStreaming: false, streamingMessage: null });
   const subagentRefreshTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const scheduledSubagentRefreshIdsRef = useRef<Set<string>>(new Set());
@@ -267,6 +270,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     setChangeMarkers,
     setSystemPromptChanges,
     setLiveSystemPromptBatches,
+    setModelRetries,
+    setLiveModelRetries,
     setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
@@ -332,6 +337,33 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     );
   }, []);
 
+  const handleModelRetry = useCallback((event: Extract<SessionEvent, { type: "auto_retry_start" }>) => {
+    const entryId = event.entryId;
+    if (!entryId) return;
+    const retry: ModelRetry = {
+      entryId,
+      attempt: event.attempt,
+      maxAttempts: event.maxAttempts,
+      delayMs: event.delayMs,
+      errorMessage: event.errorMessage,
+      timestamp: Date.now(),
+    };
+    const beforeMessageIndex = runtimeStateRef.current.messages.length;
+    setLiveModelRetries((previous) =>
+      previous.some((item) => item.retry.entryId === entryId)
+        ? previous
+        : [...previous, { retry, beforeMessageIndex, settled: false }],
+    );
+  }, []);
+
+  const handleAssistantMessageSettled = useCallback(() => {
+    setLiveModelRetries((previous) =>
+      previous.some((item) => !item.settled)
+        ? previous.map((item) => (item.settled ? item : { ...item, settled: true }))
+        : previous,
+    );
+  }, []);
+
   const { handleAgentEvent, applyRuntimeInput } = useAgentSessionEvents({
     controllerId: streamingKey,
     isActive,
@@ -339,6 +371,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     onFirstAssistantReady,
     onSuggestedPrompt,
     onSystemPromptBatch: handleSystemPromptBatch,
+    onModelRetry: handleModelRetry,
+    onAssistantMessageSettled: handleAssistantMessageSettled,
     sessionIdRef,
     runtimeStateRef,
     patchRuntime,
@@ -835,6 +869,8 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
     changeMarkers,
     systemPromptChanges,
     liveSystemPromptBatches,
+    modelRetries,
+    liveModelRetries,
     inFlightToolResults,
     streamState,
     runtimeError: runtimeState.runtimeError,

@@ -21,7 +21,12 @@ export const chat = {
   "Elapsed: {time}": "已耗时 {time}",
   "Thinking...": "正在推理中",
   "Outputting...": "正在输出中",
-  Retrying: "正在重试",
+  "Waiting to retry model request": "等待重试模型请求",
+  "Retrying model request": "正在重试模型请求",
+  "Retried model request": "已重试模型请求",
+  "Model request retry cancelled": "模型请求重试已取消",
+  "Retry delay": "重试延迟",
+  "Failure reason": "失败原因",
 
   Send: "发送",
   Stop: "停止",

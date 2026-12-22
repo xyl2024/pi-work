@@ -2,6 +2,7 @@ import type { MessageOrigin } from "./message-origin";
 import type { AskUserQuestionsCardState } from "./ask-user-questions-session";
 import type { SessionSourceKind } from "./session-source-marker";
 import type { SystemPromptChangeEntryData } from "./system-prompt-change";
+import type { ModelRetry } from "./model-retry";
 
 interface SessionEntryBase {
   type: string;
@@ -281,6 +282,7 @@ export interface SessionContext {
   compactionPoints?: CompactionPoint[];
   changeMarkers?: ChangeMarker[];
   systemPromptChanges?: SystemPromptChange[];
+  modelRetries?: ModelRetry[];
   askUserQuestions?: AskUserQuestionsCardState[];
 }
 

@@ -31,6 +31,7 @@ import {
 } from "../shared/message-origin";
 import { ASSISTANT_SESSION_ENTRY_TYPE, buildAssistantSessionMarkerData } from "../shared/assistant-marker";
 import { SYSTEM_PROMPT_CHANGE_ENTRY_TYPE, type SystemPromptChangeEntryData } from "../shared/system-prompt-change";
+import { MODEL_RETRY_ENTRY_TYPE, buildModelRetryEntryData } from "../shared/model-retry";
 import { systemPromptBatchesFromChange, type SystemPromptBatch } from "../shared/system-prompt-batches";
 import {
   SESSION_SOURCE_ENTRY_TYPE,
@@ -154,6 +155,7 @@ export class AgentSessionWrapper implements SessionRuntime {
   private compositionRefreshId = 0;
   private pendingPromptOrigins: ReturnType<typeof buildMessageOriginEntryData>[] = [];
   private recentSystemPromptBatches: SessionEvent[] = [];
+  private modelRetryFallbackCounter = 0;
   private compositionRefreshChain: Promise<void> = Promise.resolve();
   private lastCompositionInput: {
     anchoredTotalTokens: number | null;
@@ -332,11 +334,28 @@ export class AgentSessionWrapper implements SessionRuntime {
           deleteSessionName(this.sessionId);
         }
       }
-      this.emit(event);
+      this.emit(event.type === "auto_retry_start" ? this.persistModelRetry(event) : event);
       signalWorktreeMutations(this.sessionId, this.cwd, event);
     });
     this.scheduleContextCompositionRefresh();
     this.resetIdleTimer();
+  }
+
+  private persistModelRetry(event: Extract<AgentSessionEvent, { type: "auto_retry_start" }>): SessionEvent {
+    const data = buildModelRetryEntryData({
+      attempt: event.attempt,
+      maxAttempts: event.maxAttempts,
+      delayMs: event.delayMs,
+      errorMessage: event.errorMessage,
+    });
+    let entryId = `${this.sessionId}:model-retry:${Date.now()}:${++this.modelRetryFallbackCounter}`;
+    try {
+      const appendedId = this.inner.sessionManager.appendCustomEntry(MODEL_RETRY_ENTRY_TYPE, data);
+      if (typeof appendedId === "string" && appendedId) entryId = appendedId;
+    } catch (error) {
+      log.warn("failed to append model retry entry", { sessionId: this.sessionId, error: String(error) });
+    }
+    return { ...event, entryId };
   }
 
   postQuestions(toolCallId: string, questions: AskUserQuestion[]): void {

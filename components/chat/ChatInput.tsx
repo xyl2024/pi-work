@@ -70,7 +70,6 @@ interface Props {
   onThinkingLevelChange?: (level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") => void;
   availableThinkingLevels?: string[] | null;
   thinkingLevelMap?: Record<string, string | null> | null;
-  retryInfo?: { attempt: number; maxAttempts: number; errorMessage?: string } | null;
   suggestedPrompt?: string | null;
   slashResources?: SlashResource[];
   slashResourceKey?: string;
@@ -121,7 +120,6 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     onThinkingLevelChange,
     availableThinkingLevels,
     thinkingLevelMap,
-    retryInfo,
     suggestedPrompt = null,
     slashResources = [],
     slashResourceKey,
@@ -628,39 +626,6 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
         />
       )}
       <div style={{ maxWidth: 820, margin: "0 auto", position: "relative" }}>
-        {retryInfo && (
-          <div
-            style={{
-              marginBottom: 8,
-              padding: chatInputMetrics.retryBarPadding,
-              background: "color-mix(in srgb, var(--warning) 8%, transparent)",
-              border: "1px solid color-mix(in srgb, var(--warning) 25%, transparent)",
-              borderRadius: "var(--radius-sm)",
-              fontSize: 12,
-              color: "var(--warning)",
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            <svg
-              width={chatInputMetrics.retryIcon}
-              height={chatInputMetrics.retryIcon}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ flexShrink: 0 }}
-            >
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-            {t("Retrying")} ({retryInfo.attempt}/{retryInfo.maxAttempts})…
-            {retryInfo.errorMessage && <span style={{ opacity: 0.7, marginLeft: 4 }}>— {retryInfo.errorMessage}</span>}
-          </div>
-        )}
         {voiceInput.error && (
           <div
             role="status"

@@ -35,6 +35,8 @@ type AgentSessionEventsOptions = {
   onFirstAssistantReady?: () => void;
   onSuggestedPrompt?: (push: { leafId: string; suggestion: string; generatedAt: number }) => void;
   onSystemPromptBatch?: (batch: SystemPromptBatch) => void;
+  onModelRetry?: (event: Extract<SessionEvent, { type: "auto_retry_start" }>) => void;
+  onAssistantMessageSettled?: () => void;
   sessionIdRef: { current: string | null };
   dispatch: Dispatch<StreamAction>;
   runtimeStateRef: { current: SessionRuntimeState };
@@ -144,6 +146,9 @@ function performEffect(
       endStreamingStore(controllerId, modelCallFailed);
       return;
     }
+    case "clear_streaming":
+      endStreamingStore(controllerId, false);
+      return;
     case "refresh_system_prompt":
       refreshSystemPrompt();
       return;
@@ -240,6 +245,10 @@ export function useAgentSessionEvents(options: AgentSessionEventsOptions) {
           ? { ...rawEvent, error: optionsRef.current.t("Failed to send message") }
           : rawEvent;
       applyRuntimeInput(event);
+      if (event.type === "auto_retry_start") optionsRef.current.onModelRetry?.(event);
+      if (event.type === "message_end" && event.message?.role === "assistant") {
+        optionsRef.current.onAssistantMessageSettled?.();
+      }
     },
     [applyRuntimeInput],
   );

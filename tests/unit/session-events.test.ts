@@ -916,7 +916,41 @@ describe("session event reducer: turn and phase", () => {
     });
 
     expect(reduction.state.retryInfo).toEqual({ attempt: 2, maxAttempts: 5, errorMessage: "rate limited" });
-    expect(reduction.effects).toEqual([]);
+    expect(reduction.effects).toEqual([{ kind: "clear_streaming" }]);
+  });
+
+  it("drops the failed attempt message when a retry starts", () => {
+    const failed = reduceSessionEvent(
+      createSessionRuntimeState(),
+      messageEnd(assistantMessage({ stopReason: "error", errorMessage: "rate limited" })),
+    );
+    expect(failed.state.messages).toHaveLength(1);
+    expect(failed.state.pendingAssistantError).toBe("rate limited");
+
+    const retried = reduceSessionEvent(failed.state, {
+      type: "auto_retry_start",
+      attempt: 1,
+      maxAttempts: 3,
+      delayMs: 1000,
+      errorMessage: "rate limited",
+    });
+
+    expect(retried.state.messages).toEqual([]);
+    expect(retried.state.pendingAssistantError).toBeNull();
+    expect(kindsOf(retried.effects)).toContain("clear_streaming");
+  });
+
+  it("keeps a successful assistant message ahead of a later retry", () => {
+    const answered = reduceSessionEvent(createSessionRuntimeState(), messageEnd(assistantMessage()));
+    const retried = reduceSessionEvent(answered.state, {
+      type: "auto_retry_start",
+      attempt: 1,
+      maxAttempts: 3,
+      delayMs: 1000,
+      errorMessage: "rate limited",
+    });
+
+    expect(retried.state.messages).toHaveLength(1);
   });
 
   it("clears the retry counter once a retry succeeds", () => {

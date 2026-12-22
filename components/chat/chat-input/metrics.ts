@@ -35,8 +35,6 @@ export const chatInputMetrics = {
   toolbarRadius: "var(--radius-sm)",
   labeledPadding: "7px 10px",
   groupGap: 2,
-  retryBarPadding: "4px 8px",
-  retryIcon: 10,
 } as const;
 
 export const NARROW_TEXTAREA_MAX_VIEWPORT_RATIO = 0.3;

@@ -31,6 +31,8 @@ function snapshotOf(overrides: Partial<DesktopSessionSnapshot> = {}): DesktopSes
     changeMarkers: [],
     systemPromptChanges: [],
     liveSystemPromptBatches: [],
+    modelRetries: [],
+    liveModelRetries: [],
     inFlightToolResults: new Map(),
     activeLeafId: null,
     running: false,

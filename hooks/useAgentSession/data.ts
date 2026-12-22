@@ -8,6 +8,7 @@ import {
 import type { SessionRuntimeInput } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
+import type { LiveModelRetry, ModelRetry } from "@/lib/shared/model-retry";
 import type {
   AgentRuntimeState,
   LoadContextRef,
@@ -30,6 +31,8 @@ type UseAgentSessionDataOptions = {
   setChangeMarkers: StateSetter<ChangeMarker[]>;
   setSystemPromptChanges: StateSetter<SystemPromptChange[]>;
   setLiveSystemPromptBatches: StateSetter<LiveSystemPromptBatch[]>;
+  setModelRetries: StateSetter<ModelRetry[]>;
+  setLiveModelRetries: StateSetter<LiveModelRetry[]>;
   setAskUserQuestions: (
     sessionId: string,
     cards: AskUserQuestionsCardState[],
@@ -70,6 +73,8 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
     setChangeMarkers,
     setSystemPromptChanges,
     setLiveSystemPromptBatches,
+    setModelRetries,
+    setLiveModelRetries,
     setAskUserQuestions,
     setCurrentModelOverride,
     setThinkingLevel,
@@ -111,6 +116,8 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setChangeMarkers(d.context.changeMarkers ?? []);
         setSystemPromptChanges(d.context.systemPromptChanges ?? []);
         setLiveSystemPromptBatches([]);
+        setModelRetries(d.context.modelRetries ?? []);
+        setLiveModelRetries([]);
         setAskUserQuestions(
           d.sessionId,
           d.context.askUserQuestions ?? [],
@@ -153,6 +160,8 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setCompactionPoints,
       setSystemPromptChanges,
       setLiveSystemPromptBatches,
+      setModelRetries,
+      setLiveModelRetries,
       setCurrentModelOverride,
       setData,
       setEntryIds,
@@ -180,6 +189,7 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
             compactionPoints?: CompactionPoint[];
             changeMarkers?: ChangeMarker[];
             systemPromptChanges?: SystemPromptChange[];
+            modelRetries?: ModelRetry[];
             askUserQuestions?: AskUserQuestionsCardState[];
           };
         };
@@ -192,6 +202,8 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
         setChangeMarkers(d.context.changeMarkers ?? []);
         setSystemPromptChanges(d.context.systemPromptChanges ?? []);
         setLiveSystemPromptBatches([]);
+        setModelRetries(d.context.modelRetries ?? []);
+        setLiveModelRetries([]);
         setAskUserQuestions(
           sid,
           d.context.askUserQuestions ?? [],
@@ -207,6 +219,8 @@ export function useAgentSessionData(options: UseAgentSessionDataOptions) {
       setCompactionPoints,
       setSystemPromptChanges,
       setLiveSystemPromptBatches,
+      setModelRetries,
+      setLiveModelRetries,
       setEntryIds,
       setEntryTimestamps,
       setMessages,

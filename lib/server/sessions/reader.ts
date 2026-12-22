@@ -30,6 +30,12 @@ import {
   isSystemPromptChangeEntryData,
   type SystemPromptChangeEntryData,
 } from "@/lib/shared/system-prompt-change";
+import {
+  MODEL_RETRY_ENTRY_TYPE,
+  isModelRetryEntryData,
+  type ModelRetry,
+  type ModelRetryEntryData,
+} from "@/lib/shared/model-retry";
 import { cleanFirstMessage } from "@/lib/shared/session-title";
 import { SUBAGENT_ACTIVITY_DEFAULT_LIMIT, SUBAGENT_ACTIVITY_MAX_LIMIT } from "@/lib/shared/subagent";
 import { extractMessageText, readSessionHeader, type SessionHeaderScan } from "./header";
@@ -66,6 +72,34 @@ function isSystemPromptChangeEntry(entry: unknown): entry is { data: SystemPromp
     value.customType === SYSTEM_PROMPT_CHANGE_ENTRY_TYPE &&
     isSystemPromptChangeEntryData(value.data)
   );
+}
+
+function isModelRetryEntry(entry: unknown): entry is { id: string; data: ModelRetryEntryData } {
+  const value = entry as { type?: string; customType?: string; data?: unknown };
+  return value.type === "custom" && value.customType === MODEL_RETRY_ENTRY_TYPE && isModelRetryEntryData(value.data);
+}
+
+function retryTimestampOf(entry: unknown): number | undefined {
+  const timestamp = (entry as { timestamp?: unknown }).timestamp;
+  if (typeof timestamp !== "string") return undefined;
+  const ms = new Date(timestamp).getTime();
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+function retriedFailureEntryIds(path: readonly SessionEntry[]): Set<string> {
+  const hidden = new Set<string>();
+  let failedAttemptId: string | null = null;
+  for (const entry of path) {
+    if (entry.type === "message") {
+      const message = (entry as { message?: { role?: string; stopReason?: string } }).message;
+      failedAttemptId = message?.role === "assistant" && message.stopReason === "error" ? entry.id : null;
+      continue;
+    }
+    if (!isModelRetryEntry(entry)) continue;
+    if (failedAttemptId) hidden.add(failedAttemptId);
+    failedAttemptId = null;
+  }
+  return hidden;
 }
 
 export function activePathHasSystemPromptChangeEntry(sm: { getBranch(): readonly unknown[] }): boolean {
@@ -128,6 +162,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       compactionPoints: [],
       changeMarkers: [],
       systemPromptChanges: [],
+      modelRetries: [],
       askUserQuestions: [],
     };
   }
@@ -143,6 +178,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
       compactionPoints: [],
       changeMarkers: [],
       systemPromptChanges: [],
+      modelRetries: [],
       askUserQuestions: [],
     };
   }
@@ -185,8 +221,10 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
   const messages: AgentMessage[] = [];
   const entryIds: string[] = [];
   const entryTimestamps: (number | undefined)[] = [];
+  const hiddenEntryIds = retriedFailureEntryIds(path);
   for (const entry of path) {
     if (entry.type === "compaction") continue;
+    if (hiddenEntryIds.has(entry.id)) continue;
     const projectedMessages = sessionEntryToContextMessages(
       entry as unknown as PiSessionEntry,
     ) as unknown as AgentMessage[];
@@ -289,6 +327,29 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     });
   }
 
+  const modelRetries: ModelRetry[] = [];
+  for (let i = 0; i < path.length; i++) {
+    const e = path[i];
+    if (!isModelRetryEntry(e)) continue;
+    let beforeMessageEntryId: string | undefined;
+    for (let j = i + 1; j < path.length; j++) {
+      if (visibleEntryIds.has(path[j].id)) {
+        beforeMessageEntryId = path[j].id;
+        break;
+      }
+    }
+    const timestamp = retryTimestampOf(e);
+    modelRetries.push({
+      entryId: e.id,
+      attempt: e.data.attempt,
+      maxAttempts: e.data.maxAttempts,
+      delayMs: e.data.delayMs,
+      errorMessage: e.data.errorMessage,
+      ...(timestamp !== undefined ? { timestamp } : {}),
+      ...(beforeMessageEntryId ? { beforeMessageEntryId } : {}),
+    });
+  }
+
   return {
     messages,
     entryIds,
@@ -298,6 +359,7 @@ export function buildSessionContext(entries: SessionEntry[], leafId?: string | n
     compactionPoints,
     changeMarkers,
     systemPromptChanges,
+    modelRetries,
     askUserQuestions: [...askUserQuestions.values()],
   };
 }

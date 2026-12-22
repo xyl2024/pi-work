@@ -166,6 +166,8 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       changeMarkers: [],
       systemPromptChanges: [],
       liveSystemPromptBatches: [],
+      modelRetries: [],
+      liveModelRetries: [],
       inFlightToolResults: inFlightToolResultsOf(runtime.inFlightTools),
       activeLeafId: runtime.activeLeafId,
       isStreaming: runtime.agentRunning,

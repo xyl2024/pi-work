@@ -12,6 +12,7 @@ import type {
 import type { AgentPhase, ContextUsage, RetryInfo, SessionStats } from "@/lib/shared/session-runtime-state";
 import type { ContextComposition } from "@/lib/shared/context-composition";
 import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
+import type { LiveModelRetry, ModelRetry } from "@/lib/shared/model-retry";
 import type { ThinkingLevelOption } from "@/lib/shared/thinking-level-utils";
 import type { ExecutionOwnership } from "@/lib/shared/session-runtime";
 import {
@@ -47,6 +48,8 @@ export interface DesktopSessionSnapshot {
   changeMarkers: ChangeMarker[];
   systemPromptChanges: SystemPromptChange[];
   liveSystemPromptBatches: LiveSystemPromptBatch[];
+  modelRetries: ModelRetry[];
+  liveModelRetries: LiveModelRetry[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   activeLeafId: string | null;
   running: boolean;
@@ -91,6 +94,8 @@ export function deriveDesktopSessionSourceState(input: DesktopSessionSnapshot): 
     changeMarkers: input.changeMarkers,
     systemPromptChanges: input.systemPromptChanges,
     liveSystemPromptBatches: input.liveSystemPromptBatches,
+    modelRetries: input.modelRetries,
+    liveModelRetries: input.liveModelRetries,
     inFlightToolResults: input.inFlightToolResults,
     activeLeafId: input.activeLeafId,
     isStreaming: input.streaming,
@@ -230,6 +235,8 @@ function desktopSessionSnapshot(
     changeMarkers: agent.changeMarkers,
     systemPromptChanges: agent.systemPromptChanges,
     liveSystemPromptBatches: agent.liveSystemPromptBatches,
+    modelRetries: agent.modelRetries,
+    liveModelRetries: agent.liveModelRetries,
     inFlightToolResults: agent.inFlightToolResults,
     activeLeafId: agent.activeLeafId,
     running: agent.agentRunning,

@@ -85,6 +85,7 @@ export type SessionEvent =
       maxAttempts: number;
       delayMs: number;
       errorMessage: string;
+      entryId?: string;
     }
   | { type: "auto_retry_end"; success: boolean; attempt: number; finalError?: string }
   | {
@@ -163,7 +164,7 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
   tool_execution_update: "Merges a partial tool result into the in-flight tool call.",
   tool_execution_end:
     "Retires the in-flight tool call; the result drives the celebration, the file preview and the stats.",
-  auto_retry_start: "Shows the auto-retry counter.",
+  auto_retry_start: "Shows the auto-retry counter, drops the failed attempt message and clears its streamed error.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
   ask_user_questions_request: "Marks the question batch pending for the sidebar dot, once per tool call id, and rings.",
@@ -302,7 +303,8 @@ export type SessionEventEffect =
   | { kind: "notify_agent_end" }
   | { kind: "close_events" }
   | { kind: "adopt_system_prompt"; value: string | null }
-  | { kind: "end_streaming_view" };
+  | { kind: "end_streaming_view" }
+  | { kind: "clear_streaming" };
 
 export interface SessionEventReduction {
   state: SessionRuntimeState;
@@ -720,15 +722,22 @@ function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSes
       effects.push({ kind: "notify_agent_end" });
       return { state: next, effects };
     }
-    case "auto_retry_start":
-      return {
-        state: patchSessionRuntimeState(state, "retryInfo", {
-          attempt: event.attempt,
-          maxAttempts: event.maxAttempts,
-          errorMessage: event.errorMessage,
-        }),
-        effects: [],
-      };
+    case "auto_retry_start": {
+      let next = patchSessionRuntimeState(state, "retryInfo", {
+        attempt: event.attempt,
+        maxAttempts: event.maxAttempts,
+        errorMessage: event.errorMessage,
+      });
+      next = patchSessionRuntimeState(next, "pendingAssistantError", null);
+      next = patchSessionRuntimeState(next, "messages", (previous) => {
+        const last = previous[previous.length - 1];
+        if (last?.role === "assistant" && (last as AssistantMessage).stopReason === "error") {
+          return previous.slice(0, -1);
+        }
+        return previous;
+      });
+      return { state: next, effects: [{ kind: "clear_streaming" }] };
+    }
     case "auto_retry_end": {
       let next = patchSessionRuntimeState(state, "retryInfo", null);
       const effects: SessionEventEffect[] = [];

@@ -21,6 +21,7 @@ import type { SessionEvent } from "@/lib/shared/session-events";
 import type { AskUserQuestionsCardState } from "@/lib/shared/ask-user-questions-session";
 import type { AskUserQuestionAnswer } from "@/lib/shared/ask-user-questions-tool-types";
 import type { LiveSystemPromptBatch } from "@/lib/shared/system-prompt-batches";
+import type { LiveModelRetry, ModelRetry } from "@/lib/shared/model-retry";
 
 export type { AgentPhase, ContextUsage, RetryInfo } from "@/lib/shared/session-runtime-state";
 
@@ -39,6 +40,7 @@ export interface SessionData {
     compactionPoints?: CompactionPoint[];
     changeMarkers?: ChangeMarker[];
     systemPromptChanges?: SystemPromptChange[];
+    modelRetries?: ModelRetry[];
     askUserQuestions?: AskUserQuestionsCardState[];
   };
 }
@@ -145,6 +147,8 @@ export interface UseAgentSessionResult {
   changeMarkers: ChangeMarker[];
   systemPromptChanges: SystemPromptChange[];
   liveSystemPromptBatches: LiveSystemPromptBatch[];
+  modelRetries: ModelRetry[];
+  liveModelRetries: LiveModelRetry[];
   inFlightToolResults: Map<string, ToolResultMessage>;
   streamState: StreamingState;
   runtimeError: string | null;

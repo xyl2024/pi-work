@@ -20,9 +20,11 @@ import {
   buildTimelineDividers,
   indexToolResults,
   isVisibleChatMessage,
+  modelRetryRecordsByVisible,
   partitionTimelineDividers,
   systemPromptRecordsByVisible,
 } from "@/lib/shared/chat-timeline";
+import { groupLiveModelRetries, groupModelRetries, type ModelRetry } from "@/lib/shared/model-retry";
 import { modelDisplayName } from "@/lib/shared/model-display";
 import {
   decidePrepend,
@@ -40,6 +42,7 @@ import { MessageCallMetricsProvider, type PiWorkUiReplyHandler } from "./message
 import { useSessionCallMetrics } from "@/hooks/useSessionCallMetrics";
 import { StreamingBubble } from "./StreamingBubble";
 import { StreamingMessageViewport } from "./StreamingMessageViewport";
+import { ModelRetryRow } from "./ModelRetryRow";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ModelPickerModal } from "./ModelPickerModal";
 import { Tooltip } from "../ui/Tooltip";
@@ -92,6 +95,15 @@ import { useStreamingViewportHeight } from "./chat-window/hooks/useStreamingView
 import { useTextSelection } from "@/hooks/useTextSelection";
 import { TextSelectionToolbar } from "./text-selection-toolbar";
 import { sessionExecutionIsCallerOwned } from "@/lib/shared/session-execution-ownership";
+
+interface ModelRetryChainView {
+  key: string;
+  retry: ModelRetry;
+  live: boolean;
+  settled: boolean;
+  failed: boolean;
+  cancelled: boolean;
+}
 
 interface Props {
   source: SessionSource;
@@ -191,12 +203,13 @@ function ChatWindowContent({
     changeMarkers,
     systemPromptChanges,
     liveSystemPromptBatches,
+    modelRetries,
+    liveModelRetries,
     inFlightToolResults,
     activeLeafId,
     isRunning: agentRunning,
     isStreaming,
     agentPhase,
-    retryInfo,
     displayModel: displayModelValue,
     modelList,
     modelNames,
@@ -614,10 +627,16 @@ function ChatWindowContent({
       compactionPoints,
       changeMarkers,
       systemPromptChanges,
+      modelRetries,
     });
-  }, [timeline, entryIds, compactionPoints, changeMarkers, systemPromptChanges]);
-  const { beforeVisible, trailingCompactionPoints, trailingChangeMarkers, trailingSystemPromptChanges } =
-    timelineDividers;
+  }, [timeline, entryIds, compactionPoints, changeMarkers, systemPromptChanges, modelRetries]);
+  const {
+    beforeVisible,
+    trailingCompactionPoints,
+    trailingChangeMarkers,
+    trailingSystemPromptChanges,
+    trailingModelRetries,
+  } = timelineDividers;
   const liveSystemPromptBatchView = useMemo(() => {
     const persistedIds = new Set(
       systemPromptChanges.flatMap((change) => systemPromptBatchesFromChange(change).map((batch) => batch.id)),
@@ -651,6 +670,53 @@ function ChatWindowContent({
   }, [entryIds, messages, trailingCompactionPoints]);
 
   const systemPromptRecords = useMemo(() => systemPromptRecordsByVisible(timelineDividers), [timelineDividers]);
+
+  const modelRetryChainsByVisible = useMemo(() => {
+    const persistedIds = new Set(modelRetries.map((retry) => retry.entryId));
+    const byVisible = new Map<number, ModelRetryChainView[]>();
+    const push = (visibleIndex: number, view: ModelRetryChainView) => {
+      const bucket = byVisible.get(visibleIndex);
+      if (bucket) bucket.push(view);
+      else byVisible.set(visibleIndex, [view]);
+    };
+    for (const [visibleIndex, records] of modelRetryRecordsByVisible(timelineDividers)) {
+      for (const chain of groupModelRetries(records)) {
+        const next = timeline.visibleMessages[visibleIndex];
+        const failed = next?.role === "assistant" && next.stopReason === "error";
+        push(visibleIndex, {
+          key: `model-retry-${chain.id}`,
+          retry: chain.latest,
+          live: false,
+          settled: true,
+          failed,
+          cancelled: !next || next.role !== "assistant",
+        });
+      }
+    }
+    const liveItems = liveModelRetries.filter((item) => !persistedIds.has(item.retry.entryId));
+    for (const chain of groupLiveModelRetries(liveItems)) {
+      push(timeline.visibleIndexOfSession(chain.beforeMessageIndex), {
+        key: `model-retry-live-${chain.id}`,
+        retry: chain.retry,
+        live: true,
+        settled: chain.settled,
+        failed: false,
+        cancelled: false,
+      });
+    }
+    return byVisible;
+  }, [modelRetries, liveModelRetries, timeline, timelineDividers]);
+
+  const trailingModelRetryViews = useMemo<ModelRetryChainView[]>(() => {
+    return groupModelRetries(trailingModelRetries).map((chain) => ({
+      key: `model-retry-tail-${chain.id}`,
+      retry: chain.latest,
+      live: false,
+      settled: true,
+      failed: false,
+      cancelled: true,
+    }));
+  }, [trailingModelRetries]);
 
   const hasCollapsible = useMemo(
     () =>
@@ -734,7 +800,22 @@ function ChatWindowContent({
       </div>
     )),
   );
-  const trailingNodes = [...trailingCompactionNodes, ...trailingChangeNodes, ...trailingSystemPromptNodes];
+  const trailingNodes = [
+    ...trailingCompactionNodes,
+    ...trailingChangeNodes,
+    ...trailingSystemPromptNodes,
+    ...trailingModelRetryViews.map((view) => (
+      <ModelRetryRow
+        key={view.key}
+        retry={view.retry}
+        live={view.live}
+        settled={view.settled}
+        failed={view.failed}
+        cancelled={view.cancelled}
+        spacing={liveTurnActive ? 8 : 16}
+      />
+    )),
+  ];
 
   const streamingViewportHeight = useStreamingViewportHeight({
     active: liveTurnActive,
@@ -994,7 +1075,6 @@ function ChatWindowContent({
         onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
         availableThinkingLevels={availableThinkingLevels}
         thinkingLevelMap={currentThinkingLevelMap}
-        retryInfo={retryInfo}
         suggestedPrompt={suggestedPrompt}
         slashResources={slashResources}
         slashResourceKey={slashResourceKey}
@@ -1252,6 +1332,48 @@ function ChatWindowContent({
                           if (!isVisibleChatMessage(messages[idx])) return [];
                           return systemPromptRecords.get(timeline.visibleIndexOfSession(idx)) ?? [];
                         };
+                        const modelRetryChainsAt = (idx: number): readonly ModelRetryChainView[] => {
+                          if (!isVisibleChatMessage(messages[idx])) return [];
+                          return modelRetryChainsByVisible.get(timeline.visibleIndexOfSession(idx)) ?? [];
+                        };
+                        const renderedModelRetryKeys = new Set<string>();
+                        const modelRetryNode = (
+                          view: ModelRetryChainView,
+                          spacing: number,
+                          inStreamingViewport: boolean,
+                        ) => (
+                          <div key={view.key} className={inStreamingViewport ? "streaming-message-item" : undefined}>
+                            <ModelRetryRow
+                              retry={view.retry}
+                              live={view.live}
+                              settled={view.settled}
+                              failed={view.failed}
+                              cancelled={view.cancelled}
+                              spacing={spacing}
+                            />
+                          </div>
+                        );
+                        const pushModelRetryChains = (
+                          target: React.ReactNode[],
+                          views: readonly ModelRetryChainView[],
+                          spacing: number,
+                          inStreamingViewport = false,
+                        ) => {
+                          for (const view of views) {
+                            if (renderedModelRetryKeys.has(view.key)) continue;
+                            renderedModelRetryKeys.add(view.key);
+                            target.push(modelRetryNode(view, spacing, inStreamingViewport));
+                          }
+                        };
+                        const pushRemainingModelRetries = (
+                          target: React.ReactNode[],
+                          spacing: number,
+                          inStreamingViewport: boolean,
+                        ) => {
+                          for (const views of modelRetryChainsByVisible.values()) {
+                            pushModelRetryChains(target, views, spacing, inStreamingViewport);
+                          }
+                        };
                         const renderedLiveBatchIds = new Set<string>();
                         const liveBatchNode = (
                           item: LiveSystemPromptBatch,
@@ -1359,6 +1481,12 @@ function ChatWindowContent({
                           if (!isGroupAnchor(msg)) {
                             const inStreamingViewport = liveTurnActive && idx > lastUserIdx;
                             const target = inStreamingViewport ? streamingRendered : rendered;
+                            pushModelRetryChains(
+                              target,
+                              modelRetryChainsAt(idx),
+                              inStreamingViewport ? 8 : 16,
+                              inStreamingViewport,
+                            );
                             pushSystemPromptRecords(
                               target,
                               systemPromptRecordsAt(idx),
@@ -1379,6 +1507,7 @@ function ChatWindowContent({
 
                           const finalAssistantIdx = findFinalAssistantIndex(messages, userIdx, endIdx);
                           if (finalAssistantIdx === -1) {
+                            pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
                             pushSystemPromptRecords(rendered, userRecords, 16);
                             for (let i = userIdx; i < endIdx; i++) {
                               const d = i === userIdx ? null : maybeDivider(i);
@@ -1388,6 +1517,7 @@ function ChatWindowContent({
                               const target = inStreamingViewport ? streamingRendered : rendered;
                               if (i !== userIdx) {
                                 pushLiveBatchesAt(target, i, spacing, inStreamingViewport);
+                                pushModelRetryChains(target, modelRetryChainsAt(i), spacing, inStreamingViewport);
                                 pushSystemPromptRecords(target, systemPromptRecordsAt(i), spacing, inStreamingViewport);
                               }
                               target.push(renderOne(i, { inStreamingViewport, spacing }));
@@ -1428,6 +1558,16 @@ function ChatWindowContent({
                           let finalAssistantPromptHandled = false;
                           if (processCount > 0) {
                             const processItems: { key: string; node: React.ReactNode }[] = [];
+                            const pushProcessRetries = (i: number) => {
+                              for (const view of modelRetryChainsAt(i)) {
+                                if (renderedModelRetryKeys.has(view.key)) continue;
+                                renderedModelRetryKeys.add(view.key);
+                                processItems.push({
+                                  key: view.key,
+                                  node: modelRetryNode(view, 8, isCurrentTurnInProgress),
+                                });
+                              }
+                            };
                             for (let i = userIdx; i < finalAssistantIdx; i++) {
                               for (const item of liveSystemPromptBatchView.byIndex.get(i) ?? []) {
                                 if (renderedLiveBatchIds.has(item.batch.id)) continue;
@@ -1457,7 +1597,10 @@ function ChatWindowContent({
                                   node: renderProcessNode(i, carriesPiWorkUiCard(messages[i])),
                                 });
                               }
+                              if (i !== userIdx) pushProcessRetries(i);
                             }
+                            pushProcessRetries(finalAssistantIdx);
+                            pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
                             rendered.push(renderOne(userIdx));
                             if (isCurrentTurnInProgress) {
                               streamingRendered.push(
@@ -1510,7 +1653,16 @@ function ChatWindowContent({
                                   });
                                 }
                               }
+                              for (const view of modelRetryChainsAt(i)) {
+                                if (renderedModelRetryKeys.has(view.key)) continue;
+                                renderedModelRetryKeys.add(view.key);
+                                promptItems.push({
+                                  key: view.key,
+                                  node: modelRetryNode(view, 8, isCurrentTurnInProgress),
+                                });
+                              }
                             }
+                            pushModelRetryChains(rendered, modelRetryChainsAt(userIdx), 16);
                             pushSystemPromptRecords(rendered, userRecords, 16);
                             rendered.push(renderOne(userIdx));
                             if (promptItems.length > 0) {
@@ -1565,6 +1717,11 @@ function ChatWindowContent({
 
                           idx = endIdx;
                         }
+                        pushRemainingModelRetries(
+                          liveTurnActive ? streamingRendered : rendered,
+                          liveTurnActive ? 8 : 16,
+                          liveTurnActive,
+                        );
                         pushRemainingLiveBatches(liveTurnActive ? streamingRendered : rendered, 8, liveTurnActive);
                         return (
                           <>

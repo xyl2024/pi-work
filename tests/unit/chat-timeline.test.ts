@@ -15,10 +15,12 @@ import {
   decideSearchJump,
   indexToolResults,
   isVisibleChatMessage,
+  modelRetryRecordsByVisible,
   partitionTimelineDividers,
   systemPromptRecordsByVisible,
   systemPromptRecordsInSessionRange,
 } from "@/lib/shared/chat-timeline";
+import type { ModelRetry } from "@/lib/shared/model-retry";
 
 const user = (text: string): UserMessage => ({ role: "user", content: text });
 
@@ -733,6 +735,56 @@ describe("system prompt record placement", () => {
   });
 
   it("partitions an absent bucket into nothing", () => {
-    expect(partitionTimelineDividers(undefined)).toEqual({ structural: [], records: [] });
+    expect(partitionTimelineDividers(undefined)).toEqual({ structural: [], records: [], retries: [] });
+  });
+});
+
+describe("model retry placement", () => {
+  const retry = (entryId: string, beforeMessageEntryId?: string, attempt = 1): ModelRetry => ({
+    entryId,
+    attempt,
+    maxAttempts: 3,
+    delayMs: 1000,
+    errorMessage: "rate limited",
+    beforeMessageEntryId,
+  });
+
+  it("anchors a retry before the next visible message", () => {
+    const messages: AgentMessage[] = [user("one"), assistant([{ type: "text", text: "done" }])];
+    const entryIds = ["e0", "e1"];
+    const timeline = timelineOf(messages, entryIds);
+    const record = retry("r1", "e1");
+    const dividers = buildTimelineDividers({ timeline, entryIds, modelRetries: [record] });
+    expect(modelRetryRecordsByVisible(dividers).get(1)).toEqual([record]);
+    expect(dividers.trailingModelRetries).toEqual([]);
+  });
+
+  it("keeps unanchored retries as trailing", () => {
+    const messages: AgentMessage[] = [user("one"), assistant([{ type: "text", text: "done" }])];
+    const entryIds = ["e0", "e1"];
+    const timeline = timelineOf(messages, entryIds);
+    const record = retry("r1");
+    const dividers = buildTimelineDividers({ timeline, entryIds, modelRetries: [record] });
+    expect(modelRetryRecordsByVisible(dividers).size).toBe(0);
+    expect(dividers.trailingModelRetries).toEqual([record]);
+  });
+
+  it("orders retries after system prompt records at the same anchor", () => {
+    const messages: AgentMessage[] = [user("one"), assistant([{ type: "text", text: "done" }])];
+    const entryIds = ["e0", "e1"];
+    const timeline = timelineOf(messages, entryIds);
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds,
+      systemPromptChanges: [
+        {
+          entryId: "spc1",
+          data: { version: 1, initial: true, channel: "default", segments: [] },
+          beforeMessageEntryId: "e1",
+        },
+      ],
+      modelRetries: [retry("r1", "e1")],
+    });
+    expect(dividers.beforeVisible.get(1)?.map((d) => d.kind)).toEqual(["system_prompt", "model_retry"]);
   });
 });
