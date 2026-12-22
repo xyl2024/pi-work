@@ -72,6 +72,29 @@ export function planTurnAnchorItems(input: AnchorRangeInput): AnchorRangePlan {
   return planAnchorRange(input);
 }
 
+export interface UserAnchorRangeInput {
+  windowStartVisibleIndex: number;
+  anchorIndex: number;
+  availability?: AnchorAvailability;
+}
+
+export interface UserAnchorPlan {
+  before: AnchorPlanItem[];
+  after: AnchorPlanItem[];
+}
+
+export function planUserAnchorRange(input: UserAnchorRangeInput): UserAnchorPlan {
+  const plan = planAnchorRange({
+    windowStartVisibleIndex: input.windowStartVisibleIndex,
+    anchors: [input.anchorIndex],
+    availability: input.availability,
+  });
+  return {
+    before: plan.items.filter((item) => item.kind === "structural"),
+    after: plan.items.filter((item) => item.kind !== "structural"),
+  };
+}
+
 export function planRoundAnchors(input: AnchorRangeInput): AnchorRangePlan {
   const seen = new Set<number>();
   const ordered: number[] = [];

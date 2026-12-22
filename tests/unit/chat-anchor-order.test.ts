@@ -5,6 +5,7 @@ import {
   planAnchorRange,
   planRoundAnchors,
   planTurnAnchorItems,
+  planUserAnchorRange,
   remainingAnchors,
   sortByDividerOrder,
   type AnchorAvailability,
@@ -183,6 +184,66 @@ describe("planTurnAnchorItems", () => {
     expect(plan.items).toEqual([
       { kind: "system_prompt", anchorIndex: 1 },
       { kind: "retry", anchorIndex: 1 },
+    ]);
+  });
+});
+
+describe("planUserAnchorRange", () => {
+  const ALL_USER: AnchorAvailability = {
+    structural: () => true,
+    live_batch: () => true,
+    system_prompt: () => true,
+    retry: () => true,
+  };
+
+  it("keeps structural dividers before the user bubble and batches then retries after it", () => {
+    const plan = planUserAnchorRange({ windowStartVisibleIndex: 0, anchorIndex: 2, availability: ALL_USER });
+    expect(plan.before).toEqual([{ kind: "structural", anchorIndex: 2 }]);
+    expect(plan.after).toEqual([
+      { kind: "live_batch", anchorIndex: 2 },
+      { kind: "system_prompt", anchorIndex: 2 },
+      { kind: "retry", anchorIndex: 2 },
+    ]);
+  });
+
+  it("drops the user anchor when it is outside the window", () => {
+    const plan = planUserAnchorRange({ windowStartVisibleIndex: 3, anchorIndex: 2, availability: ALL_USER });
+    expect(plan.before).toEqual([]);
+    expect(plan.after).toEqual([]);
+  });
+
+  it("repositions old-format batches and retries written before a user message to after it", () => {
+    const messages = [user("first"), assistant("reply"), user("second"), assistant("done")];
+    const timeline = timelineOf(messages);
+    const dividers = buildTimelineDividers({
+      timeline,
+      entryIds: ["e0", "e1", "e2", "e3"],
+      changeMarkers: [{ kind: "model", entryId: "c1", provider: "p", modelId: "m", beforeMessageEntryId: "e2" }],
+      systemPromptChanges: [
+        {
+          entryId: "s1",
+          data: { version: 1, initial: true, channel: "default", segments: [] },
+          beforeMessageEntryId: "e2",
+        },
+      ],
+      modelRetries: [
+        { entryId: "r1", attempt: 1, maxAttempts: 3, delayMs: 1000, errorMessage: "x", beforeMessageEntryId: "e2" },
+      ],
+    });
+    const bucket = dividers.beforeVisible.get(2) ?? [];
+    const plan = planUserAnchorRange({
+      windowStartVisibleIndex: 0,
+      anchorIndex: 2,
+      availability: {
+        structural: () => bucket.some((divider) => divider.kind === "compaction" || divider.kind === "change"),
+        system_prompt: () => bucket.some((divider) => divider.kind === "system_prompt"),
+        retry: () => bucket.some((divider) => divider.kind === "model_retry"),
+      },
+    });
+    expect(plan.before).toEqual([{ kind: "structural", anchorIndex: 2 }]);
+    expect(plan.after).toEqual([
+      { kind: "system_prompt", anchorIndex: 2 },
+      { kind: "retry", anchorIndex: 2 },
     ]);
   });
 });
