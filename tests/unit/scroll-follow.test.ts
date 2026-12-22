@@ -1,24 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  INITIAL_SCROLL_FOLLOW_STATE,
-  NO_FOLLOW_CHANGE,
   SCROLL_BOTTOM_THRESHOLD_PX,
   SCROLL_TOP_THRESHOLD_PX,
+  ScrollFollow,
   TOUCH_PAUSE_THRESHOLD_PX,
   decideEntryScroll,
-  decideScrollFollowOnBottom,
-  decideScrollFollowOnGrowth,
-  decideScrollFollowOnScroll,
-  decideScrollFollowOnTop,
-  decideScrollFollowOnTouchMove,
-  decideScrollFollowOnViewportResize,
-  decideScrollFollowOnWheel,
   distanceFromBottom,
   hasScrollableOverflow,
+  isAtExactBottom,
   isAtTop,
+  isNearBottom,
   isUpwardTouchScroll,
-  resolveScrollFollow,
-  upwardTouchDistancePx,
+  scrollFloor,
+  touchScrollUpDistancePx,
   type ScrollMetrics,
 } from "@/lib/shared/scroll-follow";
 
@@ -26,297 +20,280 @@ function metrics(scrollTop: number, scrollHeight = 5000, clientHeight = 600): Sc
   return { scrollHeight, scrollTop, clientHeight };
 }
 
-function metricsWithDistanceFromBottom(distance: number): ScrollMetrics {
-  return metrics(5000 - 600 - distance);
+function atDistance(distance: number, scrollHeight = 5000, clientHeight = 600): ScrollMetrics {
+  return metrics(scrollHeight - clientHeight - distance, scrollHeight, clientHeight);
 }
 
-describe("distanceFromBottom", () => {
-  it("is the layout left below the viewport", () => {
+describe("scroll geometry", () => {
+  it("computes the clamped floor and distance from it", () => {
+    expect(scrollFloor(metrics(4000))).toBe(4400);
+    expect(scrollFloor(metrics(0, 500, 600))).toBe(0);
     expect(distanceFromBottom(metrics(4000))).toBe(400);
-  });
-
-  it("is zero at the very bottom and positive above it", () => {
     expect(distanceFromBottom(metrics(4400))).toBe(0);
-    expect(distanceFromBottom(metrics(4390))).toBe(10);
-  });
-});
-
-describe("hasScrollableOverflow", () => {
-  it("is false while the transcript fits the viewport", () => {
-    expect(hasScrollableOverflow(metrics(0, 500, 600))).toBe(false);
-    expect(hasScrollableOverflow(metrics(0, 600, 600))).toBe(false);
+    expect(distanceFromBottom(metrics(4500))).toBe(0);
   });
 
-  it("is true once the transcript runs past the viewport", () => {
-    expect(hasScrollableOverflow(metrics(0, 600 + SCROLL_TOP_THRESHOLD_PX, 600))).toBe(false);
-    expect(hasScrollableOverflow(metrics(0, 601 + SCROLL_TOP_THRESHOLD_PX, 600))).toBe(true);
+  it("treats the near-bottom band as inclusive at the threshold", () => {
+    expect(isNearBottom(atDistance(SCROLL_BOTTOM_THRESHOLD_PX))).toBe(true);
+    expect(isNearBottom(atDistance(SCROLL_BOTTOM_THRESHOLD_PX + 1))).toBe(false);
+    expect(isAtExactBottom(atDistance(0))).toBe(true);
+    expect(isAtExactBottom(atDistance(2))).toBe(false);
   });
-});
 
-describe("isAtTop", () => {
-  it("is true at the top edge, with rounding slop", () => {
+  it("reports the top edge and real scrollable overflow", () => {
     expect(isAtTop(metrics(0))).toBe(true);
     expect(isAtTop(metrics(SCROLL_TOP_THRESHOLD_PX))).toBe(true);
     expect(isAtTop(metrics(SCROLL_TOP_THRESHOLD_PX + 1))).toBe(false);
-    expect(isAtTop(metrics(1200))).toBe(false);
+    expect(hasScrollableOverflow(metrics(0, 604, 600))).toBe(false);
+    expect(hasScrollableOverflow(metrics(0, 605, 600))).toBe(true);
   });
 });
 
-describe("decideScrollFollowOnWheel", () => {
-  it("starts following with no affordance, showing the top", () => {
-    expect(INITIAL_SCROLL_FOLLOW_STATE).toEqual({
-      paused: false,
-      showToBottom: false,
+describe("touch drag helpers", () => {
+  it("reads a pull towards earlier messages as positive scroll-up travel", () => {
+    expect(touchScrollUpDistancePx({ touchStartY: 380, touchCurrentY: 400 })).toBe(20);
+    expect(touchScrollUpDistancePx({ touchStartY: 400, touchCurrentY: 380 })).toBe(-20);
+    expect(touchScrollUpDistancePx({ touchStartY: 400, touchCurrentY: 400 })).toBe(0);
+  });
+
+  it("only pauses past the scroll-up threshold", () => {
+    expect(isUpwardTouchScroll({ touchStartY: 400, touchCurrentY: 400 + TOUCH_PAUSE_THRESHOLD_PX })).toBe(false);
+    expect(isUpwardTouchScroll({ touchStartY: 400, touchCurrentY: 400 + TOUCH_PAUSE_THRESHOLD_PX + 1 })).toBe(true);
+    expect(isUpwardTouchScroll({ touchStartY: 640, touchCurrentY: 100 })).toBe(false);
+  });
+});
+
+describe("ScrollFollow", () => {
+  it("starts pinned to the tail with no scroll reported yet", () => {
+    const follow = new ScrollFollow();
+    expect(follow.snapshot()).toEqual({
+      following: true,
       atTop: true,
+      canScroll: false,
+      animating: false,
+      readerPending: false,
+    });
+    expect(follow.paused).toBe(false);
+  });
+
+  it("lets plain scroll sampling decide follow intent and layout flags", () => {
+    const follow = new ScrollFollow();
+    const near = follow.handleScroll(atDistance(SCROLL_BOTTOM_THRESHOLD_PX));
+    expect(near.state).toMatchObject({ following: true, atTop: false, canScroll: true });
+    const far = follow.handleScroll(atDistance(SCROLL_BOTTOM_THRESHOLD_PX + 1));
+    expect(far.state).toMatchObject({ following: false, atTop: false, canScroll: true });
+    const back = follow.handleScroll(atDistance(0));
+    expect(back.state).toMatchObject({ following: true, atTop: false, canScroll: true });
+    const top = follow.handleScroll(metrics(0));
+    expect(top.state).toMatchObject({ following: false, atTop: true });
+    expect(follow.handleScroll(null).command).toBe("none");
+  });
+
+  it("keeps user intent untouched while the viewport is resizing", () => {
+    const follow = new ScrollFollow();
+    follow.handleScroll(atDistance(400));
+    const result = follow.handleScroll(atDistance(0), true);
+    expect(result.state).toMatchObject({ following: false, atTop: false });
+  });
+
+  it("pauses immediately on an upward wheel and waits for the reader to settle", () => {
+    const follow = new ScrollFollow();
+    const wheel = follow.handleWheel(-1, atDistance(0));
+    expect(wheel.command).toBe("none");
+    expect(wheel.state).toMatchObject({ following: false, readerPending: true });
+
+    const duringInertia = follow.handleScroll(atDistance(12));
+    expect(duringInertia.state).toMatchObject({ following: false, readerPending: true });
+
+    const settledNear = follow.settleReader(atDistance(12));
+    expect(settledNear.state).toMatchObject({ following: true, readerPending: false });
+
+    follow.handleWheel(-1, atDistance(0));
+    follow.handleScroll(atDistance(200));
+    expect(follow.settleReader(atDistance(200)).state).toMatchObject({ following: false, readerPending: false });
+  });
+
+  it("does not change intent on a downward wheel and lets the floor resume it", () => {
+    const follow = new ScrollFollow();
+    follow.handleScroll(atDistance(300));
+    expect(follow.handleWheel(120).state.following).toBe(false);
+    expect(follow.handleScroll(atDistance(0)).state.following).toBe(true);
+  });
+
+  it("pauses on an upward touch drag and keeps pending while the finger is down", () => {
+    const follow = new ScrollFollow();
+    const started = follow.handleReaderUp(atDistance(0));
+    expect(started.state).toMatchObject({ following: false, readerPending: true });
+    expect(follow.handleScroll(atDistance(5)).state.following).toBe(false);
+    expect(follow.handleScroll(atDistance(0)).state).toMatchObject({ following: true, readerPending: false });
+  });
+
+  it("interrupts a native smooth animation on upward reader input", () => {
+    const follow = new ScrollFollow();
+    follow.handleToBottom(atDistance(400));
+    expect(follow.animating).toBe(true);
+    const wheel = follow.handleWheel(-1);
+    expect(wheel.command).toBe("cancelSmooth");
+    expect(wheel.state).toMatchObject({ following: false, animating: false, readerPending: true });
+
+    follow.handleToBottom(atDistance(400));
+    const touch = follow.handleReaderUp();
+    expect(touch.command).toBe("cancelSmooth");
+    expect(touch.state).toMatchObject({ following: false, animating: false, readerPending: true });
+  });
+
+  it("keeps following intent while a smooth scroll to the bottom is in flight", () => {
+    const follow = new ScrollFollow();
+    follow.handlePause(atDistance(400));
+    const click = follow.handleToBottom(atDistance(400));
+    expect(click).toMatchObject({ command: "toBottomSmooth" });
+    expect(click.state).toMatchObject({ following: true, animating: true, readerPending: false });
+
+    const progress = follow.handleScroll(atDistance(250));
+    expect(progress.state).toMatchObject({ following: true, animating: true });
+
+    const arrival = follow.handleScroll(atDistance(0));
+    expect(arrival.state).toMatchObject({ following: true, animating: false });
+  });
+
+  it("lands instantly when already inside the near-bottom band", () => {
+    const follow = new ScrollFollow();
+    follow.handlePause(atDistance(10));
+    const result = follow.handleToBottom(atDistance(10));
+    expect(result.command).toBe("toBottomInstant");
+    expect(result.state).toMatchObject({ following: true, animating: false });
+  });
+
+  it("does nothing to move when already at the floor", () => {
+    const follow = new ScrollFollow();
+    expect(follow.handleToBottom(atDistance(0)).command).toBe("none");
+    expect(follow.handleToBottom(atDistance(0)).state.animating).toBe(false);
+  });
+
+  it("cancels a retargeted animation when the floor is already reached", () => {
+    const follow = new ScrollFollow();
+    follow.handleToTop(atDistance(0));
+    expect(follow.animating).toBe(true);
+    const result = follow.handleToBottom(atDistance(0));
+    expect(result.command).toBe("cancelSmooth");
+    expect(result.state).toMatchObject({ following: true, animating: false });
+  });
+
+  it("retargets an in-flight bottom animation when content grows", () => {
+    const follow = new ScrollFollow();
+    follow.handleToBottom(atDistance(400));
+    const grown = atDistance(520, 5120, 600);
+    const retarget = follow.handleHeightIncrease(120, grown, true);
+    expect(retarget.command).toBe("toBottomSmooth");
+    expect(retarget.state).toMatchObject({ following: true, animating: true });
+    expect(follow.handleScroll(metrics(4520, 5120, 600)).state.animating).toBe(false);
+
+    const next = follow.handleHeightIncrease(40, atDistance(40, 5160, 600), true);
+    expect(next.command).toBe("toBottomInstant");
+  });
+
+  it("follows content growth instantly only while following and not pending", () => {
+    const follow = new ScrollFollow();
+    expect(follow.handleHeightIncrease(60, atDistance(20), true).command).toBe("toBottomInstant");
+    expect(follow.handleHeightIncrease(60, atDistance(20), false).command).toBe("none");
+    expect(follow.handleHeightIncrease(0, atDistance(20), true).command).toBe("none");
+    expect(follow.handleHeightIncrease(-10, atDistance(20), true).command).toBe("none");
+
+    follow.handleScroll(atDistance(200));
+    expect(follow.handleHeightIncrease(60, atDistance(260), true).command).toBe("none");
+
+    follow.handleToBottom(atDistance(200));
+    follow.handleWheel(-1);
+    expect(follow.handleHeightIncrease(60, atDistance(320), true).command).toBe("none");
+  });
+
+  it("smoothly scrolls to the top and leaves follow paused for the whole animation", () => {
+    const follow = new ScrollFollow();
+    const click = follow.handleToTop(atDistance(0));
+    expect(click.command).toBe("toTopSmooth");
+    expect(click.state).toMatchObject({ following: false, animating: true });
+
+    const progress = follow.handleScroll(metrics(2000));
+    expect(progress.state).toMatchObject({ following: false, animating: true });
+    const arrival = follow.handleScroll(metrics(0));
+    expect(arrival.state).toMatchObject({ following: false, animating: false, atTop: true });
+  });
+
+  it("does not start a top animation when already at the top", () => {
+    const follow = new ScrollFollow();
+    const result = follow.handleToTop(metrics(0));
+    expect(result.command).toBe("none");
+    expect(result.state).toMatchObject({ following: false, animating: false, atTop: true });
+  });
+
+  it("treats movement away from an animation target as reader interruption", () => {
+    const follow = new ScrollFollow();
+    follow.handleToBottom(atDistance(400));
+    const interrupted = follow.handleScroll(atDistance(600));
+    expect(interrupted.state).toMatchObject({ following: false, animating: false });
+  });
+
+  it("settles an off-target animation from actual geometry", () => {
+    const follow = new ScrollFollow();
+    follow.handleToBottom(atDistance(400));
+    const arrived = follow.settleAnimation(atDistance(0));
+    expect(arrived.state).toMatchObject({ following: true, animating: false });
+
+    follow.handleToBottom(atDistance(400));
+    const abandoned = follow.settleAnimation(atDistance(300));
+    expect(abandoned.state).toMatchObject({ following: false, animating: false });
+  });
+
+  it("re-sticks to the bottom after a viewport height change only while following", () => {
+    const follow = new ScrollFollow();
+    expect(follow.handleViewportResize(atDistance(10), true)).toMatchObject({ command: "toBottomInstant" });
+    expect(follow.handleViewportResize(atDistance(10), false).command).toBe("none");
+
+    follow.handlePause(atDistance(10));
+    expect(follow.handleViewportResize(atDistance(10), true).command).toBe("none");
+  });
+
+  it("pauses and cancels an animation when the user message grows", () => {
+    const follow = new ScrollFollow();
+    follow.handleToBottom(atDistance(400));
+    const paused = follow.handlePause(atDistance(300));
+    expect(paused.command).toBe("cancelSmooth");
+    expect(paused.state).toMatchObject({
+      following: false,
+      animating: false,
+      readerPending: false,
     });
   });
 
-  it("pauses and shows the button on an upward wheel", () => {
-    expect(decideScrollFollowOnWheel(-1)).toEqual({
-      follow: { paused: true, showToBottom: true },
-      command: "none",
-    });
+  it("samples the current geometry for explicit navigation and drops pending work", () => {
+    const follow = new ScrollFollow();
+    follow.handleWheel(-1, atDistance(0));
+    const far = follow.handleExplicitScroll(atDistance(300));
+    expect(far.state).toMatchObject({ following: false, animating: false, readerPending: false });
+    const near = follow.handleExplicitScroll(atDistance(0));
+    expect(near.state).toMatchObject({ following: true, animating: false, readerPending: false });
   });
 
-  it("changes nothing on a downward wheel", () => {
-    expect(decideScrollFollowOnWheel(120)).toEqual(NO_FOLLOW_CHANGE);
-    expect(decideScrollFollowOnWheel(0)).toEqual(NO_FOLLOW_CHANGE);
-  });
-});
-
-describe("upwardTouchDistancePx", () => {
-  it("is positive when the finger travels up the screen", () => {
-    expect(upwardTouchDistancePx({ touchStartY: 400, touchCurrentY: 380 })).toBe(20);
+  it("lands the entry at the bottom and resumes following when a send requests it", () => {
+    const follow = new ScrollFollow();
+    follow.handlePause(atDistance(500));
+    const sent = follow.handleEntry(atDistance(500), true);
+    expect(sent.command).toBe("toBottomInstant");
+    expect(sent.state).toMatchObject({ following: true, animating: false, readerPending: false });
   });
 
-  it("is negative when the finger travels down", () => {
-    expect(upwardTouchDistancePx({ touchStartY: 380, touchCurrentY: 400 })).toBe(-20);
+  it("preserves follow intent for the first-entry landing", () => {
+    const follow = new ScrollFollow(false);
+    const first = follow.handleEntry(atDistance(0), false);
+    expect(first.command).toBe("toBottomInstant");
+    expect(first.state.following).toBe(false);
   });
 
-  it("is zero when the finger has not moved", () => {
-    expect(upwardTouchDistancePx({ touchStartY: 400, touchCurrentY: 400 })).toBe(0);
-  });
-});
-
-describe("isUpwardTouchScroll", () => {
-  it("needs both an upward direction and the threshold travelled", () => {
-    expect(isUpwardTouchScroll({ touchStartY: 400, touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX - 1 })).toBe(true);
-  });
-
-  it("holds back exactly at the threshold", () => {
-    expect(isUpwardTouchScroll({ touchStartY: 400, touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX })).toBe(false);
-  });
-
-  it("never counts a downward drag, however far it travels", () => {
-    expect(isUpwardTouchScroll({ touchStartY: 100, touchCurrentY: 640 })).toBe(false);
-  });
-});
-
-describe("decideScrollFollowOnTouchMove", () => {
-  it("keeps following through a short finger jitter", () => {
-    expect(
-      decideScrollFollowOnTouchMove({
-        touchStartY: 400,
-        touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX,
-      }),
-    ).toEqual(NO_FOLLOW_CHANGE);
-  });
-
-  it("pauses once the upward travel passes the threshold", () => {
-    expect(
-      decideScrollFollowOnTouchMove({
-        touchStartY: 400,
-        touchCurrentY: 400 - TOUCH_PAUSE_THRESHOLD_PX - 1,
-      }),
-    ).toEqual({ follow: { paused: true, showToBottom: true }, command: "none" });
-  });
-
-  it("measures against the start of the gesture, so a long drag is cumulative", () => {
-    expect(decideScrollFollowOnTouchMove({ touchStartY: 800, touchCurrentY: 700 })).toEqual({
-      follow: { paused: true, showToBottom: true },
-      command: "none",
-    });
-  });
-
-  it("leaves a downward drag alone: it scrolls towards the bottom", () => {
-    expect(decideScrollFollowOnTouchMove({ touchStartY: 200, touchCurrentY: 900 })).toEqual(NO_FOLLOW_CHANGE);
-  });
-});
-
-describe("decideScrollFollowOnScroll", () => {
-  it("follows while inside the bottom threshold", () => {
-    expect(decideScrollFollowOnScroll(metricsWithDistanceFromBottom(SCROLL_BOTTOM_THRESHOLD_PX - 1))).toEqual({
-      follow: { paused: false, showToBottom: false, atTop: false },
-      command: "none",
-    });
-  });
-
-  it("follows exactly at the bottom", () => {
-    expect(decideScrollFollowOnScroll(metricsWithDistanceFromBottom(0))).toEqual({
-      follow: { paused: false, showToBottom: false, atTop: false },
-      command: "none",
-    });
-  });
-
-  it("pauses at the threshold and above it", () => {
-    for (const distance of [SCROLL_BOTTOM_THRESHOLD_PX, SCROLL_BOTTOM_THRESHOLD_PX + 1, 500]) {
-      expect(decideScrollFollowOnScroll(metricsWithDistanceFromBottom(distance))).toEqual({
-        follow: { paused: true, showToBottom: true, atTop: false },
-        command: "none",
-      });
-    }
-  });
-
-  it("reports the top edge for the back-to-top button", () => {
-    expect(decideScrollFollowOnScroll(metrics(0)).follow.atTop).toBe(true);
-    expect(decideScrollFollowOnScroll(metrics(SCROLL_TOP_THRESHOLD_PX)).follow.atTop).toBe(true);
-    expect(decideScrollFollowOnScroll(metrics(SCROLL_TOP_THRESHOLD_PX + 1)).follow.atTop).toBe(false);
-  });
-
-  it("changes nothing before the scrollport is mounted", () => {
-    expect(decideScrollFollowOnScroll(null)).toEqual(NO_FOLLOW_CHANGE);
-  });
-
-  it("does not read a viewport resize as the user scrolling up", () => {
-    expect(decideScrollFollowOnScroll(metricsWithDistanceFromBottom(2000), { viewportResizing: true })).toEqual({
-      follow: { atTop: false },
-      command: "none",
-    });
-  });
-
-  it("still reports the top edge while the viewport is resizing", () => {
-    expect(decideScrollFollowOnScroll(metrics(0), { viewportResizing: true })).toEqual({
-      follow: { atTop: true },
-      command: "none",
-    });
-  });
-
-  it("leaves the paused view alone while the viewport is resizing", () => {
-    expect(decideScrollFollowOnScroll(null, { viewportResizing: true })).toEqual(NO_FOLLOW_CHANGE);
-  });
-});
-
-describe("decideScrollFollowOnViewportResize", () => {
-  it("re-sticks to the bottom once the keyboard has hidden: a taller viewport", () => {
-    expect(decideScrollFollowOnViewportResize({ paused: false, heightBefore: 400, heightAfter: 800 })).toEqual({
-      follow: { paused: false, showToBottom: false },
-      command: "toBottomInstant",
-    });
-  });
-
-  it("does not treat the shrinking viewport as an upward scroll", () => {
-    expect(decideScrollFollowOnViewportResize({ paused: false, heightBefore: 800, heightAfter: 400 })).toEqual({
-      follow: { paused: false, showToBottom: false },
-      command: "toBottomInstant",
-    });
-  });
-
-  it("leaves a view the user scrolled up exactly as it was", () => {
-    expect(decideScrollFollowOnViewportResize({ paused: true, heightBefore: 400, heightAfter: 800 })).toEqual(
-      NO_FOLLOW_CHANGE,
-    );
-  });
-
-  it("does nothing when the height came back to where it was", () => {
-    expect(decideScrollFollowOnViewportResize({ paused: false, heightBefore: 800, heightAfter: 800 })).toEqual(
-      NO_FOLLOW_CHANGE,
-    );
-  });
-
-  it("never pauses, whatever the direction of the change", () => {
-    for (const [heightBefore, heightAfter] of [
-      [800, 400],
-      [400, 800],
-      [800, 300],
-    ]) {
-      expect(decideScrollFollowOnViewportResize({ paused: false, heightBefore, heightAfter }).follow.paused).toBe(
-        false,
-      );
-    }
-  });
-});
-
-describe("decideScrollFollowOnGrowth", () => {
-  it("scrolls to the bottom when the view was at the bottom before growing", () => {
-    expect(
-      decideScrollFollowOnGrowth(false, {
-        heightDelta: 120,
-        metrics: metricsWithDistanceFromBottom(120),
-        isActive: true,
-      }),
-    ).toEqual({ follow: { paused: false, showToBottom: false }, command: "toBottomInstant" });
-  });
-
-  it("judges the growth against the distance from before it happened", () => {
-    const decision = decideScrollFollowOnGrowth(false, {
-      heightDelta: 60,
-      metrics: metricsWithDistanceFromBottom(90),
-      isActive: true,
-    });
-    expect(decision.command).toBe("toBottomInstant");
-  });
-
-  it("does not pull down a view that was scrolled up before the growth", () => {
-    expect(
-      decideScrollFollowOnGrowth(false, {
-        heightDelta: 60,
-        metrics: metricsWithDistanceFromBottom(SCROLL_BOTTOM_THRESHOLD_PX + 1 + 60),
-        isActive: true,
-      }),
-    ).toEqual(NO_FOLLOW_CHANGE);
-  });
-
-  it("leaves a paused view exactly as it was", () => {
-    expect(
-      decideScrollFollowOnGrowth(true, {
-        heightDelta: 120,
-        metrics: metricsWithDistanceFromBottom(120),
-        isActive: true,
-      }),
-    ).toEqual(NO_FOLLOW_CHANGE);
-  });
-
-  it("ignores a shrink and a zero delta", () => {
-    const grown = metricsWithDistanceFromBottom(120);
-    expect(decideScrollFollowOnGrowth(false, { heightDelta: -5, metrics: grown, isActive: true })).toEqual(
-      NO_FOLLOW_CHANGE,
-    );
-    expect(decideScrollFollowOnGrowth(false, { heightDelta: 0, metrics: grown, isActive: true })).toEqual(
-      NO_FOLLOW_CHANGE,
-    );
-  });
-
-  it("ignores a background tab: it has no layout to judge", () => {
-    expect(decideScrollFollowOnGrowth(true, { heightDelta: 120, metrics: null, isActive: false })).toEqual(
-      NO_FOLLOW_CHANGE,
-    );
-    expect(decideScrollFollowOnGrowth(false, { heightDelta: 120, metrics: null, isActive: true })).toEqual(
-      NO_FOLLOW_CHANGE,
-    );
-  });
-});
-
-describe("decideScrollFollowOnBottom", () => {
-  it("resumes following and asks for a smooth scroll", () => {
-    expect(decideScrollFollowOnBottom()).toEqual({
-      follow: { paused: false, showToBottom: false },
-      command: "toBottomSmooth",
-    });
-  });
-});
-
-describe("decideScrollFollowOnTop", () => {
-  it("asks for a smooth scroll to the top and decides nothing else", () => {
-    expect(decideScrollFollowOnTop()).toEqual({ follow: {}, command: "toTopSmooth" });
-  });
-});
-
-describe("resolveScrollFollow", () => {
-  it("resumes following without a scroll of its own", () => {
-    expect(resolveScrollFollow()).toEqual({
-      follow: { paused: false, showToBottom: false },
-      command: "none",
-    });
+  it("reports layout without deciding who owns the scroll", () => {
+    const follow = new ScrollFollow();
+    const layout = follow.observeLayout(atDistance(300));
+    expect(layout.state).toMatchObject({ following: true, atTop: false, canScroll: true });
+    expect(layout.command).toBe("none");
   });
 });
 
@@ -324,49 +301,40 @@ describe("decideEntryScroll", () => {
   it("does nothing while there are no messages", () => {
     expect(decideEntryScroll({ messageCount: 0, pendingScrollToBottom: true, initialScrollDone: false })).toEqual({
       command: "none",
-      follow: {},
+      followBottom: false,
       pendingScrollToBottom: true,
       initialScrollDone: false,
     });
   });
 
-  it("sticks the first entry to the bottom, instantly", () => {
+  it("sticks the first entry to the bottom instantly without changing intent", () => {
     expect(decideEntryScroll({ messageCount: 1, pendingScrollToBottom: false, initialScrollDone: false })).toEqual({
       command: "toBottomInstant",
-      follow: {},
+      followBottom: false,
       pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
 
-  it("lands a send at the bottom, instantly, and follows the reply again", () => {
+  it("lands a send at the bottom instantly and resumes following", () => {
     expect(decideEntryScroll({ messageCount: 4, pendingScrollToBottom: true, initialScrollDone: true })).toEqual({
       command: "toBottomInstant",
-      follow: { paused: false, showToBottom: false },
+      followBottom: true,
       pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
 
-  it("prefers the send landing over the first-entry stick when both apply", () => {
+  it("prefers the send landing over the first-entry stick", () => {
     expect(decideEntryScroll({ messageCount: 1, pendingScrollToBottom: true, initialScrollDone: false })).toEqual({
       command: "toBottomInstant",
-      follow: { paused: false, showToBottom: false },
+      followBottom: true,
       pendingScrollToBottom: false,
       initialScrollDone: true,
     });
   });
 
-  it("moves nothing on later growth", () => {
-    expect(decideEntryScroll({ messageCount: 9, pendingScrollToBottom: false, initialScrollDone: true })).toEqual({
-      command: "none",
-      follow: {},
-      pendingScrollToBottom: false,
-      initialScrollDone: true,
-    });
-  });
-
-  it("consumes the send trigger only once", () => {
+  it("moves nothing on later growth and consumes the send trigger once", () => {
     const first = decideEntryScroll({
       messageCount: 2,
       pendingScrollToBottom: true,
@@ -379,7 +347,7 @@ describe("decideEntryScroll", () => {
     });
     expect(second).toEqual({
       command: "none",
-      follow: {},
+      followBottom: false,
       pendingScrollToBottom: false,
       initialScrollDone: true,
     });

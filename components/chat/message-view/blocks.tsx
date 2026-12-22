@@ -196,7 +196,7 @@ function ThinkingBlock({
   cwd?: string | null;
 }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useExpansionState("row", false);
+  const [expanded, setExpanded] = useExpansionState(isStreaming ? "row:streaming" : "row", Boolean(isStreaming));
   const userExpandedRef = useRef(false);
   const previousSearchMatchRef = useRef(isSearchMatch);
   useEffect(() => {

@@ -467,7 +467,6 @@ function ChatWindowContent({
   const scrollFollow = useScrollFollow({
     isActive,
     scrollContainerRef,
-    messagesEndRef,
     pausedRef: userScrolledUpRef,
     messageCount: messages.length,
     pendingScrollToBottomRef,
@@ -487,7 +486,7 @@ function ChatWindowContent({
   }, [loading, scrollToEntryId, currentSessionId, source, scrollFollow]);
 
   const handleToBottom = scrollFollow.handleToBottom;
-  const reengageScrollFollow = scrollFollow.handleExplicitScroll;
+  const handleExplicitScroll = scrollFollow.handleExplicitScroll;
 
   const handleCompactClick = useCallback(async () => {
     if (!currentSessionId) return;
@@ -553,10 +552,10 @@ function ChatWindowContent({
   const applyJumpScroll = useCallback(
     (visibleIndex: number): boolean => {
       const applied = jumpScrollToRow(messageRefs.current[visibleIndex], scrollContainerRef.current);
-      if (applied) reengageScrollFollow();
+      if (applied) handleExplicitScroll();
       return applied;
     },
-    [reengageScrollFollow, scrollContainerRef],
+    [handleExplicitScroll, scrollContainerRef],
   );
 
   const revealVisibleIndex = useCallback(

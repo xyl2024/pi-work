@@ -2,21 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject, type TouchEvent, type WheelEvent } from "react";
 import {
-  INITIAL_SCROLL_FOLLOW_STATE,
+  READER_SCROLL_SETTLE_MS,
+  SCROLL_ANIMATION_SETTLE_MS,
+  ScrollFollow,
   decideEntryScroll,
-  decideScrollFollowOnBottom,
-  decideScrollFollowOnGrowth,
-  decideScrollFollowOnScroll,
-  decideScrollFollowOnTop,
-  decideScrollFollowOnTouchMove,
-  decideScrollFollowOnViewportResize,
-  decideScrollFollowOnWheel,
-  hasScrollableOverflow,
-  isAtTop,
-  resolveScrollFollow,
-  resolveScrollFollowPaused,
+  isUpwardTouchScroll,
   type ScrollCommand,
-  type ScrollFollowDecision,
+  type ScrollFollowResult,
   type ScrollMetrics,
 } from "@/lib/shared/scroll-follow";
 
@@ -27,7 +19,6 @@ const VIEWPORT_RESIZE_SETTLE_MS = 150;
 export interface UseScrollFollowOptions {
   isActive: boolean;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
-  messagesEndRef: RefObject<HTMLDivElement | null>;
   pausedRef: RefObject<boolean>;
   messageCount: number;
   pendingScrollToBottomRef: RefObject<boolean>;
@@ -45,17 +36,11 @@ export interface UseScrollFollowResult {
   handleTouchMove: (event: TouchEvent<HTMLDivElement>) => void;
   handleTouchEnd: () => void;
   handlePause: () => void;
-  handleResume: () => void;
   handleHeightIncrease: (heightDelta: number) => void;
   handleToBottom: () => void;
   handleToTop: () => void;
   handleExplicitScroll: () => void;
   handleEntryNavigated: () => void;
-}
-
-interface ScrollTargets {
-  container: HTMLDivElement | null;
-  messagesEnd: HTMLDivElement | null;
 }
 
 function readScrollMetrics(el: HTMLDivElement | null): ScrollMetrics | null {
@@ -72,99 +57,148 @@ function readTouchY(event: TouchEvent<HTMLDivElement>): number | null {
   return event.touches[0]?.clientY ?? null;
 }
 
-const SCROLL_COMMANDS: Record<ScrollCommand, (targets: ScrollTargets) => void> = {
+const SCROLL_COMMANDS: Record<ScrollCommand, (container: HTMLDivElement | null) => void> = {
   none: () => {},
-  toBottomSmooth: ({ container }) => {
+  cancelSmooth: (container) => {
+    if (!container) return;
+    container.scrollTo({ top: container.scrollTop, behavior: "instant" });
+  },
+  toBottomSmooth: (container) => {
     if (!container) return;
     container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   },
-  toBottomInstant: ({ container }) => {
+  toBottomInstant: (container) => {
     if (!container) return;
     container.scrollTo({ top: container.scrollHeight, behavior: "instant" });
   },
-  toTopSmooth: ({ container }) => {
+  toTopSmooth: (container) => {
     if (!container) return;
     container.scrollTo({ top: 0, behavior: "smooth" });
   },
-  toMessagesEnd: ({ messagesEnd }) => {
-    messagesEnd?.scrollIntoView({ behavior: "smooth" });
-  },
 };
+
+interface ScrollFollowView {
+  following: boolean;
+  atTop: boolean;
+  canScroll: boolean;
+}
 
 export function useScrollFollow({
   isActive,
   scrollContainerRef,
-  messagesEndRef,
   pausedRef,
   messageCount,
   pendingScrollToBottomRef,
   initialScrollDoneRef,
   onScrollComplete,
 }: UseScrollFollowOptions): UseScrollFollowResult {
-  const [showToBottom, setShowToBottom] = useState(INITIAL_SCROLL_FOLLOW_STATE.showToBottom);
-  const [atTop, setAtTop] = useState(INITIAL_SCROLL_FOLLOW_STATE.atTop);
-  const [canScroll, setCanScroll] = useState(false);
+  const controllerRef = useRef<ScrollFollow | null>(null);
+  if (controllerRef.current === null) controllerRef.current = new ScrollFollow(true);
+  const controller = controllerRef.current;
+  const [view, setView] = useState<ScrollFollowView>(() => {
+    const snapshot = controller.snapshot();
+    return { following: snapshot.following, atTop: snapshot.atTop, canScroll: snapshot.canScroll };
+  });
+  const animationTimerRef = useRef<number | null>(null);
+  const readerTimerRef = useRef<number | null>(null);
+  const entryTimerRef = useRef<number | null>(null);
+  const applyRef = useRef<(result: ScrollFollowResult) => void>(() => {});
   const touchStartYRef = useRef<number | null>(null);
+  const touchActiveRef = useRef(false);
   const viewportResizingRef = useRef(false);
 
-  const readTargets = useCallback(
-    (): ScrollTargets => ({
-      container: scrollContainerRef.current,
-      messagesEnd: messagesEndRef.current,
-    }),
-    [scrollContainerRef, messagesEndRef],
-  );
+  const readMetrics = useCallback(() => readScrollMetrics(scrollContainerRef.current), [scrollContainerRef]);
 
-  const syncLayout = useCallback(() => {
-    const metrics = readScrollMetrics(scrollContainerRef.current);
-    if (!metrics) return;
-    setAtTop(isAtTop(metrics));
-    setCanScroll(hasScrollableOverflow(metrics));
-  }, [scrollContainerRef]);
+  const clearAnimationTimer = useCallback(() => {
+    if (animationTimerRef.current !== null) window.clearTimeout(animationTimerRef.current);
+    animationTimerRef.current = null;
+  }, []);
+
+  const clearReaderTimer = useCallback(() => {
+    if (readerTimerRef.current !== null) window.clearTimeout(readerTimerRef.current);
+    readerTimerRef.current = null;
+  }, []);
+
+  const scheduleAnimationSettle = useCallback(() => {
+    clearAnimationTimer();
+    if (!controller.animating) return;
+    animationTimerRef.current = window.setTimeout(() => {
+      animationTimerRef.current = null;
+      applyRef.current(controller.settleAnimation(readMetrics()));
+    }, SCROLL_ANIMATION_SETTLE_MS);
+  }, [clearAnimationTimer, controller, readMetrics]);
+
+  const scheduleReaderSettle = useCallback(() => {
+    clearReaderTimer();
+    if (!controller.pending) return;
+    const settle = () => {
+      readerTimerRef.current = null;
+      if (touchActiveRef.current) {
+        readerTimerRef.current = window.setTimeout(settle, READER_SCROLL_SETTLE_MS);
+        return;
+      }
+      applyRef.current(controller.settleReader(readMetrics()));
+    };
+    readerTimerRef.current = window.setTimeout(settle, READER_SCROLL_SETTLE_MS);
+  }, [clearReaderTimer, controller, readMetrics]);
 
   const apply = useCallback(
-    (decision: ScrollFollowDecision) => {
-      pausedRef.current = decision.follow.paused ?? pausedRef.current;
-      setShowToBottom((prev) => decision.follow.showToBottom ?? prev);
-      setAtTop((prev) => decision.follow.atTop ?? prev);
-      SCROLL_COMMANDS[decision.command](readTargets());
-      syncLayout();
+    (result: ScrollFollowResult) => {
+      SCROLL_COMMANDS[result.command](scrollContainerRef.current);
+      const snapshot = controller.observeLayout(readMetrics()).state;
+      pausedRef.current = !snapshot.following;
+      setView((previous) => {
+        if (
+          previous.following === snapshot.following &&
+          previous.atTop === snapshot.atTop &&
+          previous.canScroll === snapshot.canScroll
+        ) {
+          return previous;
+        }
+        return { following: snapshot.following, atTop: snapshot.atTop, canScroll: snapshot.canScroll };
+      });
+      if (controller.animating) scheduleAnimationSettle();
+      else clearAnimationTimer();
+      if (controller.pending) scheduleReaderSettle();
+      else clearReaderTimer();
     },
-    [pausedRef, readTargets, syncLayout],
+    [
+      clearAnimationTimer,
+      clearReaderTimer,
+      controller,
+      pausedRef,
+      readMetrics,
+      scheduleAnimationSettle,
+      scheduleReaderSettle,
+      scrollContainerRef,
+    ],
+  );
+  applyRef.current = apply;
+
+  useEffect(
+    () => () => {
+      clearAnimationTimer();
+      clearReaderTimer();
+      if (entryTimerRef.current !== null) window.clearTimeout(entryTimerRef.current);
+      entryTimerRef.current = null;
+    },
+    [clearAnimationTimer, clearReaderTimer],
   );
 
-  const handleScroll = useCallback(() => {
-    apply(
-      decideScrollFollowOnScroll(readScrollMetrics(scrollContainerRef.current), {
-        viewportResizing: viewportResizingRef.current,
-      }),
-    );
-  }, [apply, scrollContainerRef]);
-
-  const handleWheel = useCallback(
-    (event: WheelEvent<HTMLDivElement>) => {
-      apply(decideScrollFollowOnWheel(event.deltaY));
-    },
-    [apply],
-  );
-
-  const handleTouchStart = useCallback((event: TouchEvent<HTMLDivElement>) => {
-    touchStartYRef.current = readTouchY(event);
-  }, []);
-
-  const handleTouchMove = useCallback(
-    (event: TouchEvent<HTMLDivElement>) => {
-      const touchStartY = touchStartYRef.current;
-      const touchCurrentY = readTouchY(event);
-      if (touchStartY === null || touchCurrentY === null) return;
-      apply(decideScrollFollowOnTouchMove({ touchStartY, touchCurrentY }));
-    },
-    [apply],
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    touchStartYRef.current = null;
-  }, []);
+  useEffect(() => {
+    const decision = decideEntryScroll({
+      messageCount,
+      pendingScrollToBottom: pendingScrollToBottomRef.current,
+      initialScrollDone: initialScrollDoneRef.current,
+    });
+    pendingScrollToBottomRef.current = decision.pendingScrollToBottom;
+    initialScrollDoneRef.current = decision.initialScrollDone;
+    if (decision.command === "toBottomInstant") {
+      apply(controller.handleEntry(readMetrics(), decision.followBottom));
+      return;
+    }
+    apply(controller.observeLayout(readMetrics()));
+  }, [apply, controller, initialScrollDoneRef, messageCount, pendingScrollToBottomRef, readMetrics]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -174,9 +208,9 @@ export function useScrollFollow({
     const settle = () => {
       viewportResizingRef.current = false;
       const heightAfter = readViewportHeight();
-      const heightBefore = baselineHeight;
+      const heightChanged = heightAfter !== baselineHeight;
       baselineHeight = heightAfter;
-      apply(decideScrollFollowOnViewportResize({ paused: pausedRef.current, heightBefore, heightAfter }));
+      apply(controller.handleViewportResize(readMetrics(), heightChanged));
     };
     const onViewportChange = () => {
       viewportResizingRef.current = true;
@@ -192,73 +226,85 @@ export function useScrollFollow({
       target.removeEventListener("resize", onViewportChange);
       visualViewport?.removeEventListener("scroll", onViewportChange);
     };
-  }, [apply, pausedRef]);
+  }, [apply, controller, readMetrics]);
+
+  const handleScroll = useCallback(() => {
+    const metrics = readMetrics();
+    apply(viewportResizingRef.current ? controller.observeLayout(metrics) : controller.handleScroll(metrics));
+  }, [apply, controller, readMetrics]);
+
+  const handleWheel = useCallback(
+    (event: WheelEvent<HTMLDivElement>) => {
+      apply(controller.handleWheel(event.deltaY, readMetrics()));
+    },
+    [apply, controller, readMetrics],
+  );
+
+  const handleTouchStart = useCallback((event: TouchEvent<HTMLDivElement>) => {
+    touchStartYRef.current = readTouchY(event);
+    touchActiveRef.current = true;
+  }, []);
+
+  const handleTouchMove = useCallback(
+    (event: TouchEvent<HTMLDivElement>) => {
+      const touchStartY = touchStartYRef.current;
+      const touchCurrentY = readTouchY(event);
+      if (touchStartY === null || touchCurrentY === null) return;
+      if (!isUpwardTouchScroll({ touchStartY, touchCurrentY })) return;
+      if (controller.pending || controller.paused) return;
+      apply(controller.handleReaderUp(readMetrics()));
+    },
+    [apply, controller, readMetrics],
+  );
+
+  const handleTouchEnd = useCallback(() => {
+    touchStartYRef.current = null;
+    touchActiveRef.current = false;
+    if (controller.pending) scheduleReaderSettle();
+  }, [controller, scheduleReaderSettle]);
 
   const handlePause = useCallback(() => {
-    apply(resolveScrollFollowPaused());
-  }, [apply]);
-
-  const handleResume = useCallback(() => {
-    apply(resolveScrollFollow());
-  }, [apply]);
+    apply(controller.handlePause(readMetrics()));
+  }, [apply, controller, readMetrics]);
 
   const handleHeightIncrease = useCallback(
     (heightDelta: number) => {
-      apply(
-        decideScrollFollowOnGrowth(pausedRef.current, {
-          heightDelta,
-          metrics: readScrollMetrics(scrollContainerRef.current),
-          isActive,
-        }),
-      );
+      apply(controller.handleHeightIncrease(heightDelta, readMetrics(), isActive));
     },
-    [apply, isActive, pausedRef, scrollContainerRef],
+    [apply, controller, isActive, readMetrics],
   );
 
   const handleToBottom = useCallback(() => {
-    apply(decideScrollFollowOnBottom());
-  }, [apply]);
+    apply(controller.handleToBottom(readMetrics()));
+  }, [apply, controller, readMetrics]);
 
   const handleToTop = useCallback(() => {
-    apply(decideScrollFollowOnTop());
-  }, [apply]);
+    apply(controller.handleToTop(readMetrics()));
+  }, [apply, controller, readMetrics]);
 
   const handleExplicitScroll = useCallback(() => {
-    apply(resolveScrollFollow());
-  }, [apply]);
-
-  useEffect(() => {
-    const decision = decideEntryScroll({
-      messageCount,
-      pendingScrollToBottom: pendingScrollToBottomRef.current,
-      initialScrollDone: initialScrollDoneRef.current,
-    });
-    pendingScrollToBottomRef.current = decision.pendingScrollToBottom;
-    initialScrollDoneRef.current = decision.initialScrollDone;
-    pausedRef.current = decision.follow.paused ?? pausedRef.current;
-    setShowToBottom((prev) => decision.follow.showToBottom ?? prev);
-    SCROLL_COMMANDS[decision.command](readTargets());
-    syncLayout();
-  }, [messageCount, pendingScrollToBottomRef, initialScrollDoneRef, pausedRef, readTargets, syncLayout]);
+    apply(controller.handleExplicitScroll(readMetrics()));
+  }, [apply, controller, readMetrics]);
 
   const handleEntryNavigated = useCallback(() => {
-    window.setTimeout(() => {
-      SCROLL_COMMANDS.toMessagesEnd(readTargets());
+    if (entryTimerRef.current !== null) window.clearTimeout(entryTimerRef.current);
+    entryTimerRef.current = window.setTimeout(() => {
+      entryTimerRef.current = null;
+      apply(controller.handleToBottom(readMetrics()));
     }, ENTRY_SCROLL_SETTLE_MS);
     onScrollComplete?.();
-  }, [onScrollComplete, readTargets]);
+  }, [apply, controller, onScrollComplete, readMetrics]);
 
   return {
-    showToBottom,
-    atTop,
-    canScroll,
+    showToBottom: !view.following,
+    atTop: view.atTop,
+    canScroll: view.canScroll,
     handleScroll,
     handleWheel,
     handleTouchStart,
     handleTouchMove,
     handleTouchEnd,
     handlePause,
-    handleResume,
     handleHeightIncrease,
     handleToBottom,
     handleToTop,

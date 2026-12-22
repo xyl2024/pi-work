@@ -204,6 +204,119 @@ function toolRow(toolName: string): HTMLElement {
   return row as HTMLElement;
 }
 
+function thinkingRow(index = 0): HTMLElement {
+  const rows = [...container.querySelectorAll<HTMLElement>(".thinking-header")];
+  const row = rows[index];
+  expect(row, `thinking row ${index}`).toBeTruthy();
+  return row as HTMLElement;
+}
+
+describe("thinking block fold lifecycle", () => {
+  it("streams thinking expanded and folds it once the thinking phase ends", async () => {
+    const user: AgentMessage = { role: "user", content: "hi", timestamp: 900 };
+    const streamingThinking = assistant([{ type: "thinking", thinking: "first line\nsecond line" }], 1000);
+    const h = makeSource([user], true, {
+      isStreaming: true,
+      isThinking: true,
+      hasContent: true,
+      streamingMessage: streamingThinking,
+    });
+    await mount(h.source);
+
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("true");
+    const expandedText = container.querySelector(".thinking-expanded")?.textContent ?? "";
+    expect(expandedText).toContain("first line");
+    expect(expandedText).toContain("second line");
+
+    const streamingAnswer = assistant(
+      [
+        { type: "thinking", thinking: "first line\nsecond line" },
+        { type: "text", text: "answer" },
+      ],
+      1000,
+    );
+    await act(async () => {
+      h.setStream({ isStreaming: true, isThinking: false, hasContent: true, streamingMessage: streamingAnswer });
+    });
+    await flush();
+
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector(".thinking-expanded")).toBeNull();
+  });
+
+  it("keeps a manually collapsed streaming thinking block closed through updates and phase end", async () => {
+    const user: AgentMessage = { role: "user", content: "hi", timestamp: 900 };
+    const h = makeSource([user], true, {
+      isStreaming: true,
+      isThinking: true,
+      hasContent: true,
+      streamingMessage: assistant([{ type: "thinking", thinking: "working" }], 1000),
+    });
+    await mount(h.source);
+
+    await act(async () => {
+      thinkingRow().click();
+    });
+    await flush();
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("false");
+
+    const nextThinking = assistant([{ type: "thinking", thinking: "working more" }], 1000);
+    await act(async () => {
+      h.setStream({ isStreaming: true, isThinking: true, hasContent: true, streamingMessage: nextThinking });
+    });
+    await flush();
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("false");
+
+    const answer = assistant(
+      [
+        { type: "thinking", thinking: "working more" },
+        { type: "text", text: "done" },
+      ],
+      1000,
+    );
+    await act(async () => {
+      h.setStream({ isStreaming: true, isThinking: false, hasContent: true, streamingMessage: answer });
+    });
+    await flush();
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("folds a streaming thinking block reopened during the phase once the phase ends", async () => {
+    const user: AgentMessage = { role: "user", content: "hi", timestamp: 900 };
+    const h = makeSource([user], true, {
+      isStreaming: true,
+      isThinking: true,
+      hasContent: true,
+      streamingMessage: assistant([{ type: "thinking", thinking: "working" }], 1000),
+    });
+    await mount(h.source);
+
+    await act(async () => {
+      thinkingRow().click();
+    });
+    await flush();
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      thinkingRow().click();
+    });
+    await flush();
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("true");
+
+    const answer = assistant(
+      [
+        { type: "thinking", thinking: "working" },
+        { type: "text", text: "done" },
+      ],
+      1000,
+    );
+    await act(async () => {
+      h.setStream({ isStreaming: true, isThinking: false, hasContent: true, streamingMessage: answer });
+    });
+    await flush();
+    expect(thinkingRow().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("transcript block expansion while streaming", () => {
   it("keeps a manually expanded tool call open when the streaming message settles into the transcript", async () => {
     const user: AgentMessage = { role: "user", content: "hi", timestamp: 900 };

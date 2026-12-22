@@ -79,7 +79,7 @@ export function CollapsibleRow({ expanded, onToggle, rowClassName, style, panel,
       </div>
       <div
         style={{
-          height: contentHeight ?? 0,
+          height: contentHeight ?? (expanded ? "auto" : 0),
           overflow: "hidden",
           transition: allowAnim ? "height var(--dur-slow) var(--ease-standard)" : "none",
         }}

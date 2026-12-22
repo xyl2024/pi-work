@@ -1,20 +1,14 @@
-export const SCROLL_BOTTOM_THRESHOLD_PX = 100;
+export const SCROLL_BOTTOM_THRESHOLD_PX = 24;
 
 export const SCROLL_TOP_THRESHOLD_PX = 4;
 
 export const TOUCH_PAUSE_THRESHOLD_PX = 12;
 
-export interface ScrollFollowState {
-  paused: boolean;
-  showToBottom: boolean;
-  atTop: boolean;
-}
+export const SCROLL_ANIMATION_SETTLE_MS = 250;
 
-export const INITIAL_SCROLL_FOLLOW_STATE: ScrollFollowState = {
-  paused: false,
-  showToBottom: false,
-  atTop: true,
-};
+export const READER_SCROLL_SETTLE_MS = 160;
+
+const ARRIVAL_TOLERANCE_PX = 1;
 
 export interface ScrollMetrics {
   scrollHeight: number;
@@ -22,8 +16,12 @@ export interface ScrollMetrics {
   clientHeight: number;
 }
 
+export function scrollFloor(metrics: ScrollMetrics): number {
+  return Math.max(0, metrics.scrollHeight - metrics.clientHeight);
+}
+
 export function distanceFromBottom(metrics: ScrollMetrics): number {
-  return metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight;
+  return Math.max(0, scrollFloor(metrics) - metrics.scrollTop);
 }
 
 export function isAtTop(metrics: ScrollMetrics): boolean {
@@ -34,22 +32,12 @@ export function hasScrollableOverflow(metrics: ScrollMetrics): boolean {
   return metrics.scrollHeight - metrics.clientHeight > SCROLL_TOP_THRESHOLD_PX;
 }
 
-export type ScrollCommand = "none" | "toBottomSmooth" | "toBottomInstant" | "toTopSmooth" | "toMessagesEnd";
-
-export interface ScrollFollowDecision {
-  follow: Partial<ScrollFollowState>;
-  command: ScrollCommand;
+export function isNearBottom(metrics: ScrollMetrics, thresholdPx = SCROLL_BOTTOM_THRESHOLD_PX): boolean {
+  return Math.abs(scrollFloor(metrics) - metrics.scrollTop) <= thresholdPx;
 }
 
-export const NO_FOLLOW_CHANGE: ScrollFollowDecision = { follow: {}, command: "none" };
-
-const PAUSED_SCROLL_FOLLOW: ScrollFollowDecision = {
-  follow: { paused: true, showToBottom: true },
-  command: "none",
-};
-
-export function decideScrollFollowOnWheel(deltaY: number): ScrollFollowDecision {
-  return deltaY < 0 ? PAUSED_SCROLL_FOLLOW : NO_FOLLOW_CHANGE;
+export function isAtExactBottom(metrics: ScrollMetrics): boolean {
+  return Math.abs(scrollFloor(metrics) - metrics.scrollTop) <= ARRIVAL_TOLERANCE_PX;
 }
 
 export interface TouchDragSample {
@@ -57,81 +45,259 @@ export interface TouchDragSample {
   touchCurrentY: number;
 }
 
-export function upwardTouchDistancePx(drag: TouchDragSample): number {
-  return drag.touchStartY - drag.touchCurrentY;
+export function touchScrollUpDistancePx(drag: TouchDragSample): number {
+  return drag.touchCurrentY - drag.touchStartY;
 }
 
 export function isUpwardTouchScroll(drag: TouchDragSample, thresholdPx: number = TOUCH_PAUSE_THRESHOLD_PX): boolean {
-  return upwardTouchDistancePx(drag) > thresholdPx;
+  return touchScrollUpDistancePx(drag) > thresholdPx;
 }
 
-export function decideScrollFollowOnTouchMove(
-  drag: TouchDragSample,
-  thresholdPx: number = TOUCH_PAUSE_THRESHOLD_PX,
-): ScrollFollowDecision {
-  return isUpwardTouchScroll(drag, thresholdPx) ? PAUSED_SCROLL_FOLLOW : NO_FOLLOW_CHANGE;
+export type ScrollCommand = "none" | "toBottomSmooth" | "toBottomInstant" | "toTopSmooth" | "cancelSmooth";
+
+export interface ScrollFollowSnapshot {
+  following: boolean;
+  atTop: boolean;
+  canScroll: boolean;
+  animating: boolean;
+  readerPending: boolean;
 }
 
-export function resolveScrollFollowPaused(): ScrollFollowDecision {
-  return PAUSED_SCROLL_FOLLOW;
+export interface ScrollFollowResult {
+  state: ScrollFollowSnapshot;
+  command: ScrollCommand;
 }
 
-export interface ScrollFollowScrollContext {
-  viewportResizing?: boolean;
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
 }
 
-export function decideScrollFollowOnScroll(
-  metrics: ScrollMetrics | null,
-  context?: ScrollFollowScrollContext,
-): ScrollFollowDecision {
-  if (!metrics) return NO_FOLLOW_CHANGE;
-  if (context?.viewportResizing) return { follow: { atTop: isAtTop(metrics) }, command: "none" };
-  const nearBottom = distanceFromBottom(metrics) < SCROLL_BOTTOM_THRESHOLD_PX;
-  return {
-    follow: { paused: !nearBottom, showToBottom: !nearBottom, atTop: isAtTop(metrics) },
-    command: "none",
-  };
-}
+export class ScrollFollow {
+  private following: boolean;
+  private target: number | null = null;
+  private readerPending = false;
+  private atTop = true;
+  private canScroll = false;
+  private lastTop: number | null = null;
 
-export interface ViewportResizeSignal {
-  paused: boolean;
-  heightBefore: number;
-  heightAfter: number;
-}
-
-export function decideScrollFollowOnViewportResize(signal: ViewportResizeSignal): ScrollFollowDecision {
-  if (signal.paused || signal.heightAfter === signal.heightBefore) return NO_FOLLOW_CHANGE;
-  return { follow: { paused: false, showToBottom: false }, command: "toBottomInstant" };
-}
-
-export interface ScrollGrowth {
-  heightDelta: number;
-  metrics: ScrollMetrics | null;
-  isActive: boolean;
-}
-
-export function decideScrollFollowOnGrowth(paused: boolean, growth: ScrollGrowth): ScrollFollowDecision {
-  if (!growth.isActive || !growth.metrics || paused || growth.heightDelta <= 0) {
-    return NO_FOLLOW_CHANGE;
+  constructor(initialFollowing = true) {
+    this.following = initialFollowing;
   }
-  const distanceBeforeGrowth = distanceFromBottom(growth.metrics) - growth.heightDelta;
-  if (distanceBeforeGrowth > SCROLL_BOTTOM_THRESHOLD_PX) return NO_FOLLOW_CHANGE;
-  return { follow: { paused: false, showToBottom: false }, command: "toBottomInstant" };
-}
 
-export function decideScrollFollowOnBottom(): ScrollFollowDecision {
-  return { follow: { paused: false, showToBottom: false }, command: "toBottomSmooth" };
-}
+  get animating(): boolean {
+    return this.target !== null;
+  }
 
-export function decideScrollFollowOnTop(): ScrollFollowDecision {
-  return { follow: {}, command: "toTopSmooth" };
-}
+  get pending(): boolean {
+    return this.readerPending;
+  }
 
-export function resolveScrollFollow(): ScrollFollowDecision {
-  return { follow: { paused: false, showToBottom: false }, command: "none" };
-}
+  get paused(): boolean {
+    return !this.following;
+  }
 
-const RESUMED_SCROLL_FOLLOW: Partial<ScrollFollowState> = { paused: false, showToBottom: false };
+  snapshot(): ScrollFollowSnapshot {
+    return {
+      following: this.following,
+      atTop: this.atTop,
+      canScroll: this.canScroll,
+      animating: this.animating,
+      readerPending: this.readerPending,
+    };
+  }
+
+  private result(command: ScrollCommand = "none"): ScrollFollowResult {
+    return { state: this.snapshot(), command };
+  }
+
+  private updateLayout(metrics: ScrollMetrics): void {
+    this.atTop = isAtTop(metrics);
+    this.canScroll = hasScrollableOverflow(metrics);
+  }
+
+  observeLayout(metrics: ScrollMetrics | null): ScrollFollowResult {
+    if (metrics) this.updateLayout(metrics);
+    return this.result();
+  }
+
+  handleScroll(metrics: ScrollMetrics | null, viewportResizing = false): ScrollFollowResult {
+    if (!metrics) return this.result();
+    this.updateLayout(metrics);
+    if (viewportResizing) return this.result();
+    const floor = scrollFloor(metrics);
+    const top = metrics.scrollTop;
+    if (this.target !== null) {
+      const target = clamp(this.target, 0, floor);
+      if (Math.abs(top - target) <= ARRIVAL_TOLERANCE_PX) {
+        this.target = null;
+        this.lastTop = top;
+        return this.result();
+      }
+      const previous = this.lastTop ?? top;
+      const movingToward =
+        this.target >= previous ? top >= previous - ARRIVAL_TOLERANCE_PX : top <= previous + ARRIVAL_TOLERANCE_PX;
+      if (!movingToward) {
+        this.target = null;
+        this.lastTop = top;
+        this.following = isNearBottom(metrics);
+        return this.result();
+      }
+      this.lastTop = top;
+      return this.result();
+    }
+    this.lastTop = top;
+    if (this.readerPending) {
+      if (isAtExactBottom(metrics)) {
+        this.readerPending = false;
+        this.following = true;
+      }
+      return this.result();
+    }
+    this.following = isNearBottom(metrics);
+    return this.result();
+  }
+
+  handleWheel(deltaY: number, metrics: ScrollMetrics | null = null): ScrollFollowResult {
+    const interrupted = this.target !== null;
+    this.target = null;
+    if (metrics) {
+      this.updateLayout(metrics);
+      this.lastTop = metrics.scrollTop;
+    }
+    if (deltaY < 0) {
+      this.readerPending = true;
+      this.following = false;
+    }
+    return this.result(interrupted ? "cancelSmooth" : "none");
+  }
+
+  handleReaderUp(metrics: ScrollMetrics | null = null): ScrollFollowResult {
+    const interrupted = this.target !== null;
+    this.target = null;
+    this.readerPending = true;
+    this.following = false;
+    if (metrics) {
+      this.updateLayout(metrics);
+      this.lastTop = metrics.scrollTop;
+    }
+    return this.result(interrupted ? "cancelSmooth" : "none");
+  }
+
+  handlePause(metrics: ScrollMetrics | null = null): ScrollFollowResult {
+    const interrupted = this.target !== null;
+    this.target = null;
+    this.readerPending = false;
+    this.following = false;
+    if (metrics) {
+      this.updateLayout(metrics);
+      this.lastTop = metrics.scrollTop;
+    }
+    return this.result(interrupted ? "cancelSmooth" : "none");
+  }
+
+  handleToBottom(metrics: ScrollMetrics | null): ScrollFollowResult {
+    const interrupted = this.target !== null;
+    this.target = null;
+    this.readerPending = false;
+    this.following = true;
+    if (!metrics) return this.result(interrupted ? "cancelSmooth" : "none");
+    this.updateLayout(metrics);
+    const floor = scrollFloor(metrics);
+    const top = metrics.scrollTop;
+    this.lastTop = top;
+    if (isAtExactBottom(metrics)) return this.result(interrupted ? "cancelSmooth" : "none");
+    if (interrupted) {
+      this.target = floor;
+      return this.result("toBottomSmooth");
+    }
+    if (isNearBottom(metrics)) return this.result("toBottomInstant");
+    this.target = floor;
+    return this.result("toBottomSmooth");
+  }
+
+  handleToTop(metrics: ScrollMetrics | null): ScrollFollowResult {
+    const interrupted = this.target !== null;
+    this.target = null;
+    this.readerPending = false;
+    this.following = false;
+    if (!metrics) return this.result(interrupted ? "cancelSmooth" : "none");
+    this.updateLayout(metrics);
+    this.lastTop = metrics.scrollTop;
+    if (isAtTop(metrics)) return this.result(interrupted ? "cancelSmooth" : "none");
+    this.target = 0;
+    return this.result("toTopSmooth");
+  }
+
+  handleHeightIncrease(heightDelta: number, metrics: ScrollMetrics | null, active: boolean): ScrollFollowResult {
+    if (!metrics) return this.result();
+    this.updateLayout(metrics);
+    if (!active || heightDelta <= 0 || !this.following || this.readerPending) return this.result();
+    const floor = scrollFloor(metrics);
+    if (this.target !== null) {
+      if (this.target !== floor) {
+        this.target = floor;
+        this.lastTop = metrics.scrollTop;
+        return this.result("toBottomSmooth");
+      }
+      return this.result();
+    }
+    this.lastTop = metrics.scrollTop;
+    return this.result("toBottomInstant");
+  }
+
+  handleViewportResize(metrics: ScrollMetrics | null, heightChanged: boolean): ScrollFollowResult {
+    if (!metrics) return this.result();
+    this.updateLayout(metrics);
+    if (!heightChanged || !this.following || this.readerPending) return this.result();
+    this.target = null;
+    this.lastTop = metrics.scrollTop;
+    return this.result("toBottomInstant");
+  }
+
+  settleAnimation(metrics: ScrollMetrics | null): ScrollFollowResult {
+    const target = this.target;
+    this.target = null;
+    if (!metrics) return this.result();
+    this.updateLayout(metrics);
+    if (target !== null) {
+      const arrived = Math.abs(metrics.scrollTop - clamp(target, 0, scrollFloor(metrics))) <= ARRIVAL_TOLERANCE_PX;
+      if (!arrived) this.following = isNearBottom(metrics);
+    }
+    this.lastTop = metrics.scrollTop;
+    return this.result();
+  }
+
+  settleReader(metrics: ScrollMetrics | null): ScrollFollowResult {
+    if (!this.readerPending) return this.observeLayout(metrics);
+    this.readerPending = false;
+    if (!metrics) return this.result();
+    this.updateLayout(metrics);
+    this.lastTop = metrics.scrollTop;
+    this.following = isNearBottom(metrics);
+    return this.result();
+  }
+
+  handleExplicitScroll(metrics: ScrollMetrics | null): ScrollFollowResult {
+    this.target = null;
+    this.readerPending = false;
+    if (!metrics) return this.result();
+    this.updateLayout(metrics);
+    this.lastTop = metrics.scrollTop;
+    this.following = isNearBottom(metrics);
+    return this.result();
+  }
+
+  handleEntry(metrics: ScrollMetrics | null, followBottom: boolean): ScrollFollowResult {
+    this.target = null;
+    this.readerPending = false;
+    if (followBottom) this.following = true;
+    if (metrics) {
+      this.updateLayout(metrics);
+      this.lastTop = metrics.scrollTop;
+    }
+    return this.result("toBottomInstant");
+  }
+}
 
 export interface EntryScrollSignals {
   messageCount: number;
@@ -140,8 +306,8 @@ export interface EntryScrollSignals {
 }
 
 export interface EntryScrollDecision {
-  command: ScrollCommand;
-  follow: Partial<ScrollFollowState>;
+  command: "none" | "toBottomInstant";
+  followBottom: boolean;
   pendingScrollToBottom: boolean;
   initialScrollDone: boolean;
 }
@@ -150,7 +316,7 @@ export function decideEntryScroll(signals: EntryScrollSignals): EntryScrollDecis
   if (signals.messageCount === 0) {
     return {
       command: "none",
-      follow: {},
+      followBottom: false,
       pendingScrollToBottom: signals.pendingScrollToBottom,
       initialScrollDone: signals.initialScrollDone,
     };
@@ -158,17 +324,22 @@ export function decideEntryScroll(signals: EntryScrollSignals): EntryScrollDecis
   if (signals.pendingScrollToBottom) {
     return {
       command: "toBottomInstant",
-      follow: RESUMED_SCROLL_FOLLOW,
+      followBottom: true,
       pendingScrollToBottom: false,
       initialScrollDone: true,
     };
   }
   if (!signals.initialScrollDone) {
-    return { command: "toBottomInstant", follow: {}, pendingScrollToBottom: false, initialScrollDone: true };
+    return {
+      command: "toBottomInstant",
+      followBottom: false,
+      pendingScrollToBottom: false,
+      initialScrollDone: true,
+    };
   }
   return {
     command: "none",
-    follow: {},
+    followBottom: false,
     pendingScrollToBottom: signals.pendingScrollToBottom,
     initialScrollDone: signals.initialScrollDone,
   };
