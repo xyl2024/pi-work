@@ -135,7 +135,7 @@ type EventListener = (event: SessionEvent) => void;
 export type SendOptions = ModelCallCommandOptions;
 
 export class AgentSessionWrapper implements SessionRuntime {
-  private listeners: EventListener[] = [];
+  private listeners = new Set<EventListener>();
   private unsubscribe: (() => void) | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly destroyCallbacks = new Set<() => void>();
@@ -199,7 +199,7 @@ export class AgentSessionWrapper implements SessionRuntime {
 
   private emit(event: SessionEvent): void {
     if (!this._alive) return;
-    for (const l of this.listeners) {
+    for (const l of [...this.listeners]) {
       try {
         l(event);
       } catch {}
@@ -525,7 +525,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         tree: stripSessionInfoNodes(sm.getTree()),
         leafId: fallbackSessionLeafId(sm, sm.getLeafId()),
       };
-      for (const l of this.listeners) {
+      for (const l of [...this.listeners]) {
         try {
           l(treeEvent);
         } catch {}
@@ -630,10 +630,9 @@ export class AgentSessionWrapper implements SessionRuntime {
   }
 
   onEvent(listener: EventListener): () => void {
-    this.listeners.push(listener);
+    this.listeners.add(listener);
     return () => {
-      const i = this.listeners.indexOf(listener);
-      if (i !== -1) this.listeners.splice(i, 1);
+      this.listeners.delete(listener);
     };
   }
 
@@ -699,7 +698,7 @@ export class AgentSessionWrapper implements SessionRuntime {
         const message = error instanceof Error ? error.message : String(error);
         log.warn("prompt failed", { sessionId: this.sessionId, error });
         this.pendingPromptOrigins = [];
-        for (const l of this.listeners) {
+        for (const l of [...this.listeners]) {
           try {
             l({ type: "prompt_failed", error: message });
           } catch {}
