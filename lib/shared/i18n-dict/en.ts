@@ -318,6 +318,7 @@ export const EN_TRANSLATIONS = {
   "Expand {n} lines": "Expand {n} lines",
   "Truncated, {total} lines in total": "Truncated, {total} lines in total",
   "Copy code": "Copy code",
+  "Export CSV": "Export CSV",
   "Move to…": "Move to…",
 
   "Half screen": "Half screen",

@@ -13,11 +13,7 @@ import {
   type DiffLine,
 } from "@/lib/shared/diff-block";
 import { useI18n } from "@/hooks/useI18n";
-import { useTransientFlag } from "@/hooks/useTransientFlag";
-import { Tooltip } from "@/components/ui/Tooltip";
-import { MorphToggleIcon } from "../ui/MorphToggleIcon";
-import { COPY, CHECK } from "@/lib/client/icon-paths";
-import { copyText } from "@/lib/client/clipboard";
+import { CopyIconButton } from "@/components/ui/CopyIconButton";
 import { CodeBlock } from "./CodeBlock";
 import { highlightDiffLines } from "./CodeTokens";
 import { fileLanguage } from "@/lib/shared/skill-files";
@@ -162,8 +158,6 @@ function TruncatedHint({ total }: { total: number }) {
 
 export function DiffBlock({ code, isStreaming }: Props) {
   const result = useMemo(() => parseDiffBlock(code), [code]);
-  const { t } = useI18n();
-  const [copied, flashCopied] = useTransientFlag();
   const [hovered, setHovered] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
@@ -191,14 +185,6 @@ export function DiffBlock({ code, isStreaming }: Props) {
   if (!result.renderable) {
     return <CodeBlock code={code} lang="diff" isStreaming={isStreaming} />;
   }
-
-  const copy = () => {
-    copyText(code)
-      .then(flashCopied)
-      .catch(() => {
-        console.warn("clipboard write failed");
-      });
-  };
 
   const statParts = [
     result.additions > 0 ? `+${result.additions}` : null,
@@ -328,24 +314,7 @@ export function DiffBlock({ code, isStreaming }: Props) {
               {statParts.join(" ")}
             </span>
           )}
-          <Tooltip content={copied ? t("copied") : t("copy")}>
-            <button
-              onClick={copy}
-              aria-label={copied ? t("copied") : t("copy")}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                background: "none",
-                border: "none",
-                color: copied ? "var(--success)" : "var(--text-muted)",
-                cursor: "pointer",
-                padding: 2,
-                lineHeight: 0,
-              }}
-            >
-              <MorphToggleIcon from={COPY} to={CHECK} active={copied} size={12} />
-            </button>
-          </Tooltip>
+          <CopyIconButton text={code} />
         </div>
       </div>
     </div>

@@ -320,10 +320,10 @@ function Header({
           ariaLabel={t("Copy as ASCII")}
           title={t("Copy as ASCII")}
         >
-          {asciiCopied ? t("copied") : t("ASCII")}
+          {asciiCopied ? t("Copied") : t("ASCII")}
         </HeaderButton>
-        <HeaderButton onClick={onCopy} ariaLabel={t("copy")} title={t("copy")}>
-          {copied ? t("copied") : t("copy")}
+        <HeaderButton onClick={onCopy} ariaLabel={t("Copy")} title={t("Copy")}>
+          {copied ? t("Copied") : t("Copy")}
         </HeaderButton>
       </div>
     </div>

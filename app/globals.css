@@ -850,13 +850,52 @@ code {
 .markdown-body table {
   border-collapse: collapse;
   width: 100%;
-  margin: 8px 0;
+  margin: 0;
   font-size: 13px;
+}
+.markdown-table {
+  position: relative;
+  margin: 8px 0;
+}
+.markdown-table__toolbar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--elevation-1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+.markdown-table:hover .markdown-table__toolbar,
+.markdown-table:focus-within .markdown-table__toolbar {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .markdown-table__toolbar {
+    position: static;
+    width: fit-content;
+    margin: 0 0 4px auto;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .markdown-table-scroll {
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   overscroll-behavior-x: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 .chat-transcript .markdown-body:not(.thinking-expanded) {
   font-size: 13px;
@@ -869,6 +908,22 @@ code {
   border: 1px solid var(--border);
   padding: 6px 10px;
   text-align: left;
+  word-break: normal;
+}
+.markdown-body th:first-child,
+.markdown-body td:first-child {
+  border-left: none;
+}
+.markdown-body th:last-child,
+.markdown-body td:last-child {
+  border-right: none;
+}
+.markdown-body thead tr:first-child th {
+  border-top: none;
+}
+.markdown-body thead:last-child tr:last-child th,
+.markdown-body tbody:last-child tr:last-child td {
+  border-bottom: none;
 }
 .markdown-body th {
   background: var(--bg-panel);
@@ -931,29 +986,22 @@ code {
 .tool-code-panel__body {
   min-width: 0;
 }
-.tool-code-panel__copy {
+.icon-action {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   flex-shrink: 0;
-  padding: 2px 4px;
+  padding: 2px;
   border: none;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--text-dim);
-  font-family: var(--font-sans);
-  font-size: var(--fs-11);
-  line-height: 1;
+  color: var(--text-muted);
+  line-height: 0;
   cursor: pointer;
-  transition:
-    color var(--dur-base) var(--ease-standard),
-    background-color var(--dur-base) var(--ease-standard);
 }
-.tool-code-panel__copy:hover {
+.icon-action:hover {
   color: var(--text);
-  background: var(--bg-hover);
 }
-.tool-code-panel__copy[data-copied="true"] {
+.copy-icon-button[data-copied="true"] {
   color: var(--success);
 }
 .shell-output {

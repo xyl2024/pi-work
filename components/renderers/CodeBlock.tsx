@@ -1,16 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { codeTheme } from "@/lib/client/code-theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
-import { useTransientFlag } from "@/hooks/useTransientFlag";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { useOptionalContextMenu } from "@/components/ui/ContextMenu";
-import { MorphToggleIcon } from "../ui/MorphToggleIcon";
-import { COPY, CHECK } from "@/lib/client/icon-paths";
-import { copyText } from "@/lib/client/clipboard";
+import { CopyIconButton, type CopyIconButtonHandle } from "@/components/ui/CopyIconButton";
 
 interface Props {
   code: string;
@@ -45,22 +41,13 @@ export function CodeBlock({ code, lang, isStreaming }: Props) {
   const { isDark } = useTheme();
   const { t } = useI18n();
   const contextMenu = useOptionalContextMenu();
-  const [copied, flashCopied] = useTransientFlag();
   const [hovered, setHovered] = useState(false);
+  const copyButtonRef = useRef<CopyIconButtonHandle>(null);
   const plainWhileStreaming = Boolean(isStreaming) && code.split("\n").length > STREAM_HIGHLIGHT_LINE_LIMIT;
 
-  const buttonColor = isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.78)";
   const labelColor = isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.45)";
 
-  const copy = () => {
-    copyText(code)
-      .then(() => {
-        flashCopied();
-      })
-      .catch(() => {
-        console.warn("clipboard write failed");
-      });
-  };
+  const copy = () => copyButtonRef.current?.copy();
 
   return (
     <div
@@ -151,24 +138,7 @@ export function CodeBlock({ code, lang, isStreaming }: Props) {
               {lang}
             </span>
           )}
-          <Tooltip content={copied ? t("copied") : t("copy")}>
-            <button
-              onClick={copy}
-              aria-label={copied ? t("copied") : t("copy")}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                background: "none",
-                border: "none",
-                color: copied ? "var(--success)" : buttonColor,
-                cursor: "pointer",
-                padding: 2,
-                lineHeight: 0,
-              }}
-            >
-              <MorphToggleIcon from={COPY} to={CHECK} active={copied} size={12} />
-            </button>
-          </Tooltip>
+          <CopyIconButton ref={copyButtonRef} text={code} />
         </div>
       </div>
     </div>

@@ -339,8 +339,8 @@ function Header({
         >
           ↓
         </HeaderButton>
-        <HeaderButton onClick={onCopy} ariaLabel={t("copy")} title={t("copy")}>
-          {copied ? t("copied") : t("copy")}
+        <HeaderButton onClick={onCopy} ariaLabel={t("Copy")} title={t("Copy")}>
+          {copied ? t("Copied") : t("Copy")}
         </HeaderButton>
       </div>
     </div>

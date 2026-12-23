@@ -9,6 +9,7 @@ import { CodeBlock } from "@/components/renderers/CodeBlock";
 import { DiffBlock } from "@/components/renderers/DiffBlock";
 import { PiWorkUiLegacyBlock } from "@/components/renderers/legacy/PiWorkUiLegacyBlock";
 import { MarkdownImage } from "@/components/renderers/ImageLightbox";
+import { MarkdownTable } from "./MarkdownTable";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { FileKindIcon } from "@/components/files/FileKindIcon";
 import { resolveFileLink, resolveImageSrc } from "@/lib/shared/file-link";
@@ -142,14 +143,6 @@ function MarkdownCode({
 
 function MarkdownPre({ children }: { children?: React.ReactNode }) {
   return <>{children}</>;
-}
-
-function MarkdownTable({ children }: { children?: React.ReactNode }) {
-  return (
-    <div className="markdown-table-scroll">
-      <table>{children}</table>
-    </div>
-  );
 }
 
 function MarkdownInlineImage({ src, alt }: { src?: string | Blob; alt?: string }) {

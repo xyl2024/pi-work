@@ -245,8 +245,6 @@ export const chat = {
   "Failed to download request body": "请求体下载失败",
   "Copy as Markdown": "复制为 Markdown",
   "Copy rich text": "复制富文本",
-  copy: "复制",
-  copied: "已复制",
 
   "Agent Plan": "任务计划",
   "In progress": "进行中",

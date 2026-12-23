@@ -2,6 +2,7 @@ export const renderers = {
   "Failed to render Mermaid diagram": "Mermaid 图渲染失败",
   "Failed to render SVG": "SVG 渲染失败",
   "Download SVG": "下载 SVG",
+  "Export CSV": "导出 CSV",
   ASCII: "ASCII",
   "Copy as ASCII": "复制为 ASCII",
   "View source": "查看源码",
