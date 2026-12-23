@@ -1013,6 +1013,12 @@ function ChatWindowContent({
   }, [isActive, headerActions, tabId]);
 
   const slashResourceKey = sessionId ?? (newSessionCwd ? `new:${newSessionCwd}` : "none");
+  const slashCommandParams = sessionId
+    ? `sessionId=${encodeURIComponent(sessionId)}`
+    : newSessionCwd
+      ? `cwd=${encodeURIComponent(newSessionCwd)}`
+      : "";
+  const slashRequestRef = useRef<AbortController | null>(null);
 
   const messageCallMetrics = useSessionCallMetrics(
     currentSessionId,
@@ -1024,40 +1030,37 @@ function ChatWindowContent({
     [messages, messageCallMetrics],
   );
 
-  useEffect(() => {
-    if (!slashMenu) {
-      setSlashResources([]);
-      return;
-    }
+  const loadSlashResources = useCallback(() => {
+    if (!slashMenu || !slashCommandParams) return;
+    slashRequestRef.current?.abort();
     const controller = new AbortController();
-    const params = sessionId
-      ? `sessionId=${encodeURIComponent(sessionId)}`
-      : newSessionCwd
-        ? `cwd=${encodeURIComponent(newSessionCwd)}`
-        : "";
-
-    if (!params) {
-      setSlashResources([]);
-      return;
-    }
-
-    const loadSlashResources = async () => {
+    slashRequestRef.current = controller;
+    void (async () => {
       try {
-        const response = await fetch(`/api/slash-commands?${params}`, { signal: controller.signal });
+        const response = await fetch(`/api/slash-commands?${slashCommandParams}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = (await response.json()) as { commands?: SlashResource[] };
         if (!controller.signal.aborted) setSlashResources(data.commands ?? []);
       } catch (error) {
         if (controller.signal.aborted || (error as { name?: string }).name === "AbortError") return;
         console.error("Failed to load slash commands:", error);
-        setSlashResources([]);
       }
+    })();
+  }, [slashCommandParams, slashMenu]);
+
+  useEffect(() => {
+    if (!slashMenu || !slashCommandParams) {
+      slashRequestRef.current?.abort();
+      slashRequestRef.current = null;
+      setSlashResources([]);
+      return;
+    }
+    loadSlashResources();
+    return () => {
+      slashRequestRef.current?.abort();
+      slashRequestRef.current = null;
     };
-
-    void loadSlashResources();
-
-    return () => controller.abort();
-  }, [sessionId, newSessionCwd, slashMenu]);
+  }, [slashCommandParams, slashMenu, loadSlashResources]);
 
   const [username, setUsername] = useState<string | null>(null);
   useEffect(() => {
@@ -1099,6 +1102,7 @@ function ChatWindowContent({
         suggestedPrompt={suggestedPrompt}
         slashResources={slashResources}
         slashResourceKey={slashResourceKey}
+        onSlashResourcesRefresh={loadSlashResources}
         onSlashAction={(action) => {
           if (action === "new") onNewSessionRequest?.();
           else if (action === "compact") handleCompactClick();

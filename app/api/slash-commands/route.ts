@@ -112,9 +112,14 @@ export async function GET(req: Request) {
     const cwd = await resolveCwd(url);
 
     if (!cwd) {
+      log.warn("slash commands rejected", {
+        reason: "unresolved cwd",
+        sessionId: url.searchParams.get("sessionId"),
+      });
       return NextResponse.json({ error: "cwd or sessionId is required" }, { status: 400 });
     }
     if (!existsSync(cwd)) {
+      log.warn("slash commands rejected", { reason: "cwd not found", cwd });
       return NextResponse.json({ error: `Directory does not exist: ${cwd}` }, { status: 400 });
     }
 

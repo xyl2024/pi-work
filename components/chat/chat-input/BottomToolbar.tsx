@@ -40,6 +40,7 @@ export interface BottomToolbarProps {
   onSelectComposerSkill: (resource: SlashResource) => void;
   onInsertComposerText: (text: string) => void;
   onOpenSkillsPanel?: () => void;
+  onSlashResourcesRefresh?: () => void;
   composerSlashResources: SlashResource[];
   model?: { provider: string; modelId: string } | null;
   modelNames?: Record<string, string>;
@@ -92,6 +93,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
     onSelectComposerSkill,
     onInsertComposerText,
     onOpenSkillsPanel,
+    onSlashResourcesRefresh,
     composerSlashResources,
     model,
     modelNames,
@@ -245,6 +247,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             onSelectSkill={onSelectComposerSkill}
             onInsertText={onInsertComposerText}
             onOpenSkillsPanel={onOpenSkillsPanel}
+            onSkillListOpen={onSlashResourcesRefresh}
           />
         )}
         {!modelOptionsEmpty && (

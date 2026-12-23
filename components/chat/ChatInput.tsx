@@ -73,6 +73,7 @@ interface Props {
   suggestedPrompt?: string | null;
   slashResources?: SlashResource[];
   slashResourceKey?: string;
+  onSlashResourcesRefresh?: () => void;
   onSlashAction?: (action: string) => void;
   onOpenSkillsPanel?: () => void;
   cwd?: string | null;
@@ -123,6 +124,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     suggestedPrompt = null,
     slashResources = [],
     slashResourceKey,
+    onSlashResourcesRefresh,
     onSlashAction,
     onOpenSkillsPanel,
     cwd,
@@ -201,6 +203,10 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
     selectFileMention,
     retryFileMentionLoad,
   } = useFileMentionMenu({ cwd, value, cursorPosition, setValue, setCursorPosition, textareaRef });
+
+  useEffect(() => {
+    if (slashMenuOpen) onSlashResourcesRefresh?.();
+  }, [slashMenuOpen, onSlashResourcesRefresh]);
 
   const syncInputMenus = useCallback(
     (nextValue: string, cursor: number) => {
@@ -885,6 +891,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(
             onSelectComposerSkill={selectSlashResource}
             onInsertComposerText={insertTextAtCursor}
             onOpenSkillsPanel={onOpenSkillsPanel}
+            onSlashResourcesRefresh={onSlashResourcesRefresh}
             composerSlashResources={slashResources}
             model={model}
             modelNames={modelNames}

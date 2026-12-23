@@ -31,6 +31,7 @@ export function ComposerPicker({
   onSelectSkill = () => undefined,
   onInsertText = () => undefined,
   onOpenSkillsPanel,
+  onSkillListOpen,
 }: {
   picker: ComposerPicker;
   onPickImage: () => void;
@@ -39,6 +40,7 @@ export function ComposerPicker({
   onSelectSkill?: (resource: SlashResource) => void;
   onInsertText?: (text: string) => void;
   onOpenSkillsPanel?: () => void;
+  onSkillListOpen?: () => void;
 }) {
   const { t } = useI18n();
   const snapshot = useComposerPicker(picker);
@@ -78,6 +80,10 @@ export function ComposerPicker({
   const focusMainRow = useCallback((index: number) => {
     containerRef.current?.querySelector<HTMLElement>(`[data-picker-main-row="${index}"]`)?.focus();
   }, []);
+
+  useEffect(() => {
+    if (snapshot.view === "skill") onSkillListOpen?.();
+  }, [snapshot.view, onSkillListOpen]);
 
   useEffect(() => {
     if (!snapshot.open || snapshot.view !== "main") return;
