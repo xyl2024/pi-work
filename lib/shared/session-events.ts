@@ -8,9 +8,12 @@ import { normalizeToolCalls } from "./normalize";
 import { extractMessageText } from "./message-content";
 import { parseSkillBlocks, parseSkillCommands } from "./skill-block";
 import {
+  dropSettledToolResult,
   mergeInFlightToolPartialResult,
   patchSessionRuntimeState,
   removeInFlightTool,
+  settleToolResult,
+  toolResultMessageOf,
   upsertInFlightTool,
   type AgentPhase,
   type ContextUsage,
@@ -26,6 +29,8 @@ export type SessionCompactionReason = "manual" | "threshold" | "overflow";
 export interface SessionEventMessage {
   role?: string;
   content?: unknown;
+  toolCallId?: string;
+  toolName?: string;
   stopReason?: string;
   errorMessage?: string;
   timestamp?: number;
@@ -61,6 +66,7 @@ export type SessionEvent =
       toolName: string;
       result: unknown;
       isError: boolean;
+      durationMs?: number;
     }
   | { type: "agent_settled" }
   | { type: "queue_update"; steering: readonly string[]; followUp: readonly string[] }
@@ -164,7 +170,7 @@ export const REDUCED_SESSION_EVENTS: Record<ReducedSessionEventType, string> = {
     "Adds an in-flight tool call (name + args), reports it to the tool-call stats, and refreshes the subagent panel for a spawning call.",
   tool_execution_update: "Merges a partial tool result into the in-flight tool call.",
   tool_execution_end:
-    "Retires the in-flight tool call; the result drives the celebration, the file preview and the stats.",
+    "Retires the in-flight tool call, keeps its result on hand until the toolResult message lands, and drives the celebration, the file preview and the stats.",
   auto_retry_start: "Shows the auto-retry counter, drops the failed attempt message and clears its streamed error.",
   auto_retry_end: "Clears the retry counter, or surfaces the final error once.",
   prompt_failed: "Closes the turn with an error and drops the event stream.",
@@ -405,6 +411,9 @@ function closeTurn(state: SessionRuntimeState): SessionRuntimeState {
   let next = patchSessionRuntimeState(state, "agentRunning", false);
   next = patchSessionRuntimeState(next, "isCompacting", false);
   next = patchSessionRuntimeState(next, "agentPhase", null);
+  next = patchSessionRuntimeState(next, "settledToolResults", (previous) =>
+    previous.size === 0 ? previous : new Map(),
+  );
   return patchSessionRuntimeState(next, "retryInfo", null);
 }
 
@@ -559,6 +568,9 @@ function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSes
       let next = patchSessionRuntimeState(state, "inFlightTools", (previous) =>
         removeInFlightTool(previous, toolCallId),
       );
+      next = patchSessionRuntimeState(next, "settledToolResults", (previous) =>
+        settleToolResult(previous, toolResultMessageOf(toolCallId, toolName, resultParts, isError, event.durationMs)),
+      );
       next = patchSessionRuntimeState(next, "agentPhase", (previous) => {
         if (previous?.kind !== "running_tools") return previous;
         const tools = previous.tools.filter((tool) => tool.id !== toolCallId);
@@ -630,6 +642,11 @@ function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSes
             ? previous
             : [...previous, normalized],
         );
+        if (normalized.role === "toolResult") {
+          next = patchSessionRuntimeState(next, "settledToolResults", (previous) =>
+            dropSettledToolResult(previous, normalized.toolCallId),
+          );
+        }
       }
       if (completed?.role === "user") {
         effects.push({ kind: "clear_session_pending_ask_user_questions" });
@@ -695,6 +712,9 @@ function reduceReducedSessionEvent(state: SessionRuntimeState, event: ReducedSes
       next = patchSessionRuntimeState(next, "isCompacting", false);
       next = patchSessionRuntimeState(next, "agentPhase", { kind: "waiting_model" });
       next = patchSessionRuntimeState(next, "lastAssistantIsBody", false);
+      next = patchSessionRuntimeState(next, "settledToolResults", (previous) =>
+        previous.size === 0 ? previous : new Map(),
+      );
       return {
         state: next,
         effects: [{ kind: "begin_stream" }, { kind: "refresh_system_prompt" }, { kind: "set_bot_baseline" }],

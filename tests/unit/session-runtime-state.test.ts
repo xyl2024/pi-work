@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   createSeenLedger,
   createSessionRuntimeState,
-  inFlightToolResultsOf,
+  dropSettledToolResult,
+  liveToolResultsOf,
   mergeInFlightToolPartialResult,
   patchSessionRuntimeState,
   removeInFlightTool,
+  settleToolResult,
+  toolResultMessageOf,
   upsertInFlightTool,
 } from "@/lib/shared/session-runtime-state";
 import type { InFlightToolCall } from "@/lib/shared/session-runtime-state";
@@ -84,7 +87,7 @@ describe("session runtime state", () => {
     };
     const withTool = patchSessionRuntimeState(state, "inFlightTools", new Map([["call-1", inFlight]]));
 
-    const results = inFlightToolResultsOf(withTool.inFlightTools);
+    const results = liveToolResultsOf(withTool.inFlightTools, withTool.settledToolResults);
     expect(results.get("call-1")).toBe(inFlight.result);
   });
 
@@ -95,7 +98,48 @@ describe("session runtime state", () => {
       "inFlightTools",
       new Map([["call-1", { name: "bash", args: {} } satisfies InFlightToolCall]]),
     );
-    expect(inFlightToolResultsOf(noResult.inFlightTools).size).toBe(0);
+    expect(liveToolResultsOf(noResult.inFlightTools, noResult.settledToolResults).size).toBe(0);
+  });
+
+  it("shows a settled result over the partial one of the same call", () => {
+    const partial = {
+      role: "toolResult" as const,
+      toolCallId: "call-1",
+      toolName: "bash",
+      content: [{ type: "text" as const, text: "still running" }],
+      partial: true,
+    };
+    const tools = new Map([["call-1", { name: "bash", args: {}, result: partial } satisfies InFlightToolCall]]);
+    const settled = settleToolResult(
+      new Map(),
+      toolResultMessageOf("call-1", "bash", { content: [{ type: "text", text: "done" }] }, false, 1234),
+    );
+
+    const results = liveToolResultsOf(tools, settled);
+
+    expect(results.get("call-1")).toMatchObject({
+      content: [{ type: "text", text: "done" }],
+      isError: false,
+      durationMs: 1234,
+    });
+    expect(results.get("call-1")?.partial).toBeUndefined();
+  });
+
+  it("drops a settled result once the toolResult message carries the same call", () => {
+    const settled = settleToolResult(
+      new Map(),
+      toolResultMessageOf("call-1", "bash", { content: [{ type: "text", text: "done" }] }, false),
+    );
+    const other = settleToolResult(
+      settled,
+      toolResultMessageOf("call-2", "bash", { content: [{ type: "text", text: "later" }] }, false),
+    );
+
+    const dropped = dropSettledToolResult(other, "call-1");
+
+    expect(dropped.has("call-1")).toBe(false);
+    expect(dropped.has("call-2")).toBe(true);
+    expect(dropSettledToolResult(dropped, "call-9")).toBe(dropped);
   });
 
   it("records a started tool call with name and args, without a result", () => {
@@ -104,7 +148,7 @@ describe("session runtime state", () => {
     expect(entry?.name).toBe("bash");
     expect(entry?.args).toEqual({ command: "git status" });
     expect(entry?.result).toBeUndefined();
-    expect(inFlightToolResultsOf(tools).size).toBe(0);
+    expect(liveToolResultsOf(tools, new Map()).size).toBe(0);
   });
 
   it("creates the result on first partial update", () => {

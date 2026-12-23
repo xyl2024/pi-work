@@ -8,7 +8,7 @@ import {
 import type { SessionStreamingReader } from "@/lib/shared/streaming-snapshot";
 import {
   createSessionRuntimeState,
-  inFlightToolResultsOf,
+  liveToolResultsOf,
   patchSessionRuntimeState,
   type SessionRuntimeState,
 } from "@/lib/shared/session-runtime-state";
@@ -168,7 +168,7 @@ export function createH5SessionSource(port: H5SessionPort): H5SessionSource {
       liveSystemPromptBatches: [],
       modelRetries: [],
       liveModelRetries: [],
-      inFlightToolResults: inFlightToolResultsOf(runtime.inFlightTools),
+      inFlightToolResults: liveToolResultsOf(runtime.inFlightTools, runtime.settledToolResults),
       activeLeafId: runtime.activeLeafId,
       isStreaming: runtime.agentRunning,
       isRunning: runtime.agentRunning,

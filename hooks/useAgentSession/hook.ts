@@ -21,7 +21,7 @@ import { userMessageHistoryOf } from "@/lib/shared/message-content";
 import {
   createSessionRuntimeState,
   deriveSessionUiPublish,
-  inFlightToolResultsOf,
+  liveToolResultsOf,
   patchSessionRuntimeState,
   type SessionRuntimeState,
   type StateUpdater,
@@ -139,7 +139,11 @@ export function useAgentSession(opts: UseAgentSessionOptions): UseAgentSessionRe
   );
   const isAgentRunning = useCallback(() => runtimeStateRef.current.agentRunning, []);
   const inFlightTools = runtimeState.inFlightTools;
-  const inFlightToolResults = useMemo(() => inFlightToolResultsOf(inFlightTools), [inFlightTools]);
+  const settledToolResults = runtimeState.settledToolResults;
+  const inFlightToolResults = useMemo(
+    () => liveToolResultsOf(inFlightTools, settledToolResults),
+    [inFlightTools, settledToolResults],
+  );
   const [loading, setLoading] = useState(session !== null);
   const [error, setError] = useState<string | null>(null);
   const [entryIds, setEntryIds] = useState<string[]>([]);

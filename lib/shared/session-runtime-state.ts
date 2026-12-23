@@ -80,6 +80,7 @@ export interface SessionRuntimeState {
   liveTree: SessionTreeNode[] | null;
   messages: AgentMessage[];
   inFlightTools: Map<string, InFlightToolCall>;
+  settledToolResults: Map<string, ToolResultMessage>;
   subagentRefreshKey: number;
   thinkingLevel: ThinkingLevelOption;
   isBackgroundSession: boolean;
@@ -109,6 +110,7 @@ export function createSessionRuntimeState(overrides: Partial<SessionRuntimeState
     liveTree: null,
     messages: [],
     inFlightTools: new Map(),
+    settledToolResults: new Map(),
     subagentRefreshKey: 0,
     thinkingLevel: "off",
     isBackgroundSession: false,
@@ -193,13 +195,53 @@ export function removeInFlightTool(
   return next;
 }
 
-export function inFlightToolResultsOf(
+export function settleToolResult(
+  settledToolResults: ReadonlyMap<string, ToolResultMessage>,
+  result: ToolResultMessage,
+): Map<string, ToolResultMessage> {
+  const next = new Map(settledToolResults);
+  next.set(result.toolCallId, result);
+  return next;
+}
+
+export function toolResultMessageOf(
+  toolCallId: string,
+  toolName: string,
+  result: unknown,
+  isError: boolean,
+  durationMs?: number,
+): ToolResultMessage {
+  const parts = result && typeof result === "object" ? (result as { content?: unknown; details?: unknown }) : undefined;
+  return {
+    role: "toolResult",
+    toolCallId,
+    toolName,
+    content: Array.isArray(parts?.content) ? (parts.content as ToolResultMessage["content"]) : [],
+    details: parts?.details,
+    isError,
+    ...(durationMs === undefined ? {} : { durationMs }),
+  };
+}
+
+export function dropSettledToolResult(
+  settledToolResults: Map<string, ToolResultMessage>,
+  toolCallId: string,
+): Map<string, ToolResultMessage> {
+  if (!settledToolResults.has(toolCallId)) return settledToolResults;
+  const next = new Map(settledToolResults);
+  next.delete(toolCallId);
+  return next;
+}
+
+export function liveToolResultsOf(
   inFlightTools: ReadonlyMap<string, InFlightToolCall>,
+  settledToolResults: ReadonlyMap<string, ToolResultMessage>,
 ): Map<string, ToolResultMessage> {
   const out = new Map<string, ToolResultMessage>();
   for (const [id, call] of inFlightTools) {
     if (call.result) out.set(id, call.result);
   }
+  for (const [id, result] of settledToolResults) out.set(id, result);
   return out;
 }
 
