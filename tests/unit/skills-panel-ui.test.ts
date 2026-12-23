@@ -132,6 +132,22 @@ describe("the skills list rows", () => {
 });
 
 describe("the skills overview", () => {
+  it("reloads the skills whenever the panel is entered again", async () => {
+    io.fetchSkills.mockResolvedValue([ALPHA]);
+
+    await render(createElement(SkillsPanel, { cwd: "/repo" }));
+    expect(container.querySelectorAll("[data-skill-card]")).toHaveLength(1);
+
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    io.fetchSkills.mockResolvedValue([ALPHA, BETA]);
+
+    await render(createElement(SkillsPanel, { cwd: "/repo" }));
+    await vi.waitFor(() => expect(container.querySelectorAll("[data-skill-card]")).toHaveLength(2));
+  });
+
   it("groups the cards by scope in the same order as the list", async () => {
     io.fetchSkills.mockResolvedValue([ALPHA, BETA, GAMMA]);
 

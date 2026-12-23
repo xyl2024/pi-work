@@ -73,7 +73,7 @@ const skillsAdapter: PanelViewAdapter<SkillsViewState, SkillsPage, string | null
   kind: "skills",
   initial: INITIAL,
   rootPage: ROOT_PAGE,
-  loadPolicy: "once",
+  loadPolicy: "on-open",
   key: (cwd) => cwd,
   release() {},
   async load(cwd, { get, patch, signal, resetPages }) {
