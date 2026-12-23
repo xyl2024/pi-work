@@ -8,9 +8,10 @@
 
 | 镜像 | Dockerfile | 说明 |
 | --- | --- | --- |
-| `piwork-base:node24-dev` | [`node24-dev/Dockerfile`](node24-dev/Dockerfile) | Node 24（bookworm-slim）+ Python 3 + Git + build-essential/cmake 等基础开发工具；可直接作为根目录 `Dockerfile` 的 `BASE_IMAGE` |
+| `piwork-base:node24-dev` | [`node24-dev/Dockerfile`](node24-dev/Dockerfile) | Node 24（bookworm-slim）+ Python 3 + Git + sshpass + build-essential/cmake 等基础开发工具；可直接作为根目录 `Dockerfile` 的 `BASE_IMAGE` |
 | `piwork-base:node24-dws` | [`node24-dws/Dockerfile`](node24-dws/Dockerfile) | 增量自 `node24-dev`：加装钉钉 [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) CLI（`/usr/local/bin/dws`）+ 16 个 `dingtalk-*` Agent Skills |
 | `piwork-base:node24-playwright-cli` | [`node24-playwright-cli/Dockerfile`](node24-playwright-cli/Dockerfile) | 增量自 `node24-dev`：加装 [`@playwright/cli`](https://github.com/microsoft/playwright-cli)（`playwright-cli` 命令）+ Chromium/headless shell/ffmpeg + 浏览器系统依赖 + `playwright-cli` Agent Skill |
+| `piwork-base:node24-playwright-cli-dws` | [`node24-playwright-cli-dws/Dockerfile`](node24-playwright-cli-dws/Dockerfile) | 增量自 `node24-playwright-cli`：再加装 dingtalk [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) CLI + 16 个 `dingtalk-*` Agent Skills |
 
 ## 网络与代理（这台机器实测结论）
 
@@ -110,7 +111,21 @@ cp -a /opt/playwright-cli-home/.agents/skills/playwright-cli "$HOME/.agents/skil
 cd docker-base-images
 ./build.sh                 # 构建全部
 ./build.sh node24-dev      # 构建指定镜像
+./build.sh node24-dev node24-playwright-cli node24-playwright-cli-dws
 ```
+
+`piwork-base:node24-playwright-cli-dws` 同时带两套 skills，构建后可用它出 `pi-work` 镜像：
+
+```bash
+docker buildx build --network host \
+  --build-arg HTTP_PROXY=http://127.0.0.1:7897 --build-arg HTTPS_PROXY=http://127.0.0.1:7897 \
+  --build-arg BASE_IMAGE=piwork-base:node24-playwright-cli-dws \
+  --build-arg COREPACK_HOME=/usr/local/corepack \
+  --build-arg NO_PROXY=fonts.googleapis.com,fonts.gstatic.com,localhost,127.0.0.1,::1 \
+  -t pi-work:playwright-cli-dws .
+```
+
+`NO_PROXY` 放过 Google Fonts：本机代理拉 `fonts.googleapis.com` 会超时，绕过后 `next build` 才能拿到 `Inter` / `Noto Sans Mono`。
 
 常用覆盖项（都是环境变量）：
 

@@ -69,6 +69,7 @@ RUN set -eux; \
         command-not-found \
         git \
         openssh-client \
+        sshpass \
         python3 \
         python3-pip \
         python3-venv \
@@ -137,6 +138,7 @@ RUN set -eux; \
     jq --version; \
     rg --version | head -1; \
     fd --version; \
+    sshpass -V; \
     pnpm --version
 
 WORKDIR /app
