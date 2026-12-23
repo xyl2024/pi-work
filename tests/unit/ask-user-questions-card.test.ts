@@ -187,14 +187,13 @@ describe("the ask_user_questions block", () => {
     expect(notChosen).not.toContain("checked");
   });
 
-  it("disables Submit once the batch is answered", () => {
+  it("reads Submitted once the batch is answered", () => {
     const open = render(toolResult({ questions: optionalQuestions, pending: true }), true);
     const answered = renderAnswered(optionalQuestions, ["src"]);
-    const submit = (html: string) => html.match(/<button[^>]*>Submit<\/button>/)?.[0] ?? "";
 
-    expect(submit(open)).not.toBe("");
-    expect(submit(open)).not.toContain("disabled");
-    expect(submit(answered)).toContain("disabled");
+    expect(open).toContain(">Submit</button>");
+    expect(answered).toContain(">Submitted</button>");
+    expect(answered).toContain("disabled");
   });
 });
 

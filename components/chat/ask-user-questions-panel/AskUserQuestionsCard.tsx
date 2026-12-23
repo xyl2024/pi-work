@@ -33,7 +33,13 @@ export function AskUserQuestionsCard({ toolCallId, questions }: { toolCallId: st
         overflow: "hidden",
       }}
     >
-      <OpenQuestions key={toolCallId} toolCallId={toolCallId} questions={resolvedQuestions} answer={card.answer} />
+      <OpenQuestions
+        key={toolCallId}
+        toolCallId={toolCallId}
+        questions={resolvedQuestions}
+        answer={card.answer}
+        submitted={card.answer !== null}
+      />
     </div>
   );
 }
@@ -42,10 +48,12 @@ function OpenQuestions({
   toolCallId,
   questions,
   answer,
+  submitted,
 }: {
   toolCallId: string;
   questions: AskUserQuestion[];
   answer: AskUserQuestionAnswer[] | null;
+  submitted: boolean;
 }) {
   const { t } = useI18n();
   const { agentRunning } = useAskUserQuestionsRuntime();
@@ -249,7 +257,7 @@ function OpenQuestions({
             fontWeight: 600,
           }}
         >
-          {t("Submit")}
+          {t(submitted ? "Submitted" : "Submit")}
         </button>
       </div>
     </>
