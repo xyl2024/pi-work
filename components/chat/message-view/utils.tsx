@@ -15,7 +15,6 @@ import { FileKindIcon } from "@/components/files/FileKindIcon";
 import { resolveFileLink, resolveImageSrc } from "@/lib/shared/file-link";
 import { fileKindOf } from "@/lib/shared/file-kind";
 import { resolveExternalHref } from "@/lib/shared/external-link";
-import { browserPanelAvailable, openInBrowserPanel } from "@/lib/client/browser-panel-opener";
 import { downloadFile } from "@/lib/client/file-download";
 import { openFileLinkTarget } from "@/lib/client/file-link-open";
 import { useOptionalContextMenu } from "@/components/ui/ContextMenu";
@@ -227,31 +226,7 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
   }
   return (
     <Tooltip content={href ?? ""}>
-      <a
-        {...props}
-        href={href}
-        onContextMenu={
-          contextMenu
-            ? (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                contextMenu.open({
-                  x: event.clientX,
-                  y: event.clientY,
-                  triggerElement: event.currentTarget,
-                  items: [
-                    {
-                      key: "browser_panel",
-                      label: t("Open in browser panel"),
-                      disabled: !browserPanelAvailable(),
-                      onSelect: () => openInBrowserPanel(externalUrl),
-                    },
-                  ],
-                });
-              }
-            : undefined
-        }
-      >
+      <a {...props} href={href}>
         {children}
         {"\u2060"}
         <ExternalLinkIcon className="markdown-link-icon" />

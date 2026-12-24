@@ -133,7 +133,7 @@ const DEFAULT_CONFIG: PiWorkConfig = {
 
 const RESERVED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set(["order", "session_bound_alignment"]);
 
-const RETIRED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set(["canvas", "json"]);
+const RETIRED_RIGHT_SIDEBAR_KEYS: ReadonlySet<string> = new Set(["canvas", "json", "browser"]);
 
 function legacyRightSideBarKeys(obj: Record<string, unknown>): Record<string, boolean> {
   const out: Record<string, boolean> = {};

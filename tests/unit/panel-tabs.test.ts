@@ -349,7 +349,17 @@ describe("panelTabs selectors", () => {
 });
 
 describe("panelTabs registry", () => {
-  const DELETED_PANEL_KINDS = ["canvas", "json", "githubTrending", "toolCalls", "btw", "notes", "plans", "kanban"];
+  const DELETED_PANEL_KINDS = [
+    "canvas",
+    "json",
+    "githubTrending",
+    "toolCalls",
+    "btw",
+    "notes",
+    "plans",
+    "kanban",
+    "browser",
+  ];
 
   it("declares a label key and keywords for every spec and palette entry", () => {
     for (const spec of PANEL_TAB_SPECS) {
@@ -378,7 +388,7 @@ describe("panelTabs registry", () => {
 
   it("covers exactly the panel views the shell knows about", () => {
     expect([...PANEL_TAB_KINDS].sort()).toEqual(
-      ["browser", "context", "conversationTree", "gitDiff", "llmAudit", "translate"].sort(),
+      ["context", "conversationTree", "gitDiff", "llmAudit", "translate"].sort(),
     );
   });
 
@@ -394,7 +404,6 @@ describe("panelTabs registry", () => {
   it("marks session-bound panels and declares no expanded default", () => {
     const sessionBound = PANEL_TAB_SPECS.filter((spec) => spec.sessionBound).map((spec) => spec.kind);
     expect([...sessionBound].sort()).toEqual(["context", "conversationTree", "gitDiff", "llmAudit"].sort());
-    expect(sessionBound).not.toContain("browser");
 
     const expanded = PANEL_TAB_SPECS.filter((spec) => spec.defaultMode === "expanded").map((spec) => spec.kind);
     expect(expanded).toEqual([]);
@@ -571,7 +580,7 @@ describe("panelTabs registry → command palette", () => {
       panelCommands(commandCtx())
         .map((cmd) => cmd.id)
         .sort(),
-    ).toEqual(["panel.browser", "panel.gitDiff", "panel.llmAudit", "panel.translate"].sort());
+    ).toEqual(["panel.gitDiff", "panel.llmAudit", "panel.translate"].sort());
   });
 
   it("reaches models config through the main view registry, entering instead of toggling", () => {

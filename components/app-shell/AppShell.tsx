@@ -25,7 +25,6 @@ import { useTextSelection } from "@/hooks/useTextSelection";
 import { SessionTabBar } from "../sessions/SessionTabBar";
 import { FileViewer } from "../files/FileViewer";
 import { TabBar } from "../ui/TabBar";
-import { BrowserPanel } from "../panels/BrowserPanel";
 import { TranslatePanel } from "../panels/TranslatePanel";
 import { TerminalPanel } from "../panels/TerminalPanel";
 import { TokensPanel } from "../panels/TokensPanel";
@@ -89,9 +88,7 @@ import { hiddenMainViewKinds } from "@/lib/shared/main-view-visibility";
 import type { ChatInputHandle } from "../chat/ChatInput";
 import { buildCommands, type Command, type CommandContext } from "@/lib/client/commands";
 import { setPanelViewOpener } from "@/lib/client/panel-view-opener";
-import { setBrowserPanelLoader } from "@/lib/client/browser-panel-opener";
 import { useExplorerReveal } from "@/lib/client/explorer-reveal";
-import { loadBrowserUrl } from "@/lib/client/browser-panel-store";
 import { useAgentControls } from "@/hooks/sessionUiStore";
 import { RightBarColumn } from "../panels/right-bar/RightBarColumn";
 import { PANEL_COMMAND_ICON_BY_KIND, type RightBarCtx } from "../panels/right-bar/desc";
@@ -154,7 +151,6 @@ interface PanelBodyCtx {
 }
 
 const PANEL_BODY_BY_KIND: Record<PanelViewKind, (ctx: PanelBodyCtx) => ReactNode> = {
-  browser: () => <BrowserPanel />,
   translate: () => <TranslatePanel />,
   llmAudit: (ctx) => <LlmAuditPanel currentSessionId={ctx.selectedSessionId} />,
   context: (ctx) => (
@@ -983,14 +979,6 @@ export function AppShell() {
   useEffect(() => {
     setPanelViewOpener((kind) => dispatchPanelTabs({ type: "open", kind }));
     return () => setPanelViewOpener(null);
-  }, []);
-
-  useEffect(() => {
-    setBrowserPanelLoader((url) => {
-      loadBrowserUrl(url);
-      dispatchPanelTabs({ type: "open", kind: "browser" });
-    });
-    return () => setBrowserPanelLoader(null);
   }, []);
 
   const handleOpenSkillsPanel = useCallback(() => {

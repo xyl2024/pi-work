@@ -9,7 +9,7 @@ import {
   type PanelTabKind,
   type PanelViewKind,
 } from "@/lib/shared/panelTabs";
-import { Eye, GitGraph, Globe, Languages, PanelRight } from "lucide-react";
+import { Eye, GitGraph, Languages, PanelRight } from "lucide-react";
 import { ConversationTreeGlyphIcon, LlmAuditGlyphIcon } from "../../ui/icons";
 
 export interface PanelIconOptions {
@@ -77,10 +77,6 @@ function panelButton(
 }
 
 const PANEL_DESCRIPTOR_BY_KIND: Record<PanelViewKind, RightBarDescriptor> = {
-  browser: panelButton("browser", {
-    labelKey: "Browser",
-    icon: ({ size }) => <Globe size={size} />,
-  }),
   context: panelButton("context", {
     labelKey: "Context insight",
     icon: ({ size }) => <Eye size={size} />,
