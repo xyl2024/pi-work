@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildChatTimeline, type ChatTimelineInput } from "@/lib/shared/chat-timeline";
 import {
-  decideUserMessageMinimapJump,
   formatUserMessageMinimapPreview,
   projectUserMessageMinimapItems,
   resolveActiveUserMessageMinimapItem,
@@ -94,6 +93,42 @@ describe("projectUserMessageMinimapItems", () => {
     expect(items.map(previewText)).toEqual(["stop that", "what next"]);
   });
 
+  it("replaces a skill block with its skill label and the user text", () => {
+    const items = project(
+      input([
+        user(
+          '<skill name="grill-me" location="/skills/grill-me/SKILL.md">\nReferences are relative to /skills/grill-me.\n\nCall the Skill tool with "grilling".\n</skill>\n\n优化一下 minimap',
+        ),
+      ]),
+    );
+
+    expect(previewText(items[0])).toBe("skill:grill-me 优化一下 minimap");
+  });
+
+  it("lists every skill block label and skips the skill content", () => {
+    const items = project(
+      input([
+        user(
+          '<skill name="a" location="/a">\nbody a\n</skill>\n\n<skill name="b" location="/b">\nbody b\n</skill>\n\n做点事',
+        ),
+      ]),
+    );
+
+    expect(previewText(items[0])).toBe("skill:a skill:b 做点事");
+  });
+
+  it("shows only the skill label when the skill block has no user text", () => {
+    const items = project(input([user('<skill name="grill-me" location="/s">\nbody\n</skill>')]));
+
+    expect(previewText(items[0])).toBe("skill:grill-me");
+  });
+
+  it("replaces a skill command with its skill label and the user text", () => {
+    const items = project(input([user("/skill:tdd 修一下这个问题")]));
+
+    expect(previewText(items[0])).toBe("skill:tdd 修一下这个问题");
+  });
+
   it("collapses whitespace in the preview", () => {
     const items = project(input([user("line one\n\n  line two\tline three")]));
 
@@ -161,33 +196,6 @@ describe("formatUserMessageMinimapPreview", () => {
   });
 });
 
-describe("decideUserMessageMinimapJump", () => {
-  const items: UserMessageMinimapItem[] = [
-    { id: "entry-0", visibleIndex: 0, preview: { kind: "text", text: "first" } },
-    { id: "entry-2", visibleIndex: 2, preview: { kind: "text", text: "second" } },
-  ];
-
-  it("jumps to an item away from the current reading position", () => {
-    expect(decideUserMessageMinimapJump({ item: items[1], activeVisibleIndex: 0 })).toBe("jump");
-  });
-
-  it("only highlights the item at the current reading position", () => {
-    expect(decideUserMessageMinimapJump({ item: items[0], activeVisibleIndex: 0 })).toBe("highlight");
-  });
-
-  it("only highlights the latest item while following the bottom", () => {
-    expect(decideUserMessageMinimapJump({ item: items[1], activeVisibleIndex: 2 })).toBe("highlight");
-  });
-
-  it("still jumps to an earlier item while following the bottom", () => {
-    expect(decideUserMessageMinimapJump({ item: items[0], activeVisibleIndex: 2 })).toBe("jump");
-  });
-
-  it("jumps when there is no active item", () => {
-    expect(decideUserMessageMinimapJump({ item: items[0], activeVisibleIndex: null })).toBe("jump");
-  });
-});
-
 function railItems(count: number): UserMessageMinimapItem[] {
   return Array.from({ length: count }, (_, index) => ({
     id: `entry-${index * 2}`,
@@ -233,27 +241,39 @@ describe("resolveActiveUserMessageMinimapItem", () => {
     expect(resolveActiveUserMessageMinimapItem(items, reading(0, [], true))).toBe(items[2]);
   });
 
-  it("highlights the next user message below the reading line", () => {
+  it("highlights the user message the reading line has already passed", () => {
     const rows = [row(0, 0), row(2, 900), row(4, 1800)];
 
-    expect(resolveActiveUserMessageMinimapItem(items, reading(200, rows))).toBe(items[1]);
+    expect(resolveActiveUserMessageMinimapItem(items, reading(200, rows))).toBe(items[0]);
   });
 
-  it("stays on the next item until the line reaches the following row top", () => {
+  it("keeps the previous item until the line reaches the following row top", () => {
     const rows = [row(0, 0), row(2, 900), row(4, 1800)];
 
-    expect(resolveActiveUserMessageMinimapItem(items, reading(800, rows))).toBe(items[1]);
+    expect(resolveActiveUserMessageMinimapItem(items, reading(800, rows))).toBe(items[0]);
+    expect(
+      resolveActiveUserMessageMinimapItem(items, reading(900 - USER_MESSAGE_MINIMAP_READING_LINE_PX - 1, rows)),
+    ).toBe(items[0]);
   });
 
-  it("switches to the next item when the line reaches its row top", () => {
+  it("switches to an item when the line reaches its row top", () => {
     const rows = [row(0, 0), row(2, 900), row(4, 1800)];
 
     expect(resolveActiveUserMessageMinimapItem(items, reading(900 - USER_MESSAGE_MINIMAP_READING_LINE_PX, rows))).toBe(
       items[1],
     );
     expect(resolveActiveUserMessageMinimapItem(items, reading(901 - USER_MESSAGE_MINIMAP_READING_LINE_PX, rows))).toBe(
+      items[1],
+    );
+    expect(resolveActiveUserMessageMinimapItem(items, reading(1800 - USER_MESSAGE_MINIMAP_READING_LINE_PX, rows))).toBe(
       items[2],
     );
+  });
+
+  it("points at the first item while the line is above every row top", () => {
+    const rows = [row(0, 300), row(2, 900), row(4, 1800)];
+
+    expect(resolveActiveUserMessageMinimapItem(items, reading(0, rows))).toBe(items[0]);
   });
 
   it("keeps the last item once the line passes every row top", () => {
@@ -272,8 +292,8 @@ describe("resolveActiveUserMessageMinimapItem", () => {
   it("falls back to later unrendered items by their distance to the last rendered row", () => {
     const rows = [row(0, 0), row(2, 500)];
 
-    expect(resolveActiveUserMessageMinimapItem(items, reading(464, rows))).toBe(items[2]);
-    expect(line(464)).toBe(560);
+    expect(resolveActiveUserMessageMinimapItem(items, reading(600, rows))).toBe(items[2]);
+    expect(line(600)).toBe(696);
   });
 });
 

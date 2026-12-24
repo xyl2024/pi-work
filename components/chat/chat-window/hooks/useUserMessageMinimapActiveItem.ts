@@ -42,6 +42,7 @@ export function useUserMessageMinimapActiveItem({
   const followingRef = useRef(following);
   followingRef.current = following;
   const frameRef = useRef<number | null>(null);
+  const listenerContainerRef = useRef<HTMLDivElement | null>(null);
 
   const measure = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -70,10 +71,21 @@ export function useUserMessageMinimapActiveItem({
 
   useEffect(() => {
     const container = scrollContainerRef.current;
+    if (listenerContainerRef.current === container) return;
+    listenerContainerRef.current?.removeEventListener("scroll", schedule);
+    listenerContainerRef.current = container;
     if (!container) return;
     container.addEventListener("scroll", schedule, { passive: true });
-    return () => container.removeEventListener("scroll", schedule);
-  }, [scrollContainerRef, schedule]);
+    schedule();
+  });
+
+  useEffect(
+    () => () => {
+      listenerContainerRef.current?.removeEventListener("scroll", schedule);
+      listenerContainerRef.current = null;
+    },
+    [schedule],
+  );
 
   useEffect(() => {
     schedule();

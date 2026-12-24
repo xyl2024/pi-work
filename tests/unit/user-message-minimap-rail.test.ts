@@ -311,6 +311,31 @@ describe("UserMessageMinimap previews and keyboard", () => {
     expect(tooltipText()).toBe("first question");
   });
 
+  it("drops the clicked preview once the pointer leaves the tick", async () => {
+    await mount(items({ kind: "text", text: "first question" }, { kind: "text", text: "second question" }));
+
+    await pointer("pointerover", tick("entry-1"));
+    await act(async () => tick("entry-1").focus());
+    await act(async () => {
+      tick("entry-1").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+
+    expect(tooltipText()).toBe("second question");
+
+    await pointer("pointerout", tick("entry-1"));
+
+    expect(tooltipText()).toBeNull();
+  });
+
+  it("keeps the preview after selecting with the keyboard", async () => {
+    await mount(items({ kind: "text", text: "first question" }, { kind: "text", text: "second question" }));
+
+    await act(async () => tick("entry-0").focus());
+    await keydown(tick("entry-0"), "Enter");
+
+    expect(tooltipText()).toBe("first question");
+  });
+
   it("keeps the hovered preview when the active item changes without pointer movement", async () => {
     const railItems = items({ kind: "text", text: "first question" }, { kind: "text", text: "second question" });
     await mount(railItems, { activeVisibleIndex: 0 });
@@ -416,17 +441,28 @@ describe("UserMessageMinimap previews and keyboard", () => {
     }
   });
 
-  it("keeps the current tick active without a jumping state when it is selected", async () => {
-    const railItems = items({ kind: "text", text: "first" }, { kind: "text", text: "second" });
-    const onSelect = vi.fn();
-    await mount(railItems, { activeVisibleIndex: 0, onSelect });
+  it("marks the current tick as jumping when it is selected and returns to active", async () => {
+    vi.useFakeTimers();
+    try {
+      const railItems = items({ kind: "text", text: "first" }, { kind: "text", text: "second" });
+      const onSelect = vi.fn();
+      await mount(railItems, { activeVisibleIndex: 0, onSelect });
 
-    await act(async () => {
-      tick("entry-0").click();
-    });
+      await act(async () => {
+        tick("entry-0").click();
+      });
 
-    expect(onSelect).toHaveBeenCalledWith(railItems[0]);
-    expect(tick("entry-0").dataset.state).toBe("active");
+      expect(onSelect).toHaveBeenCalledWith(railItems[0]);
+      expect(tick("entry-0").dataset.state).toBe("jumping");
+      expect(tick("entry-1").dataset.state).toBe("idle");
+
+      await act(async () => {
+        vi.advanceTimersByTime(HIGHLIGHT_DURATION_MS);
+      });
+      expect(tick("entry-0").dataset.state).toBe("active");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

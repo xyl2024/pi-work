@@ -1,5 +1,6 @@
 import type { ChatTimeline } from "./chat-timeline";
 import { extractMessageImages, extractMessageText, stripUserMessagePrefix } from "./message-content";
+import { parseSkillBlocks, parseSkillCommands } from "./skill-block";
 
 export const USER_MESSAGE_MINIMAP_MIN_ITEMS = 2;
 export const USER_MESSAGE_MINIMAP_PREVIEW_LIMIT = 80;
@@ -39,6 +40,17 @@ function summarizePreview(text: string): string {
   return `${collapsed.slice(0, USER_MESSAGE_MINIMAP_PREVIEW_LIMIT).trimEnd()}…`;
 }
 
+function summarizeUserMessageText(text: string): string {
+  const content = stripUserMessagePrefix(text).trimStart();
+  const blocks = parseSkillBlocks(content);
+  const commands = blocks ? null : parseSkillCommands(content);
+  const names = blocks?.skills.map((skill) => skill.name) ?? commands?.names ?? [];
+  if (names.length === 0) return summarizePreview(content);
+  const labels = names.map((name) => `skill:${name}`).join(" ");
+  const rest = blocks?.userMessage ?? commands?.userMessage;
+  return summarizePreview(rest ? `${labels} ${rest}` : labels);
+}
+
 export function projectUserMessageMinimapItems(
   timeline: ChatTimeline,
   entryIds: readonly string[],
@@ -48,7 +60,7 @@ export function projectUserMessageMinimapItems(
     const message = timeline.visibleMessages[visibleIndex];
     if (message.role !== "user") continue;
     const entryId = entryIds[timeline.sessionIndexOfVisible(visibleIndex) ?? -1] || `visible-${visibleIndex}`;
-    const text = summarizePreview(stripUserMessagePrefix(extractMessageText(message)));
+    const text = summarizeUserMessageText(extractMessageText(message));
     const turn = items.length + 1;
     const preview: UserMessageMinimapPreview = text
       ? { kind: "text", text }
@@ -64,17 +76,6 @@ export function formatUserMessageMinimapPreview(preview: UserMessageMinimapPrevi
   if (preview.kind === "text") return preview.text;
   if (preview.kind === "image") return t("Image message {turn}", { turn: preview.turn });
   return t("User message {turn}", { turn: preview.turn });
-}
-
-export type UserMessageMinimapJump = "highlight" | "jump";
-
-export interface UserMessageMinimapJumpInput {
-  readonly item: UserMessageMinimapItem;
-  readonly activeVisibleIndex: number | null;
-}
-
-export function decideUserMessageMinimapJump(input: UserMessageMinimapJumpInput): UserMessageMinimapJump {
-  return input.activeVisibleIndex === input.item.visibleIndex ? "highlight" : "jump";
 }
 
 export interface UserMessageMinimapOverflowInput {
@@ -151,8 +152,10 @@ export function resolveActiveUserMessageMinimapItem(
   const rows = [...reading.rows].sort((left, right) => left.visibleIndex - right.visibleIndex);
   const rendered = new Map(rows.map((row) => [row.visibleIndex, row]));
   const line = userMessageMinimapReadingLine(reading.clientHeight, reading.scrollTop);
+  let current: UserMessageMinimapItem | null = null;
   for (const item of items) {
-    if (estimateRowTop(item, rendered, rows) >= line) return item;
+    if (estimateRowTop(item, rendered, rows) > line) break;
+    current = item;
   }
-  return items[items.length - 1];
+  return current ?? items[0] ?? null;
 }

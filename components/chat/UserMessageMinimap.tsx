@@ -64,17 +64,13 @@ export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisib
     (item: UserMessageMinimapItem) => {
       onSelect(item);
       clearJumpingTimer();
-      if (item.visibleIndex === activeVisibleIndex) {
-        setJumpingId(null);
-        return;
-      }
       setJumpingId(item.id);
       jumpingTimerRef.current = setTimeout(() => {
         jumpingTimerRef.current = null;
         setJumpingId(null);
       }, HIGHLIGHT_DURATION_MS);
     },
-    [activeVisibleIndex, clearJumpingTimer, onSelect],
+    [clearJumpingTimer, onSelect],
   );
 
   const measureOverflow = useCallback(() => {
@@ -223,7 +219,10 @@ export function UserMessageMinimap({ items, ready, narrow, onSelect, activeVisib
                 }}
                 onBlur={() => setFocusedId((current) => (current === item.id ? null : current))}
                 onKeyDown={(event) => handleTickKeyDown(event, item, index)}
-                onClick={() => selectItem(item)}
+                onClick={(event) => {
+                  if (event.detail > 0) setFocusedId(null);
+                  selectItem(item);
+                }}
               />
             </Tooltip>
           ))}

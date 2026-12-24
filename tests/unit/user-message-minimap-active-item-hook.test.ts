@@ -133,13 +133,33 @@ afterEach(async () => {
 });
 
 describe("useUserMessageMinimapActiveItem", () => {
-  it("selects the item at the reading line once frames flush", async () => {
+  it("selects the item the reading line has reached once frames flush", async () => {
     expect(active).toBe(0);
 
     await scrollTo(900);
     await flushFrames();
 
-    expect(active).toBe(4);
+    expect(active).toBe(2);
+  });
+
+  it("starts listening to scrolls once the container is attached after the first render", async () => {
+    scrollContainerRef.current = null;
+    await render();
+    await flushFrames();
+
+    scrollTop = 900;
+    container.dispatchEvent(new Event("scroll"));
+    await flushFrames();
+    expect(active).toBe(0);
+
+    scrollContainerRef.current = container;
+    await render();
+    await flushFrames();
+    expect(active).toBe(2);
+
+    await scrollTo(0);
+    await flushFrames();
+    expect(active).toBe(0);
   });
 
   it("coalesces multiple scroll events into one animation frame", async () => {
@@ -148,19 +168,27 @@ describe("useUserMessageMinimapActiveItem", () => {
 
     expect(frames).toHaveLength(1);
     await flushFrames();
-    expect(active).toBe(4);
+    expect(active).toBe(2);
   });
 
-  it("stays on the item until the reading line reaches the following row", async () => {
+  it("keeps the previous item until the reading line reaches the following row top", async () => {
     await scrollTo(700);
     await flushFrames();
-    expect(active).toBe(2);
+    expect(active).toBe(0);
+
+    await scrollTo(803);
+    await flushFrames();
+    expect(active).toBe(0);
 
     await scrollTo(804);
     await flushFrames();
     expect(active).toBe(2);
 
-    await scrollTo(805);
+    await scrollTo(1703);
+    await flushFrames();
+    expect(active).toBe(2);
+
+    await scrollTo(1704);
     await flushFrames();
     expect(active).toBe(4);
   });
@@ -224,6 +252,6 @@ describe("useUserMessageMinimapActiveItem", () => {
     await scrollTo(900);
     await flushFrames();
 
-    expect(active).toBe(4);
+    expect(active).toBe(2);
   });
 });

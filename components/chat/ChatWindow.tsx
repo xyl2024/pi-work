@@ -73,11 +73,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useShellNarrowLayout } from "@/hooks/useShellNarrowLayout";
 import { UserMessageMinimap } from "./UserMessageMinimap";
 import { useUserMessageMinimapActiveItem } from "./chat-window/hooks/useUserMessageMinimapActiveItem";
-import {
-  decideUserMessageMinimapJump,
-  projectUserMessageMinimapItems,
-  type UserMessageMinimapItem,
-} from "@/lib/shared/user-message-minimap";
+import { projectUserMessageMinimapItems, type UserMessageMinimapItem } from "@/lib/shared/user-message-minimap";
 import { readAloudPlayer } from "@/lib/client/read-aloud-player";
 import { useToast } from "@/components/ui/Toast";
 import { useOptionalConfirm } from "../ui/ConfirmDialog";
@@ -890,18 +886,13 @@ function ChatWindowContent({
   const handleSelectUserMessageMinimapItem = useCallback(
     (item: UserMessageMinimapItem) => {
       pendingMinimapHighlightRef.current = null;
-      const action = decideUserMessageMinimapJump({ item, activeVisibleIndex: activeMinimapVisibleIndex });
-      if (action === "highlight") {
-        flashJumpHighlight(item.id);
-        return;
-      }
       if (revealVisibleIndex(item.visibleIndex)) {
         flashJumpHighlight(item.id);
         return;
       }
       pendingMinimapHighlightRef.current = item.id;
     },
-    [activeMinimapVisibleIndex, flashJumpHighlight, revealVisibleIndex],
+    [flashJumpHighlight, revealVisibleIndex],
   );
 
   useEffect(() => {
