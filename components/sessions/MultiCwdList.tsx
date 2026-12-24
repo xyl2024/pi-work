@@ -34,7 +34,7 @@ interface MultiCwdListProps {
   hasMoreWorkspaces: boolean;
   showFallbackLoadMore: boolean;
   workspaceLoadError: string | null;
-  expandedCwd: string | null;
+  collapsedCwds: ReadonlySet<string>;
   perCwdSessions: Record<string, CwdSessionsState>;
   selectedSessionId: string | null;
   activeSession?: SessionInfo | null;
@@ -60,7 +60,7 @@ export function MultiCwdList({
   hasMoreWorkspaces,
   showFallbackLoadMore,
   workspaceLoadError,
-  expandedCwd,
+  collapsedCwds,
   perCwdSessions,
   selectedSessionId,
   activeSession,
@@ -97,7 +97,7 @@ export function MultiCwdList({
       )}
 
       {workspaces.map((ws) => {
-        const expanded = expandedCwd === ws.cwd;
+        const expanded = !collapsedCwds.has(ws.cwd);
         const group = perCwdSessions[ws.cwd];
         const activeSessionInCwd = activeSession?.cwd === ws.cwd ? activeSession : null;
         const sessions = insertActiveSession(

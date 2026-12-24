@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CHAIN_LOAD_LIMIT,
+  SESSION_PAGE_SIZE_APPEND,
   SESSION_PAGE_SIZE_GROUPED,
   SIDEBAR_LOAD_MORE_THRESHOLD_PX,
   WORKSPACE_PAGE_SIZE,
@@ -21,9 +22,10 @@ interface Row {
 const keyOf = (row: Row) => row.id;
 
 describe("page-size constants", () => {
-  it("pages workspace groups by 5 and sessions by 6", () => {
+  it("pages workspace groups by 5, sessions by 6, and appends 3", () => {
     expect(WORKSPACE_PAGE_SIZE).toBe(5);
     expect(SESSION_PAGE_SIZE_GROUPED).toBe(6);
+    expect(SESSION_PAGE_SIZE_APPEND).toBe(3);
   });
 
   it("caps chained loads at 3 and prefetches 200px early", () => {

@@ -4,6 +4,8 @@ export const WORKSPACE_PAGE_SIZE = 5;
 
 export const SESSION_PAGE_SIZE_GROUPED = 6;
 
+export const SESSION_PAGE_SIZE_APPEND = 3;
+
 export const CHAIN_LOAD_LIMIT = 3;
 
 export const SIDEBAR_LOAD_MORE_THRESHOLD_PX = 200;

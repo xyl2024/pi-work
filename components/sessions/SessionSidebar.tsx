@@ -32,6 +32,7 @@ import {
   type SessionListSource,
 } from "@/lib/client/session-list-source";
 import {
+  SESSION_PAGE_SIZE_APPEND,
   SESSION_PAGE_SIZE_GROUPED,
   SIDEBAR_LOAD_MORE_THRESHOLD_PX,
   WORKSPACE_PAGE_SIZE,
@@ -360,7 +361,7 @@ export function SessionSidebar({
   const [loadingMoreWorkspaces, setLoadingMoreWorkspaces] = useState(false);
   const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
   const [perCwdSessions, setPerCwdSessions] = useState<Record<string, CwdSessionsState>>({});
-  const [expandedCwd, setExpandedCwd] = useState<string | null>(null);
+  const [collapsedCwds, setCollapsedCwds] = useState<ReadonlySet<string>>(() => new Set());
   const assistantActive = assistantActiveProp ?? false;
   const assistantCwd = assistantCwdProp ?? null;
   const explorerCwd = explorer ? (explorerCwdOverride ?? (assistantActive ? assistantCwd : selectedCwdProp)) : null;
@@ -414,7 +415,12 @@ export function SessionSidebar({
 
   useEffect(() => {
     if (!activeCwd) return;
-    setExpandedCwd((prev) => (prev === activeCwd ? prev : activeCwd));
+    setCollapsedCwds((prev) => {
+      if (!prev.has(activeCwd)) return prev;
+      const next = new Set(prev);
+      next.delete(activeCwd);
+      return next;
+    });
   }, [activeCwd]);
 
   const fetchWorkspaces = useCallback(
@@ -558,7 +564,12 @@ export function SessionSidebar({
     const cwd = selectedSession?.cwd;
     if (!cwd) return;
 
-    setExpandedCwd((prev) => (prev === cwd ? prev : cwd));
+    setCollapsedCwds((prev) => {
+      if (!prev.has(cwd)) return prev;
+      const next = new Set(prev);
+      next.delete(cwd);
+      return next;
+    });
     void fetchCwdSessions(cwd, null, "reset");
 
     const frame = requestAnimationFrame(() => {
@@ -608,13 +619,13 @@ export function SessionSidebar({
   useEffect(() => {
     for (const ws of workspaces) {
       if (initializedCwdsRef.current.has(ws.cwd)) continue;
-      if (expandedCwd !== ws.cwd) continue;
+      if (collapsedCwds.has(ws.cwd)) continue;
       const state = perCwdSessions[ws.cwd];
       if (state && (state.sessions.length > 0 || state.loading)) continue;
       initializedCwdsRef.current.add(ws.cwd);
       void fetchCwdSessions(ws.cwd, null, "reset");
     }
-  }, [workspaces, expandedCwd, perCwdSessions, fetchCwdSessions]);
+  }, [workspaces, collapsedCwds, perCwdSessions, fetchCwdSessions]);
 
   useEffect(() => {
     if (runningById.size === 0) return;
@@ -735,7 +746,12 @@ export function SessionSidebar({
   }, [todaySessions, today, runningById, selectedCwdProp]);
 
   const toggleExpandCwd = useCallback((cwd: string) => {
-    setExpandedCwd((prev) => (prev === cwd ? null : cwd));
+    setCollapsedCwds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cwd)) next.delete(cwd);
+      else next.add(cwd);
+      return next;
+    });
   }, []);
 
   const handleToggleExpand = useCallback(
@@ -749,7 +765,7 @@ export function SessionSidebar({
     (cwd: string) => {
       const state = perCwdSessions[cwd];
       if (!state?.cursor || state.loadingMore) return;
-      void fetchCwdSessions(cwd, state.cursor, "append");
+      void fetchCwdSessions(cwd, state.cursor, "append", SESSION_PAGE_SIZE_APPEND);
     },
     [perCwdSessions, fetchCwdSessions],
   );
@@ -841,7 +857,7 @@ export function SessionSidebar({
     loadingMoreWorkspaces,
     orderedWorkspaces.length,
     hasMoreWorkspaces,
-    expandedCwd,
+    collapsedCwds,
     evaluateChainLoad,
   ]);
 
@@ -1124,7 +1140,7 @@ export function SessionSidebar({
               hasMoreWorkspaces={!todayOnly && hasMoreWorkspaces}
               showFallbackLoadMore={!todayOnly && showFallbackLoadMore}
               workspaceLoadError={workspaceLoadError}
-              expandedCwd={expandedCwd}
+              collapsedCwds={collapsedCwds}
               perCwdSessions={todayOnly ? todayView.groups : perCwdSessions}
               selectedSessionId={selectedSessionId}
               activeSession={
