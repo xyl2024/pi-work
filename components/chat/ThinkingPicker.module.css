@@ -1,0 +1,122 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(280px, calc(100vw - 16px));
+  padding: 12px 14px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--elevation-prominent);
+  font-family: var(--font-sans);
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.label {
+  font-size: var(--fs-12);
+  color: var(--text-muted);
+}
+.value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  transition: color var(--dur-base) var(--ease-standard);
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-11);
+  color: var(--text-dim);
+}
+.track {
+  position: relative;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: none;
+}
+.track[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+.track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+.fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: color-mix(in srgb, var(--level-color) 30%, transparent);
+  pointer-events: none;
+  transition:
+    width var(--dur-base) var(--ease-standard),
+    opacity var(--dur-base) var(--ease-standard);
+}
+.matrix {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  pointer-events: none;
+}
+.matrix canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.knob {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  box-shadow:
+    var(--elevation-2),
+    0 0 0 1px color-mix(in srgb, var(--level-color) 45%, transparent);
+  pointer-events: none;
+  scale: 1;
+  transition:
+    left var(--dur-base) var(--ease-standard),
+    scale var(--dur-base) var(--ease-standard),
+    background-color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard);
+}
+.track[data-apex] .fill {
+  opacity: 0;
+}
+.track[data-apex] .knob {
+  background: color-mix(in srgb, var(--level-color) 22%, var(--bg-elevated));
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--level-color) 80%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--level-color) 35%, transparent);
+}
+.track[data-dragging="true"] .fill {
+  transition: none;
+}
+.track[data-dragging="true"] .knob {
+  scale: 1.1;
+  transition:
+    scale var(--dur-base) var(--ease-standard),
+    background-color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard);
+}

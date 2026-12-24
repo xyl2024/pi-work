@@ -7,7 +7,6 @@ export interface ToolbarLayout {
   modelLabelWidth: number | null;
   cwdLabelVisible: boolean;
   contextBarCompact: boolean;
-  thinkingLabelVisible: boolean;
   buttonGap: number;
   collapsed: CollapsedToolbarItem[];
 }
@@ -25,7 +24,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: false,
-    thinkingLabelVisible: true,
     buttonGap: 6,
     collapsed: [],
   },
@@ -33,7 +31,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    thinkingLabelVisible: true,
     buttonGap: 6,
     collapsed: [],
   },
@@ -41,15 +38,13 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
-    collapsed: [],
+    collapsed: ["thinking"],
   },
   3: {
     modelLabelWidth: 220,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: ["thinking"],
   },
@@ -57,7 +52,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 160,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: ["thinking"],
   },
@@ -65,7 +59,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: 120,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: ["thinking"],
   },
@@ -73,7 +66,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: null,
     cwdLabelVisible: true,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: ["thinking"],
   },
@@ -81,7 +73,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: null,
     cwdLabelVisible: false,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: ["thinking"],
   },
@@ -89,7 +80,6 @@ const TIER_SPECS: Record<ToolbarTier, TierSpec> = {
     modelLabelWidth: null,
     cwdLabelVisible: false,
     contextBarCompact: true,
-    thinkingLabelVisible: false,
     buttonGap: 2,
     collapsed: ["thinking", "cwd"],
   },

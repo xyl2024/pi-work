@@ -8,7 +8,7 @@ import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./chat-input/metrics";
 export interface CollapsedMenuEntry {
   key: string;
   label: string;
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   onClick: () => void;
 }
 
@@ -123,7 +123,7 @@ export function MoreMenu({ collapsedItems }: MoreMenuProps) {
   );
 }
 
-function MenuRow({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+function MenuRow({ icon, label, onClick }: { icon?: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button
       data-hit
@@ -154,7 +154,9 @@ function MenuRow({ icon, label, onClick }: { icon: React.ReactNode; label: strin
         e.currentTarget.style.color = "var(--text-muted)";
       }}
     >
-      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{icon}</span>
+      {icon != null && (
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{icon}</span>
+      )}
       {label}
     </button>
   );

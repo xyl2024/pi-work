@@ -11,7 +11,6 @@ import { ModelPickerModal } from "../ModelPickerModal";
 import {
   ThinkingPicker,
   THINKING_LEVEL_COLOR,
-  ThinkingIcon,
   availableThinkingLevelsOf,
   nextThinkingLevel,
   type ThinkingLevel,
@@ -184,7 +183,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
   const showModelName = layout.modelLabelWidth !== null;
   const showCwdName = layout.cwdLabelVisible;
   const compactContext = layout.contextBarCompact;
-  const showThinkingLabel = layout.thinkingLabelVisible;
   const thinkingCollapsed = layout.collapsed.includes("thinking");
   const [collapsedCwdOpen, setCollapsedCwdOpen] = useState(false);
   const cwdCollapsed = layout.collapsed.includes("cwd");
@@ -199,11 +197,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
       entries.push({
         key: "thinking",
         label: `${t("Thinking level")} · ${currentThinkingDisplay}`,
-        icon: (
-          <span style={{ display: "flex", color: THINKING_LEVEL_COLOR[currentThinkingLevel] }}>
-            <ThinkingIcon />
-          </span>
-        ),
         onClick: () => {
           const next = nextThinkingLevel(currentThinkingLevel, availableLevels);
           if (next) onThinkingLevelChange(next);
@@ -332,10 +325,8 @@ export function BottomToolbar(props: BottomToolbarProps) {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 6,
               height: chatInputMetrics.toolbarButton,
-              padding: showThinkingLabel ? chatInputMetrics.toolbarLabelPadding : 0,
-              width: showThinkingLabel ? undefined : chatInputMetrics.toolbarButton,
+              padding: chatInputMetrics.toolbarLabelPadding,
               flexShrink: 0,
               fontSize: chatInputMetrics.font,
               color: THINKING_LEVEL_COLOR[currentThinkingLevel],
@@ -347,8 +338,7 @@ export function BottomToolbar(props: BottomToolbarProps) {
             }}
             aria-label={`${t("Thinking level")}: ${currentThinkingDisplay}`}
           >
-            <ThinkingIcon />
-            {showThinkingLabel && currentThinkingDisplay}
+            {currentThinkingDisplay}
           </span>
         )}
         {!isStreaming && onThinkingLevelChange && !thinkingCollapsed && (
@@ -357,7 +347,6 @@ export function BottomToolbar(props: BottomToolbarProps) {
             onThinkingLevelChange={onThinkingLevelChange}
             availableThinkingLevels={availableThinkingLevels}
             thinkingLevelMap={thinkingLevelMap}
-            labelVisible={showThinkingLabel}
           />
         )}
         {showNotifyPicker && onNotifyChannelChange && (
