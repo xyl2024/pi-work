@@ -1048,6 +1048,12 @@ code {
   color: var(--text-muted);
   padding: 2px 8px 6px 28px;
 }
+.thinking-expanded {
+  max-height: min(400px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
 .thinking-expanded > *:first-child {
   margin-top: 0 !important;
 }
