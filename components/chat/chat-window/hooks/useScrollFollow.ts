@@ -18,6 +18,8 @@ const VIEWPORT_RESIZE_SETTLE_MS = 150;
 
 export interface UseScrollFollowOptions {
   isActive: boolean;
+  ready: boolean;
+  sessionKey: string | null;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   pausedRef: RefObject<boolean>;
   messageCount: number;
@@ -85,6 +87,8 @@ interface ScrollFollowView {
 
 export function useScrollFollow({
   isActive,
+  ready,
+  sessionKey,
   scrollContainerRef,
   pausedRef,
   messageCount,
@@ -102,7 +106,10 @@ export function useScrollFollow({
   const animationTimerRef = useRef<number | null>(null);
   const readerTimerRef = useRef<number | null>(null);
   const entryTimerRef = useRef<number | null>(null);
+  const entrySessionRef = useRef<string | null | undefined>(undefined);
+  const entrySessionInitializedRef = useRef(false);
   const applyRef = useRef<(result: ScrollFollowResult) => void>(() => {});
+  const runEntryRef = useRef<() => void>(() => {});
   const touchStartYRef = useRef<number | null>(null);
   const touchActiveRef = useRef(false);
   const viewportResizingRef = useRef(false);
@@ -185,20 +192,73 @@ export function useScrollFollow({
     [clearAnimationTimer, clearReaderTimer],
   );
 
-  useEffect(() => {
+  const runEntry = useCallback(() => {
+    if (entrySessionRef.current !== sessionKey) {
+      const sessionChanged = entrySessionInitializedRef.current;
+      entrySessionInitializedRef.current = true;
+      entrySessionRef.current = sessionKey;
+      if (sessionChanged) {
+        controller.reset();
+        initialScrollDoneRef.current = false;
+        if (entryTimerRef.current !== null) window.clearTimeout(entryTimerRef.current);
+        entryTimerRef.current = null;
+        clearAnimationTimer();
+        clearReaderTimer();
+        touchStartYRef.current = null;
+        touchActiveRef.current = false;
+      }
+    }
+    const metrics = readMetrics();
     const decision = decideEntryScroll({
       messageCount,
       pendingScrollToBottom: pendingScrollToBottomRef.current,
       initialScrollDone: initialScrollDoneRef.current,
     });
+    if (!metrics || metrics.clientHeight === 0) {
+      apply(controller.observeLayout(metrics));
+      return;
+    }
     pendingScrollToBottomRef.current = decision.pendingScrollToBottom;
     initialScrollDoneRef.current = decision.initialScrollDone;
     if (decision.command === "toBottomInstant") {
-      apply(controller.handleEntry(readMetrics(), decision.followBottom));
+      apply(controller.handleEntry(metrics, decision.followBottom));
       return;
     }
-    apply(controller.observeLayout(readMetrics()));
-  }, [apply, controller, initialScrollDoneRef, messageCount, pendingScrollToBottomRef, readMetrics]);
+    apply(controller.observeLayout(metrics));
+  }, [
+    apply,
+    clearAnimationTimer,
+    clearReaderTimer,
+    controller,
+    initialScrollDoneRef,
+    messageCount,
+    pendingScrollToBottomRef,
+    readMetrics,
+    sessionKey,
+  ]);
+  runEntryRef.current = runEntry;
+
+  useEffect(() => {
+    if (!ready) {
+      apply(controller.observeLayout(readMetrics()));
+      return;
+    }
+    runEntry();
+  }, [apply, controller, isActive, readMetrics, ready, runEntry]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const container = scrollContainerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (initialScrollDoneRef.current && !pendingScrollToBottomRef.current) return;
+      const metrics = readMetrics();
+      if (!metrics || metrics.clientHeight === 0) return;
+      runEntryRef.current();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [initialScrollDoneRef, pendingScrollToBottomRef, readMetrics, ready, scrollContainerRef, sessionKey]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

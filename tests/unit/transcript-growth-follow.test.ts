@@ -181,6 +181,23 @@ describe("transcript growth follow", () => {
     expect(increases).toEqual([65]);
   });
 
+  it("extends the settle window whenever the content keeps growing", async () => {
+    layout.active = false;
+    await render();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, TRANSCRIPT_GROWTH_SETTLE_GRACE_MS - 200));
+    });
+    layout.contentHeight = 360;
+    await emitResize();
+    expect(increases).toEqual([60]);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, TRANSCRIPT_GROWTH_SETTLE_GRACE_MS - 200));
+    });
+    layout.contentHeight = 420;
+    await emitResize();
+    expect(increases).toEqual([60, 60]);
+  });
+
   it("stops observing once the settle growth had time to land", async () => {
     layout.active = false;
     await render();

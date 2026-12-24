@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
-export const TRANSCRIPT_GROWTH_SETTLE_GRACE_MS = 500;
+export const TRANSCRIPT_GROWTH_SETTLE_GRACE_MS = 1500;
 
 export interface UseTranscriptGrowthFollowOptions {
   active: boolean;
@@ -28,6 +28,22 @@ export function useTranscriptGrowthFollow({
   const observerRef = useRef<ResizeObserver | null>(null);
   const observedContentRef = useRef<Element | null>(null);
   const observedUserMessageRef = useRef<Element | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  const clearSettleTimer = useCallback(() => {
+    if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = null;
+  }, []);
+
+  const scheduleSettleStop = useCallback(() => {
+    clearSettleTimer();
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      setSettling(false);
+    }, TRANSCRIPT_GROWTH_SETTLE_GRACE_MS);
+  }, [clearSettleTimer]);
 
   const sample = useCallback(() => {
     const transcript = transcriptRef.current;
@@ -40,9 +56,10 @@ export function useTranscriptGrowthFollow({
     const userMessageGrew = userMessageHeight > userMessageHeightRef.current;
     userMessageHeightRef.current = userMessageHeight;
     if (heightDelta <= 0) return;
+    if (!activeRef.current) scheduleSettleStop();
     if (userMessageGrew) onUserMessageGrowth();
     else onHeightIncrease(heightDelta);
-  }, [contentRef, onHeightIncrease, onUserMessageGrowth, transcriptRef, userMessageRef]);
+  }, [contentRef, onHeightIncrease, onUserMessageGrowth, scheduleSettleStop, transcriptRef, userMessageRef]);
 
   const bind = useCallback(() => {
     const observer = observerRef.current;
@@ -69,13 +86,14 @@ export function useTranscriptGrowthFollow({
 
   useEffect(() => {
     if (active) {
+      clearSettleTimer();
       setSettling(false);
       return;
     }
     setSettling(true);
-    const timer = window.setTimeout(() => setSettling(false), TRANSCRIPT_GROWTH_SETTLE_GRACE_MS);
-    return () => window.clearTimeout(timer);
-  }, [active]);
+    scheduleSettleStop();
+    return clearSettleTimer;
+  }, [active, clearSettleTimer, scheduleSettleStop]);
 
   useEffect(() => {
     if (!observing || typeof ResizeObserver === "undefined") return;

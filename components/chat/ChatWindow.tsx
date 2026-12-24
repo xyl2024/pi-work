@@ -474,7 +474,9 @@ function ChatWindowContent({
   const userScrolledUpRef = useRef(false);
   const initialScrollDoneRef = useRef(false);
   const scrollFollow = useScrollFollow({
-    isActive,
+    isActive: isActive && foreground,
+    ready: !loading && !error,
+    sessionKey: currentSessionId,
     scrollContainerRef,
     pausedRef: userScrolledUpRef,
     messageCount: messages.length,

@@ -79,6 +79,7 @@ export class ScrollFollow {
   private atTop = true;
   private canScroll = false;
   private lastTop: number | null = null;
+  private instantFloor: number | null = null;
 
   constructor(initialFollowing = true) {
     this.following = initialFollowing;
@@ -106,6 +107,17 @@ export class ScrollFollow {
     };
   }
 
+  reset(): ScrollFollowResult {
+    this.following = true;
+    this.target = null;
+    this.readerPending = false;
+    this.atTop = true;
+    this.canScroll = false;
+    this.lastTop = null;
+    this.instantFloor = null;
+    return this.result();
+  }
+
   private result(command: ScrollCommand = "none"): ScrollFollowResult {
     return { state: this.snapshot(), command };
   }
@@ -126,6 +138,14 @@ export class ScrollFollow {
     if (viewportResizing) return this.result();
     const floor = scrollFloor(metrics);
     const top = metrics.scrollTop;
+    if (this.instantFloor !== null) {
+      const expected = this.instantFloor;
+      this.instantFloor = null;
+      if (!this.readerPending && top >= expected - ARRIVAL_TOLERANCE_PX) {
+        this.lastTop = top;
+        return this.result();
+      }
+    }
     if (this.target !== null) {
       const target = clamp(this.target, 0, floor);
       if (Math.abs(top - target) <= ARRIVAL_TOLERANCE_PX) {
@@ -160,6 +180,7 @@ export class ScrollFollow {
   handleWheel(deltaY: number, metrics: ScrollMetrics | null = null): ScrollFollowResult {
     const interrupted = this.target !== null;
     this.target = null;
+    this.instantFloor = null;
     if (metrics) {
       this.updateLayout(metrics);
       this.lastTop = metrics.scrollTop;
@@ -174,6 +195,7 @@ export class ScrollFollow {
   handleReaderUp(metrics: ScrollMetrics | null = null): ScrollFollowResult {
     const interrupted = this.target !== null;
     this.target = null;
+    this.instantFloor = null;
     this.readerPending = true;
     this.following = false;
     if (metrics) {
@@ -186,6 +208,7 @@ export class ScrollFollow {
   handlePause(metrics: ScrollMetrics | null = null): ScrollFollowResult {
     const interrupted = this.target !== null;
     this.target = null;
+    this.instantFloor = null;
     this.readerPending = false;
     this.following = false;
     if (metrics) {
@@ -210,7 +233,10 @@ export class ScrollFollow {
       this.target = floor;
       return this.result("toBottomSmooth");
     }
-    if (isNearBottom(metrics)) return this.result("toBottomInstant");
+    if (isNearBottom(metrics)) {
+      this.instantFloor = floor;
+      return this.result("toBottomInstant");
+    }
     this.target = floor;
     return this.result("toBottomSmooth");
   }
@@ -218,6 +244,7 @@ export class ScrollFollow {
   handleToTop(metrics: ScrollMetrics | null): ScrollFollowResult {
     const interrupted = this.target !== null;
     this.target = null;
+    this.instantFloor = null;
     this.readerPending = false;
     this.following = false;
     if (!metrics) return this.result(interrupted ? "cancelSmooth" : "none");
@@ -242,6 +269,7 @@ export class ScrollFollow {
       return this.result();
     }
     this.lastTop = metrics.scrollTop;
+    this.instantFloor = floor;
     return this.result("toBottomInstant");
   }
 
@@ -251,6 +279,7 @@ export class ScrollFollow {
     if (!heightChanged || !this.following || this.readerPending) return this.result();
     this.target = null;
     this.lastTop = metrics.scrollTop;
+    this.instantFloor = scrollFloor(metrics);
     return this.result("toBottomInstant");
   }
 
@@ -279,6 +308,7 @@ export class ScrollFollow {
 
   handleExplicitScroll(metrics: ScrollMetrics | null): ScrollFollowResult {
     this.target = null;
+    this.instantFloor = null;
     this.readerPending = false;
     if (!metrics) return this.result();
     this.updateLayout(metrics);
@@ -294,6 +324,7 @@ export class ScrollFollow {
     if (metrics) {
       this.updateLayout(metrics);
       this.lastTop = metrics.scrollTop;
+      this.instantFloor = scrollFloor(metrics);
     }
     return this.result("toBottomInstant");
   }

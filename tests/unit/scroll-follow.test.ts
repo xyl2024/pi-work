@@ -282,6 +282,35 @@ describe("ScrollFollow", () => {
     expect(sent.state).toMatchObject({ following: true, animating: false, readerPending: false });
   });
 
+  it("returns to the initial following state when the session resets it", () => {
+    const follow = new ScrollFollow();
+    follow.handleReaderUp(atDistance(400));
+    expect(follow.snapshot()).toMatchObject({ following: false, readerPending: true, atTop: false, canScroll: true });
+    const reset = follow.reset();
+    expect(reset).toEqual({
+      state: { following: true, atTop: true, canScroll: false, animating: false, readerPending: false },
+      command: "none",
+    });
+  });
+
+  it("keeps following when the landing scroll event samples grown content", () => {
+    const follow = new ScrollFollow();
+    const entry = follow.handleEntry(metrics(0), false);
+    expect(entry.command).toBe("toBottomInstant");
+    const grown = follow.handleScroll(metrics(4400, 5120, 600));
+    expect(grown.state.following).toBe(true);
+    const growth = follow.handleHeightIncrease(120, metrics(4400, 5120, 600), true);
+    expect(growth.command).toBe("toBottomInstant");
+    expect(growth.state.following).toBe(true);
+  });
+
+  it("still pauses when a reader scrolls up before the landing scroll event", () => {
+    const follow = new ScrollFollow();
+    follow.handleEntry(metrics(0), false);
+    const scrolledUp = follow.handleScroll(metrics(4000, 5000, 600));
+    expect(scrolledUp.state.following).toBe(false);
+  });
+
   it("preserves follow intent for the first-entry landing", () => {
     const follow = new ScrollFollow(false);
     const first = follow.handleEntry(atDistance(0), false);

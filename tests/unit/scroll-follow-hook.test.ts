@@ -21,6 +21,9 @@ const scrollContainerRef = { current: null as HTMLDivElement | null };
 const pausedRef = { current: false };
 const pendingScrollToBottomRef = { current: false };
 const initialScrollDoneRef = { current: true };
+let ready = true;
+let sessionKey: string | null = "s1";
+let messageCount = 4;
 
 function floor(): number {
   return Math.max(0, scrollHeight - clientHeight);
@@ -38,9 +41,11 @@ function setMetrics(height: number, top: number): void {
 function Harness() {
   const result = useScrollFollow({
     isActive: true,
+    ready,
+    sessionKey,
     scrollContainerRef,
     pausedRef,
-    messageCount: 4,
+    messageCount,
     pendingScrollToBottomRef,
     initialScrollDoneRef,
   });
@@ -65,6 +70,9 @@ beforeEach(async () => {
   pausedRef.current = false;
   pendingScrollToBottomRef.current = false;
   initialScrollDoneRef.current = true;
+  ready = true;
+  sessionKey = "s1";
+  messageCount = 4;
   scrollContainer = document.createElement("div");
   Object.defineProperty(scrollContainer, "scrollHeight", { configurable: true, get: () => scrollHeight });
   Object.defineProperty(scrollContainer, "clientHeight", { configurable: true, get: () => clientHeight });
@@ -168,5 +176,56 @@ describe("useScrollFollow", () => {
     expect(calls[calls.length - 1]).toEqual({ top: 5160, behavior: "instant" });
     expect(scrollTop).toBe(4560);
     expect(follow.showToBottom).toBe(false);
+  });
+  it("lands a newly selected session at the bottom even after the first one was scrolled", async () => {
+    await act(async () => {
+      setMetrics(5000, 4000);
+      follow.handlePause();
+    });
+    expect(follow.showToBottom).toBe(true);
+    calls = [];
+    initialScrollDoneRef.current = true;
+    sessionKey = "s2";
+
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    await flush();
+
+    expect(calls).toEqual([{ top: 5000, behavior: "instant" }]);
+    expect(initialScrollDoneRef.current).toBe(true);
+    expect(follow.showToBottom).toBe(false);
+    expect(pausedRef.current).toBe(false);
+  });
+
+  it("defers the first-entry landing until the transcript is ready and laid out", async () => {
+    initialScrollDoneRef.current = false;
+    ready = false;
+    calls = [];
+
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    await flush();
+    expect(calls).toEqual([]);
+    expect(initialScrollDoneRef.current).toBe(false);
+
+    clientHeight = 0;
+    ready = true;
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    await flush();
+    expect(calls).toEqual([]);
+    expect(initialScrollDoneRef.current).toBe(false);
+
+    clientHeight = 600;
+    messageCount = 5;
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    await flush();
+    expect(calls).toEqual([{ top: 5000, behavior: "instant" }]);
+    expect(initialScrollDoneRef.current).toBe(true);
   });
 });
