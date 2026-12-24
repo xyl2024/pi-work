@@ -180,6 +180,8 @@ function TextBlock({
   );
 }
 
+const THINKING_FOLLOW_END_SLACK_PX = 24;
+
 function ThinkingBlock({
   block,
   keywords,
@@ -217,6 +219,22 @@ function ThinkingBlock({
     });
   };
   const thinkingPreview = useMemo(() => block.thinking.replace(/\s+/g, " ").trim(), [block.thinking]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const followEndRef = useRef(true);
+  useEffect(() => {
+    if (!expanded) {
+      followEndRef.current = true;
+      return;
+    }
+    const panel = panelRef.current;
+    if (!panel || !isStreaming || !followEndRef.current) return;
+    panel.scrollTop = panel.scrollHeight;
+  }, [block.thinking, isStreaming, expanded]);
+  const handlePanelScroll = () => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    followEndRef.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight <= THINKING_FOLLOW_END_SLACK_PX;
+  };
   const runtime = useMarkdownRuntimeValue(isStreaming, onImageClick, cwd);
   const text = highlightTextAsHtml(block.thinking, keywords, isSearchMatch);
   const source = isStreaming ? closeOpenFence(text) : text;
@@ -235,7 +253,12 @@ function ThinkingBlock({
       rowClassName="thinking-header"
       panel={
         <MarkdownRuntimeProvider value={runtime}>
-          <div className="thinking-expanded markdown-body">
+          <div
+            ref={panelRef}
+            className="thinking-expanded markdown-body"
+            data-scroll-inset
+            onScroll={handlePanelScroll}
+          >
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
               {source}
             </ReactMarkdown>

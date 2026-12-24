@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { chatInputMetrics, TOOLBAR_ICON_STROKE } from "./chat-input/metrics";
+import { PopoverPortal, useDismissableLayer } from "@/components/ui/popover";
+import { chatInputMetrics } from "./chat-input/metrics";
+import { ThinkingApexField } from "./ThinkingApexField";
+import styles from "./ThinkingPicker.module.css";
 
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
@@ -18,26 +21,7 @@ export const THINKING_LEVEL_COLOR: Record<ThinkingLevel, string> = {
 };
 
 const WHEEL_THROTTLE_MS = 150;
-
-export function ThinkingIcon({ size = chatInputMetrics.toolbarIcon }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={TOOLBAR_ICON_STROKE}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-    >
-      <path d="M9.5 2A5.5 5.5 0 0 0 4 7.5c0 1.7.78 3.21 2 4.21V14a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2.29c1.22-1 2-2.51 2-4.21A5.5 5.5 0 0 0 9.5 2z" />
-      <line x1="7" y1="18" x2="12" y2="18" />
-      <line x1="8" y1="21" x2="11" y2="21" />
-    </svg>
-  );
-}
+const KNOB_WIDTH_PX = 16;
 
 export function nextThinkingLevel(
   current: ThinkingLevel,
@@ -55,18 +39,144 @@ export function availableThinkingLevelsOf(available: readonly string[] | null | 
   return THINKING_LEVELS.filter((lvl) => (available ? available.includes(lvl) : true));
 }
 
+function levelRatio(index: number, count: number): number {
+  if (count === 0) return 0;
+  if (count === 1) return 1;
+  return Math.min(count - 1, Math.max(0, index)) / (count - 1);
+}
+
+function railPosition(ratio: number): string {
+  return `calc(${ratio.toFixed(4)} * (100% - ${KNOB_WIDTH_PX}px))`;
+}
+
+function fillWidth(ratio: number): string {
+  return `calc(${ratio.toFixed(4)} * (100% - ${KNOB_WIDTH_PX}px) + ${KNOB_WIDTH_PX / 2}px)`;
+}
+
+export function ThinkingSlider({
+  steps,
+  activeIndex,
+  color,
+  valueText,
+  ariaLabel,
+  onPick,
+}: {
+  steps: readonly ThinkingLevel[];
+  activeIndex: number;
+  color: string;
+  valueText: string;
+  ariaLabel: string;
+  onPick: (level: ThinkingLevel) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [dragRatio, setDragRatio] = useState<number | null>(null);
+  const count = steps.length;
+  const ratio = dragRatio ?? levelRatio(activeIndex, count);
+
+  const ratioAt = (clientX: number): number => {
+    const track = trackRef.current;
+    if (!track || count === 0) return 0;
+    const rect = track.getBoundingClientRect();
+    const span = rect.width - KNOB_WIDTH_PX;
+    if (span <= 0) return levelRatio(activeIndex, count);
+    return Math.min(1, Math.max(0, (clientX - rect.left - KNOB_WIDTH_PX / 2) / span));
+  };
+
+  const indexAt = (value: number): number => {
+    if (count < 2) return 0;
+    return Math.min(count - 1, Math.max(0, Math.round(value * (count - 1))));
+  };
+
+  const pickIndex = (next: number) => {
+    if (next < 0 || next >= count || next === activeIndex) return;
+    const level = steps[next];
+    if (level) onPick(level);
+  };
+
+  const liveIndex = dragRatio === null ? activeIndex : indexAt(dragRatio);
+  const apex = count > 1 && liveIndex === count - 1;
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || count === 0) return;
+    event.preventDefault();
+    event.currentTarget.focus();
+    if (typeof event.currentTarget.setPointerCapture === "function") {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    setDragRatio(ratioAt(event.clientX));
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRatio === null) return;
+    setDragRatio(ratioAt(event.clientX));
+  };
+
+  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRatio === null) return;
+    const next = indexAt(ratioAt(event.clientX));
+    setDragRatio(null);
+    pickIndex(next);
+  };
+
+  const handlePointerCancel = () => setDragRatio(null);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (count === 0) return;
+    const base = activeIndex < 0 ? 0 : activeIndex;
+    let next = base;
+    if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = Math.max(0, base - 1);
+    else if (event.key === "ArrowRight" || event.key === "ArrowUp") next = Math.min(count - 1, base + 1);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = count - 1;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    pickIndex(next);
+  };
+
+  return (
+    <div
+      ref={trackRef}
+      role="slider"
+      tabIndex={count > 0 ? 0 : -1}
+      aria-label={ariaLabel}
+      aria-orientation="horizontal"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(0, count - 1)}
+      aria-valuenow={count > 0 && activeIndex >= 0 ? activeIndex : undefined}
+      aria-valuetext={valueText}
+      aria-disabled={count === 0 ? true : undefined}
+      className={styles.track}
+      data-dragging={dragRatio !== null ? "true" : undefined}
+      data-apex={apex ? "" : undefined}
+      style={{ "--level-color": color } as CSSProperties}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onKeyDown={handleKeyDown}
+    >
+      <div className={styles.fill} style={{ width: count === 0 ? 0 : fillWidth(ratio) }} />
+      {apex && (
+        <div className={styles.matrix}>
+          <ThinkingApexField accent={color} />
+        </div>
+      )}
+      <div className={styles.knob} style={{ left: railPosition(count === 0 ? 0 : ratio) }} />
+    </div>
+  );
+}
+
 export function ThinkingPicker({
   thinkingLevel,
   onThinkingLevelChange,
   availableThinkingLevels,
   thinkingLevelMap,
-  labelVisible = true,
 }: {
   thinkingLevel: ThinkingLevel | undefined;
   onThinkingLevelChange: (level: ThinkingLevel) => void;
   availableThinkingLevels?: string[] | null;
   thinkingLevelMap?: Record<string, string | null> | null;
-  labelVisible?: boolean;
 }) {
   const { t } = useI18n();
 
@@ -78,6 +188,18 @@ export function ThinkingPicker({
     () => availableThinkingLevelsOf(availableThinkingLevels),
     [availableThinkingLevels],
   );
+
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const dismiss = useCallback(() => setOpen(false), []);
+  useDismissableLayer({
+    enabled: open,
+    containerRef: triggerRef,
+    contentRef: cardRef,
+    triggerRef,
+    onDismiss: dismiss,
+  });
 
   const cycleTo = (direction: 1 | -1) => {
     const next = nextThinkingLevel(currentLevel, availableLevels, direction);
@@ -105,47 +227,78 @@ export function ThinkingPicker({
     }
   }, [currentDisplay]);
 
+  const levelColor = THINKING_LEVEL_COLOR[currentLevel];
+
   return (
-    <button
-      data-hit
-      data-hit-surface
-      type="button"
-      onClick={() => cycleTo(1)}
-      onWheel={handleWheel}
-      aria-label={t("Thinking level: {level}. Click or scroll to cycle.", { level: currentDisplay })}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: chatInputMetrics.groupGap + 4,
-        height: chatInputMetrics.toolbarButton,
-        padding: labelVisible ? chatInputMetrics.toolbarLabelPadding : 0,
-        flexShrink: 0,
-        width: labelVisible ? undefined : chatInputMetrics.toolbarButton,
-        background: "none",
-        border: "none",
-        borderRadius: chatInputMetrics.toolbarRadius,
-        color: THINKING_LEVEL_COLOR[currentLevel],
-        cursor: "pointer",
-        fontSize: chatInputMetrics.font,
-        fontWeight: 500,
-        whiteSpace: "nowrap",
-        fontFamily: "var(--font-mono)",
-        transition: "background var(--dur-base), color var(--dur-base)",
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = "var(--bg-hover)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = "none";
-      }}
-    >
-      <ThinkingIcon />
-      {labelVisible && (
+    <>
+      <button
+        ref={triggerRef}
+        data-hit
+        data-hit-surface
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        onWheel={handleWheel}
+        aria-label={`${t("Thinking level")}: ${currentDisplay}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: chatInputMetrics.toolbarButton,
+          padding: chatInputMetrics.toolbarLabelPadding,
+          flexShrink: 0,
+          background: open ? "var(--bg-hover)" : "none",
+          border: "none",
+          borderRadius: chatInputMetrics.toolbarRadius,
+          color: levelColor,
+          cursor: "pointer",
+          fontSize: chatInputMetrics.font,
+          fontWeight: 500,
+          whiteSpace: "nowrap",
+          fontFamily: "var(--font-mono)",
+          transition: "background var(--dur-base), color var(--dur-base)",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = "var(--bg-hover)";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = open ? "var(--bg-hover)" : "none";
+        }}
+      >
         <span key={animKey} className="thinking-picker-label">
           {currentDisplay}
         </span>
-      )}
-    </button>
+      </button>
+      <PopoverPortal
+        open={open}
+        triggerRef={triggerRef}
+        popoverRef={cardRef}
+        align="end"
+        gap={8}
+        ariaLabel={t("Thinking level")}
+      >
+        <div ref={cardRef} className={styles.card}>
+          <div className={styles.head}>
+            <span className={styles.label}>{t("Thinking level")}</span>
+            <span className={styles.value} style={{ color: levelColor }}>
+              {currentDisplay}
+            </span>
+          </div>
+          <div className={styles.ends}>
+            <span>{t("Faster")}</span>
+            <span>{t("Smarter")}</span>
+          </div>
+          <ThinkingSlider
+            steps={availableLevels}
+            activeIndex={availableLevels.indexOf(currentLevel)}
+            color={levelColor}
+            valueText={currentDisplay}
+            ariaLabel={t("Thinking level")}
+            onPick={onThinkingLevelChange}
+          />
+        </div>
+      </PopoverPortal>
+    </>
   );
 }
